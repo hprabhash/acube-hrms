@@ -5219,3 +5219,204 @@ Built to the IMP-151 spec on the IMP-150 API.
     - The card now takes the value the server confirmed, and a signed-out refresh goes to sign-in.
     - Test: the refresh fails (RED, then green), plus a stale (412) test.
   - **Low, Send test coverage:** added tests that the button is disabled while sending, that the request carries no recipient and nothing asks for one, and that a 429 gives the minutes from Retry-After. They passed at once on the existing behaviour, so they add coverage and were not RED.
+
+---
+
+## Owner decisions of 2026-12-16: the build plan (IMP-152 to IMP-184), spec (2026-12-16)
+
+**Sources.** `.project/OWNER_DECISIONS_2026-12-16.md` (the 30 answers, "item N" below, and the two directives at its end); BUSINESS_RULE_DECISIONS "Owner decisions of 2026-12-16". The Karnataka check the owner asked for (item 4) is `.project/research/KARNATAKA_POLICY_RESEARCH_2026-12-16.md`, written by a separate research pass. It did not exist when these specs were written, so every Karnataka value below is the owner's answer, to be compared with that research before the unit that uses it is built; a shortfall is flagged on the settings screen, never silently raised or lowered.
+
+**Rules for every unit below.**
+1. **Settings, not code.** Every value is a company setting with the owner's answer as its starting default, kept through the IMP-152 framework: versioned, audited, its source shown ("Owner decision 2026-12-16 (item N)"), statutory values tagged "Provisional: CA to confirm" (or the legal adviser), no compliance claim.
+2. **Owning role and screen.** Each spec names the settings screen and the permission that edits it. An org admin can lock it with a reason; the owning role then sees it read-only.
+3. **Periods.** A value used by an approved or closed period (payroll run, settlement, leave year, tax year, approved timesheet week) is not rewritten: a change takes effect from the day after the last closed period, as a new version, and consumers that look at a past date read the version in force on that date.
+4. **Method.** RED first (database tests with `ACUBE_MIGRATE_TO`, Go integration tests, Vitest), then the gates of IMP-146 to IMP-151: migrations, data dictionary and `--check`, catalogue fingerprint, OpenAPI bundle, generate and check, `go test -tags integration -p 1 -count=1 ./...`, web Vitest, tsc, lint, build, mock e2e with axe, real-API journeys in small groups. A read-only Codex review per unit. Each unit's tests change the setting and prove the new value is used, and that a locked setting is refused (409 `setting_locked`).
+5. **Order** (one spec per unit pair; the IMP numbers are reserved in this order): IMP-152 framework; IMP-153 BR-INT-001 follow-up; IMP-154/155 leave policy; IMP-156/157 attendance half day and "Absent?"; IMP-158/159 approval reminders, escalation and delegation; IMP-160/161 timesheet deadline and rules; IMP-162/163 pay cycle and salary structure template; IMP-164/165 loans; IMP-166/167 claims; IMP-168/169 accessories stock; IMP-170/171 Aadhaar; IMP-172/173 SMTP email and the mailer loop; IMP-174/175 company legal details; IMP-176/177 Policies page; IMP-178/179 statutory outputs; IMP-180/181 saved reports; IMP-182/183 appraisals; IMP-184 the real-API suite in one run (KL-115).
+
+### IMP-152: Policy settings framework (owner directives of 2026-12-16), spec
+
+**Goal.** One framework for every policy setting: a version history with its source, an org admin's lock with a reason, an automatic lock for closed periods and changes that take effect from a later date. It is retrofitted onto the existing settings stores rather than duplicating them (DRY): each store keeps its table, handler and screen; the framework adds history, locks and the overview.
+
+**The existing stores (one setting area each):**
+
+| Area key | Store | Owner permission (all branches) | Screen | Period |
+|---|---|---|---|---|
+| `organization` | `organization_settings` | `organization.settings.manage` | Admin › Settings › Security | none |
+| `notifications` | `notification_settings` | `organization.settings.manage` | Admin › Settings › Notifications | none |
+| `attendance` | `attendance_settings` (+ `shifts`) | `attendance.manage` | Attendance › Shifts & rules | payroll month |
+| `leave` | `leave_settings` (+ `leave_types`) | `leave.manage` | Leave › Policy | payroll month |
+| `payroll` | `payroll_settings` (+ `salary_components`) | `payroll.settings.manage` | Payroll › Settings | payroll month (statutory) |
+| `exits` | `exit_settings` | `exits.manage` | HR › Exits › Settings | none |
+| `onboarding` | `onboarding_settings` | `onboarding.manage` | HR › Onboarding settings | none |
+| `helpdesk` | `helpdesk_settings` | `organization.settings.manage` | Help desk › Settings | none |
+| `projects` | `project_settings` | `projects.master.manage` | (API only today) | none |
+
+Later units add their own areas to the same catalogue (leave policy, timesheets, approvals, claims, loans, legal details and the rest).
+
+**Database (migration 00071).**
+1. **`app.policy_setting_areas`** (platform catalogue, read-only to `acube_app`): key, title, store table, the tables a lock covers, owner permission, period kind (`payroll_month` or `none`), whether it holds statutory values, the default source text, the web path of its screen, sort order.
+2. **`policy_setting_versions`** (per company, append-only; never updated or deleted): area, version (1, 2, ...), the values as JSON (the store row without tenant, who, when and version columns), `effective_from` (null for the baseline: "from the start"), source, changed by (null for a default), changed at.
+   - Written only by a definer AFTER INSERT OR UPDATE trigger on each store (`app.record_policy_setting_version`, the area as its argument). A write that changes no value records nothing.
+   - The migration records each existing store row as version 1 with its area's default source.
+   - `effective_from` of a change is the later of the company's today and the day after the area's closed period (below).
+3. **`policy_setting_locks`** (per company): area, reason (3 to 500 characters), locked by and at, and once unlocked: unlocked by, at and the unlock reason. One open lock per area. Written only by `app.lock_policy_setting(area, reason)` and `app.unlock_policy_setting(area, reason)` (definer; all-branch `organization.settings.manage`, else 42501; unknown area or a bad reason 22023), which answer `locked`, `already_locked`, `unlocked` or `not_locked` and audit `policy_setting.locked` and `policy_setting.unlocked` (area and reason).
+4. **Lock guard.** A BEFORE INSERT, UPDATE or DELETE trigger on every table an area's lock covers (`app.policy_setting_lock_guard`) refuses a bound user's write while the area is locked, with SQLSTATE `ACB11`. Owner-level work (migrations, a new company's defaults) is not refused.
+5. **Closed periods.** `app.policy_closed_through(area)` (bound company): for `payroll_month`, the last day of the latest regular payroll run that is approved or disbursed; otherwise null.
+6. **Reader.** `app.policy_setting_version_on(area, day)`: the values in force on a day (the latest version whose `effective_from` is null or on or before it).
+
+**API.**
+- **`GET /policy-settings`**: every area the caller may see (all-branch holders of its owner permission, and org admins; none gives 403). Each item: key, title, statutory flag, the current version, `effectiveFrom`, source, who changed it and when, `lock` (reason, by, at) or null, `closedThrough` (the date and its basis) or null, `canEdit` (owner permission and not locked), `canLock` (org admin), and the screen's path.
+- **`GET /policy-settings/{area}/versions`**: the history, newest first, with each version's values, `effectiveFrom`, source, who and when. Same visibility; an unknown or hidden area is 404.
+- **`POST /policy-settings/{area}/lock`** and **`POST /policy-settings/{area}/unlock`**, body `{reason}`: org admins only (403 otherwise); 409 `already_locked` or `not_locked`; 422 for the reason. They answer the area.
+- **Every existing settings write** (`updateOrganizationSettings`, `updateNotificationSettings`, `updateAttendanceSettings`, `confirmNightSafeguards`, the shift writes, `updateLeaveSettings`, the leave type writes, `replacePayrollSettings`, the salary component writes, `updateExitSettings`, `updateOnboardingSettings`, `updateHelpdeskSettings`, `updateProjectSettings`, `updatePlannerSettings`) answers 409 `setting_locked` while its area is locked: `ACB11` is translated once, in `module.Translate`.
+- **Attendance reads the grace in force on each day** (the first consumer of `effective_from`): a change of grace never changes a past day's late mark.
+
+**Screen.** **Admin › Policy settings** (`/admin/policy-settings`), for org admins and the owning roles (each sees only its areas): a card or row per area with its version, "Applies from", source, who changed it, a "Provisional: CA to confirm" tag on statutory areas, "Locked by {name}: {reason}" or "Not locked", the closed-period line ("Payroll is approved up to 30 Nov 2026: changes apply from 1 Dec 2026"), "History" (a drawer with each version's values) and "Open settings". Org admins get "Lock" and "Unlock", each asking for a reason. The owning screens show a shared lock notice ("Locked by {name}: {reason}. Ask an org admin to unlock it.") and read-only controls while locked, and the API's 409 `setting_locked` is explained the same way.
+
+**Lock behaviour.** Admin lock: as above. Period lock: automatic, through `closedThrough`; it never refuses a change, it dates it.
+
+**Tests (RED first).**
+- Database: the catalogue and grants (`acube_app` cannot write versions or locks); the baseline versions; a change records one version with who, when and source, and no version without a change; `effective_from` after an approved run; the lock functions (permission, reason, already locked, not locked, audit); the guard refuses a bound user's write to each covered table and lets the owner through; tenant isolation of versions and locks; `policy_setting_version_on`.
+- Go integration: the list's visibility and `canEdit`/`canLock` per role; history; lock and unlock (403, 409, 422, audit); each retrofitted write answers 409 `setting_locked` while locked and works after unlocking; a grace change keeps a past day's late mark.
+- Web: the page (Vitest RED first), lock and unlock dialogs, history, the lock notice on an owning screen; mock e2e with axe; a real-API journey (an org admin locks attendance with a reason; the attendance manager sees it read-only and the API refuses; unlock; the change applies).
+
+**Depends on:** the stores (built). **Size:** L (API and screens, one or two commits).
+
+### IMP-153: BR-INT-001 follow-up (item 20; ADM-001, ADM-002), spec
+
+**Goal.** The Integrations page and records stop saying BR-INT-001 is open.
+- **Contract:** the `IntegrationReason` enum gains `not_in_first_release`.
+- **Catalogue (`activity/integrations.go`):** eSSL biometric devices, the HDFC (bank-specific) salary file, and Microsoft Teams and Slack become `not_available`/`not_in_first_release` with the source "Owner decision 2026-12-16 (item 20)". TRACES stays `not_available` with its existing reason and source (no statutory file purpose; Form 16 Part A comes from TRACES, item 25). Microsoft 365 sign-in stays deferred (AUTH-015) and Jira not planned (TIME-002). Email over SMTP is decided, but its status stays truthful: never "Connected"; `available`/`console_demo` or `not_configured`/`operator_setup` until IMP-172 configures SMTP. The bank advice card names the decision ("Generic bank advice CSV, owner decision 2026-12-16 (item 20)").
+- **Screen:** the cards read "Not in the first release" with the source; no card reads "Waiting for the owner's decision".
+- **Records:** ADM-001 and ADM-002 rows, BR-INT-001's provisional-defaults row, KL updates.
+- **Tests (RED first):** the Go catalogue test and the Vitest page test expect the new reason and source and no `blocked` reason for these cards; mock e2e and the real-API journey read the new text.
+- **Settings:** none; the catalogue is a fixed list in code, not a policy value.
+
+### IMP-154 and IMP-155: Leave policy (items 4, 5, 21, 30; BR-LVE-001, BR-LVE-002; LVE-002 to LVE-004, HR-012, ATT-007), spec
+
+- **Database:** `leave_types` gains `accrual` (`monthly`, `yearly_upfront`, `none`), `accrual_per_month`, `carry_forward_cap` (null = none), `lapse_at_year_end`, `encash_on_exit`, `kind` (`regular`, `maternity`, `paternity`, `bereavement`, `miscarriage`, `unpaid`) and per-kind rules: maternity 26 weeks, 12 weeks from the third child, 12 weeks for adopting or commissioning mothers; miscarriage 6 weeks; paternity 5 working days; bereavement 3 days; all on top of EL and sick. A `leave_year_closings` table records each year-end (carry-forward up to 45 days, the rest lapsing) with who and when; a closed leave year locks the area's values for it. Work from home is a request type (`work_from_home_requests`: dates, reason, the manager's decision), a WFH day counts as present, with an optional monthly cap (none by default).
+- **Defaults (area `leave_policy`):** EL 18 a year accrued 1.5 a month, carry-forward cap 45, encashed only on exit; sick/casual 12 a year credited in January, no carry-forward; unpaid unlimited; leave year January to December; balances never below zero (beyond the balance, leave is unpaid: the request is refused with the unpaid type offered). Each with its source; the maternity and other statutory values tagged provisional.
+- **Karnataka check:** before building, compare each value with the research file's Karnataka S&CE Act minimums; a value below a minimum is shown on the settings screen as "Below the Karnataka minimum (source)" and recorded in KL; the owner decides.
+- **API:** `GET/PUT /leave/policy` (If-Match), the leave type fields on the existing type operations, `POST /leave/year-closings` (preview and confirm), `GET/POST /me/work-from-home`, WFH decisions through the approvals inbox.
+- **Settings screen:** Leave › Policy (`leave.manage`): accrual, carry-forward, special leave quantities, WFH cap.
+- **Lock:** the org admin lock; a closed leave year (and an approved payroll month for unpaid leave) dates changes forward.
+- **Tests:** monthly accrual by month and joining date; January credit; year-end carry-forward and lapse; no negative balance; each special leave's quantity and its third-child and adoption variants; WFH counted as present and capped when a cap is set; changing a value changes the next accrual only; a locked area refused.
+
+### IMP-156 and IMP-157: Attendance half day and "Absent?" flags (items 2, 3; BR-ATT-001; ATT-004), spec
+
+- **Database:** `attendance_settings` gains `half_day_minutes` (270) and `absent_flag_enabled` (on); `attendance_flags` (employee, day, kind `half_day` or `absent`, status `open`, `confirmed_lop`, `dismissed`, who decided, reason). Flags are computed for working days of the shift that are not holidays, leave or WFH: under the threshold worked gives `half_day`; no punches and no leave gives `absent`. Never automatic: only HR's confirmation turns a flag into loss of pay (read by payroll as unpaid days, like unpaid leave, IMP-095).
+- **API:** `GET /attendance/flags` (HR queue, filters), `POST /attendance/flags/{id}/decision` (`confirm_lop` or `dismiss`, reason); the day facts gain the flag.
+- **Settings screen:** Attendance › Shifts & rules: "Half day · under 4 h 30 m worked, flagged for HR" and "Absent? · flagged for HR to confirm" become editable (`attendance.manage`); the working week and shift times stay on the shift.
+- **Lock:** area `attendance`; an approved payroll month dates threshold changes forward and freezes that month's flags.
+- **Tests:** at exactly 4 h 30 m (not flagged) and a minute under; holiday, weekly off, leave and WFH never flagged; confirmation feeds loss of pay and dismissal does not; a flag in an approved month cannot be decided; threshold change and lock.
+
+### IMP-158 and IMP-159: Approval reminders, escalation and delegation (item 14; BR-APR-001; APR-003 to APR-005), spec
+
+- **Database:** area `approvals` with `reminder_working_days` (2) and `escalation_working_days` (5); `approval_delegations` (from user, to user, from date, to date, reason; no self, no overlap, the delegate must hold `approvals.decide`); `approval_step_events` (reminded, escalated). Bank and PAN change requests stay with HR: never delegated or escalated outside the bank permission holders.
+- **Worker:** a job in the API's background loop (with the mailer loop, IMP-172) checks pending steps each hour: a reminder notification to the approver after 2 working days (company working week and holidays), and escalation to an all-branch HR holder (`leave.manage` or the module's manage code) after 5, keeping the original approver able to decide. Idempotent per step.
+- **API:** `GET/POST /me/approval-delegations`, `DELETE /me/approval-delegations/{id}` (before it starts); the inbox shows delegated items and an "Overdue" badge; `GET/PUT /approval-settings`.
+- **Settings screen:** Admin › Approvals (org admin or HR): the two day counts.
+- **Lock:** org admin lock; not period-based.
+- **Tests:** working-day counting across a weekend and holiday; one reminder and one escalation per step; a delegate decides within the range only; bank/PAN never delegated; a changed day count used by the next run of the job; lock.
+
+### IMP-160 and IMP-161: Timesheet deadline and rules (item 15; BR-TIM-001; TIME-006, TIME-007), spec
+
+- **Database:** area `timesheets`: submit by Monday 12:00 for the past week; reminders Friday 16:00 and Monday 10:00; late weeks flagged, not blocked; a note required for a day over 9 h; `done_percent_enabled` (off by default). `timesheet_weeks` gains `late` and `reopened_at/by/reason`; entries gain an optional `note` and `done_percent`.
+- **API:** submit refuses a day over the threshold without a note (422); `POST /timesheets/weeks/{id}/reopen` (the approver of the week, with a reason) returns an approved week to draft for correction, audited; reminders through the worker; `GET/PUT /timesheet-settings`.
+- **Settings screen:** Timesheets › Settings (a new `timesheets.settings.manage` code, or org admin).
+- **Lock:** org admin lock; an approved week keeps the rules it was approved under (its version), and changes apply to weeks starting after the change.
+- **Tests:** the deadline in the company's time zone (11:59 on time, 12:01 late); the 9 h note; reopen permission and reason; Done % hidden until enabled; reminders once each; setting change and lock.
+
+### IMP-162 and IMP-163: Pay cycle and salary structure template (items 7, 8; BR-PAY-002, BR-PAY-003), spec
+
+- **Database:** `payroll_settings` gains `pay_date_rule` (`last_working_day`, or a fixed day), `input_cutoff_day` (25) and `rounding` (`nearest_rupee` per component); `salary_structure_templates` (Basic 50% of monthly gross, HRA 40% of Basic, or 50% when the company marks its city a metro, Special allowance the balance; employer PF and gratuity inside CTC). HRA metro status for Bengaluru is a setting tagged "verify under the new tax rules" (item 7).
+- **API:** the run's pay date from the rule (last working day by the company calendar); inputs (salary revisions, unpaid leave, claims, loans) dated after the cutoff go to the next month, flagged on the run; `POST /salary-structures/from-template` builds a structure from gross; `GET/PUT /payroll/settings` carries the new fields.
+- **Settings screen:** Payroll › Settings (`payroll.settings.manage`): pay date rule, cutoff, rounding, template percentages, metro switch.
+- **Lock:** area `payroll`, statutory tag; an approved run dates changes from the next month.
+- **Tests:** last working day across weekends and holidays; cutoff on the 25th and the 26th; rounding each component; template splits (50%, 40%/50%, balance never negative); changing a percentage affects new structures only; lock.
+
+### IMP-164 and IMP-165: Loans (item 12; BR-LOAN-001), spec
+
+- **Database:** area `loans`: `personal_loans_enabled` (off), the salary advance limits (one month's net, interest-free, 2 to 6 months) and the personal loan values kept from IMP-108 (used only when switched on).
+- **API:** requesting a personal loan while it is off is 409 `product_off`; the products list says which are offered; `GET/PUT /loan-settings`.
+- **Settings screen:** Payroll › Settings › Loans and advances (`payroll.settings.manage`).
+- **Lock:** org admin lock; changes apply to new requests only.
+- **Tests:** off refuses a request and hides the product; on offers it; existing loans unaffected by a switch; limits changed and used; lock.
+
+### IMP-166 and IMP-167: Claims (item 13; BR-CLM-001), spec
+
+- **Database:** area `claims`: the default types (Travel, Local conveyance, Food/meals, Internet/phone, Client entertainment, Other business expense) offered as "Add suggested types"; `bill_threshold` (₹500): a bill upload (files purpose `claim_bill`) is required above it; tax-free benefit types off until the CA sets them (`benefit_types_enabled`, off); every claim goes to the manager, then payroll; paid with the next salary.
+- **API:** claim create refuses a claim above the threshold without an uploaded bill (422); benefit types refused while off; `GET/PUT /claim-settings`.
+- **Settings screen:** Payroll › Settings › Reimbursements (`payroll.settings.manage`).
+- **Lock:** org admin lock; an approved payroll run dates changes forward.
+- **Tests:** at ₹500 (no bill needed) and ₹500.01; upload scanned and owned by the claimant; manager then payroll; benefit types off; threshold change; lock.
+
+### IMP-168 and IMP-169: Accessories stock (item 16; AST-007, AST-005), spec
+
+- **Database:** `accessory_items` (name, category such as mouse, headset, charger; quantity in stock), `accessory_assignments` (item, employee, quantity, issued and returned dates and by); loss or damage recorded on an asset or assignment with notes, never a deduction (AST-005). Consumables are not tracked.
+- **API:** CRUD for items (`assets.manage`), issue and return, stock levels; the employee sees what they hold.
+- **Settings screen:** Assets › Accessories (the categories list, editable).
+- **Lock:** area `assets` (categories); not period-based.
+- **Tests:** stock never below zero under concurrent issues; return restores stock; loss recorded with a note and no payroll effect; tenant isolation; lock.
+
+### IMP-170 and IMP-171: Aadhaar storage (item 19; BR-DATA-002), spec
+
+- **Database:** `employee_tax_ids` (00039, which holds the sealed PAN) or a sibling table gains `aadhaar_ciphertext` (sealed as the PAN and bank accounts are) and `aadhaar_last4`; a Verhoeff check on entry; `app.reveal_aadhaar(employee, reason)` audits every reveal with its reason.
+- **API:** set by HR (the PAN's permission codes), shown masked (XXXX XXXX 1234), revealed with a reason; never in exports, logs, notifications or search; the employee sees their own masked.
+- **Settings:** none (a security rule, not a policy value).
+- **Tests:** stored sealed; masked everywhere; reveal needs the permission and a reason and is audited; Verhoeff refusal; another company cannot read it.
+
+### IMP-172 and IMP-173: SMTP email sender and the mailer loop (item 20; KL-28, KL-108), spec
+
+- **Code:** a standard-library SMTP adapter (`providers/email/smtp`: STARTTLS or TLS required, auth, timeouts), passing the existing email provider contract suite against a local test SMTP server; the mailer loop (`mailer.Run`) started by the API process when configured (`ACUBE_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`, set at deploy time, never committed).
+- **Integrations card:** "Email (SMTP)": `available`/`smtp_configured` only after a successful test send; otherwise as today. Scheduled report emails (IMP-180) and approval reminders use it.
+- **Settings:** the sender name and reply-to on Admin › Integrations (org admin); credentials stay in the deployment's secrets.
+- **Tests:** the contract suite, TLS required, retry and lease, no secret in logs, the card's status.
+
+### IMP-174 and IMP-175: Company legal details (item 28; BR-ORG-002; ORG-002), spec
+
+- **Database:** `organization_legal_details`: legal name, registered address, PAN, TAN, EPF establishment code, ESI code, Karnataka PT registration; format checks only; area `legal_details`.
+- **API:** `GET/PUT /organization/legal-details` (org admin, If-Match); payslips, letters and the statutory outputs read it and print "Not set" when empty.
+- **Settings screen:** Admin › Settings › Organisation (org admin).
+- **Lock:** org admin lock; an approved run's payslips keep the version they were issued under.
+- **Tests:** formats; "Not set" on a payslip; change and lock; demo seed with fictional values.
+
+### IMP-176 and IMP-177: Policies page (item 27; PORT-004), spec
+
+- **Database:** `policy_documents` (title, category such as handbook), `policy_document_versions` (a file of purpose `policy`, version, effective date, who published), `policy_acknowledgements` (employee, version, at).
+- **API:** HR publishes a new version (a new `policies.manage` code); employees list and download them and acknowledge each new version; HR sees who has not acknowledged.
+- **Payslips:** stay unpassworded and are never emailed as attachments; the email says only that the payslip is ready.
+- **Settings:** whether acknowledgement is required per document (HR).
+- **Tests:** a new version asks everyone again; acknowledgement is per version and once; files scanned; tenant isolation.
+
+### IMP-178 and IMP-179: Statutory outputs (item 25; PAY-009), spec
+
+- **Outputs**, each from an approved run and marked "Verify before filing", with its format source:
+  - the EPF ECR text file in the EPFO format;
+  - the ESI and Karnataka PT monthly registers (CSV);
+  - Form 16 Part B (PDF) per employee per tax year, with Part A from TRACES (not generated);
+  - Form 24Q is prepared in the CA's utility, not here.
+- **API:** `POST /payroll/runs/{id}/ecr`, `/esi-register`, `/pt-register`; `POST /payroll/form16/{taxYear}` (payroll); audited; legal details from IMP-174 printed or "Not set".
+- **Settings:** the establishment codes come from IMP-174; format versions are settings with their source (EPFO's published format), tagged provisional.
+- **Lock:** outputs of an approved run use that run's values.
+- **Tests:** golden files from fictional runs; the PF wage cap at ₹15,000; ESI coverage at ₹21,000; PT ₹200 and ₹300 in February; "Verify before filing" on every output.
+
+### IMP-180 and IMP-181: Saved reports (item 23; RPT-002), spec
+
+- **Database:** `saved_reports` (owner, report key, filters, name, shared with roles), `report_schedules` (cadence, recipients from the company, last sent), sent only once SMTP is configured (IMP-172).
+- **API:** save, list, run, delete; schedule (the email carries a link, never the data).
+- **Settings:** none beyond the schedule; reports keep their module permissions at run time.
+- **Tests:** a saved report re-checks the viewer's permission; schedules wait for SMTP; tenant isolation.
+
+### IMP-182 and IMP-183: Simple appraisals (item 23; PERF-001), spec
+
+- **Database:** `appraisal_cycles` (year, dates, status), `appraisals` (employee, self-review text, manager rating 1 to 5 with comments, HR sign-off); no goals, OKRs or pay linkage.
+- **API:** HR opens a cycle; employees submit a self-review; managers rate their reports; HR signs off; ratings visible to the employee after sign-off.
+- **Settings screen:** HR › Appraisals settings: the rating labels and the cycle dates (area `appraisals`); lockable; a signed-off cycle keeps its values.
+- **Tests:** stage order; a manager rates only their reports; the employee sees the rating only after sign-off; no pay effect; lock.
+
+### IMP-184: The real-API suite in one run (KL-115), spec
+
+- Each real-API journey signs in with its own seeded accounts (as IMP-146 and later units already do) and signs out at the end; `security.spec.ts` uses a fresh account so other journeys' sessions do not count.
+- The browser seed gains the accounts the older journeys share; the per-account sign-in limit is never reached in one run.
+- **Test:** the whole `e2e/real-api` suite passes in one invocation against one API and one database. KL-115 closes.
