@@ -5,8 +5,8 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** `abe486b` (documents and exits real-API journeys), after IMP-125 settlement run (`781ed12`, migration 00058), IMP-139 org chart (`39e5790`), IMP-126 exit screens (`6d5f797`) and the six new design extracts (`2decd82`). In progress: IMP-126b (Full & final tab and payroll settlements screens, web) and IMP-137 (tax proofs API, migration 00059).
-- **Next after them:** IMP-138 tax proof screens, IMP-135/136 notifications, IMP-123 idempotency, IMP-129/130 platform, IMP-131/132 PM dashboard, the resource planner (`DESIGN_SPEC_RESOURCES.md`), HR-008 profile change requests and ORG-005/006 master data and grades (`DESIGN_SPEC_PROFILE_CHANGES.md`, `DESIGN_SPEC_MASTER_DATA.md`), IMP-133/134 clients, shifts (BR-ATT-001), Google sign-in, integrations page, then the post-MVP appraisals and learning (blocked: BR-LRN-001), performance review and final reports.
+- **HEAD:** `8cda319` (IMP-143 profile change screens), migration 00066, catalogue fingerprint `387 2b2cdffbce9cce118c15e900c48216f3`. Since `abe486b`, all committed: IMP-126b, IMP-137/138 tax proofs, IMP-135/136 notifications, IMP-123 idempotency, IMP-129/130 platform, IMP-131/132 PM dashboard, IMP-133/134 clients, IMP-140/141 resource planner (`8db455a`, `c2912f7`), IMP-142/143 profile change requests (`ff9f115`, `8cda319`). In progress: IMP-144/145 master data and grades, then IMP-146/147 shifts (migrations from 00067).
+- **Next after them:** IMP-148/149 Google sign-in (fake OIDC provider in tests; real credentials are an owner action), IMP-150/151 integrations page, then the remaining gaps (AST-007 accessories, RPT-002 saved reports, TIME-007, PLAT-005/006, NFR-004 performance, MIG-001/003, SCOPE-003, a project settings screen), the KL-115 fix (journeys with their own accounts so the real-API suite runs in one go) and KL-113, the post-MVP appraisals and learning (blocked: BR-LRN-001), then the performance review and final reports. Specs IMP-140..151 are in `IMPLEMENTATION_DECISIONS.md`. Next KL number: KL-118.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume
@@ -23,7 +23,7 @@ From PowerShell, Git Bash by full path: `& "C:\Program Files\Git\bin\bash.exe" -
 | --- | --- |
 | Database | `bash db/scripts/test.sh` (`ACUBE_MIGRATE_TO=N` for the RED run), then `bash db/scripts/go-test-template.sh` after a migration |
 | Contract | `bash openapi/scripts/bundle.sh`, `go generate ./internal/api/` in `apps/api`, `bash openapi/scripts/check.sh` |
-| Go | `go test -tags integration -p 2 ./...` in `apps/api` (the whole suite, not one package) |
+| Go | `go test -tags integration -p 1 -count=1 ./...` in `apps/api` (the whole suite, not one package) |
 | Web | in `apps/web`: `npx vitest run`, `npx tsc --noEmit -p .`, `npm run lint` |
 | Mock e2e | `npx playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` (or the module's specs) |
 | Real API | `pnpm build` once, then with `E2E_SKIP_BUILD=1` run the spec files in three batches (`access activity assets attendance auth`; `employees invitation leave organisation payroll`; `projects reports security timesheets`) with `npx playwright test -c playwright.real-api.config.ts <files>`: 16 + 18 + 10 = 44 journeys. A single full run can be stopped for low memory |
