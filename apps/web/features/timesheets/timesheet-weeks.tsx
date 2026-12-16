@@ -1,9 +1,11 @@
 "use client";
 // Timesheets (TIME; matrix row "Timesheets", V a): HR's view of the weeks of the people their
-// grant covers, by status. Each week is decided by its approver in Approvals (IMP-068), so
-// this list shows decisions rather than making them.
+// grant covers, or (team) a manager's view of their direct reports' weeks, by status. Each week is
+// decided by its approver in Approvals (IMP-068). IMP-161: weeks submitted late or still open after
+// the deadline are marked; a week opens in a dialog, where its approver may reopen it with a reason.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
+import { CircleAlert } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -11,7 +13,15 @@ import {
   LoadingRows,
   buttonClass,
   cardClass,
+  inputClass,
+  primaryClass,
 } from "@/components/app/kit";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -21,13 +31,17 @@ import {
   tdClass,
   thClass,
 } from "@/features/employees/employees";
-import { TimesheetStatusPill } from "./my-timesheet";
+import { TimesheetStatusPill, WeekFlag } from "./my-timesheet";
 import {
+  dayLabel,
+  getWeek,
   hrs,
   listWeeks,
+  reopenWeek,
   weekLabel,
   type TimesheetStatus,
   type TimesheetSummary,
+  type TimesheetWeek,
 } from "./timesheets-client";
 
 const FILTERS: { id: TimesheetStatus | ""; label: string }[] = [
@@ -38,12 +52,24 @@ const FILTERS: { id: TimesheetStatus | ""; label: string }[] = [
   { id: "", label: "All" },
 ];
 
-export function TimesheetWeeks({ api }: { api: ApiClient }) {
-  const [status, setStatus] = useState<TimesheetStatus | "">("submitted");
-  const [state, reload] = useLoad(
-    () => listWeeks(api, status ? { status } : {}),
-    [api, status],
+export function TimesheetWeeks({
+  api,
+  team = false,
+}: {
+  api: ApiClient;
+  /** A manager's direct reports and the weeks the caller approves, rather than the weeks a grant covers. */
+  team?: boolean;
+}) {
+  const [status, setStatus] = useState<TimesheetStatus | "">(
+    team ? "" : "submitted",
   );
+  const scope = team ? { team: true } : {};
+  const [state, reload] = useLoad(
+    () => listWeeks(api, { ...scope, ...(status ? { status } : {}) }),
+    [api, status, team],
+  );
+  const [open, setOpen] = useState<TimesheetSummary | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
   const [more, setMore] = useState<{
     status: string;
     data: TimesheetSummary[];
@@ -63,6 +89,7 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
     if (!next) return;
     setMore({ status, data: extra?.data ?? [], next, busy: true });
     const r = await listWeeks(api, {
+      ...scope,
       ...(status ? { status } : {}),
       cursor: next,
     });
@@ -87,7 +114,8 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
             Weeks
           </h2>
           <p className="text-[12px] text-ac-muted">
-            Each week is decided by the person's approver in Approvals.
+            Each week is decided by the person&apos;s approver in Approvals.
+            A late week is marked, never refused.
           </p>
         </div>
         <div
@@ -113,6 +141,14 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
           ))}
         </div>
       </div>
+      {message && (
+        <p
+          role="status"
+          className="mx-5 mb-3 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          {message}
+        </p>
+      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading weeks" />
       ) : state.kind !== "ok" ? (
@@ -122,14 +158,16 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
           <EmptyState title="No weeks">
             {status
               ? "No weeks have this status."
-              : "Nobody has saved a timesheet yet."}
+              : team
+                ? "No timesheet weeks from your direct reports or for you to approve yet."
+                : "Nobody has saved a timesheet yet."}
           </EmptyState>
         </div>
       ) : (
         <ScrollRegion label="Weeks, scrollable">
           <table
             aria-label="Timesheet weeks"
-            className="w-full min-w-[640px] border-t border-ac-border text-[13px]"
+            className="w-full min-w-[720px] border-t border-ac-border text-[13px]"
           >
             <thead>
               <tr className="border-b border-ac-border">
@@ -147,6 +185,9 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
                 </th>
                 <th scope="col" className={thClass}>
                   Status
+                </th>
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
@@ -172,13 +213,32 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
                       </div>
                     </div>
                   </td>
-                  <td className={tdClass}>{weekLabel(c.weekStart)}</td>
+                  <td className={tdClass}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {weekLabel(c.weekStart)}
+                      {c.late && <WeekFlag kind="late" />}
+                      {c.overdue && <WeekFlag kind="overdue" />}
+                    </div>
+                  </td>
                   <td className={cn(tdClass, "text-right")}>
                     {hrs(c.actualHours)}
                   </td>
                   <td className={cn(tdClass, "text-right")}>{c.entryCount}</td>
                   <td className={tdClass}>
                     <TimesheetStatusPill status={c.status} />
+                  </td>
+                  <td className={cn(tdClass, "text-right")}>
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      aria-label={`View ${c.employee.displayName}'s week of ${weekLabel(c.weekStart)}`}
+                      onClick={() => {
+                        setMessage(null);
+                        setOpen(c);
+                      }}
+                    >
+                      View
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -200,6 +260,255 @@ export function TimesheetWeeks({ api }: { api: ApiClient }) {
           </button>
         </div>
       )}
+      {open && (
+        <WeekDialog
+          api={api}
+          summary={open}
+          onClose={() => setOpen(null)}
+          onReopened={() => {
+            const who = open.employee.displayName;
+            setOpen(null);
+            setMore(null);
+            setMessage(
+              `Reopened ${who}'s week of ${weekLabel(open.weekStart)}. ${who} can correct it and submit it again.`,
+            );
+            reload();
+          }}
+        />
+      )}
     </section>
+  );
+}
+
+/** One week's entries, flags and last reopening; its approver may reopen it with a reason. */
+function WeekDialog({
+  api,
+  summary,
+  onClose,
+  onReopened,
+}: {
+  api: ApiClient;
+  summary: TimesheetSummary;
+  onClose: () => void;
+  onReopened: () => void;
+}) {
+  const [state, reload] = useLoad(
+    () => getWeek(api, summary.id),
+    [api, summary.id],
+  );
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const who = summary.employee.displayName;
+  const label = weekLabel(summary.weekStart);
+
+  async function reopen(w: TimesheetWeek) {
+    setProblem(null);
+    const r = reason.trim();
+    if (r.length < 3 || r.length > 500) {
+      setError("Give a reason of 3 to 500 characters.");
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    const res = await reopenWeek(api, w.id ?? summary.id, r);
+    setBusy(false);
+    if (res.kind === "signed_out") return goToSignIn();
+    if (res.kind === "ok") return onReopened();
+    if (res.kind === "invalid")
+      return setError("Give a reason of 3 to 500 characters.");
+    setProblem(
+      res.kind === "forbidden"
+        ? "Only the person who approved this week can reopen it."
+        : res.kind === "conflict" && res.code === "reopen_off"
+          ? "Your company does not allow reopening this week."
+          : res.kind === "conflict"
+            ? "This week is no longer approved, so it can't be reopened."
+            : failMessage(res),
+    );
+    if (res.kind === "conflict") reload();
+  }
+
+  const w = state.kind === "ok" ? state.data : null;
+  const showDone = !!w?.rules.donePercentEnabled;
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogTitle>{`${who}'s timesheet, ${label}`}</DialogTitle>
+        <DialogDescription>
+          {summary.employee.employeeCode} · {hrs(summary.actualHours)} ·{" "}
+          {summary.entryCount} {summary.entryCount === 1 ? "entry" : "entries"}
+        </DialogDescription>
+        {state.kind === "loading" ? (
+          <LoadingRows rows={3} label="Loading the week" />
+        ) : !w ? (
+          <ErrorState
+            message={state.kind === "ok" ? "" : failMessage(state)}
+            onRetry={reload}
+          />
+        ) : (
+          <div className="grid min-w-0 gap-4">
+            <p className="flex flex-wrap items-center gap-2 text-[12px] text-ac-muted">
+              <TimesheetStatusPill status={w.status} />
+              {w.late && <WeekFlag kind="late" />}
+              {w.overdue && <WeekFlag kind="overdue" />}
+              {w.approver && <span>Approver: {w.approver}</span>}
+            </p>
+            {w.reopened && (
+              <p className="text-[13px] text-ac-fg-2">
+                Last reopened by {w.reopened.by}: {w.reopened.reason}
+              </p>
+            )}
+            {w.entries.length === 0 ? (
+              <p className="text-[13px] text-ac-muted">No entries.</p>
+            ) : (
+              <ScrollRegion label="Entries, scrollable">
+                <table
+                  aria-label={`Entries, ${label}`}
+                  className="w-full min-w-[520px] text-[13px]"
+                >
+                  <thead>
+                    <tr className="border-b border-ac-border">
+                      <th scope="col" className={thClass}>
+                        Day
+                      </th>
+                      <th scope="col" className={thClass}>
+                        Work
+                      </th>
+                      <th scope="col" className={cn(thClass, "text-right")}>
+                        Hours
+                      </th>
+                      {showDone && (
+                        <th scope="col" className={cn(thClass, "text-right")}>
+                          Done
+                        </th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {w.entries.map((e) => (
+                      <tr
+                        key={e.id}
+                        className="border-b border-ac-border last:border-0"
+                      >
+                        <td className={cn(tdClass, "whitespace-nowrap")}>
+                          {dayLabel(e.workDate)}
+                        </td>
+                        <td className={tdClass}>
+                          <span className="block font-medium text-ac-fg">
+                            {e.title}
+                          </span>
+                          <span className="block text-[12px] text-ac-muted">
+                            {e.project.name}
+                            {e.jiraRef ? ` · ${e.jiraRef}` : ""}
+                          </span>
+                          {e.note && (
+                            <span className="block text-[12px] break-words text-ac-fg-2">
+                              Note: {e.note}
+                            </span>
+                          )}
+                        </td>
+                        <td className={cn(tdClass, "text-right")}>
+                          {hrs(e.actualHours)}
+                        </td>
+                        {showDone && (
+                          <td className={cn(tdClass, "text-right")}>
+                            {e.donePercent != null ? `${e.donePercent}%` : "–"}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            )}
+            {w.status === "approved" &&
+              (w.canReopen ? (
+                <form
+                  noValidate
+                  className="grid gap-2 border-t border-ac-border pt-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!busy) void reopen(w);
+                  }}
+                >
+                  {problem && (
+                    <p
+                      role="alert"
+                      className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg"
+                    >
+                      <CircleAlert
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-ac-error"
+                      />
+                      {problem}
+                    </p>
+                  )}
+                  <label
+                    htmlFor="reopen-reason"
+                    className="text-[13px] text-ac-fg"
+                  >
+                    Reason for reopening
+                  </label>
+                  <textarea
+                    id="reopen-reason"
+                    value={reason}
+                    maxLength={500}
+                    disabled={busy}
+                    onChange={(e) => setReason(e.target.value)}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={
+                      error ? "reopen-reason-e reopen-reason-h" : "reopen-reason-h"
+                    }
+                    className={cn(inputClass, "h-auto min-h-20 resize-y py-2")}
+                  />
+                  <p id="reopen-reason-h" className="text-[12px] text-ac-muted">
+                    The week goes back to {who} as a draft, with your reason.
+                    It is approved again after they resubmit it.
+                  </p>
+                  {error && (
+                    <p id="reopen-reason-e" className="text-[12px] text-ac-error">
+                      {error}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      disabled={busy}
+                      onClick={onClose}
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      className={primaryClass}
+                      disabled={busy}
+                    >
+                      <Busy busy={busy} label="Reopening…">
+                        Reopen week
+                      </Busy>
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="border-t border-ac-border pt-3 text-[13px] text-ac-muted">
+                  {w.rules.reopenEnabled
+                    ? "Only the person who approved this week can reopen it."
+                    : "Your company does not allow reopening this week."}
+                </p>
+              ))}
+            {!(w.status === "approved" && w.canReopen) && (
+              <div className="flex justify-end">
+                <button type="button" className={buttonClass} onClick={onClose}>
+                  Close
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

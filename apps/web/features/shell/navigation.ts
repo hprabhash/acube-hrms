@@ -54,6 +54,8 @@ export type IconName =
   | "SlidersHorizontal"
   | "SlidersVertical"
   | "Timer"
+  | "FileClock"
+  | "CalendarClock"
   | "LogOut"
   | "SquareCheck"
   | "ChartNoAxesCombined"
@@ -230,6 +232,15 @@ export const MENU: MenuSection[] = [
         href: "/team/leave",
         icon: "CalendarRange",
         anyOf: ["approvals.decide", "leave.manage"],
+      },
+      {
+        // IMP-161: direct reports' timesheet weeks, late and overdue marks, and reopening an approved
+        // week with a reason. The design draws no such page (recorded in DECISIONS).
+        id: "team-timesheets",
+        label: "Team timesheets",
+        href: "/team/timesheets",
+        icon: "FileClock",
+        anyOf: ["approvals.decide"],
       },
       {
         // The project manager dashboard (PMDashboard.dc.html; IMP-132): a week of the projects the
@@ -513,6 +524,16 @@ export const MENU: MenuSection[] = [
         anyOf: ["organization.settings.manage", "leave.manage"],
         allBranches: true,
       },
+      {
+        // IMP-161: Timesheets › Settings, the deadline, reminders, daily note, reopening and Done %
+        // (owner decision 2026-12-16 item 15). An org admin or HR, all branches; the API checks again.
+        id: "timesheet-settings",
+        label: "Timesheet settings",
+        href: "/timesheets/settings",
+        icon: "CalendarClock",
+        anyOf: ["organization.settings.manage", "leave.manage"],
+        allBranches: true,
+      },
     ],
   },
 ];
@@ -546,6 +567,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/attendance",
   "/hr/attendance",
   "/timesheets",
+  "/timesheets/settings",
   "/hr/timesheets",
   "/me/assets",
   "/assets",
@@ -553,6 +575,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/reports",
   "/hr",
   "/team/leave",
+  "/team/timesheets",
   "/me/payroll",
   "/loans",
   "/reimbursements",

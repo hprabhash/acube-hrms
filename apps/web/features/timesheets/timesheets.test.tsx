@@ -27,6 +27,7 @@ const entry = (id: string, over: Record<string, unknown> = {}) => ({
   title: "Refactor tender reconciliation",
   estimatedHours: 4,
   actualHours: 4.5,
+  note: null,
   ...over,
 });
 const week = (over: Record<string, unknown> = {}) => ({
@@ -40,6 +41,18 @@ const week = (over: Record<string, unknown> = {}) => ({
   updatedAt: "2026-12-01T08:01:00Z",
   approver: "Karthik Raman",
   dailyLimitHours: 12,
+  // IMP-160: the rules the week follows, its late and overdue flags and its last reopening.
+  rules: {
+    version: 1,
+    deadlineAt: "2026-12-07T06:30:00Z",
+    noteAboveHours: 9,
+    donePercentEnabled: false,
+    reopenEnabled: true,
+  },
+  late: null,
+  overdue: false,
+  reopened: null,
+  canReopen: false,
   entries: [
     entry("x1"),
     entry("x2", {
@@ -192,6 +205,8 @@ describe("MyTimesheet", () => {
       title: "Fix GST rounding",
       estimatedHours: 3,
       actualHours: 3.5,
+      // IMP-160: no note written is sent as none.
+      note: null,
     });
   });
 

@@ -2218,3 +2218,27 @@ Evidence: `.project/implementation/evidence/s9/` (flags screenshots from the moc
 | Codex | `codex exec -s read-only` | 1 High, no Medium or Low: the requester named as a step's approver had the approver role. Fixed (see IMP-158/159 as built). |
 
 Evidence: `.project/implementation/evidence/approvals/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-160 and IMP-161: Timesheet deadline and rules (2026-12-16)
+
+**Test-first:**
+- **Database:** `99_timesheet_rules.sql` was written before 00075. Run at migration version 74, it failed (relation `timesheet_settings` does not exist); every other file passed.
+  - The first full run after the migration failed twice. `56_timesheets.sql` submitted a 12-hour Monday with no note, which the new rule refuses, so a note step was added. `99_timesheet_rules.sql` expected 42501 for a direct approved-to-draft update, but the week guard answers 23514. The expectation was corrected, and a 42501 assertion was added for writing the reopen columns directly.
+  - The catalogue files were extended: `10_platform_catalog` (reopen_timesheet_week and timesheet_rules; the fingerprint), `16_audit_events` (2 actions), `39_background_jobs` (timesheet_reminders_run) and `95_policy_settings` (the new area).
+- **Go:** `rules_integration_test.go` (TestTimesheetSettings, TestDeadlineAndLate, TestDailyNote, TestReopen, TestDonePercent, TestReminderJob) was written before the handlers. Its first run failed to compile (`jobs.TimesheetReminders` undefined), so it was **not red on behaviour**. After Codex, `TestReopenFromTeamList` ran red (the week was missing from the approver's team list), then green after the fix.
+- **Web:** `rules.test.tsx` ran red first (missing module `./timesheet-settings`). The updated `timesheets.test.tsx` POST-body expectation also failed (no `note`).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | The first full run had 2 failures (above). The second run passed every database test, including the two-connection and concurrency checks. The fingerprint went from 431 to 438, `1f7e8fa0f0a58c4c51db390369a8cbae`. |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | current (137 tables); 10 tests OK |
+| Go template | `go-test-template.sh` | ready, version 75 |
+| Contract | `bash openapi/scripts/check.sh` | all checks passed, no breaking change (again after the Codex description change) |
+| Go | `gofmt`, `go vet`, `go test -tags integration -p 1 -count=1` | gofmt and vet are clean. The full run was stopped part-way for low memory after 24 packages, all of which passed. The remaining packages were then run one at a time, timesheets and platform/jobs first, and all passed. After the Codex fix, timesheets and contract passed again. |
+| Web | vitest, tsc, lint, build | The full suite passed: 134 files and 1335 tests. tsc and `pnpm lint` are clean, and `pnpm build` built `/timesheets/settings` and `/team/timesheets`. After the Codex text change, the timesheets tests (24), tsc, lint and build were run again and were clean. |
+| Mock e2e + axe | `timesheet-rules`, `timesheets-pages`, `shell`, `policy-settings-page` (`--workers=2`) | The first run had 92 passed and 4 failed. On tablet and mobile only the selected day's entries show, and the spec did not select the noted Wednesday. After the spec selected it, `timesheet-rules` passed: 24 passed. |
+| Real API | `real-api/timesheets.spec.ts` (extended: the note, the late mark, reopening) | The first run had 1 passed and 1 failed (mobile-dark): the same narrow-screen day selection. After the fix, 2 passed. |
+| Real API | `real-api/payroll.spec.ts` | 2 passed; the strict-mode clash did not recur |
+| Codex | `codex exec -s read-only` | 1 Medium (fixed), 1 Low (not changed, with the reason), no High; see IMP-160/161 as built |
+
+Evidence: `.project/implementation/evidence/timesheet-rules/` (screenshots from the mock e2e, not committed by this unit).

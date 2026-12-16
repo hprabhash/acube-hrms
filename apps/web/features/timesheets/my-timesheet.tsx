@@ -1,8 +1,9 @@
 "use client";
-// Timesheet (13-01, 13-02; TIME-001 to TIME-005, TIME-008): a week of entries on assigned
-// projects, saved as each entry is saved, copy last week, and submit for approval. Provisional
-// rules (IMP-068): 12 actual hours a day, the same approver as leave, approved weeks locked.
-// On narrow screens only the selected day's entries show (the designed mobile layout).
+// Timesheet (13-01, 13-02; TIME-001 to TIME-008): a week of entries on assigned projects, saved as
+// each entry is saved, copy last week, and submit for approval. Provisional rules (IMP-068): 12
+// actual hours a day, the same approver as leave, approved weeks locked. The company's rules
+// (IMP-160/161): the deadline, a late or overdue mark, a note on a long day, Done % when the company
+// uses it, and a reopened week's reason. On narrow screens only the selected day's entries show.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -36,6 +37,8 @@ import {
   addEntry,
   copyLastWeek,
   dayLabel,
+  daysNeedingNote,
+  deadlineText,
   deleteEntry,
   entryProblem,
   hrs,
@@ -58,6 +61,20 @@ import {
 
 const NO_RECORD =
   "Your account is not linked to an employee record. Ask HR to link it.";
+
+/** A week submitted after its deadline, or still open after it (IMP-160): flagged, never blocked. */
+export function WeekFlag({ kind }: { kind: "late" | "overdue" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex w-fit items-center rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-ac-fg",
+        kind === "late" ? "bg-ac-warning-soft" : "bg-ac-error-soft",
+      )}
+    >
+      {kind === "late" ? "Submitted late" : "Overdue"}
+    </span>
+  );
+}
 
 export function TimesheetStatusPill({ status }: { status: TimesheetStatus }) {
   return (
@@ -240,6 +257,9 @@ export function MyTimesheet({
         {w && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-ac-border pt-3 text-[12px] text-ac-muted">
             <TimesheetStatusPill status={w.status} />
+            {w.late && <WeekFlag kind="late" />}
+            {w.overdue && <WeekFlag kind="overdue" />}
+            <span>Due {deadlineText(w.rules.deadlineAt, timeZone)}</span>
             <span>
               {w.updatedAt
                 ? `All changes saved · last saved ${new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23", day: "numeric", month: "short" }).format(new Date(w.updatedAt))}`
@@ -273,6 +293,22 @@ export function MyTimesheet({
             {w.decisionComment}
             {/[.!?]$/.test(w.decisionComment.trim()) ? "" : "."} Fix the entries
             and submit the week again.
+          </span>
+        </p>
+      )}
+      {w && canEdit && w.reopened && (
+        <p
+          role="note"
+          className="flex items-start gap-2 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            <strong className="font-semibold">
+              Reopened by {w.reopened.by}:
+            </strong>{" "}
+            {w.reopened.reason}
+            {/[.!?]$/.test(w.reopened.reason.trim()) ? "" : "."} Correct the
+            entries and submit the week again.
           </span>
         </p>
       )}
@@ -442,6 +478,11 @@ export function MyTimesheet({
                                   {e.jiraRef}
                                 </span>
                               )}
+                              {e.note && (
+                                <span className="text-[12px] break-words text-ac-muted">
+                                  {e.note}
+                                </span>
+                              )}
                             </div>
                             <div className="flex items-center justify-between gap-3 sm:justify-end">
                               <span className="text-right text-[13px] whitespace-nowrap">
@@ -451,6 +492,12 @@ export function MyTimesheet({
                                 <span className="block text-[12px] text-ac-muted">
                                   est {hrs(e.estimatedHours)}
                                 </span>
+                                {w.rules.donePercentEnabled &&
+                                  e.donePercent != null && (
+                                    <span className="block text-[12px] text-ac-muted">
+                                      {e.donePercent}% done
+                                    </span>
+                                  )}
                               </span>
                               {canEdit && (
                                 <span className="flex gap-1">
@@ -674,6 +721,8 @@ function BeforeSubmit({ week, days }: { week: TimesheetWeek; days: string[] }) {
   const empty = days.filter(
     (d) => !isWeekend(d) && !week.entries.some((e) => e.workDate === d),
   );
+  const n = week.rules.noteAboveHours;
+  const need = daysNeedingNote(week);
   return (
     <section
       aria-labelledby="before-h"
@@ -685,6 +734,13 @@ function BeforeSubmit({ week, days }: { week: TimesheetWeek; days: string[] }) {
       <ul className="grid list-disc gap-1.5 pl-5 text-[13px] text-ac-fg-2">
         <li>Every entry uses a project you were assigned to on that day.</li>
         <li>No day goes over the {week.dailyLimitHours} h daily limit.</li>
+        {n < week.dailyLimitHours && (
+          <li>
+            {need.length
+              ? `A day over ${n} h needs a note on one of its entries: ${need.map(dayLabel).join(", ")}.`
+              : `A day over ${n} h needs a note on one of its entries.`}
+          </li>
+        )}
         <li>
           {empty.length === 0
             ? "Every weekday has an entry."
@@ -719,6 +775,11 @@ function EntryDialog({
   const [title, setTitle] = useState(entry?.title ?? "");
   const [est, setEst] = useState(entry ? String(entry.estimatedHours) : "");
   const [act, setAct] = useState(entry ? String(entry.actualHours) : "");
+  const [note, setNote] = useState(entry?.note ?? "");
+  const [done, setDone] = useState(
+    entry?.donePercent != null ? String(entry.donePercent) : "",
+  );
+  const showDone = week.rules.donePercentEnabled;
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<
     Partial<Record<EntryField | "clientId", string>>
@@ -756,6 +817,13 @@ function EntryDialog({
       if (others + actual > week.dailyLimitHours)
         e.actualHours = `A day holds at most ${week.dailyLimitHours} hours; ${dayLabel(workDate)} already has ${hrs(others)}.`;
     }
+    const pct = Number(done);
+    if (
+      showDone &&
+      done.trim() !== "" &&
+      (!Number.isInteger(pct) || pct < 0 || pct > 100)
+    )
+      e.donePercent = "Give a Done % from 0 to 100.";
     setErrors(e);
     setProblem(null);
     if (Object.keys(e).length) return;
@@ -767,6 +835,9 @@ function EntryDialog({
       title: title.trim(),
       estimatedHours: estimated,
       actualHours: actual,
+      note: note.trim() || null,
+      // Done % only while the week's rules use it (the API refuses it otherwise).
+      ...(showDone ? { donePercent: done.trim() === "" ? null : pct } : {}),
     };
     const r = entry
       ? await replaceEntry(api, entry.id, body)
@@ -886,6 +957,28 @@ function EntryDialog({
           onChange={(e) => setAct(e.target.value)}
         />
       </div>
+      <TextField
+        label="Note (optional)"
+        hint={
+          week.rules.noteAboveHours < week.dailyLimitHours
+            ? `Needed on one entry of a day over ${week.rules.noteAboveHours} h.`
+            : undefined
+        }
+        value={note}
+        maxLength={500}
+        error={errors.note}
+        onChange={(e) => setNote(e.target.value)}
+      />
+      {showDone && (
+        <TextField
+          label="Done % (optional)"
+          hint="How much of the task is done, 0 to 100."
+          inputMode="numeric"
+          value={done}
+          error={errors.donePercent}
+          onChange={(e) => setDone(e.target.value)}
+        />
+      )}
     </FormDialog>
   );
 }
@@ -913,13 +1006,26 @@ function SubmitDialog({
       ) === 0,
   );
 
+  const n = week.rules.noteAboveHours;
+  const need = daysNeedingNote(week);
+
   async function submit() {
+    if (need.length) {
+      setProblem(
+        `Add a note to an entry on ${need.map(dayLabel).join(", ")}: a day over ${n} h needs one.`,
+      );
+      return;
+    }
     setBusy(true);
     setProblem(null);
     const r = await submitWeek(api, week.weekStart);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid" && r.fields.entries === "note_required")
+      return setProblem(
+        `A day over ${n} h needs a note on one of its entries. Add the note and submit again.`,
+      );
     if (r.kind === "conflict")
       setProblem(
         r.code === "no_approver"

@@ -4,9 +4,11 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // administrator assigns an employee to a new project; the employee logs an entry on it (an
 // entry over the daily limit is refused before sending), submits the week, and it reaches the
 // administrator (no reporting manager), who approves it in Approvals and sees it in HR's
-// timesheet weeks; the employee's week is then locked. Each browser project works in its own
-// company (apitest.SeedBrowser). Synthetic data only; codes and titles carry the run, and
-// each run uses a week no earlier run has submitted.
+// timesheet weeks; the employee's week is then locked. IMP-161 (TIME-006): a day over 9 hours
+// needs a note before the week is submitted, a week submitted after its deadline is marked late,
+// and the approver reopens the approved week with a reason, which the employee then sees. Each
+// browser project works in its own company (apitest.SeedBrowser). Synthetic data only; codes and
+// titles carry the run, and each run uses a week no earlier run has submitted.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
@@ -49,6 +51,20 @@ const plus = (d: string, days: number) =>
   new Date(Date.parse(`${d}T00:00:00Z`) + days * 86400000)
     .toISOString()
     .slice(0, 10);
+const dm = (d: string, year: boolean) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+    ...(year ? { year: "numeric" } : {}),
+  }).format(new Date(`${d}T00:00:00Z`));
+/** The week as the screens write it: "30 Nov – 6 Dec 2026", "2 – 8 Nov 2026". */
+const weekLabel = (ws: string) => {
+  const end = plus(ws, 6);
+  return ws.slice(0, 7) === end.slice(0, 7)
+    ? `${Number(ws.slice(8))} – ${dm(end, true)}`
+    : `${dm(ws, false)} – ${dm(end, true)}`;
+};
 const short = (d: string) =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
@@ -159,7 +175,42 @@ test("an employee logs and submits a week, and the administrator approves it", a
     main.getByRole("list", { name: `Entries on ${monday}` }),
   ).toContainText("LEDG-42");
 
-  // Submit the week.
+  // IMP-161: a day over 9 hours needs a note before the week goes; the note is added on the entry.
+  const tuesday = short(plus(week, 1));
+  // On narrow screens only the selected day's entries show: choose Tuesday first.
+  await main
+    .getByRole("list", { name: /^Days of / })
+    .getByRole("button", { name: new RegExp(tuesday) })
+    .click();
+  await main.getByRole("button", { name: `Add entry on ${tuesday}` }).click();
+  const long = emp.getByRole("dialog", { name: "Add entry" });
+  await long
+    .getByLabel("Client")
+    .selectOption({ label: `Timesheet client ${run}` });
+  await long.getByLabel("Project").selectOption({ label: `Ledger ${run}` });
+  await long.getByLabel("Title").fill(`Close ledger ${run}`);
+  await long.getByLabel("Estimated hours").fill("8");
+  await long.getByLabel("Actual hours").fill("9.5");
+  await long.getByRole("button", { name: "Add" }).click();
+  await expect(
+    main.getByRole("status").filter({ hasText: `Close ledger ${run}` }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: "Submit week" }).click();
+  const early = emp.getByRole("dialog", { name: /^Submit timesheet for / });
+  await early.getByRole("button", { name: "Submit week" }).click();
+  await expect(early.getByRole("alert")).toContainText(
+    `Add a note to an entry on ${tuesday}`,
+  );
+  await early.getByRole("button", { name: "Cancel" }).click();
+  await main
+    .getByRole("button", { name: `Edit “Close ledger ${run}” on ${tuesday}` })
+    .click();
+  const noting = emp.getByRole("dialog", { name: "Edit entry" });
+  await noting.getByLabel("Note (optional)").fill("Month-end close ran late");
+  await noting.getByRole("button", { name: "Save" }).click();
+  await expect(main.getByText("Month-end close ran late")).toBeVisible();
+
+  // Submit the week; it is past its deadline, so it is marked late, not refused.
   await main.getByRole("button", { name: "Submit week" }).click();
   const confirm = emp.getByRole("dialog", { name: /^Submit timesheet for / });
   await confirm.getByRole("button", { name: "Submit week" }).click();
@@ -167,6 +218,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
     main.getByRole("status").filter({ hasText: "for approval" }),
   ).toBeVisible();
   await expect(main.getByText("Awaiting approval").first()).toBeVisible();
+  await expect(main.getByText("Submitted late").first()).toBeVisible();
   await expect(main.getByRole("button", { name: /^Add entry/ })).toHaveCount(0);
 
   // The administrator approves it in Approvals and sees it in HR's timesheet weeks.
@@ -212,5 +264,44 @@ test("an employee logs and submits a week, and the administrator approves it", a
   await expect(
     main.getByRole("button", { name: /^(Add entry|Edit|Delete)/ }),
   ).toHaveCount(0);
+
+  // IMP-161: the approver reopens the approved week with a reason (earlier runs' weeks may page it).
+  const view = admin
+    .getByRole("table", { name: "Timesheet weeks" })
+    .getByRole("button", {
+      name: `View ${c.name}'s week of ${weekLabel(week)}`,
+    });
+  const more = admin.getByRole("main").getByRole("button", { name: "Show more" });
+  while (!(await view.isVisible()) && (await more.isVisible())) {
+    await more.click();
+    await expect(admin.getByRole("main").getByText("Loading…")).toHaveCount(0, { timeout: 15_000 });
+  }
+  await view.click();
+  const sheet = admin.getByRole("dialog", {
+    name: `${c.name}'s timesheet, ${weekLabel(week)}`,
+  });
+  await expect(sheet).toContainText("Month-end close ran late", {
+    timeout: 15_000,
+  });
+  await sheet
+    .getByLabel("Reason for reopening")
+    .fill(`Split Tuesday by task ${run}`);
+  await sheet.getByRole("button", { name: "Reopen week" }).click();
+  await expect(
+    admin
+      .getByRole("status")
+      .filter({ hasText: `Reopened ${c.name}'s week of ${weekLabel(week)}` }),
+  ).toBeVisible();
+
+  // The employee sees why, and can correct the week again; it stays marked late.
+  await emp.reload();
+  await expect(main.getByRole("note")).toContainText(
+    `Split Tuesday by task ${run}`,
+    { timeout: 15_000 },
+  );
+  await expect(main.getByText("Submitted late").first()).toBeVisible();
+  await expect(
+    main.getByRole("button", { name: `Add entry on ${monday}` }),
+  ).toBeVisible();
   await signOut(emp, c.name);
 });

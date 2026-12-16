@@ -60,8 +60,11 @@ describe("buildMenu", () => {
     expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("integrations");
   });
   it("shows Policy settings to all-branch holders of a settings permission (IMP-152)", () => {
-    // IMP-159: Admin › Approvals follows Policy settings for an org admin.
-    expect(shape(["organization.settings.manage"])).toContainEqual(["administration", ["integrations", "policy-settings", "approval-settings"]]);
+    // IMP-159: Admin › Approvals follows Policy settings for an org admin; IMP-161: then Timesheet settings.
+    expect(shape(["organization.settings.manage"])).toContainEqual([
+      "administration",
+      ["integrations", "policy-settings", "approval-settings", "timesheet-settings"],
+    ]);
     expect(shape(["attendance.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
     expect(shape(["payroll.settings.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
     const items = MENU.flatMap((s) => s.items);
@@ -75,6 +78,11 @@ describe("buildMenu", () => {
     expect(ALL_ROUTES.has("/admin/approvals")).toBe(true);
     const branchHr = { code: "leave.manage", scope: "branch", branchIds: ["b1"] } as Grant;
     expect(buildMenu([branchHr], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("approval-settings");
+    // IMP-161: Timesheet settings likewise, for an org admin or all-branch HR, never branch HR.
+    expect(shape(["leave.manage"]).find(([s]) => s === "administration")?.[1]).toContain("timesheet-settings");
+    expect(items.find((i) => i.id === "timesheet-settings")).toMatchObject({ label: "Timesheet settings", href: "/timesheets/settings" });
+    expect(ALL_ROUTES.has("/timesheets/settings")).toBe(true);
+    expect(buildMenu([branchHr], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("timesheet-settings");
   });
   it("adds a section only when the user may use one of its items", () => {
     expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([
@@ -86,7 +94,10 @@ describe("buildMenu", () => {
     // Leave (S10): HR's leave.manage shows Approvals (the fallback approver) and Leave policy.
     // Team leave (IMP-073) follows Approvals.
     expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals", "team-leave"]]);
-    expect(shape(["approvals.decide"])).toContainEqual(["team", ["approvals", "team-leave"]]);
+    // IMP-161: Team timesheets (reopening an approved week) follows for approvers only.
+    expect(shape(["approvals.decide"])).toContainEqual(["team", ["approvals", "team-leave", "team-timesheets"]]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "team-timesheets")).toMatchObject({ label: "Team timesheets", href: "/team/timesheets" });
+    expect(ALL_ROUTES.has("/team/timesheets")).toBe(true);
     expect(shape(["leave.view"])).toContainEqual(["people", ["leave-policy"]]);
     // Attendance (S9): attendance.view shows the corrections list under People.
     expect(shape(["attendance.view"])).toContainEqual([

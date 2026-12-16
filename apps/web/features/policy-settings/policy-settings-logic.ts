@@ -26,9 +26,13 @@ export function changedLine(p: Pick<PolicySetting, "version" | "changedBy" | "ch
 }
 
 /** The closed-period line: changes never rewrite a closed period. The leave policy (a leave-year
- * area, IMP-154) is closed by a closed leave year or an approved payroll month. */
+ * area, IMP-154) is closed by a closed leave year or an approved payroll month; timesheets by the
+ * weeks that have started (IMP-160). */
 export function closedLine(closedThrough: string | null | undefined, area?: string): string | null {
   if (!closedThrough) return null;
+  // Timesheets (IMP-160): a week follows the rules in force when it started.
+  if (area === "timesheets")
+    return `Weeks up to ${dayLabel(closedThrough)} have started: changes apply to weeks from ${dayLabel(dayAfter(closedThrough))}.`;
   const what = area === "leave_policy" ? "A closed leave year or approved payroll runs" : "Payroll is approved";
   return `${what} up to ${dayLabel(closedThrough)}: changes apply from ${dayLabel(dayAfter(closedThrough))}.`;
 }

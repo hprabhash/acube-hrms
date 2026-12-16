@@ -5548,3 +5548,48 @@ Built to the IMP-158/159 spec: API and database (IMP-158), screens (IMP-159). Ow
   - **High, the requester could act on their own step if named as its approver:** `app.approval_step_role` returned `approver` before checking the requester, and the `approval_steps` update policy relies on it. The fix is accepted. The requester check now comes first, so the requester never has a role (the API's own 403 check stays). The test is `98_approval_reminders.sql` section 8: the role is null and a direct update changes nothing. The test was not run red.
 - **Mock e2e finding:** the administration item and the inbox link were both named "Approvals", so the shell spec's strict link lookup failed. The admin item and page are now "Approval settings", with a unit assertion.
 - **Test-first record:** the database test ran red first (`ACUBE_MIGRATE_TO=73`: `98_approval_reminders.sql` failed, `approval_settings` missing). The Go integration tests were written before the handlers but first ran after them, so they were not red. The web logic and screen tests ran red first (missing modules). The inbox marks test and the Codex regression test were not run red.
+
+## IMP-160 and IMP-161 as built: Timesheet deadline and rules (2026-12-16)
+
+This was built to the IMP-160/161 spec in two parts: the API and database (IMP-160) and the screens (IMP-161). It follows the owner decision of 2026-12-16 (item 15) and uses BR-TIM-001 provisional defaults; no compliance is claimed. Nothing sends email.
+
+- **Database (00075):**
+  - `timesheet_settings` has one row per company, added with the company:
+    - `deadline_weekday` (1) and `deadline_time` (12:00), in the week after the timesheet week;
+    - the week reminder (on, Friday 16:00) and the due reminder (on, Monday 10:00, which must come before the deadline);
+    - `note_above_hours` (9; 1 to 12 in quarter hours; 12 means never);
+    - `reopen_enabled` (on) and `done_percent_enabled` (off).
+  - The settings form area `timesheets`, owned by `organization.settings.manage`. HR changes it through all-branch `leave.manage`, as approval settings do. Changes are versioned with their source and audited (`timesheet.settings_updated`). An org admin can lock it (ACB11, 409 `setting_locked`).
+  - A new period kind, `timesheet_week`, closes through the Sunday of the company's current week. A change therefore applies to weeks from next Monday.
+  - `app.timesheet_rules(week, version)` returns the rules a week follows: the given version, else the version in force on its Monday, plus the deadline as a timestamp in the company's time zone.
+  - `timesheet_weeks` gains `late`, `rules_version` and `reopened_at/by/reason` (all three set together). `timesheet_entries` gains `note` (1 to 500 characters) and `done_percent` (0 to 100).
+  - A definer trigger runs at submission. It records the rules version and sets `late` at the first submission (`submitted_at` after the deadline), keeping it through a return and a reopening. For the employee's own submission, it refuses a day over the threshold with no note on any of its entries (23514).
+  - `app.reopen_timesheet_week(week, reason)` (acube_app) reopens a week for the step's approver or whoever decided it, never the employee, when the week's own rules allow it. It returns the week to draft without its request and records who reopened it and why. The week guard allows approved → draft only through this function, and the reopen columns are not granted to acube_app.
+  - `timesheet_reminders` records each reminder once per person, week and kind. It is append-only.
+  - `app.timesheet_reminders_run(now)` (acube_worker only) sends this week's reminder and last week's due reminder before the deadline. They go to active users whose employees are not exited, are on a non-closed project that week, and whose week is not submitted or approved. Notification types are `timesheet.reminder_week`, `timesheet.reminder_due` and `timesheet.reopened` (positions 47 to 49, email off).
+- **Worker:** `jobs.TimesheetReminders` runs every 15 minutes (and on start) as a River periodic job on the maintenance queue. The interval is an operational default.
+- **API:**
+  - `GET/PUT /timesheet-settings`, for an org admin or all-branch HR (`module.NeedAllBranches`, now shared with approval settings). It uses If-Match and returns 422 for out-of-range values or a due reminder after the deadline, 412 for a stale version and 409 `setting_locked`. The response shows the source and `changesApplyFrom`.
+  - Weeks carry `rules`, `late`, `overdue` (open after the deadline), `reopened` and `canReopen`. Summaries carry `late` and `overdue`. Entries carry `note` (blank means none) and `donePercent` (hidden, and refused with `done_percent_off`, while the week's rules have it off).
+  - Submission refuses with 422 `/entries` `note_required`, naming the days.
+  - `POST /timesheets/weeks/{id}/reopen` returns 403 for the employee or someone who is not the approver, 404 when the caller cannot see the week, 409 `not_approved` or `reopen_off`, and 422 for the reason. It notifies the employee in-app and is audited (`timesheet.week_reopened`).
+- **Screens:**
+  - **Timesheet settings** (`/timesheets/settings`, in the administration menu): the deadline, both reminders, the note threshold, reopening and Done %, with the source, the Provisional mark, the date changes apply from, and an org admin's lock (read-only, with who locked it and why).
+  - **The employee's week:**
+    - "Due Mon 7 Dec, 12:00" in the company's time zone, with "Submitted late" and "Overdue" marks.
+    - The entry note, and a "before you submit" line naming the days that need a note. Submission is blocked until those days have one, and the API's refusal is explained.
+    - Done % (field and "60% done") only when the company uses it.
+    - A reopened week shows who reopened it and why.
+  - **Team timesheets** (`/team/timesheets`, for approvers) and HR's weeks: the marks, a View dialog with the entries, notes and Done %, and for the week's approver a reason form to reopen.
+  - The policy settings page says when a timesheet change applies.
+- **Agent defaults (recorded, not invented rules):** `late` is fixed at the first submission. Reminders go only to people on a project that week and ignore leave (KL-136). A reopened week drops its approval request and is approved again after resubmission (KL-137). The 12-hour daily limit stays fixed (KL-135).
+- **Deviations from the spec:**
+  - No `timesheets.settings.manage` code was added. Org admin or all-branch HR own the settings instead, as approval settings (KL-134).
+  - Team timesheets is not in the design export. It gives an approver a place to find an approved week (recorded under IMP-074).
+- **Codex review** (read-only): one Medium and one Low; no High.
+  - **Medium:** the team list showed only direct reports, so an approver who is not the manager could not find a week to reopen. Accepted. The team list (`team=true`) now also lists weeks whose step the caller is assigned or decided (row security still applies), and the contract description says so. After reopening, such an approver can no longer read the draft, so the endpoint answers from their view before the reopen, updated to the reopened state. Test: `TestReopenFromTeamList` ran red first (the week was absent from the list), then green.
+  - **Low:** the settings operations name one permission. Not changed: the authorization schema takes one code, and `resourceCheck` already names both all-branch paths, as approval settings do.
+- **Test-first record:**
+  - The database test ran red first (migration 74: `timesheet_settings` missing).
+  - The Go tests first failed to compile (`jobs.TimesheetReminders` undefined), so they were not red on behaviour.
+  - The web tests ran red first (the settings module was missing; the POST body had no `note`).

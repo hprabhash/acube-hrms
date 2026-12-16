@@ -15,7 +15,7 @@ export default async function TimesheetWeeksPage() {
       <PageMain>
         <PageHeader
           title="Timesheet weeks"
-          description="Everyone's timesheet weeks and their decisions. The 8-hour rule, extra-hours approval and deadlines wait for the timesheet policy."
+          description="Everyone's timesheet weeks and their decisions, with weeks submitted late or still open after the deadline marked. The 8-hour rule and extra-hours approval wait for the timesheet policy."
         />
         {can("timesheets.view") ? (
           <TimesheetWeeksScreen csrfToken={session.csrfToken} />

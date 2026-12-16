@@ -1,5 +1,6 @@
-// Browser calls for timesheets (S12; TIME). Every answer goes through the shared result
-// mapping (lib/api-result.ts). Weeks run Monday to Sunday; hours are quarter hours.
+// Browser calls for timesheets (S12; TIME; IMP-161). Every answer goes through the shared result
+// mapping (lib/api-result.ts). Weeks run Monday to Sunday; hours are quarter hours. The deadline,
+// the daily note, Done % and reopening are company settings (IMP-160), read from each week's rules.
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call, type Fail, type Result } from "@/lib/api-result";
 import type { Page } from "@/features/leave/leave-client";
@@ -10,6 +11,8 @@ export type TimesheetEntryWrite = Schemas["TimesheetEntryWrite"];
 export type TimesheetSummary = Schemas["TimesheetWeekSummary"];
 export type TimesheetProject = Schemas["TimesheetProject"];
 export type TimesheetStatus = Schemas["TimesheetStatus"];
+export type TimesheetSettings = Schemas["TimesheetSettings"];
+export type TimesheetSettingsPut = Schemas["TimesheetSettingsPut"];
 
 const page = <T>(
   r: Result<{
@@ -101,6 +104,106 @@ export const getWeek = (api: ApiClient, weekId: string) =>
   call<TimesheetWeek>(() =>
     api.GET("/timesheets/{weekId}", { params: { path: { weekId } } }),
   );
+/** The approver reopens an approved week, with a reason (IMP-160). */
+export const reopenWeek = (api: ApiClient, weekId: string, reason: string) =>
+  call<TimesheetWeek>(() =>
+    api.POST("/timesheets/weeks/{weekId}/reopen", {
+      params: { path: { weekId } },
+      body: { reason },
+    }),
+  );
+export const getTimesheetSettings = (api: ApiClient) =>
+  call<TimesheetSettings>(() => api.GET("/timesheet-settings"));
+export const saveTimesheetSettings = (
+  api: ApiClient,
+  body: TimesheetSettingsPut,
+  etag: string,
+) =>
+  call<TimesheetSettings>(() =>
+    api.PUT("/timesheet-settings", {
+      params: { header: { "If-Match": etag } },
+      body,
+    }),
+  );
+
+/** "Mon 7 Dec, 12:00": a deadline in the company's time zone. */
+export function deadlineText(iso: string, timeZone: string): string {
+  const t = new Date(iso);
+  const part = (o: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-GB", { timeZone, ...o }).format(t);
+  return `${part({ weekday: "short" })} ${part({ day: "numeric", month: "short" })}, ${part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+}
+
+/** The days whose actual hours pass the week's note threshold with no note on any entry. */
+export function daysNeedingNote(w: TimesheetWeek): string[] {
+  const days = new Map<string, { h: number; noted: boolean }>();
+  for (const e of w.entries) {
+    const d = days.get(e.workDate) ?? { h: 0, noted: false };
+    d.h += e.actualHours;
+    d.noted ||= !!e.note?.trim();
+    days.set(e.workDate, d);
+  }
+  return [...days]
+    .filter(([, d]) => d.h > w.rules.noteAboveHours && !d.noted)
+    .map(([d]) => d)
+    .sort();
+}
+
+/** The weekdays as ISO numbers (1 Monday to 7 Sunday). */
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+].map((label, i) => ({ value: String(i + 1), label }));
+
+/** The settings form as typed: numbers stay text until checked. */
+export type SettingsDraft = {
+  deadlineWeekday: string;
+  deadlineTime: string;
+  weekReminderEnabled: boolean;
+  weekReminderWeekday: string;
+  weekReminderTime: string;
+  dueReminderEnabled: boolean;
+  dueReminderWeekday: string;
+  dueReminderTime: string;
+  noteAboveHours: string;
+  reopenEnabled: boolean;
+  donePercentEnabled: boolean;
+};
+
+const CLOCK = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+/** The settings' problems by field, as the API checks them (it checks again). */
+export function settingsErrors(d: SettingsDraft): Record<string, string> {
+  const e: Record<string, string> = {};
+  for (const k of ["deadlineTime", "weekReminderTime", "dueReminderTime"] as const)
+    if (!CLOCK.test(d[k].trim()))
+      e[k] = "Give a time as HH:MM, from 00:00 to 23:59.";
+  const n = Number(d.noteAboveHours);
+  if (
+    d.noteAboveHours.trim() === "" ||
+    !Number.isFinite(n) ||
+    n < 1 ||
+    n > 12 ||
+    !Number.isInteger(n * 4)
+  )
+    e.noteAboveHours = "Give 1 to 12 hours in quarter hours (12 means never).";
+  const dw = Number(d.deadlineWeekday);
+  const uw = Number(d.dueReminderWeekday);
+  // HH:MM compares in time order.
+  if (
+    d.dueReminderEnabled &&
+    !e.dueReminderTime &&
+    !e.deadlineTime &&
+    (uw > dw || (uw === dw && d.dueReminderTime.trim() >= d.deadlineTime.trim()))
+  )
+    e.dueReminderTime = "Send this reminder before the deadline.";
+  return e;
+}
 
 /** The Monday of the week holding d (YYYY-MM-DD). */
 export function mondayOf(d: string): string {
@@ -164,7 +267,9 @@ export type EntryField =
   | "jiraRef"
   | "title"
   | "estimatedHours"
-  | "actualHours";
+  | "actualHours"
+  | "note"
+  | "donePercent";
 
 /** What a refused entry means, placed on its field when it has one. */
 export function entryProblem(
@@ -218,6 +323,15 @@ export function entryProblem(
         field: "actualHours",
         message: "Use hours from 0 to 24 in quarter hours (0.25).",
       };
+    if (f.note)
+      return { field: "note", message: "Keep the note to 500 characters." };
+    if (f.donePercent === "done_percent_off")
+      return {
+        field: "donePercent",
+        message: "Done % is not used for this week.",
+      };
+    if (f.donePercent)
+      return { field: "donePercent", message: "Give a Done % from 0 to 100." };
   }
   return null;
 }

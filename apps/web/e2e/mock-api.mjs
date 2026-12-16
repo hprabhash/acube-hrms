@@ -756,6 +756,12 @@ const tsWeek = (ws) => ({
   updatedAt: `${plusDays(ws, 5)}T04:10:00Z`,
   approver: "Karthik Raman Subramanian Iyer",
   dailyLimitHours: 12,
+  // IMP-161: the week's rules (due the next Monday 12:00 IST), submitted late, not reopened.
+  rules: { version: 1, deadlineAt: `${plusDays(ws, 7)}T06:30:00Z`, noteAboveHours: 9, donePercentEnabled: false, reopenEnabled: true },
+  late: true,
+  overdue: false,
+  reopened: null,
+  canReopen: false,
   entries: [
     tsEntry(1, ws),
     tsEntry(2, ws, {
@@ -772,7 +778,11 @@ const tsWeek = (ws) => ({
       estimatedHours: 1,
       actualHours: 1,
     }),
-    tsEntry(4, plusDays(ws, 2), { estimatedHours: 8, actualHours: 12 }),
+    tsEntry(4, plusDays(ws, 2), {
+      estimatedHours: 8,
+      actualHours: 12,
+      note: "Store cut-over night with the payment gateway vendor: reconciliation reran twice after the UPI settlement file arrived late, and the rollback rehearsal took the last three hours",
+    }),
     tsEntry(5, plusDays(ws, 3), {
       project: TS_CLM,
       client: TS_CLIENT_B,
@@ -798,11 +808,14 @@ const tsSummary = (n, ws, status) => ({
   estimatedHours: 40,
   entryCount: 9,
   submittedAt: `${plusDays(ws, 4)}T12:30:00Z`,
+  late: null,
+  overdue: false,
 });
 const TS_WEEKS = [
   tsSummary(1, "2026-11-30", "submitted"),
-  tsSummary(2, "2026-11-23", "approved"),
-  tsSummary(3, "2026-11-16", "rejected"),
+  // IMP-161: an approved week submitted late, and a returned week past its deadline.
+  { ...tsSummary(2, "2026-11-23", "approved"), late: true },
+  { ...tsSummary(3, "2026-11-16", "rejected"), late: false, overdue: true },
   {
     ...tsSummary(4, "2026-11-09", "submitted"),
     employee: {
@@ -2465,6 +2478,35 @@ Object.assign(LISTS, {
     ...tsWeek("2026-11-30"),
     status: "submitted",
     decisionComment: null,
+  },
+  // IMP-161: the approved week its approver may reopen (e2e/timesheet-rules.spec.ts).
+  [`/api/v1/timesheets/${id(1542)}`]: {
+    ...tsWeek("2026-11-23"),
+    id: id(1542),
+    status: "approved",
+    decisionComment: null,
+    canReopen: true,
+    reopened: {
+      at: "2026-11-30T05:00:00Z",
+      by: "Karthik Raman Subramanian Iyer",
+      reason: "Wednesday's hours belonged to the Claims Portal pre-authorisation work, not the store systems project",
+    },
+  },
+  "/api/v1/timesheet-settings": {
+    deadlineWeekday: 1,
+    deadlineTime: "12:00",
+    weekReminderEnabled: true,
+    weekReminderWeekday: 5,
+    weekReminderTime: "16:00",
+    dueReminderEnabled: true,
+    dueReminderWeekday: 1,
+    dueReminderTime: "10:00",
+    noteAboveHours: 9,
+    reopenEnabled: true,
+    donePercentEnabled: false,
+    source: "Owner decision 2026-12-16 (item 15); provisional default (BR-TIM-001)",
+    version: '"1"',
+    changesApplyFrom: "2026-12-21",
   },
   // Attendance (S9).
   "/api/v1/me/attendance/today": ATT_TODAY,
