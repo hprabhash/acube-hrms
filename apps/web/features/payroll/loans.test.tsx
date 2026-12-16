@@ -18,6 +18,8 @@ const rule = {
   annualRateBp: 600,
   shareGuidelinePct: 40,
   perquisiteThreshold: "20000.00",
+  version: 2,
+  advanceNetPercent: 100,
 };
 const loan = (over: Record<string, unknown> = {}) => ({
   id: "l1",
@@ -46,8 +48,8 @@ const mine = (over: Record<string, unknown> = {}) => ({
   rule,
   netPay: "86800.00",
   serviceMonths: 23,
-  advance: { limit: "86800.00", available: true, reason: null },
-  loan: { limit: "300000.00", available: true, reason: null },
+  advance: { limit: "86800.00", available: true, reason: null, offered: true },
+  loan: { limit: "300000.00", available: true, reason: null, offered: true },
   loans: [],
   ...over,
 });
@@ -138,8 +140,8 @@ describe("MyLoans", () => {
       mine({
         netPay: null,
         serviceMonths: 4,
-        advance: { limit: "0.00", available: false, reason: "no_pay" },
-        loan: { limit: "300000.00", available: false, reason: "service" },
+        advance: { limit: "0.00", available: false, reason: "no_pay", offered: true },
+        loan: { limit: "300000.00", available: false, reason: "service", offered: true },
       }),
     );
     render(<MyLoans api={f.api} />);
@@ -148,6 +150,50 @@ describe("MyLoans", () => {
     expect(within(borrow).getByText("Needs 1 year of service")).toBeTruthy();
     expect(within(borrow).getByRole("button", { name: "Request advance" })).toHaveProperty("disabled", true);
     expect(screen.getByRole("button", { name: "Request advance or loan" })).toHaveProperty("disabled", true);
+  });
+
+  // IMP-165 (owner decision 2026-12-16 item 12): personal loans off, advances only.
+  it("offers only what the company offers: advances only, with its share of net pay", async () => {
+    const user = userEvent.setup();
+    const f = setup(
+      mine({
+        rule: { ...rule, advanceNetPercent: 50 },
+        advance: { limit: "43400.00", available: true, reason: null, offered: true },
+        loan: { limit: "300000.00", available: false, reason: "off", offered: false },
+      }),
+    );
+    const { container } = render(<MyLoans api={f.api} />);
+    const kpis = await screen.findByRole("region", { name: "Loans at a glance" });
+    expect(within(kpis).queryByText("Personal loan limit")).toBeNull();
+    expect(within(kpis).getByText("50% of a month's net pay")).toBeTruthy();
+    const borrow = screen.getByRole("region", { name: "What you can borrow" });
+    expect(within(borrow).queryByText("Personal loan")).toBeNull();
+    expect(within(borrow).queryByRole("button", { name: "Request loan" })).toBeNull();
+    const plan = screen.getByRole("region", { name: "Plan a loan" });
+    expect(within(plan).queryByRole("radiogroup", { name: "Loan type" })).toBeNull();
+    expect(within(plan).getByText("Salary advance")).toBeTruthy();
+    expect(screen.getByText(/You can have one advance open at once/)).toBeTruthy();
+    expect(screen.queryByText("Tax on cheap loans")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByRole("button", { name: "Request an advance" }));
+    const form = screen.getByRole("dialog", { name: "Request an advance" });
+    expect(within(form).queryByRole("radiogroup", { name: "Type" })).toBeNull();
+    await user.type(within(form).getByLabelText(/^Amount/), "50000");
+    await user.click(within(form).getByRole("button", { name: "Submit request" }));
+    expect(within(form).getByText("Advances are limited to 50% of a month's net pay (₹43,400).")).toBeTruthy();
+  });
+
+  it("says when nothing is offered", async () => {
+    const f = setup(
+      mine({
+        advance: { limit: "86800.00", available: false, reason: "off", offered: false },
+        loan: { limit: "300000.00", available: false, reason: "off", offered: false },
+      }),
+    );
+    render(<MyLoans api={f.api} />);
+    expect(await screen.findByText("Your company does not offer loans or advances at the moment.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Plan a loan" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Request an advance" })).toHaveProperty("disabled", true);
   });
 
   it("plans a loan with the API's quote", async () => {
@@ -196,7 +242,7 @@ describe("MyLoans", () => {
     const user = userEvent.setup();
     const f = setup(
       mine({
-        advance: { limit: "86800.00", available: false, reason: "open" },
+        advance: { limit: "86800.00", available: false, reason: "open", offered: true },
         loans: [
           loan(),
           loan({ id: "l2", number: "LN-2026-002", kind: "loan", status: "pending", principal: "50000.00", instalment: "4304.00", recovered: "0.00", outstanding: "0.00", recoveries: 0, months: 12, startPeriod: null, endPeriod: null }),

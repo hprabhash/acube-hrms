@@ -321,10 +321,11 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const itd = main.getByRole("region", { name: "Tax declarations", exact: true });
   await expect(itd.getByRole("row", { name: /Kavin K/ })).toContainText("₹60,000", { timeout: 15_000 });
 
-  // Loans (IMP-108, IMP-109): Kavin, paid, asks for an advance; payroll approves it.
+  // Loans (IMP-108, IMP-109): Kavin, paid, asks for an advance; payroll approves it. Personal loans
+  // are off by default (IMP-164, owner decision 2026-12-16 item 12), so only advances are offered.
   await kavin.goto("/loans");
   await km.getByRole("region", { name: "What you can borrow" }).getByRole("button", { name: "Request advance" }).click({ timeout: 15_000 });
-  const ask = kavin.getByRole("dialog", { name: "Request an advance or loan" });
+  const ask = kavin.getByRole("dialog", { name: "Request an advance" });
   await ask.getByLabel(/^Amount/).fill("10000");
   await ask.getByRole("radio", { name: "2 months" }).click();
   await ask.getByLabel(/^Purpose/).fill("Medical expense");
@@ -332,6 +333,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await ask.getByRole("button", { name: "Submit request" }).click();
   await expect(km.getByRole("status")).toContainText("Request submitted", { timeout: 15_000 });
   await expect(km.getByRole("table", { name: "Loan history" })).toContainText("Pending");
+  await expect(km.getByRole("region", { name: "What you can borrow" })).not.toContainText("Personal loan");
   // Gratuity (IMP-110): Kavin's own, from the API, with an estimate for an exit date.
   await expect(km.getByRole("region", { name: "Your gratuity" })).toContainText("Earned so far");
   const est = km.getByRole("region", { name: "Estimate for an exit date" });

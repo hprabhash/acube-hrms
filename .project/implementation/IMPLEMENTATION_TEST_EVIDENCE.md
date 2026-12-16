@@ -2264,3 +2264,24 @@ Evidence: `.project/implementation/evidence/timesheet-rules/` (screenshots from 
 | Codex | `codex exec -s read-only` | 1 High and 1 Medium (both not changed in code, with the reasons; wording and KL-140 updated), and 1 test gap (accepted, a test added); see IMP-162/163 as built |
 
 Evidence: `.project/implementation/evidence/pay-cycle/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-164 and IMP-165: Loans and advances settings (2026-12-16)
+
+**Test-first:**
+- **Database:** `101_loan_settings.sql` was written before 00077. Run at migration version 76, it failed (relation `loan_settings` does not exist); every other file passed. The Codex fixes were test-first: the 101% ceiling assertion ran red (the update was accepted) before the check was tightened; the paid-payslip and share assertions were added in the same step.
+- **Go:** `TestLoanSettings` and the adapted `TestLoans` failed against the version-76 test template (500; relation missing), then passed once it was rebuilt. The `loanplan` settings tests were written with `settings.go` in staging and first run after it, so they were **not red on behaviour**; the 101% case ran red before the fix.
+- **Web:** the two new `loans.test.tsx` cases ran red against the screen at HEAD (2 failed, 14 passed). `loan-settings.test.tsx` was first run with its screen (**not red first**); its 101% case ran red before the fix.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | First full run: every file passed except `10_platform_catalog.sql` (the expected catalogue change) and `101_loan_settings.sql` (boolean text in its own assertions, fixed in the test). After the fingerprint and the Codex fixes, the full run passed: every file, the two-connection checks and concurrency. Fingerprint 444 to 448, `2bcbb30bcb18289cca8fbccdf67a2531`; without the four new functions it equals the previous value, 444 `475b683ce97d3de2d58562a5b599dc47` (queried on the migrated database). |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | current; 10 tests OK |
+| Go template | `go-test-template.sh` | ready, version 77 |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | The first run had 1 breach: the PUT body's month ranges were not closed (`additionalProperties: false`); a closed `MonthRangePut` was added. Then, and after adding `loans` to `PolicySettingArea` (found by tsc), every contract check passed with no breaking change. |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. Every package passed (68 packages one at a time: 55 with tests, 13 without). After the area enum change, `activity`, `contract`, `api` and `payroll` were run again and passed. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 136 files, 1355 tests passed. tsc first failed (`loans` missing from the generated area type); after the contract fix, tsc and lint are clean; build passed. |
+| Mock e2e + axe | `loan-settings`, `payroll-pages`, `policy-settings-page`, `shell` (`--workers=2`, six projects); `payroll-setup-pages` | 108 passed and 12 skipped (viewport-specific shell checks); 12 passed |
+| Real API | `real-api/payroll.spec.ts`, `real-api/policy-settings.spec.ts` | 2 passed (the advance-only dialog, no personal loan offered); 2 passed |
+| Codex | `codex exec -s read-only` | 2 High and 1 Medium: one High and the Medium fixed (the database checks the advance share; the share is capped at 100%), one High not a defect (a test name, renamed); see IMP-164/165 as built |
+
+Evidence: `.project/implementation/evidence/loan-settings/` (screenshots from the mock e2e, not committed by this unit).

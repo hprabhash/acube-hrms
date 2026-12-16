@@ -62,6 +62,8 @@ function reasonWords(p: Schemas["LoanProduct"], rule: Rule): string | null {
       return `Needs ${years(rule.loanMinServiceYears)} of service`;
     case "open":
       return "One already open";
+    case "off":
+      return "Not offered";
     default:
       return null;
   }
@@ -74,6 +76,8 @@ export function loanRefusal(f: Fail): string {
         return "You already have one open. Close it before asking for another.";
       case "not_eligible":
         return "You are not eligible for this yet.";
+      case "product_off":
+        return "Your company does not offer this now.";
       case "not_pending":
         return "Only a request payroll has not decided can be cancelled.";
       case "no_employee_record":
@@ -87,6 +91,14 @@ export function loanRefusal(f: Fail): string {
   }
   return failMessage(f);
 }
+
+/** The products the company offers (IMP-164: personal loans are off by default). */
+export const offeredKinds = (m: Mine): LoanKind[] => (["advance", "loan"] as const).filter((k) => m[k].offered);
+
+/** "one month's net pay", or the company's share of it (IMP-164). */
+export const advanceShare = (rule: Rule) =>
+  rule.advanceNetPercent === 100 ? "one month's net pay" : `${rule.advanceNetPercent}% of a month's net pay`;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type Load = { kind: "loading" } | Result<Mine>;
 type Preset = { kind: LoanKind; amount?: number; months: number };
@@ -133,7 +145,9 @@ export function MyLoans({ api }: { api: ApiClient }) {
   const active = d.loans.filter((l) => l.status === "active");
   const outstanding = active.reduce((s, l) => s + paise(l.outstanding), 0n);
   const any = d.advance.available || d.loan.available;
-  const defaultKind: LoanKind = d.advance.available || !d.loan.available ? "advance" : "loan";
+  const kinds = offeredKinds(d);
+  const defaultKind: LoanKind = d.advance.available || (!d.loan.available && d.advance.offered) ? "advance" : "loan";
+  const askWords = kinds.length === 2 ? "Request advance or loan" : kinds[0] === "loan" ? "Request a loan" : "Request an advance";
 
   async function cancel(l: Loan) {
     setProblem(null);
@@ -153,7 +167,7 @@ export function MyLoans({ api }: { api: ApiClient }) {
         actions={
           <button type="button" className={primaryClass} disabled={!any} onClick={() => setForm({ kind: defaultKind, months: DEFAULTS[defaultKind].months })}>
             <Plus aria-hidden="true" className="size-[15px]" />
-            Request advance or loan
+            {askWords}
           </button>
         }
       />
@@ -171,14 +185,24 @@ export function MyLoans({ api }: { api: ApiClient }) {
       <Kpis label="Loans at a glance">
         <Kpi
           label="Advance you can take"
-          value={d.netPay ? money(d.advance.limit) : "—"}
-          detail={d.advance.reason === "no_pay" ? "After your first paid payslip" : d.advance.reason === "open" ? "An advance is open" : "One month's net pay"}
+          value={d.advance.offered && d.netPay ? money(d.advance.limit) : "—"}
+          detail={
+            !d.advance.offered
+              ? "Not offered by your company"
+              : d.advance.reason === "no_pay"
+                ? "After your first paid payslip"
+                : d.advance.reason === "open"
+                  ? "An advance is open"
+                  : capital(advanceShare(d.rule))
+          }
         />
-        <Kpi
-          label="Personal loan limit"
-          value={money(d.loan.limit)}
-          detail={`Eligible after ${years(d.rule.loanMinServiceYears)} of service${d.loan.reason === "service" ? "" : " · you qualify"}`}
-        />
+        {d.loan.offered && (
+          <Kpi
+            label="Personal loan limit"
+            value={money(d.loan.limit)}
+            detail={`Eligible after ${years(d.rule.loanMinServiceYears)} of service${d.loan.reason === "service" ? "" : " · you qualify"}`}
+          />
+        )}
         <Kpi
           label="Outstanding"
           value={money(rupees(outstanding))}
@@ -194,9 +218,9 @@ export function MyLoans({ api }: { api: ApiClient }) {
       <div className="grid items-start gap-5 min-[1181px]:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-5">
           <Borrow mine={d} activeCount={active.length} onRequest={(kind) => setForm({ kind, months: DEFAULTS[kind].months })} />
-          <Planner api={api} mine={d} onRequest={(p) => setForm(p)} />
+          {kinds.length > 0 && <Planner api={api} mine={d} onRequest={(p) => setForm(p)} />}
           <History loans={d.loans} onCancel={cancel} />
-          <GoodToKnow rule={d.rule} />
+          <GoodToKnow rule={d.rule} kinds={kinds} />
         </div>
         <div className="flex min-w-0 flex-col gap-5">
           <GratuityPanel state={gratuity} />
@@ -226,14 +250,14 @@ export function MyLoans({ api }: { api: ApiClient }) {
 function Borrow({ mine, activeCount, onRequest }: { mine: Mine; activeCount: number; onRequest: (k: LoanKind) => void }) {
   const r = mine.rule;
   const rate = r.annualRateBp / 100;
-  const cards: { kind: LoanKind; icon: ReactNode; tone: string; who: string; limit: string; sub: string; facts: [string, string][]; button: string }[] = [
+  const all: { kind: LoanKind; icon: ReactNode; tone: string; who: string; limit: string; sub: string; facts: [string, string][]; button: string }[] = [
     {
       kind: "advance",
       icon: <IndianRupee aria-hidden="true" className="size-[18px]" />,
       tone: "bg-ac-info-soft text-ac-info",
       who: "For short-term needs",
       limit: mine.netPay ? money(mine.advance.limit) : "—",
-      sub: "One month's net pay",
+      sub: capital(advanceShare(r)),
       facts: [
         ["Interest", "Interest-free"],
         ["Recovery", `${r.advanceMonths.min} to ${r.advanceMonths.max} months`],
@@ -256,6 +280,7 @@ function Borrow({ mine, activeCount, onRequest }: { mine: Mine; activeCount: num
       button: "Request loan",
     },
   ];
+  const cards = all.filter((c) => mine[c.kind].offered);
   return (
     <Panel
       id="loans-borrow-h"
@@ -267,7 +292,10 @@ function Borrow({ mine, activeCount, onRequest }: { mine: Mine; activeCount: num
       }
       side={<Chip tone={activeCount ? "neu" : "ok"}>{activeCount ? `${activeCount} being recovered` : "No active loans"}</Chip>}
     >
-      <div className="grid gap-3.5 px-[18px] pt-4 pb-[18px] min-[761px]:grid-cols-2">
+      {cards.length === 0 && (
+        <p className="px-[18px] pt-4 pb-[18px] text-[13px] text-ac-muted">Your company does not offer loans or advances at the moment.</p>
+      )}
+      <div className={cn("grid gap-3.5 px-[18px] pt-4 pb-[18px] min-[761px]:grid-cols-2", cards.length === 0 && "hidden")}>
         {cards.map((c) => {
           const p = c.kind === "advance" ? mine.advance : mine.loan;
           const why = reasonWords(p, r);
@@ -338,10 +366,12 @@ function maxFor(mine: Mine, kind: LoanKind) {
 }
 
 function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onRequest: (p: Preset) => void }) {
-  const [kind, setKind] = useState<LoanKind>("advance");
+  const kinds = offeredKinds(mine);
+  const first = kinds[0] ?? "advance";
+  const [kind, setKind] = useState<LoanKind>(first);
   const max = maxFor(mine, kind);
-  const [amount, setAmount] = useState(Math.min(DEFAULTS.advance.amount, maxFor(mine, "advance")));
-  const [months, setMonths] = useState(DEFAULTS.advance.months);
+  const [amount, setAmount] = useState(Math.min(DEFAULTS[first].amount, maxFor(mine, first)));
+  const [months, setMonths] = useState(DEFAULTS[first].months);
   const quoted = useQuote(api, kind, amount, months);
   const q = quoted.quote;
   const share = q?.sharePct ?? null;
@@ -361,7 +391,11 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
         <div className="flex flex-col gap-5 border-ac-border px-5 py-[18px] max-[760px]:border-b min-[761px]:border-r">
           <div className="grid gap-2">
             <span className="text-[12.5px] font-medium text-ac-fg-2">Type</span>
-            <Segmented label="Loan type" value={kind} options={[["advance", KIND_WORDS.advance], ["loan", KIND_WORDS.loan]]} onChange={choose} />
+            {kinds.length > 1 ? (
+              <Segmented label="Loan type" value={kind} options={kinds.map((k) => [k, KIND_WORDS[k]] as [LoanKind, string])} onChange={choose} />
+            ) : (
+              <span className="text-[13px] font-semibold text-ac-fg">{KIND_WORDS[kind]}</span>
+            )}
           </div>
           <div className="grid gap-2">
             <div className="flex items-baseline justify-between gap-3">
@@ -550,17 +584,24 @@ function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Lo
   );
 }
 
-function GoodToKnow({ rule }: { rule: Rule }) {
+function GoodToKnow({ rule, kinds }: { rule: Rule; kinds: LoanKind[] }) {
+  const both = kinds.length === 2;
   const items: [ReactNode, string, string][] = [
     [<Receipt key="i" aria-hidden="true" className="size-4" />, "Recovered from salary", "Instalments are deducted in each monthly payroll run, starting with the run of the month it is approved."],
-    [<Layers key="i" aria-hidden="true" className="size-4" />, "One at a time", "You can have one advance and one loan open at once. Close one before taking another."],
+    [
+      <Layers key="i" aria-hidden="true" className="size-4" />,
+      "One at a time",
+      both
+        ? "You can have one advance and one loan open at once. Close one before taking another."
+        : `You can have one ${kinds[0] === "loan" ? "loan" : "advance"} open at once. Close it before taking another.`,
+    ],
     [<CircleCheck key="i" aria-hidden="true" className="size-4" />, "Pay off early, no charge", "Ask payroll to settle the balance in one go from your next salary; interest not yet due is waived."],
     [
       <Info key="i" aria-hidden="true" className="size-4" />,
       "Tax on cheap loans",
       `Loans above ${money(rule.interestFreeUpTo)} at a concessional rate can be a taxable perquisite; payroll does not yet compute it.`,
     ],
-  ];
+  ].filter((_, i) => i < 3 || kinds.includes("loan")) as [ReactNode, string, string][];
   return (
     <Panel id="loans-faq-h" title="Good to know" sub={`Provisional loan policy, from ${rule.effectiveFrom.slice(0, 4)}`}>
       <ul className="grid min-[761px]:grid-cols-2">
@@ -591,6 +632,7 @@ function RequestForm({ api, mine, preset, onClose, onDone }: { api: ApiClient; m
   const amountId = useId();
   const purposeId = useId();
   const rule = mine.rule;
+  const kinds = offeredKinds(mine);
   const n = /^\d+$/.test(amount.trim()) ? Number(amount.trim()) : null;
   const span = kind === "advance" ? rule.advanceMonths : rule.loanMonths;
 
@@ -598,7 +640,7 @@ function RequestForm({ api, mine, preset, onClose, onDone }: { api: ApiClient; m
   if (!amount.trim()) errors.amount = "Amount is required.";
   else if (!n) errors.amount = "Enter a whole number of rupees, more than zero.";
   else if (kind === "advance" && mine.netPay && paise(`${n}.00`) > paise(mine.advance.limit))
-    errors.amount = `Advances are limited to one month's net pay (${money(mine.advance.limit)}).`;
+    errors.amount = `Advances are limited to ${advanceShare(rule)} (${money(mine.advance.limit)}).`;
   else if (kind === "loan" && paise(`${n}.00`) > paise(mine.loan.limit)) errors.amount = `Loans are limited to ${money(mine.loan.limit)}.`;
   if (months === null) errors.months = "Recover over is required.";
   else if (months > span.max || months < span.min)
@@ -635,19 +677,30 @@ function RequestForm({ api, mine, preset, onClose, onDone }: { api: ApiClient; m
   const req = <span className="text-ac-error"> *</span>;
 
   return (
-    <FormDialog open onOpenChange={(o) => !o && onClose()} title="Request an advance or loan" description="Reviewed by payroll" submitLabel="Submit request" busy={busy} problem={problem} onSubmit={submit}>
-      <div className="grid gap-1.5">
-        <span className="text-[13px] font-semibold text-ac-fg">Type{req}</span>
-        <Segmented
-          label="Type"
-          value={kind}
-          options={[["advance", KIND_WORDS.advance], ["loan", KIND_WORDS.loan]]}
-          onChange={(k) => {
-            setKind(k);
-            setMonths(DEFAULTS[k].months);
-          }}
-        />
-      </div>
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={kinds.length === 2 ? "Request an advance or loan" : `Request ${kind === "advance" ? "an advance" : "a loan"}`}
+      description="Reviewed by payroll"
+      submitLabel="Submit request"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      {kinds.length === 2 && (
+        <div className="grid gap-1.5">
+          <span className="text-[13px] font-semibold text-ac-fg">Type{req}</span>
+          <Segmented
+            label="Type"
+            value={kind}
+            options={kinds.map((k) => [k, KIND_WORDS[k]] as [LoanKind, string])}
+            onChange={(k) => {
+              setKind(k);
+              setMonths(DEFAULTS[k].months);
+            }}
+          />
+        </div>
+      )}
       <div className="grid gap-1.5 sm:w-1/2">
         <label htmlFor={amountId} className="text-[13px] font-semibold text-ac-fg">
           Amount{req}

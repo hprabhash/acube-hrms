@@ -5636,3 +5636,38 @@ This was built to the IMP-162/163 spec in two parts: the API and database (IMP-1
   - The Go integration tests and the structure unit tests were written in staging before the handlers were copied in, but were first run after them, so they were not red on behaviour.
   - The web tests were written with the screens and were first run after them, so they were not red first. One locked-state assertion failed on its first run: jsdom does not reflect a disabled fieldset in `.disabled`. It now checks `:disabled`.
   - The contract test's idempotent count was raised from 48 to 49 for the new operation before it was run, so it was not run red.
+
+## IMP-164 and IMP-165 as built: Loans and advances settings (2026-12-16)
+
+This was built to the IMP-164/165 spec in two parts: the API and database (IMP-164) and the screens (IMP-165). It follows the owner decision of 2026-12-16 (item 12; BR-LOAN-001): salary advances only, personal loans off and switchable on later. Every value is a provisional default with its source; no compliance is claimed.
+
+- **Database (00077):**
+  - `loan_settings`, one row per company (a new company gets its own through a definer trigger on `tenants`), with column comments giving each source:
+    - `advances_enabled` (on), `advance_net_percent` (100: one month's net pay of the latest paid monthly payslip; 1 to 100, so a company may lower the owner's limit but not raise it), `advance_min_months` 2 and `advance_max_months` 6; an advance is always interest-free;
+    - `personal_loans_enabled` (off), and the IMP-108 values kept for when they are switched on: `loan_limit` Rs 3,00,000, `loan_min_service_years` 1, `loan_min_months` 2 and `loan_max_months` 24, `loan_interest_free_up_to` Rs 20,000, `loan_annual_rate_bp` 600;
+    - `share_guideline_percent` 40 (flagged on the page, never refused).
+  - Checks: whole rupees, ranges, the shortest tenure not above the longest; never deleted.
+  - RLS: read by all-branch holders of `payroll.settings.manage`, `payroll.salary.manage` or `payroll.salary.view`; changed (column grants only) by all-branch `payroll.settings.manage`.
+  - Area `loans` of the IMP-152 framework (sort 13, period kind `none`: a change applies from the company's today, screen `/payroll/settings/loans`): a baseline version per company, the version trigger and the lock guard (ACB11, 409 `setting_locked`).
+  - `app.loan_rules_of(tenant)` (owner only) and `app.loan_rules()` (any bound user): the values in force with the latest version, its source and date.
+  - `employee_loans.settings_version`: the version a request was made under (null for older requests), set by the database. A BEFORE INSERT definer trigger refuses, for bound users, a product that is off (ACB13, 409 `product_off`), a tenure outside the version's range, an advance without a paid regular payslip or above the version's share of its net pay (floored to the paisa, as the API does), a personal loan above its limit, and a rate other than the version's (0 for an advance; the version's rate on a personal loan above the interest-free amount) (23514). Approval, rejection, cancellation and recovery of an existing loan never read the settings, so a switch never changes its terms.
+- **API:**
+  - `GET /loan-settings` (the three reader permissions, all branches) and `PUT /loan-settings` (`payroll.settings.manage`, all branches; If-Match, 412/428; audited `loan.settings_updated`). 422 for a range (pointer to the field); a locked area is 409 `setting_locked`. The PUT body's month ranges are a closed `MonthRangePut`; `PolicySettingArea` gains `loans`.
+  - `GET /me/loans`: each product carries `offered`, and the reason `off` when the company does not offer it; the advance limit is the share of net pay; the rule carries `version` and `advanceNetPercent`.
+  - `POST /me/loans` and `GET /me/loans/quote`: a product that is off is 409 `product_off` (also when it is switched off between the read and the insert, from ACB13). The advance limit message names the share.
+  - Package `loanplan`: `FromSettings` builds the rule from the company's values (the perquisite threshold stays the coded tax value, BR-TAX-002); `Plan` refuses a product that is off (`ErrOff`); `AdvanceLimit` floors net pay times the percentage.
+  - Demo data: Lakshmi's pending request is now an advance (personal loans are off by default).
+- **Screens:**
+  - **Payroll › Settings › Loans and advances** (`/payroll/settings/loans`, linked from Payroll settings): Salary advances (offer, share of net pay, months), Personal loans (offer; the values kept and disabled while off), and the repayment guide; a Provisional mark, the area's source, the lock note (read-only under an org admin's lock, and for readers). Saving says the change applies to requests made from now on and loans already requested keep their terms. Field errors come from the form's checks and the API's 422 pointers.
+  - **My loans (`/loans`):** only the products the company offers are shown in the key figures, the cards, the planner and the request form (no type choice when one is offered; the button and dialog say "Request an advance"); "Not offered" as a reason; a page with nothing offered says so; the advance limit names the company's share; "Good to know" drops the loan-only notes when loans are off.
+- **Deviations from the spec:** none in scope. The share guideline is a setting but only flags (as before).
+- **Agent defaults (recorded, not invented rules):** the advance limit is a percentage of net pay (100 = the owner's "one month's net", also the ceiling); readers of the settings are the salary readers as well as the settings holder; the period kind is `none` (a change applies to requests from the company's today).
+- **Codex review** (read-only): two High and one Medium.
+  - **High (fixed):** the advance limit was checked only by the API; a direct insert as `acube_app` could exceed the share of net pay. The guard now reads the latest paid regular payslip's net pay (as the API does) and refuses an advance without one, or above the share. Tests were added first and ran red; `73_employee_loans.sql` gives its two borrowers a paid July payslip (fixture data).
+  - **High (not a defect, wording changed):** the test "not over one month" was read as a net-pay check; it is the tenure (1 month is below the minimum of 2), and it passed for that reason. Renamed "not recovered in a single month".
+  - **Medium (fixed):** the share of net pay could be set up to 300%, above the owner's "up to one month's net pay". The ceiling is now 100% in the database check, the Go validation and rule, the contract (`maximum: 100`) and the form. Tests for 101% were added first and ran red (database, loanplan, form).
+- **Test-first record:**
+  - `101_loan_settings.sql` ran red at migration 76 (relation `loan_settings` does not exist); every other file passed.
+  - The Go integration tests (`TestLoanSettings`, the adapted `TestLoans`) ran red against the version-76 test template (500 and relation missing) before it was rebuilt, then passed. The `loanplan` settings tests were written with `settings.go` in staging and first run after it, so they were not red on behaviour.
+  - The two new `loans.test.tsx` cases ran red against the screen at HEAD (2 failed, 14 passed); `loan-settings.test.tsx` was written before its screen existed in the repository but was first run with it.
+  - The Codex fixes were test-first, as above.

@@ -247,7 +247,7 @@ function notificationsFor(url, body) {
   return { ...body, data: body.data.filter((n) => (!category || n.category === category) && (!unread || !n.readAt)) };
 }
 const LOAN_RULE = {
-  effectiveFrom: "2026-04-01", source: "Provisional default (BR-LOAN-001 open)", advanceMonths: { min: 2, max: 6 }, loanMonths: { min: 2, max: 24 },
+  version: 2, effectiveFrom: "2026-12-16", source: "Company setting", advanceNetPercent: 100, advanceMonths: { min: 2, max: 6 }, loanMonths: { min: 2, max: 24 },
   loanLimit: "300000.00", loanMinServiceYears: 1, interestFreeUpTo: "20000.00", annualRateBp: 600, shareGuidelinePct: 40, perquisiteThreshold: "20000.00",
 };
 const LOAN = (over) => ({
@@ -2312,8 +2312,8 @@ Object.assign(LISTS, {
   // Loans and advances (IMP-109): every status, a long name, a loan being settled.
   "/api/v1/me/loans": {
     rule: LOAN_RULE, netPay: "86800.00", serviceMonths: 34,
-    advance: { limit: "86800.00", available: false, reason: "open" },
-    loan: { limit: "300000.00", available: true, reason: null },
+    advance: { limit: "86800.00", available: false, offered: true, reason: "open" },
+    loan: { limit: "300000.00", available: true, offered: true, reason: null },
     loans: [
       LOAN({ id: id(1791), number: "LN-2026-014", status: "active", recovered: "10000.00", outstanding: "20000.00", recoveries: 1, startPeriod: "2026-11", endPeriod: "2027-01" }),
       LOAN({ id: id(1792), number: "LN-2026-019", kind: "loan", status: "pending", principal: "120000.00", months: 24, instalment: "5319.00", interest: "7656.00", totalRepayable: "127656.00", annualRateBp: 600, purpose: "Home repairs" }),
@@ -2510,6 +2510,22 @@ Object.assign(LISTS, {
       by: "Karthik Raman Subramanian Iyer",
       reason: "Wednesday's hours belonged to the Claims Portal pre-authorisation work, not the store systems project",
     },
+  },
+  // IMP-165: Payroll › Settings › Loans and advances (e2e/loan-settings.spec.ts), the owner's
+  // defaults: advances only, personal loans off with their values kept.
+  "/api/v1/loan-settings": {
+    advancesEnabled: true,
+    advanceNetPercent: 100,
+    advanceMonths: { min: 2, max: 6 },
+    personalLoansEnabled: false,
+    loanLimit: "300000.00",
+    loanMinServiceYears: 1,
+    loanMonths: { min: 2, max: 24 },
+    interestFreeUpTo: "20000.00",
+    annualRateBp: 600,
+    shareGuidelinePct: 40,
+    source: "Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)",
+    version: '"1"',
   },
   "/api/v1/timesheet-settings": {
     deadlineWeekday: 1,
