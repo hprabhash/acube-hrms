@@ -86,13 +86,14 @@ approvals-inbox:
     tags: [Approvals]
     summary: Approvals inbox
     description: >-
-      Requests with a pending step assigned to the caller (APR-001), oldest first. The only request
-      type today is `leave.request`, with one step on a provisional route (IMP-066); other modules
-      add types when their decisions are made, and routes wait for BR-APR-001.
+      Requests with a pending step the caller may decide (APR-001), oldest first: their own steps,
+      steps escalated to them as HR, and the steps of an approver who delegated to them for today
+      (IMP-158). Each request says how the caller acts on it (`actingAs`) and whether it is overdue
+      (it has waited the company's reminder working days).
     x-acube-authorization:
       permission: self
       scopes: [own]
-      resourceCheck: Only requests where the caller is the approver of a pending step.
+      resourceCheck: Only requests with a pending step the caller approves, was escalated or was delegated today.
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
     x-acube-audit: none
@@ -163,7 +164,9 @@ approval-step-decision:
     tags: [Approvals]
     summary: Approve or reject a step
     description: >-
-      Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step
+      Decides a pending step the caller approves, was escalated (HR, IMP-158) or holds by an
+      approver's delegation for today (APR-002, APR-005); the original approver keeps deciding after an
+      escalation. Nobody decides their own request (APR-006, 403). A step
       that is no longer pending returns 409. Rejecting closes the request. A resignation's step
       (exit.resignation; IMP-124) is approved, never rejected (422 /decision), and approving it
       accepts the resignation, with lastWorkingDay if the approver proposes another day (audited
@@ -172,7 +175,9 @@ approval-step-decision:
     x-acube-authorization:
       permission: approvals.decide
       scopes: [team, project, branch, all]
-      resourceCheck: The caller must be the step's approver and not the requester.
+      resourceCheck: >-
+        The caller must be the step's approver, the HR holder it was escalated to, or the approver's
+        delegate today (never for bank or PAN changes), and not the requester.
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: personal
     x-acube-audit: approval.step_decided / exit.accepted / employee.bank_change_approved / employee.bank_change_rejected / employee.pan_change_approved / employee.pan_change_rejected
@@ -217,3 +222,206 @@ approval-step-decision:
       "404": *r404
       "409": *r409
       "422": *r422
+
+_settingsExample: &settingsExample
+  reminderWorkingDays: 2
+  escalationWorkingDays: 5
+  delegationEnabled: true
+  source: Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)
+  version: '"2026-12-16T05:00:00.000000Z"'
+
+_delegationExample: &delegationExample
+  id: 00000000-0000-7000-8000-0000000000d1
+  from: { id: 00000000-0000-7000-8000-0000000000ce, displayName: Example approver }
+  to: { id: 00000000-0000-7000-8000-0000000000cf, displayName: Example delegate }
+  startDate: "2026-12-21"
+  endDate: "2026-12-31"
+  reason: Annual leave
+  status: scheduled
+  createdAt: "2026-12-16T05:00:00Z"
+  cancelledAt: null
+
+_approver: &approver
+  permission: approvals.decide
+  scopes: [own]
+  resourceCheck: >-
+    The caller's own delegations, given (as an approver holding approvals.decide or leave.manage)
+    or received; another person's IDs return 404.
+
+_settingsOwner: &settingsOwner
+  permission: organization.settings.manage
+  scopes: [all]
+  resourceCheck: >-
+    Company-wide settings for an org admin or HR (all-branch organization.settings.manage or
+    leave.manage); a branch-limited grant is refused (403).
+
+approval-settings:
+  get:
+    operationId: getApprovalSettings
+    tags: [Approvals]
+    summary: Approval reminder, escalation and delegation settings
+    description: >-
+      The working days before an approver is reminded and before a step escalates to HR (0 turns
+      either off), and whether approvers may delegate (IMP-158; owner decision 2026-12-16 item 14,
+      BR-APR-001: provisional defaults 2, 5 and on), with the source of the values in force.
+    x-acube-authorization: *settingsOwner
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalSettings"
+            example: *settingsExample
+  put:
+    operationId: updateApprovalSettings
+    tags: [Approvals]
+    summary: Change the approval settings
+    description: >-
+      A new version of the approvals area (IMP-152), used by the next run of the reminder job; a
+      locked area is 409 setting_locked. Escalation must come after the reminder when both are on
+      (422 /escalationWorkingDays).
+    security: *unsafe
+    x-acube-authorization: *settingsOwner
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: approval.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/approvals.yaml#/ApprovalSettingsPut"
+          example: { reminderWorkingDays: 3, escalationWorkingDays: 6, delegationEnabled: true }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalSettings"
+            example: *settingsExample
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+me-approval-delegations:
+  get:
+    operationId: listMyApprovalDelegations
+    tags: [Approvals]
+    summary: My approval delegations
+    description: >-
+      The delegations the caller gave and those given to them, newest start first, with whether
+      the company allows delegation (IMP-158).
+    x-acube-authorization: *approver
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Delegations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalDelegationList"
+            example: { data: [*delegationExample], delegationEnabled: true }
+  post:
+    operationId: createApprovalDelegation
+    tags: [Approvals]
+    summary: Delegate my approvals for a date range
+    description: >-
+      Hands the caller's pending approval steps to another person who decides approvals, from a
+      start date (today or later) to an end date, with a reason (3 to 500 characters). The caller
+      keeps deciding too. Bank and PAN change requests are never delegated. 403 unless the caller
+      decides approvals; 409 delegation_off when the company has turned delegation off; 409
+      overlapping_delegation when it overlaps another of the caller's; 422 for the delegate (not
+      the caller, an active user holding approvals.decide), the dates or the reason.
+    security: *unsafe
+    x-acube-authorization: *approver
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: approval.delegation_created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/approvals.yaml#/ApprovalDelegationCreate"
+          example:
+            toUserId: 00000000-0000-7000-8000-0000000000cf
+            startDate: "2026-12-21"
+            endDate: "2026-12-31"
+            reason: Annual leave
+    responses:
+      <<: *guarded
+      "201":
+        description: Delegated.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalDelegation"
+            example: *delegationExample
+      "409": *r409
+      "422": *r422
+
+me-approval-delegation:
+  parameters:
+    - name: delegationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: cancelApprovalDelegation
+    tags: [Approvals]
+    summary: Cancel a delegation before it starts
+    description: >-
+      Cancels one of the caller's delegations that has not started (kept, marked cancelled); a
+      started or cancelled one is 409 not_cancellable.
+    security: *unsafe
+    x-acube-authorization: *approver
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: approval.delegation_cancelled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+me-approval-delegates:
+  get:
+    operationId: listApprovalDelegates
+    tags: [Approvals]
+    summary: People I can delegate to
+    description: The company's active users who decide approvals, other than the caller, by name (IMP-158).
+    x-acube-authorization: *approver
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: People.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalDelegateList"
+            example: { data: [{ id: 00000000-0000-7000-8000-0000000000cf, displayName: Example delegate }] }

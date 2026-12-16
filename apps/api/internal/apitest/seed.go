@@ -486,6 +486,11 @@ func SeedBrowser(e *Env) {
 		// uploads their documents.
 		e.Grant(hr, "employees.records.view", "employees.documents.view", "employees.documents.manage")
 		seedBrowserShifts(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "911", 1))
+		// The approval delegation journey (IMP-159): Arya decides approvals and delegates them to
+		// Bina, who decides approvals too. Accounts of their own keep the shared ones under the
+		// sign-in limit (KL-115).
+		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "arya@", 1), "Arya Approver"), "approvals.decide")
+		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "bina@", 1), "Bina Backup"), "approvals.decide")
 	}
 }
 

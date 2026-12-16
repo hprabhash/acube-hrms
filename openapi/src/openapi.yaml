@@ -33,7 +33,7 @@ tags:
   - name: Files
     description: Private uploads and downloads through short-lived pre-signed URLs (SEC-003).
   - name: Approvals
-    description: Approval inbox and decisions, without routes (APR; routes wait for BR-APR-001).
+    description: Approval inbox and decisions on one-step provisional routes, with reminders, escalation and delegation (APR; BR-APR-001 decided 2026-12-16, item 14).
   - name: Leave
     description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
   - name: Attendance
@@ -209,6 +209,14 @@ paths:
     $ref: paths/approvals.yaml#/approval-request
   /approvals/requests/{requestId}/steps/{stepId}/decision:
     $ref: paths/approvals.yaml#/approval-step-decision
+  /approval-settings:
+    $ref: paths/approvals.yaml#/approval-settings
+  /me/approval-delegations:
+    $ref: paths/approvals.yaml#/me-approval-delegations
+  /me/approval-delegations/{delegationId}:
+    $ref: paths/approvals.yaml#/me-approval-delegation
+  /me/approval-delegates:
+    $ref: paths/approvals.yaml#/me-approval-delegates
   /leave/settings:
     $ref: paths/leave.yaml#/leave-settings
   /leave/policy:

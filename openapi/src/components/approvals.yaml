@@ -27,6 +27,19 @@ ApprovalStep:
         - type: "null"
     comment:
       type: [string, "null"]
+    remindedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the approver was reminded about this pending step (IMP-158); null if not.
+    escalatedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the step was escalated to HR (IMP-158); null if not.
+    escalatedTo:
+      description: The HR holder the step was escalated to, who may decide it as well as the approver.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/UserRef"
+        - type: "null"
 ApprovalRequest:
   type: object
   required:
@@ -66,6 +79,22 @@ ApprovalRequest:
       type: array
       items:
         $ref: "#/ApprovalStep"
+    actingAs:
+      type: string
+      enum: [approver, escalated, delegate]
+      description: >-
+        In the inbox (IMP-158): how the caller may decide the pending step: as its approver, as the
+        HR holder it was escalated to, or as the approver's delegate today.
+    delegatedBy:
+      description: In the inbox, for a delegate, the approver who delegated the step.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/UserRef"
+        - type: "null"
+    overdue:
+      type: boolean
+      description: >-
+        In the inbox (IMP-158): the pending step has waited the company's reminder working days (or
+        the escalation's, with reminders off).
 ApprovalRequestPage:
   type: object
   required: [data, page]
@@ -95,3 +124,105 @@ ApprovalDecision:
         approver proposes instead of the one asked for, from today to a year ahead (422
         /lastWorkingDay; also for any other request type). A resignation is accepted, never
         rejected (422 /decision).
+ApprovalSettings:
+  type: object
+  required: [reminderWorkingDays, escalationWorkingDays, delegationEnabled, source, version]
+  properties:
+    reminderWorkingDays:
+      type: integer
+      minimum: 0
+      maximum: 30
+      description: Working days after the submission day before the approver is reminded once; 0 never.
+    escalationWorkingDays:
+      type: integer
+      minimum: 0
+      maximum: 60
+      description: Working days after the submission day before the step escalates once to an all-branch HR holder; 0 never.
+    delegationEnabled:
+      type: boolean
+    source:
+      type: string
+      description: The source of the values in force (the latest version's, else the owner's default).
+    version:
+      type: string
+      description: The ETag value for If-Match.
+ApprovalSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [reminderWorkingDays, escalationWorkingDays, delegationEnabled]
+  properties:
+    reminderWorkingDays:
+      type: integer
+      minimum: 0
+      maximum: 30
+    escalationWorkingDays:
+      type: integer
+      minimum: 0
+      maximum: 60
+    delegationEnabled:
+      type: boolean
+ApprovalDelegation:
+  type: object
+  required: [id, from, to, startDate, endDate, reason, status, createdAt, cancelledAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    from:
+      $ref: "./common.yaml#/schemas/UserRef"
+    to:
+      $ref: "./common.yaml#/schemas/UserRef"
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
+    reason:
+      type: string
+    status:
+      type: string
+      enum: [scheduled, active, ended, cancelled]
+      description: By the company's today.
+    createdAt:
+      type: string
+      format: date-time
+    cancelledAt:
+      type: [string, "null"]
+      format: date-time
+ApprovalDelegationList:
+  type: object
+  required: [data, delegationEnabled]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/ApprovalDelegation"
+    delegationEnabled:
+      type: boolean
+ApprovalDelegationCreate:
+  type: object
+  additionalProperties: false
+  required: [toUserId, startDate, endDate, reason]
+  properties:
+    toUserId:
+      type: string
+      format: uuid
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+ApprovalDelegateList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "./common.yaml#/schemas/UserRef"

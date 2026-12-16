@@ -4,7 +4,9 @@
 // that module: leave requests (leave.request), attendance corrections (attendance.correction),
 // timesheet weeks, reimbursement claims, resignations (exit.resignation, IMP-124: approved
 // only, with an optional proposed last working day) and bank account and PAN change requests
-// (employee.bank_change, employee.pan_change; IMP-142: approval applies the change).
+// (employee.bank_change, employee.pan_change; IMP-142: approval applies the change). IMP-158 adds the
+// inbox's delegated and escalated steps, the overdue mark, and the settings and delegations
+// (delegation.go).
 package approvals
 
 import (
@@ -66,10 +68,15 @@ func steps(ctx context.Context, tx db.Tx, rs []api.ApprovalRequest) error {
 		ids[i], at[rs[i].Id] = rs[i].Id, i
 		rs[i].Steps = []api.ApprovalStep{}
 	}
+	// IMP-158: a step's reminder and escalation (approval_step_events), when the caller may see them.
 	rows, err := tx.Query(ctx, `SELECT s.approval_request_id, s.id, s.step_number, s.status, s.decided_at, s.comment,
-		a.id, a.display_name, d.id, d.display_name
+		a.id, a.display_name, d.id, d.display_name,
+		(SELECT e.created_at FROM approval_step_events e WHERE e.approval_step_id = s.id AND e.kind = 'reminded'),
+		x.created_at, x.user_id, xu.display_name
 		FROM approval_steps s JOIN users a ON a.tenant_id = s.tenant_id AND a.id = s.approver_user_id
 		LEFT JOIN users d ON d.tenant_id = s.tenant_id AND d.id = s.decided_by_user_id
+		LEFT JOIN approval_step_events x ON x.approval_step_id = s.id AND x.kind = 'escalated'
+		LEFT JOIN users xu ON xu.tenant_id = x.tenant_id AND xu.id = x.user_id
 		WHERE s.approval_request_id = ANY($1) ORDER BY s.step_number`, ids)
 	if err != nil {
 		return err
@@ -79,16 +86,65 @@ func steps(ctx context.Context, tx db.Tx, rs []api.ApprovalRequest) error {
 		var req openapi_types.UUID
 		var s api.ApprovalStep
 		var status string
-		var dID *openapi_types.UUID
-		var dName *string
-		if err := rows.Scan(&req, &s.Id, &s.StepNumber, &status, &s.DecidedAt, &s.Comment, &s.Approver.Id, &s.Approver.DisplayName, &dID, &dName); err != nil {
+		var dID, xID *openapi_types.UUID
+		var dName, xName *string
+		if err := rows.Scan(&req, &s.Id, &s.StepNumber, &status, &s.DecidedAt, &s.Comment, &s.Approver.Id, &s.Approver.DisplayName, &dID, &dName,
+			&s.RemindedAt, &s.EscalatedAt, &xID, &xName); err != nil {
 			return err
 		}
 		s.Status = api.ApprovalStepStatus(status)
 		if dID != nil && dName != nil {
 			s.DecidedBy = &api.UserRef{Id: *dID, DisplayName: *dName}
 		}
+		if xID != nil && xName != nil {
+			s.EscalatedTo = &api.UserRef{Id: *xID, DisplayName: *xName}
+		}
+		if s.RemindedAt != nil {
+			s.RemindedAt = module.Ptr(s.RemindedAt.UTC())
+		}
+		if s.EscalatedAt != nil {
+			s.EscalatedAt = module.Ptr(s.EscalatedAt.UTC())
+		}
 		rs[at[req]].Steps = append(rs[at[req]].Steps, s)
+	}
+	return rows.Err()
+}
+
+// acting fills, for the inbox, how the caller may decide each request's pending step (IMP-158), who
+// delegated it to them, and whether it is overdue.
+func acting(ctx context.Context, tx db.Tx, rs []api.ApprovalRequest) error {
+	if len(rs) == 0 {
+		return nil
+	}
+	ids := make([]openapi_types.UUID, len(rs))
+	at := map[openapi_types.UUID]int{}
+	for i := range rs {
+		ids[i], at[rs[i].Id] = rs[i].Id, i
+	}
+	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (s.approval_request_id) s.approval_request_id, app.approval_step_role(s.id),
+		app.approval_step_overdue(s.id), a.id, a.display_name
+		FROM approval_steps s JOIN users a ON a.tenant_id = s.tenant_id AND a.id = s.approver_user_id
+		WHERE s.approval_request_id = ANY($1) AND s.status = 'pending' ORDER BY s.approval_request_id, s.step_number`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var req openapi_types.UUID
+		var role *string
+		var overdue *bool
+		var by api.UserRef
+		if err := rows.Scan(&req, &role, &overdue, &by.Id, &by.DisplayName); err != nil {
+			return err
+		}
+		r := &rs[at[req]]
+		r.Overdue = module.Ptr(overdue != nil && *overdue)
+		if role != nil {
+			r.ActingAs = module.Ptr(api.ApprovalRequestActingAs(*role))
+			if *role == "delegate" {
+				r.DelegatedBy = &by
+			}
+		}
 	}
 	return rows.Err()
 }
@@ -148,8 +204,8 @@ func (h *Handlers) ListApprovalInbox(ctx context.Context, req api.ListApprovalIn
 		}
 		rows, err := tx.Query(ctx, `SELECT `+requestCols+` FROM approval_requests r
 			JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.requested_by_user_id
-			WHERE r.status = 'pending' AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
-			      AND s.approver_user_id = $1 AND s.status = 'pending')`+after+`
+			WHERE r.status = 'pending' AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id AND s.status = 'pending'
+			      AND (s.approver_user_id = $1 OR app.approval_step_role(s.id) IN ('escalated', 'delegate')))`+after+`
 			ORDER BY r.submitted_at, r.id LIMIT $2`, args...)
 		if err != nil {
 			return err
@@ -173,7 +229,10 @@ func (h *Handlers) ListApprovalInbox(ctx context.Context, req api.ListApprovalIn
 			bs, _ := json.Marshal(cursor{T: last.SubmittedAt, I: last.Id.String()})
 			out.Page.NextCursor = module.Ptr(base64.RawURLEncoding.EncodeToString(bs))
 		}
-		return steps(ctx, tx, out.Data)
+		if err := steps(ctx, tx, out.Data); err != nil {
+			return err
+		}
+		return acting(ctx, tx, out.Data)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -284,12 +343,6 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 	}
 	var r api.ApprovalRequest
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := module.Need(ctx, tx, "approvals.decide"); err != nil {
-			// A leave.manage holder named as the fallback approver may decide leave too.
-			if err2 := module.Need(ctx, tx, "leave.manage"); err2 != nil {
-				return err
-			}
-		}
 		var comment *string
 		if req.Body.Comment != nil {
 			if s := strings.TrimSpace(*req.Body.Comment); s != "" {
@@ -314,8 +367,23 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 		if err != nil {
 			return err
 		}
-		if requester.String() == b.UserID || approver.String() != b.UserID {
+		// IMP-158: the step's approver, the HR holder it was escalated to, or the approver's delegate
+		// today (never a bank or PAN change) may decide it; never the requester (APR-006).
+		var role *string
+		if err := tx.QueryRow(ctx, `SELECT app.approval_step_role($1)`, req.StepId).Scan(&role); err != nil {
+			return err
+		}
+		if requester.String() == b.UserID || role == nil {
 			return module.Refuse(httpx.Forbidden())
+		}
+		// An escalation goes to a holder of the module's manage code; the approver and a delegate
+		// decide approvals (a leave.manage holder named as the fallback approver may decide leave too).
+		if *role != "escalated" {
+			if err := module.Need(ctx, tx, "approvals.decide"); err != nil {
+				if err2 := module.Need(ctx, tx, "leave.manage"); err2 != nil {
+					return err
+				}
+			}
 		}
 		// A resignation's manager step (IMP-124) is accepted, never rejected, perhaps with another
 		// last working day; no other request takes a day.

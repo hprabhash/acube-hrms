@@ -120,6 +120,51 @@ func (e ApprovalDecisionDecision) Valid() bool {
 	}
 }
 
+// Defines values for ApprovalDelegationStatus.
+const (
+	ApprovalDelegationStatusActive    ApprovalDelegationStatus = "active"
+	ApprovalDelegationStatusCancelled ApprovalDelegationStatus = "cancelled"
+	ApprovalDelegationStatusEnded     ApprovalDelegationStatus = "ended"
+	ApprovalDelegationStatusScheduled ApprovalDelegationStatus = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalDelegationStatus enum.
+func (e ApprovalDelegationStatus) Valid() bool {
+	switch e {
+	case ApprovalDelegationStatusActive:
+		return true
+	case ApprovalDelegationStatusCancelled:
+		return true
+	case ApprovalDelegationStatusEnded:
+		return true
+	case ApprovalDelegationStatusScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApprovalRequestActingAs.
+const (
+	Approver  ApprovalRequestActingAs = "approver"
+	Delegate  ApprovalRequestActingAs = "delegate"
+	Escalated ApprovalRequestActingAs = "escalated"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalRequestActingAs enum.
+func (e ApprovalRequestActingAs) Valid() bool {
+	switch e {
+	case Approver:
+		return true
+	case Delegate:
+		return true
+	case Escalated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApprovalRequestStatus.
 const (
 	ApprovalRequestStatusApproved  ApprovalRequestStatus = "approved"
@@ -2423,6 +2468,7 @@ func (e PmFlagKind) Valid() bool {
 
 // Defines values for PolicySettingArea.
 const (
+	PolicySettingAreaApprovals     PolicySettingArea = "approvals"
 	PolicySettingAreaAttendance    PolicySettingArea = "attendance"
 	PolicySettingAreaExits         PolicySettingArea = "exits"
 	PolicySettingAreaHelpdesk      PolicySettingArea = "helpdesk"
@@ -2438,6 +2484,8 @@ const (
 // Valid indicates whether the value is a known member of the PolicySettingArea enum.
 func (e PolicySettingArea) Valid() bool {
 	switch e {
+	case PolicySettingAreaApprovals:
+		return true
 	case PolicySettingAreaAttendance:
 		return true
 	case PolicySettingAreaExits:
@@ -3899,10 +3947,55 @@ type ApprovalDecision struct {
 // ApprovalDecisionDecision defines model for ApprovalDecision.Decision.
 type ApprovalDecisionDecision string
 
+// ApprovalDelegateList defines model for ApprovalDelegateList.
+type ApprovalDelegateList struct {
+	Data []UserRef `json:"data"`
+}
+
+// ApprovalDelegation defines model for ApprovalDelegation.
+type ApprovalDelegation struct {
+	CancelledAt *time.Time         `json:"cancelledAt"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	EndDate     openapi_types.Date `json:"endDate"`
+	From        UserRef            `json:"from"`
+	Id          openapi_types.UUID `json:"id"`
+	Reason      string             `json:"reason"`
+	StartDate   openapi_types.Date `json:"startDate"`
+
+	// Status By the company's today.
+	Status ApprovalDelegationStatus `json:"status"`
+	To     UserRef                  `json:"to"`
+}
+
+// ApprovalDelegationStatus By the company's today.
+type ApprovalDelegationStatus string
+
+// ApprovalDelegationCreate defines model for ApprovalDelegationCreate.
+type ApprovalDelegationCreate struct {
+	EndDate   openapi_types.Date `json:"endDate"`
+	Reason    string             `json:"reason"`
+	StartDate openapi_types.Date `json:"startDate"`
+	ToUserId  openapi_types.UUID `json:"toUserId"`
+}
+
+// ApprovalDelegationList defines model for ApprovalDelegationList.
+type ApprovalDelegationList struct {
+	Data              []ApprovalDelegation `json:"data"`
+	DelegationEnabled bool                 `json:"delegationEnabled"`
+}
+
 // ApprovalRequest defines model for ApprovalRequest.
 type ApprovalRequest struct {
-	DecidedAt   *time.Time            `json:"decidedAt"`
-	Id          openapi_types.UUID    `json:"id"`
+	// ActingAs In the inbox (IMP-158): how the caller may decide the pending step: as its approver, as the HR holder it was escalated to, or as the approver's delegate today.
+	ActingAs  *ApprovalRequestActingAs `json:"actingAs,omitempty"`
+	DecidedAt *time.Time               `json:"decidedAt"`
+
+	// DelegatedBy In the inbox, for a delegate, the approver who delegated the step.
+	DelegatedBy *UserRef           `json:"delegatedBy"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Overdue In the inbox (IMP-158): the pending step has waited the company's reminder working days (or the escalation's, with reminders off).
+	Overdue     *bool                 `json:"overdue,omitempty"`
 	RequestType string                `json:"requestType"`
 	RequestedBy UserRef               `json:"requestedBy"`
 	Status      ApprovalRequestStatus `json:"status"`
@@ -3913,6 +4006,9 @@ type ApprovalRequest struct {
 	SubmittedAt time.Time          `json:"submittedAt"`
 }
 
+// ApprovalRequestActingAs In the inbox (IMP-158): how the caller may decide the pending step: as its approver, as the HR holder it was escalated to, or as the approver's delegate today.
+type ApprovalRequestActingAs string
+
 // ApprovalRequestStatus defines model for ApprovalRequest.Status.
 type ApprovalRequestStatus string
 
@@ -3922,13 +4018,46 @@ type ApprovalRequestPage struct {
 	Page PageInfo          `json:"page"`
 }
 
+// ApprovalSettings defines model for ApprovalSettings.
+type ApprovalSettings struct {
+	DelegationEnabled bool `json:"delegationEnabled"`
+
+	// EscalationWorkingDays Working days after the submission day before the step escalates once to an all-branch HR holder; 0 never.
+	EscalationWorkingDays int `json:"escalationWorkingDays"`
+
+	// ReminderWorkingDays Working days after the submission day before the approver is reminded once; 0 never.
+	ReminderWorkingDays int `json:"reminderWorkingDays"`
+
+	// Source The source of the values in force (the latest version's, else the owner's default).
+	Source string `json:"source"`
+
+	// Version The ETag value for If-Match.
+	Version string `json:"version"`
+}
+
+// ApprovalSettingsPut defines model for ApprovalSettingsPut.
+type ApprovalSettingsPut struct {
+	DelegationEnabled     bool `json:"delegationEnabled"`
+	EscalationWorkingDays int  `json:"escalationWorkingDays"`
+	ReminderWorkingDays   int  `json:"reminderWorkingDays"`
+}
+
 // ApprovalStep defines model for ApprovalStep.
 type ApprovalStep struct {
-	Approver   UserRef            `json:"approver"`
-	Comment    *string            `json:"comment"`
-	DecidedAt  *time.Time         `json:"decidedAt"`
-	DecidedBy  *UserRef           `json:"decidedBy"`
-	Id         openapi_types.UUID `json:"id"`
+	Approver  UserRef    `json:"approver"`
+	Comment   *string    `json:"comment"`
+	DecidedAt *time.Time `json:"decidedAt"`
+	DecidedBy *UserRef   `json:"decidedBy"`
+
+	// EscalatedAt When the step was escalated to HR (IMP-158); null if not.
+	EscalatedAt *time.Time `json:"escalatedAt"`
+
+	// EscalatedTo The HR holder the step was escalated to, who may decide it as well as the approver.
+	EscalatedTo *UserRef           `json:"escalatedTo"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// RemindedAt When the approver was reminded about this pending step (IMP-158); null if not.
+	RemindedAt *time.Time         `json:"remindedAt"`
 	Status     ApprovalStepStatus `json:"status"`
 	StepNumber int                `json:"stepNumber"`
 }
@@ -10736,6 +10865,12 @@ type Unauthorized = Problem
 // UnprocessableContent RFC 9457 problem details, extended with a stable machine code and the request ID.
 type UnprocessableContent = Problem
 
+// UpdateApprovalSettingsParams defines parameters for UpdateApprovalSettings.
+type UpdateApprovalSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListApprovalInboxParams defines parameters for ListApprovalInbox.
 type ListApprovalInboxParams struct {
 	// Cursor Opaque cursor from `page.nextCursor`.
@@ -11193,6 +11328,12 @@ type CreateMasterValueParams struct {
 type UpdateMasterValueParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// CreateApprovalDelegationParams defines parameters for CreateApprovalDelegation.
+type CreateApprovalDelegationParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListMyAssetRequestsParams defines parameters for ListMyAssetRequests.
@@ -11772,6 +11913,9 @@ type GrantUserRoleParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// UpdateApprovalSettingsJSONRequestBody defines body for UpdateApprovalSettings for application/json ContentType.
+type UpdateApprovalSettingsJSONRequestBody = ApprovalSettingsPut
+
 // DecideApprovalStepJSONRequestBody defines body for DecideApprovalStep for application/json ContentType.
 type DecideApprovalStepJSONRequestBody = ApprovalDecision
 
@@ -11966,6 +12110,9 @@ type CreateMasterValueJSONRequestBody = MasterValueCreate
 
 // UpdateMasterValueJSONRequestBody defines body for UpdateMasterValue for application/json ContentType.
 type UpdateMasterValueJSONRequestBody = MasterValuePatch
+
+// CreateApprovalDelegationJSONRequestBody defines body for CreateApprovalDelegation for application/json ContentType.
+type CreateApprovalDelegationJSONRequestBody = ApprovalDelegationCreate
 
 // CreateAssetRequestJSONRequestBody defines body for CreateAssetRequest for application/json ContentType.
 type CreateAssetRequestJSONRequestBody = AssetRequestWrite
@@ -12295,6 +12442,12 @@ type ServerInterface interface {
 	// MarkAnnouncementRead Mark an announcement read
 	// (POST /announcements/{announcementId}/read)
 	MarkAnnouncementRead(w http.ResponseWriter, r *http.Request, announcementId openapi_types.UUID)
+	// GetApprovalSettings Approval reminder, escalation and delegation settings
+	// (GET /approval-settings)
+	GetApprovalSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateApprovalSettings Change the approval settings
+	// (PUT /approval-settings)
+	UpdateApprovalSettings(w http.ResponseWriter, r *http.Request, params UpdateApprovalSettingsParams)
 	// ListApprovalInbox Approvals inbox
 	// (GET /approvals/inbox)
 	ListApprovalInbox(w http.ResponseWriter, r *http.Request, params ListApprovalInboxParams)
@@ -12712,6 +12865,18 @@ type ServerInterface interface {
 	// UpdateMasterValue Rename, hide or show a value
 	// (PATCH /master-values/{valueId})
 	UpdateMasterValue(w http.ResponseWriter, r *http.Request, valueId openapi_types.UUID, params UpdateMasterValueParams)
+	// ListApprovalDelegates People I can delegate to
+	// (GET /me/approval-delegates)
+	ListApprovalDelegates(w http.ResponseWriter, r *http.Request)
+	// ListMyApprovalDelegations My approval delegations
+	// (GET /me/approval-delegations)
+	ListMyApprovalDelegations(w http.ResponseWriter, r *http.Request)
+	// CreateApprovalDelegation Delegate my approvals for a date range
+	// (POST /me/approval-delegations)
+	CreateApprovalDelegation(w http.ResponseWriter, r *http.Request, params CreateApprovalDelegationParams)
+	// CancelApprovalDelegation Cancel a delegation before it starts
+	// (DELETE /me/approval-delegations/{delegationId})
+	CancelApprovalDelegation(w http.ResponseWriter, r *http.Request, delegationId openapi_types.UUID)
 	// AcknowledgeMyAsset Acknowledge a device
 	// (POST /me/asset-custody/{custodyId}/acknowledge)
 	AcknowledgeMyAsset(w http.ResponseWriter, r *http.Request, custodyId openapi_types.UUID)
@@ -13374,6 +13539,18 @@ func (_ Unimplemented) ListAnnouncementFeed(w http.ResponseWriter, r *http.Reque
 // MarkAnnouncementRead Mark an announcement read
 // (POST /announcements/{announcementId}/read)
 func (_ Unimplemented) MarkAnnouncementRead(w http.ResponseWriter, r *http.Request, announcementId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetApprovalSettings Approval reminder, escalation and delegation settings
+// (GET /approval-settings)
+func (_ Unimplemented) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateApprovalSettings Change the approval settings
+// (PUT /approval-settings)
+func (_ Unimplemented) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request, params UpdateApprovalSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14208,6 +14385,30 @@ func (_ Unimplemented) GetMasterValue(w http.ResponseWriter, r *http.Request, va
 // UpdateMasterValue Rename, hide or show a value
 // (PATCH /master-values/{valueId})
 func (_ Unimplemented) UpdateMasterValue(w http.ResponseWriter, r *http.Request, valueId openapi_types.UUID, params UpdateMasterValueParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListApprovalDelegates People I can delegate to
+// (GET /me/approval-delegates)
+func (_ Unimplemented) ListApprovalDelegates(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyApprovalDelegations My approval delegations
+// (GET /me/approval-delegations)
+func (_ Unimplemented) ListMyApprovalDelegations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateApprovalDelegation Delegate my approvals for a date range
+// (POST /me/approval-delegations)
+func (_ Unimplemented) CreateApprovalDelegation(w http.ResponseWriter, r *http.Request, params CreateApprovalDelegationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelApprovalDelegation Cancel a delegation before it starts
+// (DELETE /me/approval-delegations/{delegationId})
+func (_ Unimplemented) CancelApprovalDelegation(w http.ResponseWriter, r *http.Request, delegationId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15547,6 +15748,65 @@ func (siw *ServerInterfaceWrapper) MarkAnnouncementRead(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MarkAnnouncementRead(w, r, announcementId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetApprovalSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetApprovalSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateApprovalSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateApprovalSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateApprovalSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20569,6 +20829,101 @@ func (siw *ServerInterfaceWrapper) UpdateMasterValue(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMasterValue(w, r, valueId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListApprovalDelegates operation middleware
+func (siw *ServerInterfaceWrapper) ListApprovalDelegates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListApprovalDelegates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyApprovalDelegations operation middleware
+func (siw *ServerInterfaceWrapper) ListMyApprovalDelegations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyApprovalDelegations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateApprovalDelegation operation middleware
+func (siw *ServerInterfaceWrapper) CreateApprovalDelegation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateApprovalDelegationParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateApprovalDelegation(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelApprovalDelegation operation middleware
+func (siw *ServerInterfaceWrapper) CancelApprovalDelegation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "delegationId" -------------
+	var delegationId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "delegationId", chi.URLParam(r, "delegationId"), &delegationId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "delegationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelApprovalDelegation(w, r, delegationId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27620,6 +27975,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/approvals/requests/{requestId}/steps/{stepId}/decision", wrapper.DecideApprovalStep)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/approval-settings", wrapper.GetApprovalSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/approval-settings", wrapper.UpdateApprovalSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/approval-delegations", wrapper.ListMyApprovalDelegations)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/approval-delegations", wrapper.CreateApprovalDelegation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/me/approval-delegations/{delegationId}", wrapper.CancelApprovalDelegation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/approval-delegates", wrapper.ListApprovalDelegates)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave/settings", wrapper.GetLeaveSettings)
 	})
 	r.Group(func(r chi.Router) {
@@ -28800,6 +29173,460 @@ type MarkAnnouncementReaddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response MarkAnnouncementReaddefaultApplicationProblemPlusJSONResponse) VisitMarkAnnouncementReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettingsRequestObject struct {
+}
+
+type GetApprovalSettingsResponseObject interface {
+	VisitGetApprovalSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetApprovalSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetApprovalSettings200JSONResponse struct {
+	Body    ApprovalSettings
+	Headers GetApprovalSettings200ResponseHeaders
+}
+
+func (response GetApprovalSettings200JSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetApprovalSettings401ApplicationProblemPlusJSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetApprovalSettings403ApplicationProblemPlusJSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetApprovalSettings429ApplicationProblemPlusJSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetApprovalSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetApprovalSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettingsRequestObject struct {
+	Params UpdateApprovalSettingsParams
+	Body   *UpdateApprovalSettingsJSONRequestBody
+}
+
+type UpdateApprovalSettingsResponseObject interface {
+	VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateApprovalSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateApprovalSettings200JSONResponse struct {
+	Body    ApprovalSettings
+	Headers UpdateApprovalSettings200ResponseHeaders
+}
+
+func (response UpdateApprovalSettings200JSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings401ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings403ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings409ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings412ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings422ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings428ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateApprovalSettings429ApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateApprovalSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateApprovalSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -58813,6 +59640,759 @@ type UpdateMasterValuedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateMasterValuedefaultApplicationProblemPlusJSONResponse) VisitUpdateMasterValueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalDelegatesRequestObject struct {
+}
+
+type ListApprovalDelegatesResponseObject interface {
+	VisitListApprovalDelegatesResponse(w http.ResponseWriter) error
+}
+
+type ListApprovalDelegates200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListApprovalDelegates200JSONResponse struct {
+	Body    ApprovalDelegateList
+	Headers ListApprovalDelegates200ResponseHeaders
+}
+
+func (response ListApprovalDelegates200JSONResponse) VisitListApprovalDelegatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalDelegates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListApprovalDelegates401ApplicationProblemPlusJSONResponse) VisitListApprovalDelegatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalDelegates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListApprovalDelegates403ApplicationProblemPlusJSONResponse) VisitListApprovalDelegatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalDelegates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListApprovalDelegates429ApplicationProblemPlusJSONResponse) VisitListApprovalDelegatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListApprovalDelegatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListApprovalDelegatesdefaultApplicationProblemPlusJSONResponse) VisitListApprovalDelegatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyApprovalDelegationsRequestObject struct {
+}
+
+type ListMyApprovalDelegationsResponseObject interface {
+	VisitListMyApprovalDelegationsResponse(w http.ResponseWriter) error
+}
+
+type ListMyApprovalDelegations200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyApprovalDelegations200JSONResponse struct {
+	Body    ApprovalDelegationList
+	Headers ListMyApprovalDelegations200ResponseHeaders
+}
+
+func (response ListMyApprovalDelegations200JSONResponse) VisitListMyApprovalDelegationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyApprovalDelegations401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyApprovalDelegations401ApplicationProblemPlusJSONResponse) VisitListMyApprovalDelegationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyApprovalDelegations403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyApprovalDelegations403ApplicationProblemPlusJSONResponse) VisitListMyApprovalDelegationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyApprovalDelegations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyApprovalDelegations429ApplicationProblemPlusJSONResponse) VisitListMyApprovalDelegationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyApprovalDelegationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyApprovalDelegationsdefaultApplicationProblemPlusJSONResponse) VisitListMyApprovalDelegationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegationRequestObject struct {
+	Params CreateApprovalDelegationParams
+	Body   *CreateApprovalDelegationJSONRequestBody
+}
+
+type CreateApprovalDelegationResponseObject interface {
+	VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error
+}
+
+type CreateApprovalDelegation201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CreateApprovalDelegation201JSONResponse struct {
+	Body    ApprovalDelegation
+	Headers CreateApprovalDelegation201ResponseHeaders
+}
+
+func (response CreateApprovalDelegation201JSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateApprovalDelegation401ApplicationProblemPlusJSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegation403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateApprovalDelegation403ApplicationProblemPlusJSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegation409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateApprovalDelegation409ApplicationProblemPlusJSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegation422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response CreateApprovalDelegation422ApplicationProblemPlusJSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateApprovalDelegation429ApplicationProblemPlusJSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateApprovalDelegationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CreateApprovalDelegationdefaultApplicationProblemPlusJSONResponse) VisitCreateApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelApprovalDelegationRequestObject struct {
+	DelegationId openapi_types.UUID `json:"delegationId"`
+}
+
+type CancelApprovalDelegationResponseObject interface {
+	VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error
+}
+
+type CancelApprovalDelegation204Response = NoContentResponse
+
+func (response CancelApprovalDelegation204Response) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelApprovalDelegation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelApprovalDelegation401ApplicationProblemPlusJSONResponse) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelApprovalDelegation403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CancelApprovalDelegation403ApplicationProblemPlusJSONResponse) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelApprovalDelegation404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelApprovalDelegation404ApplicationProblemPlusJSONResponse) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelApprovalDelegation409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelApprovalDelegation409ApplicationProblemPlusJSONResponse) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelApprovalDelegation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelApprovalDelegation429ApplicationProblemPlusJSONResponse) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelApprovalDelegationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelApprovalDelegationdefaultApplicationProblemPlusJSONResponse) VisitCancelApprovalDelegationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -101890,6 +103470,12 @@ type StrictServerInterface interface {
 	// MarkAnnouncementRead Mark an announcement read
 	// (POST /announcements/{announcementId}/read)
 	MarkAnnouncementRead(ctx context.Context, request MarkAnnouncementReadRequestObject) (MarkAnnouncementReadResponseObject, error)
+	// GetApprovalSettings Approval reminder, escalation and delegation settings
+	// (GET /approval-settings)
+	GetApprovalSettings(ctx context.Context, request GetApprovalSettingsRequestObject) (GetApprovalSettingsResponseObject, error)
+	// UpdateApprovalSettings Change the approval settings
+	// (PUT /approval-settings)
+	UpdateApprovalSettings(ctx context.Context, request UpdateApprovalSettingsRequestObject) (UpdateApprovalSettingsResponseObject, error)
 	// ListApprovalInbox Approvals inbox
 	// (GET /approvals/inbox)
 	ListApprovalInbox(ctx context.Context, request ListApprovalInboxRequestObject) (ListApprovalInboxResponseObject, error)
@@ -102307,6 +103893,18 @@ type StrictServerInterface interface {
 	// UpdateMasterValue Rename, hide or show a value
 	// (PATCH /master-values/{valueId})
 	UpdateMasterValue(ctx context.Context, request UpdateMasterValueRequestObject) (UpdateMasterValueResponseObject, error)
+	// ListApprovalDelegates People I can delegate to
+	// (GET /me/approval-delegates)
+	ListApprovalDelegates(ctx context.Context, request ListApprovalDelegatesRequestObject) (ListApprovalDelegatesResponseObject, error)
+	// ListMyApprovalDelegations My approval delegations
+	// (GET /me/approval-delegations)
+	ListMyApprovalDelegations(ctx context.Context, request ListMyApprovalDelegationsRequestObject) (ListMyApprovalDelegationsResponseObject, error)
+	// CreateApprovalDelegation Delegate my approvals for a date range
+	// (POST /me/approval-delegations)
+	CreateApprovalDelegation(ctx context.Context, request CreateApprovalDelegationRequestObject) (CreateApprovalDelegationResponseObject, error)
+	// CancelApprovalDelegation Cancel a delegation before it starts
+	// (DELETE /me/approval-delegations/{delegationId})
+	CancelApprovalDelegation(ctx context.Context, request CancelApprovalDelegationRequestObject) (CancelApprovalDelegationResponseObject, error)
 	// AcknowledgeMyAsset Acknowledge a device
 	// (POST /me/asset-custody/{custodyId}/acknowledge)
 	AcknowledgeMyAsset(ctx context.Context, request AcknowledgeMyAssetRequestObject) (AcknowledgeMyAssetResponseObject, error)
@@ -103042,6 +104640,63 @@ func (sh *strictHandler) MarkAnnouncementRead(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MarkAnnouncementReadResponseObject); ok {
 		if err := validResponse.VisitMarkAnnouncementReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetApprovalSettings operation middleware
+func (sh *strictHandler) GetApprovalSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetApprovalSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetApprovalSettings(ctx, request.(GetApprovalSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetApprovalSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetApprovalSettingsResponseObject); ok {
+		if err := validResponse.VisitGetApprovalSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateApprovalSettings operation middleware
+func (sh *strictHandler) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request, params UpdateApprovalSettingsParams) {
+	var request UpdateApprovalSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateApprovalSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateApprovalSettings(ctx, request.(UpdateApprovalSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateApprovalSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateApprovalSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateApprovalSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -107089,6 +108744,113 @@ func (sh *strictHandler) UpdateMasterValue(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMasterValueResponseObject); ok {
 		if err := validResponse.VisitUpdateMasterValueResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListApprovalDelegates operation middleware
+func (sh *strictHandler) ListApprovalDelegates(w http.ResponseWriter, r *http.Request) {
+	var request ListApprovalDelegatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListApprovalDelegates(ctx, request.(ListApprovalDelegatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListApprovalDelegates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListApprovalDelegatesResponseObject); ok {
+		if err := validResponse.VisitListApprovalDelegatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyApprovalDelegations operation middleware
+func (sh *strictHandler) ListMyApprovalDelegations(w http.ResponseWriter, r *http.Request) {
+	var request ListMyApprovalDelegationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyApprovalDelegations(ctx, request.(ListMyApprovalDelegationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyApprovalDelegations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyApprovalDelegationsResponseObject); ok {
+		if err := validResponse.VisitListMyApprovalDelegationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateApprovalDelegation operation middleware
+func (sh *strictHandler) CreateApprovalDelegation(w http.ResponseWriter, r *http.Request, params CreateApprovalDelegationParams) {
+	var request CreateApprovalDelegationRequestObject
+
+	request.Params = params
+
+	var body CreateApprovalDelegationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateApprovalDelegation(ctx, request.(CreateApprovalDelegationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateApprovalDelegation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateApprovalDelegationResponseObject); ok {
+		if err := validResponse.VisitCreateApprovalDelegationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelApprovalDelegation operation middleware
+func (sh *strictHandler) CancelApprovalDelegation(w http.ResponseWriter, r *http.Request, delegationId openapi_types.UUID) {
+	var request CancelApprovalDelegationRequestObject
+
+	request.DelegationId = delegationId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelApprovalDelegation(ctx, request.(CancelApprovalDelegationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelApprovalDelegation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelApprovalDelegationResponseObject); ok {
+		if err := validResponse.VisitCancelApprovalDelegationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

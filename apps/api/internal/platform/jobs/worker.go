@@ -71,6 +71,46 @@ func Purge(ctx context.Context, pool *pgxpool.Pool) ([3]int, error) {
 	return counts, nil
 }
 
+// ApprovalReminderInterval is how often the approval reminder job runs (IMP-158 spec: each hour). An
+// operational DEFAULT: the day counts themselves are the companies' settings.
+const ApprovalReminderInterval = time.Hour
+
+// approvalRemindersArgs is the approval reminder and escalation job (IMP-158). It takes no company:
+// app.approval_reminders_run, granted to acube_worker alone, walks every active company's pending
+// steps and writes each reminder and escalation once, as in-app notifications.
+type approvalRemindersArgs struct{}
+
+func (approvalRemindersArgs) Kind() string { return "approvals.reminders" }
+
+func (approvalRemindersArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type approvalRemindersWorker struct {
+	river.WorkerDefaults[approvalRemindersArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *approvalRemindersWorker) Work(ctx context.Context, _ *river.Job[approvalRemindersArgs]) error {
+	r, x, err := ApprovalReminders(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("approval reminders", "reminded", r, "escalated", x)
+	return nil
+}
+
+// ApprovalReminders runs app.approval_reminders_run at now, as acube_worker, and returns how many
+// steps were reminded and escalated. Running it again changes nothing for the same steps.
+func ApprovalReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, int, error) {
+	var r, x int
+	if err := pool.QueryRow(ctx, `SELECT reminded, escalated FROM app.approval_reminders_run($1)`, now).Scan(&r, &x); err != nil {
+		return 0, 0, fmt.Errorf("jobs: approval reminders failed: %w", err)
+	}
+	return r, x, nil
+}
+
 // NewWorkerClient builds the River client for the worker command, over an acube_worker pool.
 func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Handler) (*river.Client[pgx.Tx], error) {
 	cfg := BaseConfig(log)
@@ -79,13 +119,18 @@ func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Han
 		Register(workers, h)
 	}
 	river.AddWorker(workers, &purgeWorker{pool: pool, log: log})
+	river.AddWorker(workers, &approvalRemindersWorker{pool: pool, log: log})
 	cfg.Workers = workers
 	cfg.Queues = map[string]river.QueueConfig{
 		DefaultQueue: {MaxWorkers: DefaultConcurrency},
 		Maintenance:  {MaxWorkers: maintenanceConcurrency},
 	}
-	cfg.PeriodicJobs = []*river.PeriodicJob{river.NewPeriodicJob(river.PeriodicInterval(PurgeInterval),
-		func() (river.JobArgs, *river.InsertOpts) { return purgeArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true})}
+	cfg.PeriodicJobs = []*river.PeriodicJob{
+		river.NewPeriodicJob(river.PeriodicInterval(PurgeInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return purgeArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(ApprovalReminderInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return approvalRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+	}
 	return river.NewClient(riverpgxv5.New(pool), cfg)
 }
 

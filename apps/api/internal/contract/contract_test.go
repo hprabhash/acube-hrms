@@ -233,9 +233,9 @@ func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	c := load(t)
 	// IMP-142: createMyChangeRequest is the 41st tenant create; IMP-144: createMasterValue and
 	// createGrade the 42nd and 43rd; IMP-146: createShift and assignShift the 44th and 45th;
-	// IMP-154: requestWorkFromHome the 46th.
-	if len(c.idempotent) != 47 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 47 (46 tenant creates and createTenant)", len(c.idempotent))
+	// IMP-154: requestWorkFromHome the 46th; IMP-158: createApprovalDelegation the 47th.
+	if len(c.idempotent) != 48 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 48 (47 tenant creates and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string

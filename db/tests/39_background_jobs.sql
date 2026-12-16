@@ -84,7 +84,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(c.relname, ',' ORDER BY c.relname) F
   NULL::text, 'J4 acube_worker holds no privilege on any public or app relation');
 SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'app' AND has_function_privilege('acube_worker', p.oid, 'EXECUTE')),
-  'assertion_purge,bind_job,job_token_purge,rate_limit_purge', 'J5 J6 acube_worker executes only its own functions');
+  -- 00074 (IMP-158): approval_reminders_run, the hourly approval reminder and escalation job.
+  'approval_reminders_run,assertion_purge,bind_job,job_token_purge,rate_limit_purge', 'J5 J6 acube_worker executes only its own functions');
 SELECT pg_temp.assert_eq((SELECT string_agg(polname || ':' || r::regrole::text, ',') FROM pg_policy, unnest(polroles) r
    WHERE r IN ('acube_worker'::regrole, 'acube_mailer'::regrole)), NULL::text, 'no row-level policy names acube_worker or acube_mailer');
 SET ROLE acube_worker;

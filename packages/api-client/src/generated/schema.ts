@@ -44,6 +44,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/approval-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Approval reminder, escalation and delegation settings
+         * @description The working days before an approver is reminded and before a step escalates to HR (0 turns either off), and whether approvers may delegate (IMP-158; owner decision 2026-12-16 item 14, BR-APR-001: provisional defaults 2, 5 and on), with the source of the values in force.
+         */
+        readonly get: operations["getApprovalSettings"];
+        /**
+         * Change the approval settings
+         * @description A new version of the approvals area (IMP-152), used by the next run of the reminder job; a locked area is 409 setting_locked. Escalation must come after the reminder when both are on (422 /escalationWorkingDays).
+         */
+        readonly put: operations["updateApprovalSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/approvals/inbox": {
         readonly parameters: {
             readonly query?: never;
@@ -53,7 +77,7 @@ export type paths = {
         };
         /**
          * Approvals inbox
-         * @description Requests with a pending step assigned to the caller (APR-001), oldest first. The only request type today is `leave.request`, with one step on a provisional route (IMP-066); other modules add types when their decisions are made, and routes wait for BR-APR-001.
+         * @description Requests with a pending step the caller may decide (APR-001), oldest first: their own steps, steps escalated to them as HR, and the steps of an approver who delegated to them for today (IMP-158). Each request says how the caller acts on it (`actingAs`) and whether it is overdue (it has waited the company's reminder working days).
          */
         readonly get: operations["listApprovalInbox"];
         readonly put?: never;
@@ -100,7 +124,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve or reject a step
-         * @description Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step that is no longer pending returns 409. Rejecting closes the request. A resignation's step (exit.resignation; IMP-124) is approved, never rejected (422 /decision), and approving it accepts the resignation, with lastWorkingDay if the approver proposes another day (audited exit.accepted).
+         * @description Decides a pending step the caller approves, was escalated (HR, IMP-158) or holds by an approver's delegation for today (APR-002, APR-005); the original approver keeps deciding after an escalation. Nobody decides their own request (APR-006, 403). A step that is no longer pending returns 409. Rejecting closes the request. A resignation's step (exit.resignation; IMP-124) is approved, never rejected (422 /decision), and approving it accepts the resignation, with lastWorkingDay if the approver proposes another day (audited exit.accepted).
          */
         readonly post: operations["decideApprovalStep"];
         readonly delete?: never;
@@ -2422,6 +2446,72 @@ export type paths = {
          * @description A rename keeps the value's ID, so records follow it, and closes the old label in the history; the new label is unique in the list ignoring case (422 /label duplicate). active false hides the value: it stays on existing records and is not offered for new ones. Values are never deleted.
          */
         readonly patch: operations["updateMasterValue"];
+        readonly trace?: never;
+    };
+    readonly "/me/approval-delegates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * People I can delegate to
+         * @description The company's active users who decide approvals, other than the caller, by name (IMP-158).
+         */
+        readonly get: operations["listApprovalDelegates"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/approval-delegations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My approval delegations
+         * @description The delegations the caller gave and those given to them, newest start first, with whether the company allows delegation (IMP-158).
+         */
+        readonly get: operations["listMyApprovalDelegations"];
+        readonly put?: never;
+        /**
+         * Delegate my approvals for a date range
+         * @description Hands the caller's pending approval steps to another person who decides approvals, from a start date (today or later) to an end date, with a reason (3 to 500 characters). The caller keeps deciding too. Bank and PAN change requests are never delegated. 403 unless the caller decides approvals; 409 delegation_off when the company has turned delegation off; 409 overlapping_delegation when it overlaps another of the caller's; 422 for the delegate (not the caller, an active user holding approvals.decide), the dates or the reason.
+         */
+        readonly post: operations["createApprovalDelegation"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/approval-delegations/{delegationId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly delegationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Cancel a delegation before it starts
+         * @description Cancels one of the caller's delegations that has not started (kept, marked cancelled); a started or cancelled one is 409 not_cancellable.
+         */
+        readonly delete: operations["cancelApprovalDelegation"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/me/asset-custody/{custodyId}/acknowledge": {
@@ -6450,11 +6540,56 @@ export type components = {
              */
             readonly lastWorkingDay?: string;
         };
-        readonly ApprovalRequest: {
+        readonly ApprovalDelegateList: {
+            readonly data: readonly components["schemas"]["UserRef"][];
+        };
+        readonly ApprovalDelegation: {
             /** Format: date-time */
-            readonly decidedAt: string | null;
+            readonly cancelledAt: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: date */
+            readonly endDate: string;
+            readonly from: components["schemas"]["UserRef"];
             /** Format: uuid */
             readonly id: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            /**
+             * @description By the company's today.
+             * @enum {string}
+             */
+            readonly status: "scheduled" | "active" | "ended" | "cancelled";
+            readonly to: components["schemas"]["UserRef"];
+        };
+        readonly ApprovalDelegationCreate: {
+            /** Format: date */
+            readonly endDate: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            /** Format: uuid */
+            readonly toUserId: string;
+        };
+        readonly ApprovalDelegationList: {
+            readonly data: readonly components["schemas"]["ApprovalDelegation"][];
+            readonly delegationEnabled: boolean;
+        };
+        readonly ApprovalRequest: {
+            /**
+             * @description In the inbox (IMP-158): how the caller may decide the pending step: as its approver, as the HR holder it was escalated to, or as the approver's delegate today.
+             * @enum {string}
+             */
+            readonly actingAs?: "approver" | "escalated" | "delegate";
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            /** @description In the inbox, for a delegate, the approver who delegated the step. */
+            readonly delegatedBy?: components["schemas"]["UserRef"] | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description In the inbox (IMP-158): the pending step has waited the company's reminder working days (or the escalation's, with reminders off). */
+            readonly overdue?: boolean;
             readonly requestedBy: components["schemas"]["UserRef"];
             readonly requestType: string;
             /** @enum {string} */
@@ -6472,14 +6607,42 @@ export type components = {
             readonly data: readonly components["schemas"]["ApprovalRequest"][];
             readonly page: components["schemas"]["PageInfo"];
         };
+        readonly ApprovalSettings: {
+            readonly delegationEnabled: boolean;
+            /** @description Working days after the submission day before the step escalates once to an all-branch HR holder; 0 never. */
+            readonly escalationWorkingDays: number;
+            /** @description Working days after the submission day before the approver is reminded once; 0 never. */
+            readonly reminderWorkingDays: number;
+            /** @description The source of the values in force (the latest version's, else the owner's default). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly ApprovalSettingsPut: {
+            readonly delegationEnabled: boolean;
+            readonly escalationWorkingDays: number;
+            readonly reminderWorkingDays: number;
+        };
         readonly ApprovalStep: {
             readonly approver: components["schemas"]["UserRef"];
             readonly comment: string | null;
             /** Format: date-time */
             readonly decidedAt: string | null;
             readonly decidedBy: components["schemas"]["UserRef"] | null;
+            /**
+             * Format: date-time
+             * @description When the step was escalated to HR (IMP-158); null if not.
+             */
+            readonly escalatedAt?: string | null;
+            /** @description The HR holder the step was escalated to, who may decide it as well as the approver. */
+            readonly escalatedTo?: components["schemas"]["UserRef"] | null;
             /** Format: uuid */
             readonly id: string;
+            /**
+             * Format: date-time
+             * @description When the approver was reminded about this pending step (IMP-158); null if not.
+             */
+            readonly remindedAt?: string | null;
             /** @enum {string} */
             readonly status: "pending" | "approved" | "rejected" | "skipped";
             readonly stepNumber: number;
@@ -9901,7 +10064,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -11898,6 +12061,94 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getApprovalSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminderWorkingDays": 2,
+                     *       "escalationWorkingDays": 5,
+                     *       "delegationEnabled": true,
+                     *       "source": "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
+                     *       "version": "\"2026-12-16T05:00:00.000000Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ApprovalSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateApprovalSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reminderWorkingDays": 3,
+                 *       "escalationWorkingDays": 6,
+                 *       "delegationEnabled": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApprovalSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminderWorkingDays": 2,
+                     *       "escalationWorkingDays": 5,
+                     *       "delegationEnabled": true,
+                     *       "source": "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
+                     *       "version": "\"2026-12-16T05:00:00.000000Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ApprovalSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -20970,6 +21221,171 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listApprovalDelegates: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description People. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000cf",
+                     *           "displayName": "Example delegate"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ApprovalDelegateList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyApprovalDelegations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Delegations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000d1",
+                     *           "from": {
+                     *             "id": "00000000-0000-7000-8000-0000000000ce",
+                     *             "displayName": "Example approver"
+                     *           },
+                     *           "to": {
+                     *             "id": "00000000-0000-7000-8000-0000000000cf",
+                     *             "displayName": "Example delegate"
+                     *           },
+                     *           "startDate": "2026-12-21",
+                     *           "endDate": "2026-12-31",
+                     *           "reason": "Annual leave",
+                     *           "status": "scheduled",
+                     *           "createdAt": "2026-12-16T05:00:00Z",
+                     *           "cancelledAt": null
+                     *         }
+                     *       ],
+                     *       "delegationEnabled": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ApprovalDelegationList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createApprovalDelegation: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "toUserId": "00000000-0000-7000-8000-0000000000cf",
+                 *       "startDate": "2026-12-21",
+                 *       "endDate": "2026-12-31",
+                 *       "reason": "Annual leave"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApprovalDelegationCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Delegated. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000d1",
+                     *       "from": {
+                     *         "id": "00000000-0000-7000-8000-0000000000ce",
+                     *         "displayName": "Example approver"
+                     *       },
+                     *       "to": {
+                     *         "id": "00000000-0000-7000-8000-0000000000cf",
+                     *         "displayName": "Example delegate"
+                     *       },
+                     *       "startDate": "2026-12-21",
+                     *       "endDate": "2026-12-31",
+                     *       "reason": "Annual leave",
+                     *       "status": "scheduled",
+                     *       "createdAt": "2026-12-16T05:00:00Z",
+                     *       "cancelledAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ApprovalDelegation"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelApprovalDelegation: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly delegationId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

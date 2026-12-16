@@ -16,6 +16,14 @@ func (Unserved) MarkAnnouncementRead(context.Context, MarkAnnouncementReadReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetApprovalSettings(context.Context, GetApprovalSettingsRequestObject) (GetApprovalSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateApprovalSettings(context.Context, UpdateApprovalSettingsRequestObject) (UpdateApprovalSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListApprovalInbox(context.Context, ListApprovalInboxRequestObject) (ListApprovalInboxResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -569,6 +577,22 @@ func (Unserved) GetMasterValue(context.Context, GetMasterValueRequestObject) (Ge
 }
 
 func (Unserved) UpdateMasterValue(context.Context, UpdateMasterValueRequestObject) (UpdateMasterValueResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListApprovalDelegates(context.Context, ListApprovalDelegatesRequestObject) (ListApprovalDelegatesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyApprovalDelegations(context.Context, ListMyApprovalDelegationsRequestObject) (ListMyApprovalDelegationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateApprovalDelegation(context.Context, CreateApprovalDelegationRequestObject) (CreateApprovalDelegationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelApprovalDelegation(context.Context, CancelApprovalDelegationRequestObject) (CancelApprovalDelegationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
