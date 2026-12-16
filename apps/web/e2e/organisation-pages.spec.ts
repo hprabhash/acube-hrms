@@ -10,7 +10,9 @@ const PAGES = [
   { name: "org-chart", path: "/organisation/structure", ready: "Open a manager to see their team" },
   { name: "branches", path: "/organisation/structure?tab=branches", ready: "Bengaluru Koramangala innovation and delivery centre" },
   { name: "departments", path: "/organisation/structure?tab=departments", ready: "Quality Assurance and Release Management" },
-  { name: "designations", path: "/organisation/structure?tab=designations", ready: "Principal Engineer, Platform Reliability and Developer Experience" },
+  { name: "designations", path: "/organisation/structure?tab=designations", ready: "Principal engineering and architecture leadership band" },
+  // IMP-145: master data opens on its first list; the banks list and the routing are opened below.
+  { name: "master-data", path: "/organisation/structure?tab=lists", ready: "the employee lifecycle drives probation" },
   { name: "holiday-calendar", path: "/organisation/holidays?year=2026", ready: "Tamil New Year and Dr Ambedkar Jayanti (observed by every branch)" },
   { name: "settings", path: "/admin/settings", ready: "Idle limit, privileged roles" },
   { name: "my-holidays", path: "/holidays?year=2026", ready: "Republic Day" },
@@ -37,6 +39,32 @@ test("the add-branch dialog fits", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Add branch" }).getByLabel(/Code/)).toBeFocused();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-branch.png` });
+});
+
+// IMP-145: an editable list with a long value and its suggestions, and the read-only routing.
+test("the master data lists fit", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/organisation/structure?tab=lists");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: /Banks/ }).click();
+  await expect(main.getByText("The Karur Vysya Co-operative Urban Development and Savings Bank Limited")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Add 2 suggested values" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-master-data-banks.png`, fullPage: true });
+  await main.getByRole("button", { name: /Help desk routing/ }).click();
+  await expect(main.getByRole("link", { name: "Manage in Roles" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-master-data-routing.png`, fullPage: true });
+});
+
+test("the add-grade dialog fits", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/organisation/structure?tab=designations");
+  await page.getByRole("main").getByRole("button", { name: "Add grade" }).click();
+  await expect(page.getByRole("dialog", { name: "Add grade" }).getByLabel(/Grade code/)).toBeFocused();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-grade.png` });
 });
 
 test("without the permission, the page says so", async ({ page }) => {

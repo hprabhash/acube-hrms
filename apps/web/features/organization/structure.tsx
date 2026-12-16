@@ -1,5 +1,6 @@
 "use client";
-// Organisation · branches, departments and designations (02-02, 02-03; ORG-004 to ORG-006).
+// Organisation · branches, departments, designations and grades (02-02, 02-03; ORG-004 to ORG-006;
+// grades IMP-145).
 // Lists come from the API; people with organization.structure.manage add and edit records.
 // Each edit sends the row's version as If-Match, so a change made meanwhile is refused.
 import { useMemo, useState } from "react";
@@ -13,19 +14,23 @@ import {
   createBranch,
   createDepartment,
   createDesignation,
+  createGrade,
   listBranches,
   listDepartments,
   listDesignations,
+  listGrades,
   updateBranch,
   updateDepartment,
   updateDesignation,
+  updateGrade,
   type Branch,
   type Department,
   type Designation,
+  type Grade,
 } from "./org-client";
 import { RecordEditor, optional, type FieldSpec, type Values } from "./record-editor";
 
-export type StructureTab = "branches" | "departments" | "designations";
+export type StructureTab = "branches" | "departments" | "designations" | "lists";
 
 const STATUS_FIELD: FieldSpec = {
   name: "status",
@@ -219,14 +224,36 @@ export function DepartmentsPanel({ api, canManage }: { api: ApiClient; canManage
   );
 }
 
-export function DesignationsPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
-  const [state, reload] = useLoad(() => listDesignations(api), [api]);
+const gradeLabel = (g: Pick<Grade, "code" | "name">) => `${g.code} ${g.name}`;
+
+type Linked = { api: ApiClient; canManage: boolean; /** Bumped when the other panel saves. */ refresh?: number; onChanged?: () => void };
+
+export function DesignationsPanel({ api, canManage, refresh = 0, onChanged }: Linked) {
+  const [state, reload] = useLoad(() => listDesignations(api), [api, refresh]);
+  // IMP-145: each designation's grade. Without the grades (an older answer or a refusal) the
+  // designations still show, without the grade column.
+  const [grades] = useLoad(() => listGrades(api), [api, refresh]);
   const ed = useEditor<Designation>();
   if (state.kind === "loading") return <LoadingRows label="Loading designations" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const editing = ed.edit?.mode === "edit";
   const row = ed.edit?.mode === "edit" ? ed.edit.row : undefined;
-  const fields: FieldSpec[] = [{ name: "name", label: "Name", required: true, maxLength: 200 }, ...(editing ? [STATUS_FIELD] : [])];
+  const gradeList = grades.kind === "ok" ? grades.data.data : null;
+  const byId = new Map((gradeList ?? []).map((g) => [g.id, g]));
+  // Active grades, plus the designation's own even if it was made inactive since.
+  const offered = (gradeList ?? []).filter((g) => g.status === "active" || g.id === row?.gradeId);
+  const gradeField: FieldSpec = {
+    name: "gradeId",
+    label: "Grade",
+    kind: "select",
+    options: [{ value: "", label: "No grade" }, ...offered.map((g) => ({ value: g.id, label: g.status === "active" ? gradeLabel(g) : `${gradeLabel(g)} (inactive)` }))],
+    hint: "Only administrators for every branch can change a designation's grade.",
+  };
+  const fields: FieldSpec[] = [
+    { name: "name", label: "Name", required: true, maxLength: 200 },
+    ...(editing ? [STATUS_FIELD] : []),
+    ...(editing && gradeList ? [gradeField] : []),
+  ];
   return (
     <div className="grid gap-4">
       <Toolbar count={state.data.length} noun="designation" canManage={canManage} onAdd={ed.add} />
@@ -235,10 +262,19 @@ export function DesignationsPanel({ api, canManage }: { api: ApiClient; canManag
       ) : (
         <RecordTable
           caption="Designations"
-          headings={["Designation", "Status"]}
+          headings={gradeList ? ["Designation", "Grade", "Status"] : ["Designation", "Status"]}
           rows={[...state.data]
             .sort((a, b) => a.name.localeCompare(b.name))
-            .map((d) => ({ id: d.id, name: d.name, cells: [<StatusPill key="s" status={d.status} />], onEdit: canManage ? () => ed.change(d) : undefined }))}
+            .map((d) => {
+              const g = d.gradeId ? byId.get(d.gradeId) : undefined;
+              const grade = g ? gradeLabel(g) : "No grade";
+              return {
+                id: d.id,
+                name: d.name,
+                cells: [...(gradeList ? [grade] : []), <StatusPill key="s" status={d.status} />],
+                onEdit: canManage ? () => ed.change(d) : undefined,
+              };
+            })}
         />
       )}
       <RecordEditor<Designation>
@@ -249,15 +285,113 @@ export function DesignationsPanel({ api, canManage }: { api: ApiClient; canManag
         fields={fields}
         editing={editing}
         conflictField="name"
-        initial={row ? { name: row.name, status: row.status } : { name: "" }}
+        initial={row ? { name: row.name, status: row.status, gradeId: row.gradeId ?? "" } : { name: "" }}
+        invalidMessages={{ gradeId: { inactive: "This grade is inactive. Pick an active grade.", not_found: "This grade no longer exists." } }}
         save={(v: Values) =>
           row
-            ? updateDesignation(api, row.id, row.version, { name: v.name!.trim(), status: v.status as Designation["status"] })
+            ? updateDesignation(api, row.id, row.version, {
+                name: v.name!.trim(),
+                status: v.status as Designation["status"],
+                // The grade is sent only when it changes: a branch-limited manager can still rename.
+                ...(gradeList && (v.gradeId || null) !== (row.gradeId ?? null) ? { gradeId: v.gradeId || null } : {}),
+              })
             : createDesignation(api, { name: v.name!.trim() })
         }
-        onSaved={reload}
+        onSaved={() => {
+          reload();
+          onChanged?.();
+        }}
       />
     </div>
+  );
+}
+
+const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-IN")} ${n === 1 ? one : many}`;
+
+/** Grades (ORG-005; Organisation.dc.html "Designations & grades"): code, band name and level, the
+ * designations linked to each and the people holding them. CTC bands wait for BR-PAY-002, so the
+ * column says so and the form has no band fields. Grades are made inactive, never deleted. */
+export function GradesPanel({ api, canManage, refresh = 0, onChanged }: Linked) {
+  const [state, reload] = useLoad(() => listGrades(api), [api, refresh]);
+  const ed = useEditor<Grade>();
+  if (state.kind === "loading") return <LoadingRows label="Loading grades" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const editing = ed.edit?.mode === "edit";
+  const row = ed.edit?.mode === "edit" ? ed.edit.row : undefined;
+  const grades = [...state.data.data].sort((a, b) => a.level - b.level || a.code.localeCompare(b.code));
+  const fields: FieldSpec[] = [
+    { name: "code", label: "Grade code", required: true, maxLength: 20, upper: true, hint: "Up to 20 letters, digits, - or _, such as G3." },
+    { name: "name", label: "Band name", required: true, maxLength: 100 },
+    { name: "level", label: "Level", required: true, inputType: "number", hint: "0 to 99; higher is more senior. Used to sort." },
+    ...(editing ? [STATUS_FIELD] : []),
+  ];
+  return (
+    <section className="grid gap-4" aria-labelledby="grades-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-0.5">
+          <h2 id="grades-title" className="text-[15px] font-semibold text-ac-fg">
+            Grades
+          </h2>
+          <p className="text-[13px] text-ac-muted">
+            {plural(grades.length, "grade", "grades")}. CTC bands wait for the owner&apos;s decision on BR-PAY-002, so none are set here.
+          </p>
+        </div>
+        {canManage && (
+          <button type="button" className={primaryClass} onClick={ed.add}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add grade
+          </button>
+        )}
+      </div>
+      {grades.length === 0 ? (
+        <EmptyState title="No grades yet">Add the grades designations sit in, such as G1 to G8.</EmptyState>
+      ) : (
+        <RecordTable
+          caption="Grades"
+          headings={["Grade", "Level", "Designations", "CTC band", "People", "Status"]}
+          rows={grades.map((g) => ({
+            id: g.id,
+            name: gradeLabel(g),
+            editLabel: `Edit ${g.code}`,
+            cells: [
+              <span key="l" className="tabular-nums">
+                {g.level}
+              </span>,
+              g.designations.length ? g.designations.map((d) => d.name).join(", ") : <span className="text-ac-muted">No designations</span>,
+              <span key="c" className="text-ac-muted">
+                {state.data.ctcBand.note}
+              </span>,
+              <span key="p" className="tabular-nums">
+                {plural(g.people, "person", "people")}
+              </span>,
+              <StatusPill key="s" status={g.status} />,
+            ],
+            onEdit: canManage ? () => ed.change(g) : undefined,
+          }))}
+        />
+      )}
+      <RecordEditor<Grade>
+        open={ed.edit !== null}
+        onOpenChange={(o) => !o && ed.close()}
+        title={editing ? `Edit ${row?.code}` : "Add grade"}
+        submitLabel="Save grade"
+        fields={fields}
+        editing={editing}
+        conflictField="code"
+        codeTaken="This grade code is already in use."
+        invalidMessages={{ code: { duplicate: "This grade code is already in use." }, level: { out_of_range: "Give a whole number from 0 to 99." } }}
+        check={(v) => ({ level: /^\d{1,2}$/.test(v.level?.trim() ?? "") ? undefined : "Give a whole number from 0 to 99." })}
+        initial={row ? { code: row.code, name: row.name, level: String(row.level), status: row.status } : { code: "", name: "", level: "" }}
+        save={(v: Values) => {
+          const body = { code: v.code!.trim(), name: v.name!.trim(), level: Number(v.level) };
+          return row ? updateGrade(api, row.id, row.version, { ...body, status: v.status as Grade["status"] }) : createGrade(api, body);
+        }}
+        onSaved={() => {
+          reload();
+          onChanged?.();
+        }}
+      />
+    </section>
   );
 }
 
@@ -268,7 +402,7 @@ function RecordTable({
 }: {
   caption: string;
   headings: string[];
-  rows: { id: string; name: string; cells: React.ReactNode[]; onEdit?: () => void }[];
+  rows: { id: string; name: string; editLabel?: string; cells: React.ReactNode[]; onEdit?: () => void }[];
 }) {
   const editable = rows.some((r) => r.onEdit);
   return (
@@ -306,7 +440,7 @@ function RecordTable({
               {editable && (
                 <td className="px-4 py-2 text-right">
                   {r.onEdit && (
-                    <button type="button" className={buttonClass} onClick={r.onEdit} aria-label={`Edit ${r.name}`}>
+                    <button type="button" className={buttonClass} onClick={r.onEdit} aria-label={r.editLabel ?? `Edit ${r.name}`}>
                       <Pencil aria-hidden="true" className="size-4" />
                       Edit
                     </button>
@@ -317,6 +451,19 @@ function RecordTable({
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+/** "Designations & grades" (IMP-145): both panels, each refreshed when the other saves, so a new
+ * grade is offered to designations at once and a grade shows its newly linked designations. */
+export function DesignationsAndGrades({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [desigSaved, setDesigSaved] = useState(0);
+  const [gradeSaved, setGradeSaved] = useState(0);
+  return (
+    <div className="grid gap-8">
+      <DesignationsPanel api={api} canManage={canManage} refresh={gradeSaved} onChanged={() => setDesigSaved((n) => n + 1)} />
+      <GradesPanel api={api} canManage={canManage} refresh={desigSaved} onChanged={() => setGradeSaved((n) => n + 1)} />
     </div>
   );
 }

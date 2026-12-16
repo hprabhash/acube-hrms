@@ -1,12 +1,12 @@
 // Organisation · branches, departments and designations (02-02, 02-03; ORG-004 to ORG-006):
 // lists, add and edit through the API, refusals on the right field, and read-only
 // access without organization.structure.manage.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
-import { BranchesPanel, DepartmentsPanel, DesignationsPanel } from "./structure";
+import { BranchesPanel, DepartmentsPanel, DesignationsAndGrades, DesignationsPanel, GradesPanel } from "./structure";
 
 const chennai = { id: "b1", code: "CHN", name: "Chennai head office", city: "Chennai", state: "Tamil Nadu", status: "active", version: '"11"' };
 const blr = { id: "b2", code: "BLR", name: "Bengaluru", city: "Bengaluru", state: "Karnataka", status: "inactive", version: '"12"' };
@@ -228,5 +228,160 @@ describe("DesignationsPanel", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
     expect(await screen.findByRole("rowheader", { name: "Software Engineer" })).toBeTruthy();
     expect(calls.find((c) => c.method === "PATCH")?.body).toEqual({ name: "Software Engineer", status: "active" });
+  });
+});
+
+// IMP-145 (ORG-005): grades by level with their designations and people; no CTC band while
+// BR-PAY-002 is open; a designation links a grade.
+const g1 = { id: "gr1", code: "G1", name: "Associate", level: 1, status: "active", designations: [{ id: "d9", name: "Intern" }], people: 3, version: '"3"' };
+const g2 = { id: "gr2", code: "G2", name: "Engineer I", level: 2, status: "inactive", designations: [], people: 0, version: '"4"' };
+
+function gradeServer(onWrite?: (c: Call) => Reply | undefined) {
+  let grades = [g1, g2];
+  let desigs = [
+    { id: "d1", name: "Engineer", status: "active", gradeId: null as string | null, version: '"2"' },
+    { id: "d9", name: "Intern", status: "active", gradeId: "gr1", version: '"5"' },
+  ];
+  return routedApi((c) => {
+    const special = onWrite?.(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/grades") return [200, { data: grades, ctcBand: { status: "not_set", note: "Not set · waits for BR-PAY-002" } }];
+    if (c.method === "GET" && c.url === "/designations") return [200, { data: desigs }];
+    if (c.method === "POST" && c.url === "/grades") {
+      const row = { id: "gr3", status: "active", designations: [], people: 0, version: '"1"', ...(c.body as object) } as unknown as typeof g1;
+      grades = [...grades, row];
+      return [201, row];
+    }
+    if (c.method === "PATCH" && c.url.startsWith("/grades/")) {
+      const id = c.url.slice("/grades/".length);
+      grades = grades.map((g) => (g.id === id ? { ...g, ...(c.body as object), version: '"8"' } : g));
+      return [200, grades.find((g) => g.id === id)];
+    }
+    if (c.method === "PATCH" && c.url.startsWith("/designations/")) {
+      const id = c.url.slice("/designations/".length);
+      desigs = desigs.map((d) => (d.id === id ? { ...d, ...(c.body as object), version: '"9"' } : d));
+      return [200, desigs.find((d) => d.id === id)];
+    }
+    return [500];
+  });
+}
+
+describe("GradesPanel", () => {
+  it("lists grades with their designations, people and no CTC band", async () => {
+    const { api } = gradeServer();
+    const { container } = render(<GradesPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Grades" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[1]!).getByRole("rowheader", { name: /G1 Associate/ })).toBeTruthy();
+    expect(within(rows[1]!).getByText("Intern")).toBeTruthy();
+    expect(within(rows[1]!).getByText("3 people")).toBeTruthy();
+    expect(within(rows[1]!).getByText("Not set · waits for BR-PAY-002")).toBeTruthy();
+    expect(within(rows[2]!).getByText("No designations")).toBeTruthy();
+    expect(within(rows[2]!).getByText("Inactive")).toBeTruthy();
+    expect(screen.getByText(/CTC bands wait for the owner's decision on BR-PAY-002/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("adds a grade with code, name and level, and a taken code is refused on its field", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = gradeServer((c) =>
+      c.method === "POST" && (c.body as { code: string }).code === "G1"
+        ? [422, { status: 422, code: "validation_failed", errors: [{ pointer: "/code", code: "duplicate", message: "taken" }] }]
+        : undefined,
+    );
+    render(<GradesPanel api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add grade" }));
+    const dialog = screen.getByRole("dialog", { name: "Add grade" });
+    expect(within(dialog).queryByLabelText(/CTC/)).toBeNull();
+    await user.type(within(dialog).getByLabelText(/Grade code/), "g1");
+    await user.type(within(dialog).getByLabelText("Band name"), "Associate");
+    await user.type(within(dialog).getByLabelText("Level"), "1");
+    await user.click(within(dialog).getByRole("button", { name: "Save grade" }));
+    expect(await within(dialog).findByText("This grade code is already in use.")).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText(/Grade code/));
+    await user.type(within(dialog).getByLabelText(/Grade code/), "g3");
+    await user.clear(within(dialog).getByLabelText("Level"));
+    await user.type(within(dialog).getByLabelText("Level"), "3");
+    await user.click(within(dialog).getByRole("button", { name: "Save grade" }));
+    expect(await screen.findByRole("rowheader", { name: /G3 Associate/ })).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST").at(-1)!.body).toEqual({ code: "G3", name: "Associate", level: 3 });
+  });
+
+  it("asks for a whole level from 0 to 99 before calling the API", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = gradeServer();
+    render(<GradesPanel api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add grade" }));
+    const dialog = screen.getByRole("dialog", { name: "Add grade" });
+    await user.type(within(dialog).getByLabelText(/Grade code/), "G9");
+    await user.type(within(dialog).getByLabelText("Band name"), "Head");
+    await user.type(within(dialog).getByLabelText("Level"), "120");
+    await user.click(within(dialog).getByRole("button", { name: "Save grade" }));
+    expect(await within(dialog).findByText("Give a whole number from 0 to 99.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("edits a grade's name and status with its version", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = gradeServer();
+    render(<GradesPanel api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Edit G2" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit G2" });
+    await user.selectOptions(within(dialog).getByLabelText("Status"), "active");
+    await user.click(within(dialog).getByRole("button", { name: "Save grade" }));
+    const patch = calls.find((c) => c.method === "PATCH")!;
+    expect(patch.headers.get("If-Match")).toBe('"4"');
+    expect(patch.body).toEqual({ code: "G2", name: "Engineer I", level: 2, status: "active" });
+  });
+
+  it("is read-only without the manage permission", async () => {
+    const { api } = gradeServer();
+    render(<GradesPanel api={api} canManage={false} />);
+    await screen.findByRole("table", { name: "Grades" });
+    expect(screen.queryByRole("button", { name: "Add grade" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit G/ })).toBeNull();
+  });
+});
+
+describe("DesignationsPanel grades", () => {
+  it("shows each designation's grade and links an active one, sending the grade only when it changes", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = gradeServer();
+    render(<DesignationsPanel api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Designations" });
+    expect(within(table).getByRole("columnheader", { name: "Grade" })).toBeTruthy();
+    expect(await within(table).findByText("G1 Associate")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Edit Engineer" }));
+    const dialog = screen.getByRole("dialog");
+    const select = within(dialog).getByLabelText("Grade") as HTMLSelectElement;
+    // The inactive G2 is not offered for a new link.
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["No grade", "G1 Associate"]);
+    await user.selectOptions(select, "gr1");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(calls.find((c) => c.method === "PATCH")!.body).toEqual({ name: "Engineer", status: "active", gradeId: "gr1" });
+  });
+});
+describe("DesignationsAndGrades", () => {
+  it("offers a grade added on the same page and refreshes the grades after a designation changes", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = gradeServer();
+    render(<DesignationsAndGrades api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add grade" }));
+    const add = screen.getByRole("dialog", { name: "Add grade" });
+    await user.type(within(add).getByLabelText(/Grade code/), "G3");
+    await user.type(within(add).getByLabelText("Band name"), "Engineer II");
+    await user.type(within(add).getByLabelText("Level"), "3");
+    await user.click(within(add).getByRole("button", { name: "Save grade" }));
+    await screen.findByRole("rowheader", { name: /G3 Engineer II/ });
+    await user.click(screen.getByRole("button", { name: "Edit Engineer" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit Engineer" });
+    await user.selectOptions(await within(dialog).findByRole("combobox", { name: "Grade" }), "gr3");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => {
+      const patch = calls.findIndex((c) => c.method === "PATCH" && c.url === "/designations/d1");
+      expect(patch).toBeGreaterThan(-1);
+      expect(calls.slice(patch + 1).some((c) => c.method === "GET" && c.url === "/grades")).toBe(true);
+    });
   });
 });

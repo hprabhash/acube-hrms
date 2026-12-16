@@ -16,7 +16,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "chart", label: "Org chart" },
   { id: "branches", label: "Branches" },
   { id: "departments", label: "Departments" },
-  { id: "designations", label: "Designations" },
+  // IMP-145: the design's "Designations & grades" and "Master data" tabs; the ids stay short.
+  { id: "designations", label: "Designations & grades" },
+  { id: "lists", label: "Master data" },
 ];
 
 export default async function StructurePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -29,7 +31,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
     <>
       <AppHeader title="Branches & departments" />
       <PageMain>
-        <PageHeader title="Organisation" description="The reporting structure, branches, departments and designations. A branch's state decides which state rules apply to it." />
+        <PageHeader title="Organisation" description="The reporting structure, branches, departments, designations and grades, and the lists forms pick from. A branch's state decides which state rules apply to it." />
         {can("organization.structure.view") ? (
           <>
             <TabLinks label="Organisation sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/organisation/structure?tab=${t.id}` }))} />

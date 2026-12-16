@@ -6,7 +6,8 @@ import { createApiClient } from "@acube/api-client";
 import { HolidayCalendarEditor, MyHolidays } from "./holidays";
 import { OrgChart } from "./org-chart";
 import { SecuritySettingsForm } from "./settings-form";
-import { BranchesPanel, DepartmentsPanel, DesignationsPanel, type StructureTab } from "./structure";
+import { MasterDataPanel } from "./masterdata";
+import { BranchesPanel, DepartmentsPanel, DesignationsAndGrades, type StructureTab } from "./structure";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -15,7 +16,9 @@ function useApi(csrfToken: string) {
 export function StructureScreen({ csrfToken, tab, canManage }: { csrfToken: string; tab: StructureTab; canManage: boolean }) {
   const api = useApi(csrfToken);
   if (tab === "departments") return <DepartmentsPanel api={api} canManage={canManage} />;
-  if (tab === "designations") return <DesignationsPanel api={api} canManage={canManage} />;
+  // IMP-145: "Designations & grades" shows both; "Master data" the lists.
+  if (tab === "designations") return <DesignationsAndGrades api={api} canManage={canManage} />;
+  if (tab === "lists") return <MasterDataPanel api={api} canManage={canManage} />;
   return <BranchesPanel api={api} canManage={canManage} />;
 }
 

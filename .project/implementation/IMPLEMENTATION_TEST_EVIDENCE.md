@@ -1862,3 +1862,18 @@ Test-first: `ACUBE_MIGRATE_TO=66 bash db/scripts/test.sh` failed only `91_master
 | Codex | `codex exec -s read-only` | no Critical or High; two Medium assessed (one not valid, one kept and recorded), one Low fixed, coverage added |
 
 Not run for this unit: Playwright and the web builds (screens are IMP-145).
+### IMP-145: master data and grades screens (2026-12-16)
+
+Test-first: `masterdata-logic.test.ts` and `masterdata.test.tsx` failed to import (no module), and six tests failed in `structure.test.tsx` (no `GradesPanel`, no Grade column); 58 others passed. One test query was scoped to the list's card ("No values yet" also shows in the side list). The Codex High was RED first (`masterdata.test.tsx`: the second save sent `"1"`, not `"8"`). The first real-API run found two faults: its own cell locators matched the Rename and switch cells too (made exact), and a grade added on the page was not offered to designations (`structure.test.tsx` RED first for `DesignationsAndGrades`, then fixed).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Vitest (targeted) | `npx vitest run features/organization/` | 82 passed, after the fixes |
+| Vitest (full) | `npx vitest run` | 120 files, 1195 tests passed, after the fixes |
+| Types, lint, build | `npx tsc --noEmit -p .`; `npm run lint`; `pnpm build` | clean, after the fixes |
+| Mock e2e with axe | `npx playwright test e2e/organisation-pages.spec.ts --workers=1` (`E2E_SKIP_BUILD=1`, ports 3157 and 3257) | 72 passed at six projects (light and dark x desktop, tablet, mobile), after the fixes; evidence in `.project/implementation/evidence/s5/` (master data, banks, routing, designations and grades, the add-grade dialog) |
+| Real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/masterdata.spec.ts e2e/real-api/organisation.spec.ts --workers=1` | 12 passed (desktop light in tenant A, mobile dark in tenant B): Lata adds a bank, is refused the same name in capitals, renames it, hides it (Hidden after a reload; the other company's bank never shows), adds a grade ("Not set · waits for BR-PAY-002"), adds a designation and links it to the grade, which then lists it; Pari sees the lists, routing and grades with no controls; the organisation journeys still pass with the renamed tab |
+| Go | `gofmt -l`; `go vet -tags integration ./internal/apitest/`; `go test -tags integration -p 1 -count=1 ./internal/org/ ./internal/serve/ ./internal/isolation/` | clean; 3 packages ok with the seed's two users |
+| Codex | `codex exec -s read-only` | one High (a stale rename could never succeed), fixed test-first; no Critical, Medium or Low |
+
+Not run: the whole real-API suite in one invocation (KL-115).

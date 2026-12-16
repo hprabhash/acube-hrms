@@ -4552,6 +4552,26 @@ Built to the IMP-144 and IMP-145 spec, test-first. `ACUBE_MIGRATE_TO=66 bash db/
   - **Low, fixed:** a clock stepped back could close a label before it began (and fail the history check). The trigger now closes it no earlier than the current label's start; a test moves the current label into the future and renames.
   - **Coverage notes:** a consumer-level hidden-value test waits for a consumer (KL-118); fixed values have no ID, so there is nothing to rename or hide (above).
 - **Not built:** KL-118 (new); KL-72 updated.
+## IMP-145 as built: master data and grades screens (2026-12-16)
+
+Built to the IMP-144 and IMP-145 spec on the IMP-144 API, test-first. Vitest RED first: `masterdata-logic.test.ts` and `masterdata.test.tsx` failed to import, and six tests failed in `structure.test.tsx` (no `GradesPanel`, no "Grade" column).
+
+- **`/organisation/structure`.** The tabs are Org chart, Branches, Departments, "Designations & grades" (id `designations`) and "Master data" (id `lists`).
+- **Master data.** A side list ("Master data", "Values used in forms") with the lists by group, each with its counts ("6 values · 1 hidden", "No values yet", "4 values · set by the system"), collapsible groups and a search; "Help desk routing" joins Help desk. The card for the chosen list:
+  - an editable list: active and hidden pills, a "New value" field with "Add value" (checked as the API checks: present, at most 80 characters, not already in the list ignoring case, hidden values included), the suggestions with their source and "Add N suggested values", and a values table (value, "Used by", an Active/Hidden switch, "Rename"). The rename modal says records keep the value and show the new name; a stale version fetches the latest and says what it is now. The foot note: "Values are never deleted; hide a value to stop new use." Each change is announced in a status line.
+  - a fixed list: its values and codes, read-only, under a lock note naming why.
+  - the routing: each queue and its handlers ("(some branches)" for a branch-limited one), "No one handles this queue yet", and "Manage in Roles" (`/admin/users`). Nothing is edited here.
+  - Below 720px the side list stacks above the card and each value row stacks, its switch and Rename on a second line.
+- **Designations & grades.** Designations gain a "Grade" column and, when editing, a "Grade" select offering active grades (and the designation's own, marked inactive); the grade is sent only when it changes, so a branch-limited manager can still rename. "Grades" below lists each grade by level: grade, level, designations, "CTC band" ("Not set · waits for BR-PAY-002"), people and status, with "Add grade" and "Edit G…" (code, band name, level 0-99 checked before sending, and status when editing; a taken code is refused on its field). The two panels refresh each other on save.
+- **Seed:** `SeedBrowser` adds Lata Lists (`lists@…`, all-branch structure manager) and Pari Payroll (`pari@…`, payroll and structure reader) for the journey.
+- **Deviations and defaults (IMP-074):**
+  - No delete, drag grip or "Default" tag (spec overrides).
+  - The grades sit under the designations on one tab rather than in a sub-tab; the grade editor is the kit modal, not the design's drawer, and has no CTC fields.
+  - "Used by" reads "Not used yet" for every value (IMP-144 as built).
+  - The manage controls show for any `organization.structure.manage` holder; a branch-limited one is refused by the API when saving (KL-118).
+- **Codex review (read-only):** one High, fixed test-first: after a stale rename the dialog asked to save again but kept the old version, so the second save failed too. It now fetches the value (`GET /master-values/{id}`), keeps its version and names its current label (`masterdata.test.tsx` failed first: the second save sent `"1"`, not `"8"`). No Critical, Medium or Low.
+- **Found by the real-API journey, fixed test-first:** a grade added on the page was not offered to designations until a reload, and a grade did not show a designation linked to it. `DesignationsAndGrades` now refreshes each panel when the other saves (`structure.test.tsx` failed first).
+- **Not built:** KL-118.
 ## IMP-144 and IMP-145: Master data and grades (ORG-005, ORG-006), spec (2026-12-16)
 
 **Sources.**

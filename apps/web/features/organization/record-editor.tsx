@@ -45,6 +45,8 @@ export function RecordEditor<T>({
   onSaved,
   conflictMessages = {},
   codeTaken,
+  check,
+  invalidMessages = {},
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -61,6 +63,10 @@ export function RecordEditor<T>({
   conflictMessages?: Record<string, string>;
   /** The message for a duplicate code, when the record is not a branch. */
   codeTaken?: string;
+  /** Checks before the API, by field (IMP-145: a grade's level). */
+  check?: (values: Values) => Record<string, string | undefined>;
+  /** Messages for the API's field codes, by field then code (IMP-145: a taken grade code). */
+  invalidMessages?: Record<string, Record<string, string>>;
 }) {
   const [values, setValues] = useState<Values>(initial);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -84,6 +90,7 @@ export function RecordEditor<T>({
     for (const f of shown) {
       if (f.required && !values[f.name]?.trim()) missing[f.name] = `Enter ${f.label.toLowerCase()}.`;
     }
+    Object.assign(missing, Object.fromEntries(Object.entries(check?.(values) ?? {}).filter(([k, m]) => m && !missing[k])));
     setErrors(missing);
     setProblem(null);
     if (Object.values(missing).some(Boolean)) return;
@@ -111,7 +118,7 @@ export function RecordEditor<T>({
       for (const f of shown) {
         const code = r.fields[f.name];
         if (code) {
-          next[f.name] = fieldMessage(code, f.label);
+          next[f.name] = invalidMessages[f.name]?.[code] ?? fieldMessage(code, f.label);
           placed = true;
         }
       }

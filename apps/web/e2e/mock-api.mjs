@@ -1039,8 +1039,60 @@ Object.assign(LISTS, {
       id: id(250 + i),
       name,
       status: "active",
+      // IMP-145: the first three sit in grades; the last has none.
+      gradeId: i < 3 ? id(270 + i) : null,
       version: `"${i + 1}"`,
     })),
+  },
+  // IMP-145: grades (no CTC band while BR-PAY-002 is open) and master data, with long names.
+  "/api/v1/grades": {
+    data: [
+      { code: "G1", name: "Associate", level: 1, people: 12 },
+      { code: "G2", name: "Engineer I", level: 2, people: 1 },
+      { code: "PRINCIPAL-ENGINEER", name: "Principal engineering and architecture leadership band", level: 9, people: 1234 },
+      { code: "G0", name: "Retired band", level: 0, people: 0, status: "inactive" },
+    ].map((g, i) => ({
+      id: id(270 + i),
+      status: "active",
+      designations: i < 3 ? [{ id: id(250 + i), name: ["Engineer", "Senior Engineer", "Principal Engineer, Platform Reliability and Developer Experience"][i] }] : [],
+      version: `"${i + 1}"`,
+      ...g,
+    })),
+    ctcBand: { status: "not_set", note: "Not set · waits for BR-PAY-002" },
+  },
+  "/api/v1/master-lists": {
+    data: [
+      ["employee_statuses", "People & HR", "Employee statuses", "Shown on profiles and used in filters", false, 4, 0, "Set by the system: the employee lifecycle drives probation, notice and exit."],
+      ["family_relations", "People & HR", "Family relations", "For nominees and emergency contacts", true, 6, 0, null],
+      ["banks", "Payroll & banking", "Banks", "For salary accounts and the bank file", true, 3, 1, null],
+      ["countries", "Travel & immigration", "Countries", "For passports, visas and client locations", true, 0, 0, null],
+      ["helpdesk_categories", "Help desk", "Help desk categories", "The queues a ticket goes to", false, 4, 0, "Set by the system: each category is a queue handled through Roles."],
+    ].map(([key, group, name, description, editable, values, hidden, fixedNote]) => ({ key, group, name, description, editable, values, hidden, fixedNote })),
+    routing: [
+      { queue: "it", category: "IT", handlers: [{ userId: id(601), name: LONGEST, allBranches: true }] },
+      { queue: "hr", category: "HR", handlers: [] },
+      { queue: "payroll", category: "Payroll", handlers: [{ userId: id(602), name: "Lakshmi Sundaram", allBranches: false }] },
+      { queue: "facilities", category: "Facilities", handlers: [] },
+    ],
+  },
+  "/api/v1/master-lists/banks/values": {
+    list: { key: "banks", group: "Payroll & banking", name: "Banks", description: "For salary accounts and the bank file", editable: true, values: 3, hidden: 1, fixedNote: null },
+    data: [
+      ["Canara Bank", true],
+      ["The Karur Vysya Co-operative Urban Development and Savings Bank Limited", true],
+      ["Old Bank", false],
+    ].map(([label, active], i) => ({ id: id(280 + i), code: null, label, active, sortOrder: i, usedBy: null, version: `"${i + 1}"` })),
+    suggested: { source: "Provisional default (design Organisation.dc.html, sample values)", values: ["HDFC Bank", "ICICI Bank", "Canara Bank"], missing: 2 },
+  },
+  "/api/v1/master-lists/employee_statuses/values": {
+    list: { key: "employee_statuses", group: "People & HR", name: "Employee statuses", description: "Shown on profiles and used in filters", editable: false, values: 4, hidden: 0, fixedNote: "Set by the system: the employee lifecycle drives probation, notice and exit." },
+    data: [
+      ["probation", "Probation"],
+      ["active", "Active"],
+      ["on_notice", "On notice"],
+      ["exited", "Exited"],
+    ].map(([code, label], i) => ({ id: null, code, label, active: true, sortOrder: i, usedBy: null, version: null })),
+    suggested: null,
   },
   "/api/v1/holiday-calendars": {
     data: [

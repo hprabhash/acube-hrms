@@ -477,6 +477,11 @@ func SeedBrowser(e *Env) {
 		seedBrowserLeaver(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "900", "905", 1))
 		seedBrowserPlanner(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "-000900", "-00090", 1))
 		seedBrowserProfileChanges(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "910", 1))
+		// The master data journey (IMP-145): Lata manages the lists and grades for every branch, and
+		// Pari, a payroll reader, sees them read-only. Accounts of their own keep the shared ones under
+		// the sign-in limit (KL-115).
+		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "lists@", 1), "Lata Lists"), "organization.structure.view", "organization.structure.manage")
+		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "pari@", 1), "Pari Payroll"), "payroll.runs.view", "organization.structure.view")
 		// The documents journey (IMP-120): Hema HR opens an employee's record and reviews and
 		// uploads their documents.
 		e.Grant(hr, "employees.records.view", "employees.documents.view", "employees.documents.manage")

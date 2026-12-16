@@ -53,3 +53,33 @@ export const publishCalendar = (api: ApiClient, calendarId: string) =>
 
 export const listMyHolidays = async (api: ApiClient, year: number) =>
   rows<Holiday>(await call(() => api.GET("/me/holidays", { params: { query: { year } } })));
+
+// IMP-144/145: master data and grades. Creates carry an Idempotency-Key; changes the record's
+// version (If-Match).
+export type MasterList = Schemas["MasterList"];
+export type MasterLists = Schemas["MasterLists"];
+export type MasterValue = Schemas["MasterValue"];
+export type MasterValues = Schemas["MasterValues"];
+export type ListKey = Schemas["MasterListKey"];
+export type Grade = Schemas["Grade"];
+export type GradeList = Schemas["GradeList"];
+
+const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
+
+export const listMasterLists = (api: ApiClient) => call<MasterLists>(() => api.GET("/master-lists"));
+export const listMasterValues = (api: ApiClient, listKey: ListKey) =>
+  call<MasterValues>(() => api.GET("/master-lists/{listKey}/values", { params: { path: { listKey } } }));
+export const addMasterValue = (api: ApiClient, listKey: ListKey, label: string) =>
+  call<MasterValue>(() => api.POST("/master-lists/{listKey}/values", { params: { path: { listKey }, header: key() }, body: { label } }));
+export const addSuggestedValues = (api: ApiClient, listKey: ListKey) =>
+  call<MasterValues>(() => api.POST("/master-lists/{listKey}/suggested", { params: { path: { listKey } } }));
+export const getMasterValue = (api: ApiClient, id: string) =>
+  call<Schemas["MasterValueDetail"]>(() => api.GET("/master-values/{valueId}", { params: { path: { valueId: id } } }));
+export const updateMasterValue = (api: ApiClient, id: string, version: string, body: Schemas["MasterValuePatch"]) =>
+  call<MasterValue>(() => api.PATCH("/master-values/{valueId}", { params: { path: { valueId: id }, header: { "If-Match": version } }, body }));
+
+export const listGrades = (api: ApiClient) => call<GradeList>(() => api.GET("/grades"));
+export const createGrade = (api: ApiClient, body: Schemas["GradeCreate"]) =>
+  call<Grade>(() => api.POST("/grades", { params: { header: key() }, body }));
+export const updateGrade = (api: ApiClient, id: string, version: string, body: Schemas["GradePatch"]) =>
+  call<Grade>(() => api.PATCH("/grades/{gradeId}", { params: { path: { gradeId: id }, header: { "If-Match": version } }, body }));
