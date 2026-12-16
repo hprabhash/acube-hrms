@@ -11,4 +11,6 @@ export const SETTINGS_TABS = [
 export const INTEGRATIONS_TABS = [
   { id: "integrations", label: "Integrations", href: "/admin/integrations" },
   { id: "email-templates", label: "Email templates", href: "/admin/integrations/email-templates" },
+  // IMP-172: the company's switch and sender for email over the operator's SMTP server.
+  { id: "email-sending", label: "Email sending", href: "/admin/integrations/email-sending" },
 ];

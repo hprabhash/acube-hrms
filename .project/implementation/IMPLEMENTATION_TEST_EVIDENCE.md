@@ -2376,3 +2376,25 @@ Evidence: `.project/implementation/evidence/accessories/` (screenshots from the 
 | Codex | `codex exec -s read-only` | 2 Medium, both fixed: one card per employee, and the card deleted with the digits. No High or Low. See IMP-170/171 as built. |
 
 Evidence: `.project/implementation/evidence/aadhaar/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-172 and IMP-173: SMTP email sender and mailer loop (2026-12-17)
+
+**Test-first:**
+- **Database:** `106_email_sending.sql` was written before 00082. Run with `ACUBE_MIGRATE_TO=81`, it failed (relation `email_sender_settings` does not exist), as did the changed `95_policy_settings.sql` (no `email` area); the two-connection checks passed. The first full run at 82 failed `10_platform_catalog.sql` (the acube_app list and the fingerprint), `14_employee_changes.sql` (the reserved name `email.test_requested`) and `106` (the test's own tenant insert lacked `employee_id_prefix`); then `106` showed three faults in the test, each fixed without loosening a check: a template insert named `updated_by` (not granted to the app), the mailer's refused read named the table without its schema (42P01 instead of 42501), and the fifth-attempt case assumed the test send was unleased (an earlier claim had leased it; the test now ends that lease, as after a crashed worker). Every file then passed.
+- **Go:** the SMTP adapter (`smtp_test.go`, `render_test.go`), the config (`smtp_test.go`), the mailer retry tests and the integration tests (`email_sending_integration_test.go`, `smtp_integration_test.go`) were written with the code (**not red first**). The tests for the Codex fix were red first: `exclusive_test.go` failed to build (`RunExclusive` undefined), then passed; `mailer_lock_integration_test.go` was written with `pgMailerLock` (**not red first**).
+- **Web:** `email-sending.test.tsx` and the changed `integrations-logic` cases were written with the screens (**not red first**).
+- **Count tests moved:** `10_platform_catalog.sql`: fingerprint 467 to 471 (verified: without the four new functions it equals `467 c9db00fb7176008e8dcd1ad52d6f3b8b`), `app_send_email_test` granted to acube_app; `41_mailer_outbox.sql`: four acube_mailer functions; `policy_settings_integration_test.go` and `95`: the `email` area. Sending is off by default, so `84_notifications.sql` and `notifications_integration_test.go` turn it on before expecting a queued email.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | After the fixes above, all 106 files passed, with Down migrations, the two-connection checks and concurrency. Fingerprint `471 63a8dba98aaeb9b6a0f658a12c1bb284`. |
+| Go template | `go-test-template.sh` | ready, version 82 |
+| Data dictionary | generate, `--check`; `test_data_dictionary` (unittest) | written; current; 10 tests OK |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | First check: example addresses outside the example domains and an integrations example without `sendingOff`; fixed; then all contract checks passed |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 70 packages one at a time: 56 passed, 14 without tests (after the Codex fix). |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 141 files passed; tsc and lint clean; build passed (`/admin/integrations/email-sending`) |
+| Mock e2e + axe | `email-sending` (new), `integrations-page`, `shell` (`--workers=2`, six projects) | 66 passed, 12 skipped (viewport-specific shell checks) |
+| Real API | `real-api/email-sending.spec.ts` with `integrations.spec.ts`; then `notifications.spec.ts` with `policy-settings.spec.ts` | 4 passed; 4 passed. The browser-test server has no SMTP: the journey sees "Not set up", the switch refused, and saves the sender. The SMTP path runs in Go against the in-process sink. |
+| Codex | `codex exec -s read-only`, then a targeted re-review of the fix | 1 Medium, fixed: the per-minute rate held per process only, so replicas multiplied it; now one mailer per deployment (advisory lock, `mailer.RunExclusive`). No High or Low. The re-review found 1 Medium in the fix, fixed: the lock was checked only on a timer, so a replica whose session ended could keep sending; it is now checked before each send (`TestALostLockIsCheckedBeforeEachSend`, red first: 1 message sent, then 0) and the lock's connection is used by one statement at a time. `cmd/api` and `mailer` then passed again with `integration`; gofmt and vet clean. See IMP-172/173 as built. |
+
+No real email was sent: every SMTP test uses `smtp/smtptest` on 127.0.0.1 with a test certificate.

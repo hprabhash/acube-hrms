@@ -82,6 +82,23 @@ export function cardOf(i: Integration): Card {
         : "";
       if (i.reason === "console_demo")
         return { status: "Demo console", tone: "info", description: `${description} They go to the demo console; no email provider is connected.`, detail };
+      // IMP-172: the operator's SMTP server; "On" only after an accepted test and the company's switch.
+      if (i.reason === "smtp_configured")
+        return { status: "On · SMTP", tone: "ok", description: `${description} They go through your SMTP server.`, detail };
+      if (i.reason === "awaiting_test")
+        return {
+          status: "Not tested yet",
+          tone: "info",
+          description: `${description} SMTP is set up; send a test email in Email sending before turning sending on.`,
+          detail: detail ? `${detail} · Test in Email sending` : "Test in Email sending",
+        };
+      if (i.reason === "company_off")
+        return {
+          status: "Turned off",
+          tone: "neutral",
+          description: `${description} SMTP is set up and tested, but sending is off, so no notification email is sent; notifications still show in the portal.`,
+          detail: detail ? `${detail} · Turn on in Email sending` : "Turn on in Email sending",
+        };
       return {
         status: "Not set up",
         tone: "info",

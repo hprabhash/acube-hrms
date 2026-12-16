@@ -1698,7 +1698,7 @@ Object.assign(LISTS, {
   "/api/v1/integrations": { data: [
     { key: "google_sign_in", name: "Google sign-in", category: "sign_in", status: "available", reason: "in_use", source: "AUTH-002", google: { configured: true, allowed: true, linkedUsers: 1248 } },
     { key: "email_delivery", name: "Email delivery", category: "notifications", status: "available", reason: "console_demo", source: "KL-28",
-      email: { delivery: "console", days: 7, deliveries: { queued: 3, accepted: 1284, delivered: 0, bounced: 0, failed: 12, suppressed: 407, suppressedBy: { companySwitch: 0, templateSwitch: 18, preference: 389, notConfigured: 0 } } } },
+      email: { delivery: "console", days: 7, deliveries: { queued: 3, accepted: 1284, delivered: 0, bounced: 0, failed: 12, suppressed: 407, suppressedBy: { companySwitch: 0, templateSwitch: 18, preference: 389, notConfigured: 0, sendingOff: 0 } } } },
     { key: "bank_advice", name: "Bank advice file", category: "payroll", status: "available", reason: "generic_export", source: "PAY-011", bankAdvice: { format: "generic", canOpenRuns: true } },
     { key: "microsoft_sign_in", name: "Microsoft 365 sign-in", category: "sign_in", status: "not_available", reason: "deferred", source: "AUTH-015" },
     { key: "microsoft_teams", name: "Microsoft Teams", category: "notifications", status: "not_available", reason: "not_in_first_release", source: "Owner decision 2026-12-16 (item 20)" },
@@ -1707,7 +1707,14 @@ Object.assign(LISTS, {
     { key: "hdfc_salary_file", name: "HDFC salary file", category: "payroll", status: "not_available", reason: "not_in_first_release", source: "Owner decision 2026-12-16 (item 20)" },
     { key: "traces", name: "TRACES", category: "compliance", status: "not_available", reason: "blocked", source: "BR-INT-001" },
     { key: "jira_cloud", name: "Jira Cloud", category: "work", status: "not_available", reason: "not_planned", source: "TIME-002" },
-  ] },  "/api/v1/audit-events": {
+  ] },
+  // IMP-172: Email sending (e2e/email-sending.spec.ts): SMTP set up and tested, sending off, a long sender.
+  "/api/v1/email-sending": { smtpConfigured: true, verified: true, sendingEnabled: false, fromName: "Tidewater Coastal Engineering People Operations and Payroll Team",
+    fromAddress: "people.operations.and.payroll.team@mail.tidewater-coastal-engineering.example", replyTo: "people-desk@tidewater-coastal-engineering.example",
+    companyName: "Tidewater Coastal Engineering and Consulting Private Limited", deploymentFrom: "hr-portal@mail.tidewater-coastal-engineering.example",
+    fromDomains: ["mail.tidewater-coastal-engineering.example"], lastTest: { status: "accepted", requestedAt: "2026-12-17T05:30:00Z" },
+    source: "Company setting", settingsVersion: 3, version: '"3"' },
+  "/api/v1/audit-events": {
     data: [
       {
         id: id(981),

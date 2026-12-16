@@ -34,7 +34,13 @@ Bounce, complaint and delivery events reach a webhook endpoint. The adapter veri
 
 Deployment-wide, chosen by configuration. No product requirement justifies per-company providers. The sender domain must be verified with SPF, DKIM and DMARC before production use.
 
-The SES and Resend adapters are not built yet (KL-28): the choice follows the hosting decision (BR-INFRA-001), and their contract runs need a sandbox account. Each will run `emailtest.Run` against its sandbox, and its webhook verification will be tested with the provider's signed test events. Rate limits and quotas belong to the provider account and are not invented here.
+### SMTP (IMP-172, IMP-173)
+
+The owner chose standard SMTP for the first release (2026-12-16, item 20). `providers/email/smtp` is a standard-library adapter: `ACUBE_EMAIL_PROVIDER=smtp` with the `ACUBE_SMTP_*` values (see `.env.example`). It requires TLS 1.2 or later with a verified certificate, either STARTTLS (587; a server that does not offer it is refused, never downgraded) or implicit TLS (465); authenticates with AUTH PLAIN over TLS only; times out after 30 seconds; and sends plain UTF-8 text, quoted-printable, with no HTML and no attachment. The `Message-ID` comes from the outbox ID, so a repeated send is the same message. A header holding CR, LF or NUL is refused. The From address is the company's only at a domain in `ACUBE_SMTP_FROM_DOMAINS`, otherwise the deployment's; the envelope sender is always the deployment's. Errors carry a stage and an SMTP code (such as `rcpt_550`), never the server's text or a credential: a 5xx at RCPT or DATA is permanent, everything else transient.
+
+The API process runs the mailer when SMTP is set up, connected as `acube_mailer`. With several API replicas, only the one holding the mailer's PostgreSQL advisory lock sends, so the rate below is the deployment's. It spaces sends by `ACUBE_SMTP_MAX_PER_MINUTE`, records a failure under the claim's lease (`app.mailer_mark_failed`: 1, 5, 30 or 120 minutes of backoff; a permanent failure or the fifth attempt is dead-lettered with its reason code) and reads the company's sender under the lease (`app.mailer_sender_of`). Each company's notification email stays off until its org admin sends a test email the server accepts and turns sending on (Admin › Integrations › Email sending). SMTP reports acceptance only: `delivered` and `bounced` are never set (KL-108). Tests use an in-process sink (`smtp/smtptest`); nothing leaves the machine.
+
+The SES and Resend adapters are not built (KL-28): the choice follows the hosting decision (BR-INFRA-001), and their contract runs need a sandbox account. Each will run `emailtest.Run` against its sandbox, and its webhook verification will be tested with the provider's signed test events. Rate limits and quotas belong to the provider account and are not invented here.
 
 ## Testing
 
