@@ -349,3 +349,60 @@ Source: Code on Wages 2019 (Act 29 of 2019), s.17, Gazette https://egazette.gov.
 | 19 | EPF ceiling ₹25,000 (S.O. 5109(E)) | https://www.bdo.in/en-gb/insights/alerts-updates/alert-new-epf-ceiling-hiked ; https://ksandk.com/labour-employment/epf-wage-ceiling-25000-employer-compliance/ ; https://www.khaitanco.com/sites/default/files/2026-09/Ergo_Revision%20of%20Ceiling%20on%20EPF%20Contributions_22%20September%202026.pdf | Secondary |
 | 20 | Karnataka IT/ITES Standing Orders exemption (2024-2029) | https://www2.deloitte.com/in/en/pages/tax/articles/tax-alert-karnataka-extends-exemption-to-it-ites-establishments.html | Secondary |
 | 21 | Form 130 contents | https://taxguru.in/income-tax/form-130-tds-certificate-salary-replacing-form-16.html ; https://cleartax.in/s/form-130-income-tax | Secondary |
+
+## EPF wage ceiling verification (2026-12-16)
+
+This follow-up resolves shortfall 7 and source 19 above. Each item was read in an official source (Gazette pages and EPFO PDFs read in the browser) unless marked otherwise.
+
+**Findings**
+
+1. **The notification exists.** S.O. 5109(E) was published in the Gazette of India, Extraordinary, Part II, Section 3(ii), No. 4918, New Delhi, 17 September 2026 (CG-DL-E-17092026-276299). It was issued by the Ministry of Labour and Employment, F. No. R-12025/01/2026-SS-II, signed by Tejaswi S. Naik, Jt. Secy.
+   - **Power used:** clause (89) of section 2 of the Code on Social Security, 2020.
+   - **What it supersedes:** S.O. 2702(E) of 29 May 2026 (the ₹15,000 ceiling), except as regards things done or omitted before.
+   - **What it notifies:** ₹25,000 a month "as the wage ceiling for the purposes of Chapter III" of the Code, "with effect from the date of publication of this notification in the Official Gazette".
+   - **Dates:** dated and effective **17 September 2026**. This is a mid-month start.
+2. **Scope.** Chapter III of the Code covers EPF, EPS and EDLI. The Gazette text names no individual scheme.
+   - EPFO's FAQ Q5 confirms that the revised ceiling applies to EPF, EPS and EDLI.
+   - EPFO Head Office circular No. Compliance/Enhancement of wage ceiling/2026/E-1345653, dated 25.09.2026 and listed as "Wage Ceiling Circular 28.09.2026", only circulates the Gazette notification.
+3. **EPS employer share.** The Employees' Pension Scheme, 2026 (G.S.R. 527(E), 29.06.2026) sets this in para 4(1): the employer remits 8.33% "of the wages of employee up to wage ceiling notified by the Central Government". Para 4(3) rounds each contribution to the nearest rupee, with 50 paise or more rounded up.
+   - **The cap is therefore 8.33% × ₹25,000 = ₹2,082.50, rounded to ₹2,083.**
+   - EPFO FAQ Q13's table shows: ₹15,000 → ₹1,250; ₹20,000 → ₹1,666; ₹25,000 → ₹2,083. PIB Kolkata reports the same rise from ₹1,250 to ₹2,083.
+4. **The Central Government 1.16% stays at ₹15,000.** G.S.R. 890(E), 15.10.2026, effective 17.09.2026 (Gazette Part II-3(i), No. 819, CG-DL-E-15102026-277193), amends EPS para 4(2) to read "wages upto rupees fifteen thousand (Rs. 15,000/-) per month".
+   - The same notification removes "and the Central Government" from the first proviso. That proviso now limits **only the employer's** contribution to wages up to the notified ceiling.
+   - **Effect:** the employer's EPS base is ₹25,000, but the government's 1.16% subsidy base stays at ₹15,000. This is why some secondary articles say "EPS ₹15,000". It does not change the employer's 8.33% cap.
+5. **EPS membership for people excluded earlier.** G.S.R. 847(E), 25.09.2026, effective 17.09.2026 (Gazette No. 777, CG-DL-E-...-276595), inserts EPS para 7(1)(iii).
+   - It brings into EPS an EPF member who is not an EPS member and whose wages on the date of notification of the new ceiling are at or below the new ceiling.
+   - EPFO FAQ Q9, Q29 and Q31: such members join EPS from 17.09.2026, and the employer must enrol them.
+   - FAQ Q13 footnote: a new joiner above ₹25,000 gets no EPS membership.
+6. **Voluntary higher wages: no change found.**
+   - Neither S.O. 5109(E), G.S.R. 847(E) nor G.S.R. 890(E) amends the higher-wage or joint-option provisions.
+   - EPS para 4(2), second proviso, is unchanged. Joint-option members pay 9.49% employer EPS on wages "exceeding fifteen thousand rupees". That figure is literal text and was not changed to ₹25,000.
+   - EPFO FAQ Q21: above ₹25,000 the contribution "may generally be restricted to the prescribed ceiling" unless the employee is covered on higher wages.
+   - EPFO FAQ Q22: existing higher-wage arrangements continue under their own terms. Employees need not drop their contribution to ₹25,000.
+   - The higher-wage paragraph of the EPF Scheme, 2026 was **not read** in this pass.
+7. **September 2026 is prorated (EPFO FAQ Q7-Q11).** One ECR covers the month and is due 15.10.2026.
+   - Wages for 1-16 Sep use the ₹15,000 ceiling (×16/30). Wages for 17-30 Sep use ₹25,000 (×14/30).
+   - Worked example at ₹20,000: EPF wages ₹17,333.33 for an existing capped member; EPS ₹9,333.33 for a member newly brought into EPS.
+   - If an employee's share for September could not be deducted, recovery may be deferred to the next payroll. The ECR and the remittance were still due by 15 October.
+
+**Product default to set:** EPF/EPS/EDLI wage ceiling as a dated setting:
+- ₹15,000 up to 16.09.2026;
+- **₹25,000 from 17.09.2026** (source: S.O. 5109(E), Read official);
+- EPS employer cap 8.33% of the ceiling, rounded to the rupee (₹2,083);
+- EPS Central Government subsidy base ₹15,000 (G.S.R. 890(E)), for display or reconciliation only, since the employer does not pay it;
+- September 2026 prorated by calendar days per EPFO FAQ Q7;
+- higher-wage and joint-option arrangements kept as a per-employee flag, unchanged.
+
+This supersedes the ₹15,000 cap in owner decision 6 for wage months from 17.09.2026. It is still a provisional default until the owner and CA approve it. The CA should confirm three points: the joint-option "fifteen thousand" text in EPS para 4(2), the EPF Scheme 2026 higher-wage paragraph, and how to handle the September 2026 proration.
+
+| # | Source | URL | Access |
+|---|---|---|---|
+| 22 | Gazette S.O. 5109(E), 17.09.2026 (copy hosted on labour.gov.in) | https://www.labour.gov.in/static/uploads/2026/09/2b0f1dbbd3769fc388416186ec145328.pdf | Read official |
+| 23 | Gazette G.S.R. 527(E), 29.06.2026, EPS 2026 paras 4 and 7 (English text pp. 43-46) | https://egazette.gov.in/WriteReadData/2026/273951.pdf | Read official |
+| 24 | Gazette G.S.R. 847(E), 25.09.2026 (EPS para 7(1)(iii)) | https://egazette.gov.in/WriteReadData/2026/276595.pdf | Read official |
+| 25 | Gazette G.S.R. 890(E), 15.10.2026 (EPS para 4(2)) | https://egazette.gov.in/WriteReadData/2026/277193.pdf | Read official |
+| 26 | EPFO circular E-1345653, 25.09.2026 (listed as 28.09.2026) | https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2026/09/Wage-Ceiling-Circular-28.09.2026.pdf (from https://www.epfo.gov.in/notices/wage-ceiling-circular-28-09-2026/) | Read official |
+| 27 | EPFO FAQs, Revision of Statutory Wage Ceiling (13 pp.; Q1-Q31 read) | https://pmvbry-cdn.epfindia.gov.in/wp-content/uploads/2026/09/EPFO_Wage_Ceiling_FAQs.pdf | Read official |
+| 28 | PIB Kolkata, 23.09.2026 (S.O. 5109(E), EPS ₹1,250 to ₹2,083) | https://www.pib.gov.in/PressReleasePage.aspx?PRID=2313829 | Read official |
+| 29 | PIB Imphal, 23.09.2026 (EPS max 8.33% of ₹25,000) | https://www.pib.gov.in/PressReleasePage.aspx?PRID=2314111 | Read official |
+| 30 | EPF Scheme 2026 higher-wage paragraph | not located | Not reachable (not searched to the text) |
