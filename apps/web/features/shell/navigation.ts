@@ -25,6 +25,7 @@ export type IconName =
   | "ScrollText"
   | "ShieldUser"
   | "Settings"
+  | "Plug"
   | "Clock"
   | "History"
   | "FileSpreadsheet"
@@ -65,6 +66,8 @@ export interface MenuItem {
   anyOf?: string[];
   /** Permission codes the item needs as well, every one of them. Absent: none. */
   allOf?: string[];
+  /** The item's codes count only when held for all branches (the page needs scope `all`). */
+  allBranches?: true;
   /** A count the sidebar shows beside the label (IMP-116: unread announcements). */
   count?: "announcements";
   /**
@@ -470,6 +473,14 @@ export const MENU: MenuSection[] = [
         href: "/admin/settings",
         icon: "Settings",
         anyOf: ["organization.settings.view"],
+      },      {
+        // IMP-151 (ADM-001): the page itself is for all-branch settings managers; the API checks again.
+        id: "integrations",
+        label: "Integrations",
+        href: "/admin/integrations",
+        icon: "Plug",
+        anyOf: ["organization.settings.manage"],
+        allBranches: true,
       },
     ],
   },
@@ -488,6 +499,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/organisation/structure",
   "/organisation/holidays",
   "/admin/settings",
+  "/admin/integrations",
   "/admin/users",
   "/hr/employees",
   "/projects",
@@ -544,15 +556,17 @@ export function buildMenu(
   { joining = false }: { joining?: boolean } = {},
 ): MenuSection[] {
   const codes = new Set(grants.map((g) => g.code));
+  const allCodes = new Set(grants.filter((g) => g.scope === "all").map((g) => g.code));
   const seen = new Set<string>();
   const out: MenuSection[] = [];
   for (const section of MENU) {
     const items = section.items.filter((i) => {
       if (seen.has(i.href) || !built.has(i.href)) return false;
       if (i.when === "joining" && !joining) return false;
+      const held = i.allBranches ? allCodes : codes;
       const allowed =
-        (!i.anyOf || i.anyOf.some((c) => codes.has(c))) &&
-        (!i.allOf || i.allOf.every((c) => codes.has(c)));
+        (!i.anyOf || i.anyOf.some((c) => held.has(c))) &&
+        (!i.allOf || i.allOf.every((c) => held.has(c)));
       if (allowed) seen.add(i.href);
       return allowed;
     });

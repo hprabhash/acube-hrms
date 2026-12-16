@@ -4,13 +4,14 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { routedApi, type Call } from "@/lib/fake-api";
+import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { EmailTemplates } from "./email-templates";
 import { settings } from "./test-fixtures";
 
-function api(put?: (c: Call) => [number, unknown?]) {
+function api(put?: (c: Call) => [number, unknown?], test: (c: Call) => Reply | Promise<Reply> = () => [200, { delivery: "console" }]) {
   return routedApi((c) => {
+    if (c.url.endsWith("/test") && c.method === "POST") return test(c);
     if (c.url !== "/notification-settings") return [500];
     if (c.method === "PUT") {
       if (put) return put(c);
@@ -105,5 +106,45 @@ describe("EmailTemplates", () => {
     const intro = within(editor).getByRole("textbox", { name: "Opening line" });
     expect(await within(editor).findByText("Use only the placeholders {first_name}, {company} and {link}.")).toBeTruthy();
     expect(intro.getAttribute("aria-invalid")).toBe("true");
+  });
+  it("sends a test of the saved template to the caller, and says where it went", async () => {
+    const { api: client, calls } = api();
+    const user = userEvent.setup();
+    render(<EmailTemplates api={client} organization="ATS Technologies" />);
+    const editor = await screen.findByRole("region", { name: "Leave request" });
+    await user.click(within(editor).getByRole("button", { name: "Send test" }));
+    const sent = await within(editor).findByRole("status", { name: "Test sent to your email" });
+    expect(sent.textContent).toContain("“A leave request is waiting for you” with sample data, to the demo console.");
+    expect(calls.find((c) => c.method === "POST")!.url).toBe("/notification-settings/templates/leave.requested/test");
+    // The caller is the only recipient: the request carries no address, and nothing asks for one.
+    expect(calls.find((c) => c.method === "POST")!.body).toBeUndefined();
+    expect(within(editor).queryByRole("textbox", { name: /recipient|email address|to/i })).toBeNull();
+  });
+
+  it("disables Send test while a test is on its way", async () => {
+    let release: (r: Reply) => void = () => {};
+    const { api: client } = api(undefined, () => new Promise<Reply>((r) => (release = r)));
+    const user = userEvent.setup();
+    render(<EmailTemplates api={client} organization="ATS Technologies" />);
+    const editor = await screen.findByRole("region", { name: "Leave request" });
+    await user.click(within(editor).getByRole("button", { name: "Send test" }));
+    expect((within(editor).getByRole("button", { name: /Sending/ }) as HTMLButtonElement).disabled).toBe(true);
+    release([200, { delivery: "console" }]);
+    expect(await within(editor).findByRole("status", { name: "Test sent to your email" })).toBeTruthy();
+  });
+
+  it("says why a test was not sent", async () => {
+    for (const [reply, words] of [
+      [[409, { code: "email_not_configured" }], /No outgoing email is set up/],
+      [[429, undefined, { "retry-after": "1800" }], /Too many tests\. Try again in 30 minutes\./],
+    ] as const) {
+      const { api: client } = api(undefined, () => [...reply] as Reply);
+      const user = userEvent.setup();
+      const { unmount } = render(<EmailTemplates api={client} organization="ATS Technologies" />);
+      const editor = await screen.findByRole("region", { name: "Leave request" });
+      await user.click(within(editor).getByRole("button", { name: "Send test" }));
+      expect((await within(editor).findByRole("alert")).textContent).toMatch(words);
+      unmount();
+    }
   });
 });

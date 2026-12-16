@@ -1608,7 +1608,22 @@ Object.assign(LISTS, {
     data: ["leave.approved", "payroll.payslip_ready", "security.access_removed"].map((t) => ({ notificationType: t, channel: "in_app", enabled: true, mandatory: true })),
     email: ["approvals", "payroll", "system", "announcements", "helpdesk"].map((category) => ({ category, enabled: category !== "announcements" })),
   },
-  "/api/v1/notification-settings": NOTE_SETTINGS,  "/api/v1/audit-events": {
+  "/api/v1/notification-settings": NOTE_SETTINGS,
+  // IMP-151: the Integrations catalogue in its true state (e2e/integrations-page.spec.ts), with
+  // four-digit counts for the layout.
+  "/api/v1/integrations": { data: [
+    { key: "google_sign_in", name: "Google sign-in", category: "sign_in", status: "available", reason: "in_use", source: "AUTH-002", google: { configured: true, allowed: true, linkedUsers: 1248 } },
+    { key: "email_delivery", name: "Email delivery", category: "notifications", status: "available", reason: "console_demo", source: "KL-28",
+      email: { delivery: "console", days: 7, deliveries: { queued: 3, accepted: 1284, delivered: 0, bounced: 0, failed: 12, suppressed: 407, suppressedBy: { companySwitch: 0, templateSwitch: 18, preference: 389, notConfigured: 0 } } } },
+    { key: "bank_advice", name: "Bank advice file", category: "payroll", status: "available", reason: "generic_export", source: "PAY-011", bankAdvice: { format: "generic", canOpenRuns: true } },
+    { key: "microsoft_sign_in", name: "Microsoft 365 sign-in", category: "sign_in", status: "not_available", reason: "deferred", source: "AUTH-015" },
+    { key: "microsoft_teams", name: "Microsoft Teams", category: "notifications", status: "not_available", reason: "deferred", source: "NOTIF-004" },
+    { key: "slack", name: "Slack", category: "notifications", status: "not_available", reason: "deferred", source: "NOTIF-004" },
+    { key: "essl_biometric", name: "eSSL biometric devices", category: "attendance", status: "not_available", reason: "blocked", source: "BR-INT-001" },
+    { key: "hdfc_salary_file", name: "HDFC salary file", category: "payroll", status: "not_available", reason: "blocked", source: "BR-INT-001" },
+    { key: "traces", name: "TRACES", category: "compliance", status: "not_available", reason: "blocked", source: "BR-INT-001" },
+    { key: "jira_cloud", name: "Jira Cloud", category: "work", status: "not_available", reason: "not_planned", source: "TIME-002" },
+  ] },  "/api/v1/audit-events": {
     data: [
       {
         id: id(981),

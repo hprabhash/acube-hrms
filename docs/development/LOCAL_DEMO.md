@@ -44,6 +44,7 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - branches (Chennai head office, Coimbatore, Bengaluru, Pune), departments with sub-departments, and designations: add, edit, deactivate; a duplicate name or code is refused on its field;
   - holiday calendars: the 2026 organisation-wide calendar is published (read-only); the 2027 draft takes new holidays and can be published. Start a branch calendar from the "Calendar" choice;
   - Settings: the security settings (password length, lockout, two-step, sessions) within the approved limits.
+  - Integrations (IMP-151): what the portal connects to, in its true state. Google sign-in is "Not set up" until the operator sets it up. Email delivery shows the demo console and the last 7 days' counts. The bank advice file is available. The rest are "Not available", each with its reason. The Email templates tab is here too: "Send test" sends the saved template, with sample data, to your own email, which is the demo console here.
 - **Users & roles** (Asha A; Administration, then Users & roles):
   - Roles & permissions: the company's default roles. Each shows what holders may use and what they may assign to others, and which codes are sensitive;
   - People: search by name or email, filter by status, and open a person. Their access shows the grants and what they add up to, by branch;
@@ -116,7 +117,7 @@ Google sign-in stays off until the operator configures it. Nothing is committed:
    - `ACUBE_OIDC_GOOGLE_REDIRECT_URL`, which must be `ACUBE_PUBLIC_ORIGIN` followed by the callback path above.
 
    Setting only some of them stops the API at startup. `ACUBE_OIDC_GOOGLE_ISSUER_OVERRIDE` points the API at a test provider for development only; production refuses it.
-4. Each company can turn Google sign-in off in Settings (`googleSignInAllowed`, on by default).
+4. Each company can turn Google sign-in off in Admin › Integrations, on the Google sign-in card ("Allow Google sign-in"; `googleSignInAllowed`, on by default).
 
 ## How it works
 

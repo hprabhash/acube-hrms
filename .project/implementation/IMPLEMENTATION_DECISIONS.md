@@ -5184,3 +5184,38 @@ Built to the IMP-150 spec.
     - `TestIntegrationsPermission`: a branch-limited manager, HR and payroll get 403 on both, and nothing is queued.
     - `TestSendTemplateTest`: 409 without a key; the saved subject with the sample values, delivered by the real mailer to the demo console; the audit row; a mandatory type; an unknown type (404); then 429 on the sixth attempt.
 - **Codex review** (read-only, `codex exec -s read-only`): all 9 checklist items hold. One finding, accepted: Medium, the delivery summary did not filter by channel. It was harmless today, because 00007 allows only `email`, but it was fixed with `d.channel = 'email'`. The check constraint means no other channel can be inserted to test it.
+
+## IMP-151 as built: Integrations page, screens (2026-12-16)
+
+Built to the IMP-151 spec on the IMP-150 API.
+
+- **`/admin/integrations`** (menu Administration › Integrations, Plug icon; all-branch `organization.settings.manage`, others get the no-access state; the API checks again):
+  - The page has the tabs "Integrations" and "Email templates" (a tab nav named "Integrations sections").
+  - **The card grid:** auto-fill, with a 330px minimum.
+  - **Each card:** an article named by its title; the category; a status pill; one sentence on what it does; a footer line.
+  - **Status pills:**
+    - "On" (ok), "Turned off" (neutral), "Not set up" (info) with "Set up by the operator";
+    - "Demo console" (info), with "no email provider is connected" and the last 7 days' counts;
+    - "Available" for the bank advice, with its "Payroll runs" link only when `canOpenRuns`;
+    - "Not available" (neutral) with the reason and "Source: …".
+  - **The Google card:** when the operator has set Google up, it carries the "Allow Google sign-in" switch. It reads the settings for their ETag, then sends `PATCH /organization/settings` with If-Match, and reloads the catalogue after a confirmed change, so the card shows only what the server returned. A stale answer (412) says to try again.
+  - **The email card:** links to Email templates.
+- **`/admin/integrations/email-templates`:** the IMP-136 editor, moved here.
+  - **"Send test"** sends the saved template of the selected type to the caller (`POST …/test`). The answer says "Test sent to your email": the subject with sample data, to the demo console. A 409 `email_not_configured` says that no outgoing email is set up, and a 429 says to try again in N minutes.
+  - **`/admin/settings/email-templates`** redirects here.
+  - The Settings section's "Email templates" tab and the notification settings' "Edit email templates" link point here.
+- **Deviations (IMP-074):**
+  - **Who sees the page:** the design's Integrations page is a superadmin "Platform" page; here it is the company administrator's (matrix L85).
+  - **Card controls:** no Connect, Configure, Upload or API-key controls, and no sample "Connected" cards (BR-INT-001 open).
+  - **"Send test" placement:** the editor's header, for the saved template, not the unsaved draft.
+  - **Card links:** they use the link token (`text-ac-link`), because the primary colour failed axe contrast in the dark theme.
+  - **The real-API journey's Google state:** Google is "On" because the browser-test server runs the local test provider (googlefake). The demo without the operator's client shows "Not set up".
+- **Codex review** (read-only): checks 1, 4, 5 and 6 hold. Three findings, all accepted and fixed:
+  - **Medium, menu scope:** the menu showed Integrations to a branch-scoped `organization.settings.manage` holder, and the page then refused them.
+    - Menu items gain `allBranches`, which counts only `scope: all` grants. The Integrations item uses it.
+    - Test: a branch-scoped grant gets no item (RED, then green).
+    - The API was always the guard.
+  - **Medium, Google switch after a confirmed change:** if the refresh after the change failed, the switch kept its old value while the page reported success.
+    - The card now takes the value the server confirmed, and a signed-out refresh goes to sign-in.
+    - Test: the refresh fails (RED, then green), plus a stale (412) test.
+  - **Low, Send test coverage:** added tests that the button is disabled while sending, that the request carries no recipient and nothing asks for one, and that a 429 gives the minutes from Retry-After. They passed at once on the existing behaviour, so they add coverage and were not RED.

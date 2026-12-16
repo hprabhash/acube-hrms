@@ -27,7 +27,7 @@ describe("NotificationSettingsForm", () => {
     const outgoing = screen.getByRole("group", { name: /Outgoing email/ });
     expect(outgoing.textContent).toContain("Console (demo)");
     expect(container.textContent).not.toContain("Connected");
-    expect(screen.getByRole("link", { name: "Edit email templates" }).getAttribute("href")).toBe("/admin/settings/email-templates");
+    expect(screen.getByRole("link", { name: "Edit email templates" }).getAttribute("href")).toBe("/admin/integrations/email-templates");
     expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true);
     expect(await axeViolations(container)).toEqual([]);
   });

@@ -49,6 +49,16 @@ describe("buildMenu", () => {
     expect(MENU.find((s) => s.id === "support")?.label).toBe("Support & growth");
   });
 
+  it("shows Integrations to settings managers, with the page built (IMP-151)", () => {
+    expect(shape(["organization.settings.manage"])).toContainEqual(["administration", ["integrations"]]);
+    expect(shape(["organization.settings.view"])).toContainEqual(["administration", ["settings"]]);
+    const items = MENU.flatMap((s) => s.items);
+    expect(items.find((i) => i.id === "integrations")).toMatchObject({ label: "Integrations", href: "/admin/integrations" });
+    expect(ALL_ROUTES.has("/admin/integrations")).toBe(true);
+    // The page is for all-branch holders only (Codex, IMP-151): a branch-scoped grant does not show it.
+    const branch = { code: "organization.settings.manage", scope: "branch", branchIds: ["b1"] } as Grant;
+    expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("integrations");
+  });
   it("adds a section only when the user may use one of its items", () => {
     expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([
       "my-workspace",

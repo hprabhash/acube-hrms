@@ -124,7 +124,7 @@ export function NotificationSettingsForm({ api }: { api: ApiClient }) {
             <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
             {demo ? "Console (demo)" : "Not configured"}
           </span>
-          <Link href="/admin/settings/email-templates" className={cn(buttonClass, "h-8")}>
+          <Link href="/admin/integrations/email-templates" className={cn(buttonClass, "h-8")}>
             Edit email templates
           </Link>
         </div>

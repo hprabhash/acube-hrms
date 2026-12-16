@@ -2066,3 +2066,27 @@ The tests cover:
 | Codex | `codex exec -s read-only` | 9 of 9 checklist items hold; one Medium (channel filter) fixed |
 
 No new known limitation: outside the demo a test email stays queued like every other email (KL-28, KL-108).
+
+## IMP-151: Integrations page screens (2026-12-16)
+
+**Test-first:**
+- **Before the code:**
+  - `email-templates.test.tsx`: 2 of 7 failed before "Send test" existed ("sends a test of the saved template…", "says why a test was not sent").
+  - `navigation.test.ts` "shows Integrations to settings managers" failed before the menu item.
+  - `notification-settings.test.tsx` failed on the old "Edit email templates" link.
+- **After Codex:**
+  - The branch-scope menu assertion failed before `allBranches`.
+  - "shows the server's confirmed switch even when the refresh after it fails" failed before the fix.
+- **No RED recorded:** `integrations-page.test.tsx` was written together with the page while it was parked (IMP-148/149 gates).
+- **First-run passes:** the real-API journey passed on desktop at its first run, because it was written after the screens. On mobile it first failed: the menu is behind a button, so the journey now goes to the address.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Unit | `npx vitest run` | 125 files, 1253 tests pass |
+| Types, lint | `npx tsc --noEmit -p .`; `npm run lint` | clean |
+| Build | `pnpm build` | passes; `/admin/integrations` and `/admin/integrations/email-templates` built |
+| Mock e2e + axe | `integrations-page.spec.ts`, `notifications-pages.spec.ts` (6 projects) | 42 passed. The first run failed axe colour contrast on the card links in the 3 dark projects; fixed with the link token (`text-ac-link`) |
+| Real API | `integrations.spec.ts`, `google.spec.ts` (desktop-light, mobile-dark) | 6 passed; earlier with `notifications.spec.ts`: 7 of 8, the mobile menu failure above |
+| Codex | `codex exec -s read-only` | 2 Medium, 1 Low: all fixed (see IMP-151 as built) |
+
+Evidence: `.project/implementation/evidence/integrations/` (screenshots, not committed by this unit).

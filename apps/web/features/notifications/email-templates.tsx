@@ -9,15 +9,17 @@
 // Security wins over the design (IMP-074): the body is fixed (the notification's title and a
 // sign-in link), so only the subject and the opening line are edited, with {first_name},
 // {company} and {link} only; one design for every email (no Classic/Minimal/... choice, X-25); no
-// "Send test" (no endpoint), no "Turn all off", no button label or sender to edit.
+// "Turn all off", no button label or sender to edit. "Send test" (IMP-151) sends the saved template,
+// with the sample values, to the caller alone (the demo console in the demo).
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Eye, Lock, Mail, PenLine, Search } from "lucide-react";
+import { Eye, Lock, Mail, PenLine, Search, Send } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, ErrorState, inputClass, LoadingRows, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
+import { sendTemplateTest } from "@/features/integrations/integrations-client";
 import { getSettings, updateSettings, type NotificationSettings, type NotificationTemplate } from "./notifications-client";
 import { checkTemplate, notificationRefusal, PLACEHOLDERS, previewSegments, type TemplateText } from "./notifications-logic";
 
@@ -185,7 +187,7 @@ function Editor({
   const [view, setView] = useState<View>("preview");
   const [highlight, setHighlight] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
-  const [busy, setBusy] = useState<"save" | "switch" | null>(null);
+  const [busy, setBusy] = useState<"save" | "switch" | "test" | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
@@ -243,6 +245,22 @@ function Editor({
       );
   }
 
+  async function sendTest() {
+    setBusy("test");
+    setFlash(null);
+    setProblem(null);
+    const r = await sendTemplateTest(api, t.notificationType);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      const subject = t.subject.replace(/\{(first_name|company|link)\}/g, (_, k: keyof typeof sample) => sample[k]);
+      return setFlash({ title: "Test sent to your email", detail: `“${subject}” with sample data, to the demo console.` });
+    }
+    if (r.kind === "conflict" && r.code === "email_not_configured") return setProblem("No outgoing email is set up, so no test can be sent.");
+    if (r.kind === "limited") return setProblem(`Too many tests. Try again in ${r.minutes} minute${r.minutes === 1 ? "" : "s"}.`);
+    setProblem(notificationRefusal(r));
+  }
+
   function insert(p: string) {
     const f = lastField.current;
     const el = f === "subject" ? subjectRef.current : introRef.current;
@@ -281,6 +299,12 @@ function Editor({
           <span aria-hidden="true">{t.enabled ? "On" : "Off"}</span>
           <Switch id={`${id}-on`} checked={t.enabled} disabled={t.mandatory || busy !== null} onCheckedChange={(v) => void toggle(v)} />
         </label>
+        <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => void sendTest()}>
+          <Busy busy={busy === "test"} label="Sending…">
+            <Send aria-hidden="true" className="size-3.5" />
+            Send test
+          </Busy>
+        </button>
         {view === "edit" && (
           <button type="button" className={primaryClass} disabled={busy !== null || !dirty} onClick={() => void save()}>
             <Busy busy={busy === "save"} label="Saving…">
