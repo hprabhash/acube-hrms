@@ -5671,3 +5671,86 @@ This was built to the IMP-164/165 spec in two parts: the API and database (IMP-1
   - The Go integration tests (`TestLoanSettings`, the adapted `TestLoans`) ran red against the version-76 test template (500 and relation missing) before it was rebuilt, then passed. The `loanplan` settings tests were written with `settings.go` in staging and first run after it, so they were not red on behaviour.
   - The two new `loans.test.tsx` cases ran red against the screen at HEAD (2 failed, 14 passed); `loan-settings.test.tsx` was written before its screen existed in the repository but was first run with it.
   - The Codex fixes were test-first, as above.
+
+### IMP-189 and IMP-190: A CTC that holds the employer's costs (item 7; BR-PAY-002; the Codex High finding on IMP-162; KL-140, KL-138), spec
+
+The Codex review of IMP-162 found, at High, that CTC is meant to include the employer's PF and gratuity when "employer costs in CTC" is on, yet a salary's "annual CTC" was split whole into earnings, so the employer's costs came on top. This unit fixes that. It is in two parts: the API and database (IMP-189) and the screens and records (IMP-190). Every statutory value stays a provisional default with its source; no compliance is claimed.
+
+- **Basis on the structure, fixed once built (database, 00078):**
+  - `salary_structures.ctc_basis` is `gross` or `with_employer_costs`.
+    - `gross`: the CTC is the gross and is split whole into earnings, as before (IMP-078).
+    - `with_employer_costs`: the CTC holds the employer's costs.
+  - A structure built from the template takes `with_employer_costs` when `ctc_includes_employer_costs` is on when it is built, and `gross` when it is off. A structure built by hand is `gross` unless the request says otherwise.
+  - The basis cannot change once the structure exists (no UPDATE grant, and a composite foreign key from salaries).
+  - Every structure that exists before 00078 is `gross`, including those built from the template under IMP-162. So no recorded salary changes, and no future salary on an existing structure changes either. To use the new basis, payroll builds a new structure from the template.
+- **The salary records its basis and the reserved costs (database):**
+  - `employee_salaries` gains:
+    - `ctc_basis` (the structure's, enforced by the foreign key `(tenant_id, structure_id, ctc_basis)`);
+    - `employer_pf`, `employer_esi`, `gratuity_provision` and `ctc_rounding` (zero on the gross basis, by a check);
+    - `monthly_gross`, generated as the monthly CTC (half up to the paisa) less those four.
+  - A check keeps the gross positive on the new basis and the rounding under Rs 100.
+  - The salary's lines (`employee_salary_lines`) split `monthly_gross`. Runs, payslips, arrears and settlements already read those lines, so they pay the derived gross without any change to the engine.
+  - Existing rows are backfilled to `gross` with zero costs: their `monthly_gross` is the old monthly CTC and their lines are unchanged.
+- **Solving the circularity (API, `structure.GrossFromCTC`):** the employer's costs depend on the split of the gross, and the gross is the CTC less the costs. The solver finds the largest whole-rupee monthly gross G whose split and costs fit in the monthly CTC:
+  - It uses a binary search, because the cost of G never falls as G rises.
+  - Each line is rounded half up to the rupee, as the split always was (`rounding` = `nearest_rupee`).
+  - The employer's PF is EPF plus EPS, 12% of PF wages after the Code on Wages test (the line wage classes, 50%). The PF wage ceiling is the dated one in force on the last day of the effective month (Rs 15,000 before 17 Sep 2026 and Rs 25,000 from then, provisional). This is the date the run uses. EDLI and admin charges are not counted, as before.
+  - The employer's ESI is 3.25%, rounded up, of the gross, when the company deducts ESI, `ctc_includes_employer_esi` is on and the gross is within the ESI ceiling (Rs 21,000) by the rule at the start of its contribution period. ESI is solved twice:
+    - first as covered;
+    - if that gross is over the ceiling, again without ESI (that gross is larger, so it is over the ceiling too).
+    - A CTC that fits both ways is taken as covered.
+  - The gratuity provision is the company's `gratuity_percent` (4.81) of the BASIC line, rounded to the rupee.
+  - What is left of the monthly CTC is `ctc_rounding`: a few rupees at most, never paid and shown.
+  - A CTC that does not cover the costs and the fixed lines is 422 `under_costs` on `/annualCtc`.
+  - A structure on the new basis needs a BASIC line, which is not a percentage of Basic, and a balance line (422 on `/lines`).
+- **Basic is a percentage of gross (owner item 7; KL-140 text):** a `percent_ctc` line is a percentage of the monthly amount the structure splits. On the gross basis that is the CTC, which is the gross. On the new basis it is the derived gross. So the template's Basic is 50% of gross on both bases, as the owner decided. The KL-140 wording "percent of CTC" is corrected.
+- **New setting:** `payroll_settings.ctc_includes_employer_esi` (on). It is in the payroll area of the IMP-152 framework, so it is versioned, audited and locked with the area. Its source: an agent default of 2026-12-16. Owner item 7 names PF and gratuity. Employer ESI is reserved where it applies, to confirm with the owner or the CA. No other new value is introduced. The gratuity percent and the employer-costs switch already exist.
+- **API:**
+  - `SalaryStructure.ctcBasis`; `SalaryStructureWrite.ctcBasis` (optional, create only; on replace a different value is 422 `/ctcBasis` `fixed`).
+  - `SalaryPreviewRequest.effectiveFrom` (optional, today by default) dates the statutory rules.
+  - `SalaryPreview` and `EmployeeSalary` gain `ctcBasis`, `monthlyGross`, `employerPf`, `employerEsi`, `gratuity` and `rounding`.
+  - `SalaryTemplateBreakdown` gains `employerEsi`.
+  - `PayrollSettings` and `PayrollSettingsWrite` gain `ctcIncludesEmployerEsi` (optional on PUT).
+  - Recording a salary derives and stores the split on the structure's basis, with the settings and the rules on the effective date.
+- **Screens (IMP-190):**
+  - **Payroll › Salary:** each structure shows its basis ("CTC includes employer costs" or "CTC is the gross"). A new structure chooses its basis. The CTC preview on a with-costs structure shows the lines, the monthly gross, the employer's PF, ESI, gratuity and rounding, and the monthly and annual CTC. The salary history shows the monthly gross beside the CTC.
+  - **The template dialog** says which basis the new structure takes and, on the new basis, that a salary's CTC reserves the employer's costs. The old advice to record the gross is withdrawn.
+  - **Payroll › Settings:** the template section gains "Employer ESI in CTC", with a Provisional mark and its source.
+- **KL-138 (late inputs moved to the next month): not built in this unit, recorded precisely.** Payroll keeps flagging late inputs (flag-only), and no flag-or-defer setting is added. The reasons:
+  1. Unpaid leave and loss of pay cannot be recovered next month. Arrears pay only a positive difference (`payrun.Arrears`: "a back-dated decrease is never recovered"). Leave deferred from month M would never be deducted.
+  2. Loans: moving the first instalment shifts the schedule (`loanplan`), which IMP-164/165 are changing in the same period.
+  3. Defer by default (the spec's default) leaves unpaid everyone whose salary is first recorded after the month's cutoff. This happens at a company's first payroll and with a back-filled salary, because their run would not see the salary. It needs an owner decision on exceptions.
+  4. Salary revisions and claims could be deferred (the arrears of IMP-093 would pay a late revision next month, and an unpaid claim stays for the next run). Deferring only those two kinds while flagging the others is a partial rule that needs the owner's choice.
+  - KL-138 stays open with these reasons. What this unit leaves open is recorded as KL-143.
+- **Tests:**
+  - **Unit (`structure/ctc_test.go`, red first):** worked examples at both PF ceilings and with ESI; the ESI ceiling sweep; the invariants over many CTCs (lines add to gross; gross, costs and rounding add to the CTC; one more rupee would not fit; rounding under Rs 5); refusals.
+  - **Database (`103_ctc_basis.sql`, red at 77):** basis default and fixity; the composite key; the gross-basis check; the generated gross; the costs bounds; the setting's default, version and lock.
+  - **Integration:** record on a with-costs structure, check the stored costs and lines, then run the month and check that the run's gross is the derived gross and that the employer's PF on the run equals the reserved PF. A gross-basis salary is unchanged. The preview agrees with the record. Template structures take the basis from the setting. 422s. The ESI setting round trip and lock.
+  - **Web:** the basis on the structure and its preview rows; the structure form's basis; the template dialog's wording; the settings switch; history's gross.
+  - **Mock e2e with axe:** the salary screens.
+  - **Real-API e2e:** the salary template spec records a salary on the new basis.
+
+## IMP-189 and IMP-190 as built: A CTC that holds the employer's costs (2026-12-17)
+
+This was built to the IMP-189/190 spec in two parts: the API and database (IMP-189) and the screens (IMP-190). It follows the owner decision of 2026-12-16 (item 7; BR-PAY-002) and fixes the deferred Codex High finding on IMP-162. Every statutory value is a provisional default with its source; no compliance is claimed.
+
+- **Database (00078):**
+  - `salary_structures.ctc_basis` (`gross` by default, or `with_employer_costs`), with `UNIQUE (tenant_id, id, ctc_basis)`; the application may set it on insert only.
+  - `employee_salaries`: `ctc_basis`, `employer_pf`, `employer_esi`, `gratuity_provision`, `ctc_rounding` (0 to under Rs 100), all zero or `gross` by default, and `monthly_gross` generated as the monthly CTC (half up to the paisa) less the four. Checks: no costs on the gross basis; a positive gross on the new basis. The foreign key `(tenant_id, structure_id, ctc_basis)` keeps a salary's basis its structure's and stops the owner moving a structure's basis from under its salaries. Insert grants only.
+  - **Line sum (Codex High, fixed):** `app.check_salary_gross_lines()` (definer trigger, search path pinned, owner only) runs as the deferred constraint triggers `employee_salaries_lines_sum` and `employee_salary_lines_sum`: at the end of the transaction that records a with-costs salary or touches one of its lines, the lines must add up to `monthly_gross` (23514). Gross-basis salaries keep the IMP-078 rules. The fingerprint moves 448 to 449 (`ec62571bc7620835709556fddd89b158`); without the function it equals the previous value.
+  - `payroll_settings.ctc_includes_employer_esi` (on), with insert and update grants; part of the `payroll` area (versioned and locked with it).
+  - Existing rows: every structure and salary is `gross` with zero costs, so their `monthly_gross` is the monthly CTC and nothing they pay changes.
+- **API:**
+  - `structure.GrossFromCTC` finds the largest whole-rupee gross whose split and reserve fit in the monthly CTC (binary search; "under the fixed lines, or within the CTC" holds up to that gross and not beyond). ESI: solved as covered; if that gross is not covered, solved without ESI. **Codex Medium (fixed):** when no gross fits with ESI reserved, the gross solved without ESI is taken if it is not covered (before, the CTC was wrongly called too small; for example fixed Basic Rs 15,000 at Rs 23,533 a month now gives Rs 21,011). `Reserve.CostsOn` gives the costs of a given gross for the template breakdown.
+  - The handlers' reserve (`payroll/ctc.go`): PF by the rule in force on the last day of the effective month, on Code on Wages PF wages from the lines' wage classes (as the run); ESI by the rule at that month end, coverage by the rule at the start of its contribution period; ESI only when ESI is deducted and `ctcIncludesEmployerEsi` is on; gratuity at the settings' percentage of BASIC.
+  - Structures: `ctcBasis` on create (default `gross`; 422 `/ctcBasis` for another value); fixed on replace (422 `fixed`); the new basis needs a BASIC line that is not a percentage of Basic (422 `no_basic`) and a balance line (422 `needs_balance`). From the template: the basis follows `ctcIncludesEmployerCosts` at the time; the breakdown adds `employerEsi`.
+  - Preview takes `effectiveFrom` (today by default) and returns the basis, gross, costs and rounding; a CTC under the costs is 422 `/annualCtc` `under_costs`. Recording a salary stores the same split with its costs. Runs, payslips, arrears and settlements read the stored lines, so they pay the derived gross with no engine change.
+- **Screens:** Payroll › Salary says what each structure's CTC covers, words its rules "of gross" on the new basis, lets a new structure choose its basis (fixed afterwards), previews the monthly gross, employer PF, ESI, gratuity and rounding, and shows each revision's monthly gross in the history. The template result shows the employer's ESI and says how a salary on the structure treats its CTC. Payroll › Settings gains "CTC also includes the employer's ESI". Error words for `under_costs`, `needs_balance` and `fixed`.
+- **Deviations from the spec:** the real-API spec previews a CTC on the new basis rather than recording a salary (recording and the run are covered by `TestSalaryWithEmployerCostsInCTC`); no new mock e2e spec (the existing salary and pay cycle specs, with axe, cover the changed screens, and the mock data gains a structure on the new basis).
+- **KL-138:** not built, for the four reasons in the spec; recorded in KL-138. **KL-140:** partly resolved (Basic is a percentage of gross; template structures reserve the employer's costs). **KL-143:** added (the gross is fixed at the start month's rules; EDLI, admin charges and the ESI disability ceiling are not counted; the basis is fixed).
+- **Agent defaults (recorded):** the ESI-in-CTC switch (on); the basis lives on the structure and is fixed; existing structures stay `gross`; when a CTC fits both with ESI (covered) and without it (a larger, uncovered gross), the covered one is taken.
+- **Codex review** (read-only): one High, two Medium, one Low.
+  - **High (fixed):** the database did not hold the lines to the stored gross. Fixed by the deferred line-sum check; `103_ctc_basis.sql` ran red first (the named checks did not exist), then passed. The stored costs are not recomputed by the database (they follow statutory rules the API holds); they are bounded and add up to the CTC by the generated column.
+  - **Medium (fixed):** the solver near fixed lines. A scan of every whole-rupee gross over three structures with fixed lines found one wrong answer (no gross fits with ESI, an uncovered one fits without); the test ran red, then the fix passed it.
+  - **Medium (not a defect):** structure lines can be replaced after a salary is recorded. Nothing that pays reads structure lines: runs, arrears, payslips and settlements read the salary's own stored lines (IMP-078), so only new salaries follow the change. `TestSalaryWithEmployerCostsInCTC` now changes the structure's Basic to 40% after recording and checks that the salary's lines and the run's gross are unchanged.
+  - **Low (fixed):** the ESI switch's hint now says what on and off do.

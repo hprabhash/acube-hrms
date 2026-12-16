@@ -287,7 +287,13 @@ function SettingsForm({ api }: { api: ApiClient }) {
             label="CTC includes the employer's PF and gratuity"
             checked={f.ctcIncludesEmployerCosts}
             onChange={(v) => set("ctcIncludesEmployerCosts", v)}
-            hint="CTC is gross plus the employer's PF (when PF is deducted) and the gratuity provision."
+            hint="Structures built from the template while this is on set the employer's PF (when PF is deducted) and the gratuity provision aside from a salary's CTC; the gross is the rest. A structure keeps the basis it was built with."
+          />
+          <Check
+            label="CTC also includes the employer's ESI"
+            checked={f.ctcIncludesEmployerEsi}
+            onChange={(v) => set("ctcIncludesEmployerEsi", v)}
+            hint="On structures whose CTC includes employer costs. When on, ESI is deducted and the gross is within the ESI ceiling, 3.25% of gross is set aside from the CTC too; when off, ESI is never set aside. Provisional default; confirm with the CA."
           />
           <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
             {pct("gratuityPercent", "Gratuity provision (% of Basic)", "4.81% is 15/26 of a month's Basic for each year of service, over 12 months. Provisional; the CA confirms it.")}

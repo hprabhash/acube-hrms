@@ -2249,6 +2249,7 @@ Object.assign(LISTS, {
     templateHraMetroPercent: "50.00",
     hraMetro: true,
     ctcIncludesEmployerCosts: true,
+    ctcIncludesEmployerEsi: true,
     gratuityPercent: "4.81",
     maternityMedicalBonus: "3500.00",
   },
@@ -2259,13 +2260,27 @@ Object.assign(LISTS, {
         name: "Standard salaried staff across all delivery centres",
         description: "Most salaried staff; HRA at half of Basic",
         active: true,
+        ctcBasis: "gross",
         lines: [
           { componentId: id(1750), code: "BASIC", name: "Basic", calc: "percent_ctc", value: "40" },
           { componentId: id(1751), code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50" },
           { componentId: id(1752), code: "SPECIAL", name: "Special allowance", calc: "balance", value: null },
         ],
       },
-      { id: id(1771), name: "Interns", description: null, active: false, lines: [{ componentId: id(1750), code: "BASIC", name: "Basic", calc: "fixed", value: "15000.00" }] },
+      { id: id(1771), name: "Interns", description: null, active: false, ctcBasis: "gross", lines: [{ componentId: id(1750), code: "BASIC", name: "Basic", calc: "fixed", value: "15000.00" }] },
+      // IMP-190: a structure from the template while employer costs are inside CTC.
+      {
+        id: id(1772),
+        name: "Template staff (CTC with employer costs)",
+        description: "From the template: Basic 50% of gross, HRA 50% of Basic, Special allowance the balance.",
+        active: true,
+        ctcBasis: "with_employer_costs",
+        lines: [
+          { componentId: id(1750), code: "BASIC", name: "Basic", calc: "percent_ctc", value: "50.00" },
+          { componentId: id(1751), code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50.00" },
+          { componentId: id(1752), code: "SPECIAL", name: "Special allowance", calc: "balance", value: null },
+        ],
+      },
     ],
   },
   "/api/v1/payroll/employees": {

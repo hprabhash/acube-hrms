@@ -1,6 +1,8 @@
 "use client";
 // Salary structures and employees' salaries (PAY-003, PAY-004; Salary.dc.html; IMP-078,
-// IMP-082). Structures split a CTC into components, with a preview for any CTC. Each
+// IMP-082). Structures split a CTC into components, with a preview for any CTC. A structure
+// records whether its CTC is the gross or holds the employer's PF, ESI and gratuity, which are then
+// set aside before the gross is split (IMP-190; owner decision 2026-12-16 item 7). Each
 // employee's salary is a revision from a date with a reason; revisions are never edited, and
 // nobody records their own (the API refuses). Not drawn, because they are not built: positions
 // a structure applies to, per-employee overrides and optional components, and CFO approval of
@@ -46,18 +48,27 @@ import {
 import { money } from "./payroll-logic";
 
 type Calc = SalaryStructure["lines"][number]["calc"];
+type Basis = SalaryStructure["ctcBasis"];
 
-/** A line's rule in words. */
-export function ruleWords(calc: Calc, value: string | null): string {
+/** What a structure's CTC stands for, in words (IMP-190). */
+export const BASIS_WORDS: Record<Basis, string> = {
+  gross: "CTC is the gross. The employer's PF, ESI and gratuity come on top.",
+  with_employer_costs: "CTC includes the employer's PF, ESI where it applies, and gratuity. They are set aside first; the gross is the rest.",
+};
+
+/** A line's rule in words. On a structure whose CTC holds the employer's costs, percentages and the
+ * balance are of the gross left after them (Basic 50% of gross, owner decision item 7). */
+export function ruleWords(calc: Calc, value: string | null, basis: Basis = "gross"): string {
+  const of = basis === "with_employer_costs" ? "gross" : "CTC";
   switch (calc) {
     case "fixed":
       return `${money(value ?? "0")} a month`;
     case "percent_ctc":
-      return `${Number(value)}% of CTC`;
+      return `${Number(value)}% of ${of}`;
     case "percent_basic":
       return `${Number(value)}% of Basic`;
     default:
-      return "The rest of the CTC";
+      return `The rest of the ${of}`;
   }
 }
 
@@ -210,6 +221,7 @@ function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient
         <div className="grid gap-1">
           <h2 className="text-[18px] font-semibold text-ac-fg">{structure.name}</h2>
           {structure.description && <p className="text-[13px] text-ac-muted">{structure.description}</p>}
+          <p className="text-[13px] text-ac-fg">{BASIS_WORDS[structure.ctcBasis]}</p>
         </div>
         {canManage && (
           <button type="button" className={buttonClass} onClick={onEdit}>
@@ -229,7 +241,7 @@ function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient
             {structure.lines.map((l) => (
               <tr key={l.componentId} className="border-b border-ac-border last:border-0">
                 <td className={cn(tdClass, "font-semibold text-ac-fg")}>{l.name}</td>
-                <td className={tdClass}>{ruleWords(l.calc, l.value)}</td>
+                <td className={tdClass}>{ruleWords(l.calc, l.value, structure.ctcBasis)}</td>
               </tr>
             ))}
           </tbody>
@@ -270,6 +282,27 @@ function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient
                       <td className={cn(tdClass, "text-right tabular-nums")}>{money(annual(l.monthly))}</td>
                     </tr>
                   ))}
+                  {result.ctcBasis === "with_employer_costs" && (
+                    <>
+                      {(
+                        [
+                          ["Monthly gross", result.monthlyGross, true],
+                          ["Employer PF", result.employerPf, false],
+                          ["Employer ESI", result.employerEsi, false],
+                          ["Gratuity provision", result.gratuity, false],
+                          ["Rounding (not paid)", result.rounding, false],
+                        ] as const
+                      ).map(([label, amount, strong]) => (
+                        <tr key={label} className="border-b border-ac-border">
+                          <th scope="row" className={cn(tdClass, "text-left", strong ? "font-semibold text-ac-fg" : "font-normal")}>
+                            {label}
+                          </th>
+                          <td className={cn(tdClass, "text-right tabular-nums", strong && "font-semibold")}>{money(amount)}</td>
+                          <td className={cn(tdClass, "text-right tabular-nums", strong && "font-semibold")}>{money(annual(amount))}</td>
+                        </tr>
+                      ))}
+                    </>
+                  )}
                   <tr>
                     <th scope="row" className={cn(tdClass, "text-left font-semibold text-ac-fg")}>
                       CTC
@@ -279,6 +312,11 @@ function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient
                   </tr>
                 </tbody>
               </table>
+              {result.ctcBasis === "with_employer_costs" && (
+                <p className="border-t border-ac-border px-3 py-2 text-[12px] text-ac-muted">
+                  By this month&apos;s provisional statutory values. A salary uses the values for the month it starts. EDLI and PF admin charges are not counted.
+                </p>
+              )}
             </div>
           )}
         </form>
@@ -304,6 +342,7 @@ function StructureDialog({
   const [name, setName] = useState(structure?.name ?? "");
   const [description, setDescription] = useState(structure?.description ?? "");
   const [active, setActive] = useState(structure?.active ?? true);
+  const [basis, setBasis] = useState<Basis>(structure?.ctcBasis ?? "gross");
   const [lines, setLines] = useState<Line[]>(
     structure?.lines.map((l) => ({ componentId: l.componentId, calc: l.calc, value: l.value ?? "" })) ?? [{ componentId: "", calc: "fixed", value: "" }],
   );
@@ -326,6 +365,7 @@ function StructureDialog({
       name: name.trim(),
       description: description.trim() || null,
       active,
+      ...(structure ? {} : { ctcBasis: basis }),
       lines: lines.map((l) => ({ componentId: l.componentId, calc: l.calc, value: l.calc === "balance" ? null : l.value.trim() })),
     };
     setBusy(true);
@@ -339,7 +379,11 @@ function StructureDialog({
       const [field, code] = Object.entries(r.fields)[0] ?? [];
       if (field === "name") return setErrors({ name: "Give the structure a name." });
       const at = field?.match(/^lines\/(\d+)/);
-      return setProblem(`${at ? `Line ${Number(at[1]) + 1}: ` : ""}${(code && SETUP_WORDS[code]) || "Check the lines."}`);
+      const words =
+        basis === "with_employer_costs" && code === "no_basic"
+          ? "A CTC that holds the employer's costs needs a BASIC line that is not itself a percentage of basic: the gratuity provision is on it."
+          : code && SETUP_WORDS[code];
+      return setProblem(`${at ? `Line ${Number(at[1]) + 1}: ` : ""}${words || "Check the lines."}`);
     }
     setProblem(failMessage(r));
   }
@@ -357,6 +401,20 @@ function StructureDialog({
     >
       <TextField label="Name" value={name} error={errors.name} maxLength={80} onChange={(e) => setName(e.target.value)} />
       <TextField label="Description (optional)" value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} />
+      {structure ? (
+        <p className="text-[13px] text-ac-muted">{BASIS_WORDS[structure.ctcBasis]} This is fixed once the structure exists.</p>
+      ) : (
+        <SelectField
+          label="What the CTC covers"
+          value={basis}
+          onChange={(e) => setBasis(e.target.value as Basis)}
+          hint="Fixed once the structure is saved. With the employer's costs, the structure needs a BASIC line and a balance line."
+          options={[
+            { value: "gross", label: "The gross only" },
+            { value: "with_employer_costs", label: "Gross and the employer's PF, ESI and gratuity" },
+          ]}
+        />
+      )}
       {structure && (
         <label className="flex items-center gap-2.5 text-[13px] text-ac-fg">
           <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-ac-primary" />
@@ -598,13 +656,14 @@ function HistoryDialog({ api, person, onClose }: { api: ApiClient; person: Payro
           <EmptyState title="No salary recorded" />
         ) : (
           <ScrollRegion label="Salary history table">
-            <table aria-label="Salary history" className="w-full min-w-[560px] border-collapse text-[13px]">
+            <table aria-label="Salary history" className="w-full min-w-[660px] border-collapse text-[13px]">
               <thead className="border-b border-ac-border bg-ac-surface-2">
                 <tr>
                   <th scope="col" className={thClass}>From</th>
                   <th scope="col" className={thClass}>Structure</th>
                   <th scope="col" className={cn(thClass, "text-right")}>Annual CTC</th>
-                  <th scope="col" className={cn(thClass, "text-right")}>Monthly</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Monthly CTC</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Monthly gross</th>
                   <th scope="col" className={thClass}>Reason</th>
                 </tr>
               </thead>
@@ -615,6 +674,7 @@ function HistoryDialog({ api, person, onClose }: { api: ApiClient; person: Payro
                     <td className={tdClass}>{s.structure.name}</td>
                     <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.annualCtc)}</td>
                     <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.monthlyCtc)}</td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.monthlyGross)}</td>
                     <td className={tdClass}>{s.reason}</td>
                   </tr>
                 ))}
@@ -679,7 +739,7 @@ function TemplateDialog({ api, onClose, onSaved }: { api: ApiClient; onClose: ()
             inputMode="decimal"
             value={gross}
             error={errors.gross}
-            hint="Shows the month's split and the CTC with the employer's PF and gratuity."
+            hint="Shows the month's split and the CTC with the employer's PF, ESI and gratuity."
             onChange={(e) => setGross(e.target.value)}
           />
         </>
@@ -701,6 +761,8 @@ function TemplateDialog({ api, onClose, onSaved }: { api: ApiClient; onClose: ()
               <dd className="text-right tabular-nums">{money(b.special)}</dd>
               <dt className="text-ac-muted">Employer PF</dt>
               <dd className="text-right tabular-nums">{money(b.employerPf)}</dd>
+              <dt className="text-ac-muted">Employer ESI</dt>
+              <dd className="text-right tabular-nums">{money(b.employerEsi)}</dd>
               <dt className="text-ac-muted">Gratuity provision</dt>
               <dd className="text-right tabular-nums">{money(b.gratuity)}</dd>
               <dt className="font-semibold">CTC a month</dt>
@@ -709,7 +771,11 @@ function TemplateDialog({ api, onClose, onSaved }: { api: ApiClient; onClose: ()
               <dd className="text-right font-semibold tabular-nums">{money(b.annualCtc)}</dd>
             </dl>
           )}
-          <p className="text-[12px] text-ac-muted">This structure splits the gross. A salary recorded on it takes the gross as its annual CTC figure, so for a CTC that includes the employer&apos;s PF and gratuity, record the gross shown here (twelve times the monthly gross).</p>
+          <p className="text-[12px] text-ac-muted">
+            {done.structure.ctcBasis === "with_employer_costs"
+              ? "A salary recorded on this structure sets aside the employer's PF, ESI where it applies, and gratuity from its CTC; the gross is the rest. Record the CTC."
+              : "Employer costs are not counted in CTC in Payroll settings, so a salary recorded on this structure splits its whole CTC as the gross."}
+          </p>
         </div>
       )}
     </FormDialog>

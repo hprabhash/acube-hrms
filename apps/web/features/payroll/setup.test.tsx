@@ -70,7 +70,7 @@ describe("PayrollSettings", () => {
     await userEvent.click(screen.getByRole("radio", { name: "A fixed day" }));
     await userEvent.selectOptions(screen.getByLabelText("Pay day"), "28");
     await userEvent.click(screen.getByRole("checkbox", { name: /provident fund/i }));
-    await userEvent.click(screen.getByRole("checkbox", { name: /ESI/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /^Deduct Employees' State Insurance/ }));
     await userEvent.selectOptions(screen.getByLabelText("Professional tax"), "KA");
     await userEvent.selectOptions(screen.getByLabelText("Labour Welfare Fund"), "KA");
     await userEvent.click(screen.getByRole("radio", { name: "Old regime" }));
@@ -257,6 +257,7 @@ const standard = {
   name: "Standard",
   description: "Most salaried staff",
   active: true,
+  ctcBasis: "gross",
   lines: [
     { componentId: "c1", code: "BASIC", name: "Basic", calc: "percent_ctc", value: "40" },
     { componentId: "c2", code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50" },
@@ -298,6 +299,12 @@ describe("SalaryStructures", () => {
             {
               annualCtc: "1200000.00",
               monthlyCtc: "100000.00",
+              ctcBasis: "gross",
+              monthlyGross: "100000.00",
+              employerPf: "0.00",
+              employerEsi: "0.00",
+              gratuity: "0.00",
+              rounding: "0.00",
               lines: [
                 { componentId: "c1", code: "BASIC", name: "Basic", monthly: "40000.00" },
                 { componentId: "c2", code: "HRA", name: "House rent allowance", monthly: "20000.00" },
@@ -335,6 +342,7 @@ describe("SalaryStructures", () => {
       id: "s9",
       name: "Template staff",
       description: "From the template",
+      ctcBasis: "with_employer_costs",
       lines: [
         { componentId: "c1", code: "BASIC", name: "Basic", calc: "percent_ctc", value: "50.00" },
         { componentId: "c2", code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50.00" },
@@ -357,6 +365,7 @@ describe("SalaryStructures", () => {
             hra: "12500.00",
             special: "12500.00",
             employerPf: "1800.00",
+            employerEsi: "0.00",
             gratuity: "1203.00",
             monthlyCtc: "53003.00",
             annualCtc: "636036.00",
@@ -420,6 +429,7 @@ describe("SalaryStructures", () => {
       name: "Leadership",
       description: null,
       active: true,
+      ctcBasis: "gross",
       lines: [
         { componentId: "c2", calc: "percent_basic", value: "50" },
         { componentId: "c3", calc: "balance", value: null },
@@ -438,7 +448,7 @@ describe("SalaryStructures", () => {
   it("lists employees with the salary in force and records a revision", async () => {
     const { api, calls } = salaryApi((c) =>
       c.method === "POST" && c.url === "/employees/e2/salaries"
-        ? [201, { id: "r9", effectiveFrom: "2026-11-02", annualCtc: "600000.00", monthlyCtc: "50000.00", reason: "Joining", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-12-12T08:00:00Z" }]
+        ? [201, { id: "r9", effectiveFrom: "2026-11-02", annualCtc: "600000.00", monthlyCtc: "50000.00", ctcBasis: "gross", monthlyGross: "50000.00", employerPf: "0.00", employerEsi: "0.00", gratuity: "0.00", rounding: "0.00", reason: "Joining", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-12-12T08:00:00Z" }]
         : undefined,
     );
     render(<SalaryStructures api={api} canManage />);
@@ -499,8 +509,8 @@ describe("SalaryStructures", () => {
             200,
             {
               data: [
-                { id: "r1", effectiveFrom: "2026-04-01", annualCtc: "1200000.00", monthlyCtc: "100000.00", reason: "Annual revision", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-03-20T08:00:00Z" },
-                { id: "r0", effectiveFrom: "2026-01-05", annualCtc: "960000.00", monthlyCtc: "80000.00", reason: "Joining", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-01-02T08:00:00Z" },
+                { id: "r1", effectiveFrom: "2026-04-01", annualCtc: "1200000.00", monthlyCtc: "100000.00", ctcBasis: "gross", monthlyGross: "100000.00", employerPf: "0.00", employerEsi: "0.00", gratuity: "0.00", rounding: "0.00", reason: "Annual revision", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-03-20T08:00:00Z" },
+                { id: "r0", effectiveFrom: "2026-01-05", annualCtc: "960000.00", monthlyCtc: "80000.00", ctcBasis: "gross", monthlyGross: "80000.00", employerPf: "0.00", employerEsi: "0.00", gratuity: "0.00", rounding: "0.00", reason: "Joining", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-01-02T08:00:00Z" },
               ],
             },
           ]

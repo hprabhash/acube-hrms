@@ -2285,3 +2285,24 @@ Evidence: `.project/implementation/evidence/pay-cycle/` (screenshots from the mo
 | Codex | `codex exec -s read-only` | 2 High and 1 Medium: one High and the Medium fixed (the database checks the advance share; the share is capped at 100%), one High not a defect (a test name, renamed); see IMP-164/165 as built |
 
 Evidence: `.project/implementation/evidence/loan-settings/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-189 and IMP-190: A CTC that holds the employer's costs (2026-12-17)
+
+**Test-first:**
+- **Database:** `103_ctc_basis.sql` was written before 00078. Run with `ACUBE_MIGRATE_TO=77`, it failed (column `ctc_basis` does not exist, 42703); every other file passed.
+- **Go unit:** `structure/ctc_test.go` ran red first against a stub `GrossFromCTC`, then again as a compile failure for `CostsOn`, before the solver was written.
+- **Go integration:** `TestSalaryWithEmployerCostsInCTC` was written before the handlers changed but first ran after them (**not red first**). Its first run failed on the test's own mistake (it read a structure as the finance user, who may not: 403); it was changed to read as payroll, then passed. `TestSalaryStructureFromTemplate`'s preview now expects the reserved split (Rs 6,00,000 from November 2026: Basic 23,062, HRA 11,531, Special 11,531), because the template structure takes the new basis.
+- **Codex fixes, test-first:** the line-sum assertions in `103_ctc_basis.sql` ran red against the first 00078 (42704: the named checks did not exist; earlier attempts failed on the test's own mechanics, a CTE whose lines could not see the salary under RLS and an `INTO` on a statement without a result, and were fixed in the test), then passed. `TestGrossFromCTCMatchesAScanAboveFixedLines` (every whole-rupee gross scanned over three structures with fixed lines) ran red (fixed Basic Rs 15,000 at Rs 23,533 a month: want Rs 21,011, got "too small"), then passed after the fix. The structure-change check in `TestSalaryWithEmployerCostsInCTC` passed on its first run (it documents behaviour that was already right).
+- **Web:** `ctc-basis.test.tsx` was first run with the screens (**not red first**). `setup.test.tsx` was updated for the contract: the fixtures gain the new required fields, the structure POST body carries `ctcBasis: "gross"`, and the ESI checkbox is found by its full name now that a second checkbox mentions ESI.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | Before the Codex fixes every file passed, with the two-connection checks and concurrency, the fingerprint unchanged at 448. After the line-sum check: the first full run failed only `10_platform_catalog.sql` (the expected catalogue change, 449 `ec62571bc7620835709556fddd89b158`; without the new function it equals 448 `2bcbb30bcb18289cca8fbccdf67a2531`, queried on the migrated database); after the update every file passed, with the two-connection checks and concurrency. |
+| Go template | `go-test-template.sh` | ready, version 78 (rebuilt after the Codex fixes) |
+| Data dictionary | generate, `--check` | written; current (again after the Codex fixes) |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | The first check had 32 example errors (examples lacking the new required fields); the examples were completed and every contract check passed, with no breaking change. |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. Every package passed (68 packages one at a time: 55 with tests, 13 without), before and again after the Codex fixes. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 137 files, 1362 tests passed; tsc and lint clean; build passed (before and after the Codex fixes). |
+| Mock e2e + axe | `payroll-setup-pages`, `pay-cycle`, `payroll-pages`, `shell` (`--workers=2`, six projects) | 114 passed and 12 skipped (viewport-specific shell checks), before and after the Codex fixes |
+| Real API | `real-api/payroll.spec.ts`, `salary-template.spec.ts`, `settlements.spec.ts` in one run (`--workers=1`) | 6 passed (desktop-light, mobile-dark). Run as three separate invocations, settlements failed ("Payroll settings are not saved yet"): it depends on payroll.spec in the same run (KL-113), as recorded before. After the Codex fixes, the one run again: 6 passed. |
+| Codex | `codex exec -s read-only` | 1 High, 2 Medium and 1 Low: the High (line sum in the database), one Medium (the solver when no gross fits with ESI) and the Low (the switch's hint) fixed; one Medium not a defect (recorded salaries keep their stored lines), now tested; see IMP-189/190 as built |

@@ -77,6 +77,15 @@ test("the payroll person sets the cutoff and template, and builds a structure fr
   await d.getByRole("button", { name: "Done" }).click();
   await expect(d).toBeHidden();
   const rules = main.getByRole("table", { name: `${name}: components` });
-  await expect(rules).toContainText("50% of CTC", { timeout: 15_000 });
+  // IMP-190: built while employer costs are inside CTC, the structure's percentages are of the gross
+  // left after them, and a CTC preview sets the employer's PF and gratuity aside first.
+  await expect(rules).toContainText("50% of gross", { timeout: 15_000 });
   await expect(rules).toContainText("40% of Basic");
+  await expect(main.getByText(/CTC includes the employer's PF, ESI where it applies, and gratuity/)).toBeVisible();
+  await main.getByLabel("Annual CTC (₹)").fill("600000");
+  await main.getByRole("button", { name: "Preview" }).click();
+  const preview = main.getByRole("table", { name: "Preview for ₹6,00,000 a year" });
+  await expect(preview.getByRole("rowheader", { name: "Monthly gross" })).toBeVisible({ timeout: 15_000 });
+  await expect(preview.getByRole("rowheader", { name: "Employer PF" })).toBeVisible();
+  await expect(preview.getByRole("rowheader", { name: "Gratuity provision" })).toBeVisible();
 });
