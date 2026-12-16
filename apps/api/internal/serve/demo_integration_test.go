@@ -111,9 +111,10 @@ func TestSeedDemo(t *testing.T) {
 	// browser seed adds the leaver Leela, who resigns in the exits journey, and Sana, whose
 	// settlement the settlement journey runs (IMP-126b). The resource planner journey (IMP-141)
 	// adds its project manager Karthik P, Arjun P and Kavya P, and the profile changes journey
-	// (IMP-143) Uma U, and the shifts journey (IMP-147) Ishaan I.
+	// (IMP-143) Uma U, the shifts journey (IMP-147) Ishaan I, and the attendance flags journey
+	// (IMP-157) Farah F.
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 35 || strings.Count(dir, `"position":null`) != 6 ||
+	if strings.Count(dir, `"firstName"`) != 36 || strings.Count(dir, `"position":null`) != 6 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
 		t.Fatal(dir)

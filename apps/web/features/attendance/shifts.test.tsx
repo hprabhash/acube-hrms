@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
+import { areas } from "@/features/policy-settings/test-fixtures";
 import { EmployeeAttendance } from "./employee-attendance";
 import { EmployeeShift, ShiftsAndRules } from "./shifts";
 
@@ -34,6 +35,9 @@ const general = {
 const us = { ...general, id: "s2", name: "US support", startTime: "18:30", endTime: "03:30", crossesMidnight: true, source: null, branches: [], version: '"2"' };
 const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
   graceMinutes: 15,
+  halfDayMinutes: 270,
+  absentFlagEnabled: true,
+  source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items,
     complete: items.length === 8 && confirmedBy !== null,
@@ -64,9 +68,10 @@ function server(opts: { onWrite?: (c: Call) => Reply | undefined } = {}) {
       return [200, st];
     }
     if (c.method === "PUT" && c.url === "/attendance-settings") {
-      st = { ...st, graceMinutes: (c.body as { graceMinutes: number }).graceMinutes };
+      st = { ...st, ...(c.body as object) };
       return [200, st];
     }
+    if (c.method === "GET" && c.url === "/policy-settings") return [200, { data: [] }];
     return [500];
   });
 }
@@ -85,9 +90,15 @@ describe("ShiftsAndRules", () => {
     const rulesCard = screen.getByRole("region", { name: "Attendance rules" });
     expect(within(rulesCard).getByText("Late mark")).toBeTruthy();
     expect(within(rulesCard).getByText(/After a 15-minute grace · recorded only/)).toBeTruthy();
-    expect(within(rulesCard).getByText(/Not applied \(BR-ATT-001 open\)/)).toBeTruthy();
+    // IMP-157 (owner decision 2026-12-16 item 3): flags for HR, never automatic.
+    expect(within(rulesCard).getByText("Half day")).toBeTruthy();
+    expect(within(rulesCard).getByText("Under 4 h 30 m worked · flagged for HR")).toBeTruthy();
+    expect(within(rulesCard).getByText("Absent?")).toBeTruthy();
+    expect(within(rulesCard).getByText("No check-in and no leave · flagged for HR to confirm as loss of pay")).toBeTruthy();
+    expect(within(rulesCard).getByText(/Source: Owner decision 2026-12-16 \(items 2, 3\)/)).toBeTruthy();
     expect(within(rulesCard).getByText(/Not used \(BR-DATA-001\)/)).toBeTruthy();
-    expect(within(rulesCard).getByText(/Not built \(ATT-007\)/)).toBeTruthy();
+    expect(within(rulesCard).getByText(/Requested and approved like leave · counts as present/)).toBeTruthy();
+    expect(within(rulesCard).queryByRole("button", { name: /Change/ })).toBeNull();
     const limits = screen.getByRole("table", { name: /State limits/ });
     expect(within(limits).getByRole("row", { name: /Karnataka 9h 00m 19:00–06:00/ })).toBeTruthy();
     expect(within(limits).getByRole("row", { name: /State not set 8h 00m 19:00–07:00/ })).toBeTruthy();
@@ -176,6 +187,57 @@ describe("ShiftsAndRules", () => {
     const put = calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings");
     expect(put?.body).toEqual({ graceMinutes: 10 });
     expect(put?.headers.get("If-Match")).toBe('"3"');
+  });
+
+  it("changes the half-day threshold in hours, and turns it off with 0 (IMP-157)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Change half day" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the half-day threshold" });
+    const input = within(dialog).getByLabelText("Half day below (hours)");
+    expect((input as HTMLInputElement).value).toBe("4.5");
+    await user.clear(input);
+    await user.type(input, "4.1");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText(/0 to 12 hours, in quarter hours/)).toBeTruthy();
+    await user.clear(input);
+    await user.type(input, "5");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Under 5 h worked · flagged for HR")).toBeTruthy();
+    const put = calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings");
+    expect(put?.body).toEqual({ graceMinutes: 15, halfDayMinutes: 300 });
+    await user.click(screen.getByRole("button", { name: "Change half day" }));
+    const again = await screen.findByRole("dialog", { name: "Change the half-day threshold" });
+    await user.clear(within(again).getByLabelText("Half day below (hours)"));
+    await user.type(within(again).getByLabelText("Half day below (hours)"), "0");
+    await user.click(within(again).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Off · no half-day flags")).toBeTruthy();
+  });
+
+  it("turns the Absent? flag off (IMP-157)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Change Absent?" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the Absent? flag" });
+    await user.selectOptions(within(dialog).getByLabelText("Absent? flags"), "off");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Off · days without a check-in are not flagged")).toBeTruthy();
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({ graceMinutes: 15, absentFlagEnabled: false });
+  });
+
+  it("shows an org admin's lock and keeps the rules read-only (IMP-152)", async () => {
+    const { api } = server({
+      onWrite: (c) =>
+        c.method === "GET" && c.url === "/policy-settings"
+          ? [200, areas({ locked: true })]
+          : undefined,
+    });
+    render(<ShiftsAndRules api={api} canManage />);
+    const rulesCard = await screen.findByRole("region", { name: "Attendance rules" });
+    expect(await within(rulesCard).findByText(/Locked by Pia Admin: Fixed for the audit/)).toBeTruthy();
+    expect(within(rulesCard).queryByRole("button", { name: /Change/ })).toBeNull();
   });
 });
 

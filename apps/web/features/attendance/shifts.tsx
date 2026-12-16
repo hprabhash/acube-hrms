@@ -3,15 +3,18 @@
 // company's shifts, the attendance rules, the state limits with their sources, the branches'
 // shifts and the women's night-work safeguards; and an employee's shift with its history and
 // night-work consent. The API refuses what the defaults do not allow; the words here say why.
+// IMP-157: the half-day threshold and the "Absent?" flag are editable, with their source and an org admin's lock (IMP-152).
 import { useEffect, useState } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { Plus } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
 import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches } from "@/features/organization/org-client";
 import { RecordEditor, type FieldSpec, type Values } from "@/features/organization/record-editor";
+import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { closedLine, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import {
   assignShift,
   confirmSafeguards,
@@ -24,9 +27,10 @@ import {
   recordNightConsent,
   setBranchShift,
   shortDay,
-  updateGrace,
+  updateRules,
   updateShift,
 } from "./attendance-client";
+import { hm, thresholdMinutes } from "./flags-logic";
 import { SAFEGUARD_ITEMS, WEEK_OPTIONS, safeguardLabel, shiftBody, shiftSub, shiftTime, type SafeguardItem, type Shift } from "./shifts-logic";
 
 const sectionClass = cn(cardClass, "grid content-start gap-3 p-5 min-w-0");
@@ -45,6 +49,9 @@ const SHIFT_INVALID: Record<string, Record<string, string>> = {
   netHours: { required: "A flexi shift needs its hours a day.", invalid: "The hours a day cannot be more than the shift's span." },
   weekdays: { required: "Choose the days the shift works." },
 };
+
+/** A rule change an org admin's lock refuses (IMP-152). */
+const RULE_CONFLICTS = { setting_locked: "The attendance rules are locked by an org admin. Ask an org admin to unlock them in Admin › Policy settings." };
 
 /** The API names the flexi hours netMinutes; the form asks for hours. */
 async function onForm<T>(r: Promise<Result<T>>): Promise<Result<T>> {
@@ -73,12 +80,17 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
   const [shifts, reloadShifts] = useLoad(() => listShifts(api), [api]);
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
-  const [grace, setGrace] = useState(false);
+  const [policy] = useLoad(() => listPolicySettings(api), [api]);
+  const [rule, setRule] = useState<"grace" | "half" | "absent" | null>(null);
   if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
   if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
   if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
   const st = settings.data;
   const list = shifts.data.data;
+  // An org admin's lock (IMP-152) keeps the rules read-only; the API refuses a change anyway.
+  const area = policy.kind === "ok" ? policy.data.data.find((a) => a.area === "attendance") : undefined;
+  const editRules = canManage && !area?.lock;
+  const closed = area ? closedLine(area.closedThrough) : null;
   const edit = editing?.mode === "edit" ? editing.shift : null;
   const fields: FieldSpec[] = [
     { name: "name", label: "Name", required: true, maxLength: 60 },
@@ -173,6 +185,12 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         </section>
         <section aria-labelledby="rules-h" className={sectionClass}>
           <Heading id="rules-h" title="Attendance rules" />
+          {area?.lock && (
+            <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
+              <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+              {lockLine(area.lock)}. An org admin unlocks it in Admin › Policy settings.
+            </p>
+          )}
           <ul className="grid">
             <li className={rowClass}>
               <span className="grid flex-1 gap-0.5">
@@ -180,17 +198,44 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
                 <span className="text-[12px] text-ac-muted">After a {st.graceMinutes}-minute grace · recorded only, never leave or pay</span>
               </span>
               <span className="font-semibold text-ac-fg">{st.graceMinutes} min</span>
-              {canManage && (
-                <button type="button" className={smallButton} onClick={() => setGrace(true)}>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("grace")}>
                   Change grace
+                </button>
+              )}
+            </li>
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Half day</span>
+                <span className="text-[12px] text-ac-muted">
+                  {st.halfDayMinutes > 0 ? `Under ${hm(st.halfDayMinutes)} worked · flagged for HR` : "Off · no half-day flags"}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg tabular-nums">{st.halfDayMinutes > 0 ? hm(st.halfDayMinutes) : "Off"}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("half")}>
+                  Change half day
+                </button>
+              )}
+            </li>
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Absent?</span>
+                <span className="text-[12px] text-ac-muted">
+                  {st.absentFlagEnabled ? "No check-in and no leave · flagged for HR to confirm as loss of pay" : "Off · days without a check-in are not flagged"}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{st.absentFlagEnabled ? "On" : "Off"}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("absent")}>
+                  Change Absent?
                 </button>
               )}
             </li>
             {(
               [
-                ["Half day", "Not applied (BR-ATT-001 open)"],
                 ["Geofence", "Not used (BR-DATA-001)"],
-                ["Work from home", "Not built (ATT-007)"],
+                ["Work from home", "Requested and approved like leave · counts as present"],
               ] as const
             ).map(([k, sub]) => (
               <li key={k} className={rowClass}>
@@ -201,6 +246,10 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
               </li>
             ))}
           </ul>
+          <p className="text-[12px] text-ac-muted">
+            Flags are never automatic: nothing is deducted until HR confirms a flag as loss of pay. Source: {st.source}.
+          </p>
+          {closed && <p className="text-[12px] text-ac-muted">{closed}</p>}
         </section>
       </div>
       <StateLimits rules={st.rules} />
@@ -232,8 +281,8 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         onSaved={reloadShifts}
       />
       <RecordEditor<Schemas["AttendanceSettings"]>
-        open={grace}
-        onOpenChange={setGrace}
+        open={rule === "grace"}
+        onOpenChange={(o) => !o && setRule(null)}
         title="Change the grace minutes"
         submitLabel="Save"
         fields={[{ name: "graceMinutes", label: "Grace minutes", required: true, inputType: "number", hint: "0 to 120. Provisional default 15 (BR-ATT-001)." }]}
@@ -242,7 +291,53 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         conflictField="graceMinutes"
         check={(v) => ({ graceMinutes: /^\d+$/.test(v.graceMinutes ?? "") && Number(v.graceMinutes) <= 120 ? undefined : "Give 0 to 120 minutes." })}
         invalidMessages={{ graceMinutes: { out_of_range: "Give 0 to 120 minutes." } }}
-        save={(v) => updateGrace(api, st.version, Number(v.graceMinutes))}
+        save={(v) => updateRules(api, st.version, { graceMinutes: Number(v.graceMinutes) })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "half"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the half-day threshold"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "halfDayHours",
+            label: "Half day below (hours)",
+            required: true,
+            hint: "A working day with less worked is flagged for HR. Up to 12, in quarter hours; 0 turns it off. Provisional default 4.5 (owner decision 2026-12-16).",
+          },
+        ]}
+        initial={{ halfDayHours: String(st.halfDayMinutes / 60) }}
+        editing
+        conflictField="halfDayHours"
+        check={(v) => ({ halfDayHours: thresholdMinutes(v.halfDayHours ?? "") === null ? "Give 0 to 12 hours, in quarter hours, such as 4.5." : undefined })}
+        invalidMessages={{ halfDayMinutes: { out_of_range: "Give 0 to 12 hours, in quarter hours, such as 4.5." } }}
+        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, halfDayMinutes: thresholdMinutes(v.halfDayHours ?? "") ?? 0 })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "absent"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the Absent? flag"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "absent",
+            label: "Absent? flags",
+            kind: "select",
+            options: [
+              { value: "on", label: "On: a past working day without a check-in or leave is flagged for HR" },
+              { value: "off", label: "Off: such days are not flagged" },
+            ],
+          },
+        ]}
+        initial={{ absent: st.absentFlagEnabled ? "on" : "off" }}
+        editing
+        conflictField="absent"
+        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, absentFlagEnabled: v.absent === "on" })}
+        conflictMessages={RULE_CONFLICTS}
         onSaved={reloadSettings}
       />
     </div>

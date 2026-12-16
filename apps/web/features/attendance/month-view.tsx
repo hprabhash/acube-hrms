@@ -1,13 +1,14 @@
 "use client";
 // The month of attendance days (06-01; ATT-003): a calendar of days with their hours or what
 // the day was, the day's detail with punches, and the month's facts. IMP-147: the day's shift and its
-// marks (late; over the daily limit, HR view only), recorded only: never leave or pay. Half days and
-// absences stay open (BR-ATT-001).
+// marks (late; over the daily limit, HR view only), recorded only: never leave or pay. IMP-157: a day's
+// half-day or "Absent?" flag for HR, and HR's decision; nothing is deducted until HR confirms it.
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock3, LogIn, LogOut } from "lucide-react";
 import { buttonClass, cardClass } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { clock, hours, longDate, monthName, shiftMonth, type AttendanceDay } from "./attendance-client";
+import { dayFlagChip, dayFlagWords } from "./flags-logic";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -128,6 +129,14 @@ export function MonthCalendar({
                     </span>
                   )}
                   {d.marks.includes("late") && <span className="truncate"><span className="sr-only">, </span><span className="rounded bg-ac-warning-soft px-1 text-[11px] font-semibold text-ac-warning">Late</span></span>}
+                  {d.flag && dayFlagChip(d.flag) && (
+                    <span className="truncate">
+                      <span className="sr-only">, </span>
+                      <span className={cn("rounded px-1 text-[11px] font-semibold", d.flag.status === "confirmed_lop" ? "bg-ac-error-soft text-ac-error" : "bg-ac-warning-soft text-ac-warning")}>
+                        {dayFlagChip(d.flag)}
+                      </span>
+                    </span>
+                  )}
                   {d.correction === "pending" && <span className="sr-only text-ac-muted md:not-sr-only md:truncate">, correction pending</span>}
                 </button>
               </li>
@@ -167,6 +176,11 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
           {day.correction === "approved" ? " · corrected" : day.correction === "pending" ? " · correction pending" : ""}
         </p>
         {day.marks.length > 0 && <p className="justify-self-start rounded bg-ac-warning-soft px-2 py-0.5 text-[12px] font-semibold text-ac-warning">{markWords(day)}</p>}
+        {day.flag && (
+          <p className={cn("justify-self-start rounded px-2 py-0.5 text-[12px] font-semibold", day.flag.status === "confirmed_lop" ? "bg-ac-error-soft text-ac-error" : "bg-ac-warning-soft text-ac-warning")}>
+            {dayFlagWords(day.flag)}
+          </p>
+        )}
       </div>
       {day.punches.length > 0 ? (
         <ol aria-label="Punches" className="grid gap-2">

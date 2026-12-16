@@ -70,10 +70,38 @@ test("shifts and rules (IMP-147)", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-shift-form.png` });
 });
 
+test("flags for HR (IMP-157)", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/attendance?tab=flags");
+  const table = page.getByRole("main").getByRole("table", { name: "Flags for HR" });
+  await expect(table).toContainText("Meenakshi Sundaram Venkataraman Iyer", { timeout: 15_000 });
+  await expect(table).toContainText("Half day · 3 h 15 m worked");
+  await expect(page.getByRole("main")).toContainText("Nothing is deducted until HR confirms a flag as loss of pay");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-flags.png`, fullPage: true });
+  await table.getByRole("button", { name: /^Decide on Ravi Kumar/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Decide on the flag" });
+  await expect(dialog.getByRole("radio", { name: "Confirm as loss of pay" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-flag-decision.png` });
+  // The rules screen shows the thresholds with their source.
+  await page.goto("/hr/attendance?tab=shifts");
+  const rules = page.getByRole("main").getByRole("region", { name: "Attendance rules" });
+  await expect(rules).toContainText("Under 4 h 30 m worked · flagged for HR", { timeout: 15_000 });
+  await expect(rules).toContainText("Owner decision 2026-12-16 (items 2, 3)");
+  // The mock's attendance area is locked by an org admin (IMP-152): read-only, with who and why.
+  await expect(rules.getByRole("note")).toContainText("Locked by");
+  await expect(rules.getByRole("button", { name: "Change half day" })).toHaveCount(0);
+  await expectClean(page);
+});
+
 test("my attendance shows late days", async ({ page }) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/attendance");
   await expect(page.getByRole("main").getByRole("button", { name: /10 December.*Late/ })).toBeVisible({ timeout: 15_000 });
+  // IMP-157: a day flagged for HR is named in the calendar.
+  await expect(page.getByRole("main").getByRole("button", { name: /9 December.*Absent\?/ })).toBeVisible();
   await expectClean(page);
 });
 

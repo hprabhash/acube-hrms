@@ -503,6 +503,16 @@ func seedBrowserShifts(e *Env, tenant, adminEmail, fixture, code string) {
 	  VALUES ($1, $2, $3, 'Ishaan', 'I', $4, '2026-01-05', 'active') RETURNING id)
 	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
 	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, tenant, ishaan, code, at("ishaan"), fixture+"2", fixture+"3", fixture+"4")
+	// IMP-157: Farah F works a seven-day shift and never checks in, so each past day of hers is an
+	// "Absent?" flag for Sana to decide (no sign-in of her own).
+	e.Exec(`WITH s AS (INSERT INTO shifts (tenant_id, name, kind, start_time, end_time, break_minutes, weekdays)
+	    VALUES ($1, 'Seven days', 'fixed', '09:00', '18:00', 60, '{1,2,3,4,5,6,7}') RETURNING id),
+	  x AS (INSERT INTO employees (tenant_id, employee_code, first_name, last_name, joining_date, status)
+	    VALUES ($1, $2, 'Farah', 'F', '2026-01-05', 'active') RETURNING id),
+	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	    SELECT $1, x.id, '2026-01-05', $3::uuid, $4::uuid, $5::uuid FROM x)
+	  INSERT INTO employee_shift_assignments (tenant_id, employee_id, shift_id, effective_from)
+	  SELECT $1, x.id, s.id, '2026-01-05' FROM x, s`, tenant, strings.Replace(code, "911", "912", 1), fixture+"2", fixture+"3", fixture+"4")
 }
 
 // seedBrowserProfileChanges gives the profile changes journey (IMP-143) an employee of their own

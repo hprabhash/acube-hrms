@@ -2169,3 +2169,28 @@ No database change (no migration); no new known limitation (email over SMTP is I
 | Codex | `codex exec -s read-only` | 3 Medium, no High or Low. Two were fixed: the per-event quantity and negative balances at the close. One was assessed and not changed: OSH encashment on demand (see IMP-154/155 as built). |
 
 Evidence: `.project/implementation/evidence/imp-155/` (screenshots, not committed by this unit).
+
+## IMP-156 and IMP-157: Attendance half day and "Absent?" flags (2026-12-16)
+
+**Test-first:**
+- **Database:** `97_attendance_flags.sql` (and the `16_audit_events.sql` name) were written first. With `ACUBE_MIGRATE_TO=72` those two files failed (column `half_day_minutes` does not exist). Then 00073 was written. The first green run failed only on the function catalogue fingerprint (422 to 423: `attendance_flag_period_guard`); it was updated with a comment.
+- **Go:** `flags_integration_test.go` (TestFlagsForHR, TestOwnFlag, TestFlagSettings) and `flags_lop_integration_test.go` (TestConfirmedFlagsAreLossOfPay) were written before the handlers and ran red: 404 for `/attendance/flags` (unserved) and the settings without `halfDayMinutes`. The shared rules code (`shiftdays.go` rule versions, `monthDays`) had been changed before that run, so it was not proven red on its own. After the handlers, all four passed at their first run.
+- **Web:** `flags-logic.test.ts` and `flags.test.tsx` failed first (missing modules `flags-logic` and `flags`), and four `shifts.test.tsx` tests failed (no Half day and Absent? rows, no lock notice). The first green run found two test-side issues: the row-name regexes assumed spaces between inline cell texts, and the half-day hint repeated the error words; the regexes were loosened to the text order (not weakened: every value is still asserted), the hint reworded.
+- **After Codex:** the `97_attendance_flags.sql` overlap assertions ran red first (expected 0, got 1), then the migration excluded covered days and added the work-from-home lock.
+- **Mock e2e:** axe found `label-content-name-mismatch` on the "Change" button of decided rows (all six projects). Fixed ("Change decision", name starting with it); its unit assertion was written with the fix, not run red. A second run failed on all six because the mock's attendance area is locked (no Change half day button); the spec now asserts the lock notice and that the button is absent.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | every file passed, with the two-connection and concurrency checks. Fingerprint 422 to 423, `b4bcd8a16a07c40cf8906ea62b4b9487`. Rerun after the Codex fix: all pass. |
+| Data dictionary | generate, `--check` | current |
+| Go template | `go-test-template.sh` | ready, version 73 |
+| Contract | `bash openapi/scripts/check.sh` | all checks pass, no breaking change |
+| Go | `gofmt`, `go vet`, `go test -tags integration -p 1 -count=1 ./...` | gofmt and vet clean; first full run: 56 packages pass. Second full run (after the Codex fix and the browser seed's Farah F): 55 pass and serve failed TestSeedDemo, whose directory count legitimately rose from 35 to 36 people; the count and its comment were updated (not weakened), and serve passes, so 56 pass. |
+| Web | vitest, tsc, lint, build | `npx vitest run`: 131 files, 1304 tests pass (before the button fix; `flags.test.tsx` 7 pass after it). tsc first found the attendance day fixtures without `flag`; fixed, then clean. `pnpm lint` clean; `pnpm build` passes. |
+| Mock e2e + axe | `attendance-pages.spec.ts` (6 projects, `--workers=2`) | first run 36 passed, 6 failed (axe, above); second 36 passed, 6 failed (the locked mock area); third: 42 passed. |
+| Mock e2e + axe | `dashboard-pages`, `policy-settings-page` | 18 passed |
+| Real API | `real-api/attendance-flags.spec.ts`, `shifts.spec.ts`, `attendance.spec.ts` (desktop-light, mobile-dark) | 6 passed at the first run |
+| Real API | `real-api/payroll.spec.ts`, `policy-settings.spec.ts`, `reports.spec.ts` | 5 passed, 1 failed: payroll on desktop-light, a strict-mode clash between "Settings saved" and the components' loading status, before any attendance step. `payroll.spec.ts` alone: 2 passed. Not caused by this unit; noted. |
+| Codex | `codex exec -s read-only` | 1 Medium, no High or Low: a confirmed flag overlapping approved leave listed twice in the run's inputs. Fixed (see IMP-156/157 as built). |
+
+Evidence: `.project/implementation/evidence/s9/` (flags screenshots from the mock e2e, not committed by this unit).

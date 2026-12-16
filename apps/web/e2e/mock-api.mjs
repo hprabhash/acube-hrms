@@ -559,6 +559,10 @@ const STATE_RULES = [
 ];
 const ATT_SETTINGS = {
   graceMinutes: 15,
+  // IMP-156/157: the half-day threshold and the "Absent?" flag (owner decision 2026-12-16 items 2, 3).
+  halfDayMinutes: 270,
+  absentFlagEnabled: true,
+  source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items: ["transport", "gps", "cctv"],
     complete: false,
@@ -587,6 +591,7 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
     shift: null,
     marks: [],
     workFromHome: false,
+    flag: null,
   };
   if (dow === 0 || dow === 6) return { ...blank, kind: "weekly_off" };
   if (i === 2)
@@ -603,7 +608,8 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
       leave: "Earned leave, including leave carried over by policy decision",
     };
   if (i === 7) return { ...blank, kind: "no_record", correction: "pending" };
-  if (i === 8) return { ...blank, kind: "no_record" };
+  // IMP-157: a past working day without a check-in or leave, flagged for HR.
+  if (i === 8) return { ...blank, kind: "no_record", flag: { id: id(1531), kind: "absent", status: "open" } };
   if (i > 10) return blank;
   const ps = [
     {
@@ -2490,6 +2496,17 @@ Object.assign(LISTS, {
   "/api/v1/attendance/corrections": {
     data: CORRECTIONS,
     page: { limit: 25, nextCursor: null },
+  },
+  // IMP-157: flags for HR, with a long name, a decided flag and one frozen by an approved payroll.
+  "/api/v1/attendance/flags": {
+    data: [
+      { id: id(1531), employee: { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer" }, workDate: "2026-12-09", kind: "absent", workedMinutes: 0, status: "open", decidedBy: null, decidedAt: null, reason: null, frozen: false },
+      { id: id(1532), employee: { id: id(803), employeeCode: "ATS-000803", displayName: "Ravi Kumar" }, workDate: "2026-12-07", kind: "half_day", workedMinutes: 195, status: "open", decidedBy: null, decidedAt: null, reason: null, frozen: false },
+      { id: id(1533), employee: { id: id(804), employeeCode: "ATS-000804", displayName: "Priya Raman" }, workDate: "2026-12-02", kind: "half_day", workedMinutes: 240, status: "confirmed_lop", decidedBy: "Lakshmi Sundaram from People Operations and Employee Experience", decidedAt: "2026-12-04T05:00:00Z", reason: "Left at lunch without telling the team lead; agreed with the employee in the review meeting", frozen: false },
+      { id: id(1534), employee: { id: id(805), employeeCode: "ATS-000805", displayName: "Arun Prakash" }, workDate: "2026-11-27", kind: "absent", workedMinutes: 0, status: "dismissed", decidedBy: "Lakshmi Sundaram", decidedAt: "2026-11-28T05:00:00Z", reason: "Client visit", frozen: true },
+    ],
+    page: { limit: 25, nextCursor: null },
+    closedThrough: "2026-11-30",
   },
   ...Object.fromEntries(
     CORRECTIONS.map((c) => [`/api/v1/attendance/corrections/${c.id}`, c]),

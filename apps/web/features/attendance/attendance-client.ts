@@ -114,8 +114,10 @@ export const updateShift = (api: ApiClient, id: string, version: string, body: S
 export const setBranchShift = (api: ApiClient, branchId: string, shiftId: string | null) =>
   call<Schemas["Branch"]>(() => api.PUT("/branches/{branchId}/default-shift", { params: { path: { branchId } }, body: { shiftId } }));
 export const getAttendanceSettings = (api: ApiClient) => call<AttendanceSettings>(() => api.GET("/attendance-settings"));
-export const updateGrace = (api: ApiClient, version: string, graceMinutes: number) =>
-  call<AttendanceSettings>(() => api.PUT("/attendance-settings", { params: { header: { "If-Match": version } }, body: { graceMinutes } }));
+/** Changes the attendance rules: the grace minutes always, the half-day threshold and the "Absent?"
+ * flag when given (IMP-157). */
+export const updateRules = (api: ApiClient, version: string, body: Schemas["AttendanceSettingsPut"]) =>
+  call<AttendanceSettings>(() => api.PUT("/attendance-settings", { params: { header: { "If-Match": version } }, body }));
 export const confirmSafeguards = (api: ApiClient, items: Schemas["SafeguardItem"][]) =>
   call<AttendanceSettings>(() => api.PUT("/attendance-settings/night-safeguards", { body: { items } }));
 export const listShiftAssignments = (api: ApiClient, employeeId: string) =>
@@ -128,3 +130,15 @@ export const getNightConsent = (api: ApiClient, employeeId: string) =>
   call<NightConsent>(() => api.GET("/employees/{employeeId}/night-consent", { params: { path: { employeeId } } }));
 export const recordNightConsent = (api: ApiClient, employeeId: string, body: Schemas["NightConsentCreate"]) =>
   call<NightConsent>(() => api.POST("/employees/{employeeId}/night-consent", { params: { path: { employeeId } }, body }));
+
+// ---- Flags for HR (IMP-157; owner decision 2026-12-16 item 3) ----
+
+export type AttendanceFlag = Schemas["AttendanceFlag"];
+export type AttendanceFlagPage = Schemas["AttendanceFlagPage"];
+export type AttendanceFlagStatus = Schemas["AttendanceFlagStatus"];
+export type DayFlag = Schemas["DayFlag"];
+export type FlagQuery = { status?: AttendanceFlagStatus; cursor?: string };
+export const listFlags = (api: ApiClient, q: FlagQuery = {}) =>
+  call<AttendanceFlagPage>(() => api.GET("/attendance/flags", { params: { query: { status: q.status, cursor: q.cursor } } }));
+export const decideFlag = (api: ApiClient, id: string, body: Schemas["AttendanceFlagDecision"]) =>
+  call<AttendanceFlag>(() => api.POST("/attendance/flags/{flagId}/decision", { params: { path: { flagId: id } }, body }));
