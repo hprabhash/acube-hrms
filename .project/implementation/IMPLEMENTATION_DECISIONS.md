@@ -5441,3 +5441,32 @@ Later units add their own areas to the same catalogue (leave policy, timesheets,
 - **ECR effect:** the ECR (IMP-178) uses the split EPF/EPS/EDLI wages and contributions for the month; one ECR per month.
 - **Settings:** the ceiling and its date are a statutory setting in Payroll › Settings through IMP-152 (new versions only; approved months never recomputed); tagged "Provisional: CA to confirm".
 - **Tests:** Sep 2026 split at wages Rs 20,000 (EPF wages Rs 17,333.33) and Rs 30,000; Aug 2026 all at Rs 15,000; Oct 2026 all at Rs 25,000; EPS rounding (Rs 2,082.50 to Rs 2,083); the 1.16% base never charged; the EPS enrolment flag; a split for an arbitrary future version date; an approved August run unchanged.
+
+## IMP-152 as built: Policy settings framework (2026-12-16)
+
+Built to the IMP-152 spec, API and screens in one unit.
+
+- **Database (00071):**
+  - `app.policy_setting_areas` with the nine areas of the spec (titles: Security and sign-in, Notifications, Attendance rules and shifts, Leave settings and types, Payroll settings and salary components, Exits and notice, Onboarding, Help desk, Project dashboard and planner).
+  - `policy_setting_versions` (append-only) and `policy_setting_locks` (one open lock per area; a lock closes once; never deleted).
+  - **A version is the whole area:** `app.policy_setting_snapshot` gives the store row's values plus each other covered table (`shifts`, `leave_types`, `salary_components`) as an array under its name. It is recorded by a deferred constraint trigger on every covered table (`zz_policy_setting_version`), so one transaction is one version, of the committed values; a transaction that changes nothing records nothing. The migration records each company's baseline (version 1, from the start, default source).
+  - `effective_from` is the later of the company's today and the day after the last approved or disbursed regular payroll month (payroll-month areas); null for the baseline.
+  - The lock guard (`a_policy_setting_lock`, BEFORE each row write on every covered table) refuses a bound user's write while the area is locked (ACB11); owner-level work is not refused.
+  - `app.lock_policy_setting` and `app.unlock_policy_setting` (all-branch `organization.settings.manage`; reason 3-500 characters; audited `policy_setting.locked` / `.unlocked` with area and reason).
+  - **Concurrency:** the guard takes a shared per-company-and-area advisory lock and the lock function the exclusive one, so a lock waits for writes in flight and a write that starts while a lock is being taken waits and is then refused.
+- **API:** `GET /policy-settings`, `GET /policy-settings/{area}/versions`, `POST /policy-settings/{area}/lock` and `/unlock` as specified (403 when no area is visible, 404 for a hidden area's history, 409 `already_locked` / `not_locked`, 422 `/reason`). `module.Translate` maps ACB11 to 409 `setting_locked` once, so every existing settings write answers it; the settings writes that lacked a 409 in the contract now declare it.
+- **Attendance:** late marks read the grace in force on each day (the last version dated on or before it, or the current setting without versions). The TestDayMarks test now proves a later grace change leaves past days alone, and a dated version changes them.
+- **Screen:** Admin › Policy settings (`/admin/policy-settings`; menu item for all-branch holders of any owning permission, FileSliders icon). Each area is a card with: its version, "Applies" date, lock line, who changed it, source, "Provisional: CA to confirm" for statutory areas, the closed-period line and "Open settings". "History" opens a dialog with each version's values; covered tables' rows are named. Org admins get "Lock" / "Unlock", each asking for a reason. Owners of a locked area see "Read-only until an org admin unlocks it".
+- **Owning screens:** the shared result mapping (`failMessage`) explains 409 `setting_locked` on every settings screen: "An org admin has locked this setting. Ask an org admin to unlock it on Policy settings."
+- **Deviations from the spec:**
+  - **No lock notice before a save:** the owning screens do not show a lock notice or switch to read-only controls ahead of a save. They explain the refusal when it comes (KL-121).
+  - **Changes cannot be dated:** a change takes effect from today, or from after the closed payroll month. Users cannot pick a future date (KL-121).
+  - **Periods:** only payroll months close periods. Leave years, tax years, settlements and approved timesheet weeks do not yet (KL-121; each later unit adds its own).
+  - **Real-API journey:** it locks Help desk, not attendance. The help desk settings screen shows the refusal.
+- **Codex review** (read-only): two Medium findings, no High and no Low. Both were accepted and fixed:
+  - **Medium, lock race:** a write that had passed the guard could commit after a lock was taken.
+    - Fixed with the shared and exclusive advisory locks.
+    - Tests in `db/tests/two-connection.sh`: a write while a lock is held is refused, and a lock waits for a write in flight (shown with a `lock_timeout`). They were written before the fix but not run red first (see the evidence).
+  - **Medium, covered tables not versioned:** shift, leave type and salary component changes were guarded but missing from the history.
+    - Fixed with whole-area versions and the deferred trigger on every covered table.
+    - Tests: `95_policy_settings.sql` (a shift rename and a new salary component each make a version) and the web history naming the rows (RED, then green).

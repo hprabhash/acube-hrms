@@ -10,13 +10,14 @@ import (
 
 // SQL states the module handlers translate into problems.
 const (
-	StateNotPermitted = "ACB04" // refused by a database function, or a row outside the company
-	StateStale        = "ACB06" // the record changed since it was read (If-Match)
-	StateInvalid      = "22023" // a value a database function refuses
-	StateUnique       = "23505" // a duplicate (name, code)
-	StateCheck        = "23514" // a table constraint
-	StateForeignKey   = "23503" // a reference to a missing or foreign row
-	StateRLS          = "42501" // row-level security or privilege refusal
+	StateNotPermitted  = "ACB04" // refused by a database function, or a row outside the company
+	StateStale         = "ACB06" // the record changed since it was read (If-Match)
+	StateInvalid       = "22023" // a value a database function refuses
+	StateUnique        = "23505" // a duplicate (name, code)
+	StateCheck         = "23514" // a table constraint
+	StateForeignKey    = "23503" // a reference to a missing or foreign row
+	StateRLS           = "42501" // row-level security or privilege refusal
+	StateSettingLocked = "ACB11" // a policy settings area an org admin has locked (IMP-152)
 )
 
 // SQLState is the PostgreSQL error code in err, or "".

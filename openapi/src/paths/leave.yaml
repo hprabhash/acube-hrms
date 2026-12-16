@@ -152,6 +152,7 @@ leave-settings:
           example: { weeklyOffDays: [7] }
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: The settings after the change.
         headers: *withEtag
@@ -248,6 +249,7 @@ leave-type:
           example: { annualDays: "10" }
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: The type after the change.
         headers: *withEtag

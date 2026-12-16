@@ -291,8 +291,17 @@ func TestDayMarks(t *testing.T) {
 	st := e.Do(http.MethodGet, "/api/v1/attendance-settings", h, nil)
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/attendance-settings", h, map[string]any{"graceMinutes": 0}), 428, "If-Match required")
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/attendance-settings", h, map[string]any{"graceMinutes": 0}, "If-Match", st.Header().Get("ETag")), 200, "grace 0")
+	// IMP-152 (owner directive 2026-12-16): a change takes effect from today as a new version and
+	// never rewrites a past day's late mark.
+	if m := apitest.JSON[markedMonth](t, e.Do(http.MethodGet, "/api/v1/me/attendance/days?month=2026-11", a, nil), 200); m.LateDays != 1 {
+		t.Fatalf("a grace change rewrote November: %d", m.LateDays)
+	}
+	// A version dated from 1 November (as if changed in October) applies to November's days.
+	e.Exec(`INSERT INTO policy_setting_versions (tenant_id, area, version, value, effective_from, source)
+		SELECT $1, 'attendance', max(version) + 1, jsonb_build_object('grace_minutes', 0), '2026-11-01', 'Company setting'
+		FROM policy_setting_versions WHERE tenant_id = $1 AND area = 'attendance'`, apitest.TenantA)
 	if m := apitest.JSON[markedMonth](t, e.Do(http.MethodGet, "/api/v1/me/attendance/days?month=2026-11", a, nil), 200); m.LateDays != 2 {
-		t.Fatalf("no grace: %d", m.LateDays)
+		t.Fatalf("no grace from 1 November: %d", m.LateDays)
 	}
 	// Flexi from Mon 9: late after the core start plus grace (11:00 + 0).
 	fl := createShift(t, e, h, map[string]any{"name": "Flexi core", "kind": "flexi", "startTime": "08:00", "endTime": "20:00", "coreStart": "11:00", "coreEnd": "16:00", "netMinutes": 480, "weekdays": []int{1, 2, 3, 4, 5}})

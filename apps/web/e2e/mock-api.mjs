@@ -1609,6 +1609,26 @@ Object.assign(LISTS, {
     email: ["approvals", "payroll", "system", "announcements", "helpdesk"].map((category) => ({ category, enabled: category !== "announcements" })),
   },
   "/api/v1/notification-settings": NOTE_SETTINGS,
+  // IMP-152: the policy settings areas (e2e/policy-settings-page.spec.ts): one locked, one
+  // statutory, one never changed, and long sources for the layout.
+  "/api/v1/policy-settings": { data: [
+    { area: "attendance", title: "Attendance rules and shifts", statutory: false, version: 4, effectiveFrom: "2026-12-01", source: "Company setting",
+      changedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan", changedAt: "2026-12-16T04:00:00Z", closedThrough: "2026-11-30",
+      lock: { reason: "Fixed for the statutory audit of the 2026-27 year; ask the finance head before any change", lockedBy: "Karthik Raman", lockedAt: "2026-12-16T05:00:00Z" },
+      canEdit: false, canLock: true, screenPath: "/hr/attendance?tab=shifts" },
+    { area: "leave", title: "Leave settings and types", statutory: false, version: 1, effectiveFrom: null, source: "Owner decision 2026-12-16 (items 1, 4); provisional default (BR-LEAVE-001)",
+      changedBy: null, changedAt: "2026-12-10T00:00:00Z", closedThrough: "2026-11-30", canEdit: true, canLock: true, screenPath: "/hr/leave" },
+    { area: "payroll", title: "Payroll settings and salary components", statutory: true, version: 2, effectiveFrom: "2026-12-01", source: "Company setting",
+      changedBy: "Karthik Raman", changedAt: "2026-12-12T09:30:00Z", closedThrough: "2026-11-30", canEdit: true, canLock: true, screenPath: "/payroll/settings" },
+    { area: "projects", title: "Project dashboard and planner", statutory: false, version: 0, effectiveFrom: null, source: "Provisional default (IMP-131 and IMP-140, owner directive 2026-12-13)",
+      changedBy: null, changedAt: null, closedThrough: null, canEdit: true, canLock: true, screenPath: null },
+  ] },
+  "/api/v1/policy-settings/attendance/versions": { data: [
+    { version: 4, effectiveFrom: "2026-12-01", source: "Company setting", changedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan", changedAt: "2026-12-16T04:00:00Z",
+      values: { grace_minutes: 10, half_day_hours: 4, safeguards: ["late_mark_needs_two_punches", "geo_fence_off"], weekly_off_days: [6, 7] } },
+    { version: 1, effectiveFrom: null, source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)", changedBy: null, changedAt: "2026-12-10T00:00:00Z",
+      values: { grace_minutes: 15, half_day_hours: 4, safeguards: [], weekly_off_days: [7] } },
+  ] },
   // IMP-151: the Integrations catalogue in its true state (e2e/integrations-page.spec.ts), with
   // four-digit counts for the layout.
   "/api/v1/integrations": { data: [

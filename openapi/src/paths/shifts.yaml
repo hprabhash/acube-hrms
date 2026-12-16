@@ -394,6 +394,7 @@ attendance-settings:
             graceMinutes: 10
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: The settings.
         headers: *withEtag
@@ -427,6 +428,7 @@ attendance-night-safeguards:
             items: [transport, gps, verified_drivers, guards, cctv, lighting, emergency_numbers, icc]
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: The settings.
         headers: *withEtag

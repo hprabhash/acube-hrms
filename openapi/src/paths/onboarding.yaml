@@ -335,6 +335,7 @@ hr-onboarding-settings:
             joinedStatus: probation
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *withEtag

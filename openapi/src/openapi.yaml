@@ -131,6 +131,14 @@ paths:
     $ref: paths/organization.yaml#/notification-template-test
   /integrations:
     $ref: paths/organization.yaml#/integrations
+  /policy-settings:
+    $ref: paths/organization.yaml#/policy-settings
+  /policy-settings/{area}/versions:
+    $ref: paths/organization.yaml#/policy-setting-versions
+  /policy-settings/{area}/lock:
+    $ref: paths/organization.yaml#/policy-setting-lock
+  /policy-settings/{area}/unlock:
+    $ref: paths/organization.yaml#/policy-setting-unlock
   /branches:
     $ref: paths/organization.yaml#/branches
   /branches/{branchId}:

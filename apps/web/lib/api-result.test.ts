@@ -68,5 +68,7 @@ describe("call and the connection store", () => {
 
   it("says plainly that ACUBE is unavailable, without naming a cause", () => {
     expect(failMessage({ kind: "unavailable" })).toBe("ACUBE is unavailable right now. Try again in a few minutes.");
+    // A write to an area an org admin has locked (IMP-152) says so on every owning screen.
+    expect(failMessage({ kind: "conflict", code: "setting_locked" })).toBe("An org admin has locked this setting. Ask an org admin to unlock it on Policy settings.");
   });
 });

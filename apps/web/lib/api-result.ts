@@ -71,6 +71,8 @@ export function failMessage(f: Fail): string {
     case "stale":
       return "Someone else changed this record. Refresh the page and try again.";
     case "conflict":
+      // A write to an area an org admin has locked (IMP-152), on whichever screen owns it.
+      if (f.code === "setting_locked") return "An org admin has locked this setting. Ask an org admin to unlock it on Policy settings.";
       return "This conflicts with an existing record.";
     case "invalid":
       return "Check the highlighted fields.";

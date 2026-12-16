@@ -26,3 +26,9 @@ func (x problem) VisitListIntegrationsResponse(w http.ResponseWriter) error { re
 func (x problem) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitListPolicySettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListPolicySettingVersionsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitLockPolicySettingResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitUnlockPolicySettingResponse(w http.ResponseWriter) error { return x.Write(w) }

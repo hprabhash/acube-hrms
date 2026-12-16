@@ -2778,6 +2778,9 @@
      "403": {
       "$ref": "#/components/responses/Forbidden"
      },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
      },
@@ -2969,6 +2972,371 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policy-settings": {
+   "get": {
+    "operationId": "listPolicySettings",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Policy settings",
+    "description": "Every policy setting area the caller may see (IMP-152; owner directives of 2026-12-16): org admins see all of them; a holder of an area's owning permission across all branches sees that area. Each with its current version, from when it applies, its source and who changed it, the org admin's lock with its reason, and the last day of the closed periods that used it (a change takes effect after it). Statutory areas are marked. With no visible area, 403.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch organization.settings.manage sees every area; otherwise each area needs its owning permission across all branches (403 when none). The caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The areas.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicySettingList"
+        },
+        "example": {
+         "data": [
+          {
+           "area": "attendance",
+           "title": "Attendance rules and shifts",
+           "statutory": false,
+           "version": 2,
+           "effectiveFrom": "2026-12-01",
+           "source": "Company setting",
+           "changedBy": "Sana Shifts",
+           "changedAt": "2026-12-16T09:30:00Z",
+           "lock": {
+            "reason": "Fixed for the audit",
+            "lockedBy": "Ira Admin",
+            "lockedAt": "2026-12-16T10:00:00Z"
+           },
+           "closedThrough": "2026-11-30",
+           "canEdit": false,
+           "canLock": true,
+           "screenPath": "/hr/attendance?tab=shifts"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policy-settings/{area}/versions": {
+   "parameters": [
+    {
+     "name": "area",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listPolicySettingVersions",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "A policy setting area's history",
+    "description": "Every version of an area, newest first, with its values, from when each applies, its source and who made it (IMP-152). Visible as in listPolicySettings; a hidden area is 404.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch organization.settings.manage, or the area's owning permission across all branches; otherwise 404. The caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The versions.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicySettingVersionList"
+        },
+        "example": {
+         "data": [
+          {
+           "version": 2,
+           "effectiveFrom": "2026-12-01",
+           "source": "Company setting",
+           "changedBy": "Sana Shifts",
+           "changedAt": "2026-12-16T09:30:00Z",
+           "values": {
+            "grace_minutes": 10
+           }
+          },
+          {
+           "version": 1,
+           "effectiveFrom": null,
+           "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
+           "changedBy": null,
+           "changedAt": "2026-12-16T00:00:00Z",
+           "values": {
+            "grace_minutes": 15
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policy-settings/{area}/lock": {
+   "parameters": [
+    {
+     "name": "area",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "lockPolicySetting",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Lock a policy setting area",
+    "description": "An org admin locks an area with a reason (3 to 500 characters), so that its owning role sees it read-only and every write to it is refused with 409 setting_locked until an org admin unlocks it (IMP-152). 409 already_locked. Audited.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "policy_setting.locked",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicySettingReason"
+       },
+       "example": {
+        "reason": "Fixed for the statutory audit"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The area, locked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicySetting"
+        },
+        "example": {
+         "area": "attendance",
+         "title": "Attendance rules and shifts",
+         "statutory": false,
+         "version": 2,
+         "effectiveFrom": "2026-12-01",
+         "source": "Company setting",
+         "changedBy": "Sana Shifts",
+         "changedAt": "2026-12-16T09:30:00Z",
+         "lock": {
+          "reason": "Fixed for the statutory audit",
+          "lockedBy": "Ira Admin",
+          "lockedAt": "2026-12-16T10:00:00Z"
+         },
+         "closedThrough": "2026-11-30",
+         "canEdit": false,
+         "canLock": true,
+         "screenPath": "/hr/attendance?tab=shifts"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/policy-settings/{area}/unlock": {
+   "parameters": [
+    {
+     "name": "area",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "unlockPolicySetting",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Unlock a policy setting area",
+    "description": "An org admin unlocks an area with a reason (3 to 500 characters); the lock and its unlock are kept (IMP-152). 409 not_locked. Audited.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "policy_setting.unlocked",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PolicySettingReason"
+       },
+       "example": {
+        "reason": "Audit finished"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The area, unlocked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PolicySetting"
+        },
+        "example": {
+         "area": "attendance",
+         "title": "Attendance rules and shifts",
+         "statutory": false,
+         "version": 2,
+         "effectiveFrom": "2026-12-01",
+         "source": "Company setting",
+         "changedBy": "Sana Shifts",
+         "changedAt": "2026-12-16T09:30:00Z",
+         "closedThrough": "2026-11-30",
+         "canEdit": false,
+         "canLock": true,
+         "screenPath": "/hr/attendance?tab=shifts"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -7548,6 +7916,9 @@
      "403": {
       "$ref": "#/components/responses/Forbidden"
      },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
      },
@@ -7809,6 +8180,9 @@
      },
      "404": {
       "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
@@ -11328,6 +11702,9 @@
      "403": {
       "$ref": "#/components/responses/Forbidden"
      },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
      },
@@ -11581,6 +11958,9 @@
      },
      "404": {
       "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
@@ -18129,6 +18509,9 @@
      "403": {
       "$ref": "#/components/responses/Forbidden"
      },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
      },
@@ -20181,6 +20564,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
@@ -23309,6 +23695,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
@@ -30707,6 +31096,9 @@
      "403": {
       "$ref": "#/components/responses/Forbidden"
      },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
      },
@@ -30996,6 +31388,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
@@ -33485,6 +33880,9 @@
      "403": {
       "$ref": "#/components/responses/Forbidden"
      },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
      "412": {
       "$ref": "#/components/responses/PreconditionFailed"
      },
@@ -33597,6 +33995,9 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
@@ -37544,6 +37945,213 @@
       "items": {
        "$ref": "#/components/schemas/Integration"
       }
+     }
+    }
+   },
+   "PolicySettingArea": {
+    "type": "string",
+    "enum": [
+     "organization",
+     "notifications",
+     "attendance",
+     "leave",
+     "payroll",
+     "exits",
+     "onboarding",
+     "helpdesk",
+     "projects"
+    ],
+    "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
+   },
+   "PolicySettingLock": {
+    "type": "object",
+    "description": "Present while an org admin has locked the area.",
+    "required": [
+     "reason",
+     "lockedBy",
+     "lockedAt"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500
+     },
+     "lockedBy": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "lockedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "PolicySetting": {
+    "type": "object",
+    "required": [
+     "area",
+     "title",
+     "statutory",
+     "version",
+     "source",
+     "canEdit",
+     "canLock"
+    ],
+    "properties": {
+     "area": {
+      "$ref": "#/components/schemas/PolicySettingArea"
+     },
+     "title": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "statutory": {
+      "type": "boolean",
+      "description": "Whether the area holds statutory values, shown as provisional until the CA confirms them."
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The current version; 0 when the company still uses the built-in defaults."
+     },
+     "effectiveFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "From when the current version applies; null for the baseline (from the start)."
+     },
+     "source": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Where the current values come from, such as an owner decision, or \"Company setting\" once changed."
+     },
+     "changedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 200,
+      "description": "Who made the current version; null for a default."
+     },
+     "changedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "lock": {
+      "$ref": "#/components/schemas/PolicySettingLock"
+     },
+     "closedThrough": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The last day of the closed periods that used these values (for payroll-month areas, the last day of the latest approved or disbursed regular payroll run); a change takes effect the day after. Null when nothing is closed."
+     },
+     "canEdit": {
+      "type": "boolean",
+      "description": "Whether the caller holds the owning permission across all branches and the area is not locked."
+     },
+     "canLock": {
+      "type": "boolean",
+      "description": "Whether the caller may lock and unlock (an org admin)."
+     },
+     "screenPath": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "The web path of the owning settings screen, when there is one."
+     }
+    }
+   },
+   "PolicySettingList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicySetting"
+      }
+     }
+    }
+   },
+   "PolicySettingVersion": {
+    "type": "object",
+    "required": [
+     "version",
+     "source",
+     "changedAt",
+     "values"
+    ],
+    "properties": {
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "effectiveFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "source": {
+      "type": "string",
+      "maxLength": 300
+     },
+     "changedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 200
+     },
+     "changedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "values": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "The area's values in this version, by the store's field names."
+     }
+    }
+   },
+   "PolicySettingVersionList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PolicySettingVersion"
+      }
+     }
+    }
+   },
+   "PolicySettingReason": {
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
      }
     }
    },

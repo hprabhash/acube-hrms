@@ -55,7 +55,8 @@ export type IconName =
   | "SlidersVertical"
   | "LogOut"
   | "SquareCheck"
-  | "ChartNoAxesCombined";
+  | "ChartNoAxesCombined"
+  | "FileSliders";
 
 export interface MenuItem {
   id: string;
@@ -482,6 +483,24 @@ export const MENU: MenuSection[] = [
         anyOf: ["organization.settings.manage"],
         allBranches: true,
       },
+      {
+        // IMP-152: every settings area with its version, source and lock. An org admin sees them
+        // all; an area's owner (all branches) sees that area. The API checks again.
+        id: "policy-settings",
+        label: "Policy settings",
+        href: "/admin/policy-settings",
+        icon: "FileSliders",
+        anyOf: [
+          "organization.settings.manage",
+          "attendance.manage",
+          "leave.manage",
+          "payroll.settings.manage",
+          "exits.manage",
+          "onboarding.manage",
+          "projects.master.manage",
+        ],
+        allBranches: true,
+      },
     ],
   },
 ];
@@ -500,6 +519,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/organisation/holidays",
   "/admin/settings",
   "/admin/integrations",
+  "/admin/policy-settings",
   "/admin/users",
   "/hr/employees",
   "/projects",

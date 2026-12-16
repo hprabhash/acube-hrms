@@ -397,6 +397,7 @@ hr-exits-settings:
             noticeRecoveryTypes: [resignation]
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *withEtag

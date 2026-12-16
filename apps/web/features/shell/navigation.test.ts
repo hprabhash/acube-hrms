@@ -50,7 +50,7 @@ describe("buildMenu", () => {
   });
 
   it("shows Integrations to settings managers, with the page built (IMP-151)", () => {
-    expect(shape(["organization.settings.manage"])).toContainEqual(["administration", ["integrations"]]);
+    expect(shape(["organization.settings.manage"]).find(([s]) => s === "administration")?.[1]).toContain("integrations");
     expect(shape(["organization.settings.view"])).toContainEqual(["administration", ["settings"]]);
     const items = MENU.flatMap((s) => s.items);
     expect(items.find((i) => i.id === "integrations")).toMatchObject({ label: "Integrations", href: "/admin/integrations" });
@@ -58,6 +58,16 @@ describe("buildMenu", () => {
     // The page is for all-branch holders only (Codex, IMP-151): a branch-scoped grant does not show it.
     const branch = { code: "organization.settings.manage", scope: "branch", branchIds: ["b1"] } as Grant;
     expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("integrations");
+  });
+  it("shows Policy settings to all-branch holders of a settings permission (IMP-152)", () => {
+    expect(shape(["organization.settings.manage"])).toContainEqual(["administration", ["integrations", "policy-settings"]]);
+    expect(shape(["attendance.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
+    expect(shape(["payroll.settings.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
+    const items = MENU.flatMap((s) => s.items);
+    expect(items.find((i) => i.id === "policy-settings")).toMatchObject({ label: "Policy settings", href: "/admin/policy-settings" });
+    expect(ALL_ROUTES.has("/admin/policy-settings")).toBe(true);
+    const branch = { code: "attendance.manage", scope: "branch", branchIds: ["b1"] } as Grant;
+    expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("policy-settings");
   });
   it("adds a section only when the user may use one of its items", () => {
     expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([

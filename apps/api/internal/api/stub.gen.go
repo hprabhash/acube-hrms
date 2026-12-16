@@ -1212,6 +1212,22 @@ func (Unserved) GetPmDashboard(context.Context, GetPmDashboardRequestObject) (Ge
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPolicySettings(context.Context, ListPolicySettingsRequestObject) (ListPolicySettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) LockPolicySetting(context.Context, LockPolicySettingRequestObject) (LockPolicySettingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UnlockPolicySetting(context.Context, UnlockPolicySettingRequestObject) (UnlockPolicySettingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPolicySettingVersions(context.Context, ListPolicySettingVersionsRequestObject) (ListPolicySettingVersionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetProjectHours(context.Context, GetProjectHoursRequestObject) (GetProjectHoursResponseObject, error) {
 	return nil, ErrNotImplemented
 }

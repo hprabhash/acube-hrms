@@ -534,6 +534,7 @@ settings:
             dueSoonPercent: 85
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *withEtag

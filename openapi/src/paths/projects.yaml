@@ -775,6 +775,7 @@ project-settings:
             approvalWaitDays: 2
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *withEtag
@@ -904,6 +905,7 @@ resource-planner-settings:
           example: { targetPercent: 85, overAllocatedAbovePercent: 100, benchBelowPercent: 50 }
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *withEtag

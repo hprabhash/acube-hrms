@@ -12,7 +12,7 @@ import sys
 
 GROUPS = [
     ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
-     "organization_settings employee_id_sequences company_suspension_requests"),
+     "organization_settings employee_id_sequences company_suspension_requests policy_setting_versions policy_setting_locks"),
     ("Organization", "branches departments designations holiday_calendars holidays master_values master_value_labels grades"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
@@ -66,6 +66,9 @@ DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})
 DATA_CLASS.update({t: "Internal" for t in _INTERNAL.split()})
 DATA_CLASS.update({
     "project_assignment_rates": "Sensitive (business-confidential)",
+    # IMP-152: copies of the settings stores, with who changed or locked them and why.
+    "policy_setting_versions": "Internal (the changer's user ID is Personal)",
+    "policy_setting_locks": "Internal (who locked or unlocked, and the reason, are Personal)",
     "clients": "Personal (the primary contact's name, role, email and phone; the rest is Internal)",
     "files": "Personal (contents may be Sensitive)",
     "employee_documents": "Personal (contents may be Sensitive)",

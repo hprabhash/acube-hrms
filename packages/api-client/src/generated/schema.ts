@@ -5342,6 +5342,92 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/policy-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Policy settings
+         * @description Every policy setting area the caller may see (IMP-152; owner directives of 2026-12-16): org admins see all of them; a holder of an area's owning permission across all branches sees that area. Each with its current version, from when it applies, its source and who changed it, the org admin's lock with its reason, and the last day of the closed periods that used it (a change takes effect after it). Statutory areas are marked. With no visible area, 403.
+         */
+        readonly get: operations["listPolicySettings"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policy-settings/{area}/lock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Lock a policy setting area
+         * @description An org admin locks an area with a reason (3 to 500 characters), so that its owning role sees it read-only and every write to it is refused with 409 setting_locked until an org admin unlocks it (IMP-152). 409 already_locked. Audited.
+         */
+        readonly post: operations["lockPolicySetting"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policy-settings/{area}/unlock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Unlock a policy setting area
+         * @description An org admin unlocks an area with a reason (3 to 500 characters); the lock and its unlock are kept (IMP-152). 409 not_locked. Audited.
+         */
+        readonly post: operations["unlockPolicySetting"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policy-settings/{area}/versions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A policy setting area's history
+         * @description Every version of an area, newest first, with its values, from when each applies, its source and who made it (IMP-152). Visible as in listPolicySettings; a hidden area is 404.
+         */
+        readonly get: operations["listPolicySettingVersions"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/project-hours": {
         readonly parameters: {
             readonly query?: never;
@@ -9402,6 +9488,71 @@ export type components = {
             readonly usedPercent: number | null;
             readonly warnAtPercent: components["schemas"]["WarnAtPercent"];
         };
+        readonly PolicySetting: {
+            readonly area: components["schemas"]["PolicySettingArea"];
+            /** @description Whether the caller holds the owning permission across all branches and the area is not locked. */
+            readonly canEdit: boolean;
+            /** @description Whether the caller may lock and unlock (an org admin). */
+            readonly canLock: boolean;
+            /** Format: date-time */
+            readonly changedAt?: string | null;
+            /** @description Who made the current version; null for a default. */
+            readonly changedBy?: string | null;
+            /**
+             * Format: date
+             * @description The last day of the closed periods that used these values (for payroll-month areas, the last day of the latest approved or disbursed regular payroll run); a change takes effect the day after. Null when nothing is closed.
+             */
+            readonly closedThrough?: string | null;
+            /**
+             * Format: date
+             * @description From when the current version applies; null for the baseline (from the start).
+             */
+            readonly effectiveFrom?: string | null;
+            readonly lock?: components["schemas"]["PolicySettingLock"];
+            /** @description The web path of the owning settings screen, when there is one. */
+            readonly screenPath?: string | null;
+            /** @description Where the current values come from, such as an owner decision, or "Company setting" once changed. */
+            readonly source: string;
+            /** @description Whether the area holds statutory values, shown as provisional until the CA confirms them. */
+            readonly statutory: boolean;
+            readonly title: string;
+            /** @description The current version; 0 when the company still uses the built-in defaults. */
+            readonly version: number;
+        };
+        /**
+         * @description A policy settings area; each is one existing settings store and the tables its lock covers.
+         * @enum {string}
+         */
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects";
+        readonly PolicySettingList: {
+            readonly data: readonly components["schemas"]["PolicySetting"][];
+        };
+        /** @description Present while an org admin has locked the area. */
+        readonly PolicySettingLock: {
+            /** Format: date-time */
+            readonly lockedAt: string;
+            readonly lockedBy: string;
+            readonly reason: string;
+        };
+        readonly PolicySettingReason: {
+            readonly reason: string;
+        };
+        readonly PolicySettingVersion: {
+            /** Format: date-time */
+            readonly changedAt: string;
+            readonly changedBy?: string | null;
+            /** Format: date */
+            readonly effectiveFrom?: string | null;
+            readonly source: string;
+            /** @description The area's values in this version, by the store's field names. */
+            readonly values: {
+                readonly [key: string]: unknown;
+            };
+            readonly version: number;
+        };
+        readonly PolicySettingVersionList: {
+            readonly data: readonly components["schemas"]["PolicySettingVersion"][];
+        };
         readonly Position: {
             readonly branch: components["schemas"]["Ref"];
             readonly department: components["schemas"]["Ref"];
@@ -12280,6 +12431,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -12353,6 +12505,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -15993,6 +16146,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -17982,6 +18136,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -19164,6 +19319,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -19403,6 +19559,7 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -19616,6 +19773,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -24674,6 +24832,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -25249,6 +25408,7 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -28439,6 +28599,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -30715,6 +30876,225 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listPolicySettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The areas. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "area": "attendance",
+                     *           "title": "Attendance rules and shifts",
+                     *           "statutory": false,
+                     *           "version": 2,
+                     *           "effectiveFrom": "2026-12-01",
+                     *           "source": "Company setting",
+                     *           "changedBy": "Sana Shifts",
+                     *           "changedAt": "2026-12-16T09:30:00Z",
+                     *           "lock": {
+                     *             "reason": "Fixed for the audit",
+                     *             "lockedBy": "Ira Admin",
+                     *             "lockedAt": "2026-12-16T10:00:00Z"
+                     *           },
+                     *           "closedThrough": "2026-11-30",
+                     *           "canEdit": false,
+                     *           "canLock": true,
+                     *           "screenPath": "/hr/attendance?tab=shifts"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicySettingList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly lockPolicySetting: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Fixed for the statutory audit"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicySettingReason"];
+            };
+        };
+        readonly responses: {
+            /** @description The area, locked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "area": "attendance",
+                     *       "title": "Attendance rules and shifts",
+                     *       "statutory": false,
+                     *       "version": 2,
+                     *       "effectiveFrom": "2026-12-01",
+                     *       "source": "Company setting",
+                     *       "changedBy": "Sana Shifts",
+                     *       "changedAt": "2026-12-16T09:30:00Z",
+                     *       "lock": {
+                     *         "reason": "Fixed for the statutory audit",
+                     *         "lockedBy": "Ira Admin",
+                     *         "lockedAt": "2026-12-16T10:00:00Z"
+                     *       },
+                     *       "closedThrough": "2026-11-30",
+                     *       "canEdit": false,
+                     *       "canLock": true,
+                     *       "screenPath": "/hr/attendance?tab=shifts"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicySetting"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly unlockPolicySetting: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Audit finished"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicySettingReason"];
+            };
+        };
+        readonly responses: {
+            /** @description The area, unlocked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "area": "attendance",
+                     *       "title": "Attendance rules and shifts",
+                     *       "statutory": false,
+                     *       "version": 2,
+                     *       "effectiveFrom": "2026-12-01",
+                     *       "source": "Company setting",
+                     *       "changedBy": "Sana Shifts",
+                     *       "changedAt": "2026-12-16T09:30:00Z",
+                     *       "closedThrough": "2026-11-30",
+                     *       "canEdit": false,
+                     *       "canLock": true,
+                     *       "screenPath": "/hr/attendance?tab=shifts"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicySetting"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPolicySettingVersions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly area: components["schemas"]["PolicySettingArea"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The versions. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "version": 2,
+                     *           "effectiveFrom": "2026-12-01",
+                     *           "source": "Company setting",
+                     *           "changedBy": "Sana Shifts",
+                     *           "changedAt": "2026-12-16T09:30:00Z",
+                     *           "values": {
+                     *             "grace_minutes": 10
+                     *           }
+                     *         },
+                     *         {
+                     *           "version": 1,
+                     *           "effectiveFrom": null,
+                     *           "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
+                     *           "changedBy": null,
+                     *           "changedAt": "2026-12-16T00:00:00Z",
+                     *           "values": {
+                     *             "grace_minutes": 15
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicySettingVersionList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getProjectHours: {
         readonly parameters: {
             readonly query: {
@@ -30849,6 +31229,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
@@ -31932,6 +32313,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];

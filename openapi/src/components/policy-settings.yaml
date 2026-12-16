@@ -1,0 +1,119 @@
+# Policy settings (IMP-152; owner directives of 2026-12-16): every policy setting area over the
+# existing settings stores, with its version history and source, an org admin's lock with a reason,
+# and the date a change takes effect after a closed period.
+PolicySettingArea:
+  type: string
+  enum: [organization, notifications, attendance, leave, payroll, exits, onboarding, helpdesk, projects]
+  description: A policy settings area; each is one existing settings store and the tables its lock covers.
+PolicySettingList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PolicySetting"
+PolicySetting:
+  type: object
+  required: [area, title, statutory, version, source, canEdit, canLock]
+  properties:
+    area:
+      $ref: "#/PolicySettingArea"
+    title:
+      type: string
+      maxLength: 80
+    statutory:
+      type: boolean
+      description: Whether the area holds statutory values, shown as provisional until the CA confirms them.
+    version:
+      type: integer
+      minimum: 0
+      description: The current version; 0 when the company still uses the built-in defaults.
+    effectiveFrom:
+      type: [string, "null"]
+      format: date
+      description: From when the current version applies; null for the baseline (from the start).
+    source:
+      type: string
+      maxLength: 300
+      description: Where the current values come from, such as an owner decision, or "Company setting" once changed.
+    changedBy:
+      type: [string, "null"]
+      maxLength: 200
+      description: Who made the current version; null for a default.
+    changedAt:
+      type: [string, "null"]
+      format: date-time
+    lock:
+      $ref: "#/PolicySettingLock"
+    closedThrough:
+      type: [string, "null"]
+      format: date
+      description: >-
+        The last day of the closed periods that used these values (for payroll-month areas, the last
+        day of the latest approved or disbursed regular payroll run); a change takes effect the day
+        after. Null when nothing is closed.
+    canEdit:
+      type: boolean
+      description: Whether the caller holds the owning permission across all branches and the area is not locked.
+    canLock:
+      type: boolean
+      description: Whether the caller may lock and unlock (an org admin).
+    screenPath:
+      type: [string, "null"]
+      maxLength: 120
+      description: The web path of the owning settings screen, when there is one.
+PolicySettingLock:
+  type: object
+  description: Present while an org admin has locked the area.
+  required: [reason, lockedBy, lockedAt]
+  properties:
+    reason:
+      type: string
+      maxLength: 500
+    lockedBy:
+      type: string
+      maxLength: 200
+    lockedAt:
+      type: string
+      format: date-time
+PolicySettingVersionList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PolicySettingVersion"
+PolicySettingVersion:
+  type: object
+  required: [version, source, changedAt, values]
+  properties:
+    version:
+      type: integer
+      minimum: 1
+    effectiveFrom:
+      type: [string, "null"]
+      format: date
+    source:
+      type: string
+      maxLength: 300
+    changedBy:
+      type: [string, "null"]
+      maxLength: 200
+    changedAt:
+      type: string
+      format: date-time
+    values:
+      type: object
+      additionalProperties: true
+      description: The area's values in this version, by the store's field names.
+PolicySettingReason:
+  type: object
+  required: [reason]
+  additionalProperties: false
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500

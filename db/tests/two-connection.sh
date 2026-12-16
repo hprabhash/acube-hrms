@@ -422,4 +422,43 @@ got=$(runs 00000000-0000-7000-8000-000000000e95 00000000-0000-7000-8000-00000000
 if [ "$got" != "2029-11=approved" ] || grep -q "deadlock" "$OUT"/order*.out || ! grep -q "is locked" "$OUT/order.2.out"; then
   echo "     FAIL one lock order for approving a run: $got"; sed 's/^/       /' "$OUT"/order*.out | head -6; failed=1
 fi
+# 00071 (IMP-152, Codex review): an org admin's lock and a settings write at the same moment. The
+# lock guard takes a shared per-area lock and the lock function the exclusive one, so a write that
+# started before the lock commits first (the lock waits for it), and a write that starts while the
+# lock is being taken waits and is then refused (ACB11). User a91 holds all-branch
+# organization.settings.manage and attendance.manage.
+"${Q[@]}" <<'SQL' >/dev/null
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-000000000a91', '00000000-0000-7000-8000-00000000000a', 'policy-race@tenant-a.example', 'Policy race A', 'active');
+INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES ('00000000-0000-7000-8000-000000000a95', '00000000-0000-7000-8000-00000000000a', 'policy_race', 'Policy race', false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a95', 'organization.settings.manage', 'use'),
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a95', 'attendance.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a91', '00000000-0000-7000-8000-000000000a95', true, '00000000-0000-7000-8000-000000000a91');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a91', sha256(convert_to(repeat('5', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
+SQL
+POLICY=(-c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('5', 64))")
+LOCK="SELECT app.lock_policy_setting('attendance', 'Race lock')"
+GRACE="UPDATE attendance_settings SET grace_minutes = grace_minutes + 1 RETURNING grace_minutes"
+grace() { "${Q[@]}" -At -c "SELECT grace_minutes FROM attendance_settings WHERE tenant_id = '00000000-0000-7000-8000-00000000000a'"; }
+# The lock is taken first and held for a second; the write waits for it, then is refused.
+before=$(grace)
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${POLICY[@]}" -c "$LOCK" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/pol1.1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${POLICY[@]}" -c "$GRACE" -c "COMMIT" > "$OUT/pol1.2.out" 2>&1 || true
+wait
+if [ "$(grace)" != "$before" ] || ! grep -q "settings are locked" "$OUT/pol1.2.out"; then
+  echo "     FAIL a settings write while an area is being locked was not refused: $(grace) (was $before)"; sed 's/^/       /' "$OUT"/pol1*.out | head -6; failed=1
+fi
+"${Q[@]}" -c "UPDATE policy_setting_locks SET unlocked_by = '00000000-0000-7000-8000-000000000a91', unlocked_at = now(), unlock_reason = 'Race over' WHERE area = 'attendance' AND unlocked_at IS NULL" >/dev/null
+# The write is in flight first; the lock waits for it (a short lock_timeout shows the wait).
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${POLICY[@]}" -c "$GRACE" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/pol2.1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app -c lock_timeout=200" "${Q[@]}" -At "${POLICY[@]}" -c "$LOCK" -c "COMMIT" > "$OUT/pol2.2.out" 2>&1 || true
+wait
+if ! grep -q "lock timeout" "$OUT/pol2.2.out"; then
+  echo "     FAIL locking an area did not wait for a settings write in flight"; sed 's/^/       /' "$OUT"/pol2*.out | head -6; failed=1
+fi
 exit $failed

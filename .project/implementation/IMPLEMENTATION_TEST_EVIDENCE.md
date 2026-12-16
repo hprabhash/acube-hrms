@@ -2090,3 +2090,30 @@ No new known limitation: outside the demo a test email stays queued like every o
 | Codex | `codex exec -s read-only` | 2 Medium, 1 Low: all fixed (see IMP-151 as built) |
 
 Evidence: `.project/implementation/evidence/integrations/` (screenshots, not committed by this unit).
+
+## IMP-152: Policy settings framework (2026-12-16)
+
+**Test-first:**
+- **Database:** with `ACUBE_MIGRATE_TO=70`, only `95_policy_settings.sql` failed ("relation app.policy_setting_areas does not exist"). Then 00071 was written.
+- **Go:** `policy_settings_integration_test.go` and the TestDayMarks change were written before the handlers and the per-day grace, but were not run red: the handlers came straight after them. First runs then failed on test grants (organization settings view and projects master view are needed to read those stores), which were added; no assertion was weakened.
+- **Web:**
+  - `policy-settings-page.test.tsx` failed before the page existed (module not found).
+  - `navigation.test.ts` "shows Policy settings…" and the `api-result.test.ts` `setting_locked` message failed before the code.
+  - One page assertion used the wrong no-access wording. It now matches the shared NoAccess heading.
+- **After Codex:**
+  - **Lock race:** the two new `two-connection.sh` checks were written before the fix. They were then shown red against a copy of the database with the guard as it was before the fix: "a settings write while an area is being locked was not refused: 16 (was 15)" and "locking an area did not wait for a settings write in flight". They are green with the fix.
+  - **Child-table versions:** the new `95_policy_settings.sql` assertions were written before the fix but not run red. The web `policy-settings-logic.test.ts` row naming failed first, then passed.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | 94 of 95 files passed and concurrency passed. Two checks failed and were fixed: the catalogue fingerprint (408 to 417, `41ea0d6241ca3501ee3af4fe3fadcfa4`) and a session-token clash in the new race check. Then `10_platform_catalog.sql`, `95_policy_settings.sql` and `two-connection.sh` were rerun on a fresh copy and passed. |
+| Data dictionary | generate, `--check` | current |
+| sqlc | `check-sqlc.sh` | 141 queries pass |
+| Contract | `bash openapi/scripts/check.sh` | all checks pass (examples and 404 added on lock and unlock after the first run) |
+| Go | `gofmt`, `go vet`, `go test -tags integration -p 1 -count=1 ./...` | gofmt clean, vet clean; 56 packages pass (after the Codex fixes, with the template rebuilt) |
+| Web | vitest, tsc, lint, build | `npx vitest run`: 127 files, 1263 tests pass; `pnpm lint`, `pnpm check-types` clean; `pnpm build` passes with `/admin/policy-settings` |
+| Mock e2e + axe | `policy-settings-page.spec.ts` (6 projects) | 12 passed |
+| Real API | `policy-settings.spec.ts` (desktop-light, mobile-dark) | 2 passed at the first run (written after the screens) |
+| Codex | `codex exec -s read-only` | 2 Medium, no High or Low: both fixed (see IMP-152 as built) |
+
+Evidence: `.project/implementation/evidence/policy-settings/` (screenshots, not committed by this unit).

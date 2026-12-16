@@ -203,6 +203,7 @@ settings:
           example: *settingsEx
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *requestId
@@ -287,6 +288,7 @@ component:
           example: { name: Basic salary, taxable: true, active: true }
     responses:
       <<: *guarded
+      "409": *r409
       "200":
         description: Saved.
         headers: *requestId

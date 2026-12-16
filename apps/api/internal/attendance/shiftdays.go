@@ -81,10 +81,51 @@ func companyZone(ctx context.Context, tx db.Tx) (*time.Location, error) {
 	return time.LoadLocation(tz)
 }
 
-func graceMinutes(ctx context.Context, tx db.Tx) (int, error) {
-	var g int
-	err := tx.QueryRow(ctx, `SELECT coalesce((SELECT grace_minutes FROM attendance_settings WHERE tenant_id = app.current_tenant_id()), 15)`).Scan(&g)
-	return g, err
+// graceVersion is the grace minutes of one version of the attendance settings, from its date
+// (nil: from the start).
+type graceVersion struct {
+	from    *time.Time
+	minutes int
+}
+
+// graceOn gives the grace minutes in force on each day (IMP-152): the highest version of the
+// attendance settings dated on or before it, so a change never rewrites a past day's late mark.
+// Without versions it is the current setting.
+type graceOn struct {
+	versions []graceVersion
+	current  int
+}
+
+func (g graceOn) on(d time.Time) int {
+	m := g.current
+	for _, v := range g.versions {
+		if v.from == nil || !v.from.After(d) {
+			m = v.minutes
+		}
+	}
+	return m
+}
+
+func graceMinutes(ctx context.Context, tx db.Tx) (graceOn, error) {
+	var g graceOn
+	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT grace_minutes FROM attendance_settings WHERE tenant_id = app.current_tenant_id()), 15)`).Scan(&g.current); err != nil {
+		return g, err
+	}
+	// Versions in order, each with a grace: the last dated on or before a day wins.
+	rows, err := tx.Query(ctx, `SELECT effective_from, (value->>'grace_minutes')::int FROM policy_setting_versions
+		WHERE tenant_id = app.current_tenant_id() AND area = 'attendance' AND value ? 'grace_minutes' ORDER BY version`)
+	if err != nil {
+		return g, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var v graceVersion
+		if err := rows.Scan(&v.from, &v.minutes); err != nil {
+			return g, err
+		}
+		g.versions = append(g.versions, v)
+	}
+	return g, rows.Err()
 }
 
 // currentDay is the employee's attendance day now, as a punch now would be stamped

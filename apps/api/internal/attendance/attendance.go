@@ -292,7 +292,7 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			day.Shift = &api.DayShift{Id: s.id, Name: s.name, StartTime: minutesClock(s.start), EndTime: minutesClock(s.end)}
 			// Late: the first check-in after the start (a flexi shift's core start) plus the grace,
 			// on a working day of the shift that is not a holiday. Recorded only (BR-ATT-001).
-			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(grace) {
+			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(grace.on(d)) {
 				day.Marks = append(day.Marks, api.Late)
 				out.LateDays++
 			}
