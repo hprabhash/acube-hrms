@@ -138,9 +138,12 @@ func TestCustody(t *testing.T) {
 	}
 	problem(t, e.Do(http.MethodPost, ack, a, nil), 409, "already_acknowledged")
 
-	// Return: within the handover and today; a lost device is retired.
+	// Return: within the handover and today; a lost device is retired; loss or damage needs a note and is
+	// never a deduction (AST-005, owner decision 2026-12-16 item 16).
 	problem(t, e.Do(http.MethodPost, path+"/return", it, map[string]any{"returnedOn": "2026-11-01", "condition": "good", "nextStatus": "in_stock"}), 422, "out_of_range")
-	problem(t, e.Do(http.MethodPost, path+"/return", it, map[string]any{"returnedOn": "2026-12-05", "condition": "lost", "nextStatus": "in_stock"}), 422, "lost")
+	problem(t, e.Do(http.MethodPost, path+"/return", it, map[string]any{"returnedOn": "2026-12-05", "condition": "lost", "nextStatus": "in_stock", "note": "Lost"}), 422, "lost")
+	problem(t, e.Do(http.MethodPost, path+"/return", it, map[string]any{"returnedOn": "2026-12-05", "condition": "lost", "nextStatus": "retired"}), 422, "required")
+	problem(t, e.Do(http.MethodPost, path+"/return", it, map[string]any{"returnedOn": "2026-12-05", "condition": "damaged", "nextStatus": "in_repair", "note": "  "}), 422, "required")
 	back := apitest.JSON[asset](t, e.Do(http.MethodPost, path+"/return", it, map[string]any{"returnedOn": "2026-12-05", "condition": "fair", "note": "Scratched lid", "nextStatus": "in_repair"}), 200)
 	if back.Status != "in_repair" || back.Holder != nil || back.Custody[0].ReturnedOn == nil || *back.Custody[0].ConditionIn != "fair" {
 		t.Fatalf("returned: %+v", back)

@@ -486,6 +486,11 @@ func (h *Handlers) ReturnAsset(ctx context.Context, req api.ReturnAssetRequestOb
 		if in.Condition == api.ReturnConditionLost && in.NextStatus != api.AssetReturnNextStatusRetired {
 			return module.Invalid("/nextStatus", "lost", "A lost device is retired.")
 		}
+		// Loss or damage is recorded with a note and handled by HR case by case, never a deduction (AST-005;
+		// owner decision 2026-12-16 item 16).
+		if (in.Condition == api.ReturnConditionLost || in.Condition == api.ReturnConditionDamaged) && trimmed(in.Note) == nil {
+			return module.Invalid("/note", "required", "Say what happened: loss or damage is recorded with a note.")
+		}
 		if _, err := tx.Exec(ctx, `UPDATE asset_custody SET returned_on = $2, condition_in = $3, return_note = $4 WHERE id = $1`,
 			id, in.ReturnedOn.Time, string(in.Condition), trimmed(in.Note)); err != nil {
 			return err

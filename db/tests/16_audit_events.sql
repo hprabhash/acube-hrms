@@ -33,6 +33,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved database event names');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.application_audit_actions),
+  -- 00080 (IMP-168): accessory.created, issued, returned, settings_updated, updated.
+  'accessory.created,accessory.issued,accessory.returned,accessory.settings_updated,accessory.updated,'
   'announcement.archived,announcement.created,announcement.pinned,announcement.published,announcement.read,announcement.restored,announcement.unpinned,announcement.updated,'
   -- 00074 (IMP-158): approval.delegation_cancelled, approval.delegation_created, approval.settings_updated.
   'approval.delegation_cancelled,approval.delegation_created,approval.settings_updated,approval.step_decided,asset.acknowledged,asset.assigned,asset.created,asset.returned,asset.updated,asset_request.advanced,asset_request.cancelled,asset_request.created,'

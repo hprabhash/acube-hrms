@@ -1,0 +1,400 @@
+# Accessories (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001; AST-007, AST-005): IT keeps
+# accessories as countable stock and issues them to people; a return puts usable ones back in stock;
+# loss or damage is recorded with a note and handled by HR case by case, never a deduction. The
+# caller sees what they hold. The categories and the low-stock mark are the assets settings area.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  itemId: &itemId
+    name: itemId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  assignmentId: &assignmentId
+    name: assignmentId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own accessories.
+_view: &view
+  permission: assets.view
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+_manage: &manage
+  permission: assets.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "a"). Nobody issues to or records a return for themselves.
+
+_person: &person { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+_accessory: &accessory
+  id: 00000000-0000-7000-8000-00000000a801
+  name: Logitech M185 wireless mouse
+  category: { id: 00000000-0000-7000-8000-00000000a811, name: Mouse }
+  inStock: 12
+  issued: 3
+  lowStock: false
+  notes: null
+  version: '"1765000000000000"'
+_assignment: &assignment
+  id: 00000000-0000-7000-8000-00000000a821
+  employee: *person
+  quantity: 1
+  issuedOn: "2026-12-01"
+  issuedBy: Ivan IT
+  returnedOn: null
+  outcome: null
+  note: null
+  returnedBy: null
+_detail: &detail
+  <<: *accessory
+  assignments: [*assignment]
+_write: &write
+  name: Logitech M185 wireless mouse
+  categoryId: 00000000-0000-7000-8000-00000000a811
+  inStock: 12
+  notes: null
+_settings: &settings
+  lowStockLevel: 2
+  categories:
+    - { id: 00000000-0000-7000-8000-00000000a811, name: Mouse, active: true, items: 1 }
+    - { id: 00000000-0000-7000-8000-00000000a812, name: Headset, active: true, items: 0 }
+    - { id: 00000000-0000-7000-8000-00000000a813, name: Charger, active: true, items: 0 }
+  source: "Owner decision 2026-12-16 (item 16): accessories as countable stock; provisional default (BR-AST-001)"
+  version: '"1765000000000000"'
+
+me-accessories:
+  get:
+    operationId: listMyAccessories
+    tags: [Assets]
+    summary: My accessories
+    description: The accessories the caller holds now, with how many and since when. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Accessories held.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/MyAccessoryList"
+            example:
+              data:
+                - assignmentId: 00000000-0000-7000-8000-00000000a821
+                  item: { id: 00000000-0000-7000-8000-00000000a801, name: Logitech M185 wireless mouse, category: Mouse }
+                  quantity: 1
+                  issuedOn: "2026-12-01"
+      "409": *r409
+
+accessories:
+  get:
+    operationId: listAccessories
+    tags: [Assets]
+    summary: Accessories in stock
+    description: Every accessory with how many are in stock and how many people hold, by category then name, and whether its stock is low.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Accessories.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessoryList"
+            example: { data: [*accessory], lowStockLevel: 2 }
+  post:
+    operationId: createAccessory
+    tags: [Assets]
+    summary: Add an accessory
+    description: A new accessory in a shown category (422 /categoryId hidden) with its count in stock. Its name is unique within the category (409 name_taken).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: accessory.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/accessories.yaml#/AccessoryWrite"
+          example: *write
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessoryDetail"
+            example: { <<: *accessory, issued: 0, assignments: [] }
+      "409": *r409
+      "422": *r422
+
+accessory:
+  parameters:
+    - *itemId
+  get:
+    operationId: getAccessory
+    tags: [Assets]
+    summary: An accessory and who holds it
+    description: The accessory, its stock, and every issue and return, those still held first.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The accessory.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessoryDetail"
+            example: *detail
+      "404": *r404
+  put:
+    operationId: replaceAccessory
+    tags: [Assets]
+    summary: Change an accessory or correct its stock
+    description: >-
+      Replaces the name, category, count in stock and notes. A changed count is a stock correction,
+      audited with the old and new counts. An issue or return since the last read makes it stale
+      (412).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: accessory.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/accessories.yaml#/AccessoryWrite"
+          example: *write
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessoryDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+accessory-issue:
+  parameters:
+    - *itemId
+  post:
+    operationId: issueAccessory
+    tags: [Assets]
+    summary: Issue an accessory to someone
+    description: >-
+      Takes the quantity out of stock for a current employee (409 out_of_stock when fewer are in
+      stock; never below zero, also when two issues race). The date is not in the future nor before
+      their joining date (422). Nobody issues to themselves (422 /employeeId self).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: accessory.issued
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/accessories.yaml#/AccessoryIssue"
+          example: { employeeId: 00000000-0000-7000-8000-0000000000a5, quantity: 1, issuedOn: "2026-12-01" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Issued.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessoryDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+accessory-return:
+  parameters:
+    - *assignmentId
+  post:
+    operationId: returnAccessory
+    tags: [Assets]
+    summary: Record an accessory's return, loss or damage
+    description: >-
+      Closes an assignment (409 already_returned) on a date from its issue to today. returned puts the
+      quantity back in stock; damaged and lost do not, and need a note (422 /note required). Loss or
+      damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16
+      item 16, AST-005). Nobody records a return for themselves (404).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: accessory.returned
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/accessories.yaml#/AccessoryReturn"
+          example: { returnedOn: "2026-12-10", outcome: lost, note: Left in a cab; HR to decide }
+    responses:
+      <<: *guarded
+      "200":
+        description: Recorded; the accessory as it now stands.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessoryDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+accessory-settings:
+  get:
+    operationId: getAccessorySettings
+    tags: [Assets]
+    summary: Accessory settings
+    description: >-
+      The accessory categories and the low-stock mark (IMP-168; owner decision 2026-12-16 item 16,
+      BR-AST-001 provisional defaults), with the source of the values in force.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessorySettings"
+            example: *settings
+  put:
+    operationId: updateAccessorySettings
+    tags: [Assets]
+    summary: Change the accessory settings
+    description: >-
+      A new version of the assets area (IMP-152), from today. Every existing category is sent (422
+      /categories missing); a category is hidden, never deleted, and keeps its items. A locked area is
+      409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: accessory.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/accessories.yaml#/AccessorySettingsPut"
+          example:
+            lowStockLevel: 3
+            categories:
+              - { id: 00000000-0000-7000-8000-00000000a811, name: Mouse, active: true }
+              - { id: 00000000-0000-7000-8000-00000000a812, name: Headset, active: true }
+              - { id: 00000000-0000-7000-8000-00000000a813, name: Charger, active: true }
+              - { name: Keyboard, active: true }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/accessories.yaml#/AccessorySettings"
+            example: *settings
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428

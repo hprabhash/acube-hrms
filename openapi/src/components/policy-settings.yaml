@@ -3,7 +3,7 @@
 # and the date a change takes effect after a closed period.
 PolicySettingArea:
   type: string
-  enum: [organization, notifications, attendance, leave, payroll, exits, onboarding, helpdesk, projects, leave_policy, approvals, timesheets, loans, claims]
+  enum: [organization, notifications, attendance, leave, payroll, exits, onboarding, helpdesk, projects, leave_policy, approvals, timesheets, loans, claims, assets]
   description: A policy settings area; each is one existing settings store and the tables its lock covers.
 PolicySettingList:
   type: object

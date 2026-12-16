@@ -1,0 +1,249 @@
+# Accessories (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001; AST-007, AST-005): accessories
+# such as a mouse, headset or charger kept as countable stock and issued to people. Loss or damage is
+# recorded with a note and handled by HR case by case; nothing is deducted from pay. Consumables are
+# not tracked. The categories and the low-stock mark are a setting (area assets, IMP-152).
+AccessoryCategoryRef:
+  type: object
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+Accessory:
+  type: object
+  required: [id, name, category, inStock, issued, lowStock, notes, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    category:
+      $ref: "#/AccessoryCategoryRef"
+    inStock:
+      type: integer
+      minimum: 0
+      description: How many are in stock now.
+    issued:
+      type: integer
+      minimum: 0
+      description: How many people hold now, all assignments not yet returned.
+    lowStock:
+      type: boolean
+      description: In stock is at or below the company's low-stock mark (a flag, never a refusal).
+    notes:
+      type: [string, "null"]
+    version:
+      type: string
+      description: The ETag value for If-Match.
+AccessoryList:
+  type: object
+  required: [data, lowStockLevel]
+  properties:
+    data:
+      type: array
+      description: By category, then name.
+      items:
+        $ref: "#/Accessory"
+    lowStockLevel:
+      type: integer
+      description: The company's low-stock mark.
+AccessoryOutcome:
+  type: string
+  enum: [returned, damaged, lost]
+  description: returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
+AccessoryAssignment:
+  type: object
+  required: [id, employee, quantity, issuedOn, issuedBy, returnedOn, outcome, note, returnedBy]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 100
+    issuedOn:
+      type: string
+      format: date
+    issuedBy:
+      type: [string, "null"]
+      description: The name of the user who issued it.
+    returnedOn:
+      type: [string, "null"]
+      format: date
+    outcome:
+      oneOf:
+        - $ref: "#/AccessoryOutcome"
+        - type: "null"
+    note:
+      type: [string, "null"]
+    returnedBy:
+      type: [string, "null"]
+      description: The name of the user who recorded the return.
+AccessoryDetail:
+  allOf:
+    - $ref: "#/Accessory"
+    - type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: array
+          description: Who holds or held it, those still held first, then newest first.
+          items:
+            $ref: "#/AccessoryAssignment"
+AccessoryWrite:
+  type: object
+  additionalProperties: false
+  required: [name, categoryId, inStock]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+      description: Unique within its category, whatever the case (409 name_taken).
+    categoryId:
+      type: string
+      format: uuid
+      description: A shown category (422 /categoryId hidden).
+    inStock:
+      type: integer
+      minimum: 0
+      maximum: 100000
+      description: How many are in stock, as counted. Changing it is a stock correction, audited with the old and new counts.
+    notes:
+      type: [string, "null"]
+      maxLength: 1000
+AccessoryIssue:
+  type: object
+  additionalProperties: false
+  required: [employeeId, quantity, issuedOn]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 100
+    issuedOn:
+      type: string
+      format: date
+      description: Today or earlier, and on or after their joining date.
+AccessoryReturn:
+  type: object
+  additionalProperties: false
+  required: [returnedOn, outcome]
+  properties:
+    returnedOn:
+      type: string
+      format: date
+      description: From the issue date to today.
+    outcome:
+      $ref: "#/AccessoryOutcome"
+    note:
+      type: [string, "null"]
+      maxLength: 1000
+      description: Required when damaged or lost (AST-005).
+MyAccessory:
+  type: object
+  required: [assignmentId, item, quantity, issuedOn]
+  properties:
+    assignmentId:
+      type: string
+      format: uuid
+    item:
+      type: object
+      required: [id, name, category]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+    quantity:
+      type: integer
+    issuedOn:
+      type: string
+      format: date
+MyAccessoryList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/MyAccessory"
+AccessoryCategory:
+  type: object
+  required: [id, name, active, items]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    active:
+      type: boolean
+      description: Shown; a hidden category keeps its items but takes no new ones.
+    items:
+      type: integer
+      description: How many accessories are in it.
+AccessorySettings:
+  type: object
+  description: >-
+    The accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001): the editable
+    categories (seeded Mouse, Headset, Charger) and the low-stock mark (2, a provisional default).
+    Area assets of the policy settings: versioned, audited, lockable by an org admin.
+  required: [lowStockLevel, categories, source, version]
+  properties:
+    lowStockLevel:
+      type: integer
+      minimum: 0
+      maximum: 1000
+    categories:
+      type: array
+      items:
+        $ref: "#/AccessoryCategory"
+    source:
+      type: string
+      description: The source of the values in force (the latest version's, else the owner's default).
+    version:
+      type: string
+      description: The ETag value for If-Match.
+AccessoryCategoryPut:
+  type: object
+  additionalProperties: false
+  required: [name, active]
+  properties:
+    id:
+      type: [string, "null"]
+      format: uuid
+      description: An existing category; left out or null for a new one.
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    active:
+      type: boolean
+AccessorySettingsPut:
+  type: object
+  additionalProperties: false
+  required: [lowStockLevel, categories]
+  properties:
+    lowStockLevel:
+      type: integer
+      minimum: 0
+      maximum: 1000
+    categories:
+      type: array
+      maxItems: 100
+      description: Every existing category (422 /categories missing otherwise; hide one instead), then any new ones. Names are unique whatever the case.
+      items:
+        $ref: "#/AccessoryCategoryPut"

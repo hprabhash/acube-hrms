@@ -51,12 +51,13 @@ func TestPolicySettingsList(t *testing.T) {
 	e.User(apitest.TenantA, "pol152p@tenant-a.example", "Pooja Person")
 
 	all := policySettings(t, e, e.SignIn("pol152a@tenant-a.example"))
+	// IMP-168 adds assets (accessory categories and the low-stock mark; screen Assets › Accessories › Settings).
 	// IMP-166 adds claims (bill threshold, manager first, benefit types, with the claim types; screen Payroll › Settings › Reimbursements).
 	// IMP-164 adds loans (advances only, personal loans off; screen Payroll › Settings › Loans and advances).
 	// IMP-160 adds timesheets (deadline, reminders, daily note, reopening, Done %; screen Timesheets › Settings).
 	// IMP-158 adds approvals (reminder and escalation days, delegation; screen Admin › Approvals).
 	// IMP-154 adds the leave policy (statutory, a leave-year period, screen Leave policy › Policy).
-	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims"}
+	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets"}
 	if len(all) != len(want) {
 		t.Fatalf("an org admin sees %d areas, want %d: %+v", len(all), len(want), all)
 	}

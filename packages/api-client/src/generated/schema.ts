@@ -2,6 +2,124 @@
 // Do not edit by hand: run `pnpm --filter @acube/api-client generate`.
 
 export type paths = {
+    readonly "/accessories": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Accessories in stock
+         * @description Every accessory with how many are in stock and how many people hold, by category then name, and whether its stock is low.
+         */
+        readonly get: operations["listAccessories"];
+        readonly put?: never;
+        /**
+         * Add an accessory
+         * @description A new accessory in a shown category (422 /categoryId hidden) with its count in stock. Its name is unique within the category (409 name_taken).
+         */
+        readonly post: operations["createAccessory"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/accessories/{itemId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An accessory and who holds it
+         * @description The accessory, its stock, and every issue and return, those still held first.
+         */
+        readonly get: operations["getAccessory"];
+        /**
+         * Change an accessory or correct its stock
+         * @description Replaces the name, category, count in stock and notes. A changed count is a stock correction, audited with the old and new counts. An issue or return since the last read makes it stale (412).
+         */
+        readonly put: operations["replaceAccessory"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/accessories/{itemId}/issue": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Issue an accessory to someone
+         * @description Takes the quantity out of stock for a current employee (409 out_of_stock when fewer are in stock; never below zero, also when two issues race). The date is not in the future nor before their joining date (422). Nobody issues to themselves (422 /employeeId self).
+         */
+        readonly post: operations["issueAccessory"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/accessory-assignments/{assignmentId}/return": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assignmentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Record an accessory's return, loss or damage
+         * @description Closes an assignment (409 already_returned) on a date from its issue to today. returned puts the quantity back in stock; damaged and lost do not, and need a note (422 /note required). Loss or damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005). Nobody records a return for themselves (404).
+         */
+        readonly post: operations["returnAccessory"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/accessory-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Accessory settings
+         * @description The accessory categories and the low-stock mark (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001 provisional defaults), with the source of the values in force.
+         */
+        readonly get: operations["getAccessorySettings"];
+        /**
+         * Change the accessory settings
+         * @description A new version of the assets area (IMP-152), from today. Every existing category is sent (422 /categories missing); a category is hidden, never deleted, and keeps its items. A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updateAccessorySettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/announcements": {
         readonly parameters: {
             readonly query?: never;
@@ -260,7 +378,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Record a return
-         * @description Closes the open handover (409 not_assigned) on a date from the handover to today, with the condition, and sets what happens to the device next.
+         * @description Closes the open handover (409 not_assigned) on a date from the handover to today, with the condition, and sets what happens to the device next. A lost device is retired (422 /nextStatus lost). Loss or damage needs a note (422 /note required) and is handled by HR case by case; nothing is deducted (AST-005, owner decision 2026-12-16 item 16).
          */
         readonly post: operations["returnAsset"];
         readonly delete?: never;
@@ -2494,6 +2612,26 @@ export type paths = {
          * @description A rename keeps the value's ID, so records follow it, and closes the old label in the history; the new label is unique in the list ignoring case (422 /label duplicate). active false hides the value: it stays on existing records and is not offered for new ones. Values are never deleted.
          */
         readonly patch: operations["updateMasterValue"];
+        readonly trace?: never;
+    };
+    readonly "/me/accessories": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My accessories
+         * @description The accessories the caller holds now, with how many and since when. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["listMyAccessories"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/me/approval-delegates": {
@@ -6547,6 +6685,121 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        readonly Accessory: {
+            readonly category: components["schemas"]["AccessoryCategoryRef"];
+            /** Format: uuid */
+            readonly id: string;
+            /** @description How many are in stock now. */
+            readonly inStock: number;
+            /** @description How many people hold now, all assignments not yet returned. */
+            readonly issued: number;
+            /** @description In stock is at or below the company's low-stock mark (a flag, never a refusal). */
+            readonly lowStock: boolean;
+            readonly name: string;
+            readonly notes: string | null;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly AccessoryAssignment: {
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            /** @description The name of the user who issued it. */
+            readonly issuedBy: string | null;
+            /** Format: date */
+            readonly issuedOn: string;
+            readonly note: string | null;
+            readonly outcome: components["schemas"]["AccessoryOutcome"] | null;
+            readonly quantity: number;
+            /** @description The name of the user who recorded the return. */
+            readonly returnedBy: string | null;
+            /** Format: date */
+            readonly returnedOn: string | null;
+        };
+        readonly AccessoryCategory: {
+            /** @description Shown; a hidden category keeps its items but takes no new ones. */
+            readonly active: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description How many accessories are in it. */
+            readonly items: number;
+            readonly name: string;
+        };
+        readonly AccessoryCategoryPut: {
+            readonly active: boolean;
+            /**
+             * Format: uuid
+             * @description An existing category; left out or null for a new one.
+             */
+            readonly id?: string | null;
+            readonly name: string;
+        };
+        readonly AccessoryCategoryRef: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        readonly AccessoryDetail: components["schemas"]["Accessory"] & {
+            /** @description Who holds or held it, those still held first, then newest first. */
+            readonly assignments: readonly components["schemas"]["AccessoryAssignment"][];
+        };
+        readonly AccessoryIssue: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            /**
+             * Format: date
+             * @description Today or earlier, and on or after their joining date.
+             */
+            readonly issuedOn: string;
+            readonly quantity: number;
+        };
+        readonly AccessoryList: {
+            /** @description By category, then name. */
+            readonly data: readonly components["schemas"]["Accessory"][];
+            /** @description The company's low-stock mark. */
+            readonly lowStockLevel: number;
+        };
+        /**
+         * @description returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
+         * @enum {string}
+         */
+        readonly AccessoryOutcome: "returned" | "damaged" | "lost";
+        readonly AccessoryReturn: {
+            /** @description Required when damaged or lost (AST-005). */
+            readonly note?: string | null;
+            readonly outcome: components["schemas"]["AccessoryOutcome"];
+            /**
+             * Format: date
+             * @description From the issue date to today.
+             */
+            readonly returnedOn: string;
+        };
+        /** @description The accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001): the editable categories (seeded Mouse, Headset, Charger) and the low-stock mark (2, a provisional default). Area assets of the policy settings: versioned, audited, lockable by an org admin. */
+        readonly AccessorySettings: {
+            readonly categories: readonly components["schemas"]["AccessoryCategory"][];
+            readonly lowStockLevel: number;
+            /** @description The source of the values in force (the latest version's, else the owner's default). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly AccessorySettingsPut: {
+            /** @description Every existing category (422 /categories missing otherwise; hide one instead), then any new ones. Names are unique whatever the case. */
+            readonly categories: readonly components["schemas"]["AccessoryCategoryPut"][];
+            readonly lowStockLevel: number;
+        };
+        readonly AccessoryWrite: {
+            /**
+             * Format: uuid
+             * @description A shown category (422 /categoryId hidden).
+             */
+            readonly categoryId: string;
+            /** @description How many are in stock, as counted. Changing it is a stock correction, audited with the old and new counts. */
+            readonly inStock: number;
+            /** @description Unique within its category, whatever the case (409 name_taken). */
+            readonly name: string;
+            readonly notes?: string | null;
+        };
         /** @enum {string} */
         readonly AccountType: "savings" | "current" | "salary";
         readonly AccountUser: {
@@ -9037,6 +9290,22 @@ export type components = {
             /** Format: date */
             readonly to: string;
         };
+        readonly MyAccessory: {
+            /** Format: uuid */
+            readonly assignmentId: string;
+            /** Format: date */
+            readonly issuedOn: string;
+            readonly item: {
+                readonly category: string;
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+            readonly quantity: number;
+        };
+        readonly MyAccessoryList: {
+            readonly data: readonly components["schemas"]["MyAccessory"][];
+        };
         readonly MyAsset: {
             /** Format: date-time */
             readonly acknowledgedAt: string | null;
@@ -10328,7 +10597,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -12393,6 +12662,546 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    readonly listAccessories: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Accessories. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a801",
+                     *           "name": "Logitech M185 wireless mouse",
+                     *           "category": {
+                     *             "id": "00000000-0000-7000-8000-00000000a811",
+                     *             "name": "Mouse"
+                     *           },
+                     *           "inStock": 12,
+                     *           "issued": 3,
+                     *           "lowStock": false,
+                     *           "notes": null,
+                     *           "version": "\"1765000000000000\""
+                     *         }
+                     *       ],
+                     *       "lowStockLevel": 2
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessoryList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createAccessory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Logitech M185 wireless mouse",
+                 *       "categoryId": "00000000-0000-7000-8000-00000000a811",
+                 *       "inStock": 12,
+                 *       "notes": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccessoryWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a801",
+                     *       "name": "Logitech M185 wireless mouse",
+                     *       "category": {
+                     *         "id": "00000000-0000-7000-8000-00000000a811",
+                     *         "name": "Mouse"
+                     *       },
+                     *       "inStock": 12,
+                     *       "issued": 0,
+                     *       "lowStock": false,
+                     *       "notes": null,
+                     *       "version": "\"1765000000000000\"",
+                     *       "assignments": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessoryDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAccessory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The accessory. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a801",
+                     *       "name": "Logitech M185 wireless mouse",
+                     *       "category": {
+                     *         "id": "00000000-0000-7000-8000-00000000a811",
+                     *         "name": "Mouse"
+                     *       },
+                     *       "inStock": 12,
+                     *       "issued": 3,
+                     *       "lowStock": false,
+                     *       "notes": null,
+                     *       "version": "\"1765000000000000\"",
+                     *       "assignments": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a821",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "quantity": 1,
+                     *           "issuedOn": "2026-12-01",
+                     *           "issuedBy": "Ivan IT",
+                     *           "returnedOn": null,
+                     *           "outcome": null,
+                     *           "note": null,
+                     *           "returnedBy": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessoryDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly replaceAccessory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly itemId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Logitech M185 wireless mouse",
+                 *       "categoryId": "00000000-0000-7000-8000-00000000a811",
+                 *       "inStock": 12,
+                 *       "notes": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccessoryWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a801",
+                     *       "name": "Logitech M185 wireless mouse",
+                     *       "category": {
+                     *         "id": "00000000-0000-7000-8000-00000000a811",
+                     *         "name": "Mouse"
+                     *       },
+                     *       "inStock": 12,
+                     *       "issued": 3,
+                     *       "lowStock": false,
+                     *       "notes": null,
+                     *       "version": "\"1765000000000000\"",
+                     *       "assignments": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a821",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "quantity": 1,
+                     *           "issuedOn": "2026-12-01",
+                     *           "issuedBy": "Ivan IT",
+                     *           "returnedOn": null,
+                     *           "outcome": null,
+                     *           "note": null,
+                     *           "returnedBy": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessoryDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly issueAccessory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly itemId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "quantity": 1,
+                 *       "issuedOn": "2026-12-01"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccessoryIssue"];
+            };
+        };
+        readonly responses: {
+            /** @description Issued. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a801",
+                     *       "name": "Logitech M185 wireless mouse",
+                     *       "category": {
+                     *         "id": "00000000-0000-7000-8000-00000000a811",
+                     *         "name": "Mouse"
+                     *       },
+                     *       "inStock": 12,
+                     *       "issued": 3,
+                     *       "lowStock": false,
+                     *       "notes": null,
+                     *       "version": "\"1765000000000000\"",
+                     *       "assignments": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a821",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "quantity": 1,
+                     *           "issuedOn": "2026-12-01",
+                     *           "issuedBy": "Ivan IT",
+                     *           "returnedOn": null,
+                     *           "outcome": null,
+                     *           "note": null,
+                     *           "returnedBy": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessoryDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly returnAccessory: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assignmentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "returnedOn": "2026-12-10",
+                 *       "outcome": "lost",
+                 *       "note": "Left in a cab; HR to decide"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccessoryReturn"];
+            };
+        };
+        readonly responses: {
+            /** @description Recorded; the accessory as it now stands. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a801",
+                     *       "name": "Logitech M185 wireless mouse",
+                     *       "category": {
+                     *         "id": "00000000-0000-7000-8000-00000000a811",
+                     *         "name": "Mouse"
+                     *       },
+                     *       "inStock": 12,
+                     *       "issued": 3,
+                     *       "lowStock": false,
+                     *       "notes": null,
+                     *       "version": "\"1765000000000000\"",
+                     *       "assignments": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a821",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "quantity": 1,
+                     *           "issuedOn": "2026-12-01",
+                     *           "issuedBy": "Ivan IT",
+                     *           "returnedOn": null,
+                     *           "outcome": null,
+                     *           "note": null,
+                     *           "returnedBy": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessoryDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAccessorySettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "lowStockLevel": 2,
+                     *       "categories": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a811",
+                     *           "name": "Mouse",
+                     *           "active": true,
+                     *           "items": 1
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a812",
+                     *           "name": "Headset",
+                     *           "active": true,
+                     *           "items": 0
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a813",
+                     *           "name": "Charger",
+                     *           "active": true,
+                     *           "items": 0
+                     *         }
+                     *       ],
+                     *       "source": "Owner decision 2026-12-16 (item 16): accessories as countable stock; provisional default (BR-AST-001)",
+                     *       "version": "\"1765000000000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessorySettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateAccessorySettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "lowStockLevel": 3,
+                 *       "categories": [
+                 *         {
+                 *           "id": "00000000-0000-7000-8000-00000000a811",
+                 *           "name": "Mouse",
+                 *           "active": true
+                 *         },
+                 *         {
+                 *           "id": "00000000-0000-7000-8000-00000000a812",
+                 *           "name": "Headset",
+                 *           "active": true
+                 *         },
+                 *         {
+                 *           "id": "00000000-0000-7000-8000-00000000a813",
+                 *           "name": "Charger",
+                 *           "active": true
+                 *         },
+                 *         {
+                 *           "name": "Keyboard",
+                 *           "active": true
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccessorySettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "lowStockLevel": 2,
+                     *       "categories": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a811",
+                     *           "name": "Mouse",
+                     *           "active": true,
+                     *           "items": 1
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a812",
+                     *           "name": "Headset",
+                     *           "active": true,
+                     *           "items": 0
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a813",
+                     *           "name": "Charger",
+                     *           "active": true,
+                     *           "items": 0
+                     *         }
+                     *       ],
+                     *       "source": "Owner decision 2026-12-16 (item 16): accessories as countable stock; provisional default (BR-AST-001)",
+                     *       "version": "\"1765000000000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccessorySettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAnnouncementFeed: {
         readonly parameters: {
             readonly query?: never;
@@ -21868,6 +22677,47 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyAccessories: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Accessories held. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "assignmentId": "00000000-0000-7000-8000-00000000a821",
+                     *           "item": {
+                     *             "id": "00000000-0000-7000-8000-00000000a801",
+                     *             "name": "Logitech M185 wireless mouse",
+                     *             "category": "Mouse"
+                     *           },
+                     *           "quantity": 1,
+                     *           "issuedOn": "2026-12-01"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyAccessoryList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00079
+- **Schema version:** migration 00080
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 140 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 454 functions of schema `app`.
+- **Contents:** 144 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 457 functions of schema `app`.
 
 ## Conventions
 
@@ -85,6 +85,7 @@ Row-level security policies:
 Triggers:
 
 - `tenants_approval_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_approval_settings()`
+- `tenants_asset_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_asset_settings()`
 - `tenants_attendance_defaults`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_attendance_defaults()`
 - `tenants_claim_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_claim_settings()`
 - `tenants_leave_policy_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_leave_policy_settings()`
@@ -3280,6 +3281,175 @@ Triggers:
 
 - `asset_custody_guard`: `BEFORE INSERT OR UPDATE ON public.asset_custody FOR EACH ROW EXECUTE FUNCTION app.guard_asset_custody()`
 - `asset_custody_updated_at`: `BEFORE UPDATE ON public.asset_custody FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `asset_settings`
+
+Per company: the accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001), area assets of the policy settings framework; the area's lock also covers accessory_categories.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (low_stock_level); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default | Description                                                                                                                  |
+| ----------------- | -------------------------- | ---- | ------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`       | `uuid`                     | no   |         |                                                                                                                              |
+| `low_stock_level` | `smallint`                 | no   | `2`     | An accessory with this many or fewer in stock is flagged as low on the page, never refused (2, IMP-168 provisional default). |
+| `updated_at`      | `timestamp with time zone` | no   | `now()` |                                                                                                                              |
+
+Constraints and indexes:
+
+- Primary key `asset_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `asset_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `asset_settings_low_stock_level_check`: `CHECK (((low_stock_level >= 0) AND (low_stock_level <= 1000)))`
+
+Row-level security policies:
+
+- `asset_settings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text))`
+- `asset_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('assets.manage'::text)`; with check `app.bound_user_all_scope('assets.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('assets')`
+- `asset_settings_no_delete`: `BEFORE DELETE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `asset_settings_updated_at`: `BEFORE UPDATE ON public.asset_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+- `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.asset_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('assets')`
+
+### `accessory_categories`
+
+A company's accessory categories (IMP-168), seeded with the owner's examples Mouse, Headset and Charger; hidden (active false) rather than deleted.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (active, name, tenant_id), UPDATE (active, name); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default    | Description                                                             |
+| ------------ | -------------------------- | ---- | ---------- | ----------------------------------------------------------------------- |
+| `id`         | `uuid`                     | no   | `uuidv7()` |                                                                         |
+| `tenant_id`  | `uuid`                     | no   |            |                                                                         |
+| `name`       | `text`                     | no   |            |                                                                         |
+| `active`     | `boolean`                  | no   | `true`     | Shown: new items may be added to it. A hidden category keeps its items. |
+| `created_at` | `timestamp with time zone` | no   | `now()`    |                                                                         |
+| `updated_at` | `timestamp with time zone` | no   | `now()`    |                                                                         |
+
+Constraints and indexes:
+
+- Primary key `accessory_categories_pkey`: `PRIMARY KEY (id)`
+- Unique `accessory_categories_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `accessory_categories_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `accessory_categories_name_check`: `CHECK ((((length(name) >= 1) AND (length(name) <= 60)) AND (name = btrim(name))))`
+- Index `accessory_categories_name`: `btree (tenant_id, lower(name))`
+
+Row-level security policies:
+
+- `accessory_categories_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('assets.manage'::text)`
+- `accessory_categories_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('assets.manage'::text)`; with check `app.bound_user_all_scope('assets.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.accessory_categories FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('assets')`
+- `accessory_categories_no_delete`: `BEFORE DELETE ON public.accessory_categories FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `accessory_categories_updated_at`: `BEFORE UPDATE ON public.accessory_categories FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+- `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.accessory_categories DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('assets')`
+
+### `accessory_items`
+
+An accessory kept as countable stock (IMP-168; owner decision 2026-12-16 item 16, AST-007): its name, category and how many are in stock. Never below zero.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (category_id, in_stock, name, notes, tenant_id), UPDATE (category_id, in_stock, name, notes); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    | Description                                                                                                                |
+| ------------- | -------------------------- | ---- | ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | `uuid`                     | no   | `uuidv7()` |                                                                                                                            |
+| `tenant_id`   | `uuid`                     | no   |            |                                                                                                                            |
+| `category_id` | `uuid`                     | no   |            |                                                                                                                            |
+| `name`        | `text`                     | no   |            |                                                                                                                            |
+| `in_stock`    | `integer`                  | no   | `0`        | How many are in stock now: issuing takes from it and a return in usable condition puts back; IT corrects it after a count. |
+| `notes`       | `text`                     | yes  |            |                                                                                                                            |
+| `created_at`  | `timestamp with time zone` | no   | `now()`    |                                                                                                                            |
+| `updated_at`  | `timestamp with time zone` | no   | `now()`    |                                                                                                                            |
+
+Constraints and indexes:
+
+- Primary key `accessory_items_pkey`: `PRIMARY KEY (id)`
+- Unique `accessory_items_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `accessory_items_tenant_id_category_id_fkey`: `FOREIGN KEY (tenant_id, category_id) REFERENCES accessory_categories(tenant_id, id)`
+- Foreign key `accessory_items_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `accessory_items_in_stock_check`: `CHECK (((in_stock >= 0) AND (in_stock <= 100000)))`
+- Check `accessory_items_name_check`: `CHECK ((((length(name) >= 1) AND (length(name) <= 120)) AND (name = btrim(name))))`
+- Check `accessory_items_notes_check`: `CHECK ((length(notes) <= 1000))`
+- Index `accessory_items_name`: `btree (tenant_id, category_id, lower(name))`
+
+Row-level security policies:
+
+- `accessory_items_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('assets.manage'::text)`
+- `accessory_items_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text) OR (EXISTS ( SELECT 1 FROM accessory_assignments x WHERE ((x.tenant_id = accessory_items.tenant_id) AND (x.item_id = accessory_items.id) AND app.bound_user_is_employee(x.employee_id)))))`
+- `accessory_items_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('assets.manage'::text)`; with check `app.bound_user_all_scope('assets.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `accessory_items_guard`: `BEFORE INSERT OR UPDATE ON public.accessory_items FOR EACH ROW EXECUTE FUNCTION app.guard_accessory_item()`
+- `accessory_items_no_delete`: `BEFORE DELETE ON public.accessory_items FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `accessory_items_updated_at`: `BEFORE UPDATE ON public.accessory_items FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `accessory_assignments`
+
+Who holds how many of an accessory (IMP-168, AST-007): issued and returned on which dates and by whom. Loss or damage is recorded with a note and handled by HR case by case; nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005).
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (employee_id, issued_on, item_id, quantity, tenant_id), UPDATE (note, outcome, returned_on); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    | Description                                                                                                                    |
+| ------------- | -------------------------- | ---- | ---------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `id`          | `uuid`                     | no   | `uuidv7()` |                                                                                                                                |
+| `tenant_id`   | `uuid`                     | no   |            |                                                                                                                                |
+| `item_id`     | `uuid`                     | no   |            |                                                                                                                                |
+| `employee_id` | `uuid`                     | no   |            |                                                                                                                                |
+| `quantity`    | `smallint`                 | no   |            |                                                                                                                                |
+| `issued_on`   | `date`                     | no   |            |                                                                                                                                |
+| `issued_by`   | `uuid`                     | yes  |            | The user who issued it, set by the database (null for history written by the owner).                                           |
+| `returned_on` | `date`                     | yes  |            |                                                                                                                                |
+| `outcome`     | `text`                     | yes  |            | How it came back: returned (back in stock), damaged or lost (not back in stock; a note says what happened). Never a deduction. |
+| `note`        | `text`                     | yes  |            |                                                                                                                                |
+| `returned_by` | `uuid`                     | yes  |            | The user who recorded the return, set by the database.                                                                         |
+| `created_at`  | `timestamp with time zone` | no   | `now()`    |                                                                                                                                |
+| `updated_at`  | `timestamp with time zone` | no   | `now()`    |                                                                                                                                |
+
+Constraints and indexes:
+
+- Primary key `accessory_assignments_pkey`: `PRIMARY KEY (id)`
+- Unique `accessory_assignments_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `accessory_assignments_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `accessory_assignments_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `accessory_assignments_tenant_id_issued_by_fkey`: `FOREIGN KEY (tenant_id, issued_by) REFERENCES users(tenant_id, id)`
+- Foreign key `accessory_assignments_tenant_id_item_id_fkey`: `FOREIGN KEY (tenant_id, item_id) REFERENCES accessory_items(tenant_id, id)`
+- Foreign key `accessory_assignments_tenant_id_returned_by_fkey`: `FOREIGN KEY (tenant_id, returned_by) REFERENCES users(tenant_id, id)`
+- Check `accessory_assignments_check`: `CHECK ((returned_on >= issued_on))`
+- Check `accessory_assignments_closed`: `CHECK (((returned_on IS NULL) = (outcome IS NULL)))`
+- Check `accessory_assignments_loss_note`: `CHECK (((outcome IS NULL) OR (outcome = 'returned'::text) OR (note IS NOT NULL)))`
+- Check `accessory_assignments_note_check`: `CHECK (((length(btrim(note)) >= 1) AND (length(btrim(note)) <= 1000)))`
+- Check `accessory_assignments_outcome_check`: `CHECK ((outcome = ANY (ARRAY['returned'::text, 'damaged'::text, 'lost'::text])))`
+- Check `accessory_assignments_quantity_check`: `CHECK (((quantity >= 1) AND (quantity <= 100)))`
+- Index `accessory_assignments_employee_idx`: `btree (tenant_id, employee_id) WHERE (returned_on IS NULL)`
+- Index `accessory_assignments_item_idx`: `btree (tenant_id, item_id, issued_on DESC)`
+
+Row-level security policies:
+
+- `accessory_assignments_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('assets.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `accessory_assignments_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('assets.view'::text) OR app.bound_user_all_scope('assets.manage'::text) OR app.bound_user_is_employee(employee_id))`
+- `accessory_assignments_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('assets.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`; with check `(app.bound_user_all_scope('assets.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `accessory_assignments_guard`: `BEFORE INSERT OR UPDATE ON public.accessory_assignments FOR EACH ROW EXECUTE FUNCTION app.guard_accessory_assignment()`
+- `accessory_assignments_no_delete`: `BEFORE DELETE ON public.accessory_assignments FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `accessory_assignments_updated_at`: `BEFORE UPDATE ON public.accessory_assignments FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
 ## Payroll
 
@@ -6674,6 +6844,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `active_admin_remains_after_edit(p_tenant uuid, p_role uuid, p_set jsonb)`                                                                                                                                                                                                                       | `boolean`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `active_admins(p_tenant uuid)`                                                                                                                                                                                                                                                                   | `uuid[]`                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `add_approval_settings()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
+| `add_asset_settings()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `add_attendance_defaults()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `add_claim_settings()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `add_leave_policy_settings()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
@@ -6871,6 +7042,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `grant_approval_triggers(p_user uuid, p_role uuid, p_all boolean, p_branches uuid[], p_skip_grant uuid)`                                                                                                                                                                                         | `text[]`                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `grant_audit_details(p_grant uuid, p_request uuid)`                                                                                                                                                                                                                                              | `jsonb`                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `grant_gains_sensitive(p_user uuid, p_role uuid, p_all boolean, p_branches uuid[], p_kind text, p_skip_grant uuid)`                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
+| `guard_accessory_assignment()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
+| `guard_accessory_item()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                                                                                                                                                   | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `guard_account_action_request()`                                                                                                                                                                                                                                                                 | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `guard_asset_custody()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                                                                                                                                                   | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `guard_asset_request()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                                                                                                                                                   | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |

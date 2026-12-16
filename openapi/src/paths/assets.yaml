@@ -446,7 +446,9 @@ asset-return:
     summary: Record a return
     description: >-
       Closes the open handover (409 not_assigned) on a date from the handover to today, with
-      the condition, and sets what happens to the device next.
+      the condition, and sets what happens to the device next. A lost device is retired (422
+      /nextStatus lost). Loss or damage needs a note (422 /note required) and is handled by HR case by
+      case; nothing is deducted (AST-005, owner decision 2026-12-16 item 16).
     security: *unsafe
     x-acube-authorization: *manage
     x-acube-rate-limit: standard-write

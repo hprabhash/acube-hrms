@@ -549,6 +549,18 @@ paths:
     $ref: paths/assets.yaml#/asset-assign
   /assets/{assetId}/return:
     $ref: paths/assets.yaml#/asset-return
+  /me/accessories:
+    $ref: paths/accessories.yaml#/me-accessories
+  /accessories:
+    $ref: paths/accessories.yaml#/accessories
+  /accessories/{itemId}:
+    $ref: paths/accessories.yaml#/accessory
+  /accessories/{itemId}/issue:
+    $ref: paths/accessories.yaml#/accessory-issue
+  /accessory-assignments/{assignmentId}/return:
+    $ref: paths/accessories.yaml#/accessory-return
+  /accessory-settings:
+    $ref: paths/accessories.yaml#/accessory-settings
   /asset-requests:
     $ref: paths/assets.yaml#/asset-requests
   /asset-requests/{requestId}/advance:

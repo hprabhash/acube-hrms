@@ -22151,7 +22151,7 @@ paths:
       tags:
         - Assets
       summary: Record a return
-      description: Closes the open handover (409 not_assigned) on a date from the handover to today, with the condition, and sets what happens to the device next.
+      description: Closes the open handover (409 not_assigned) on a date from the handover to today, with the condition, and sets what happens to the device next. A lost device is retired (422 /nextStatus lost). Loss or damage needs a note (422 /note required) and is handled by HR case by case; nothing is deducted (AST-005, owner decision 2026-12-16 item 16).
       security:
         - session: []
           csrfToken: []
@@ -22223,6 +22223,622 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/accessories:
+    get:
+      operationId: listMyAccessories
+      tags:
+        - Assets
+      summary: My accessories
+      description: The accessories the caller holds now, with how many and since when. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own accessories.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Accessories held.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAccessoryList"
+              example:
+                data:
+                  - assignmentId: 00000000-0000-7000-8000-00000000a821
+                    item:
+                      id: 00000000-0000-7000-8000-00000000a801
+                      name: Logitech M185 wireless mouse
+                      category: Mouse
+                    quantity: 1
+                    issuedOn: "2026-12-01"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /accessories:
+    get:
+      operationId: listAccessories
+      tags:
+        - Assets
+      summary: Accessories in stock
+      description: Every accessory with how many are in stock and how many people hold, by category then name, and whether its stock is low.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Accessories.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessoryList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-00000000a801
+                    name: Logitech M185 wireless mouse
+                    category:
+                      id: 00000000-0000-7000-8000-00000000a811
+                      name: Mouse
+                    inStock: 12
+                    issued: 3
+                    lowStock: false
+                    notes: null
+                    version: '"1765000000000000"'
+                lowStockLevel: 2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAccessory
+      tags:
+        - Assets
+      summary: Add an accessory
+      description: A new accessory in a shown category (422 /categoryId hidden) with its count in stock. Its name is unique within the category (409 name_taken).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"). Nobody issues to or records a return for themselves.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: accessory.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessoryWrite"
+            example:
+              name: Logitech M185 wireless mouse
+              categoryId: 00000000-0000-7000-8000-00000000a811
+              inStock: 12
+              notes: null
+      responses:
+        "201":
+          description: Added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessoryDetail"
+              example:
+                id: 00000000-0000-7000-8000-00000000a801
+                name: Logitech M185 wireless mouse
+                category:
+                  id: 00000000-0000-7000-8000-00000000a811
+                  name: Mouse
+                inStock: 12
+                issued: 0
+                lowStock: false
+                notes: null
+                version: '"1765000000000000"'
+                assignments: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /accessories/{itemId}:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getAccessory
+      tags:
+        - Assets
+      summary: An accessory and who holds it
+      description: The accessory, its stock, and every issue and return, those still held first.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The accessory.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessoryDetail"
+              example:
+                id: 00000000-0000-7000-8000-00000000a801
+                name: Logitech M185 wireless mouse
+                category:
+                  id: 00000000-0000-7000-8000-00000000a811
+                  name: Mouse
+                inStock: 12
+                issued: 3
+                lowStock: false
+                notes: null
+                version: '"1765000000000000"'
+                assignments:
+                  - id: 00000000-0000-7000-8000-00000000a821
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    quantity: 1
+                    issuedOn: "2026-12-01"
+                    issuedBy: Ivan IT
+                    returnedOn: null
+                    outcome: null
+                    note: null
+                    returnedBy: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: replaceAccessory
+      tags:
+        - Assets
+      summary: Change an accessory or correct its stock
+      description: Replaces the name, category, count in stock and notes. A changed count is a stock correction, audited with the old and new counts. An issue or return since the last read makes it stale (412).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"). Nobody issues to or records a return for themselves.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: accessory.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessoryWrite"
+            example:
+              name: Logitech M185 wireless mouse
+              categoryId: 00000000-0000-7000-8000-00000000a811
+              inStock: 12
+              notes: null
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessoryDetail"
+              example:
+                id: 00000000-0000-7000-8000-00000000a801
+                name: Logitech M185 wireless mouse
+                category:
+                  id: 00000000-0000-7000-8000-00000000a811
+                  name: Mouse
+                inStock: 12
+                issued: 3
+                lowStock: false
+                notes: null
+                version: '"1765000000000000"'
+                assignments:
+                  - id: 00000000-0000-7000-8000-00000000a821
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    quantity: 1
+                    issuedOn: "2026-12-01"
+                    issuedBy: Ivan IT
+                    returnedOn: null
+                    outcome: null
+                    note: null
+                    returnedBy: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /accessories/{itemId}/issue:
+    parameters:
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: issueAccessory
+      tags:
+        - Assets
+      summary: Issue an accessory to someone
+      description: Takes the quantity out of stock for a current employee (409 out_of_stock when fewer are in stock; never below zero, also when two issues race). The date is not in the future nor before their joining date (422). Nobody issues to themselves (422 /employeeId self).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"). Nobody issues to or records a return for themselves.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: accessory.issued
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessoryIssue"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+              quantity: 1
+              issuedOn: "2026-12-01"
+      responses:
+        "200":
+          description: Issued.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessoryDetail"
+              example:
+                id: 00000000-0000-7000-8000-00000000a801
+                name: Logitech M185 wireless mouse
+                category:
+                  id: 00000000-0000-7000-8000-00000000a811
+                  name: Mouse
+                inStock: 12
+                issued: 3
+                lowStock: false
+                notes: null
+                version: '"1765000000000000"'
+                assignments:
+                  - id: 00000000-0000-7000-8000-00000000a821
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    quantity: 1
+                    issuedOn: "2026-12-01"
+                    issuedBy: Ivan IT
+                    returnedOn: null
+                    outcome: null
+                    note: null
+                    returnedBy: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /accessory-assignments/{assignmentId}/return:
+    parameters:
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: returnAccessory
+      tags:
+        - Assets
+      summary: Record an accessory's return, loss or damage
+      description: "Closes an assignment (409 already_returned) on a date from its issue to today. returned puts the quantity back in stock; damaged and lost do not, and need a note (422 /note required). Loss or damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005). Nobody records a return for themselves (404)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"). Nobody issues to or records a return for themselves.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: accessory.returned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessoryReturn"
+            example:
+              returnedOn: "2026-12-10"
+              outcome: lost
+              note: Left in a cab; HR to decide
+      responses:
+        "200":
+          description: Recorded; the accessory as it now stands.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessoryDetail"
+              example:
+                id: 00000000-0000-7000-8000-00000000a801
+                name: Logitech M185 wireless mouse
+                category:
+                  id: 00000000-0000-7000-8000-00000000a811
+                  name: Mouse
+                inStock: 12
+                issued: 3
+                lowStock: false
+                notes: null
+                version: '"1765000000000000"'
+                assignments:
+                  - id: 00000000-0000-7000-8000-00000000a821
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    quantity: 1
+                    issuedOn: "2026-12-01"
+                    issuedBy: Ivan IT
+                    returnedOn: null
+                    outcome: null
+                    note: null
+                    returnedBy: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /accessory-settings:
+    get:
+      operationId: getAccessorySettings
+      tags:
+        - Assets
+      summary: Accessory settings
+      description: The accessory categories and the low-stock mark (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001 provisional defaults), with the source of the values in force.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessorySettings"
+              example:
+                lowStockLevel: 2
+                categories:
+                  - id: 00000000-0000-7000-8000-00000000a811
+                    name: Mouse
+                    active: true
+                    items: 1
+                  - id: 00000000-0000-7000-8000-00000000a812
+                    name: Headset
+                    active: true
+                    items: 0
+                  - id: 00000000-0000-7000-8000-00000000a813
+                    name: Charger
+                    active: true
+                    items: 0
+                source: "Owner decision 2026-12-16 (item 16): accessories as countable stock; provisional default (BR-AST-001)"
+                version: '"1765000000000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateAccessorySettings
+      tags:
+        - Assets
+      summary: Change the accessory settings
+      description: A new version of the assets area (IMP-152), from today. Every existing category is sent (422 /categories missing); a category is hidden, never deleted, and keeps its items. A locked area is 409 setting_locked.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"). Nobody issues to or records a return for themselves.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: accessory.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessorySettingsPut"
+            example:
+              lowStockLevel: 3
+              categories:
+                - id: 00000000-0000-7000-8000-00000000a811
+                  name: Mouse
+                  active: true
+                - id: 00000000-0000-7000-8000-00000000a812
+                  name: Headset
+                  active: true
+                - id: 00000000-0000-7000-8000-00000000a813
+                  name: Charger
+                  active: true
+                - name: Keyboard
+                  active: true
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessorySettings"
+              example:
+                lowStockLevel: 2
+                categories:
+                  - id: 00000000-0000-7000-8000-00000000a811
+                    name: Mouse
+                    active: true
+                    items: 1
+                  - id: 00000000-0000-7000-8000-00000000a812
+                    name: Headset
+                    active: true
+                    items: 0
+                  - id: 00000000-0000-7000-8000-00000000a813
+                    name: Charger
+                    active: true
+                    items: 0
+                source: "Owner decision 2026-12-16 (item 16): accessories as countable stock; provisional default (BR-AST-001)"
+                version: '"1765000000000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -28292,6 +28908,7 @@ components:
         - timesheets
         - loans
         - claims
+        - assets
       description: A policy settings area; each is one existing settings store and the tables its lock covers.
     PolicySettingLock:
       type: object
@@ -38635,6 +39252,317 @@ components:
             - in_stock
             - in_repair
             - retired
+    MyAccessory:
+      type: object
+      required:
+        - assignmentId
+        - item
+        - quantity
+        - issuedOn
+      properties:
+        assignmentId:
+          type: string
+          format: uuid
+        item:
+          type: object
+          required:
+            - id
+            - name
+            - category
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            category:
+              type: string
+        quantity:
+          type: integer
+        issuedOn:
+          type: string
+          format: date
+    MyAccessoryList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyAccessory"
+    AccessoryCategoryRef:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    Accessory:
+      type: object
+      required:
+        - id
+        - name
+        - category
+        - inStock
+        - issued
+        - lowStock
+        - notes
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/AccessoryCategoryRef"
+        inStock:
+          type: integer
+          minimum: 0
+          description: How many are in stock now.
+        issued:
+          type: integer
+          minimum: 0
+          description: How many people hold now, all assignments not yet returned.
+        lowStock:
+          type: boolean
+          description: In stock is at or below the company's low-stock mark (a flag, never a refusal).
+        notes:
+          type:
+            - string
+            - "null"
+        version:
+          type: string
+          description: The ETag value for If-Match.
+    AccessoryList:
+      type: object
+      required:
+        - data
+        - lowStockLevel
+      properties:
+        data:
+          type: array
+          description: By category, then name.
+          items:
+            $ref: "#/components/schemas/Accessory"
+        lowStockLevel:
+          type: integer
+          description: The company's low-stock mark.
+    AccessoryWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - categoryId
+        - inStock
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Unique within its category, whatever the case (409 name_taken).
+        categoryId:
+          type: string
+          format: uuid
+          description: A shown category (422 /categoryId hidden).
+        inStock:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          description: How many are in stock, as counted. Changing it is a stock correction, audited with the old and new counts.
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+    AccessoryOutcome:
+      type: string
+      enum:
+        - returned
+        - damaged
+        - lost
+      description: returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
+    AccessoryAssignment:
+      type: object
+      required:
+        - id
+        - employee
+        - quantity
+        - issuedOn
+        - issuedBy
+        - returnedOn
+        - outcome
+        - note
+        - returnedBy
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        issuedOn:
+          type: string
+          format: date
+        issuedBy:
+          type:
+            - string
+            - "null"
+          description: The name of the user who issued it.
+        returnedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        outcome:
+          oneOf:
+            - $ref: "#/components/schemas/AccessoryOutcome"
+            - type: "null"
+        note:
+          type:
+            - string
+            - "null"
+        returnedBy:
+          type:
+            - string
+            - "null"
+          description: The name of the user who recorded the return.
+    AccessoryDetail:
+      allOf:
+        - $ref: "#/components/schemas/Accessory"
+        - type: object
+          required:
+            - assignments
+          properties:
+            assignments:
+              type: array
+              description: Who holds or held it, those still held first, then newest first.
+              items:
+                $ref: "#/components/schemas/AccessoryAssignment"
+    AccessoryIssue:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+        - quantity
+        - issuedOn
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        issuedOn:
+          type: string
+          format: date
+          description: Today or earlier, and on or after their joining date.
+    AccessoryReturn:
+      type: object
+      additionalProperties: false
+      required:
+        - returnedOn
+        - outcome
+      properties:
+        returnedOn:
+          type: string
+          format: date
+          description: From the issue date to today.
+        outcome:
+          $ref: "#/components/schemas/AccessoryOutcome"
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+          description: Required when damaged or lost (AST-005).
+    AccessoryCategory:
+      type: object
+      required:
+        - id
+        - name
+        - active
+        - items
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        active:
+          type: boolean
+          description: Shown; a hidden category keeps its items but takes no new ones.
+        items:
+          type: integer
+          description: How many accessories are in it.
+    AccessorySettings:
+      type: object
+      description: "The accessories settings (IMP-168; owner decision 2026-12-16 item 16, BR-AST-001): the editable categories (seeded Mouse, Headset, Charger) and the low-stock mark (2, a provisional default). Area assets of the policy settings: versioned, audited, lockable by an org admin."
+      required:
+        - lowStockLevel
+        - categories
+        - source
+        - version
+      properties:
+        lowStockLevel:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        categories:
+          type: array
+          items:
+            $ref: "#/components/schemas/AccessoryCategory"
+        source:
+          type: string
+          description: The source of the values in force (the latest version's, else the owner's default).
+        version:
+          type: string
+          description: The ETag value for If-Match.
+    AccessoryCategoryPut:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - active
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: An existing category; left out or null for a new one.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        active:
+          type: boolean
+    AccessorySettingsPut:
+      type: object
+      additionalProperties: false
+      required:
+        - lowStockLevel
+        - categories
+      properties:
+        lowStockLevel:
+          type: integer
+          minimum: 0
+          maximum: 1000
+        categories:
+          type: array
+          maxItems: 100
+          description: Every existing category (422 /categories missing otherwise; hide one instead), then any new ones. Names are unique whatever the case.
+          items:
+            $ref: "#/components/schemas/AccessoryCategoryPut"
     AssetRequestAdvance:
       type: object
       additionalProperties: false

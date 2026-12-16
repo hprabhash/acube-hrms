@@ -8,6 +8,38 @@ import "context"
 // server writes as 404 not_found: an operation no module serves yet does not exist.
 type Unserved struct{}
 
+func (Unserved) ListAccessories(context.Context, ListAccessoriesRequestObject) (ListAccessoriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateAccessory(context.Context, CreateAccessoryRequestObject) (CreateAccessoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAccessory(context.Context, GetAccessoryRequestObject) (GetAccessoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplaceAccessory(context.Context, ReplaceAccessoryRequestObject) (ReplaceAccessoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) IssueAccessory(context.Context, IssueAccessoryRequestObject) (IssueAccessoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReturnAccessory(context.Context, ReturnAccessoryRequestObject) (ReturnAccessoryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAccessorySettings(context.Context, GetAccessorySettingsRequestObject) (GetAccessorySettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateAccessorySettings(context.Context, UpdateAccessorySettingsRequestObject) (UpdateAccessorySettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAnnouncementFeed(context.Context, ListAnnouncementFeedRequestObject) (ListAnnouncementFeedResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -593,6 +625,10 @@ func (Unserved) GetMasterValue(context.Context, GetMasterValueRequestObject) (Ge
 }
 
 func (Unserved) UpdateMasterValue(context.Context, UpdateMasterValueRequestObject) (UpdateMasterValueResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyAccessories(context.Context, ListMyAccessoriesRequestObject) (ListMyAccessoriesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
