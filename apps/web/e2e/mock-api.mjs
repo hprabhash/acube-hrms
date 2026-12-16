@@ -459,13 +459,34 @@ const LEAVE_TYPES = [
     status: "inactive",
     version: '"1"',
   },
-];
+  {
+    id: id(1006),
+    code: "ML",
+    name: "Maternity leave (birth, adoption or commissioning)",
+    paid: true,
+    annualDays: null,
+    status: "active",
+    version: '"1"',
+    kind: "maternity",
+    accrual: "none",
+  },
+].map((t) => ({
+  // IMP-154: how each type gives its days; earned leave accrues monthly and carries forward.
+  kind: t.paid ? "regular" : "unpaid",
+  accrual: t.code === "EL" ? "monthly" : t.annualDays == null ? "none" : "yearly_upfront",
+  accrualPerMonth: t.code === "EL" ? "1.25" : null,
+  carryForwardCap: null,
+  lapseAtYearEnd: t.code !== "EL",
+  encashOnExit: t.code === "EL",
+  ...t,
+}));
 const ref = (t) => ({ id: t.id, code: t.code, name: t.name, paid: t.paid });
 const LEAVE_BALANCES = [
   {
     leaveType: ref(LEAVE_TYPES[0]),
     year: 2026,
     allowance: "12",
+    carriedForward: "0",
     adjusted: "-0.5",
     taken: "6.5",
     pending: "2",
@@ -475,6 +496,7 @@ const LEAVE_BALANCES = [
     leaveType: ref(LEAVE_TYPES[1]),
     year: 2026,
     allowance: "12",
+    carriedForward: "0",
     adjusted: "0",
     taken: "1",
     pending: "0",
@@ -484,6 +506,7 @@ const LEAVE_BALANCES = [
     leaveType: ref(LEAVE_TYPES[2]),
     year: 2026,
     allowance: "15",
+    carriedForward: "28.5",
     adjusted: "2",
     taken: "4",
     pending: "5",
@@ -493,6 +516,7 @@ const LEAVE_BALANCES = [
     leaveType: ref(LEAVE_TYPES[3]),
     year: 2026,
     allowance: null,
+    carriedForward: "0",
     adjusted: "0",
     taken: "3",
     pending: "0",
@@ -562,6 +586,7 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
     correction: null,
     shift: null,
     marks: [],
+    workFromHome: false,
   };
   if (dow === 0 || dow === 6) return { ...blank, kind: "weekly_off" };
   if (i === 2)
@@ -614,6 +639,8 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
     lastOut: ps[3].punchedAt,
     workedMinutes: 523,
     correction: i === 1 ? "approved" : null,
+    // IMP-154: an approved work-from-home day counts as present (item 21).
+    workFromHome: i === 1,
     shift: SHIFT_REF,
     // IMP-147: late marks, recorded only; one day also over the state's daily limit.
     marks: i === 9 ? ["late"] : i === 10 ? ["late", "over_daily_limit"] : [],
@@ -1622,6 +1649,8 @@ Object.assign(LISTS, {
       changedBy: "Karthik Raman", changedAt: "2026-12-12T09:30:00Z", closedThrough: "2026-11-30", canEdit: true, canLock: true, screenPath: "/payroll/settings" },
     { area: "projects", title: "Project dashboard and planner", statutory: false, version: 0, effectiveFrom: null, source: "Provisional default (IMP-131 and IMP-140, owner directive 2026-12-13)",
       changedBy: null, changedAt: null, closedThrough: null, canEdit: true, canLock: true, screenPath: null },
+    { area: "leave_policy", title: "Leave policy", statutory: true, version: 3, effectiveFrom: "2026-12-16", source: "Company setting",
+      changedBy: "Karthik Raman", changedAt: "2026-12-16T06:00:00Z", closedThrough: "2026-11-30", canEdit: true, canLock: true, screenPath: "/hr/leave?tab=policy" },
   ] },
   "/api/v1/policy-settings/attendance/versions": { data: [
     { version: 4, effectiveFrom: "2026-12-01", source: "Company setting", changedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan", changedAt: "2026-12-16T04:00:00Z",
@@ -1794,6 +1823,27 @@ Object.assign(LISTS, {
   },
   "/api/v1/leave-types": { data: LEAVE_TYPES },
   "/api/v1/leave/settings": { weeklyOffDays: [6, 7], version: '"1"' },
+  // IMP-154/155: the leave policy (provisional defaults, one value below the law's minimum), the
+  // closed years and the signed-in person's work from home against a cap, worst-case reasons.
+  "/api/v1/leave/policy": {
+    leaveLaw: "karnataka_shops_act", carryForwardCapShopsAct: "45", carryForwardCapOsh: "30", encashmentRate: "higher_of_both",
+    sickLeaveCode: "SL", sickPaidOnDischarge: true, maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12,
+    maternityEligibilityDays: 80, miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, paternityDays: 3, bereavementDays: 3,
+    medicalBonus: "3500.00", wfhMonthlyCap: 6,
+    source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional, CA or legal adviser to confirm (BR-LVE-001, BR-LVE-002)",
+    belowMinimum: [{ field: "paternityDays", minimum: "5 working days", source: "Owner decision 2026-12-16 (item 5)" }],
+    version: '"3"',
+  },
+  "/api/v1/leave/year-closings": { data: [{ year: 2025, leaveLaw: "karnataka_shops_act", closedAt: "2026-01-03T05:00:00Z", closedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan" }] },
+  "/api/v1/me/work-from-home": {
+    monthlyCap: 6,
+    data: [
+      { id: id(1701), startDate: "2026-12-14", endDate: "2026-12-16", days: 3, reason: "Waiting at home for the broadband and electricity connection to the new flat in Whitefield, which the provider could only schedule on weekdays",
+        status: "pending", approvalRequestId: id(1711), decisionComment: null, createdAt: "2026-12-10T04:00:00Z" },
+      { id: id(1702), startDate: "2026-12-02", endDate: "2026-12-02", days: 1, reason: "Plumber visit", status: "approved", approvalRequestId: id(1712),
+        decisionComment: "Fine, keep your calendar open", createdAt: "2026-11-28T04:00:00Z" },
+    ],
+  },
   "/api/v1/approvals/inbox": {
     data: LEAVE_REQUESTS.filter((r) => r.status === "pending")
       .map((r, i) => ({

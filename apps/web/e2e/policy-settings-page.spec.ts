@@ -15,7 +15,9 @@ test("the policy settings areas and an area's history", async ({ page }, info) =
   await expect(main.getByRole("heading", { level: 1, name: "Policy settings" })).toBeVisible({ timeout: 15_000 });
   const attendance = main.getByRole("article", { name: "Attendance rules and shifts" });
   await expect(attendance).toContainText("Locked by Karthik Raman", { timeout: 15_000 });
-  await expect(main.getByRole("article")).toHaveCount(4);
+  // IMP-155: the leave policy area, with the leave year's wording and a link to Leave › Policy.
+  await expect(main.getByRole("article")).toHaveCount(5);
+  await expect(main.getByRole("article", { name: "Leave policy" })).toBeVisible();
   await expect(main.getByRole("article", { name: "Payroll settings and salary components" })).toContainText("Provisional: CA to confirm");
   await expect(attendance.getByRole("button", { name: "Unlock" })).toBeVisible();
   await expectClean(page);

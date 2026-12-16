@@ -49,10 +49,13 @@ import {
   daysLabel,
   decide,
   getRequest,
+  getWorkFromHome,
   inbox,
   type ApprovalRequest,
   type LeaveRequest,
+  type WorkFromHome,
 } from "./leave-client";
+import { wfhRange } from "./my-leave";
 
 type Item = {
   approval: ApprovalRequest;
@@ -61,10 +64,12 @@ type Item = {
   week?: TimesheetWeek | null;
   exit?: Exit | null;
   change?: ChangeRequest | null;
+  wfh?: WorkFromHome | null;
 };
 type Kind =
   | "timesheet.week"
   | "leave.request"
+  | "wfh.request"
   | "attendance.correction"
   | "exit.resignation"
   | "employee.bank_change"
@@ -76,6 +81,11 @@ const KINDS: { id: Kind; label: string; empty: string }[] = [
     label: "Leave",
     empty:
       "When someone you approve for applies for leave, the request appears here.",
+  },
+  {
+    id: "wfh.request",
+    label: "Work from home",
+    empty: "When someone you approve for asks to work from home, the request appears here.",
   },
   {
     id: "timesheet.week",
@@ -133,6 +143,10 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
       if (CHANGE_TYPES.includes(a.requestType)) {
         const x = await getChangeRequest(api, a.subjectId);
         return { approval: a, leave: null, change: x.kind === "ok" ? x.data : null };
+      }
+      if (a.requestType === "wfh.request") {
+        const x = await getWorkFromHome(api, a.subjectId);
+        return { approval: a, leave: null, wfh: x.kind === "ok" ? x.data : null };
       }
       if (a.requestType === "exit.resignation") {
         const x = await getExit(api, a.subjectId);
@@ -328,6 +342,15 @@ export function ApprovalsInbox({
                         {item.correction.reason}
                       </p>
                     </>
+                  ) : item.wfh ? (
+                    <>
+                      <p className="text-[13px] text-ac-fg">
+                        Work from home · {wfhRange(item.wfh)} · <strong>{daysLabel(String(item.wfh.days))}</strong>
+                      </p>
+                      <p className="text-[12px] break-words text-ac-muted">{item.wfh.reason}</p>
+                    </>
+                  ) : item.approval.requestType === "wfh.request" ? (
+                    <p className="text-[13px] text-ac-muted">The request&apos;s details could not be loaded. Refresh the page to decide it.</p>
                   ) : item.leave ? (
                     <>
                       <p className="text-[13px] text-ac-fg">
@@ -394,7 +417,8 @@ export function ApprovalsInbox({
                 <button
                   type="button"
                   className={buttonClass}
-                  disabled={busy === item.approval.id}
+                  // Never decided unseen: a work-from-home request needs its dates loaded.
+                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh)}
                   aria-label={`Reject ${describe(item)}`}
                   onClick={() => {
                     setMessage(null);
@@ -408,7 +432,7 @@ export function ApprovalsInbox({
                 <button
                   type="button"
                   className={primaryClass}
-                  disabled={busy === item.approval.id}
+                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh)}
                   aria-label={`Approve ${describe(item)}`}
                   onClick={() => void approve(item)}
                 >
@@ -489,6 +513,7 @@ function describe(item: Item): string {
     return `${who(item)}'s timesheet for ${weekLabel(item.week.weekStart)}`;
   if (item.correction)
     return `${who(item)}'s correction for ${shortDay(item.correction.workDate)}`;
+  if (item.wfh) return `${who(item)}'s work from home for ${wfhRange(item.wfh)}`;
   return item.leave
     ? `${who(item)}'s ${item.leave.leaveType.name.toLowerCase()} for ${dateRange(item.leave)}`
     : `${who(item)}'s request`;

@@ -27,6 +27,8 @@ function openWords(d: AttendanceDay, today: string): string {
 export function dayWords(d: AttendanceDay, today: string): string {
   switch (d.kind) {
     case "worked":
+      // An approved work-from-home day counts as present (IMP-155, item 21).
+      if (d.workFromHome) return d.workedMinutes > 0 ? `Worked ${hours(d.workedMinutes)} from home` : d.punches.length === 0 ? "Work from home" : openWords(d, today);
       return d.workedMinutes > 0 ? `Worked ${hours(d.workedMinutes)}` : d.lastOut ? "Worked" : openWords(d, today);
     case "weekly_off":
       return "Weekly off";
@@ -117,7 +119,7 @@ export function MonthCalendar({
                     {dot[d.kind] && <span aria-hidden="true" className={cn("size-1.5 rounded-full", dot[d.kind])} />}
                   </span>
                   <span className={cn("truncate", d.kind === "no_record" ? "text-ac-error" : quiet ? "text-ac-muted" : "text-ac-fg")}>
-                    {d.kind === "worked" ? (d.workedMinutes > 0 ? hours(d.workedMinutes) : openWords(d, today)) : dayWords(d, today)}
+                    {d.kind === "worked" && d.workFromHome && d.punches.length === 0 ? "From home" : d.kind === "worked" ? (d.workedMinutes > 0 ? hours(d.workedMinutes) : openWords(d, today)) : dayWords(d, today)}
                   </span>
                   {d.kind === "worked" && d.firstIn && (
                     <span className="truncate text-ac-muted max-md:hidden">

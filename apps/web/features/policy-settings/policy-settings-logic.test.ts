@@ -11,6 +11,13 @@ describe("policy settings words", () => {
     expect(closedLine(null)).toBeNull();
   });
 
+  it("says a leave-year area is closed by a closed leave year or approved payroll (IMP-155)", () => {
+    expect(closedLine("2026-12-31", "leave_policy")).toBe(
+      "A closed leave year or approved payroll runs up to 31 Dec 2026: changes apply from 1 Jan 2027.",
+    );
+    expect(closedLine("2026-11-30", "payroll")).toBe("Payroll is approved up to 30 Nov 2026: changes apply from 1 Dec 2026.");
+  });
+
   it("names the rows of a covered table by their names, never as raw data (Codex, IMP-152)", () => {
     expect(valueWords([{ id: "1", name: "General" }, { id: "2", name: "Night" }])).toBe("General, Night");
     expect(valueWords([{ id: "1", code: "BASIC" }])).toBe("BASIC");

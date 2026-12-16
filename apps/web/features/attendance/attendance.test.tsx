@@ -27,6 +27,7 @@ const day = (date: string, over: Record<string, unknown> = {}) => ({
   correction: null,
   shift: null,
   marks: [],
+  workFromHome: false,
   ...over,
 });
 // December 2026: the 1st (Tue) worked 09:00–18:30 IST; the 2nd no record; the 3rd a holiday;
@@ -239,6 +240,12 @@ describe("Approvals inbox with corrections", () => {
 });
 
 describe("dayWords", () => {
+  it("says an approved work-from-home day is present from home (IMP-155, item 21)", () => {
+    const home = day("2026-12-08", { kind: "worked", workFromHome: true }) as AttendanceDay;
+    expect(dayWords(home, "2026-12-10")).toBe("Work from home");
+    expect(dayWords({ ...home, workedMinutes: 480, lastOut: "2026-12-08T12:30:00Z" }, "2026-12-10")).toBe("Worked 8h 00m from home");
+  });
+
   // Review CL-S9-1 #3: a check-in with no check-out reads as still checked in only today.
   it("names an open check-in on a past day as having no check-out", () => {
     const open = day("2026-12-08", { kind: "worked", punches: [punch("p9", "2026-12-08T03:30:00Z", "in")], firstIn: "2026-12-08T03:30:00Z" }) as AttendanceDay;

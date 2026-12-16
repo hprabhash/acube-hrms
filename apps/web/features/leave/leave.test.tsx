@@ -14,11 +14,24 @@ import { MyLeave } from "./my-leave";
 
 const CL = { id: "t1", code: "CL", name: "Casual leave", paid: true };
 const LOP = { id: "t2", code: "LOP", name: "Loss of pay", paid: false };
-const type = (t: typeof CL, annualDays: string | null, over: Record<string, unknown> = {}) => ({ ...t, annualDays, status: "active", version: '"1"', ...over });
+const type = (t: typeof CL, annualDays: string | null, over: Record<string, unknown> = {}) => ({
+  ...t,
+  annualDays,
+  status: "active",
+  version: '"1"',
+  kind: t.paid ? "regular" : "unpaid",
+  accrual: annualDays == null ? "none" : "yearly_upfront",
+  accrualPerMonth: null,
+  carryForwardCap: null,
+  lapseAtYearEnd: true,
+  encashOnExit: false,
+  ...over,
+});
 const balance = (t: typeof CL, allowance: string | null, taken: string, pending: string, available: string | null) => ({
   leaveType: t,
   year: 2026,
   allowance,
+  carriedForward: "0",
   adjusted: "0",
   taken,
   pending,
@@ -61,6 +74,7 @@ function myLeaveApi(over: (c: Call) => [number, unknown?] | null = () => null) {
   return routedApi((c) => {
     const o = over(c);
     if (o) return o;
+    if (c.url === "/me/work-from-home" && c.method === "GET") return [200, { data: [], monthlyCap: null }];
     if (c.url === "/me/leave/balances") return [200, { year: 2026, data: [balance(CL, "12", "2", "2", "8"), balance(LOP, null, "1", "0", null)] }];
     if (c.url === "/me/leave/requests" && c.method === "GET")
       return [200, page([req("r1"), req("r2", { status: "approved", startDate: "2026-11-12", endDate: "2026-11-13" }), req("r3", { status: "rejected", decisionComment: "Release week" })])];
@@ -272,7 +286,19 @@ describe("LeavePolicy", () => {
     await user.type(within(dialog).getByLabelText("Days a year"), "6");
     await user.click(within(dialog).getByRole("button", { name: "Add" }));
     expect((await screen.findByText("Sick leave added."))).toBeTruthy();
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ code: "SL", name: "Sick leave", paid: true, annualDays: "6" });
+    // IMP-155: a new type says how it gives its days: yearly up front, lapsing, not encashed, by default.
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      code: "SL",
+      name: "Sick leave",
+      paid: true,
+      kind: "regular",
+      annualDays: "6",
+      accrual: "yearly_upfront",
+      accrualPerMonth: null,
+      carryForwardCap: null,
+      lapseAtYearEnd: true,
+      encashOnExit: false,
+    });
 
     await user.click(screen.getByLabelText("Saturday"));
     await user.click(screen.getByRole("button", { name: "Save weekly offs" }));
@@ -353,7 +379,8 @@ describe("review CL-S10-1", () => {
 
   it("#2 follows every page of my requests and of the inbox", async () => {
     const { api } = routedApi((c) => {
-      if (c.url === "/me/leave/balances") return [200, { year: 2026, data: [] }];
+      if (c.url === "/me/work-from-home" && c.method === "GET") return [200, { data: [], monthlyCap: null }];
+    if (c.url === "/me/leave/balances") return [200, { year: 2026, data: [] }];
       if (c.url === "/me/leave/requests")
         return c.search.includes("cursor=p2") ? [200, page([req("r2", { status: "approved" })])] : [200, { data: [req("r1")], page: { limit: 25, nextCursor: "p2" } }];
       return [500];

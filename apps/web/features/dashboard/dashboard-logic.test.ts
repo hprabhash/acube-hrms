@@ -72,6 +72,7 @@ describe("leaveSummary", () => {
     year: 2026,
     allowance,
     adjusted: "0",
+    carriedForward: "0",
     taken: "0",
     pending: "0",
     available,

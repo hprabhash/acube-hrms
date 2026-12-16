@@ -25,10 +25,12 @@ export function changedLine(p: Pick<PolicySetting, "version" | "changedBy" | "ch
   return p.changedAt ? `Changed by ${p.changedBy} on ${formatDateTime(p.changedAt, timeZone)}` : `Changed by ${p.changedBy}`;
 }
 
-/** The closed-period line: changes never rewrite a closed period. */
-export function closedLine(closedThrough: string | null | undefined): string | null {
+/** The closed-period line: changes never rewrite a closed period. The leave policy (a leave-year
+ * area, IMP-154) is closed by a closed leave year or an approved payroll month. */
+export function closedLine(closedThrough: string | null | undefined, area?: string): string | null {
   if (!closedThrough) return null;
-  return `Payroll is approved up to ${dayLabel(closedThrough)}: changes apply from ${dayLabel(dayAfter(closedThrough))}.`;
+  const what = area === "leave_policy" ? "A closed leave year or approved payroll runs" : "Payroll is approved";
+  return `${what} up to ${dayLabel(closedThrough)}: changes apply from ${dayLabel(dayAfter(closedThrough))}.`;
 }
 
 /** The lock, with who set it and why. */

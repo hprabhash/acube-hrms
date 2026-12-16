@@ -13,6 +13,15 @@ export type ApprovalRequest = Schemas["ApprovalRequest"];
 export type StartHalf = Schemas["StartHalf"];
 export type EndHalf = Schemas["EndHalf"];
 export type Page<T> = { data: T[]; nextCursor: string | null };
+export type LeavePolicy = Schemas["LeavePolicy"];
+export type LeavePolicyValues = Schemas["LeavePolicyValues"];
+export type LeaveYearClosing = Schemas["LeaveYearClosing"];
+export type LeaveYearClosingList = Schemas["LeaveYearClosingList"];
+export type WorkFromHome = Schemas["WorkFromHomeRequest"];
+export type WorkFromHomeList = Schemas["WorkFromHomeList"];
+export type LeaveKind = Schemas["LeaveKind"];
+export type LeaveAccrual = Schemas["LeaveAccrual"];
+export type MaternityCase = Schemas["MaternityCase"];
 
 const list = <T,>(r: Result<{ readonly data: readonly T[] }>): Result<T[]> => (r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r);
 const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
@@ -27,6 +36,23 @@ export const createType = (api: ApiClient, body: Schemas["LeaveTypeCreate"]) =>
   call<LeaveType>(() => api.POST("/leave-types", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
 export const updateType = (api: ApiClient, id: string, body: Schemas["LeaveTypePatch"], etag: string) =>
   call<LeaveType>(() => api.PATCH("/leave-types/{leaveTypeId}", { params: { path: { leaveTypeId: id }, header: { "If-Match": etag } }, body }));
+
+// ---- Leave policy, the year's close (IMP-154) ----
+export const getPolicy = (api: ApiClient) => call<LeavePolicy>(() => api.GET("/leave/policy"));
+export const savePolicy = (api: ApiClient, body: LeavePolicyValues, etag: string) =>
+  call<LeavePolicy>(() => api.PUT("/leave/policy", { params: { header: { "If-Match": etag } }, body }));
+export const listClosings = (api: ApiClient) => call<LeaveYearClosingList>(() => api.GET("/leave/year-closings"));
+export const closeYear = (api: ApiClient, year: number, confirm: boolean) =>
+  call<LeaveYearClosing>(() => api.POST("/leave/year-closings", { body: { year, confirm } }));
+
+// ---- Work from home (IMP-154; item 21) ----
+export const myWorkFromHome = (api: ApiClient) => call<WorkFromHomeList>(() => api.GET("/me/work-from-home"));
+export const requestWorkFromHome = (api: ApiClient, body: Schemas["WorkFromHomeCreate"]) =>
+  call<WorkFromHome>(() => api.POST("/me/work-from-home", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const getWorkFromHome = (api: ApiClient, id: string) =>
+  call<WorkFromHome>(() => api.GET("/leave/work-from-home/{requestId}", { params: { path: { requestId: id } } }));
+export const cancelWorkFromHome = (api: ApiClient, id: string) =>
+  call<WorkFromHome>(() => api.POST("/me/work-from-home/{requestId}/cancel", { params: { path: { requestId: id } } }));
 
 // ---- My leave ----
 export const myBalances = async (api: ApiClient, year: number) => {
@@ -136,6 +162,10 @@ export function applyProblem(f: { kind: string; code?: string }): string | null 
       return "Nobody can approve your leave yet. Ask HR to set your reporting manager.";
     case "no_employee_record":
       return "Your account is not linked to an employee record. Ask HR to link it.";
+    case "maternity_not_eligible":
+      return "Maternity leave needs the days worked that the leave policy sets in the 12 months before the expected delivery. Ask HR if you think this is wrong.";
+    case "over_entitlement":
+      return "This is longer than the leave policy allows for this leave. Shorten the dates, or ask HR.";
     default:
       return null;
   }

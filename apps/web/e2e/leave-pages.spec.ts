@@ -12,7 +12,10 @@ test("my leave", async ({ page }, info) => {
   await page.goto("/leave");
   const main = page.getByRole("main");
   await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("Earned leave", { timeout: 15_000 });
-  await expect(main.getByRole("table")).toContainText("Release day for the Northwind portal");
+  await expect(main.getByRole("table", { name: "My requests" })).toContainText("Release day for the Northwind portal");
+  // IMP-155: days carried forward and work from home against the monthly cap.
+  await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("28.5 days carried forward from last year");
+  await expect(main.getByRole("region", { name: "Work from home", exact: true })).toContainText("of 6 days");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-leave.png`, fullPage: true });
 });
@@ -41,6 +44,30 @@ test("leave policy", async ({ page }, info) => {
   await expect(main.getByRole("group", { name: "Weekly off days" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-policy.png`, fullPage: true });
+});
+
+// IMP-155: Leave › Policy with a value below the law's minimum, the year's close and the WFH request.
+test("the leave policy tab", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/leave?tab=policy");
+  const main = page.getByRole("main");
+  const policy = main.getByRole("region", { name: /Leave policy/ });
+  await expect(policy).toContainText("Carry forward up to 45 days; the rest lapses at the year's end.", { timeout: 15_000 });
+  await expect(policy).toContainText("Below the minimum of 5 working days (Owner decision 2026-12-16 (item 5))");
+  await expect(main.getByRole("list", { name: "Closed leave years" })).toContainText("2025: closed under the Karnataka");
+  await expectClean(page);
+  await page.screenshot({ path: `../../.project/implementation/evidence/imp-155/${info.project.name}-policy-tab.png`, fullPage: true });
+});
+
+test("requesting work from home", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-employee");
+  await page.goto("/leave");
+  await page.getByRole("button", { name: "Request WFH" }).click();
+  await expect(page.getByRole("dialog", { name: "Request work from home" })).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `../../.project/implementation/evidence/imp-155/${info.project.name}-wfh-dialog.png` });
 });
 
 test("leave pages refuse people without access", async ({ page }) => {

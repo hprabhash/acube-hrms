@@ -1,12 +1,13 @@
 "use client";
-// Leave (07-01; LVE-001, LVE-004): the signed-in person's balances for the year, their requests
-// with cancel, and Apply leave with a live day count and the balance after. Work from home,
-// attachments, the team's absences and carry-forward notes are not built: their rules are
-// open (BR-LVE-001/002, IMP-066). Allowances are the company's settings, shown as configured.
+// Leave and work from home (07-01; LVE-001, LVE-004; IMP-155): the signed-in person's balances
+// for the year with the days carried forward, their requests with cancel, Apply leave with a
+// live day count and the balance after (and the maternity facts the policy needs), and work
+// from home with this month's days against the company's cap (owner decisions 2026-12-16,
+// items 4, 5, 21, 30). Attachments and the team's absences are not built here.
 import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { CalendarDays, CircleAlert, HeartPulse, Sun, Wallet } from "lucide-react";
+import { CalendarDays, CircleAlert, HeartPulse, House, Sun, Wallet } from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -20,7 +21,7 @@ import {
   cardClass,
   primaryClass,
 } from "@/components/app/kit";
-import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -35,13 +36,20 @@ import {
   myBalances,
   allPages,
   myRequests,
+  myWorkFromHome,
+  requestWorkFromHome,
+  cancelWorkFromHome,
   type DayCount,
+  type MaternityCase,
+  type WorkFromHome,
+  type WorkFromHomeList,
   type EndHalf,
   type LeaveBalance,
   type LeaveRequest,
   type LeaveType,
   type StartHalf,
 } from "./leave-client";
+import { wfhMonthUsed, wfhProblem } from "./leave-policy-logic";
 
 const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
   pending: "Pending",
@@ -93,6 +101,7 @@ export function BalanceCells({ balances, label }: { balances: LeaveBalance[]; la
               {Number(b.pending) > 0 ? `${daysLabel(b.pending)} waiting for approval` : `${daysLabel(b.taken)} taken`}
               {Number(b.adjusted) !== 0 && ` · adjusted ${Number(b.adjusted) > 0 ? "+" : ""}${b.adjusted}`}
             </p>
+            {Number(b.carriedForward) > 0 && <p className="text-[12px] text-ac-muted">{daysLabel(b.carriedForward)} carried forward from last year</p>}
           </li>
         );
       })}
@@ -105,6 +114,8 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
   const [balances, reloadBalances] = useLoad(() => myBalances(api, year), [api, year]);
   const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
   const [applying, setApplying] = useState(startApplying);
+  const [wfh, reloadWfh] = useLoad(() => myWorkFromHome(api), [api]);
+  const [requestingWfh, setRequestingWfh] = useState(false);
   // The quick action's ?apply=1 has done its work: a reload should not reopen the dialog.
   useEffect(() => {
     if (startApplying) dropParam("apply");
@@ -119,7 +130,23 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
   const reload = () => {
     reloadBalances();
     reloadRequests();
+    reloadWfh();
   };
+
+  async function doCancelWfh(r: WorkFromHome) {
+    setMessage(null);
+    setProblem(null);
+    setCancelling(r.id);
+    const res = await cancelWorkFromHome(api, r.id);
+    setCancelling(null);
+    if (res.kind === "signed_out") return goToSignIn();
+    if (res.kind === "ok") {
+      setMessage(`Your work from home for ${wfhRange(r)} is cancelled.`);
+      return reload();
+    }
+    setProblem(res.kind === "conflict" ? "This request can no longer be cancelled: it has started, or it was already decided." : failMessage(res));
+    reload();
+  }
 
   async function doCancel(r: LeaveRequest) {
     setMessage(null);
@@ -150,10 +177,16 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
             </h2>
             <p className="text-[12px] text-ac-muted">The leave year runs January to December. Weekly offs and your branch's holidays are not counted.</p>
           </div>
-          <button type="button" className={primaryClass} onClick={() => setApplying(true)}>
-            <CalendarDays aria-hidden="true" className="size-4" />
-            Apply leave
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={buttonClass} onClick={() => setRequestingWfh(true)}>
+              <House aria-hidden="true" className="size-4" />
+              Request WFH
+            </button>
+            <button type="button" className={primaryClass} onClick={() => setApplying(true)}>
+              <CalendarDays aria-hidden="true" className="size-4" />
+              Apply leave
+            </button>
+          </div>
         </div>
         {balances.kind === "loading" ? (
           <LoadingRows rows={1} label="Loading your balances" />
@@ -279,6 +312,22 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
         )}
       </section>
 
+      <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
+
+      {requestingWfh && (
+        <WfhDialog
+          api={api}
+          today={today}
+          onClose={() => setRequestingWfh(false)}
+          onRequested={(r) => {
+            setRequestingWfh(false);
+            setProblem(null);
+            setMessage(`Your work from home for ${wfhRange(r)} (${daysLabel(String(r.days))}) is waiting for approval.`);
+            reload();
+          }}
+        />
+      )}
+
       {applying && (
         <ApplyDialog
           api={api}
@@ -318,11 +367,18 @@ function ApplyDialog({
   const [startHalf, setStartHalf] = useState<StartHalf>("full");
   const [endHalf, setEndHalf] = useState<EndHalf>("full");
   const [reason, setReason] = useState("");
+  const [mcase, setMcase] = useState<MaternityCase>("birth");
+  const [children, setChildren] = useState("0");
+  const [edd, setEdd] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [count, setCount] = useState<{ key: string; value: DayCount | null; note?: string } | null>(null);
   const chosen = typeId || active[0]?.id || "";
+  const kind = active.find((t) => t.id === chosen)?.kind ?? "regular";
+  const maternity = kind === "maternity";
+  // Maternity, miscarriage, tubectomy and illness from pregnancy run in calendar days (IMP-154).
+  const calendar = maternity || kind === "miscarriage" || kind === "tubectomy" || kind === "pregnancy_illness";
   const key = `${start}|${end}|${startHalf}|${endHalf}`;
   const single = start === end;
   // A one-day request that starts in the afternoon runs to the end of that day: the pair
@@ -367,6 +423,9 @@ function ApplyDialog({
       startHalf,
       endHalf: sendEnd,
       ...(reason.trim() ? { reason: reason.trim() } : {}),
+      ...(maternity
+        ? { maternityCase: mcase, ...(mcase === "birth" ? { survivingChildren: Number(children) || 0, ...(edd ? { expectedDeliveryDate: edd } : {}) } : {}) }
+        : {}),
     });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
@@ -377,7 +436,9 @@ function ApplyDialog({
         e[f] =
           code === "no_working_days"
             ? "These dates are all weekly offs or holidays."
-            : f === "endDate"
+            : f === "maternityCase" || f === "expectedDeliveryDate" || f === "survivingChildren"
+              ? "This is needed for maternity leave."
+              : f === "endDate"
               ? "The end date must be on or after the start, in the same year."
               : f === "reason"
                 ? "Keep the reason to 500 characters."
@@ -385,7 +446,13 @@ function ApplyDialog({
       setErrors(e);
       return setProblem(e.startDate ?? e.endDate ?? e.endHalf ?? "Check the highlighted fields.");
     }
-    setProblem(applyProblem(r) ?? failMessage(r));
+    // Beyond the balance, leave is unpaid (owner decision 2026-12-16, items 4 and 30): name the unpaid type.
+    const unpaid = active.find((t) => t.kind === "unpaid" || (!t.paid && t.kind === "regular"));
+    setProblem(
+      r.kind === "conflict" && r.code === "insufficient_balance" && unpaid
+        ? `${applyProblem(r)} Days beyond your balance are unpaid: apply for ${unpaid.name} for them.`
+        : (applyProblem(r) ?? failMessage(r)),
+    );
   }
 
   return (
@@ -409,8 +476,44 @@ function ApplyDialog({
           value={chosen}
           error={errors.leaveTypeId}
           onChange={(e) => setTypeId(e.target.value)}
-          options={active.map((t) => ({ value: t.id, label: t.annualDays == null ? `${t.name} (no limit)` : t.name }))}
+          options={active.map((t) => ({
+            value: t.id,
+            label:
+              t.kind !== "regular" && t.kind !== "unpaid"
+                ? `${t.name} (per the leave policy)`
+                : t.annualDays == null && t.accrual !== "monthly"
+                  ? `${t.name} (no limit)`
+                  : t.name,
+          }))}
         />
+      )}
+      {maternity && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <SelectField
+            label="Maternity case"
+            value={mcase}
+            error={errors.maternityCase}
+            onChange={(e) => setMcase(e.target.value as MaternityCase)}
+            options={[
+              { value: "birth", label: "Birth" },
+              { value: "adoption", label: "Adopting a child under three months" },
+              { value: "commissioning", label: "Commissioning mother" },
+            ]}
+          />
+          {mcase === "birth" && (
+            <>
+              <TextField label="Expected delivery date" type="date" value={edd} required error={errors.expectedDeliveryDate} onChange={(e) => setEdd(e.target.value)} />
+              <TextField
+                label="Surviving children"
+                inputMode="numeric"
+                value={children}
+                hint="Two or more gives the shorter maternity leave."
+                error={errors.survivingChildren}
+                onChange={(e) => setChildren(e.target.value.replace(/\D/g, "").slice(0, 2))}
+              />
+            </>
+          )}
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField
@@ -465,8 +568,9 @@ function ApplyDialog({
           <span className="text-ac-muted">{count?.key === key && count.note ? count.note : "Counting days…"}</span>
         ) : (
           <>
+            {calendar && <span className="text-ac-muted">This leave runs in calendar days: every day from the start to the end counts, up to the leave policy's limit.</span>}
             <span>
-              <strong>{daysLabel(String(days))}</strong> counted
+              <strong>{daysLabel(String(days))}</strong> {calendar ? "working days in the range" : "counted"}
               {count?.value && count.value.excluded.length > 0 && (
                 <span className="text-ac-muted">
                   {" "}
@@ -487,6 +591,172 @@ function ApplyDialog({
           </>
         )}
       </div>
+    </FormDialog>
+  );
+}
+
+/** "Wed 3 – Fri 5 Mar" for a work-from-home range (whole days). */
+export const wfhRange = (r: Pick<WorkFromHome, "startDate" | "endDate">) => dateRange({ ...r, startHalf: "full", endHalf: "full" });
+
+function WorkFromHomeSection({
+  state,
+  today,
+  cancelling,
+  onCancel,
+  onRetry,
+}: {
+  state: Loaded<WorkFromHomeList>;
+  today: string;
+  cancelling: string | null;
+  onCancel: (r: WorkFromHome) => void;
+  onRetry: () => void;
+}) {
+  const rows = state.kind === "ok" ? state.data.data : [];
+  const cap = state.kind === "ok" ? state.data.monthlyCap : null;
+  const used = wfhMonthUsed(rows, today);
+  return (
+    <section aria-labelledby="wfh-h" className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="grid gap-0.5">
+          <h2 id="wfh-h" className="text-[15px] font-semibold text-ac-fg">
+            Work from home
+          </h2>
+          <p className="text-[12px] text-ac-muted">An approved day counts as present in your attendance.</p>
+        </div>
+        {state.kind === "ok" && (
+          <p className="text-[13px] text-ac-muted">
+            This month: <span className="font-semibold text-ac-fg">{used}</span>
+            {cap == null ? " days, no monthly limit" : ` of ${cap} days`}
+          </p>
+        )}
+      </div>
+      {state.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading your work from home" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={state.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(state)} onRetry={onRetry} />
+      ) : rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No work from home requested">When you request work from home, your requests and their decisions appear here.</EmptyState>
+        </div>
+      ) : (
+        <ScrollRegion label="Work from home, scrollable">
+          <table aria-label="Work from home" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
+            <thead>
+              <tr className="border-b border-ac-border">
+                <th scope="col" className={thClass}>
+                  Dates
+                </th>
+                <th scope="col" className={thClass}>
+                  Reason
+                </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
+                <th scope="col" className={cn(thClass, "text-right")}>
+                  <span className="sr-only">Action</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const cancellable = r.status === "pending" || (r.status === "approved" && r.startDate > today);
+                return (
+                  <tr key={r.id} className="border-b border-ac-border last:border-0">
+                    <td className={tdClass}>
+                      <div className="grid">
+                        <span className="text-ac-fg">{wfhRange(r)}</span>
+                        <span className="text-[12px] text-ac-muted">{daysLabel(String(r.days))}</span>
+                      </div>
+                    </td>
+                    <td className={tdClass}>
+                      <span className="block max-w-[260px] truncate">{r.reason}</span>
+                    </td>
+                    <td className={tdClass}>
+                      <div className="grid justify-items-start gap-0.5">
+                        <RequestStatus status={r.status} />
+                        {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                      </div>
+                    </td>
+                    <td className={cn(tdClass, "text-right")}>
+                      {cancellable && (
+                        <button
+                          type="button"
+                          className={buttonClass}
+                          disabled={cancelling === r.id}
+                          aria-label={`Cancel work from home for ${wfhRange(r)}`}
+                          onClick={() => onCancel(r)}
+                        >
+                          <Busy busy={cancelling === r.id} label="Cancelling…">
+                            Cancel
+                          </Busy>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+    </section>
+  );
+}
+
+function WfhDialog({ api, today, onClose, onRequested }: { api: ApiClient; today: string; onClose: () => void; onRequested: (r: WorkFromHome) => void }) {
+  const [start, setStart] = useState(today);
+  const [end, setEnd] = useState(today);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  async function submit() {
+    setProblem(null);
+    setErrors({});
+    if (!reason.trim()) return setErrors({ reason: "Give a reason." });
+    if (start.slice(0, 7) !== end.slice(0, 7)) return setErrors({ endDate: "Keep a request within one calendar month." });
+    setBusy(true);
+    const r = await requestWorkFromHome(api, { startDate: start, endDate: end, reason: reason.trim() });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onRequested(r.data);
+    if (r.kind === "invalid") {
+      const e: Record<string, string> = {};
+      for (const [f, code] of Object.entries(r.fields))
+        e[f] = code === "no_working_days" ? (wfhProblem({ kind: "invalid", code }) ?? "Check this field.") : f === "endDate" ? "The end must be on or after the start, in the same month." : "Check this field.";
+      setErrors(e);
+      return setProblem(e.startDate ?? e.endDate ?? "Check the highlighted fields.");
+    }
+    setProblem(wfhProblem(r) ?? failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Request work from home"
+      description="Your request goes to your reporting manager, or to HR if your manager can't approve. Weekly offs and holidays are not counted."
+      submitLabel="Request"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="From"
+          type="date"
+          value={start}
+          required
+          error={errors.startDate}
+          onChange={(e) => {
+            setStart(e.target.value);
+            if (e.target.value > end) setEnd(e.target.value);
+          }}
+        />
+        <TextField label="To" type="date" value={end} min={start} required error={errors.endDate} onChange={(e) => setEnd(e.target.value)} />
+      </div>
+      <TextField label="Reason" value={reason} maxLength={500} required error={errors.reason} onChange={(e) => setReason(e.target.value)} />
     </FormDialog>
   );
 }

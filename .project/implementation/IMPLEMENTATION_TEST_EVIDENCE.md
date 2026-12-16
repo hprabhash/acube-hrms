@@ -2134,3 +2134,38 @@ Evidence: `.project/implementation/evidence/policy-settings/` (screenshots, not 
 | Codex | `codex exec -s read-only` | no findings at any severity |
 
 No database change (no migration); no new known limitation (email over SMTP is IMP-172/173, KL-28, KL-108).
+
+## IMP-154 and IMP-155: Leave policy (2026-12-16)
+
+**Test-first:**
+- **Database:** `96_leave_policy.sql` (and the `95_policy_settings.sql` area additions) were written first. With `ACUBE_MIGRATE_TO=71` only those two files failed. Then 00072 was written. The first green run found a wrong expectation of the test's own: a January entitlement checked on 1 January for someone who joined on 5 January. The as-of date was moved to 5 January, and a 0 on 4 January was added.
+- **Go:** the settlement unit tests (`leave_policy_test.go`) and `policy_integration_test.go` were written after the handlers and the settlement change, so they were not run red first. Their first runs found:
+  - a scale bug in the daily-average rate, which was fixed;
+  - a version count in the test that counted every company's versions, which was scoped to the company.
+
+  The full gate then failed in three older tests that the change legitimately moves; each was updated to the new decided behaviour, and none was weakened:
+  - TestPolicySettingsList: the leave_policy area is listed (10 areas) and its screen path is checked.
+  - TestIdempotentOperationsComeFromTheContract: requestWorkFromHome is the 46th tenant create.
+  - TestSettlementRun: encashment is now 45,455, the higher of 38,462 at gross ÷ 26 and October's 1,00,000 over 22 days (F2). The test also checks the basis text.
+- **Web:** `leave-policy-logic.test.ts`, the policy-settings leave-year line and the attendance work-from-home words failed before the code (four files failed: a missing module and wrong words). `leave-policy-ui.test.tsx` was written after the screens.
+- **After Codex:**
+  - The `negative_balance` web message failed first, then passed.
+  - The shared-event test (TestSpecialLeave) failed at its first run against the first fix: the event window excluded a request starting exactly one quantity earlier. The window was made inclusive and the test passed.
+  - The database negative-line assertion and the TestLeaveYearClose 409 were written with the fix and were not run red.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | every file passed, with the two-connection and concurrency checks. Fingerprint 417 to 422, `5896009f533db0a3c0c3f9feb38a45c2` (5 new functions). Rerun after the Codex fix: all pass. |
+| Data dictionary | generate, `--check` | current |
+| sqlc | `check-sqlc.sh` | 141 queries pass |
+| Go template | `go-test-template.sh` | ready, version 72 |
+| Contract | `bash openapi/scripts/check.sh` | all checks pass, no breaking change. The first runs needed `workFromHome` in an attendance example and a closed LeavePolicy request body. |
+| Go | `gofmt`, `go vet`, `go test -tags integration -p 1 -count=1 ./...` | gofmt and vet clean. First full run: 3 packages failed (the updates above). Second run: 55 packages passed and leave failed (the event window). `./internal/leave/` passed after the fix, so 56 packages pass. |
+| Web | vitest, tsc, lint, build | `npx vitest run`: 129 files, 1287 tests pass. tsc first found readonly parameters and a dashboard fixture without `carriedForward`; both fixed, then clean. `pnpm lint` clean; `pnpm build` passes. |
+| Mock e2e + axe | `leave-pages.spec.ts` (6 projects) | first run: "my leave" failed on all 6 because a region locator matched by substring (the scrollable table's "Work from home, scrollable"); it was made exact. A rerun with the default workers timed out on browser close under memory pressure (7 failed). With `--workers=2`: 36 passed. |
+| Mock e2e + axe | `attendance-pages`, `dashboard-pages`, `policy-settings-page` | 48 passed, 6 failed: the policy-settings area count, now 5 with the leave policy area (the new mock fixture). Updated to 5 and the Leave policy card is checked: 12 passed. |
+| Real API | `real-api/leave-policy.spec.ts`, `real-api/leave.spec.ts` (desktop-light, mobile-dark) | first run: leave-policy failed on both projects. It found a real bug: the policy form sent the read-only `source`, `belowMinimum` and `version` back, and the closed body answered 422. A unit assertion was added and failed (red), then the form sends the values only. Rerun: 4 passed. |
+| Real API | `real-api/policy-settings.spec.ts` | 2 passed |
+| Codex | `codex exec -s read-only` | 3 Medium, no High or Low. Two were fixed: the per-event quantity and negative balances at the close. One was assessed and not changed: OSH encashment on demand (see IMP-154/155 as built). |
+
+Evidence: `.project/implementation/evidence/imp-155/` (screenshots, not committed by this unit).

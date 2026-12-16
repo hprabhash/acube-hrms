@@ -5,6 +5,7 @@ import { createApiClient } from "@acube/api-client";
 import { ApprovalsInbox } from "./approvals";
 import { EmployeeLeave } from "./employee-leave";
 import { LeavePolicy } from "./leave-policy";
+import { LeavePolicySettings } from "./leave-policy-settings";
 import { MyLeave } from "./my-leave";
 import { TeamLeave } from "./team-leave";
 
@@ -22,6 +23,10 @@ export function ApprovalsScreen({ csrfToken, timeZone }: { csrfToken: string; ti
 
 export function LeavePolicyScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
   return <LeavePolicy api={useApi(csrfToken)} canManage={canManage} />;
+}
+
+export function LeavePolicySettingsScreen({ csrfToken, canManage, thisYear }: { csrfToken: string; canManage: boolean; thisYear: number }) {
+  return <LeavePolicySettings api={useApi(csrfToken)} canManage={canManage} thisYear={thisYear} />;
 }
 
 export { EmployeeLeave };

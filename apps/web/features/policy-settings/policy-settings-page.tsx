@@ -98,7 +98,7 @@ function AreaCard({
   onHistory: () => void;
 }) {
   const id = useId();
-  const closed = closedLine(p.closedThrough);
+  const closed = closedLine(p.closedThrough, p.area);
   return (
     <article aria-labelledby={`${id}-title`} className={cn(cardClass, "flex flex-col gap-3 p-4 shadow-xs")}>
       <div className="flex flex-wrap items-start gap-2">

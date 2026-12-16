@@ -1,8 +1,9 @@
 "use client";
-// Leave policy (06-03; LVE-007) for HR: the company's leave types with their days a
-// year, the weekly off days that leave never counts, and everyone's requests in HR's branches.
-// Allowances are company settings entered here, not statutory entitlements (BR-LVE-001/002
-// stay open); carry-forward, accrual and encashment are not offered (IMP-066).
+// Leave policy (06-03; LVE-007; IMP-155) for HR: the company's leave types with how each gives
+// its days (monthly accrual or yearly, carry-forward or lapse, encashed on exit, or a special
+// kind per request), the weekly off days that leave never counts, and everyone's requests in
+// HR's branches. Allowances are company settings, not statutory entitlements; the leave policy's
+// values are on the Policy tab (leave-policy-settings.tsx).
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { CircleAlert, Plus } from "lucide-react";
@@ -33,9 +34,23 @@ import {
   listTypes,
   saveSettings,
   updateType,
+  type LeaveAccrual,
+  type LeaveKind,
   type LeaveRequest,
   type LeaveType,
 } from "./leave-client";
+import { typeRule } from "./leave-policy-logic";
+
+const KIND_LABEL: Record<LeaveKind, string> = {
+  regular: "Regular, with a yearly allowance",
+  unpaid: "Unpaid (leave without pay)",
+  maternity: "Maternity",
+  paternity: "Paternity",
+  bereavement: "Bereavement",
+  miscarriage: "Miscarriage or medical termination",
+  tubectomy: "Tubectomy",
+  pregnancy_illness: "Illness from pregnancy",
+};
 import { RequestStatus } from "./my-leave";
 
 export function LeavePolicy({ api, canManage }: { api: ApiClient; canManage: boolean }) {
@@ -77,7 +92,7 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
           <h2 id="types-h" className="text-[15px] font-semibold text-ac-fg">
             Leave types
           </h2>
-          <p className="text-[12px] text-ac-muted">Days a year are the company's own settings. Unpaid leave may have no limit.</p>
+          <p className="text-[12px] text-ac-muted">How each type gives its days is the company's own setting. A rate change applies from the next month.</p>
         </div>
         {canManage && (
           <button type="button" className={primaryClass} onClick={() => setEditing("new")}>
@@ -107,7 +122,7 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
                   Paid
                 </th>
                 <th scope="col" className={thClass}>
-                  Days a year
+                  Days
                 </th>
                 <th scope="col" className={thClass}>
                   Status
@@ -129,7 +144,10 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
                     </div>
                   </td>
                   <td className={tdClass}>{t.paid ? "Paid" : "Unpaid"}</td>
-                  <td className={tdClass}>{t.annualDays ?? "No limit"}</td>
+                  <td className={tdClass}>
+                    {typeRule(t)}
+                    {t.encashOnExit && <div className="text-[12px] text-ac-muted">Encashed on exit</div>}
+                  </td>
                   <td className={tdClass}>
                     <StatusPill status={t.status} />
                   </td>
@@ -165,22 +183,42 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
 function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: LeaveType | null; onClose: () => void; onSaved: (t: LeaveType, created: boolean) => void }) {
   const [code, setCode] = useState(type?.code ?? "");
   const [name, setName] = useState(type?.name ?? "");
+  const [kind, setKind] = useState<LeaveKind>(type?.kind ?? "regular");
   const [paid, setPaid] = useState(type?.paid ?? true);
+  const [accrual, setAccrual] = useState<LeaveAccrual>(type?.accrual ?? "yearly_upfront");
   const [days, setDays] = useState(type?.annualDays ?? "");
+  const [perMonth, setPerMonth] = useState(type?.accrualPerMonth ?? "");
+  const [carry, setCarry] = useState<"lapse" | "law" | "cap">(type ? (type.lapseAtYearEnd ? "lapse" : type.carryForwardCap == null ? "law" : "cap") : "lapse");
+  const [cap, setCap] = useState(type?.carryForwardCap ?? "");
+  const [encash, setEncash] = useState(type?.encashOnExit ?? false);
   const [status, setStatus] = useState<LeaveType["status"]>(type?.status ?? "active");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // Special kinds take their quantity per request from the leave policy; unpaid has no allowance.
+  const special = kind !== "regular" && kind !== "unpaid";
+  const isPaid = kind === "unpaid" ? false : special ? true : paid;
+  const allowance = !special && kind !== "unpaid";
 
   async function submit() {
     setProblem(null);
     setErrors({});
-    const annualDays = days.trim() === "" ? null : days.trim();
-    if (paid && annualDays == null) return setErrors({ annualDays: "A paid leave type needs its days a year." });
+    // Monthly accrual keeps any yearly figure already stored; no allowance (special, unpaid, none) has none.
+    const annualDays = !allowance || accrual === "none" ? null : days.trim() || null;
+    const rule = {
+      accrual: special || kind === "unpaid" ? ("none" as const) : accrual,
+      accrualPerMonth: allowance && accrual === "monthly" ? perMonth.trim() || null : null,
+      carryForwardCap: allowance && carry === "cap" ? cap.trim() || null : null,
+      lapseAtYearEnd: !allowance || carry === "lapse",
+      encashOnExit: allowance && encash,
+    };
+    if (allowance && accrual === "monthly" && !rule.accrualPerMonth) return setErrors({ accrualPerMonth: "Enter the days credited each month." });
+    if (allowance && accrual === "yearly_upfront" && isPaid && annualDays == null) return setErrors({ annualDays: "A paid leave type needs its days a year." });
+    if (allowance && carry === "cap" && !rule.carryForwardCap) return setErrors({ carryForwardCap: "Enter the most days carried forward." });
     setBusy(true);
     const r = type
-      ? await updateType(api, type.id, { name: name.trim(), annualDays, status }, type.version)
-      : await createType(api, { code: code.trim().toUpperCase(), name: name.trim(), paid, annualDays });
+      ? await updateType(api, type.id, { name: name.trim(), annualDays, status, ...rule }, type.version)
+      : await createType(api, { code: code.trim().toUpperCase(), name: name.trim(), paid: isPaid, kind, annualDays, ...rule });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onSaved(r.data, !type);
@@ -190,10 +228,11 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
         e[f] =
           f === "code"
             ? "Use 1 to 10 capital letters, digits or underscores, starting with a letter."
-            : f === "annualDays"
+            : f === "annualDays" || f === "accrualPerMonth" || f === "carryForwardCap"
               ? "Enter whole or half days, up to 365."
               : (fieldMessage(c, f === "name" ? "Name" : "This field") ?? "Check this field.");
-      return setErrors(e);
+      setErrors(e);
+      return setProblem(Object.keys(e).some((f) => !["code", "name", "annualDays", "accrualPerMonth", "carryForwardCap"].includes(f)) ? "These settings don't fit together. Check them." : null);
     }
     setProblem(r.kind === "conflict" ? "Another leave type already uses this code." : failMessage(r));
   }
@@ -214,6 +253,15 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
       <TextField label="Name" value={name} maxLength={100} required error={errors.name} onChange={(e) => setName(e.target.value)} />
       {!type && (
         <SelectField
+          label="Kind"
+          value={kind}
+          hint={special ? "Its days come per request from the leave policy." : undefined}
+          onChange={(e) => setKind(e.target.value as LeaveKind)}
+          options={(Object.keys(KIND_LABEL) as LeaveKind[]).map((k) => ({ value: k, label: KIND_LABEL[k] }))}
+        />
+      )}
+      {!type && kind === "regular" && (
+        <SelectField
           label="Pay"
           value={paid ? "paid" : "unpaid"}
           onChange={(e) => setPaid(e.target.value === "paid")}
@@ -223,14 +271,60 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
           ]}
         />
       )}
-      <TextField
-        label="Days a year"
-        inputMode="decimal"
-        value={days}
-        hint={paid ? "Whole or half days, for example 12 or 7.5." : "Leave empty for no limit."}
-        error={errors.annualDays}
-        onChange={(e) => setDays(e.target.value)}
-      />
+      {allowance && (
+        <>
+          <SelectField
+            label="How days are given"
+            value={accrual}
+            onChange={(e) => setAccrual(e.target.value as LeaveAccrual)}
+            options={[
+              { value: "yearly_upfront", label: "All the year's days in January" },
+              { value: "monthly", label: "Some days each month (accrual)" },
+              ...(!isPaid ? [{ value: "none", label: "No limit" }] : []),
+            ]}
+          />
+          {accrual === "monthly" ? (
+            <TextField
+              label="Days each month"
+              inputMode="decimal"
+              value={perMonth}
+              hint="Credited on the first of each month from the joining month, for example 1.5."
+              error={errors.accrualPerMonth}
+              onChange={(e) => setPerMonth(e.target.value)}
+            />
+          ) : accrual === "yearly_upfront" ? (
+            <TextField
+              label="Days a year"
+              inputMode="decimal"
+              value={days}
+              hint={isPaid ? "Whole or half days, for example 12 or 7.5." : "Leave empty for no limit."}
+              error={errors.annualDays}
+              onChange={(e) => setDays(e.target.value)}
+            />
+          ) : null}
+          {accrual !== "none" && (
+            <SelectField
+              label="At the year's end"
+              value={carry}
+              onChange={(e) => setCarry(e.target.value as typeof carry)}
+              options={[
+                { value: "lapse", label: "The balance lapses" },
+                { value: "law", label: "Carry forward up to the leave law's cap" },
+                { value: "cap", label: "Carry forward up to a set number of days" },
+              ]}
+            />
+          )}
+          {accrual !== "none" && carry === "cap" && (
+            <TextField label="Most days carried forward" inputMode="decimal" value={cap} error={errors.carryForwardCap} onChange={(e) => setCap(e.target.value)} />
+          )}
+          {isPaid && (
+            <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+              <input type="checkbox" className="accent-[var(--ac-primary)]" checked={encash} onChange={(e) => setEncash(e.target.checked)} />
+              Pay the balance on exit (earned leave)
+            </label>
+          )}
+        </>
+      )}
       {type && (
         <SelectField
           label="Status"
@@ -245,7 +339,6 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
     </FormDialog>
   );
 }
-
 function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
   const [chosen, setChosen] = useState<number[] | null>(null);
