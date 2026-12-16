@@ -2603,6 +2603,8 @@
            "name": "Head office A",
            "city": null,
            "state": null,
+           "stateCode": null,
+           "defaultShiftId": null,
            "status": "active",
            "version": "\"1796962900529416\""
           }
@@ -2692,6 +2694,8 @@
          "name": "Head office A",
          "city": null,
          "state": null,
+         "stateCode": null,
+         "defaultShiftId": null,
          "status": "active",
          "version": "\"1796962900529416\""
         }
@@ -2794,6 +2798,8 @@
          "name": "Head office A",
          "city": null,
          "state": null,
+         "stateCode": null,
+         "defaultShiftId": null,
          "status": "active",
          "version": "\"1796962900529416\""
         }
@@ -8579,6 +8585,7 @@
         },
         "example": {
          "month": "2026-12",
+         "lateDays": 0,
          "data": [
           {
            "date": "2026-12-11",
@@ -8596,7 +8603,14 @@
            "workedMinutes": 0,
            "leave": null,
            "holiday": null,
-           "correction": null
+           "correction": null,
+           "shift": {
+            "id": "00000000-0000-7000-8000-00000000e921",
+            "name": "General",
+            "startTime": "09:00",
+            "endTime": "18:00"
+           },
+           "marks": []
           }
          ]
         }
@@ -9125,6 +9139,7 @@
         },
         "example": {
          "month": "2026-12",
+         "lateDays": 0,
          "data": [
           {
            "date": "2026-12-11",
@@ -9142,7 +9157,14 @@
            "workedMinutes": 0,
            "leave": null,
            "holiday": null,
-           "correction": null
+           "correction": null,
+           "shift": {
+            "id": "00000000-0000-7000-8000-00000000e921",
+            "name": "General",
+            "startTime": "09:00",
+            "endTime": "18:00"
+           },
+           "marks": []
           }
          ]
         }
@@ -32079,6 +32101,1091 @@
     }
    }
   },
+  "/shifts": {
+   "get": {
+    "operationId": "listShifts",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Shifts",
+    "description": "The company's shifts, inactive ones included, with the branches whose default each is, and the state rules that bound them (daily cap and night window, with their sources; BR-ATT-001).",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage; records of the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The shifts.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShiftList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000e921",
+           "name": "General",
+           "kind": "fixed",
+           "startTime": "09:00",
+           "endTime": "18:00",
+           "breakMinutes": 60,
+           "weekdays": [
+            1,
+            2,
+            3,
+            4,
+            5
+           ],
+           "coreStart": null,
+           "coreEnd": null,
+           "netMinutes": 480,
+           "crossesMidnight": false,
+           "active": true,
+           "source": "Provisional default (BR-ATT-001)",
+           "branches": [
+            {
+             "id": "00000000-0000-7000-8000-0000000000a2",
+             "name": "Chennai head office"
+            }
+           ],
+           "version": "\"1796962900529430\""
+          }
+         ],
+         "rules": [
+          {
+           "stateCode": "IN-TN",
+           "name": "Tamil Nadu",
+           "dailyCapMinutes": 480,
+           "nightStart": "20:00",
+           "nightEnd": "06:00",
+           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createShift",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Add a shift",
+    "description": "A fixed shift needs no core hours; a flexi shift needs its core start and end and its net hours. An end at or before the start crosses midnight. Refused with 422 when the span is more than the 12-hour spread-over (`/endTime` spread_over), or the hours worked exceed the strictest daily cap of the branches already using it (`/startTime` daily_cap); the problem names the setting's source. Names are unique ignoring case (409 duplicate_name).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "shift.created",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShiftCreate"
+       },
+       "example": {
+        "name": "US support",
+        "kind": "fixed",
+        "startTime": "18:30",
+        "endTime": "03:30",
+        "breakMinutes": 60,
+        "weekdays": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Added, active.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shift"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000e921",
+         "name": "General",
+         "kind": "fixed",
+         "startTime": "09:00",
+         "endTime": "18:00",
+         "breakMinutes": 60,
+         "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+         ],
+         "coreStart": null,
+         "coreEnd": null,
+         "netMinutes": 480,
+         "crossesMidnight": false,
+         "active": true,
+         "source": "Provisional default (BR-ATT-001)",
+         "branches": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a2",
+           "name": "Chennai head office"
+          }
+         ],
+         "version": "\"1796962900529430\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/shifts/{shiftId}": {
+   "parameters": [
+    {
+     "name": "shiftId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "patch": {
+    "operationId": "updateShift",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Change a shift",
+    "description": "Changes the times, weekdays or name, or makes it inactive (it stays on assignments and branches but is not assigned anew). The same spread-over and daily-cap checks apply. Shifts are never deleted.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "shift.updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShiftPatch"
+       },
+       "example": {
+        "breakMinutes": 45
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The shift after the change.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Shift"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000e921",
+         "name": "General",
+         "kind": "fixed",
+         "startTime": "09:00",
+         "endTime": "18:00",
+         "breakMinutes": 60,
+         "weekdays": [
+          1,
+          2,
+          3,
+          4,
+          5
+         ],
+         "coreStart": null,
+         "coreEnd": null,
+         "netMinutes": 480,
+         "crossesMidnight": false,
+         "active": true,
+         "source": "Provisional default (BR-ATT-001)",
+         "branches": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a2",
+           "name": "Chennai head office"
+          }
+         ],
+         "version": "\"1796962900529430\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/branches/{branchId}/default-shift": {
+   "parameters": [
+    {
+     "name": "branchId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "setBranchDefaultShift",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Set a branch's shift",
+    "description": "The shift of the branch's people who have no assignment of their own; null clears it. An inactive shift is not set anew (422 `/shiftId` inactive); one longer than the branch state's daily cap is refused (422 `/shiftId` daily_cap).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "branch.default_shift_set",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BranchShift"
+       },
+       "example": {
+        "shiftId": "00000000-0000-7000-8000-00000000e921"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The branch.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Branch"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000a2",
+         "code": "HO",
+         "name": "Chennai head office",
+         "city": "Chennai",
+         "state": "Tamil Nadu",
+         "stateCode": "IN-TN",
+         "defaultShiftId": "00000000-0000-7000-8000-00000000e921",
+         "status": "active",
+         "version": "\"1796962900529432\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/shift-assignments": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listShiftAssignments",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "An employee's shifts",
+    "description": "The employee's assignments, newest first, and today's shift with where it comes from (their assignment, their branch's default, or none).",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage covering the employee; otherwise 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The assignments.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShiftAssignments"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000e922",
+           "shift": {
+            "id": "00000000-0000-7000-8000-00000000e921",
+            "name": "General",
+            "kind": "fixed",
+            "startTime": "09:00",
+            "endTime": "18:00"
+           },
+           "effectiveFrom": "2026-12-21",
+           "effectiveTo": null,
+           "createdAt": "2026-12-16T05:00:00Z"
+          }
+         ],
+         "current": {
+          "id": "00000000-0000-7000-8000-00000000e921",
+          "name": "General",
+          "kind": "fixed",
+          "startTime": "09:00",
+          "endTime": "18:00"
+         },
+         "currentFrom": "assignment"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "assignShift",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Change an employee's shift",
+    "description": "From a date on: an open assignment that began earlier ends on that date; one starting on or after it is refused (422 `/effectiveFrom` overlap). An inactive shift is refused (422 `/shiftId` inactive), as is one longer than the state's daily cap (422 `/shiftId` daily_cap). A shift that crosses the state's night window, for an employee recorded as a woman, needs the company's safeguards confirmed and her written consent in force (409 night_safeguards_missing).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.manage covering the employee's branch; otherwise 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "shift.assigned",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ShiftAssignmentCreate"
+       },
+       "example": {
+        "shiftId": "00000000-0000-7000-8000-00000000e921",
+        "effectiveFrom": "2026-12-21"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Assigned.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ShiftAssignment"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000e922",
+         "shift": {
+          "id": "00000000-0000-7000-8000-00000000e921",
+          "name": "General",
+          "kind": "fixed",
+          "startTime": "09:00",
+          "endTime": "18:00"
+         },
+         "effectiveFrom": "2026-12-21",
+         "effectiveTo": null,
+         "createdAt": "2026-12-16T05:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/night-consent": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getNightConsent",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "An employee's night-work consent",
+    "description": "Whether written consent is in force, and its history.",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage covering the employee; otherwise 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The consent.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NightConsent"
+        },
+        "example": {
+         "inForce": true,
+         "history": [
+          {
+           "id": "00000000-0000-7000-8000-00000000e923",
+           "givenOn": "2026-12-15",
+           "revokedOn": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "recordNightConsent",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Record or revoke night-work consent",
+    "description": "give records the employee's written consent from a date (409 already_given when one is in force); revoke ends it on a date (409 not_given when none is). Revoking ends eligibility: the employee's assignments in progress on a shift crossing the state's night window end on that date, and one that would start on or after it refuses the revoke (409 night_assignment_scheduled), as an assignment cannot be withdrawn. A new night assignment then needs a new consent.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.manage covering the employee's branch; otherwise 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "attendance.night_consent_recorded / attendance.night_consent_revoked",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NightConsentCreate"
+       },
+       "example": {
+        "action": "give",
+        "date": "2026-12-15"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The consent afterwards.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NightConsent"
+        },
+        "example": {
+         "inForce": true,
+         "history": [
+          {
+           "id": "00000000-0000-7000-8000-00000000e923",
+           "givenOn": "2026-12-15",
+           "revokedOn": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance-settings": {
+   "get": {
+    "operationId": "getAttendanceSettings",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Attendance settings",
+    "description": "The grace minutes, the night safeguards, and the state rules read-only with their sources.",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage; records of the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceSettings"
+        },
+        "example": {
+         "graceMinutes": 15,
+         "safeguards": {
+          "items": [
+           "transport",
+           "gps"
+          ],
+          "complete": false,
+          "confirmedAt": null,
+          "confirmedBy": null,
+          "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+         },
+         "rules": [
+          {
+           "stateCode": "IN-TN",
+           "name": "Tamil Nadu",
+           "dailyCapMinutes": 480,
+           "nightStart": "20:00",
+           "nightEnd": "06:00",
+           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+          }
+         ],
+         "version": "\"1796962900529431\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateAttendanceSettings",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Change the grace minutes",
+    "description": "The minutes after a shift's start before a check-in is marked late. A late mark is recorded only; it never becomes leave or loss of pay.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttendanceSettingsPut"
+       },
+       "example": {
+        "graceMinutes": 10
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceSettings"
+        },
+        "example": {
+         "graceMinutes": 15,
+         "safeguards": {
+          "items": [
+           "transport",
+           "gps"
+          ],
+          "complete": false,
+          "confirmedAt": null,
+          "confirmedBy": null,
+          "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+         },
+         "rules": [
+          {
+           "stateCode": "IN-TN",
+           "name": "Tamil Nadu",
+           "dailyCapMinutes": 480,
+           "nightStart": "20:00",
+           "nightEnd": "06:00",
+           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+          }
+         ],
+         "version": "\"1796962900529431\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance-settings/night-safeguards": {
+   "put": {
+    "operationId": "confirmNightSafeguards",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Confirm the night safeguards",
+    "description": "Records which safeguards are in place, confirmed by the caller now. All eight are needed before a woman is rostered at night.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.night_safeguards_confirmed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NightSafeguardsPut"
+       },
+       "example": {
+        "items": [
+         "transport",
+         "gps",
+         "verified_drivers",
+         "guards",
+         "cctv",
+         "lighting",
+         "emergency_numbers",
+         "icc"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceSettings"
+        },
+        "example": {
+         "graceMinutes": 15,
+         "safeguards": {
+          "items": [
+           "transport",
+           "gps"
+          ],
+          "complete": false,
+          "confirmedAt": null,
+          "confirmedBy": null,
+          "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+         },
+         "rules": [
+          {
+           "stateCode": "IN-TN",
+           "name": "Tamil Nadu",
+           "dailyCapMinutes": 480,
+           "nightStart": "20:00",
+           "nightEnd": "06:00",
+           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+          }
+         ],
+         "version": "\"1796962900529431\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/projects/{projectId}/billing/rates": {
    "parameters": [
     {
@@ -35714,10 +36821,27 @@
      "name",
      "city",
      "state",
+     "stateCode",
+     "defaultShiftId",
      "status",
      "version"
     ],
     "properties": {
+     "stateCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The state's ISO code (IN-TN, IN-KA, IN-MH, IN-TG), derived from state for the four with shift settings (IMP-146); null uses the company values."
+     },
+     "defaultShiftId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The shift of the branch's people without one of their own (IMP-146); set with PUT /branches/{branchId}/default-shift."
+     },
      "id": {
       "type": "string",
       "format": "uuid"
@@ -38176,6 +39300,43 @@
      "approved"
     ]
    },
+   "LocalTime": {
+    "type": "string",
+    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+    "description": "A time of day in the company's time zone, 24-hour `HH:MM`."
+   },
+   "DayShift": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "startTime",
+     "endTime"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "startTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "endTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     }
+    }
+   },
+   "DayMark": {
+    "type": "string",
+    "enum": [
+     "late",
+     "over_daily_limit"
+    ],
+    "description": "late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay."
+   },
    "AttendanceDay": {
     "type": "object",
     "required": [
@@ -38187,7 +39348,9 @@
      "workedMinutes",
      "leave",
      "holiday",
-     "correction"
+     "correction",
+     "shift",
+     "marks"
     ],
     "properties": {
      "date": {
@@ -38204,7 +39367,7 @@
        "no_record",
        "upcoming"
       ],
-      "description": "What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No late or absent marks (BR-ATT-001 open)."
+      "description": "What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No absent or half-day status (BR-ATT-001 open); a late mark is in `marks` (IMP-146)."
      },
      "punches": {
       "type": "array",
@@ -38254,6 +39417,23 @@
         "type": "null"
        }
       ]
+     },
+     "shift": {
+      "description": "The day's scheduled shift (IMP-146), from the employee's assignment or their branch's default; null when none. A shift crossing midnight keeps its punches on its start date.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/DayShift"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "marks": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/DayMark"
+      }
      }
     }
    },
@@ -38261,9 +39441,15 @@
     "type": "object",
     "required": [
      "month",
-     "data"
+     "data",
+     "lateDays"
     ],
     "properties": {
+     "lateDays": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay."
+     },
      "month": {
       "type": "string",
       "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
@@ -38275,11 +39461,6 @@
       }
      }
     }
-   },
-   "LocalTime": {
-    "type": "string",
-    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
-    "description": "A time of day in the company's time zone, 24-hour `HH:MM`."
    },
    "CorrectionStatus": {
     "type": "string",
@@ -50033,6 +51214,577 @@
      },
      "status": {
       "$ref": "#/components/schemas/ActiveStatus"
+     }
+    }
+   },
+   "ShiftKind": {
+    "type": "string",
+    "enum": [
+     "fixed",
+     "flexi"
+    ],
+    "x-enum-varnames": [
+     "ShiftKindFixed",
+     "ShiftKindFlexi"
+    ],
+    "description": "fixed runs from start to end less the break; flexi has core hours and a number of net hours."
+   },
+   "ShiftWeekday": {
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 7,
+    "description": "ISO weekday, 1 Monday to 7 Sunday."
+   },
+   "Shift": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "startTime",
+     "endTime",
+     "breakMinutes",
+     "weekdays",
+     "coreStart",
+     "coreEnd",
+     "netMinutes",
+     "crossesMidnight",
+     "active",
+     "source",
+     "branches",
+     "version"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ShiftKind"
+     },
+     "startTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "endTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "breakMinutes": {
+      "type": "integer"
+     },
+     "weekdays": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ShiftWeekday"
+      }
+     },
+     "coreStart": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/LocalTime"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "coreEnd": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/LocalTime"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "netMinutes": {
+      "type": "integer",
+      "description": "The hours worked in a day, in minutes (fixed, the span less the break)."
+     },
+     "crossesMidnight": {
+      "type": "boolean"
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "source": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Where a provided shift comes from, such as \"Provisional default (BR-ATT-001)\"."
+     },
+     "branches": {
+      "type": "array",
+      "description": "The branches whose default it is.",
+      "items": {
+       "$ref": "#/components/schemas/Ref"
+      }
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
+     }
+    }
+   },
+   "StateRule": {
+    "type": "object",
+    "required": [
+     "stateCode",
+     "name",
+     "dailyCapMinutes",
+     "nightStart",
+     "nightEnd",
+     "source"
+    ],
+    "description": "The provisional settings of a state (BR-ATT-001): the most a shift may be worked in a day, and the window in which women's night work needs consent and safeguards. `*` is the company value for a branch whose state has none (\"State not set\"). Read-only; the owner changes them in a new version.",
+    "properties": {
+     "stateCode": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "dailyCapMinutes": {
+      "type": "integer"
+     },
+     "nightStart": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "nightEnd": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   "ShiftList": {
+    "type": "object",
+    "required": [
+     "data",
+     "rules"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Shift"
+      }
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StateRule"
+      }
+     }
+    }
+   },
+   "ShiftCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "kind",
+     "startTime",
+     "endTime",
+     "weekdays"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ShiftKind"
+     },
+     "startTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "endTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "breakMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240
+     },
+     "weekdays": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/ShiftWeekday"
+      }
+     },
+     "coreStart": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "coreEnd": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "netMinutes": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 1440
+     }
+    }
+   },
+   "ShiftPatch": {
+    "type": "object",
+    "additionalProperties": false,
+    "minProperties": 1,
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "startTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "endTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "breakMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 240
+     },
+     "weekdays": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 7,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/ShiftWeekday"
+      }
+     },
+     "coreStart": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "coreEnd": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "netMinutes": {
+      "type": "integer",
+      "minimum": 30,
+      "maximum": 1440
+     },
+     "active": {
+      "type": "boolean"
+     }
+    }
+   },
+   "BranchShift": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "shiftId"
+    ],
+    "properties": {
+     "shiftId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     }
+    }
+   },
+   "ShiftRef": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "kind",
+     "startTime",
+     "endTime"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ShiftKind"
+     },
+     "startTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     },
+     "endTime": {
+      "$ref": "#/components/schemas/LocalTime"
+     }
+    }
+   },
+   "ShiftAssignment": {
+    "type": "object",
+    "required": [
+     "id",
+     "shift",
+     "effectiveFrom",
+     "effectiveTo",
+     "createdAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "shift": {
+      "$ref": "#/components/schemas/ShiftRef"
+     },
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "effectiveTo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The first day it no longer applies."
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "ShiftAssignments": {
+    "type": "object",
+    "required": [
+     "data",
+     "current",
+     "currentFrom"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ShiftAssignment"
+      }
+     },
+     "current": {
+      "description": "Today's shift and where it comes from.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/ShiftRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "currentFrom": {
+      "type": "string",
+      "enum": [
+       "assignment",
+       "branch",
+       "none"
+      ]
+     }
+    }
+   },
+   "ShiftAssignmentCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "shiftId",
+     "effectiveFrom"
+    ],
+    "properties": {
+     "shiftId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   },
+   "NightConsentRecord": {
+    "type": "object",
+    "required": [
+     "id",
+     "givenOn",
+     "revokedOn"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "givenOn": {
+      "type": "string",
+      "format": "date"
+     },
+     "revokedOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
+   "NightConsent": {
+    "type": "object",
+    "required": [
+     "inForce",
+     "history"
+    ],
+    "properties": {
+     "inForce": {
+      "type": "boolean",
+      "description": "A written consent is recorded and not revoked."
+     },
+     "history": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/NightConsentRecord"
+      }
+     }
+    }
+   },
+   "NightConsentCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "action",
+     "date"
+    ],
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "give",
+       "revoke"
+      ]
+     },
+     "date": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   },
+   "SafeguardItem": {
+    "type": "string",
+    "enum": [
+     "transport",
+     "gps",
+     "verified_drivers",
+     "guards",
+     "cctv",
+     "lighting",
+     "emergency_numbers",
+     "icc"
+    ],
+    "description": "The safeguards for women's night work (research 2026-12-15 item 18; OSH Code s.43): transport, GPS tracking, verified drivers, guards, CCTV, lighting, emergency numbers and an internal committee."
+   },
+   "NightSafeguards": {
+    "type": "object",
+    "required": [
+     "items",
+     "complete",
+     "confirmedAt",
+     "confirmedBy",
+     "rule"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SafeguardItem"
+      }
+     },
+     "complete": {
+      "type": "boolean",
+      "description": "Every item is in place and confirmed; with an employee's consent, a woman may be rostered at night."
+     },
+     "confirmedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "confirmedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Who confirmed, by name."
+     },
+     "rule": {
+      "type": "string",
+      "description": "The rule's text and source, shown as recorded, not judged."
+     }
+    }
+   },
+   "AttendanceSettings": {
+    "type": "object",
+    "required": [
+     "graceMinutes",
+     "safeguards",
+     "rules",
+     "version"
+    ],
+    "properties": {
+     "graceMinutes": {
+      "type": "integer",
+      "description": "Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only."
+     },
+     "safeguards": {
+      "$ref": "#/components/schemas/NightSafeguards"
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StateRule"
+      }
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
+     }
+    }
+   },
+   "AttendanceSettingsPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "graceMinutes"
+    ],
+    "properties": {
+     "graceMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 120
+     }
+    }
+   },
+   "NightSafeguardsPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "items"
+    ],
+    "properties": {
+     "items": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/SafeguardItem"
+      }
      }
     }
    },

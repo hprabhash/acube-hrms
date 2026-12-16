@@ -21,3 +21,17 @@ func (x problem) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) e
 	return x.Write(w)
 }
 func (x problem) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error { return x.Write(w) }
+
+func (x problem) VisitListShiftsResponse(w http.ResponseWriter) error            { return x.Write(w) }
+func (x problem) VisitCreateShiftResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitUpdateShiftResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitSetBranchDefaultShiftResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListShiftAssignmentsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitAssignShiftResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitGetAttendanceSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitUpdateAttendanceSettingsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitConfirmNightSafeguardsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetNightConsentResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitRecordNightConsentResponse(w http.ResponseWriter) error     { return x.Write(w) }

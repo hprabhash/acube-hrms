@@ -88,6 +88,8 @@ _day: &day
   leave: null
   holiday: null
   correction: null
+  shift: { id: 00000000-0000-7000-8000-00000000e921, name: General, startTime: "09:00", endTime: "18:00" }
+  marks: []
 _correction: &correction
   id: 00000000-0000-7000-8000-0000000000f6
   employee:
@@ -180,7 +182,7 @@ me-attendance-days:
           application/json:
             schema:
               $ref: "../components/attendance.yaml#/AttendanceMonth"
-            example: { month: "2026-12", data: [*day] }
+            example: { month: "2026-12", lateDays: 0, data: [*day] }
       "409": *r409
       "422": *r422
 
@@ -210,7 +212,7 @@ employee-attendance-days:
           application/json:
             schema:
               $ref: "../components/attendance.yaml#/AttendanceMonth"
-            example: { month: "2026-12", data: [*day] }
+            example: { month: "2026-12", lateDays: 0, data: [*day] }
       "404": *r404
       "422": *r422
 

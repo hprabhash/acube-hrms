@@ -89,18 +89,12 @@ func (h *Handlers) GetMyAttendanceToday(ctx context.Context, _ api.GetMyAttendan
 		if err != nil {
 			return err
 		}
-		d, err := leave.BusinessDate(ctx, tx)
+		// The attendance day: a night shift's punches after midnight stay on its start date (IMP-146).
+		day, ps, err := currentDay(ctx, tx, me)
 		if err != nil {
 			return err
 		}
-		ps, err := readPunches(ctx, tx, me, d, d)
-		if err != nil {
-			return err
-		}
-		out = api.Today{Date: openapi_types.Date{Time: d}, Punches: ps[d.Format(time.DateOnly)]}
-		if out.Punches == nil {
-			out.Punches = []api.Punch{}
-		}
+		out = api.Today{Date: openapi_types.Date{Time: day}, Punches: ps}
 		out.CheckedIn = len(out.Punches) > 0 && out.Punches[len(out.Punches)-1].Direction == api.PunchDirectionIn
 		return nil
 	})
@@ -127,12 +121,12 @@ func (h *Handlers) PunchMyAttendance(ctx context.Context, req api.PunchMyAttenda
 		if err := lock(ctx, tx, me); err != nil {
 			return err
 		}
-		var last *string
-		if err := tx.QueryRow(ctx, `SELECT (SELECT direction FROM attendance_punches WHERE employee_id = $1 AND work_date = (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)
-			ORDER BY punched_at DESC, id DESC LIMIT 1)`, me).Scan(&last); err != nil {
+		// The last punch of the current attendance day, night shifts kept on their start date (IMP-146).
+		_, today, err := currentDay(ctx, tx, me)
+		if err != nil {
 			return err
 		}
-		checkedIn := last != nil && *last == "in"
+		checkedIn := len(today) > 0 && today[len(today)-1].Direction == api.PunchDirectionIn
 		if dir == "in" && checkedIn {
 			return module.Conflict("already_checked_in", "You are already checked in")
 		}
@@ -177,10 +171,24 @@ type leaveDay struct {
 	full bool
 }
 
-func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first time.Time) (api.AttendanceMonth, error) {
+// readMonth is a month of days. withLimit adds the over_daily_limit mark, for the employee's
+// manager and attendance readers only (IMP-146).
+func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first time.Time, withLimit bool) (api.AttendanceMonth, error) {
 	out := api.AttendanceMonth{Month: first.Format("2006-01"), Data: []api.AttendanceDay{}}
 	last := first.AddDate(0, 1, -1)
 	cal, err := leave.ReadCalendar(ctx, tx, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	zone, err := companyZone(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	shifts, err := readShiftDays(ctx, tx, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	grace, err := graceMinutes(ctx, tx)
 	if err != nil {
 		return out, err
 	}
@@ -279,6 +287,19 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		if n, ok := cal.Holidays[k]; ok {
 			day.Holiday = module.Ptr(n)
 		}
+		day.Marks = []api.DayMark{}
+		if s := shifts[k]; s != nil && s.works(d) {
+			day.Shift = &api.DayShift{Id: s.id, Name: s.name, StartTime: minutesClock(s.start), EndTime: minutesClock(s.end)}
+			// Late: the first check-in after the start (a flexi shift's core start) plus the grace,
+			// on a working day of the shift that is not a holiday. Recorded only (BR-ATT-001).
+			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(grace) {
+				day.Marks = append(day.Marks, api.Late)
+				out.LateDays++
+			}
+		}
+		if s := shifts[k]; withLimit && s != nil && day.WorkedMinutes > s.capMinutes {
+			day.Marks = append(day.Marks, api.OverDailyLimit)
+		}
 		l, onLeave := leaves[k]
 		off := cal.Off[d.Weekday()]
 		if onLeave && day.Holiday == nil && !off {
@@ -314,7 +335,7 @@ func (h *Handlers) ListMyAttendanceDays(ctx context.Context, req api.ListMyAtten
 		if err != nil {
 			return err
 		}
-		out, err = readMonth(ctx, tx, me, first)
+		out, err = readMonth(ctx, tx, me, first, false)
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -345,7 +366,7 @@ func (h *Handlers) ListEmployeeAttendanceDays(ctx context.Context, req api.ListE
 		if err != nil {
 			return err
 		}
-		out, err = readMonth(ctx, tx, req.EmployeeId, first)
+		out, err = readMonth(ctx, tx, req.EmployeeId, first, true)
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {

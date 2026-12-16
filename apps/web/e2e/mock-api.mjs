@@ -504,6 +504,8 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
     leave: null,
     holiday: null,
     correction: null,
+    shift: null,
+    marks: [],
   };
   if (dow === 0 || dow === 6) return { ...blank, kind: "weekly_off" };
   if (i === 2)

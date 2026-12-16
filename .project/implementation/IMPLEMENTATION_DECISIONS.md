@@ -4653,6 +4653,92 @@ Built to the IMP-144 and IMP-145 spec on the IMP-144 API, test-first. Vitest RED
 
 ---
 
+## IMP-146 as built: shifts and attendance policy, API and database (2026-12-16)
+
+Built to the IMP-146 and IMP-147 spec on the BR-ATT-001 provisional defaults (decisions L196). Database first, test-first: `ACUBE_MIGRATE_TO=67 bash db/scripts/test.sh` failed only `92_shifts.sql` ("relation app.attendance_state_rules does not exist"). The Go handlers were written before their integration tests (not RED-first); the tests then found three faults, recorded below.
+
+- **Migration `00068_shifts.sql`:**
+  - **`app.attendance_state_rules`** (platform, read-only to `acube_app`). Each row names its source: "Provisional default (BR-ATT-001)", research 2026-12-15 items 3 and 17.
+
+    | State | Daily cap | Women's night window |
+    |---|---|---|
+    | IN-TN | 8 h | 20:00-06:00 |
+    | IN-KA | 9 h | 19:00-06:00 |
+    | IN-MH | 10 h | 21:30-07:00 |
+    | IN-TG | 10 h | 20:30-06:00 |
+    | `*` "State not set" | 8 h | 19:00-07:00 |
+
+    The `*` values are the strictest of the four and the company night window of the spec.
+  - **`shifts`:**
+    - columns: name 1-60, unique ignoring case; fixed or flexi; start; end (an end at or before the start crosses midnight); break 0-240; ISO weekdays; for flexi, core start, core end and net minutes (CHECK); active; source;
+    - never deleted;
+    - writes need all-branch `attendance.manage` (restrictive policies, column grants);
+    - every company, and each new one (trigger `tenants_attendance_defaults`), gets "General" 09:00-18:00, a 60-minute break, Monday to Friday, source "Provisional default (BR-ATT-001)".
+  - **`attendance_settings`** (one row per company):
+    - grace minutes, default 15 (0-120);
+    - the night safeguards checklist: eight keys from research item 18 (transport, gps, verified_drivers, guards, cctv, lighting, emergency_numbers, icc), with who confirmed it and when. The confirmer must be the bound user.
+  - **`night_consents`:**
+    - an employee's written consent from a date, revocable on a date; one open consent per employee; never deleted;
+    - writes need `attendance.manage` covering the employee; the recorder and revoker are stamped by trigger;
+    - a revoked consent stays revoked.
+  - **`branches.state_code`** is generated from the state text: Tamil Nadu, Karnataka, Maharashtra and Telangana map to IN-TN, IN-KA, IN-MH and IN-TG; any other state gives null, which uses `*`. **`branches.default_shift_id`** is set only through `app.app_set_branch_shift` or by an all-branch manager (guard trigger); an inactive shift is not set anew.
+  - **`employee_shift_assignments`:**
+    - employee, shift, effective_from, effective_to (exclusive);
+    - EXCLUDE on overlapping ranges; only the end changes later; never deleted;
+    - `attendance.manage` covering the employee.
+    - The definer guard refuses an inactive shift (23514). For an employee recorded as female, it refuses a shift crossing her branch state's night window (`app.shift_crosses_window`, a 48-hour clock) unless all eight safeguards are confirmed and an unrevoked consent was given on or before the start (SQLSTATE `ACB10`). Gender is read by the guard only.
+  - **Readers** (definer, `acube_app` only):
+    - `app.employee_shift_days(employee, from, to)`: each day's shift, from the assignment, else the branch default, with the state cap; at most 63 days; for the employee, their manager or covering attendance readers;
+    - `app.employee_night_rule(employee, on)`: the night window, no gender;
+    - `app.attendance_day(employee, at)`: the bound company only.
+  - **Night attribution** (spec item 5, research item 23). `app.attendance_day_of` (owner only) gives an instant's attendance day: the company date, or the day before when the previous day's shift crosses midnight and the instant is before its cutoff (the middle of the gap between that shift's end and its next start; 11:00 for 18:30-03:30). `app.stamp_attendance_punch` (00025) now stamps `work_date` with it and becomes a definer trigger. A night shift's punches therefore stay on its start date, and check-in and check-out alternate across midnight.
+  - Eight audit actions: `shift.created`, `shift.updated`, `shift.assigned`, `branch.default_shift_set`, `attendance.settings_updated`, `attendance.night_safeguards_confirmed`, `attendance.night_consent_recorded`, `attendance.night_consent_revoked`.
+  - Catalogue fingerprint `403 920612cb4daff543c507671f4911bb75`.
+- **Endpoints:**
+  - **Shifts.** `GET /shifts` (the shifts with the branches whose default each is, and the state rules); `POST /shifts` (Idempotency-Key); `PATCH /shifts/{shiftId}` (If-Match). Refusals:
+    - a span over 12 h gives 422 `/endTime` `spread_over`, naming its source;
+    - a flexi shift needs its core and net hours;
+    - when the shift is already in use, net hours above the strictest daily cap among its branches and assigned people give 422 `/startTime` `daily_cap`, naming the state and source;
+    - a duplicate name gives 409 `duplicate_name`.
+  - **A branch's shift.** `PUT /branches/{branchId}/default-shift` (`{shiftId|null}`, returns the Branch): 422 `/shiftId` `inactive`, `not_found` or `daily_cap` against the branch's state.
+  - **Assignments.** `GET /employees/{id}/shift-assignments` lists them newest first, with today's shift and where it comes from: `assignment`, `branch` or `none`. `POST` (Idempotency-Key) ends an open earlier assignment on the new start date and refuses:
+    - 422 `/effectiveFrom` `overlap` when the open one starts on or after the date;
+    - 422 `/shiftId` `inactive` or `daily_cap` (the employee's state);
+    - 409 `night_safeguards_missing`.
+  - **Settings.** `GET /attendance-settings` (grace, safeguards with completeness, who confirmed and the rule's text and source, the state rules); `PUT /attendance-settings` (grace, If-Match); `PUT /attendance-settings/night-safeguards` (items; stamped now by the caller).
+  - **Consent.** `GET /employees/{id}/night-consent`; `POST` with `{action: give|revoke, date}`:
+    - 409 `already_given` or `not_given`;
+    - a revoke ends the employee's assignments in progress on a shift crossing the state's night window on that date;
+    - a revoke is refused with 409 `night_assignment_scheduled` while such an assignment starts on or after that date.
+  - **Permissions.** Reads need `attendance.view` or `attendance.manage`. Shifts, settings, safeguards and a branch's shift need all-branch `attendance.manage` (otherwise 403). Assignments and consent need `attendance.manage` covering the employee (otherwise 404, or 403 without the permission).
+  - **Day facts.**
+    - `AttendanceDay` gains `shift` (on the shift's working weekdays) and `marks`.
+    - `late`: the first check-in after start + grace (flexi: core start + grace), on a working day of the shift that is not a holiday. At exactly start + grace it is not late; minutes are compared and seconds dropped.
+    - `over_daily_limit`: worked minutes above the state cap, on the employee endpoint only (manager and attendance readers), never on `/me`.
+    - `AttendanceMonth` gains `lateDays`.
+  - **Today and check-in.** Both use the attendance day, so a night shift's check-out after midnight closes its check-in.
+  - `Branch` gains `stateCode` and `defaultShiftId` (read-only here).
+- **Deviations and defaults (IMP-074):**
+  - `state_code` is derived from the state text, not set on its own, so the branch form needs no new field: a state other than the four uses "State not set".
+  - No branch gets a default shift by the migration: the General shift exists, but late marks start only when HR sets a branch's shift or assigns one. Existing attendance is unchanged.
+  - Revoking consent ends eligibility (spec item 4): assignments in progress end on the revoke date. Because an assignment cannot be withdrawn (only its end changes), a revoke is refused while a night assignment is scheduled after it (KL-119).
+  - The night refusal is one gender-neutral 409, so neither the refusal nor any answer names gender. That the refusal happens at all shows the rule applies; this is inherent to the rule, which the assigner has to act on.
+  - The 48-hour weekly limit and overtime are not checked (KL-119).
+- **Test findings fixed:**
+  - Punches were alternated by calendar date in the database, so a night shift's check-out after midnight was refused. Fixed by stamping the attendance day (above).
+  - Calling `app.employee_state_rules` from the handlers failed because it is owner-only. The handlers now read through `app.employee_shift_days` and the tables.
+  - The contract test's idempotent-operation count rose from 44 to 46 (`createShift`, `assignShift`).
+  - Test corrections:
+    - duplicate weekdays are refused by the contract (`uniqueItems`), so the test sends unique ones;
+    - Asha without attendance rights gets 403 (no permission), as elsewhere, not 404.
+
+    Neither weakens a check.
+- **Codex review (read-only):** one High and three Medium, each assessed.
+  - **High, fixed (RED first):** `app.attendance_day(tenant, employee, at)` let an unbound caller name any company. Now `app.attendance_day(employee, at)` uses the bound company and user only and requires a reader of the employee; the company-taking form `app.attendance_day_of` is owner-only. A test proves that an unbound call gets nothing, that another company and a non-reader get nothing, and that `acube_app` cannot execute `attendance_day_of`.
+  - **Medium, not valid:** "flexi late counts the core start plus grace." The spec (item 5) says "flexi: after the core start + grace"; `lateAfter` does exactly that, with a unit test.
+  - **Medium, kept as a conservative default:** "a consent revoked later still blocks an assignment starting before the revoke." A new night assignment needs consent in force when it is made. An assignment started before a recorded revoke date would run past it open-ended, so refusing is the safe reading; a new night assignment then needs a new consent.
+  - **Medium, not valid for the API:** "DETAIL names the missing prerequisite." The handler never returns the database DETAIL. The 409 is one generic, gender-neutral problem, and a test checks that it contains no "female", "gender", "woman" or " her ".
+- **Not built:** KL-119 (new). KL-93 and KL-97 updated.
 ## IMP-146 and IMP-147: Shifts and attendance policy (ATT-004, ATT-003 marks; BR-ATT-001), spec (2026-12-16)
 
 **Sources.**

@@ -19,7 +19,7 @@ GROUPS = [
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_pt_exemptions files employee_documents employee_change_requests"),
-    ("Attendance and timesheets", "attendance_punches attendance_corrections timesheet_weeks timesheet_entries"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries"),
     ("Leave", "leave_types leave_settings leave_requests leave_adjustments"),
     ("Assets", "assets asset_requests asset_custody"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
@@ -51,7 +51,7 @@ _PERSONAL = (
     "notification_deliveries notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
-    "attendance_punches attendance_corrections timesheet_weeks timesheet_entries leave_requests leave_adjustments "
+    "attendance_punches attendance_corrections employee_shift_assignments night_consents timesheet_weeks timesheet_entries leave_requests leave_adjustments "
     "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items"
 )
@@ -59,7 +59,7 @@ _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
-    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates project_settings master_values master_value_labels grades"
+    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates project_settings master_values master_value_labels grades shifts attendance_settings"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

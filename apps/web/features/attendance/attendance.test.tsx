@@ -25,6 +25,8 @@ const day = (date: string, over: Record<string, unknown> = {}) => ({
   leave: null,
   holiday: null,
   correction: null,
+  shift: null,
+  marks: [],
   ...over,
 });
 // December 2026: the 1st (Tue) worked 09:00–18:30 IST; the 2nd no record; the 3rd a holiday;

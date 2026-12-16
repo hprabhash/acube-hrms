@@ -1877,3 +1877,36 @@ Test-first: `masterdata-logic.test.ts` and `masterdata.test.tsx` failed to impor
 | Codex | `codex exec -s read-only` | one High (a stale rename could never succeed), fixed test-first; no Critical, Medium or Low |
 
 Not run: the whole real-API suite in one invocation (KL-115).
+### IMP-146: shifts and attendance policy API (2026-12-16)
+
+Database first, test-first: `ACUBE_MIGRATE_TO=67 bash db/scripts/test.sh` failed only `92_shifts.sql` ("relation app.attendance_state_rules does not exist"). The Codex High was also RED first: `92` failed with "function app.attendance_day_of(...) does not exist".
+
+The Go handlers were written before their integration tests, so the Go side was not RED-first. Those tests then found three faults, all fixed:
+- the punch stamp alternated by calendar date, refusing a night shift's check-out after midnight (now stamped by attendance day);
+- the handlers called the owner-only `app.employee_state_rules`;
+- the contract test's idempotent count was out of date (now 46).
+
+Test corrections, none weakening a check:
+- duplicate weekdays are refused by the contract, so the test sends unique ones;
+- a user without attendance rights gets 403, not 404.
+
+Corrections on the way to green: the catalogue's invoker and `acube_app` lists, the audit names, a missing `REVOKE ... FROM PUBLIC` on `shift_crosses_window`, and the contract's examples (Branch, AttendanceDay, AttendanceMonth), one missing 422 and one missing example.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 68 (103 PASS lines), incl. `92_shifts.sql`, `10_platform_catalog.sql` (fingerprint `403 920612cb4daff543c507671f4911bb75`), `16_audit_events.sql`, after the Codex fix |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 68) |
+| Data dictionary | generate, `--check`; `python -m unittest test_data_dictionary` | current (four tables under Attendance and timesheets); 10 tests OK |
+| DB scripts | permission codes; audit actions; tenant-filter queries | 55 codes (18 sensitive); 181 application and 64 reserved names match the contract's 206; 50 queries, 58 definer calls |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass (337 operations); no breaking changes (example IDs `e921`-`e923` registered) |
+| Go | `gofmt -l`; `go vet -tags integration ./...` | clean |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 54 packages ok; `contract` failed only on the idempotent count (44, now 46), then ok. After the Codex fix, `attendance`, `payroll`, `contract`, `isolation`, `serve` and `leave` ok again |
+| Codex | `codex exec -s read-only` | one High fixed test-first; three Medium assessed (two not valid, one kept as a conservative default) |
+| Web types | `npx tsc --noEmit -p .`; `npx vitest run features/attendance/` (apps/web) | clean (fixtures gain `shift` and `marks`); 9 passed |
+
+The tests cover:
+- `92`: the state rules and the General shift per company; rights (branch-limited, none, tenant B); unique names; no delete; the night-window cases; the night rule's refusal and allow paths, consent revocation and its stamps; overlap; branch shift rights; day resolution; isolation; the attendance day across midnight.
+- `TestShifts`, `TestDailyCap`, `TestNightWork`, `TestDayMarks`: late at exactly start + grace and one minute after, the flexi core, grace 0, over-daily-limit only for HR, the night shift on its start date, assignment history.
+- `TestLateMarksLeaveLossOfPayUnchanged` (payroll): three late days, and the November run's loss of pay is empty.
+
+Not run for this unit: Playwright and the web builds (the screens are IMP-147).

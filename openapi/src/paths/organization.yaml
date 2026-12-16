@@ -79,6 +79,8 @@ _branchA: &branchA
   name: Head office A
   city: null
   state: null
+  stateCode: null
+  defaultShiftId: null
   status: active
   version: '"1796962900529416"'
 _departmentA: &departmentA

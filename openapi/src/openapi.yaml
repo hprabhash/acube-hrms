@@ -551,6 +551,20 @@ paths:
     $ref: paths/masterdata.yaml#/grades
   /grades/{gradeId}:
     $ref: paths/masterdata.yaml#/grade
+  /shifts:
+    $ref: paths/shifts.yaml#/shifts
+  /shifts/{shiftId}:
+    $ref: paths/shifts.yaml#/shift
+  /branches/{branchId}/default-shift:
+    $ref: paths/shifts.yaml#/branch-default-shift
+  /employees/{employeeId}/shift-assignments:
+    $ref: paths/shifts.yaml#/employee-shift-assignments
+  /employees/{employeeId}/night-consent:
+    $ref: paths/shifts.yaml#/employee-night-consent
+  /attendance-settings:
+    $ref: paths/shifts.yaml#/attendance-settings
+  /attendance-settings/night-safeguards:
+    $ref: paths/shifts.yaml#/attendance-night-safeguards
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:

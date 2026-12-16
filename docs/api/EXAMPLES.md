@@ -88,5 +88,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000c902` | The approval request of that change | type employee.bank_change, pending |
 | `00000000-0000-7000-8000-00000000e901` | Tenant A's bank value Canara Bank (IMP-144) | a master value of the banks list, active |
 | `00000000-0000-7000-8000-00000000e911` | Tenant A's grade G2 Engineer I (IMP-144) | level 2, active, no CTC band |
+| `00000000-0000-7000-8000-00000000e921` | Tenant A's General shift (IMP-146) | 09:00-18:00, 60-minute break, Monday to Friday, provisional default |
+| `00000000-0000-7000-8000-00000000e922` | A shift assignment of tenant A (IMP-146) | the General shift from a date, open-ended |
+| `00000000-0000-7000-8000-00000000e923` | A night-work consent of tenant A (IMP-146) | given, not revoked |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

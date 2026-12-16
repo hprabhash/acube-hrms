@@ -1,0 +1,340 @@
+# Shifts and attendance policy (IMP-146, ATT-004; BR-ATT-001 provisional defaults, decisions L196).
+ShiftKind:
+  type: string
+  enum: [fixed, flexi]
+  x-enum-varnames: [ShiftKindFixed, ShiftKindFlexi]
+  description: fixed runs from start to end less the break; flexi has core hours and a number of net hours.
+ShiftWeekday:
+  type: integer
+  minimum: 1
+  maximum: 7
+  description: ISO weekday, 1 Monday to 7 Sunday.
+StateRule:
+  type: object
+  required: [stateCode, name, dailyCapMinutes, nightStart, nightEnd, source]
+  description: >-
+    The provisional settings of a state (BR-ATT-001): the most a shift may be worked in a day, and the
+    window in which women's night work needs consent and safeguards. `*` is the company value for a
+    branch whose state has none ("State not set"). Read-only; the owner changes them in a new version.
+  properties:
+    stateCode:
+      type: string
+    name:
+      type: string
+    dailyCapMinutes:
+      type: integer
+    nightStart:
+      $ref: "./attendance.yaml#/LocalTime"
+    nightEnd:
+      $ref: "./attendance.yaml#/LocalTime"
+    source:
+      type: string
+ShiftRef:
+  type: object
+  required: [id, name, kind, startTime, endTime]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    kind:
+      $ref: "#/ShiftKind"
+    startTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    endTime:
+      $ref: "./attendance.yaml#/LocalTime"
+Shift:
+  type: object
+  required: [id, name, kind, startTime, endTime, breakMinutes, weekdays, coreStart, coreEnd, netMinutes, crossesMidnight, active, source, branches, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    kind:
+      $ref: "#/ShiftKind"
+    startTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    endTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    breakMinutes:
+      type: integer
+    weekdays:
+      type: array
+      items:
+        $ref: "#/ShiftWeekday"
+    coreStart:
+      oneOf:
+        - $ref: "./attendance.yaml#/LocalTime"
+        - type: "null"
+    coreEnd:
+      oneOf:
+        - $ref: "./attendance.yaml#/LocalTime"
+        - type: "null"
+    netMinutes:
+      type: integer
+      description: The hours worked in a day, in minutes (fixed, the span less the break).
+    crossesMidnight:
+      type: boolean
+    active:
+      type: boolean
+    source:
+      type: [string, "null"]
+      description: Where a provided shift comes from, such as "Provisional default (BR-ATT-001)".
+    branches:
+      type: array
+      description: The branches whose default it is.
+      items:
+        $ref: "./common.yaml#/schemas/Ref"
+    version:
+      $ref: "./common.yaml#/schemas/Version"
+ShiftList:
+  type: object
+  required: [data, rules]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Shift"
+    rules:
+      type: array
+      items:
+        $ref: "#/StateRule"
+ShiftCreate:
+  type: object
+  additionalProperties: false
+  required: [name, kind, startTime, endTime, weekdays]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    kind:
+      $ref: "#/ShiftKind"
+    startTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    endTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    breakMinutes:
+      type: integer
+      minimum: 0
+      maximum: 240
+    weekdays:
+      type: array
+      minItems: 1
+      maxItems: 7
+      uniqueItems: true
+      items:
+        $ref: "#/ShiftWeekday"
+    coreStart:
+      $ref: "./attendance.yaml#/LocalTime"
+    coreEnd:
+      $ref: "./attendance.yaml#/LocalTime"
+    netMinutes:
+      type: integer
+      minimum: 30
+      maximum: 1440
+ShiftPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    startTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    endTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    breakMinutes:
+      type: integer
+      minimum: 0
+      maximum: 240
+    weekdays:
+      type: array
+      minItems: 1
+      maxItems: 7
+      uniqueItems: true
+      items:
+        $ref: "#/ShiftWeekday"
+    coreStart:
+      $ref: "./attendance.yaml#/LocalTime"
+    coreEnd:
+      $ref: "./attendance.yaml#/LocalTime"
+    netMinutes:
+      type: integer
+      minimum: 30
+      maximum: 1440
+    active:
+      type: boolean
+BranchShift:
+  type: object
+  additionalProperties: false
+  required: [shiftId]
+  properties:
+    shiftId:
+      type: [string, "null"]
+      format: uuid
+ShiftAssignment:
+  type: object
+  required: [id, shift, effectiveFrom, effectiveTo, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    shift:
+      $ref: "#/ShiftRef"
+    effectiveFrom:
+      type: string
+      format: date
+    effectiveTo:
+      type: [string, "null"]
+      format: date
+      description: The first day it no longer applies.
+    createdAt:
+      type: string
+      format: date-time
+ShiftAssignments:
+  type: object
+  required: [data, current, currentFrom]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/ShiftAssignment"
+    current:
+      description: Today's shift and where it comes from.
+      oneOf:
+        - $ref: "#/ShiftRef"
+        - type: "null"
+    currentFrom:
+      type: string
+      enum: [assignment, branch, none]
+ShiftAssignmentCreate:
+  type: object
+  additionalProperties: false
+  required: [shiftId, effectiveFrom]
+  properties:
+    shiftId:
+      type: string
+      format: uuid
+    effectiveFrom:
+      type: string
+      format: date
+SafeguardItem:
+  type: string
+  enum: [transport, gps, verified_drivers, guards, cctv, lighting, emergency_numbers, icc]
+  description: >-
+    The safeguards for women's night work (research 2026-12-15 item 18; OSH Code s.43): transport,
+    GPS tracking, verified drivers, guards, CCTV, lighting, emergency numbers and an internal committee.
+NightSafeguards:
+  type: object
+  required: [items, complete, confirmedAt, confirmedBy, rule]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/SafeguardItem"
+    complete:
+      type: boolean
+      description: Every item is in place and confirmed; with an employee's consent, a woman may be rostered at night.
+    confirmedAt:
+      type: [string, "null"]
+      format: date-time
+    confirmedBy:
+      type: [string, "null"]
+      description: Who confirmed, by name.
+    rule:
+      type: string
+      description: The rule's text and source, shown as recorded, not judged.
+NightSafeguardsPut:
+  type: object
+  additionalProperties: false
+  required: [items]
+  properties:
+    items:
+      type: array
+      uniqueItems: true
+      items:
+        $ref: "#/SafeguardItem"
+AttendanceSettings:
+  type: object
+  required: [graceMinutes, safeguards, rules, version]
+  properties:
+    graceMinutes:
+      type: integer
+      description: Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only.
+    safeguards:
+      $ref: "#/NightSafeguards"
+    rules:
+      type: array
+      items:
+        $ref: "#/StateRule"
+    version:
+      $ref: "./common.yaml#/schemas/Version"
+AttendanceSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [graceMinutes]
+  properties:
+    graceMinutes:
+      type: integer
+      minimum: 0
+      maximum: 120
+NightConsentRecord:
+  type: object
+  required: [id, givenOn, revokedOn]
+  properties:
+    id:
+      type: string
+      format: uuid
+    givenOn:
+      type: string
+      format: date
+    revokedOn:
+      type: [string, "null"]
+      format: date
+NightConsent:
+  type: object
+  required: [inForce, history]
+  properties:
+    inForce:
+      type: boolean
+      description: A written consent is recorded and not revoked.
+    history:
+      type: array
+      items:
+        $ref: "#/NightConsentRecord"
+NightConsentCreate:
+  type: object
+  additionalProperties: false
+  required: [action, date]
+  properties:
+    action:
+      type: string
+      enum: [give, revoke]
+    date:
+      type: string
+      format: date
+DayShift:
+  type: object
+  required: [id, name, startTime, endTime]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    startTime:
+      $ref: "./attendance.yaml#/LocalTime"
+    endTime:
+      $ref: "./attendance.yaml#/LocalTime"
+DayMark:
+  type: string
+  enum: [late, over_daily_limit]
+  description: >-
+    late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace;
+    over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.

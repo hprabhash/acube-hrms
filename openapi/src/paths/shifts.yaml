@@ -1,0 +1,509 @@
+# Shifts and attendance policy (IMP-146, ATT-004; BR-ATT-001 provisional defaults).
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_read: &read
+  permission: attendance.view
+  scopes: [branch, all]
+  resourceCheck: attendance.view or attendance.manage; records of the caller's organization only.
+_manageAll: &manageAll
+  permission: attendance.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+_readEmployee: &readEmployee
+  permission: attendance.view
+  scopes: [branch, all]
+  resourceCheck: attendance.view or attendance.manage covering the employee; otherwise 404.
+_manageEmployee: &manageEmployee
+  permission: attendance.manage
+  scopes: [branch, all]
+  resourceCheck: attendance.manage covering the employee's branch; otherwise 404.
+_shiftId: &shiftId
+  name: shiftId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+_employeeId: &employeeId
+  name: employeeId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+_branchId: &branchId
+  name: branchId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+_rule: &rule
+  stateCode: IN-TN
+  name: Tamil Nadu
+  dailyCapMinutes: 480
+  nightStart: "20:00"
+  nightEnd: "06:00"
+  source: "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+_shift: &shift
+  id: 00000000-0000-7000-8000-00000000e921
+  name: General
+  kind: fixed
+  startTime: "09:00"
+  endTime: "18:00"
+  breakMinutes: 60
+  weekdays: [1, 2, 3, 4, 5]
+  coreStart: null
+  coreEnd: null
+  netMinutes: 480
+  crossesMidnight: false
+  active: true
+  source: Provisional default (BR-ATT-001)
+  branches:
+    - id: 00000000-0000-7000-8000-0000000000a2
+      name: Chennai head office
+  version: '"1796962900529430"'
+_shiftRef: &shiftRef
+  id: 00000000-0000-7000-8000-00000000e921
+  name: General
+  kind: fixed
+  startTime: "09:00"
+  endTime: "18:00"
+_assignment: &assignment
+  id: 00000000-0000-7000-8000-00000000e922
+  shift: *shiftRef
+  effectiveFrom: "2026-12-21"
+  effectiveTo: null
+  createdAt: "2026-12-16T05:00:00Z"
+_settings: &settings
+  graceMinutes: 15
+  safeguards:
+    items: [transport, gps]
+    complete: false
+    confirmedAt: null
+    confirmedBy: null
+    rule: "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+  rules: [*rule]
+  version: '"1796962900529431"'
+
+shifts:
+  get:
+    operationId: listShifts
+    tags: [Attendance]
+    summary: Shifts
+    description: >-
+      The company's shifts, inactive ones included, with the branches whose default each is, and the
+      state rules that bound them (daily cap and night window, with their sources; BR-ATT-001).
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The shifts.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/ShiftList"
+            example:
+              data: [*shift]
+              rules: [*rule]
+  post:
+    operationId: createShift
+    tags: [Attendance]
+    summary: Add a shift
+    description: >-
+      A fixed shift needs no core hours; a flexi shift needs its core start and end and its net hours.
+      An end at or before the start crosses midnight. Refused with 422 when the span is more than the
+      12-hour spread-over (`/endTime` spread_over), or the hours worked exceed the strictest daily cap of
+      the branches already using it (`/startTime` daily_cap); the problem names the setting's source.
+      Names are unique ignoring case (409 duplicate_name).
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: shift.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/ShiftCreate"
+          example:
+            name: US support
+            kind: fixed
+            startTime: "18:30"
+            endTime: "03:30"
+            breakMinutes: 60
+            weekdays: [1, 2, 3, 4, 5]
+    responses:
+      <<: *guarded
+      "201":
+        description: Added, active.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/Shift"
+            example: *shift
+      "409": *r409
+      "422": *r422
+
+shift:
+  parameters:
+    - *shiftId
+  patch:
+    operationId: updateShift
+    tags: [Attendance]
+    summary: Change a shift
+    description: >-
+      Changes the times, weekdays or name, or makes it inactive (it stays on assignments and branches
+      but is not assigned anew). The same spread-over and daily-cap checks apply. Shifts are never deleted.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: shift.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/ShiftPatch"
+          example:
+            breakMinutes: 45
+    responses:
+      <<: *guarded
+      "200":
+        description: The shift after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/Shift"
+            example: *shift
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+branch-default-shift:
+  parameters:
+    - *branchId
+  put:
+    operationId: setBranchDefaultShift
+    tags: [Attendance]
+    summary: Set a branch's shift
+    description: >-
+      The shift of the branch's people who have no assignment of their own; null clears it. An inactive
+      shift is not set anew (422 `/shiftId` inactive); one longer than the branch state's daily cap is
+      refused (422 `/shiftId` daily_cap).
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: branch.default_shift_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/BranchShift"
+          example:
+            shiftId: 00000000-0000-7000-8000-00000000e921
+    responses:
+      <<: *guarded
+      "200":
+        description: The branch.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/Branch"
+            example:
+              id: 00000000-0000-7000-8000-0000000000a2
+              code: HO
+              name: Chennai head office
+              city: Chennai
+              state: Tamil Nadu
+              stateCode: IN-TN
+              defaultShiftId: 00000000-0000-7000-8000-00000000e921
+              status: active
+              version: '"1796962900529432"'
+      "404": *r404
+      "422": *r422
+
+employee-shift-assignments:
+  parameters:
+    - *employeeId
+  get:
+    operationId: listShiftAssignments
+    tags: [Attendance]
+    summary: An employee's shifts
+    description: The employee's assignments, newest first, and today's shift with where it comes from (their assignment, their branch's default, or none).
+    x-acube-authorization: *readEmployee
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The assignments.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/ShiftAssignments"
+            example:
+              data: [*assignment]
+              current: *shiftRef
+              currentFrom: assignment
+      "404": *r404
+  post:
+    operationId: assignShift
+    tags: [Attendance]
+    summary: Change an employee's shift
+    description: >-
+      From a date on: an open assignment that began earlier ends on that date; one starting on or
+      after it is refused (422 `/effectiveFrom` overlap). An inactive shift is refused (422 `/shiftId`
+      inactive), as is one longer than the state's daily cap (422 `/shiftId` daily_cap). A shift that
+      crosses the state's night window, for an employee recorded as a woman, needs the company's
+      safeguards confirmed and her written consent in force (409 night_safeguards_missing).
+    security: *unsafe
+    x-acube-authorization: *manageEmployee
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: shift.assigned
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/ShiftAssignmentCreate"
+          example:
+            shiftId: 00000000-0000-7000-8000-00000000e921
+            effectiveFrom: "2026-12-21"
+    responses:
+      <<: *guarded
+      "201":
+        description: Assigned.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/ShiftAssignment"
+            example: *assignment
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+attendance-settings:
+  get:
+    operationId: getAttendanceSettings
+    tags: [Attendance]
+    summary: Attendance settings
+    description: The grace minutes, the night safeguards, and the state rules read-only with their sources.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/AttendanceSettings"
+            example: *settings
+  put:
+    operationId: updateAttendanceSettings
+    tags: [Attendance]
+    summary: Change the grace minutes
+    description: The minutes after a shift's start before a check-in is marked late. A late mark is recorded only; it never becomes leave or loss of pay.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: attendance.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/AttendanceSettingsPut"
+          example:
+            graceMinutes: 10
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/AttendanceSettings"
+            example: *settings
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+attendance-night-safeguards:
+  put:
+    operationId: confirmNightSafeguards
+    tags: [Attendance]
+    summary: Confirm the night safeguards
+    description: Records which safeguards are in place, confirmed by the caller now. All eight are needed before a woman is rostered at night.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: attendance.night_safeguards_confirmed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/NightSafeguardsPut"
+          example:
+            items: [transport, gps, verified_drivers, guards, cctv, lighting, emergency_numbers, icc]
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/AttendanceSettings"
+            example: *settings
+      "422": *r422
+
+employee-night-consent:
+  parameters:
+    - *employeeId
+  get:
+    operationId: getNightConsent
+    tags: [Attendance]
+    summary: An employee's night-work consent
+    description: Whether written consent is in force, and its history.
+    x-acube-authorization: *readEmployee
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The consent.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/NightConsent"
+            example:
+              inForce: true
+              history:
+                - id: 00000000-0000-7000-8000-00000000e923
+                  givenOn: "2026-12-15"
+                  revokedOn: null
+      "404": *r404
+  post:
+    operationId: recordNightConsent
+    tags: [Attendance]
+    summary: Record or revoke night-work consent
+    description: >-
+      give records the employee's written consent from a date (409 already_given when one is in force);
+      revoke ends it on a date (409 not_given when none is). Revoking ends eligibility: the employee's
+      assignments in progress on a shift crossing the state's night window end on that date, and one that
+      would start on or after it refuses the revoke (409 night_assignment_scheduled), as an assignment cannot
+      be withdrawn. A new night assignment then needs a new consent.
+    security: *unsafe
+    x-acube-authorization: *manageEmployee
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.night_consent_recorded / attendance.night_consent_revoked
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/NightConsentCreate"
+          example:
+            action: give
+            date: "2026-12-15"
+    responses:
+      <<: *guarded
+      "200":
+        description: The consent afterwards.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/NightConsent"
+            example:
+              inForce: true
+              history:
+                - id: 00000000-0000-7000-8000-00000000e923
+                  givenOn: "2026-12-15"
+                  revokedOn: null
+      "404": *r404
+      "409": *r409
+      "422": *r422

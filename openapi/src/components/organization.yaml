@@ -102,8 +102,15 @@ OrgCode:
   pattern: "^[A-Z0-9][A-Z0-9_-]{0,19}$"
 Branch:
   type: object
-  required: [id, code, name, city, state, status, version]
+  required: [id, code, name, city, state, stateCode, defaultShiftId, status, version]
   properties:
+    stateCode:
+      type: [string, "null"]
+      description: The state's ISO code (IN-TN, IN-KA, IN-MH, IN-TG), derived from state for the four with shift settings (IMP-146); null uses the company values.
+    defaultShiftId:
+      type: [string, "null"]
+      format: uuid
+      description: The shift of the branch's people without one of their own (IMP-146); set with PUT /branches/{branchId}/default-shift.
     id:
       type: string
       format: uuid

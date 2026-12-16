@@ -64,6 +64,18 @@ func (Unserved) ListAssignments(context.Context, ListAssignmentsRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetAttendanceSettings(context.Context, GetAttendanceSettingsRequestObject) (GetAttendanceSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateAttendanceSettings(context.Context, UpdateAttendanceSettingsRequestObject) (UpdateAttendanceSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ConfirmNightSafeguards(context.Context, ConfirmNightSafeguardsRequestObject) (ConfirmNightSafeguardsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceCorrections(context.Context, ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -133,6 +145,10 @@ func (Unserved) CreateBranch(context.Context, CreateBranchRequestObject) (Create
 }
 
 func (Unserved) UpdateBranch(context.Context, UpdateBranchRequestObject) (UpdateBranchResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetBranchDefaultShift(context.Context, SetBranchDefaultShiftRequestObject) (SetBranchDefaultShiftResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -244,6 +260,14 @@ func (Unserved) ListEmployeeLeaveBalances(context.Context, ListEmployeeLeaveBala
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetNightConsent(context.Context, GetNightConsentRequestObject) (GetNightConsentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RecordNightConsent(context.Context, RecordNightConsentRequestObject) (RecordNightConsentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetEmployeePan(context.Context, GetEmployeePanRequestObject) (GetEmployeePanResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -277,6 +301,14 @@ func (Unserved) ListEmployeeSalaries(context.Context, ListEmployeeSalariesReques
 }
 
 func (Unserved) CreateEmployeeSalary(context.Context, CreateEmployeeSalaryRequestObject) (CreateEmployeeSalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListShiftAssignments(context.Context, ListShiftAssignmentsRequestObject) (ListShiftAssignmentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AssignShift(context.Context, AssignShiftRequestObject) (AssignShiftResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1241,6 +1273,18 @@ func (Unserved) UpdatePlannerSettings(context.Context, UpdatePlannerSettingsRequ
 }
 
 func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListShifts(context.Context, ListShiftsRequestObject) (ListShiftsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateShift(context.Context, CreateShiftRequestObject) (CreateShiftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateShift(context.Context, UpdateShiftRequestObject) (UpdateShiftResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

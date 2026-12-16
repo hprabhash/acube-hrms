@@ -265,6 +265,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Attendance settings
+         * @description The grace minutes, the night safeguards, and the state rules read-only with their sources.
+         */
+        readonly get: operations["getAttendanceSettings"];
+        /**
+         * Change the grace minutes
+         * @description The minutes after a shift's start before a check-in is marked late. A late mark is recorded only; it never becomes leave or loss of pay.
+         */
+        readonly put: operations["updateAttendanceSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance-settings/night-safeguards": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Confirm the night safeguards
+         * @description Records which safeguards are in place, confirmed by the caller now. All eight are needed before a woman is rostered at night.
+         */
+        readonly put: operations["confirmNightSafeguards"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/corrections": {
         readonly parameters: {
             readonly query?: never;
@@ -611,6 +655,28 @@ export type paths = {
          * @description The code cannot change. Deactivating a branch keeps its history.
          */
         readonly patch: operations["updateBranch"];
+        readonly trace?: never;
+    };
+    readonly "/branches/{branchId}/default-shift": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set a branch's shift
+         * @description The shift of the branch's people who have no assignment of their own; null clears it. An inactive shift is not set anew (422 `/shiftId` inactive); one longer than the branch state's daily cap is refused (422 `/shiftId` daily_cap).
+         */
+        readonly put: operations["setBranchDefaultShift"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/change-requests": {
@@ -1055,6 +1121,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/night-consent": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's night-work consent
+         * @description Whether written consent is in force, and its history.
+         */
+        readonly get: operations["getNightConsent"];
+        readonly put?: never;
+        /**
+         * Record or revoke night-work consent
+         * @description give records the employee's written consent from a date (409 already_given when one is in force); revoke ends it on a date (409 not_given when none is). Revoking ends eligibility: the employee's assignments in progress on a shift crossing the state's night window end on that date, and one that would start on or after it refuses the revoke (409 night_assignment_scheduled), as an assignment cannot be withdrawn. A new night assignment then needs a new consent.
+         */
+        readonly post: operations["recordNightConsent"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/pan": {
         readonly parameters: {
             readonly query?: never;
@@ -1175,6 +1267,32 @@ export type paths = {
          * @description Records the employee's salary from a date, split by the structure (the same rules and 422s as the preview). One revision per date (409 revision_exists). Not before the employee joined (422 /effectiveFrom). Nobody records their own salary (403). A revision is never edited; a later one supersedes it.
          */
         readonly post: operations["createEmployeeSalary"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/shift-assignments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's shifts
+         * @description The employee's assignments, newest first, and today's shift with where it comes from (their assignment, their branch's default, or none).
+         */
+        readonly get: operations["listShiftAssignments"];
+        readonly put?: never;
+        /**
+         * Change an employee's shift
+         * @description From a date on: an open assignment that began earlier ends on that date; one starting on or after it is refused (422 `/effectiveFrom` overlap). An inactive shift is refused (422 `/shiftId` inactive), as is one longer than the state's daily cap (422 `/shiftId` daily_cap). A shift that crosses the state's night window, for an employee recorded as a woman, needs the company's safeguards confirmed and her written consent in force (409 night_safeguards_missing).
+         */
+        readonly post: operations["assignShift"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5473,6 +5591,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/shifts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Shifts
+         * @description The company's shifts, inactive ones included, with the branches whose default each is, and the state rules that bound them (daily cap and night window, with their sources; BR-ATT-001).
+         */
+        readonly get: operations["listShifts"];
+        readonly put?: never;
+        /**
+         * Add a shift
+         * @description A fixed shift needs no core hours; a flexi shift needs its core start and end and its net hours. An end at or before the start crosses midnight. Refused with 422 when the span is more than the 12-hour spread-over (`/endTime` spread_over), or the hours worked exceed the strictest daily cap of the branches already using it (`/startTime` daily_cap); the problem names the setting's source. Names are unique ignoring case (409 duplicate_name).
+         */
+        readonly post: operations["createShift"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/shifts/{shiftId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly shiftId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        /**
+         * Change a shift
+         * @description Changes the times, weekdays or name, or makes it inactive (it stays on assignments and branches but is not assigned anew). The same spread-over and daily-cap checks apply. Shifts are never deleted.
+         */
+        readonly patch: operations["updateShift"];
+        readonly trace?: never;
+    };
     readonly "/team/reimbursements": {
         readonly parameters: {
             readonly query?: never;
@@ -6192,7 +6356,7 @@ export type components = {
             readonly firstIn: string | null;
             readonly holiday: string | null;
             /**
-             * @description What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No late or absent marks (BR-ATT-001 open).
+             * @description What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No absent or half-day status (BR-ATT-001 open); a late mark is in `marks` (IMP-146).
              * @enum {string}
              */
             readonly kind: "worked" | "weekly_off" | "holiday" | "leave" | "no_record" | "upcoming";
@@ -6200,12 +6364,17 @@ export type components = {
             readonly lastOut: string | null;
             /** @description The name of approved leave on the day, if any (a half day too). */
             readonly leave: string | null;
+            readonly marks: readonly components["schemas"]["DayMark"][];
             readonly punches: readonly components["schemas"]["Punch"][];
+            /** @description The day's scheduled shift (IMP-146), from the employee's assignment or their branch's default; null when none. A shift crossing midnight keeps its punches on its start date. */
+            readonly shift: components["schemas"]["DayShift"] | null;
             /** @description Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches. */
             readonly workedMinutes: number;
         };
         readonly AttendanceMonth: {
             readonly data: readonly components["schemas"]["AttendanceDay"][];
+            /** @description Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay. */
+            readonly lateDays: number;
             readonly month: string;
         };
         readonly AttendanceReport: {
@@ -6224,6 +6393,16 @@ export type components = {
             readonly department: components["schemas"]["Ref"] | null;
             /** @description People who checked in at least once. */
             readonly people: number;
+        };
+        readonly AttendanceSettings: {
+            /** @description Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only. */
+            readonly graceMinutes: number;
+            readonly rules: readonly components["schemas"]["StateRule"][];
+            readonly safeguards: components["schemas"]["NightSafeguards"];
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly AttendanceSettingsPut: {
+            readonly graceMinutes: number;
         };
         /**
          * @description Everyone in the company, one branch, or one department (the employee's current position).
@@ -6346,10 +6525,17 @@ export type components = {
         readonly Branch: {
             readonly city: string | null;
             readonly code: components["schemas"]["OrgCode"];
+            /**
+             * Format: uuid
+             * @description The shift of the branch's people without one of their own (IMP-146); set with PUT /branches/{branchId}/default-shift.
+             */
+            readonly defaultShiftId: string | null;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
             readonly state: string | null;
+            /** @description The state's ISO code (IN-TN, IN-KA, IN-MH, IN-TG), derived from state for the four with shift settings (IMP-146); null uses the company values. */
+            readonly stateCode: string | null;
             readonly status: components["schemas"]["ActiveStatus"];
             readonly version: components["schemas"]["Version"];
         };
@@ -6367,6 +6553,10 @@ export type components = {
             readonly name?: string;
             readonly state?: string | null;
             readonly status?: components["schemas"]["ActiveStatus"];
+        };
+        readonly BranchShift: {
+            /** Format: uuid */
+            readonly shiftId: string | null;
         };
         readonly ChangePasswordRequest: {
             readonly currentPassword: string;
@@ -6646,8 +6836,20 @@ export type components = {
                 readonly reason: "weekly_off" | "holiday";
             }[];
         };
+        /**
+         * @description late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.
+         * @enum {string}
+         */
+        readonly DayMark: "late" | "over_daily_limit";
         /** @description A count of days in halves, as a string (for example `"1.5"`). */
         readonly Days: string;
+        readonly DayShift: {
+            readonly endTime: components["schemas"]["LocalTime"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly startTime: components["schemas"]["LocalTime"];
+        };
         readonly Delivery: {
             /** @enum {string} */
             readonly channel: "email";
@@ -7972,6 +8174,39 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
+        };
+        readonly NightConsent: {
+            readonly history: readonly components["schemas"]["NightConsentRecord"][];
+            /** @description A written consent is recorded and not revoked. */
+            readonly inForce: boolean;
+        };
+        readonly NightConsentCreate: {
+            /** @enum {string} */
+            readonly action: "give" | "revoke";
+            /** Format: date */
+            readonly date: string;
+        };
+        readonly NightConsentRecord: {
+            /** Format: date */
+            readonly givenOn: string;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly revokedOn: string | null;
+        };
+        readonly NightSafeguards: {
+            /** @description Every item is in place and confirmed; with an employee's consent, a woman may be rostered at night. */
+            readonly complete: boolean;
+            /** Format: date-time */
+            readonly confirmedAt: string | null;
+            /** @description Who confirmed, by name. */
+            readonly confirmedBy: string | null;
+            readonly items: readonly components["schemas"]["SafeguardItem"][];
+            /** @description The rule's text and source, shown as recorded, not judged. */
+            readonly rule: string;
+        };
+        readonly NightSafeguardsPut: {
+            readonly items: readonly components["schemas"]["SafeguardItem"][];
         };
         readonly Notification: {
             readonly body: string | null;
@@ -9375,6 +9610,11 @@ export type components = {
         };
         /** @description Indian rupees as a decimal string, like "40000.00". */
         readonly Rupees: string;
+        /**
+         * @description The safeguards for women's night work (research 2026-12-15 item 18; OSH Code s.43): transport, GPS tracking, verified drivers, guards, CCTV, lighting, emergency numbers and an internal committee.
+         * @enum {string}
+         */
+        readonly SafeguardItem: "transport" | "gps" | "verified_drivers" | "guards" | "cctv" | "lighting" | "emergency_numbers" | "icc";
         readonly SalaryComponent: {
             readonly active: boolean;
             readonly code: components["schemas"]["ComponentCode"];
@@ -9645,6 +9885,95 @@ export type components = {
             readonly runStatus: components["schemas"]["PayrollRunStatus"];
             readonly status: components["schemas"]["ExitStatus"];
         };
+        readonly Shift: {
+            readonly active: boolean;
+            /** @description The branches whose default it is. */
+            readonly branches: readonly components["schemas"]["Ref"][];
+            readonly breakMinutes: number;
+            readonly coreEnd: components["schemas"]["LocalTime"] | null;
+            readonly coreStart: components["schemas"]["LocalTime"] | null;
+            readonly crossesMidnight: boolean;
+            readonly endTime: components["schemas"]["LocalTime"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["ShiftKind"];
+            readonly name: string;
+            /** @description The hours worked in a day, in minutes (fixed, the span less the break). */
+            readonly netMinutes: number;
+            /** @description Where a provided shift comes from, such as "Provisional default (BR-ATT-001)". */
+            readonly source: string | null;
+            readonly startTime: components["schemas"]["LocalTime"];
+            readonly version: components["schemas"]["Version"];
+            readonly weekdays: readonly components["schemas"]["ShiftWeekday"][];
+        };
+        readonly ShiftAssignment: {
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            /**
+             * Format: date
+             * @description The first day it no longer applies.
+             */
+            readonly effectiveTo: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly shift: components["schemas"]["ShiftRef"];
+        };
+        readonly ShiftAssignmentCreate: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            /** Format: uuid */
+            readonly shiftId: string;
+        };
+        readonly ShiftAssignments: {
+            /** @description Today's shift and where it comes from. */
+            readonly current: components["schemas"]["ShiftRef"] | null;
+            /** @enum {string} */
+            readonly currentFrom: "assignment" | "branch" | "none";
+            readonly data: readonly components["schemas"]["ShiftAssignment"][];
+        };
+        readonly ShiftCreate: {
+            readonly breakMinutes?: number;
+            readonly coreEnd?: components["schemas"]["LocalTime"];
+            readonly coreStart?: components["schemas"]["LocalTime"];
+            readonly endTime: components["schemas"]["LocalTime"];
+            readonly kind: components["schemas"]["ShiftKind"];
+            readonly name: string;
+            readonly netMinutes?: number;
+            readonly startTime: components["schemas"]["LocalTime"];
+            readonly weekdays: readonly components["schemas"]["ShiftWeekday"][];
+        };
+        /**
+         * @description fixed runs from start to end less the break; flexi has core hours and a number of net hours.
+         * @enum {string}
+         */
+        readonly ShiftKind: "fixed" | "flexi";
+        readonly ShiftList: {
+            readonly data: readonly components["schemas"]["Shift"][];
+            readonly rules: readonly components["schemas"]["StateRule"][];
+        };
+        readonly ShiftPatch: {
+            readonly active?: boolean;
+            readonly breakMinutes?: number;
+            readonly coreEnd?: components["schemas"]["LocalTime"];
+            readonly coreStart?: components["schemas"]["LocalTime"];
+            readonly endTime?: components["schemas"]["LocalTime"];
+            readonly name?: string;
+            readonly netMinutes?: number;
+            readonly startTime?: components["schemas"]["LocalTime"];
+            readonly weekdays?: readonly components["schemas"]["ShiftWeekday"][];
+        };
+        readonly ShiftRef: {
+            readonly endTime: components["schemas"]["LocalTime"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["ShiftKind"];
+            readonly name: string;
+            readonly startTime: components["schemas"]["LocalTime"];
+        };
+        /** @description ISO weekday, 1 Monday to 7 Sunday. */
+        readonly ShiftWeekday: number;
         /** @description A positive or negative count of days in halves, as a string. */
         readonly SignedDays: string;
         readonly SignedIn: {
@@ -9673,6 +10002,15 @@ export type components = {
          * @enum {string}
          */
         readonly StartHalf: "full" | "second_half";
+        /** @description The provisional settings of a state (BR-ATT-001): the most a shift may be worked in a day, and the window in which women's night work needs consent and safeguards. `*` is the company value for a branch whose state has none ("State not set"). Read-only; the owner changes them in a new version. */
+        readonly StateRule: {
+            readonly dailyCapMinutes: number;
+            readonly name: string;
+            readonly nightEnd: components["schemas"]["LocalTime"];
+            readonly nightStart: components["schemas"]["LocalTime"];
+            readonly source: string;
+            readonly stateCode: string;
+        };
         readonly StatutoryDue: {
             /** @enum {string} */
             readonly code: "EPF" | "ESI" | "PT" | "LWF" | "TDS";
@@ -11621,6 +11959,196 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getAttendanceSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "graceMinutes": 15,
+                     *       "safeguards": {
+                     *         "items": [
+                     *           "transport",
+                     *           "gps"
+                     *         ],
+                     *         "complete": false,
+                     *         "confirmedAt": null,
+                     *         "confirmedBy": null,
+                     *         "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+                     *       },
+                     *       "rules": [
+                     *         {
+                     *           "stateCode": "IN-TN",
+                     *           "name": "Tamil Nadu",
+                     *           "dailyCapMinutes": 480,
+                     *           "nightStart": "20:00",
+                     *           "nightEnd": "06:00",
+                     *           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529431\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateAttendanceSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "graceMinutes": 10
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendanceSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "graceMinutes": 15,
+                     *       "safeguards": {
+                     *         "items": [
+                     *           "transport",
+                     *           "gps"
+                     *         ],
+                     *         "complete": false,
+                     *         "confirmedAt": null,
+                     *         "confirmedBy": null,
+                     *         "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+                     *       },
+                     *       "rules": [
+                     *         {
+                     *           "stateCode": "IN-TN",
+                     *           "name": "Tamil Nadu",
+                     *           "dailyCapMinutes": 480,
+                     *           "nightStart": "20:00",
+                     *           "nightEnd": "06:00",
+                     *           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529431\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly confirmNightSafeguards: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "items": [
+                 *         "transport",
+                 *         "gps",
+                 *         "verified_drivers",
+                 *         "guards",
+                 *         "cctv",
+                 *         "lighting",
+                 *         "emergency_numbers",
+                 *         "icc"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NightSafeguardsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "graceMinutes": 15,
+                     *       "safeguards": {
+                     *         "items": [
+                     *           "transport",
+                     *           "gps"
+                     *         ],
+                     *         "complete": false,
+                     *         "confirmedAt": null,
+                     *         "confirmedBy": null,
+                     *         "rule": "Women may work between the state's night hours only with their written consent and the safeguards in place (OSH Code s.43; research 2026-12-15 item 18). Recorded, not judged."
+                     *       },
+                     *       "rules": [
+                     *         {
+                     *           "stateCode": "IN-TN",
+                     *           "name": "Tamil Nadu",
+                     *           "dailyCapMinutes": 480,
+                     *           "nightStart": "20:00",
+                     *           "nightEnd": "06:00",
+                     *           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529431\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAttendanceCorrections: {
         readonly parameters: {
             readonly query?: {
@@ -12331,6 +12859,8 @@ export interface operations {
                      *           "name": "Head office A",
                      *           "city": null,
                      *           "state": null,
+                     *           "stateCode": null,
+                     *           "defaultShiftId": null,
                      *           "status": "active",
                      *           "version": "\"1796962900529416\""
                      *         }
@@ -12384,6 +12914,8 @@ export interface operations {
                      *       "name": "Head office A",
                      *       "city": null,
                      *       "state": null,
+                     *       "stateCode": null,
+                     *       "defaultShiftId": null,
                      *       "status": "active",
                      *       "version": "\"1796962900529416\""
                      *     }
@@ -12437,6 +12969,8 @@ export interface operations {
                      *       "name": "Head office A",
                      *       "city": null,
                      *       "state": null,
+                     *       "stateCode": null,
+                     *       "defaultShiftId": null,
                      *       "status": "active",
                      *       "version": "\"1796962900529416\""
                      *     }
@@ -12451,6 +12985,58 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setBranchDefaultShift: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "shiftId": "00000000-0000-7000-8000-00000000e921"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BranchShift"];
+            };
+        };
+        readonly responses: {
+            /** @description The branch. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a2",
+                     *       "code": "HO",
+                     *       "name": "Chennai head office",
+                     *       "city": "Chennai",
+                     *       "state": "Tamil Nadu",
+                     *       "stateCode": "IN-TN",
+                     *       "defaultShiftId": "00000000-0000-7000-8000-00000000e921",
+                     *       "status": "active",
+                     *       "version": "\"1796962900529432\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Branch"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -13400,6 +13986,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "month": "2026-12",
+                     *       "lateDays": 0,
                      *       "data": [
                      *         {
                      *           "date": "2026-12-11",
@@ -13417,7 +14004,14 @@ export interface operations {
                      *           "workedMinutes": 0,
                      *           "leave": null,
                      *           "holiday": null,
-                     *           "correction": null
+                     *           "correction": null,
+                     *           "shift": {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           "marks": []
                      *         }
                      *       ]
                      *     }
@@ -14000,6 +14594,98 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getNightConsent: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The consent. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inForce": true,
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e923",
+                     *           "givenOn": "2026-12-15",
+                     *           "revokedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["NightConsent"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly recordNightConsent: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "action": "give",
+                 *       "date": "2026-12-15"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NightConsentCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The consent afterwards. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "inForce": true,
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e923",
+                     *           "givenOn": "2026-12-15",
+                     *           "revokedOn": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["NightConsent"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getEmployeePan: {
         readonly parameters: {
             readonly query?: never;
@@ -14457,6 +15143,121 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["EmployeeSalary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listShiftAssignments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The assignments. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e922",
+                     *           "shift": {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "kind": "fixed",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           "effectiveFrom": "2026-12-21",
+                     *           "effectiveTo": null,
+                     *           "createdAt": "2026-12-16T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "current": {
+                     *         "id": "00000000-0000-7000-8000-00000000e921",
+                     *         "name": "General",
+                     *         "kind": "fixed",
+                     *         "startTime": "09:00",
+                     *         "endTime": "18:00"
+                     *       },
+                     *       "currentFrom": "assignment"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ShiftAssignments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly assignShift: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "shiftId": "00000000-0000-7000-8000-00000000e921",
+                 *       "effectiveFrom": "2026-12-21"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ShiftAssignmentCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Assigned. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e922",
+                     *       "shift": {
+                     *         "id": "00000000-0000-7000-8000-00000000e921",
+                     *         "name": "General",
+                     *         "kind": "fixed",
+                     *         "startTime": "09:00",
+                     *         "endTime": "18:00"
+                     *       },
+                     *       "effectiveFrom": "2026-12-21",
+                     *       "effectiveTo": null,
+                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ShiftAssignment"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -19383,6 +20184,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "month": "2026-12",
+                     *       "lateDays": 0,
                      *       "data": [
                      *         {
                      *           "date": "2026-12-11",
@@ -19400,7 +20202,14 @@ export interface operations {
                      *           "workedMinutes": 0,
                      *           "leave": null,
                      *           "holiday": null,
-                     *           "correction": null
+                     *           "correction": null,
+                     *           "shift": {
+                     *             "id": "00000000-0000-7000-8000-00000000e921",
+                     *             "name": "General",
+                     *             "startTime": "09:00",
+                     *             "endTime": "18:00"
+                     *           },
+                     *           "marks": []
                      *         }
                      *       ]
                      *     }
@@ -30705,6 +31514,232 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listShifts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The shifts. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e921",
+                     *           "name": "General",
+                     *           "kind": "fixed",
+                     *           "startTime": "09:00",
+                     *           "endTime": "18:00",
+                     *           "breakMinutes": 60,
+                     *           "weekdays": [
+                     *             1,
+                     *             2,
+                     *             3,
+                     *             4,
+                     *             5
+                     *           ],
+                     *           "coreStart": null,
+                     *           "coreEnd": null,
+                     *           "netMinutes": 480,
+                     *           "crossesMidnight": false,
+                     *           "active": true,
+                     *           "source": "Provisional default (BR-ATT-001)",
+                     *           "branches": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-0000000000a2",
+                     *               "name": "Chennai head office"
+                     *             }
+                     *           ],
+                     *           "version": "\"1796962900529430\""
+                     *         }
+                     *       ],
+                     *       "rules": [
+                     *         {
+                     *           "stateCode": "IN-TN",
+                     *           "name": "Tamil Nadu",
+                     *           "dailyCapMinutes": 480,
+                     *           "nightStart": "20:00",
+                     *           "nightEnd": "06:00",
+                     *           "source": "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17, TN Shops and Establishments Act"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ShiftList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createShift: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "US support",
+                 *       "kind": "fixed",
+                 *       "startTime": "18:30",
+                 *       "endTime": "03:30",
+                 *       "breakMinutes": 60,
+                 *       "weekdays": [
+                 *         1,
+                 *         2,
+                 *         3,
+                 *         4,
+                 *         5
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ShiftCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added, active. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e921",
+                     *       "name": "General",
+                     *       "kind": "fixed",
+                     *       "startTime": "09:00",
+                     *       "endTime": "18:00",
+                     *       "breakMinutes": 60,
+                     *       "weekdays": [
+                     *         1,
+                     *         2,
+                     *         3,
+                     *         4,
+                     *         5
+                     *       ],
+                     *       "coreStart": null,
+                     *       "coreEnd": null,
+                     *       "netMinutes": 480,
+                     *       "crossesMidnight": false,
+                     *       "active": true,
+                     *       "source": "Provisional default (BR-ATT-001)",
+                     *       "branches": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Chennai head office"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529430\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Shift"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateShift: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly shiftId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "breakMinutes": 45
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ShiftPatch"];
+            };
+        };
+        readonly responses: {
+            /** @description The shift after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e921",
+                     *       "name": "General",
+                     *       "kind": "fixed",
+                     *       "startTime": "09:00",
+                     *       "endTime": "18:00",
+                     *       "breakMinutes": 60,
+                     *       "weekdays": [
+                     *         1,
+                     *         2,
+                     *         3,
+                     *         4,
+                     *         5
+                     *       ],
+                     *       "coreStart": null,
+                     *       "coreEnd": null,
+                     *       "netMinutes": 480,
+                     *       "crossesMidnight": false,
+                     *       "active": true,
+                     *       "source": "Provisional default (BR-ATT-001)",
+                     *       "branches": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Chennai head office"
+                     *         }
+                     *       ],
+                     *       "version": "\"1796962900529430\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Shift"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
