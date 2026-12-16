@@ -30,11 +30,13 @@ Integration:
         the company switch) has not turned it on. not_available: not in this release, see reason.
     reason:
       type: string
-      enum: [in_use, operator_setup, company_off, console_demo, generic_export, deferred, blocked, not_planned, not_in_first_release]
+      enum: [in_use, operator_setup, company_off, console_demo, smtp_configured, awaiting_test, generic_export, deferred, blocked, not_planned, not_in_first_release]
       description: >-
         Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set
-        it up), company_off (the company turned Google sign-in off), console_demo (email goes to the
-        demo console, no provider is connected), generic_export (the generic bank advice file),
+        it up), company_off (the company turned Google sign-in, or email sending, off), console_demo
+        (email goes to the demo console, no provider is connected), smtp_configured (email goes through
+        the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set
+        up but no test email to it has been accepted), generic_export (the generic bank advice file),
         deferred (a later release), blocked (waiting for an owner decision), not_planned (the
         requirement chose another way), not_in_first_release (the owner decided it is not in the
         first release: owner decision 2026-12-16, item 20; IMP-153).
@@ -68,8 +70,11 @@ EmailIntegration:
   properties:
     delivery:
       type: string
-      enum: [console, none]
-      description: console is the demo's console sink; no email provider is connected (KL-28).
+      enum: [console, smtp, none]
+      description: console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
+    sendingEnabled:
+      type: boolean
+      description: The company's email sending switch (IMP-172), off by default.
     days:
       type: integer
       minimum: 1
@@ -90,12 +95,13 @@ DeliverySummary:
     suppressed: { type: integer, minimum: 0 }
     suppressedBy:
       type: object
-      required: [companySwitch, templateSwitch, preference, notConfigured]
+      required: [companySwitch, templateSwitch, preference, notConfigured, sendingOff]
       properties:
         companySwitch: { type: integer, minimum: 0 }
         templateSwitch: { type: integer, minimum: 0 }
         preference: { type: integer, minimum: 0 }
         notConfigured: { type: integer, minimum: 0 }
+        sendingOff: { type: integer, minimum: 0 }
 BankAdviceIntegration:
   type: object
   required: [format, canOpenRuns]
@@ -113,5 +119,5 @@ TemplateTest:
   properties:
     delivery:
       type: string
-      enum: [console]
-      description: Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+      enum: [console, smtp]
+      description: Where the test went. console is the demo's console sink; smtp is the operator's SMTP server (IMP-172).

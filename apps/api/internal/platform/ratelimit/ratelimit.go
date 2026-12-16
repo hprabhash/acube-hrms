@@ -128,6 +128,10 @@ var (
 // user (spec default, recorded under IMP-150), on top of the standard-write limit.
 var TemplateTestPerUser = Policy{Name: "standard-write", Rule: "template-test-per-user", Limit: 5, Window: time.Hour}
 
+// EmailTestPerUser is IMP-172's limit on SMTP test emails: 5 an hour per user (as the template
+// test, recorded under IMP-172), on top of the standard-write limit.
+var EmailTestPerUser = Policy{Name: "standard-write", Rule: "email-test-per-user", Limit: 5, Window: time.Hour}
+
 // Counter counts hits on a key in a fixed window shared by every server.
 type Counter interface {
 	Hit(ctx context.Context, key [32]byte, window time.Duration) (count int, resetAt time.Time, err error)

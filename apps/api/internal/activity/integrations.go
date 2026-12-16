@@ -2,7 +2,7 @@ package activity
 
 // The Integrations page (IMP-150; ADM-001): a fixed catalogue in code, each entry in its true
 // state. Nothing is shown as connected that is not: Google needs the operator's client and the
-// company switch, email shows the demo console or "not set up", and the rest are not available,
+// company switch, email shows SMTP (IMP-172), the demo console or "not set up", and the rest are not available,
 // each with its reason and the requirement or decision behind it (BR-INT-001).
 
 import (
@@ -13,6 +13,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
 )
 
 // deliveryDays is the window of the email card's counts.
@@ -43,7 +44,7 @@ func (h *Handlers) ListIntegrations(ctx context.Context, _ api.ListIntegrationsR
 		if err != nil {
 			return err
 		}
-		m, err := emailCard(ctx, tx)
+		m, err := emailCard(ctx, tx, h.deployment())
 		if err != nil {
 			return err
 		}
@@ -85,17 +86,35 @@ func (h *Handlers) googleCard(ctx context.Context, tx db.Tx) (api.Integration, e
 	return c, nil
 }
 
-// emailCard: the demo console when a mailer key is installed, otherwise not set up; with the last
-// days' delivery counts by state (no recipient, subject or body).
-func emailCard(ctx context.Context, tx db.Tx) (api.Integration, error) {
+// emailCard (IMP-172): with the operator's SMTP set up, "set up" only after a test email the server in
+// use accepted, and "on" only when the company also turned sending on; without SMTP, the demo console
+// when a mailer key is installed, otherwise not set up. With the last days' delivery counts by state
+// (no recipient, subject or body).
+func emailCard(ctx context.Context, tx db.Tx, dep email.Deployment) (api.Integration, error) {
 	c := api.Integration{Key: api.IntegrationKeyEmailDelivery, Name: "Email delivery", Category: api.IntegrationCategoryNotifications, Source: "KL-28"}
 	m := api.EmailIntegration{Delivery: api.EmailIntegrationDeliveryNone, Days: deliveryDays}
-	var key bool
-	if err := tx.QueryRow(ctx, `SELECT app.notification_email_configured()`).Scan(&key); err != nil {
+	var key, sending, verified bool
+	if err := tx.QueryRow(ctx, `SELECT app.notification_email_configured(),
+		coalesce((SELECT s.sending_enabled FROM email_sender_settings s WHERE s.tenant_id = app.current_tenant_id()), false),
+		EXISTS (SELECT 1 FROM email_test_sends x WHERE x.tenant_id = app.current_tenant_id() AND x.server = $1 AND x.accepted_at IS NOT NULL)`, dep.Server).
+		Scan(&key, &sending, &verified); err != nil {
 		return c, err
 	}
+	m.SendingEnabled = &sending
 	c.Status, c.Reason = api.NotConfigured, api.OperatorSetup
-	if key {
+	switch {
+	case dep.Configured() && key:
+		m.Delivery = api.EmailIntegrationDeliverySmtp
+		c.Source = "IMP-172"
+		switch {
+		case !verified:
+			c.Reason = api.AwaitingTest
+		case !sending:
+			c.Reason = api.CompanyOff
+		default:
+			c.Status, c.Reason = api.Available, api.SmtpConfigured
+		}
+	case key:
 		m.Delivery = api.EmailIntegrationDeliveryConsole
 		c.Status, c.Reason = api.Available, api.ConsoleDemo
 	}
@@ -133,6 +152,8 @@ func emailCard(ctx context.Context, tx db.Tx) (api.Integration, error) {
 				d.SuppressedBy.Preference += n
 			case "not_configured":
 				d.SuppressedBy.NotConfigured += n
+			case "sending_off":
+				d.SuppressedBy.SendingOff += n
 			}
 		}
 	}
@@ -191,5 +212,9 @@ func (h *Handlers) SendNotificationTemplateTest(ctx context.Context, req api.Sen
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
 	}
-	return api.SendNotificationTemplateTest200JSONResponse{Body: api.TemplateTest{Delivery: api.TemplateTestDeliveryConsole}}, nil
+	delivery := api.TemplateTestDeliveryConsole
+	if h.Email.Configured() {
+		delivery = api.TemplateTestDeliverySmtp
+	}
+	return api.SendNotificationTemplateTest200JSONResponse{Body: api.TemplateTest{Delivery: delivery}}, nil
 }

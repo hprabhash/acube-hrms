@@ -1,0 +1,74 @@
+package smtp_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email/smtp"
+)
+
+const origin = "https://hrms.acube.example"
+
+var token = strings.Repeat("ab", 32) // the shape of app.new_token, fictional
+
+// Account emails carry their one link, with the token in the fragment (never sent to a server log).
+func TestRenderAccountEmails(t *testing.T) {
+	for tmpl, want := range map[email.TemplateID]string{
+		"password_reset":          origin + "/reset-password#token=" + token,
+		"invitation":              origin + "/invitation#token=" + token,
+		"first_admin_invitation":  origin + "/invitation#token=" + token,
+		"second_admin_invitation": origin + "/invitation#token=" + token,
+	} {
+		r, err := smtp.Render(email.Message{Template: tmpl, Data: map[string]string{"token": token}}, origin)
+		if err != nil || r.Subject == "" || !strings.Contains(r.Body, want) {
+			t.Fatalf("%s: %v %+v", tmpl, err, r)
+		}
+	}
+	r, err := smtp.Render(email.Message{Template: "first_admin_notice", Data: map[string]string{"notice": "first_admin_invitation_reissued"}}, origin)
+	if err != nil || !strings.Contains(r.Body, "no longer work") {
+		t.Fatalf("notice: %v %+v", err, r)
+	}
+	for _, tok := range []string{"", "short", "has space " + token, token + "\r\nX: y", strings.Repeat("a", 600)} {
+		if _, err := smtp.Render(email.Message{Template: "password_reset", Data: map[string]string{"token": tok}}, origin); !errors.Is(err, email.ErrPermanent) {
+			t.Fatalf("token %q: %v", tok, err)
+		}
+	}
+}
+
+// A notification email links only into the portal: a path, never another site.
+func TestRenderNotificationLinksStayInThePortal(t *testing.T) {
+	data := func(link string) map[string]string {
+		return map[string]string{"subject": "S", "intro": "Hi.", "title": "T", "link": link}
+	}
+	r, err := smtp.Render(email.Message{Template: "notification", Data: data("/team/approvals")}, origin+"/")
+	if err != nil || !strings.Contains(r.Body, "Sign in to see it: "+origin+"/team/approvals") || !strings.Contains(r.Body, "My profile") {
+		t.Fatalf("%v %q", err, r.Body)
+	}
+	for _, link := range []string{"https://evil.example/", "//evil.example", "/x?y=1", "/x#y", "", "javascript:alert(1)", "/X"} {
+		if _, err := smtp.Render(email.Message{Template: "notification", Data: data(link)}, origin); !errors.Is(err, email.ErrPermanent) {
+			t.Fatalf("link %q: %v", link, err)
+		}
+	}
+	for _, tmpl := range []email.TemplateID{"template_test", "email_test"} {
+		r, err := smtp.Render(email.Message{Template: tmpl, Data: data("/admin/integrations")}, origin)
+		if err != nil || strings.Contains(r.Body, "My profile") {
+			t.Fatalf("%s: %v %q", tmpl, err, r.Body)
+		}
+	}
+}
+
+// Owner item 27: the payslip email says only that the payslip is ready, with the link; the data it
+// is built from holds no amount, and nothing else is added.
+func TestRenderPayslipReady(t *testing.T) {
+	r, err := smtp.Render(email.Message{Template: "notification", Data: map[string]string{
+		"subject": "Your payslip is ready", "intro": "Hi Asha, your new payslip is ready.",
+		"title": "Your payslip for November 2026 is ready", "link": "/me/payroll"}}, origin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.ContainsAny(r.Body, "₹") || strings.Contains(r.Body, "Rs") || strings.Contains(r.Body, "attach") {
+		t.Fatalf("payslip email: %q", r.Body)
+	}
+}

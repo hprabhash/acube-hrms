@@ -1,0 +1,100 @@
+# Email sending (IMP-172, IMP-173; owner decision 2026-12-16 item 20, KL-28): the company's switch
+# and sender for notification email over the operator's SMTP server. The server and its credentials
+# are the deployment's secrets: never stored by the company, never answered here.
+EmailSending:
+  type: object
+  description: >-
+    The company's email sending settings, area email of the policy settings framework (IMP-152):
+    versioned, audited, lockable by an org admin. Sending is off until an org admin turns it on,
+    which needs the operator's SMTP set-up and a test email the server accepted. While off, no
+    notification email is sent; account emails (invitations, password resets) still go once SMTP is
+    set up, so that people can sign in. Payslips are never emailed: the payslip email only says it
+    is ready, with no amount and no attachment.
+  required: [smtpConfigured, verified, sendingEnabled, fromName, fromAddress, replyTo, companyName, deploymentFrom, fromDomains, lastTest, source, settingsVersion, version]
+  properties:
+    smtpConfigured:
+      type: boolean
+      description: Whether the operator has set up an SMTP server for this deployment (no detail of it is shown).
+    verified:
+      type: boolean
+      description: Whether the SMTP server in use has accepted a test email from this company.
+    sendingEnabled:
+      type: boolean
+      description: Whether notification emails are sent (off by default).
+    fromName:
+      type: [string, "null"]
+      maxLength: 80
+      description: The From name; null uses the company's name.
+    fromAddress:
+      type: [string, "null"]
+      maxLength: 254
+      description: The From address; null uses the deployment's sender. It must be at one of fromDomains.
+    replyTo:
+      type: [string, "null"]
+      maxLength: 254
+      description: Where replies go; null for none.
+    companyName:
+      type: string
+      description: The company's name, the From name when fromName is null.
+    deploymentFrom:
+      type: [string, "null"]
+      description: The operator's sender address, used when fromAddress is null; null without SMTP.
+    fromDomains:
+      type: array
+      items:
+        type: string
+      description: The domains the operator verified for this deployment; a From address must be at one of them. Empty without SMTP.
+    lastTest:
+      oneOf:
+        - $ref: "#/EmailTestStatus"
+        - type: "null"
+      description: The latest test email to the SMTP server in use, or null.
+    source:
+      type: string
+      description: The source of the settings in force (the owner's decision, or a company setting).
+    settingsVersion:
+      type: integer
+      minimum: 0
+      description: The version of the email area in force.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+EmailTestStatus:
+  type: object
+  required: [status, requestedAt]
+  properties:
+    status:
+      type: string
+      enum: [queued, accepted, failed]
+      description: queued (waiting for the mailer), accepted (the SMTP server took it), failed (refused, or given up after retries).
+    requestedAt:
+      type: string
+      format: date-time
+EmailSendingPut:
+  type: object
+  additionalProperties: false
+  required: [sendingEnabled, fromName, fromAddress, replyTo]
+  properties:
+    sendingEnabled:
+      type: boolean
+      description: Turning it on needs SMTP set up (409 email_not_configured) and an accepted test (409 email_not_verified).
+    fromName:
+      type: [string, "null"]
+      maxLength: 80
+      description: Blank or null uses the company's name; no line break, angle bracket, quote or backslash (422 /fromName).
+    fromAddress:
+      type: [string, "null"]
+      maxLength: 254
+      description: One plain address at a domain the operator verified (422 /fromAddress, code from_domain), or null.
+    replyTo:
+      type: [string, "null"]
+      maxLength: 254
+      description: One plain address, or null (422 /replyTo).
+EmailTestSent:
+  type: object
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [queued]
+      description: The test email is in the encrypted outbox, to the caller's own sign-in email only.

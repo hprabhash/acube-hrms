@@ -24,6 +24,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platformadmin"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/reimbursements"
@@ -92,6 +93,8 @@ type Providers struct {
 	Storage  storage.Storage
 	Scanner  scan.Scanner
 	Platform *db.Platform
+	// Email is the operator's SMTP set-up (IMP-172); nil or empty when there is none.
+	Email *email.Deployment
 }
 
 // New builds the API on the identity handlers' database, signer, limiter and keys.
@@ -99,7 +102,7 @@ func New(a *authn.Handlers, p Providers) *API {
 	base := module.Base{Auth: a}
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
 		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base},
-		Activity: &activity.Handlers{Base: base}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
+		Activity: &activity.Handlers{Base: base, Email: p.Email}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
 		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base}, Reports: &reports.Handlers{Base: base}, Claims: &reimbursements.Handlers{Base: base},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
 		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base},

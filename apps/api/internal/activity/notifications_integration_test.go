@@ -39,6 +39,9 @@ type emailChoice struct {
 func TestNotificationDelivery(t *testing.T) {
 	e := apitest.New(t)
 	key := e.MailerKey()
+	// IMP-172: a company's email sending is off by default (email_sending_integration_test.go); this
+	// company has turned it on, so the precedence below is what decides.
+	e.Exec(`UPDATE email_sender_settings SET sending_enabled = true WHERE tenant_id = $1`, apitest.TenantA)
 	xena(e)
 	e.Grant(e.User(apitest.TenantA, "it135@tenant-a.example", "IT person"), "assets.view", "assets.manage")
 	e.Grant(e.User(apitest.TenantA, "hr135@tenant-a.example", "HR person"), "exits.manage")

@@ -1133,6 +1133,50 @@ export type paths = {
         readonly patch: operations["updateDesignation"];
         readonly trace?: never;
     };
+    readonly "/email-sending": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Email sending
+         * @description The company's email sending switch and sender (IMP-172; area email), whether the operator has set up SMTP, and the latest test email to the server in use. Sending is off by default. No detail of the server or its credentials is answered.
+         */
+        readonly get: operations["getEmailSending"];
+        /**
+         * Change email sending
+         * @description A new version of the email area (IMP-152) from now. Turning sending on needs SMTP set up by the operator (409 email_not_configured) and a test email the server accepted (409 email_not_verified). The From address must be at a domain the operator verified (422 /fromAddress, code from_domain). A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updateEmailSending"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/email-sending/test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send a test email
+         * @description Sends one test email through the operator's SMTP server to the caller's own sign-in email only, through the encrypted outbox (IMP-172). It records the server it was meant for and, when the server accepts it, lets sending be turned on. Without SMTP set up, 409 email_not_configured. At most 5 an hour per user (429). Audited.
+         */
+        readonly post: operations["sendEmailTest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees": {
         readonly parameters: {
             readonly query?: never;
@@ -8002,6 +8046,7 @@ export type components = {
                 readonly companySwitch: number;
                 readonly notConfigured: number;
                 readonly preference: number;
+                readonly sendingOff: number;
                 readonly templateSwitch: number;
             };
         };
@@ -8109,14 +8154,71 @@ export type components = {
             readonly days: number;
             readonly deliveries: components["schemas"]["DeliverySummary"];
             /**
-             * @description console is the demo's console sink; no email provider is connected (KL-28).
+             * @description console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
              * @enum {string}
              */
-            readonly delivery: "console" | "none";
+            readonly delivery: "console" | "smtp" | "none";
+            /** @description The company's email sending switch (IMP-172), off by default. */
+            readonly sendingEnabled?: boolean;
         };
         readonly EmailPreference: {
             readonly category: components["schemas"]["NotificationCategory"];
             readonly enabled: boolean;
+        };
+        /** @description The company's email sending settings, area email of the policy settings framework (IMP-152): versioned, audited, lockable by an org admin. Sending is off until an org admin turns it on, which needs the operator's SMTP set-up and a test email the server accepted. While off, no notification email is sent; account emails (invitations, password resets) still go once SMTP is set up, so that people can sign in. Payslips are never emailed: the payslip email only says it is ready, with no amount and no attachment. */
+        readonly EmailSending: {
+            /** @description The company's name, the From name when fromName is null. */
+            readonly companyName: string;
+            /** @description The operator's sender address, used when fromAddress is null; null without SMTP. */
+            readonly deploymentFrom: string | null;
+            /** @description The From address; null uses the deployment's sender. It must be at one of fromDomains. */
+            readonly fromAddress: string | null;
+            /** @description The domains the operator verified for this deployment; a From address must be at one of them. Empty without SMTP. */
+            readonly fromDomains: readonly string[];
+            /** @description The From name; null uses the company's name. */
+            readonly fromName: string | null;
+            /** @description The latest test email to the SMTP server in use, or null. */
+            readonly lastTest: components["schemas"]["EmailTestStatus"] | null;
+            /** @description Where replies go; null for none. */
+            readonly replyTo: string | null;
+            /** @description Whether notification emails are sent (off by default). */
+            readonly sendingEnabled: boolean;
+            /** @description The version of the email area in force. */
+            readonly settingsVersion: number;
+            /** @description Whether the operator has set up an SMTP server for this deployment (no detail of it is shown). */
+            readonly smtpConfigured: boolean;
+            /** @description The source of the settings in force (the owner's decision, or a company setting). */
+            readonly source: string;
+            /** @description Whether the SMTP server in use has accepted a test email from this company. */
+            readonly verified: boolean;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly EmailSendingPut: {
+            /** @description One plain address at a domain the operator verified (422 /fromAddress, code from_domain), or null. */
+            readonly fromAddress: string | null;
+            /** @description Blank or null uses the company's name; no line break, angle bracket, quote or backslash (422 /fromName). */
+            readonly fromName: string | null;
+            /** @description One plain address, or null (422 /replyTo). */
+            readonly replyTo: string | null;
+            /** @description Turning it on needs SMTP set up (409 email_not_configured) and an accepted test (409 email_not_verified). */
+            readonly sendingEnabled: boolean;
+        };
+        readonly EmailTestSent: {
+            /**
+             * @description The test email is in the encrypted outbox, to the caller's own sign-in email only.
+             * @enum {string}
+             */
+            readonly status: "queued";
+        };
+        readonly EmailTestStatus: {
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /**
+             * @description queued (waiting for the mailer), accepted (the SMTP server took it), failed (refused, or given up after retries).
+             * @enum {string}
+             */
+            readonly status: "queued" | "accepted" | "failed";
         };
         /** @description Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view). */
         readonly Employee: {
@@ -8830,10 +8932,10 @@ export type components = {
             readonly key: "google_sign_in" | "email_delivery" | "bank_advice" | "microsoft_sign_in" | "microsoft_teams" | "slack" | "essl_biometric" | "hdfc_salary_file" | "traces" | "jira_cloud";
             readonly name: string;
             /**
-             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
+             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
              * @enum {string}
              */
-            readonly reason: "in_use" | "operator_setup" | "company_off" | "console_demo" | "generic_export" | "deferred" | "blocked" | "not_planned" | "not_in_first_release";
+            readonly reason: "in_use" | "operator_setup" | "company_off" | "console_demo" | "smtp_configured" | "awaiting_test" | "generic_export" | "deferred" | "blocked" | "not_planned" | "not_in_first_release";
             /** @description The requirement or decision behind the status, such as AUTH-015 or BR-INT-001. */
             readonly source: string;
             /**
@@ -9685,10 +9787,10 @@ export type components = {
             readonly categories: readonly components["schemas"]["EmailPreference"][];
             readonly outgoingEmail: {
                 /**
-                 * @description console is the demo's console sink; no email provider is connected (KL-28).
+                 * @description console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
                  * @enum {string}
                  */
-                readonly delivery: "console" | "none";
+                readonly delivery: "console" | "smtp" | "none";
             };
             /** @description The only placeholders a subject or intro may hold. */
             readonly placeholders: readonly ("{first_name}" | "{company}" | "{link}")[];
@@ -10741,7 +10843,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -11982,10 +12084,10 @@ export type components = {
         };
         readonly TemplateTest: {
             /**
-             * @description Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+             * @description Where the test went. console is the demo's console sink; smtp is the operator's SMTP server (IMP-172).
              * @enum {string}
              */
-            readonly delivery: "console";
+            readonly delivery: "console" | "smtp";
         };
         readonly Tenant: {
             /** Format: date-time */
@@ -16387,6 +16489,152 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmailSending: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "smtpConfigured": true,
+                     *       "verified": true,
+                     *       "sendingEnabled": true,
+                     *       "fromName": "Tenant A People Team",
+                     *       "fromAddress": "people@tenant-a.example",
+                     *       "replyTo": "people-desk@tenant-a.example",
+                     *       "companyName": "Tenant A Pvt Ltd",
+                     *       "deploymentFrom": "hr-portal@tenant-a.example",
+                     *       "fromDomains": [
+                     *         "tenant-a.example"
+                     *       ],
+                     *       "lastTest": {
+                     *         "status": "accepted",
+                     *         "requestedAt": "2026-12-17T05:30:00Z"
+                     *       },
+                     *       "source": "Company setting",
+                     *       "settingsVersion": 2,
+                     *       "version": "\"1734413400000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmailSending"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmailSending: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "sendingEnabled": true,
+                 *       "fromName": "Tenant A People Team",
+                 *       "fromAddress": "people@tenant-a.example",
+                 *       "replyTo": "people-desk@tenant-a.example"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmailSendingPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "smtpConfigured": true,
+                     *       "verified": true,
+                     *       "sendingEnabled": true,
+                     *       "fromName": "Tenant A People Team",
+                     *       "fromAddress": "people@tenant-a.example",
+                     *       "replyTo": "people-desk@tenant-a.example",
+                     *       "companyName": "Tenant A Pvt Ltd",
+                     *       "deploymentFrom": "hr-portal@tenant-a.example",
+                     *       "fromDomains": [
+                     *         "tenant-a.example"
+                     *       ],
+                     *       "lastTest": {
+                     *         "status": "accepted",
+                     *         "requestedAt": "2026-12-17T05:30:00Z"
+                     *       },
+                     *       "source": "Company setting",
+                     *       "settingsVersion": 2,
+                     *       "version": "\"1734413400000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmailSending"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly sendEmailTest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Queued. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "queued"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmailTestSent"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -21858,7 +22106,8 @@ export interface operations {
                      *                 "companySwitch": 0,
                      *                 "templateSwitch": 1,
                      *                 "preference": 3,
-                     *                 "notConfigured": 0
+                     *                 "notConfigured": 0,
+                     *                 "sendingOff": 0
                      *               }
                      *             }
                      *           }

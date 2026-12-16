@@ -57,6 +57,9 @@ type Config struct {
 	StorageLocalSigningKey SecretBytes
 	// Google is Google sign-in (IMP-148); nil unless the operator sets all three values.
 	Google *Google
+	// SMTP is the operator's SMTP server for the in-process mailer (IMP-172, IMP-173); nil unless
+	// ACUBE_EMAIL_PROVIDER is smtp. Sending is still off per company until an org admin turns it on.
+	SMTP *SMTP
 }
 
 // Google is the operator's Google sign-in client. The secret never prints.
@@ -73,7 +76,7 @@ type Google struct {
 const GoogleCallbackPath = "/api/v1/auth/oidc/google/callback"
 
 var (
-	emailProviders   = map[string]bool{"fake": true, "ses": true, "resend": true}
+	emailProviders   = map[string]bool{"fake": true, "ses": true, "resend": true, "smtp": true}
 	storageProviders = map[string]bool{"local": true, "s3": true}
 	// Development-only adapters that production must never select (IMP-030).
 	devOnly = map[string]bool{"fake": true, "local": true}
@@ -202,6 +205,7 @@ func Load(get Lookup) (Config, error) {
 	}
 
 	c.Google = loadGoogle(str, c.PublicOrigin, prod, bad)
+	c.SMTP = loadSMTP(str, c.EmailProvider, prod, bad)
 
 	if len(problems) > 0 {
 		return Config{}, fmt.Errorf("%w:\n  %s", ErrInvalid, strings.Join(problems, "\n  "))

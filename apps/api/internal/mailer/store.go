@@ -25,9 +25,13 @@ type PGStore struct{ pool Querier }
 // NewPGStore returns the outbox store.
 func NewPGStore(pool Querier) *PGStore { return &PGStore{pool: pool} }
 
-var _ Store = (*PGStore)(nil)
+var (
+	_ Store  = (*PGStore)(nil)
+	_ Failer = (*PGStore)(nil)
+)
 
-// Claim calls app.mailer_claim_next.
+// Claim calls app.mailer_claim_next, then reads the company's sender settings under the new lease
+// (app.mailer_sender_of, IMP-172).
 func (s *PGStore) Claim(ctx context.Context) (*Claim, error) {
 	var c Claim
 	var id, lease pgtype.UUID
@@ -41,6 +45,17 @@ func (s *PGStore) Claim(ctx context.Context) (*Claim, error) {
 		return nil, fmt.Errorf("mailer: claim failed: %w", err)
 	}
 	c.ID, c.Lease, c.Attempt = id.String(), lease.String(), int(attempt)
+	var snd Sender
+	err = s.pool.QueryRow(ctx, `SELECT sending_enabled, from_name, coalesce(from_address, ''), coalesce(reply_to, '')
+		FROM app.mailer_sender_of($1::uuid, $2::uuid)`, c.ID, c.Lease).Scan(&snd.SendingEnabled, &snd.FromName, &snd.FromAddress, &snd.ReplyTo)
+	switch {
+	case err == nil:
+		c.Sender = &snd
+	case errors.Is(err, pgx.ErrNoRows):
+		// The lease ended already; the send's mark will report it.
+	default:
+		return nil, fmt.Errorf("mailer: sender settings unavailable: %w", err)
+	}
 	return &c, nil
 }
 
@@ -49,6 +64,15 @@ func (s *PGStore) MarkSent(ctx context.Context, id, lease string) (bool, error) 
 	var ok bool
 	if err := s.pool.QueryRow(ctx, `SELECT app.mailer_mark_sent($1::uuid, $2::uuid)`, id, lease).Scan(&ok); err != nil {
 		return false, fmt.Errorf("mailer: mark sent failed: %w", err)
+	}
+	return ok, nil
+}
+
+// MarkFailed calls app.mailer_mark_failed (IMP-173).
+func (s *PGStore) MarkFailed(ctx context.Context, id, lease, reason string, permanent bool) (bool, error) {
+	var ok bool
+	if err := s.pool.QueryRow(ctx, `SELECT app.mailer_mark_failed($1::uuid, $2::uuid, $3, $4)`, id, lease, reason, permanent).Scan(&ok); err != nil {
+		return false, fmt.Errorf("mailer: mark failed failed: %w", err)
 	}
 	return ok, nil
 }

@@ -940,6 +940,7 @@ func (e DocumentType) Valid() bool {
 const (
 	EmailIntegrationDeliveryConsole EmailIntegrationDelivery = "console"
 	EmailIntegrationDeliveryNone    EmailIntegrationDelivery = "none"
+	EmailIntegrationDeliverySmtp    EmailIntegrationDelivery = "smtp"
 )
 
 // Valid indicates whether the value is a known member of the EmailIntegrationDelivery enum.
@@ -948,6 +949,44 @@ func (e EmailIntegrationDelivery) Valid() bool {
 	case EmailIntegrationDeliveryConsole:
 		return true
 	case EmailIntegrationDeliveryNone:
+		return true
+	case EmailIntegrationDeliverySmtp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailTestSentStatus.
+const (
+	EmailTestSentStatusQueued EmailTestSentStatus = "queued"
+)
+
+// Valid indicates whether the value is a known member of the EmailTestSentStatus enum.
+func (e EmailTestSentStatus) Valid() bool {
+	switch e {
+	case EmailTestSentStatusQueued:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailTestStatusStatus.
+const (
+	EmailTestStatusStatusAccepted EmailTestStatusStatus = "accepted"
+	EmailTestStatusStatusFailed   EmailTestStatusStatus = "failed"
+	EmailTestStatusStatusQueued   EmailTestStatusStatus = "queued"
+)
+
+// Valid indicates whether the value is a known member of the EmailTestStatusStatus enum.
+func (e EmailTestStatusStatus) Valid() bool {
+	switch e {
+	case EmailTestStatusStatusAccepted:
+		return true
+	case EmailTestStatusStatusFailed:
+		return true
+	case EmailTestStatusStatusQueued:
 		return true
 	default:
 		return false
@@ -1493,6 +1532,7 @@ func (e IntegrationKey) Valid() bool {
 
 // Defines values for IntegrationReason.
 const (
+	AwaitingTest      IntegrationReason = "awaiting_test"
 	Blocked           IntegrationReason = "blocked"
 	CompanyOff        IntegrationReason = "company_off"
 	ConsoleDemo       IntegrationReason = "console_demo"
@@ -1502,11 +1542,14 @@ const (
 	NotInFirstRelease IntegrationReason = "not_in_first_release"
 	NotPlanned        IntegrationReason = "not_planned"
 	OperatorSetup     IntegrationReason = "operator_setup"
+	SmtpConfigured    IntegrationReason = "smtp_configured"
 )
 
 // Valid indicates whether the value is a known member of the IntegrationReason enum.
 func (e IntegrationReason) Valid() bool {
 	switch e {
+	case AwaitingTest:
+		return true
 	case Blocked:
 		return true
 	case CompanyOff:
@@ -1524,6 +1567,8 @@ func (e IntegrationReason) Valid() bool {
 	case NotPlanned:
 		return true
 	case OperatorSetup:
+		return true
+	case SmtpConfigured:
 		return true
 	default:
 		return false
@@ -1936,6 +1981,7 @@ func (e NotificationCategory) Valid() bool {
 const (
 	NotificationSettingsOutgoingEmailDeliveryConsole NotificationSettingsOutgoingEmailDelivery = "console"
 	NotificationSettingsOutgoingEmailDeliveryNone    NotificationSettingsOutgoingEmailDelivery = "none"
+	NotificationSettingsOutgoingEmailDeliverySmtp    NotificationSettingsOutgoingEmailDelivery = "smtp"
 )
 
 // Valid indicates whether the value is a known member of the NotificationSettingsOutgoingEmailDelivery enum.
@@ -1944,6 +1990,8 @@ func (e NotificationSettingsOutgoingEmailDelivery) Valid() bool {
 	case NotificationSettingsOutgoingEmailDeliveryConsole:
 		return true
 	case NotificationSettingsOutgoingEmailDeliveryNone:
+		return true
+	case NotificationSettingsOutgoingEmailDeliverySmtp:
 		return true
 	default:
 		return false
@@ -2575,6 +2623,7 @@ const (
 	PolicySettingAreaAssets        PolicySettingArea = "assets"
 	PolicySettingAreaAttendance    PolicySettingArea = "attendance"
 	PolicySettingAreaClaims        PolicySettingArea = "claims"
+	PolicySettingAreaEmail         PolicySettingArea = "email"
 	PolicySettingAreaExits         PolicySettingArea = "exits"
 	PolicySettingAreaHelpdesk      PolicySettingArea = "helpdesk"
 	PolicySettingAreaLeave         PolicySettingArea = "leave"
@@ -2600,6 +2649,8 @@ func (e PolicySettingArea) Valid() bool {
 	case PolicySettingAreaAttendance:
 		return true
 	case PolicySettingAreaClaims:
+		return true
+	case PolicySettingAreaEmail:
 		return true
 	case PolicySettingAreaExits:
 		return true
@@ -3429,12 +3480,15 @@ func (e TaxTreatment) Valid() bool {
 // Defines values for TemplateTestDelivery.
 const (
 	TemplateTestDeliveryConsole TemplateTestDelivery = "console"
+	TemplateTestDeliverySmtp    TemplateTestDelivery = "smtp"
 )
 
 // Valid indicates whether the value is a known member of the TemplateTestDelivery enum.
 func (e TemplateTestDelivery) Valid() bool {
 	switch e {
 	case TemplateTestDeliveryConsole:
+		return true
+	case TemplateTestDeliverySmtp:
 		return true
 	default:
 		return false
@@ -5497,6 +5551,7 @@ type DeliverySummary struct {
 		CompanySwitch  int `json:"companySwitch"`
 		NotConfigured  int `json:"notConfigured"`
 		Preference     int `json:"preference"`
+		SendingOff     int `json:"sendingOff"`
 		TemplateSwitch int `json:"templateSwitch"`
 	} `json:"suppressedBy"`
 }
@@ -5645,11 +5700,14 @@ type EmailIntegration struct {
 	// Deliveries The company's notification email deliveries in the window, by state. Counts only; never a recipient, subject or body.
 	Deliveries DeliverySummary `json:"deliveries"`
 
-	// Delivery console is the demo's console sink; no email provider is connected (KL-28).
+	// Delivery console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
 	Delivery EmailIntegrationDelivery `json:"delivery"`
+
+	// SendingEnabled The company's email sending switch (IMP-172), off by default.
+	SendingEnabled *bool `json:"sendingEnabled,omitempty"`
 }
 
-// EmailIntegrationDelivery console is the demo's console sink; no email provider is connected (KL-28).
+// EmailIntegrationDelivery console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
 type EmailIntegrationDelivery string
 
 // EmailPreference defines model for EmailPreference.
@@ -5657,6 +5715,83 @@ type EmailPreference struct {
 	Category NotificationCategory `json:"category"`
 	Enabled  bool                 `json:"enabled"`
 }
+
+// EmailSending The company's email sending settings, area email of the policy settings framework (IMP-152): versioned, audited, lockable by an org admin. Sending is off until an org admin turns it on, which needs the operator's SMTP set-up and a test email the server accepted. While off, no notification email is sent; account emails (invitations, password resets) still go once SMTP is set up, so that people can sign in. Payslips are never emailed: the payslip email only says it is ready, with no amount and no attachment.
+type EmailSending struct {
+	// CompanyName The company's name, the From name when fromName is null.
+	CompanyName string `json:"companyName"`
+
+	// DeploymentFrom The operator's sender address, used when fromAddress is null; null without SMTP.
+	DeploymentFrom *string `json:"deploymentFrom"`
+
+	// FromAddress The From address; null uses the deployment's sender. It must be at one of fromDomains.
+	FromAddress *string `json:"fromAddress"`
+
+	// FromDomains The domains the operator verified for this deployment; a From address must be at one of them. Empty without SMTP.
+	FromDomains []string `json:"fromDomains"`
+
+	// FromName The From name; null uses the company's name.
+	FromName *string `json:"fromName"`
+
+	// LastTest The latest test email to the SMTP server in use, or null.
+	LastTest *EmailTestStatus `json:"lastTest"`
+
+	// ReplyTo Where replies go; null for none.
+	ReplyTo *string `json:"replyTo"`
+
+	// SendingEnabled Whether notification emails are sent (off by default).
+	SendingEnabled bool `json:"sendingEnabled"`
+
+	// SettingsVersion The version of the email area in force.
+	SettingsVersion int `json:"settingsVersion"`
+
+	// SmtpConfigured Whether the operator has set up an SMTP server for this deployment (no detail of it is shown).
+	SmtpConfigured bool `json:"smtpConfigured"`
+
+	// Source The source of the settings in force (the owner's decision, or a company setting).
+	Source string `json:"source"`
+
+	// Verified Whether the SMTP server in use has accepted a test email from this company.
+	Verified bool `json:"verified"`
+
+	// Version The ETag value for If-Match.
+	Version string `json:"version"`
+}
+
+// EmailSendingPut defines model for EmailSendingPut.
+type EmailSendingPut struct {
+	// FromAddress One plain address at a domain the operator verified (422 /fromAddress, code from_domain), or null.
+	FromAddress *string `json:"fromAddress"`
+
+	// FromName Blank or null uses the company's name; no line break, angle bracket, quote or backslash (422 /fromName).
+	FromName *string `json:"fromName"`
+
+	// ReplyTo One plain address, or null (422 /replyTo).
+	ReplyTo *string `json:"replyTo"`
+
+	// SendingEnabled Turning it on needs SMTP set up (409 email_not_configured) and an accepted test (409 email_not_verified).
+	SendingEnabled bool `json:"sendingEnabled"`
+}
+
+// EmailTestSent defines model for EmailTestSent.
+type EmailTestSent struct {
+	// Status The test email is in the encrypted outbox, to the caller's own sign-in email only.
+	Status EmailTestSentStatus `json:"status"`
+}
+
+// EmailTestSentStatus The test email is in the encrypted outbox, to the caller's own sign-in email only.
+type EmailTestSentStatus string
+
+// EmailTestStatus defines model for EmailTestStatus.
+type EmailTestStatus struct {
+	RequestedAt time.Time `json:"requestedAt"`
+
+	// Status queued (waiting for the mailer), accepted (the SMTP server took it), failed (refused, or given up after retries).
+	Status EmailTestStatusStatus `json:"status"`
+}
+
+// EmailTestStatusStatus queued (waiting for the mailer), accepted (the SMTP server took it), failed (refused, or given up after retries).
+type EmailTestStatusStatus string
 
 // Employee Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view).
 type Employee struct {
@@ -6539,7 +6674,7 @@ type Integration struct {
 	Key        IntegrationKey         `json:"key"`
 	Name       string                 `json:"name"`
 
-	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
+	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
 	Reason IntegrationReason `json:"reason"`
 
 	// Source The requirement or decision behind the status, such as AUTH-015 or BR-INT-001.
@@ -6555,7 +6690,7 @@ type IntegrationCategory string
 // IntegrationKey defines model for Integration.Key.
 type IntegrationKey string
 
-// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
+// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
 type IntegrationReason string
 
 // IntegrationStatus available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason.
@@ -7694,7 +7829,7 @@ type NotificationSettings struct {
 	// Categories The company's email switch per category. Off stops that category's emails for everyone, except mandatory ones.
 	Categories    []EmailPreference `json:"categories"`
 	OutgoingEmail struct {
-		// Delivery console is the demo's console sink; no email provider is connected (KL-28).
+		// Delivery console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
 		Delivery NotificationSettingsOutgoingEmailDelivery `json:"delivery"`
 	} `json:"outgoingEmail"`
 
@@ -7703,7 +7838,7 @@ type NotificationSettings struct {
 	Templates    []NotificationTemplate             `json:"templates"`
 }
 
-// NotificationSettingsOutgoingEmailDelivery console is the demo's console sink; no email provider is connected (KL-28).
+// NotificationSettingsOutgoingEmailDelivery console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
 type NotificationSettingsOutgoingEmailDelivery string
 
 // NotificationSettingsPlaceholders defines model for NotificationSettings.Placeholders.
@@ -10944,11 +11079,11 @@ type TeamReimbursements struct {
 
 // TemplateTest defines model for TemplateTest.
 type TemplateTest struct {
-	// Delivery Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+	// Delivery Where the test went. console is the demo's console sink; smtp is the operator's SMTP server (IMP-172).
 	Delivery TemplateTestDelivery `json:"delivery"`
 }
 
-// TemplateTestDelivery Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+// TemplateTestDelivery Where the test went. console is the demo's console sink; smtp is the operator's SMTP server (IMP-172).
 type TemplateTestDelivery string
 
 // Tenant defines model for Tenant.
@@ -11960,6 +12095,12 @@ type UpdateDesignationParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateEmailSendingParams defines parameters for UpdateEmailSending.
+type UpdateEmailSendingParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListEmployeesParams defines parameters for ListEmployees.
 type ListEmployeesParams struct {
 	// Q Matches name or employee ID.
@@ -12917,6 +13058,9 @@ type CreateDesignationJSONRequestBody = DesignationCreate
 // UpdateDesignationJSONRequestBody defines body for UpdateDesignation for application/json ContentType.
 type UpdateDesignationJSONRequestBody = DesignationPatch
 
+// UpdateEmailSendingJSONRequestBody defines body for UpdateEmailSending for application/json ContentType.
+type UpdateEmailSendingJSONRequestBody = EmailSendingPut
+
 // CreateEmployeeJSONRequestBody defines body for CreateEmployee for application/json ContentType.
 type CreateEmployeeJSONRequestBody = EmployeeCreate
 
@@ -13572,6 +13716,15 @@ type ServerInterface interface {
 	// UpdateDesignation Change a designation
 	// (PATCH /designations/{designationId})
 	UpdateDesignation(w http.ResponseWriter, r *http.Request, designationId openapi_types.UUID, params UpdateDesignationParams)
+	// GetEmailSending Email sending
+	// (GET /email-sending)
+	GetEmailSending(w http.ResponseWriter, r *http.Request)
+	// UpdateEmailSending Change email sending
+	// (PUT /email-sending)
+	UpdateEmailSending(w http.ResponseWriter, r *http.Request, params UpdateEmailSendingParams)
+	// SendEmailTest Send a test email
+	// (POST /email-sending/test)
+	SendEmailTest(w http.ResponseWriter, r *http.Request)
 	// ListEmployees Employee directory
 	// (GET /employees)
 	ListEmployees(w http.ResponseWriter, r *http.Request, params ListEmployeesParams)
@@ -14933,6 +15086,24 @@ func (_ Unimplemented) CreateDesignation(w http.ResponseWriter, r *http.Request,
 // UpdateDesignation Change a designation
 // (PATCH /designations/{designationId})
 func (_ Unimplemented) UpdateDesignation(w http.ResponseWriter, r *http.Request, designationId openapi_types.UUID, params UpdateDesignationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetEmailSending Email sending
+// (GET /email-sending)
+func (_ Unimplemented) GetEmailSending(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateEmailSending Change email sending
+// (PUT /email-sending)
+func (_ Unimplemented) UpdateEmailSending(w http.ResponseWriter, r *http.Request, params UpdateEmailSendingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendEmailTest Send a test email
+// (POST /email-sending/test)
+func (_ Unimplemented) SendEmailTest(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19255,6 +19426,79 @@ func (siw *ServerInterfaceWrapper) UpdateDesignation(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateDesignation(w, r, designationId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEmailSending operation middleware
+func (siw *ServerInterfaceWrapper) GetEmailSending(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmailSending(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateEmailSending operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEmailSending(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateEmailSendingParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateEmailSending(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendEmailTest operation middleware
+func (siw *ServerInterfaceWrapper) SendEmailTest(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendEmailTest(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -30212,6 +30456,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/aadhaar-settings", wrapper.UpdateAadhaarSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/email-sending", wrapper.GetEmailSending)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/email-sending", wrapper.UpdateEmailSending)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/email-sending/test", wrapper.SendEmailTest)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/announcements", wrapper.ListAnnouncementFeed)
@@ -44278,6 +44531,651 @@ type UpdateDesignationdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateDesignationdefaultApplicationProblemPlusJSONResponse) VisitUpdateDesignationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmailSendingRequestObject struct {
+}
+
+type GetEmailSendingResponseObject interface {
+	VisitGetEmailSendingResponse(w http.ResponseWriter) error
+}
+
+type GetEmailSending200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetEmailSending200JSONResponse struct {
+	Body    EmailSending
+	Headers GetEmailSending200ResponseHeaders
+}
+
+func (response GetEmailSending200JSONResponse) VisitGetEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmailSending401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmailSending401ApplicationProblemPlusJSONResponse) VisitGetEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmailSending403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmailSending403ApplicationProblemPlusJSONResponse) VisitGetEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmailSending429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmailSending429ApplicationProblemPlusJSONResponse) VisitGetEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmailSendingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetEmailSendingdefaultApplicationProblemPlusJSONResponse) VisitGetEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSendingRequestObject struct {
+	Params UpdateEmailSendingParams
+	Body   *UpdateEmailSendingJSONRequestBody
+}
+
+type UpdateEmailSendingResponseObject interface {
+	VisitUpdateEmailSendingResponse(w http.ResponseWriter) error
+}
+
+type UpdateEmailSending200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateEmailSending200JSONResponse struct {
+	Body    EmailSending
+	Headers UpdateEmailSending200ResponseHeaders
+}
+
+func (response UpdateEmailSending200JSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending401ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending403ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending409ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending412ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending422ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending428ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSending429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmailSending429ApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmailSendingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateEmailSendingdefaultApplicationProblemPlusJSONResponse) VisitUpdateEmailSendingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendEmailTestRequestObject struct {
+}
+
+type SendEmailTestResponseObject interface {
+	VisitSendEmailTestResponse(w http.ResponseWriter) error
+}
+
+type SendEmailTest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SendEmailTest200JSONResponse struct {
+	Body    EmailTestSent
+	Headers SendEmailTest200ResponseHeaders
+}
+
+func (response SendEmailTest200JSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendEmailTest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SendEmailTest401ApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendEmailTest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SendEmailTest403ApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendEmailTest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SendEmailTest409ApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendEmailTest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SendEmailTest429ApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendEmailTestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SendEmailTestdefaultApplicationProblemPlusJSONResponse) VisitSendEmailTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -111089,6 +111987,15 @@ type StrictServerInterface interface {
 	// UpdateDesignation Change a designation
 	// (PATCH /designations/{designationId})
 	UpdateDesignation(ctx context.Context, request UpdateDesignationRequestObject) (UpdateDesignationResponseObject, error)
+	// GetEmailSending Email sending
+	// (GET /email-sending)
+	GetEmailSending(ctx context.Context, request GetEmailSendingRequestObject) (GetEmailSendingResponseObject, error)
+	// UpdateEmailSending Change email sending
+	// (PUT /email-sending)
+	UpdateEmailSending(ctx context.Context, request UpdateEmailSendingRequestObject) (UpdateEmailSendingResponseObject, error)
+	// SendEmailTest Send a test email
+	// (POST /email-sending/test)
+	SendEmailTest(ctx context.Context, request SendEmailTestRequestObject) (SendEmailTestResponseObject, error)
 	// ListEmployees Employee directory
 	// (GET /employees)
 	ListEmployees(ctx context.Context, request ListEmployeesRequestObject) (ListEmployeesResponseObject, error)
@@ -113992,6 +114899,87 @@ func (sh *strictHandler) UpdateDesignation(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateDesignationResponseObject); ok {
 		if err := validResponse.VisitUpdateDesignationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEmailSending operation middleware
+func (sh *strictHandler) GetEmailSending(w http.ResponseWriter, r *http.Request) {
+	var request GetEmailSendingRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEmailSending(ctx, request.(GetEmailSendingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEmailSending")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEmailSendingResponseObject); ok {
+		if err := validResponse.VisitGetEmailSendingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateEmailSending operation middleware
+func (sh *strictHandler) UpdateEmailSending(w http.ResponseWriter, r *http.Request, params UpdateEmailSendingParams) {
+	var request UpdateEmailSendingRequestObject
+
+	request.Params = params
+
+	var body UpdateEmailSendingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateEmailSending(ctx, request.(UpdateEmailSendingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateEmailSending")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateEmailSendingResponseObject); ok {
+		if err := validResponse.VisitUpdateEmailSendingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendEmailTest operation middleware
+func (sh *strictHandler) SendEmailTest(w http.ResponseWriter, r *http.Request) {
+	var request SendEmailTestRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendEmailTest(ctx, request.(SendEmailTestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendEmailTest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendEmailTestResponseObject); ok {
+		if err := validResponse.VisitSendEmailTestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

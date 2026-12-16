@@ -190,7 +190,9 @@ func checkTemplateText(pointer, s string, subject bool) error {
 	return nil
 }
 
-func settings(ctx context.Context, tx db.Tx) (api.NotificationSettings, error) {
+// settings reads the company's notification email settings; smtp is whether the operator set up
+// SMTP (IMP-172), which outgoing email then reads.
+func settings(ctx context.Context, tx db.Tx, smtp bool) (api.NotificationSettings, error) {
 	out := api.NotificationSettings{Categories: []api.EmailPreference{}, Templates: []api.NotificationTemplate{}, Placeholders: allowedText}
 	on := map[string]bool{}
 	var a, p, s, an, hd bool
@@ -228,7 +230,10 @@ func settings(ctx context.Context, tx db.Tx) (api.NotificationSettings, error) {
 		return out, err
 	}
 	out.OutgoingEmail.Delivery = api.NotificationSettingsOutgoingEmailDeliveryNone
-	if key {
+	switch {
+	case key && smtp:
+		out.OutgoingEmail.Delivery = api.NotificationSettingsOutgoingEmailDeliverySmtp
+	case key:
 		out.OutgoingEmail.Delivery = api.NotificationSettingsOutgoingEmailDeliveryConsole
 	}
 	return out, nil
@@ -241,7 +246,7 @@ func (h *Handlers) GetNotificationSettings(ctx context.Context, _ api.GetNotific
 			return err
 		}
 		var err error
-		out, err = settings(ctx, tx)
+		out, err = settings(ctx, tx, h.Email.Configured())
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -274,7 +279,7 @@ func (h *Handlers) UpdateNotificationSettings(ctx context.Context, req api.Updat
 		if err := needAllSettings(ctx, tx); err != nil {
 			return err
 		}
-		cur, err := settings(ctx, tx)
+		cur, err := settings(ctx, tx, h.Email.Configured())
 		if err != nil {
 			return err
 		}
@@ -323,7 +328,7 @@ func (h *Handlers) UpdateNotificationSettings(ctx context.Context, req api.Updat
 			}
 			changed = append(changed, "categories")
 		}
-		if out, err = settings(ctx, tx); err != nil {
+		if out, err = settings(ctx, tx, h.Email.Configured()); err != nil {
 			return err
 		}
 		return db.RecordAuditDetails(ctx, tx, b, "notification.settings_updated", "organization", "", httpx.RequestIDFrom(ctx),

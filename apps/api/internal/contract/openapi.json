@@ -3135,7 +3135,8 @@
               "companySwitch": 0,
               "templateSwitch": 1,
               "preference": 3,
-              "notConfigured": 0
+              "notConfigured": 0,
+              "sendingOff": 0
              }
             }
            }
@@ -19693,6 +19694,248 @@
      },
      "428": {
       "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/email-sending": {
+   "get": {
+    "operationId": "getEmailSending",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Email sending",
+    "description": "The company's email sending switch and sender (IMP-172; area email), whether the operator has set up SMTP, and the latest test email to the server in use. Sending is off by default. No detail of the server or its credentials is answered.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; all-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmailSending"
+        },
+        "example": {
+         "smtpConfigured": true,
+         "verified": true,
+         "sendingEnabled": true,
+         "fromName": "Tenant A People Team",
+         "fromAddress": "people@tenant-a.example",
+         "replyTo": "people-desk@tenant-a.example",
+         "companyName": "Tenant A Pvt Ltd",
+         "deploymentFrom": "hr-portal@tenant-a.example",
+         "fromDomains": [
+          "tenant-a.example"
+         ],
+         "lastTest": {
+          "status": "accepted",
+          "requestedAt": "2026-12-17T05:30:00Z"
+         },
+         "source": "Company setting",
+         "settingsVersion": 2,
+         "version": "\"1734413400000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateEmailSending",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Change email sending",
+    "description": "A new version of the email area (IMP-152) from now. Turning sending on needs SMTP set up by the operator (409 email_not_configured) and a test email the server accepted (409 email_not_verified). The From address must be at a domain the operator verified (422 /fromAddress, code from_domain). A locked area is 409 setting_locked.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; all-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "email.sending_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmailSendingPut"
+       },
+       "example": {
+        "sendingEnabled": true,
+        "fromName": "Tenant A People Team",
+        "fromAddress": "people@tenant-a.example",
+        "replyTo": "people-desk@tenant-a.example"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmailSending"
+        },
+        "example": {
+         "smtpConfigured": true,
+         "verified": true,
+         "sendingEnabled": true,
+         "fromName": "Tenant A People Team",
+         "fromAddress": "people@tenant-a.example",
+         "replyTo": "people-desk@tenant-a.example",
+         "companyName": "Tenant A Pvt Ltd",
+         "deploymentFrom": "hr-portal@tenant-a.example",
+         "fromDomains": [
+          "tenant-a.example"
+         ],
+         "lastTest": {
+          "status": "accepted",
+          "requestedAt": "2026-12-17T05:30:00Z"
+         },
+         "source": "Company setting",
+         "settingsVersion": 2,
+         "version": "\"1734413400000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/email-sending/test": {
+   "post": {
+    "operationId": "sendEmailTest",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Send a test email",
+    "description": "Sends one test email through the operator's SMTP server to the caller's own sign-in email only, through the encrypted outbox (IMP-172). It records the server it was meant for and, when the server accepts it, lets sending be turned on. Without SMTP set up, 409 email_not_configured. At most 5 an hour per user (429). Audited.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the email goes to the caller alone."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "email.test_requested",
+    "responses": {
+     "200": {
+      "description": "Queued.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmailTestSent"
+        },
+        "example": {
+         "status": "queued"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -41756,9 +41999,10 @@
         "type": "string",
         "enum": [
          "console",
+         "smtp",
          "none"
         ],
-        "description": "console is the demo's console sink; no email provider is connected (KL-28)."
+        "description": "console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email."
        }
       }
      }
@@ -41822,9 +42066,10 @@
      "delivery": {
       "type": "string",
       "enum": [
-       "console"
+       "console",
+       "smtp"
       ],
-      "description": "Where the test went. console is the demo's console sink; no email provider is connected (KL-28)."
+      "description": "Where the test went. console is the demo's console sink; smtp is the operator's SMTP server (IMP-172)."
      }
     }
    },
@@ -41894,7 +42139,8 @@
        "companySwitch",
        "templateSwitch",
        "preference",
-       "notConfigured"
+       "notConfigured",
+       "sendingOff"
       ],
       "properties": {
        "companySwitch": {
@@ -41910,6 +42156,10 @@
         "minimum": 0
        },
        "notConfigured": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "sendingOff": {
         "type": "integer",
         "minimum": 0
        }
@@ -41929,9 +42179,14 @@
       "type": "string",
       "enum": [
        "console",
+       "smtp",
        "none"
       ],
-      "description": "console is the demo's console sink; no email provider is connected (KL-28)."
+      "description": "console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email."
+     },
+     "sendingEnabled": {
+      "type": "boolean",
+      "description": "The company's email sending switch (IMP-172), off by default."
      },
      "days": {
       "type": "integer",
@@ -42021,13 +42276,15 @@
        "operator_setup",
        "company_off",
        "console_demo",
+       "smtp_configured",
+       "awaiting_test",
        "generic_export",
        "deferred",
        "blocked",
        "not_planned",
        "not_in_first_release"
       ],
-      "description": "Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153)."
+      "description": "Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153)."
      },
      "source": {
       "type": "string",
@@ -42077,7 +42334,8 @@
      "loans",
      "claims",
      "assets",
-     "aadhaar"
+     "aadhaar",
+     "email"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -51120,6 +51378,182 @@
       "minLength": 40,
       "maxLength": 4000,
       "description": "The purpose notice; 40 to 4000 characters."
+     }
+    }
+   },
+   "EmailTestStatus": {
+    "type": "object",
+    "required": [
+     "status",
+     "requestedAt"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued",
+       "accepted",
+       "failed"
+      ],
+      "description": "queued (waiting for the mailer), accepted (the SMTP server took it), failed (refused, or given up after retries)."
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "EmailSending": {
+    "type": "object",
+    "description": "The company's email sending settings, area email of the policy settings framework (IMP-152): versioned, audited, lockable by an org admin. Sending is off until an org admin turns it on, which needs the operator's SMTP set-up and a test email the server accepted. While off, no notification email is sent; account emails (invitations, password resets) still go once SMTP is set up, so that people can sign in. Payslips are never emailed: the payslip email only says it is ready, with no amount and no attachment.",
+    "required": [
+     "smtpConfigured",
+     "verified",
+     "sendingEnabled",
+     "fromName",
+     "fromAddress",
+     "replyTo",
+     "companyName",
+     "deploymentFrom",
+     "fromDomains",
+     "lastTest",
+     "source",
+     "settingsVersion",
+     "version"
+    ],
+    "properties": {
+     "smtpConfigured": {
+      "type": "boolean",
+      "description": "Whether the operator has set up an SMTP server for this deployment (no detail of it is shown)."
+     },
+     "verified": {
+      "type": "boolean",
+      "description": "Whether the SMTP server in use has accepted a test email from this company."
+     },
+     "sendingEnabled": {
+      "type": "boolean",
+      "description": "Whether notification emails are sent (off by default)."
+     },
+     "fromName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 80,
+      "description": "The From name; null uses the company's name."
+     },
+     "fromAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 254,
+      "description": "The From address; null uses the deployment's sender. It must be at one of fromDomains."
+     },
+     "replyTo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 254,
+      "description": "Where replies go; null for none."
+     },
+     "companyName": {
+      "type": "string",
+      "description": "The company's name, the From name when fromName is null."
+     },
+     "deploymentFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The operator's sender address, used when fromAddress is null; null without SMTP."
+     },
+     "fromDomains": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "The domains the operator verified for this deployment; a From address must be at one of them. Empty without SMTP."
+     },
+     "lastTest": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/EmailTestStatus"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The latest test email to the SMTP server in use, or null."
+     },
+     "source": {
+      "type": "string",
+      "description": "The source of the settings in force (the owner's decision, or a company setting)."
+     },
+     "settingsVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The version of the email area in force."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "EmailSendingPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "sendingEnabled",
+     "fromName",
+     "fromAddress",
+     "replyTo"
+    ],
+    "properties": {
+     "sendingEnabled": {
+      "type": "boolean",
+      "description": "Turning it on needs SMTP set up (409 email_not_configured) and an accepted test (409 email_not_verified)."
+     },
+     "fromName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 80,
+      "description": "Blank or null uses the company's name; no line break, angle bracket, quote or backslash (422 /fromName)."
+     },
+     "fromAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 254,
+      "description": "One plain address at a domain the operator verified (422 /fromAddress, code from_domain), or null."
+     },
+     "replyTo": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 254,
+      "description": "One plain address, or null (422 /replyTo)."
+     }
+    }
+   },
+   "EmailTestSent": {
+    "type": "object",
+    "required": [
+     "status"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "queued"
+      ],
+      "description": "The test email is in the encrypted outbox, to the caller's own sign-in email only."
      }
     }
    },

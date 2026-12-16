@@ -9,10 +9,11 @@
 \set a1 '\'00000000-0000-7000-8000-0000000000a1\''
 \set b1 '\'00000000-0000-7000-8000-0000000000b1\''
 
--- Only acube_mailer reads the outbox, and only through its two functions.
+-- Only acube_mailer reads the outbox, and only through its functions (00082, IMP-173: also the failure
+-- record and the company's sender, both under the lease).
 SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
-   WHERE n.nspname = 'app' AND has_function_privilege('acube_mailer', p.oid, 'EXECUTE')), 'mailer_claim_next,mailer_mark_sent',
-  'acube_mailer executes only its two functions');
+   WHERE n.nspname = 'app' AND has_function_privilege('acube_mailer', p.oid, 'EXECUTE')), 'mailer_claim_next,mailer_mark_failed,mailer_mark_sent,mailer_sender_of',
+  'acube_mailer executes only its four functions');
 SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform', 'acube_worker']) r
    WHERE has_function_privilege(r, 'app.mailer_claim_next()', 'EXECUTE') OR has_function_privilege(r, 'app.mailer_mark_sent(uuid, uuid)', 'EXECUTE')),
   NULL::text, 'no other runtime role may claim or mark');

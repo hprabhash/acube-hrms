@@ -191,8 +191,8 @@ NotificationSettings:
       properties:
         delivery:
           type: string
-          enum: [console, none]
-          description: console is the demo's console sink; no email provider is connected (KL-28).
+          enum: [console, smtp, none]
+          description: console is the demo's console sink; smtp is the operator's SMTP server (IMP-172); none is no outgoing email.
 NotificationSettingsUpdate:
   type: object
   additionalProperties: false

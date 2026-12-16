@@ -100,6 +100,9 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:xena, $q$SELECT count(*)::text FROM not
 -- With a mailer key, an email is queued: an encrypted outbox row of kind notification whose
 -- source is the notification.
 \i db/tests/_mailer_key.sql
+-- 00082 (IMP-172): a company's email sending is off by default (106 tests that); this company turns it on.
+RESET ROLE;
+UPDATE email_sender_settings SET sending_enabled = true WHERE tenant_id = '00000000-0000-7000-8000-00000000000a';
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format($q$SELECT app.notify('loan.approved', ARRAY[%L]::uuid[], NULL, '{}', true)::text$q$, '00000000-0000-7000-8000-0000000084a2')), '1', 'loan approved');
 SELECT pg_temp.assert_eq((SELECT d.status || ' ' || o.kind || ' ' || o.source_kind || ' ' || (o.source_id = n.id)::text || ' ' || (o.user_id = n.recipient_user_id)::text
   FROM notifications n JOIN notification_deliveries d ON d.notification_id = n.id JOIN app.auth_email_outbox o ON o.source_id = n.id

@@ -55,6 +55,11 @@ type Message struct {
 	// Correlation holds non-personal identifiers (outbox ID, company ID) for
 	// tracing and for matching provider events.
 	Correlation map[string]string
+	// From is the company's sender (IMP-172): its name, and an address the adapter uses only at a
+	// domain the operator verified. Empty fields fall back to the deployment's sender.
+	From Address
+	// ReplyTo is the company's reply-to address, or empty.
+	ReplyTo string
 }
 
 // Result is the provider's acceptance.
@@ -87,6 +92,12 @@ func (m Message) Validate() error {
 		return fail("recipient address")
 	case strings.ContainsAny(m.To.Name, "\r\n\x00"):
 		return fail("recipient name")
+	case strings.ContainsAny(m.From.Name, "\r\n\x00"):
+		return fail("sender name")
+	case m.From.Email != "" && !validAddress(m.From.Email):
+		return fail("sender address")
+	case m.ReplyTo != "" && !validAddress(m.ReplyTo):
+		return fail("reply-to address")
 	case !templateID.MatchString(string(m.Template)):
 		return fail("template")
 	case !locale.MatchString(m.Locale):

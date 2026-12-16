@@ -208,6 +208,14 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		return err
 	}
 	providers.Platform = db.NewPlatform(platform) // the platform zone (ADR-008, IMP-129)
+	// IMP-172, IMP-173: the outbox mailer over the operator's SMTP server, only when it is set up;
+	// it stops before the pools close (deferred last, run first).
+	dep, stopMailer, err := startMailer(ctx, cfg, log, open)
+	if err != nil {
+		return err
+	}
+	defer stopMailer()
+	providers.Email = dep
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {

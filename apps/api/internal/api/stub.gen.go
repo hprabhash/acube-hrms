@@ -268,6 +268,18 @@ func (Unserved) UpdateDesignation(context.Context, UpdateDesignationRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmailSending(context.Context, GetEmailSendingRequestObject) (GetEmailSendingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmailSending(context.Context, UpdateEmailSendingRequestObject) (UpdateEmailSendingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SendEmailTest(context.Context, SendEmailTestRequestObject) (SendEmailTestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployees(context.Context, ListEmployeesRequestObject) (ListEmployeesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

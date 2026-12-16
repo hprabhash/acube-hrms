@@ -397,6 +397,10 @@ paths:
     $ref: paths/reimbursements.yaml#/claim-settings
   /aadhaar-settings:
     $ref: paths/aadhaar.yaml#/aadhaar-settings
+  /email-sending:
+    $ref: paths/email-sending.yaml#/email-sending
+  /email-sending/test:
+    $ref: paths/email-sending.yaml#/email-sending-test
   /announcements:
     $ref: paths/announcements.yaml#/feed
   /announcements/{announcementId}/read:

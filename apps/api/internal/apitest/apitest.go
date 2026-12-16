@@ -35,6 +35,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google/googlefake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
@@ -71,6 +72,8 @@ type Env struct {
 	skew    atomic.Int64
 	// Google is the local test OpenID provider the API's Google sign-in uses; nil without Google.
 	Google *googlefake.Server
+	// Email is the operator's SMTP set-up the API sees (IMP-172): empty until SMTP sets it.
+	Email *email.Deployment
 	// origin is the public origin the API answers; Do sends it.
 	origin string
 	mu     sync.Mutex
@@ -99,7 +102,7 @@ func NewWithoutGoogle(t *testing.T) *Env { t.Helper(); return build(t, Origin, f
 
 func build(t *testing.T, origin string, withGoogle bool) *Env {
 	t.Helper()
-	e := &Env{T: t, D: testdb.New(t), origin: origin}
+	e := &Env{T: t, D: testdb.New(t), origin: origin, Email: &email.Deployment{}}
 	sql, err := os.ReadFile(filepath.Join(repoRoot(), "db", "security", "install-approved-parameters.sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -146,7 +149,7 @@ func build(t *testing.T, origin string, withGoogle bool) *Env {
 	e.Store, e.Scanner = store, &SwitchScanner{}
 	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, Storage: store.Handler(),
 		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner,
-			Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform))}), c, log)})
+			Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform)), Email: e.Email}), c, log)})
 	return e
 }
 
@@ -376,3 +379,10 @@ func Status(t *testing.T, w *httptest.ResponseRecorder, want int, what string) s
 
 // Must is fmt.Sprintf for paths.
 func Path(format string, args ...any) string { return fmt.Sprintf(format, args...) }
+
+// SMTP makes the API see an SMTP server set up by the operator (IMP-172): its host:port, the
+// deployment's sender and the domains a company's From address may use. Nothing is sent by this;
+// tests that send run the mailer against an in-process sink (smtptest).
+func (e *Env) SMTP(server, from string, domains ...string) {
+	*e.Email = email.Deployment{Server: server, DefaultFrom: from, FromDomains: domains}
+}

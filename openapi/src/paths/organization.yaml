@@ -802,7 +802,7 @@ integrations:
                       bounced: 0
                       failed: 0
                       suppressed: 4
-                      suppressedBy: { companySwitch: 0, templateSwitch: 1, preference: 3, notConfigured: 0 }
+                      suppressedBy: { companySwitch: 0, templateSwitch: 1, preference: 3, notConfigured: 0, sendingOff: 0 }
                 - key: bank_advice
                   name: Bank advice file
                   category: payroll

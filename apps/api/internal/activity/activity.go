@@ -21,12 +21,17 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
 )
 
 const auditView = "audit.view"
 
-// Handlers serves the audit log and notification operations.
-type Handlers struct{ module.Base }
+// Handlers serves the audit log and notification operations. Email is the operator's SMTP set-up
+// (IMP-172), nil or empty when there is none.
+type Handlers struct {
+	module.Base
+	Email *email.Deployment
+}
 
 type problem struct{ module.Problem }
 
