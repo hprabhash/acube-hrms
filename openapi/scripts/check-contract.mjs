@@ -14,6 +14,8 @@ const PUBLIC_ALLOWLIST = new Set([
   "POST /auth/sign-in",
   "GET /auth/oidc/google/authorize",
   "GET /auth/oidc/google/callback",
+  // IMP-148: says only whether this server offers Google sign-in, for the sign-in page.
+  "GET /auth/sign-in-methods",
   "POST /auth/password-reset",
   "POST /auth/password-reset/confirm",
   "POST /auth/invitations/inspect",

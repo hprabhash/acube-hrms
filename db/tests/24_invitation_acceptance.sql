@@ -128,7 +128,7 @@ SELECT id AS mark FROM audit_events ORDER BY id DESC LIMIT 1 \gset
 SET ROLE acube_auth;
 SELECT string_agg((app.auth_accept_invitation(repeat(t, 32), :hash1, NULL, NULL) ~ '^[0-9a-f]{64}$')::text, ',' ORDER BY t) AS acc
   FROM unnest(ARRAY['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8']) t \gset
-SELECT app.auth_accept_invitation_google(repeat('f9', 32), 'https://accounts.google.com', 'google-subject-i9',
+SELECT app.auth_accept_invitation_google(repeat('f9', 32), 'https://accounts.google.com', 'google-subject-i9', 'i9@tenant-a.example',
   pg_temp.asrt(:i9, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'google-subject-i9')), NULL, NULL) ~ '^[0-9a-f]{64}$' AS acc9 \gset
 SELECT pg_temp.assert_eq(app.auth_accept_invitation(repeat('f1', 32), :hash1, NULL, NULL), NULL::text, 'a second acceptance fails');
 RESET ROLE;

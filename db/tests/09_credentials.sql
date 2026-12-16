@@ -170,11 +170,11 @@ INSERT INTO trusted_devices (id, tenant_id, user_id, token_hash, expires_at) VAL
   ('00000000-0000-7000-8000-0000000000d2', :A, :a1, sha256(convert_to(repeat('6', 64), 'UTF8')), now() + interval '10 days');
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 FROM app.bind_session(:'tok2');
-SELECT pg_temp.assert_eq(app.app_link_google('https://accounts.google.com', 'google-subject-b',
+SELECT pg_temp.assert_eq(app.app_link_google('https://accounts.google.com', 'google-subject-b', 'asha@tenant-a.example',
   pg_temp.asrt(:a1, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'google-subject-b'))), false, 'link an identity linked to someone else');
-SELECT pg_temp.assert_eq(app.app_link_google('https://accounts.google.com', 'google-subject-a',
+SELECT pg_temp.assert_eq(app.app_link_google('https://accounts.google.com', 'google-subject-a', 'asha@tenant-a.example',
   pg_temp.asrt(:a1, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'other-subject'))), false, 'link with an assertion for another identity');
-SELECT pg_temp.assert_eq(app.app_link_google('https://accounts.google.com', 'google-subject-a',
+SELECT pg_temp.assert_eq(app.app_link_google('https://accounts.google.com', 'google-subject-a', 'asha@tenant-a.example',
   pg_temp.asrt(:a1, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'google-subject-a'))), true, 'link Google');
 SELECT app.app_forget_trusted_device('00000000-0000-7000-8000-0000000000d2');
 SELECT app.app_forget_trusted_device('00000000-0000-7000-8000-0000000000d8');
@@ -287,11 +287,11 @@ SELECT pg_temp.assert_eq(app.auth_accept_invitation(repeat('ea', 32), :hash2, NU
 SELECT pg_temp.assert_eq(app.auth_accept_invitation(repeat('e3', 32), :hash2, NULL, NULL), NULL::text, 'accept for a user with a confirmed authenticator');
 SELECT pg_temp.assert_true(app.auth_accept_invitation(repeat('e1', 32), :hash2, NULL, NULL) ~ '^[0-9a-f]{64}$', 'accept with a password');
 SELECT pg_temp.assert_eq(app.auth_accept_invitation(repeat('e1', 32), :hash2, NULL, NULL), NULL::text, 'accept twice');
-SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('e2', 32), 'https://accounts.google.com', 'google-subject-e2',
+SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('e2', 32), 'https://accounts.google.com', 'google-subject-e2', 'invitee2@tenant-a.example',
   pg_temp.asrt(:a1, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'google-subject-e2')), NULL, NULL), NULL::text, 'Google acceptance with an assertion for another user');
-SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('e2', 32), 'https://accounts.google.com', 'google-subject-e2',
+SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('e2', 32), 'https://accounts.google.com', 'google-subject-e2', 'invitee2@tenant-a.example',
   pg_temp.asrt(:e2, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'other')), NULL, NULL), NULL::text, 'Google acceptance with an assertion for another identity');
-SELECT pg_temp.assert_true(app.auth_accept_invitation_google(repeat('e2', 32), 'https://accounts.google.com', 'google-subject-e2',
+SELECT pg_temp.assert_true(app.auth_accept_invitation_google(repeat('e2', 32), 'https://accounts.google.com', 'google-subject-e2', 'invitee2@tenant-a.example',
   pg_temp.asrt(:e2, 'google', '-', 'link_google', pg_temp.gctx('https://accounts.google.com', 'google-subject-e2')), NULL, NULL) ~ '^[0-9a-f]{64}$', 'accept with Google');
 RESET ROLE;
 SELECT pg_temp.assert_eq((SELECT string_agg(status, ',' ORDER BY email) FROM users WHERE id IN ('00000000-0000-7000-8000-0000000000e1', '00000000-0000-7000-8000-0000000000e2', '00000000-0000-7000-8000-0000000000e3')),

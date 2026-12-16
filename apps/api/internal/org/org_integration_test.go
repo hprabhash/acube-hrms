@@ -383,3 +383,36 @@ func TestEditUnderAnInactiveParent(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPatch, "/api/v1/departments/"+child.ID, s,
 		map[string]any{"parentDepartmentId": other.ID}, "If-Match", child.Version), 422, "moving under an inactive department")
 }
+
+// IMP-148: the company's Google sign-in switch is on by default (a recorded default), changed only
+// by an all-branch settings manager, and audited with the other settings.
+func TestGoogleSignInSwitch(t *testing.T) {
+	e := apitest.New(t)
+	s := admin(e)
+	type settings struct{ GoogleSignInAllowed bool }
+	w := e.Do(http.MethodGet, "/api/v1/organization/settings", s, nil)
+	if got := apitest.JSON[settings](t, w, 200); !got.GoogleSignInAllowed {
+		t.Fatalf("default %+v", got)
+	}
+	u := e.Do(http.MethodPatch, "/api/v1/organization/settings", s, map[string]any{"googleSignInAllowed": false}, "If-Match", w.Header().Get("ETag"))
+	if got := apitest.JSON[settings](t, u, 200); got.GoogleSignInAllowed {
+		t.Fatalf("after %+v", got)
+	}
+	if n := e.Count(`SELECT count(*) FROM organization_settings WHERE tenant_id = $1 AND NOT google_sign_in_allowed`, apitest.TenantA); n != 1 {
+		t.Fatal("not stored")
+	}
+	if n := e.Count(`SELECT count(*) FROM organization_settings WHERE tenant_id = $1 AND google_sign_in_allowed`, apitest.TenantB); n != 1 {
+		t.Fatal("company B changed")
+	}
+	// A branch-scoped settings manager cannot turn it on or off.
+	id := e.User(apitest.TenantA, "branchset@tenant-a.example", "Branch Settings A")
+	e.GrantIn(id, []string{"00000000-0000-7000-8000-0000000000a2"}, "organization.settings.view", "organization.settings.manage")
+	bs := e.SignIn("branchset@tenant-a.example")
+	g := e.Do(http.MethodGet, "/api/v1/organization/settings", bs, nil)
+	if g.Code == 200 {
+		apitest.Status(t, e.Do(http.MethodPatch, "/api/v1/organization/settings", bs, map[string]any{"googleSignInAllowed": true}, "If-Match", g.Header().Get("ETag")), 403, "branch-scoped manager")
+	}
+	if n := e.Count(`SELECT count(*) FROM organization_settings WHERE tenant_id = $1 AND NOT google_sign_in_allowed`, apitest.TenantA); n != 1 {
+		t.Fatal("a branch-scoped manager changed the switch")
+	}
+}

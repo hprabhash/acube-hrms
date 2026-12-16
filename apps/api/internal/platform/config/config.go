@@ -55,7 +55,22 @@ type Config struct {
 	StorageProvider        string
 	StorageLocalRoot       string
 	StorageLocalSigningKey SecretBytes
+	// Google is Google sign-in (IMP-148); nil unless the operator sets all three values.
+	Google *Google
 }
+
+// Google is the operator's Google sign-in client. The secret never prints.
+type Google struct {
+	ClientID     string
+	ClientSecret Secret
+	RedirectURL  string
+	// IssuerOverride points the adapter at a test OpenID provider (loopback only); refused in
+	// production. The linked identity is still recorded under Google's issuer.
+	IssuerOverride string
+}
+
+// GoogleCallbackPath is the only callback path the server serves.
+const GoogleCallbackPath = "/api/v1/auth/oidc/google/callback"
 
 var (
 	emailProviders   = map[string]bool{"fake": true, "ses": true, "resend": true}
@@ -185,6 +200,8 @@ func Load(get Lookup) (Config, error) {
 		}
 		c.StorageLocalSigningKey = hexKey(str("ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX"), "ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX", bad)
 	}
+
+	c.Google = loadGoogle(str, c.PublicOrigin, prod, bad)
 
 	if len(problems) > 0 {
 		return Config{}, fmt.Errorf("%w:\n  %s", ErrInvalid, strings.Join(problems, "\n  "))

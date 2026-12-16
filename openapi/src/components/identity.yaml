@@ -366,3 +366,43 @@ TrustedDeviceList:
       type: array
       items:
         $ref: "#/TrustedDevice"
+SignInMethods:
+  type: object
+  additionalProperties: false
+  required: [google]
+  description: The sign-in methods this server offers besides the password (IMP-148).
+  properties:
+    google:
+      type: boolean
+      description: True only when Google sign-in is configured on the server.
+GoogleIdentity:
+  type: object
+  additionalProperties: false
+  required: [linked, available, hasPassword]
+  description: The caller's Google link (IMP-148). The Google subject is never shown.
+  properties:
+    linked:
+      type: boolean
+    emailAtLink:
+      type: [string, "null"]
+      maxLength: 320
+      description: The Google email when the account was linked, if known.
+    linkedAt:
+      type: [string, "null"]
+      format: date-time
+    available:
+      type: boolean
+      description: Google is configured on the server and allowed by the company, so linking is offered.
+    hasPassword:
+      type: boolean
+      description: The caller has a password, so Google can be unlinked (it is never the last method).
+GoogleLinkStart:
+  type: object
+  additionalProperties: false
+  required: [redirectUrl]
+  properties:
+    redirectUrl:
+      type: string
+      format: uri
+      maxLength: 4000
+      description: The Google URL to go to. It carries no secret; the verifier stays on the server.

@@ -18,6 +18,7 @@ OrganizationSettings:
       absoluteSessionHours,
       keepSignedInDays,
       trustedDeviceDays,
+      googleSignInAllowed,
       updatedAt,
     ]
   properties:
@@ -55,6 +56,12 @@ OrganizationSettings:
     trustedDeviceDays:
       type: integer
       minimum: 0
+    googleSignInAllowed:
+      type: boolean
+      description: >-
+        Whether the company's people may sign in, accept an invitation and link an account with Google
+        (IMP-148; on by default, a recorded default). It takes effect only when Google is configured
+        on the server. Google never grants access by email domain (AUTH-003).
     updatedAt:
       type: string
       format: date-time
@@ -97,6 +104,9 @@ OrganizationSettingsPatch:
     trustedDeviceDays:
       type: integer
       minimum: 0
+    googleSignInAllowed:
+      type: boolean
+      description: Turning it on or off needs organization.settings.manage for all branches (IMP-148).
 OrgCode:
   type: string
   pattern: "^[A-Z0-9][A-Z0-9_-]{0,19}$"

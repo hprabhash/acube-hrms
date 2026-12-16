@@ -5010,3 +5010,81 @@ Built to the IMP-146 and IMP-147 spec on the BR-ATT-001 provisional defaults (de
 
 **Depends on:** IMP-135 and IMP-136 (built) and IMP-148 (the switch and the configured state; without it the Google card shows `not_configured` and the switch is left out). The payroll bank advice (built). One small migration: the delivery-summary definer function and the audit action.
 **Size:** M.
+
+---
+
+## IMP-148 as built: Google sign-in, API and database (2026-12-16)
+
+Built to the IMP-148 and IMP-149 spec. Test-first where recorded:
+- the adapter tests failed first to build ("no non-test Go files");
+- `ACUBE_MIGRATE_TO=68 bash db/scripts/test.sh` failed only `93_google_sign_in.sql` ("column google_sign_in_allowed does not exist");
+- the config tests failed to build (`c.Google undefined`).
+
+The authn handlers, the signer's two Google methods and the database layer were written before their integration tests (not RED-first). Those tests then found five test-setup faults and no handler fault: the fixture link for Bala, `disabled_at`, the two-step `otp` field, an absolute `returnTo` answered by the handler rather than the validator, and the expiry backdating.
+
+- **Adapter `providers/identity/google`** (standard library only; nothing installed):
+  - **Discovery:** cached for an hour. It must name the configured issuer, with https endpoints (plain http only for a loopback test issuer).
+  - **`Begin`:** scope `openid email`, `prompt=select_account`, S256 PKCE, and a fresh state, nonce and verifier. The redirect must be on the exact allowlist.
+  - **`Complete`, the exchange:** state compared in constant time. The code exchange sends the client secret and the verifier. A 5xx or network failure is a retryable `ErrUnavailable`; any other refusal is `ErrInvalidToken`.
+  - **`Complete`, the ID token must be:**
+    - RS256 with a known `kid`, with one key-set refresh on an unknown `kid` (Google rotates its keys);
+    - from the issuer (or `accounts.google.com` for Google);
+    - for the client ID as audience (an array needs `azp` to be the client);
+    - unexpired, with `iat` at most 5 minutes ahead;
+    - for the nonce, compared in constant time;
+    - for a subject of 1-255 characters, with `email_verified` true or "true".
+  - **Recording:** the identity is always recorded under `https://accounts.google.com` (the 00004 CHECK), even against the test provider. `hd` is never read (AUTH-003). Errors never carry the secret, code, token or verifier.
+- **Test provider `googlefake`:** a local OpenID provider on `httptest`, with its own RSA keys. It serves:
+  - discovery and JWKS;
+  - a token endpoint with client authentication, and single-use codes bound to the redirect and the PKCE challenge;
+  - an authorization page titled "Test sign-in provider", which says it is not Google.
+
+  Tampers: wrong nonce, audience or issuer, expired, bad signature, `alg` none, HS256, unknown key, a second audience. The `identitytest` contract suite runs against the real adapter over it.
+- **Migration `00069_google_sign_in.sql`:**
+  - **The switch.** `organization_settings.google_sign_in_allowed`, on by default (a recorded default). `app.find_external_identity` and `app.auth_inspect_invitation` follow it: with the switch off there is no Google method and no Google sign-in.
+  - **`app.auth_invitation_google_context(token)`** (acube_auth): the invitee and email of an open invitation, while the company allows Google.
+  - **`app.auth_accept_invitation_google`** gains the Google email. It must equal the invitation's, ignoring case, and is kept as `email_at_link`.
+  - **`app.app_link_google`** gains the email and the switch check. It audits `auth.identity_linked` and sends the mandatory `security.google_linked` email.
+  - **New `app.app_unlink_google(reauth)`** (acube_app). It checks, in order: binding, company lock, re-authentication (`refused`), a link (`not_linked`), a password (`last_method`). Then it removes the link, ends the person's other sessions, audits `auth.identity_unlinked` and sends `security.google_unlinked`.
+  - **Notifications.** Types 43 and 44: system, mandatory email, link `/me/profile/security`.
+  - **Down.** Guarded; it restores the 00008 and 00009 functions.
+  - **Catalogue fingerprint:** `405 311a2decb7055fdd68989ec17c837f0e`.
+- **Endpoints:**
+  - **`GET /auth/oidc/google/authorize?intent=sign_in|accept_invitation[&returnTo]`.**
+    - Stores the flow for 10 minutes: state and nonce hashed; the verifier, nonce and return path sealed with the field cipher.
+    - Sets `__Host-acube_oidc_state` (HttpOnly, Secure, Lax, 600 s).
+    - `accept_invitation` needs `__Host-acube_invitation`. `inspectInvitation` now sets that cookie, sealed, for at most 30 minutes, when Google is offered (closes KL-67).
+    - `link_account` stays in the enum for compatibility and starts nothing.
+    - Without the operator's client, or with a `returnTo` that is not a plain application path, nothing starts: 302 `/sign-in?error=google`.
+  - **`GET /auth/oidc/google/callback`.**
+    - Clears the state cookie and compares it with the state in constant time.
+    - Consumes the flow once (`DELETE … RETURNING`), then calls `Complete`.
+    - `sign_in`: only an active user of an active company that allows Google, whose identity is already linked. It goes through the same `auth_sign_in` as a password. When two-step is needed it redirects to `/sign-in?step=two-step` with the challenge cookie.
+    - `accept_invitation`: the email must match, in Go and again in the database.
+    - A link returns to `/me/profile/security?google=linked` or `?google=error`.
+    - Every refusal is one generic redirect. A refusal of a known account records `auth.oidc_sign_in_failed`, without the email. Logs carry a category only.
+  - **`GET /auth/sign-in-methods`** (public, sign-in limit): `{google}`.
+  - **`GET /me/google-identity`:** `{linked, emailAtLink, linkedAt, available, hasPassword}`; never the subject.
+  - **`POST /me/google-identity/link`** (CSRF; re-authentication by password or authenticator code; wrong credentials give 422 and count per session, credential-recovery limit).
+    - 409 `google_unavailable` or `already_linked`.
+    - Otherwise `{redirectUrl}` with the state cookie. The callback must come back with the same session.
+  - **`DELETE /me/google-identity`** (re-authentication): 409 `not_linked` or `last_sign_in_method`, else 204.
+  - **`OrganizationSettings.googleSignInAllowed`:** changing it needs all-branch `organization.settings.manage` (403 otherwise).
+- **Configuration (an operator action, KL-28):**
+  - `ACUBE_OIDC_GOOGLE_CLIENT_ID`, `_CLIENT_SECRET` and `_REDIRECT_URL` are set together or not at all.
+  - The redirect must be the public origin plus `/api/v1/auth/oidc/google/callback`.
+  - `ACUBE_OIDC_GOOGLE_ISSUER_OVERRIDE` names a test issuer (loopback http allowed) and is refused in production.
+  - `.env.example` now leaves them commented out, so a copied file keeps Google off.
+  - The integration tests and the browser-test and demo servers start `googlefake` in process. No real client or network call is used anywhere.
+- **Deviations and defaults (IMP-074):**
+  - **Linking starts from `POST /me/google-identity/link`,** not the GET intent `link_account`. A GET cannot carry the CSRF token or the re-authentication the spec asks for. `link_account` is kept in the contract enum, because removing it is a breaking change, and the handler refuses it.
+  - **Unlink ends the person's other sessions.** Sessions do not record how they began, so "end the Google-based sessions" (spec point 4) is done for all the others. The spec's "epoch trigger" does not exist for identities.
+  - **The Google security emails are mandatory,** like the exit-case decisions: the list of mandatory types in `84_notifications.sql` gains the two.
+  - **The demo and browser-test servers offer Google** through the test provider, so the IMP-151 journey sees Google configured (the test provider), not "Not configured".
+  - **The public `GET /auth/sign-in-methods`** is added to the contract checker's public allowlist (`openapi/scripts/check-contract.mjs`).
+- **Existing tests changed for the new signatures (not weakened):**
+  - `09_credentials.sql` and `24_invitation_acceptance.sql` pass the Google email;
+  - `10_platform_catalog.sql` names the two new functions and the new fingerprint;
+  - `14_employee_changes.sql` and `16_audit_events.sql` list `auth.identity_unlinked` among the database's names;
+  - `84_notifications.sql` lists the two new mandatory types.
+- **Codex review (read-only, with the 15-point OIDC and account-linking threat checklist):** no Critical, High or Medium findings; every checklist item holds, with evidence. One Low: there was no test for a callback after the flow expired. Valid, fixed: `TestAnExpiredGoogleFlowIsRefused` now backdates a flow and confirms the generic redirect, no session and the flow gone. It passed at once, because the consume query already refused expired flows.

@@ -1967,3 +1967,52 @@ The tests cover:
 Not run for this unit:
 - the full Go, database and contract suites, because the unit changes no API, migration or contract; only the seed changed, and the tests that use it ran;
 - the whole real-API suite (KL-115).
+
+### IMP-148: Google sign-in API (2026-12-16)
+
+Test-first where recorded:
+- the adapter tests failed first to build ("no non-test Go files");
+- `ACUBE_MIGRATE_TO=68 bash db/scripts/test.sh` failed only `93_google_sign_in.sql` ("column google_sign_in_allowed does not exist");
+- the config tests failed to build (`c.Google undefined`).
+
+Not RED-first: the authn handlers, the signer's `SignInWithGoogle` and `LinkGoogle` (`identity/google_test.go` was written after them) and `platform/db/google.go` were written before their tests. The integration tests then found only test-setup faults: the fixture link for Bala (`google-subject-b`), `disabled_at` on a disabled user, the two-step field `otp`, an absolute `returnTo` answered by the handler, and the expiry check needing `created_at` too.
+
+Existing tests changed for the new signatures and names (none weakened): `09_credentials.sql`, `24_invitation_acceptance.sql`, `10_platform_catalog.sql` (two functions, fingerprint), `14_employee_changes.sql` and `16_audit_events.sql` (`auth.identity_unlinked`), `84_notifications.sql` (the two mandatory types). Also `serve/demo_integration_test.go`: the directory count was 34 but IMP-147's shifts journey seeds Ishaan I, so it is now 35. That stale count came from IMP-147, not from this unit.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 69 (93 test files), incl. `93_google_sign_in.sql` and `10_platform_catalog.sql` (fingerprint `405 311a2decb7055fdd68989ec17c837f0e`) |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 69) |
+| Data dictionary | generate, `--check`; `python -m unittest` | current (migration 00069, 405 functions); 10 tests OK |
+| Queries | `check-sqlc.sh`; `check-queries.mjs` | PASS (141 queries); PASS |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | ALL CONTRACT CHECKS PASSED (341 operations); no breaking change (`link_account` kept in the enum) |
+| Go | `gofmt -l`; `go vet -tags integration ./...`; `go test ./...` | clean; clean; all ok |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | every package ok except `serve` (`TestSeedDemo`, the stale IMP-147 count above), then `serve` ok after the fix. `authn` ok in 256.9 s |
+| Codex | `codex exec -s read-only` with a 15-point OIDC threat checklist | no Critical, High or Medium findings; one Low (no expired-flow test), fixed with `TestAnExpiredGoogleFlowIsRefused` |
+
+The tests cover:
+- **The adapter:**
+  - the `identitytest` contract suite over `googlefake`;
+  - wrong nonce, audience and issuer; a second audience without `azp` naming the client; an expired token;
+  - a bad signature, `alg` none, HS256, an unknown key, and one key-set refresh on rotation;
+  - an unverified email, a provider outage (retryable) and a refused code;
+  - an http issuer or redirect refused, and a discovery that names another issuer; no secret, code or token in any error.
+- **Database `93`:**
+  - the switch default and its effect on lookup, inspection and acceptance;
+  - the email match on acceptance (any case; a domain match is not enough);
+  - linking: email at link, audit, mandatory email, switch, another company;
+  - unlinking: re-authentication, `not_linked`, `last_method`, other sessions revoked, audit, email;
+  - grants.
+- **Integration (`authn/google_integration_test.go`, 16 tests):**
+  - a linked account signs in, and an unknown one never does (no user, link or session is created);
+  - every refusal looks the same;
+  - `returnTo` stays in the application, and `link_account` starts nothing;
+  - Google is off without configuration;
+  - a disabled account, a suspended company and the company switch are respected;
+  - sign-in stays in the linked company;
+  - two-step still applies;
+  - rate limits apply;
+  - an expired flow is refused, and a flow is used once;
+  - an invitation is accepted with Google, and its refusals hold (wrong email, unverified email, no cookie);
+  - linking from Profile and its refusals; unlinking.
+- **Config:** all three values or none; the redirect must be the callback; the override is refused in production and plain http is allowed on loopback only. **Org:** `TestGoogleSignInSwitch` (an all-branch manager only).

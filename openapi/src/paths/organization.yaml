@@ -117,6 +117,7 @@ _settingsA: &settingsA
   absoluteSessionHours: 12
   keepSignedInDays: 30
   trustedDeviceDays: 30
+  googleSignInAllowed: true
   updatedAt: "2026-12-05T00:00:00Z"
 
 settings:

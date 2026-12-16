@@ -5133,6 +5133,26 @@ type FilePurpose string
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
 type Gender string
 
+// GoogleIdentity The caller's Google link (IMP-148). The Google subject is never shown.
+type GoogleIdentity struct {
+	// Available Google is configured on the server and allowed by the company, so linking is offered.
+	Available bool `json:"available"`
+
+	// EmailAtLink The Google email when the account was linked, if known.
+	EmailAtLink *string `json:"emailAtLink"`
+
+	// HasPassword The caller has a password, so Google can be unlinked (it is never the last method).
+	HasPassword bool       `json:"hasPassword"`
+	Linked      bool       `json:"linked"`
+	LinkedAt    *time.Time `json:"linkedAt"`
+}
+
+// GoogleLinkStart defines model for GoogleLinkStart.
+type GoogleLinkStart struct {
+	// RedirectUrl The Google URL to go to. It carries no secret; the verifier stays on the server.
+	RedirectUrl string `json:"redirectUrl"`
+}
+
 // Grade defines model for Grade.
 type Grade struct {
 	Code         string             `json:"code"`
@@ -6593,7 +6613,10 @@ type OrgCode = string
 
 // OrganizationSettings Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum and maximum values an organization may choose are pending Prompt 06; the contract enforces only the database limits.
 type OrganizationSettings struct {
-	AbsoluteSessionHours         int       `json:"absoluteSessionHours"`
+	AbsoluteSessionHours int `json:"absoluteSessionHours"`
+
+	// GoogleSignInAllowed Whether the company's people may sign in, accept an invitation and link an account with Google (IMP-148; on by default, a recorded default). It takes effect only when Google is configured on the server. Google never grants access by email domain (AUTH-003).
+	GoogleSignInAllowed          bool      `json:"googleSignInAllowed"`
 	IdleTimeoutMinutes           int       `json:"idleTimeoutMinutes"`
 	IdleTimeoutPrivilegedMinutes int       `json:"idleTimeoutPrivilegedMinutes"`
 	KeepSignedInDays             int       `json:"keepSignedInDays"`
@@ -6609,17 +6632,20 @@ type OrganizationSettings struct {
 
 // OrganizationSettingsPatch defines model for OrganizationSettingsPatch.
 type OrganizationSettingsPatch struct {
-	AbsoluteSessionHours         *int `json:"absoluteSessionHours,omitempty"`
-	IdleTimeoutMinutes           *int `json:"idleTimeoutMinutes,omitempty"`
-	IdleTimeoutPrivilegedMinutes *int `json:"idleTimeoutPrivilegedMinutes,omitempty"`
-	KeepSignedInDays             *int `json:"keepSignedInDays,omitempty"`
-	LockoutDurationMinutes       *int `json:"lockoutDurationMinutes,omitempty"`
-	LockoutThreshold             *int `json:"lockoutThreshold,omitempty"`
-	LockoutWindowMinutes         *int `json:"lockoutWindowMinutes,omitempty"`
-	OtpLockMinutes               *int `json:"otpLockMinutes,omitempty"`
-	OtpMaxAttempts               *int `json:"otpMaxAttempts,omitempty"`
-	PasswordMinLength            *int `json:"passwordMinLength,omitempty"`
-	TrustedDeviceDays            *int `json:"trustedDeviceDays,omitempty"`
+	AbsoluteSessionHours *int `json:"absoluteSessionHours,omitempty"`
+
+	// GoogleSignInAllowed Turning it on or off needs organization.settings.manage for all branches (IMP-148).
+	GoogleSignInAllowed          *bool `json:"googleSignInAllowed,omitempty"`
+	IdleTimeoutMinutes           *int  `json:"idleTimeoutMinutes,omitempty"`
+	IdleTimeoutPrivilegedMinutes *int  `json:"idleTimeoutPrivilegedMinutes,omitempty"`
+	KeepSignedInDays             *int  `json:"keepSignedInDays,omitempty"`
+	LockoutDurationMinutes       *int  `json:"lockoutDurationMinutes,omitempty"`
+	LockoutThreshold             *int  `json:"lockoutThreshold,omitempty"`
+	LockoutWindowMinutes         *int  `json:"lockoutWindowMinutes,omitempty"`
+	OtpLockMinutes               *int  `json:"otpLockMinutes,omitempty"`
+	OtpMaxAttempts               *int  `json:"otpMaxAttempts,omitempty"`
+	PasswordMinLength            *int  `json:"passwordMinLength,omitempty"`
+	TrustedDeviceDays            *int  `json:"trustedDeviceDays,omitempty"`
 }
 
 // PageInfo defines model for PageInfo.
@@ -8601,6 +8627,12 @@ type ShiftRef struct {
 // ShiftWeekday ISO weekday, 1 Monday to 7 Sunday.
 type ShiftWeekday = int
 
+// SignInMethods The sign-in methods this server offers besides the password (IMP-148).
+type SignInMethods struct {
+	// Google True only when Google sign-in is configured on the server.
+	Google bool `json:"google"`
+}
+
 // SignInRequest defines model for SignInRequest.
 type SignInRequest struct {
 	// Identifier Registered email or employee ID (`ATS-000001`), both unique across the platform (BR-AUTH-004).
@@ -9889,6 +9921,7 @@ type StartAuditExportParams struct {
 
 // StartGoogleSignInParams defines parameters for StartGoogleSignIn.
 type StartGoogleSignInParams struct {
+	// Intent `link_account` is kept for compatibility and starts nothing (the generic error): linking starts from `startGoogleLink`, which re-authenticates first (IMP-148).
 	Intent StartGoogleSignInParamsIntent `form:"intent" json:"intent"`
 
 	// ReturnTo Application path to return to. Must be a relative path; anything else is ignored.
@@ -11002,6 +11035,12 @@ type AttachMyDocumentJSONRequestBody = EmployeeDocumentCreate
 // ResignMyExitJSONRequestBody defines body for ResignMyExit for application/json ContentType.
 type ResignMyExitJSONRequestBody = ExitResign
 
+// UnlinkMyGoogleIdentityJSONRequestBody defines body for UnlinkMyGoogleIdentity for application/json ContentType.
+type UnlinkMyGoogleIdentityJSONRequestBody = ReauthRequest
+
+// StartGoogleLinkJSONRequestBody defines body for StartGoogleLink for application/json ContentType.
+type StartGoogleLinkJSONRequestBody = ReauthRequest
+
 // ApplyForLeaveJSONRequestBody defines body for ApplyForLeave for application/json ContentType.
 type ApplyForLeaveJSONRequestBody = LeaveRequestCreate
 
@@ -11378,6 +11417,9 @@ type ServerInterface interface {
 	// SignIn Sign in with a password
 	// (POST /auth/sign-in)
 	SignIn(w http.ResponseWriter, r *http.Request)
+	// GetSignInMethods Sign-in methods this server offers
+	// (GET /auth/sign-in-methods)
+	GetSignInMethods(w http.ResponseWriter, r *http.Request)
 	// VerifyTwoStep Complete two-step verification
 	// (POST /auth/sign-in/two-step)
 	VerifyTwoStep(w http.ResponseWriter, r *http.Request)
@@ -11750,6 +11792,15 @@ type ServerInterface interface {
 	// WithdrawMyExit Withdraw my resignation
 	// (POST /me/exit/withdraw)
 	WithdrawMyExit(w http.ResponseWriter, r *http.Request)
+	// UnlinkMyGoogleIdentity Unlink my Google account
+	// (DELETE /me/google-identity)
+	UnlinkMyGoogleIdentity(w http.ResponseWriter, r *http.Request)
+	// GetMyGoogleIdentity My Google account
+	// (GET /me/google-identity)
+	GetMyGoogleIdentity(w http.ResponseWriter, r *http.Request)
+	// StartGoogleLink Start linking my Google account
+	// (POST /me/google-identity/link)
+	StartGoogleLink(w http.ResponseWriter, r *http.Request)
 	// GetMyGratuity My gratuity so far
 	// (GET /me/gratuity)
 	GetMyGratuity(w http.ResponseWriter, r *http.Request)
@@ -12478,6 +12529,12 @@ func (_ Unimplemented) GetSession(w http.ResponseWriter, r *http.Request) {
 // SignIn Sign in with a password
 // (POST /auth/sign-in)
 func (_ Unimplemented) SignIn(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSignInMethods Sign-in methods this server offers
+// (GET /auth/sign-in-methods)
+func (_ Unimplemented) GetSignInMethods(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13222,6 +13279,24 @@ func (_ Unimplemented) ResignMyExit(w http.ResponseWriter, r *http.Request, para
 // WithdrawMyExit Withdraw my resignation
 // (POST /me/exit/withdraw)
 func (_ Unimplemented) WithdrawMyExit(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UnlinkMyGoogleIdentity Unlink my Google account
+// (DELETE /me/google-identity)
+func (_ Unimplemented) UnlinkMyGoogleIdentity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyGoogleIdentity My Google account
+// (GET /me/google-identity)
+func (_ Unimplemented) GetMyGoogleIdentity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartGoogleLink Start linking my Google account
+// (POST /me/google-identity/link)
+func (_ Unimplemented) StartGoogleLink(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15440,6 +15515,20 @@ func (siw *ServerInterfaceWrapper) SignIn(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSignInMethods operation middleware
+func (siw *ServerInterfaceWrapper) GetSignInMethods(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSignInMethods(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19732,6 +19821,48 @@ func (siw *ServerInterfaceWrapper) WithdrawMyExit(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WithdrawMyExit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkMyGoogleIdentity operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkMyGoogleIdentity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkMyGoogleIdentity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyGoogleIdentity operation middleware
+func (siw *ServerInterfaceWrapper) GetMyGoogleIdentity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyGoogleIdentity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartGoogleLink operation middleware
+func (siw *ServerInterfaceWrapper) StartGoogleLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartGoogleLink(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25668,6 +25799,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/auth/oidc/google/callback", wrapper.CompleteGoogleSignIn)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/auth/sign-in-methods", wrapper.GetSignInMethods)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/auth/password-reset", wrapper.RequestPasswordReset)
 	})
 	r.Group(func(r chi.Router) {
@@ -25708,6 +25842,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/me/trusted-devices/{deviceId}", wrapper.ForgetMyTrustedDevice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/me/google-identity", wrapper.UnlinkMyGoogleIdentity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/google-identity", wrapper.GetMyGoogleIdentity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/google-identity/link", wrapper.StartGoogleLink)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/bank-accounts", wrapper.ListMyBankAccounts)
@@ -32206,6 +32349,122 @@ type SignIndefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SignIndefaultApplicationProblemPlusJSONResponse) VisitSignInResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSignInMethodsRequestObject struct {
+}
+
+type GetSignInMethodsResponseObject interface {
+	VisitGetSignInMethodsResponse(w http.ResponseWriter) error
+}
+
+type GetSignInMethods200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetSignInMethods200JSONResponse struct {
+	Body    SignInMethods
+	Headers GetSignInMethods200ResponseHeaders
+}
+
+func (response GetSignInMethods200JSONResponse) VisitGetSignInMethodsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSignInMethods429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetSignInMethods429ApplicationProblemPlusJSONResponse) VisitGetSignInMethodsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSignInMethodsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetSignInMethodsdefaultApplicationProblemPlusJSONResponse) VisitGetSignInMethodsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -59111,6 +59370,527 @@ type WithdrawMyExitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response WithdrawMyExitdefaultApplicationProblemPlusJSONResponse) VisitWithdrawMyExitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkMyGoogleIdentityRequestObject struct {
+	Body *UnlinkMyGoogleIdentityJSONRequestBody
+}
+
+type UnlinkMyGoogleIdentityResponseObject interface {
+	VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error
+}
+
+type UnlinkMyGoogleIdentity204Response = NoContentResponse
+
+func (response UnlinkMyGoogleIdentity204Response) VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type UnlinkMyGoogleIdentity401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkMyGoogleIdentity401ApplicationProblemPlusJSONResponse) VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkMyGoogleIdentity409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkMyGoogleIdentity409ApplicationProblemPlusJSONResponse) VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkMyGoogleIdentity422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkMyGoogleIdentity422ApplicationProblemPlusJSONResponse) VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkMyGoogleIdentity429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UnlinkMyGoogleIdentity429ApplicationProblemPlusJSONResponse) VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnlinkMyGoogleIdentitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UnlinkMyGoogleIdentitydefaultApplicationProblemPlusJSONResponse) VisitUnlinkMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGoogleIdentityRequestObject struct {
+}
+
+type GetMyGoogleIdentityResponseObject interface {
+	VisitGetMyGoogleIdentityResponse(w http.ResponseWriter) error
+}
+
+type GetMyGoogleIdentity200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyGoogleIdentity200JSONResponse struct {
+	Body    GoogleIdentity
+	Headers GetMyGoogleIdentity200ResponseHeaders
+}
+
+func (response GetMyGoogleIdentity200JSONResponse) VisitGetMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGoogleIdentity401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGoogleIdentity401ApplicationProblemPlusJSONResponse) VisitGetMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGoogleIdentity429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGoogleIdentity429ApplicationProblemPlusJSONResponse) VisitGetMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGoogleIdentitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyGoogleIdentitydefaultApplicationProblemPlusJSONResponse) VisitGetMyGoogleIdentityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleLinkRequestObject struct {
+	Body *StartGoogleLinkJSONRequestBody
+}
+
+type StartGoogleLinkResponseObject interface {
+	VisitStartGoogleLinkResponse(w http.ResponseWriter) error
+}
+
+type StartGoogleLink200ResponseHeaders struct {
+	SetCookie  *string
+	XRequestId *string
+}
+
+type StartGoogleLink200JSONResponse struct {
+	Body    GoogleLinkStart
+	Headers StartGoogleLink200ResponseHeaders
+}
+
+func (response StartGoogleLink200JSONResponse) VisitStartGoogleLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleLink401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartGoogleLink401ApplicationProblemPlusJSONResponse) VisitStartGoogleLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleLink409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response StartGoogleLink409ApplicationProblemPlusJSONResponse) VisitStartGoogleLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleLink422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response StartGoogleLink422ApplicationProblemPlusJSONResponse) VisitStartGoogleLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleLink429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartGoogleLink429ApplicationProblemPlusJSONResponse) VisitStartGoogleLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGoogleLinkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response StartGoogleLinkdefaultApplicationProblemPlusJSONResponse) VisitStartGoogleLinkResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -96085,6 +96865,9 @@ type StrictServerInterface interface {
 	// SignIn Sign in with a password
 	// (POST /auth/sign-in)
 	SignIn(ctx context.Context, request SignInRequestObject) (SignInResponseObject, error)
+	// GetSignInMethods Sign-in methods this server offers
+	// (GET /auth/sign-in-methods)
+	GetSignInMethods(ctx context.Context, request GetSignInMethodsRequestObject) (GetSignInMethodsResponseObject, error)
 	// VerifyTwoStep Complete two-step verification
 	// (POST /auth/sign-in/two-step)
 	VerifyTwoStep(ctx context.Context, request VerifyTwoStepRequestObject) (VerifyTwoStepResponseObject, error)
@@ -96457,6 +97240,15 @@ type StrictServerInterface interface {
 	// WithdrawMyExit Withdraw my resignation
 	// (POST /me/exit/withdraw)
 	WithdrawMyExit(ctx context.Context, request WithdrawMyExitRequestObject) (WithdrawMyExitResponseObject, error)
+	// UnlinkMyGoogleIdentity Unlink my Google account
+	// (DELETE /me/google-identity)
+	UnlinkMyGoogleIdentity(ctx context.Context, request UnlinkMyGoogleIdentityRequestObject) (UnlinkMyGoogleIdentityResponseObject, error)
+	// GetMyGoogleIdentity My Google account
+	// (GET /me/google-identity)
+	GetMyGoogleIdentity(ctx context.Context, request GetMyGoogleIdentityRequestObject) (GetMyGoogleIdentityResponseObject, error)
+	// StartGoogleLink Start linking my Google account
+	// (POST /me/google-identity/link)
+	StartGoogleLink(ctx context.Context, request StartGoogleLinkRequestObject) (StartGoogleLinkResponseObject, error)
 	// GetMyGratuity My gratuity so far
 	// (GET /me/gratuity)
 	GetMyGratuity(ctx context.Context, request GetMyGratuityRequestObject) (GetMyGratuityResponseObject, error)
@@ -97881,6 +98673,30 @@ func (sh *strictHandler) SignIn(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SignInResponseObject); ok {
 		if err := validResponse.VisitSignInResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSignInMethods operation middleware
+func (sh *strictHandler) GetSignInMethods(w http.ResponseWriter, r *http.Request) {
+	var request GetSignInMethodsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSignInMethods(ctx, request.(GetSignInMethodsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSignInMethods")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSignInMethodsResponseObject); ok {
+		if err := validResponse.VisitGetSignInMethodsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -101472,6 +102288,92 @@ func (sh *strictHandler) WithdrawMyExit(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WithdrawMyExitResponseObject); ok {
 		if err := validResponse.VisitWithdrawMyExitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnlinkMyGoogleIdentity operation middleware
+func (sh *strictHandler) UnlinkMyGoogleIdentity(w http.ResponseWriter, r *http.Request) {
+	var request UnlinkMyGoogleIdentityRequestObject
+
+	var body UnlinkMyGoogleIdentityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UnlinkMyGoogleIdentity(ctx, request.(UnlinkMyGoogleIdentityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnlinkMyGoogleIdentity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnlinkMyGoogleIdentityResponseObject); ok {
+		if err := validResponse.VisitUnlinkMyGoogleIdentityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyGoogleIdentity operation middleware
+func (sh *strictHandler) GetMyGoogleIdentity(w http.ResponseWriter, r *http.Request) {
+	var request GetMyGoogleIdentityRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyGoogleIdentity(ctx, request.(GetMyGoogleIdentityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyGoogleIdentity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyGoogleIdentityResponseObject); ok {
+		if err := validResponse.VisitGetMyGoogleIdentityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartGoogleLink operation middleware
+func (sh *strictHandler) StartGoogleLink(w http.ResponseWriter, r *http.Request) {
+	var request StartGoogleLinkRequestObject
+
+	var body StartGoogleLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartGoogleLink(ctx, request.(StartGoogleLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartGoogleLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartGoogleLinkResponseObject); ok {
+		if err := validResponse.VisitStartGoogleLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

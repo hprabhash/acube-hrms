@@ -440,7 +440,7 @@ export type paths = {
         };
         /**
          * Start Google sign-in
-         * @description Redirects to Google with state, nonce and PKCE (ADR-007). `sign_in` signs in an already-linked account; `accept_invitation` needs the invitation cookie set by inspecting an invitation; `link_account` needs a signed-in session. Google never grants access by email domain (AUTH-003).
+         * @description Redirects to Google with state, nonce and PKCE (ADR-007; IMP-148). `sign_in` signs in an already-linked account; `accept_invitation` needs the invitation cookie set by inspecting an invitation. Linking a signed-in account starts from `startGoogleLink`, which re-authenticates first. The flow is kept server-side for 10 minutes and bound to a `__Host-` state cookie. Without Google configured on the server, or with a `returnTo` that is not a relative path, nothing is started: the answer redirects to the sign-in page with the generic error (`/sign-in?error=google`). Google never grants access by email domain (AUTH-003).
          */
         readonly get: operations["startGoogleSignIn"];
         readonly put?: never;
@@ -460,7 +460,7 @@ export type paths = {
         };
         /**
          * Google sign-in callback
-         * @description Validates state, nonce, PKCE, issuer, audience and a verified email, then redirects into the application. An unknown Google account is never provisioned automatically (BR-AUTH-003); failures redirect to the sign-in page with a generic error code.
+         * @description Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and a verified email, then redirects into the application. `sign_in` signs in only an active user whose Google identity (issuer and subject) is already linked, in a company that allows Google sign-in, with the same two-step rule as a password sign-in (a challenge redirects to `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or `?google=error`). An unknown Google account is never provisioned and a matching email or domain never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one generic message, and is recorded without the email.
          */
         readonly get: operations["completeGoogleSignIn"];
         readonly put?: never;
@@ -545,6 +545,26 @@ export type paths = {
          * @description Signs in with the registered email or the employee ID and a password (AUTH-004). Failed attempts count per identifier, whether or not an account exists, so responses never reveal which accounts exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is set instead. The `Origin` header must be the application's own origin. An employee whose last working day has ended in the company's time zone, or who has exited, is refused like any other wrong sign-in (AUTH-013; IMP-124), and the refusal is recorded.
          */
         readonly post: operations["signIn"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/auth/sign-in-methods": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Sign-in methods this server offers
+         * @description Whether "Continue with Google" is offered (IMP-148): true only when the server has Google configured. Configuring Google is an operator action (KL-28); a company can still turn Google off for its own people (`googleSignInAllowed`), which this public answer does not reveal.
+         */
+        readonly get: operations["getSignInMethods"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2614,6 +2634,50 @@ export type paths = {
          * @description While it is submitted (409 not_withdrawable once accepted or confirmed; 404 with no open exit). The manager's step is cancelled.
          */
         readonly post: operations["withdrawMyExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/google-identity": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My Google account
+         * @description Whether the caller's sign-in is linked to a Google account, with the email it had when it was linked, and whether linking is offered (IMP-148): Google configured on the server and allowed by the company. The Google subject is never returned.
+         */
+        readonly get: operations["getMyGoogleIdentity"];
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Unlink my Google account
+         * @description Removes the caller's Google link after re-authentication with the current password or an authenticator code (wrong credentials are 422). Google is never the last sign-in method removed: without a password it is 409 `last_sign_in_method`; with nothing linked, 409 `not_linked`. The caller's other sessions end, and the caller is told by a mandatory email (IMP-148).
+         */
+        readonly delete: operations["unlinkMyGoogleIdentity"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/google-identity/link": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start linking my Google account
+         * @description Re-authenticates the caller (current password or an authenticator code; wrong credentials are 422), then starts a Google sign-in bound to this session and answers the Google URL to go to, with the `__Host-` state cookie. The callback links the Google account it returns, as long as its email is verified and it is linked to no one else (IMP-148). 409 `google_unavailable` when Google is not configured on the server or the company has turned it off; 409 `already_linked` when a Google account is linked already.
+         */
+        readonly post: operations["startGoogleLink"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7432,6 +7496,25 @@ export type components = {
          * @enum {string}
          */
         readonly Gender: "female" | "male" | "other";
+        /** @description The caller's Google link (IMP-148). The Google subject is never shown. */
+        readonly GoogleIdentity: {
+            /** @description Google is configured on the server and allowed by the company, so linking is offered. */
+            readonly available: boolean;
+            /** @description The Google email when the account was linked, if known. */
+            readonly emailAtLink?: string | null;
+            /** @description The caller has a password, so Google can be unlinked (it is never the last method). */
+            readonly hasPassword: boolean;
+            readonly linked: boolean;
+            /** Format: date-time */
+            readonly linkedAt?: string | null;
+        };
+        readonly GoogleLinkStart: {
+            /**
+             * Format: uri
+             * @description The Google URL to go to. It carries no secret; the verifier stays on the server.
+             */
+            readonly redirectUrl: string;
+        };
         readonly Grade: {
             readonly code: string;
             readonly designations: readonly components["schemas"]["Ref"][];
@@ -8541,6 +8624,8 @@ export type components = {
         /** @description Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum and maximum values an organization may choose are pending Prompt 06; the contract enforces only the database limits. */
         readonly OrganizationSettings: {
             readonly absoluteSessionHours: number;
+            /** @description Whether the company's people may sign in, accept an invitation and link an account with Google (IMP-148; on by default, a recorded default). It takes effect only when Google is configured on the server. Google never grants access by email domain (AUTH-003). */
+            readonly googleSignInAllowed: boolean;
             readonly idleTimeoutMinutes: number;
             readonly idleTimeoutPrivilegedMinutes: number;
             readonly keepSignedInDays: number;
@@ -8556,6 +8641,8 @@ export type components = {
         };
         readonly OrganizationSettingsPatch: {
             readonly absoluteSessionHours?: number;
+            /** @description Turning it on or off needs organization.settings.manage for all branches (IMP-148). */
+            readonly googleSignInAllowed?: boolean;
             readonly idleTimeoutMinutes?: number;
             readonly idleTimeoutPrivilegedMinutes?: number;
             readonly keepSignedInDays?: number;
@@ -9986,6 +10073,11 @@ export type components = {
         };
         /** @description Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay). */
         readonly SignedRupees: string;
+        /** @description The sign-in methods this server offers besides the password (IMP-148). */
+        readonly SignInMethods: {
+            /** @description True only when Google sign-in is configured on the server. */
+            readonly google: boolean;
+        };
         readonly SignInRequest: {
             /** @description Registered email or employee ID (`ATS-000001`), both unique across the platform (BR-AUTH-004). */
             readonly identifier: string;
@@ -12495,6 +12587,7 @@ export interface operations {
     readonly startGoogleSignIn: {
         readonly parameters: {
             readonly query: {
+                /** @description `link_account` is kept for compatibility and starts nothing (the generic error): linking starts from `startGoogleLink`, which re-authenticates first (IMP-148). */
                 readonly intent: "sign_in" | "accept_invitation" | "link_account";
                 /** @description Application path to return to. Must be a relative path; anything else is ignored. */
                 readonly returnTo?: string;
@@ -12705,6 +12798,34 @@ export interface operations {
                 };
             };
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getSignInMethods: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The methods. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "google": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -20952,6 +21073,108 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyGoogleIdentity: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's Google link. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "linked": true,
+                     *       "emailAtLink": "asha@tenant-a.example",
+                     *       "linkedAt": "2026-12-16T08:00:00Z",
+                     *       "available": true,
+                     *       "hasPassword": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GoogleIdentity"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly unlinkMyGoogleIdentity: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "method": "password",
+                 *       "currentPassword": "example-password"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReauthRequest"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly startGoogleLink: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "method": "password",
+                 *       "currentPassword": "example-password"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReauthRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Go to the Google URL. */
+            readonly 200: {
+                headers: {
+                    readonly "Set-Cookie": components["headers"]["SetCookie"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "redirectUrl": "https://accounts.google.com/o/oauth2/v2/auth?response_type=code"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GoogleLinkStart"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getMyGratuity: {
         readonly parameters: {
             readonly query?: never;
@@ -24319,6 +24542,7 @@ export interface operations {
                      *       "absoluteSessionHours": 12,
                      *       "keepSignedInDays": 30,
                      *       "trustedDeviceDays": 30,
+                     *       "googleSignInAllowed": true,
                      *       "updatedAt": "2026-12-05T00:00:00Z"
                      *     }
                      */
@@ -24373,6 +24597,7 @@ export interface operations {
                      *       "absoluteSessionHours": 12,
                      *       "keepSignedInDays": 30,
                      *       "trustedDeviceDays": 30,
+                     *       "googleSignInAllowed": true,
                      *       "updatedAt": "2026-12-05T00:00:00Z"
                      *     }
                      */

@@ -33,6 +33,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
@@ -191,6 +192,15 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		TrustedProxies: cfg.TrustedProxies,
 		PasswordParams: password.Default, // provisional, owner-accepted (IMP-047, KL-45)
 		Log:            log,
+	}
+	// IMP-148: Google sign-in only with the operator's client (KL-28); otherwise it stays off.
+	if g := cfg.Google; g != nil {
+		p, err := google.New(google.Config{ClientID: g.ClientID, ClientSecret: g.ClientSecret.Reveal(),
+			RedirectURIs: []string{g.RedirectURL}, DiscoveryIssuer: g.IssuerOverride})
+		if err != nil {
+			return err
+		}
+		handlers.Google = &authn.Google{Provider: p, RedirectURI: g.RedirectURL}
 	}
 
 	providers, storageHandler, err := uploadProviders(cfg)

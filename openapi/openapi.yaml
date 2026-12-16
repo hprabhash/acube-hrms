@@ -314,7 +314,7 @@ paths:
       tags:
         - Authentication
       summary: Start Google sign-in
-      description: Redirects to Google with state, nonce and PKCE (ADR-007). `sign_in` signs in an already-linked account; `accept_invitation` needs the invitation cookie set by inspecting an invitation; `link_account` needs a signed-in session. Google never grants access by email domain (AUTH-003).
+      description: "Redirects to Google with state, nonce and PKCE (ADR-007; IMP-148). `sign_in` signs in an already-linked account; `accept_invitation` needs the invitation cookie set by inspecting an invitation. Linking a signed-in account starts from `startGoogleLink`, which re-authenticates first. The flow is kept server-side for 10 minutes and bound to a `__Host-` state cookie. Without Google configured on the server, or with a `returnTo` that is not a relative path, nothing is started: the answer redirects to the sign-in page with the generic error (`/sign-in?error=google`). Google never grants access by email domain (AUTH-003)."
       security: []
       x-acube-public:
         reason: Starts sign-in; the intent decides what the callback may do.
@@ -331,6 +331,7 @@ paths:
               - sign_in
               - accept_invitation
               - link_account
+          description: "`link_account` is kept for compatibility and starts nothing (the generic error): linking starts from `startGoogleLink`, which re-authenticates first (IMP-148)."
         - name: returnTo
           in: query
           description: Application path to return to. Must be a relative path; anything else is ignored.
@@ -360,7 +361,7 @@ paths:
       tags:
         - Authentication
       summary: Google sign-in callback
-      description: Validates state, nonce, PKCE, issuer, audience and a verified email, then redirects into the application. An unknown Google account is never provisioned automatically (BR-AUTH-003); failures redirect to the sign-in page with a generic error code.
+      description: Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and a verified email, then redirects into the application. `sign_in` signs in only an active user whose Google identity (issuer and subject) is already linked, in a company that allows Google sign-in, with the same two-step rule as a password sign-in (a challenge redirects to `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or `?google=error`). An unknown Google account is never provisioned and a matching email or domain never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one generic message, and is recorded without the email.
       security: []
       x-acube-public:
         reason: Called by the browser on return from Google.
@@ -394,6 +395,35 @@ paths:
               $ref: "#/components/headers/Location"
             Set-Cookie:
               $ref: "#/components/headers/SetCookie"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /auth/sign-in-methods:
+    get:
+      operationId: getSignInMethods
+      tags:
+        - Authentication
+      summary: Sign-in methods this server offers
+      description: 'Whether "Continue with Google" is offered (IMP-148): true only when the server has Google configured. Configuring Google is an operator action (KL-28); a company can still turn Google off for its own people (`googleSignInAllowed`), which this public answer does not reveal.'
+      security: []
+      x-acube-public:
+        reason: The sign-in page asks before anyone is signed in.
+      x-acube-rate-limit: sign-in
+      x-acube-sensitivity: public
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The methods.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInMethods"
+              example:
+                google: false
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -1028,6 +1058,133 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/google-identity:
+    get:
+      operationId: getMyGoogleIdentity
+      tags:
+        - My account
+      summary: My Google account
+      description: "Whether the caller's sign-in is linked to a Google account, with the email it had when it was linked, and whether linking is offered (IMP-148): Google configured on the server and allowed by the company. The Google subject is never returned."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own records; another user's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's Google link.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleIdentity"
+              example:
+                linked: true
+                emailAtLink: asha@tenant-a.example
+                linkedAt: "2026-12-16T08:00:00Z"
+                available: true
+                hasPassword: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: unlinkMyGoogleIdentity
+      tags:
+        - My account
+      summary: Unlink my Google account
+      description: "Removes the caller's Google link after re-authentication with the current password or an authenticator code (wrong credentials are 422). Google is never the last sign-in method removed: without a password it is 409 `last_sign_in_method`; with nothing linked, 409 `not_linked`. The caller's other sessions end, and the caller is told by a mandatory email (IMP-148)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own records; another user's IDs return 404.
+      x-acube-rate-limit: credential-recovery
+      x-acube-sensitivity: secret
+      x-acube-audit: auth.identity_unlinked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReauthRequest"
+            example:
+              method: password
+              currentPassword: example-password
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/google-identity/link:
+    post:
+      operationId: startGoogleLink
+      tags:
+        - My account
+      summary: Start linking my Google account
+      description: Re-authenticates the caller (current password or an authenticator code; wrong credentials are 422), then starts a Google sign-in bound to this session and answers the Google URL to go to, with the `__Host-` state cookie. The callback links the Google account it returns, as long as its email is verified and it is linked to no one else (IMP-148). 409 `google_unavailable` when Google is not configured on the server or the company has turned it off; 409 `already_linked` when a Google account is linked already.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own records; another user's IDs return 404.
+      x-acube-rate-limit: credential-recovery
+      x-acube-sensitivity: secret
+      x-acube-audit: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReauthRequest"
+            example:
+              method: password
+              currentPassword: example-password
+      responses:
+        "200":
+          description: Go to the Google URL.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleLinkStart"
+              example:
+                redirectUrl: https://accounts.google.com/o/oauth2/v2/auth?response_type=code
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/bank-accounts:
     get:
       operationId: listMyBankAccounts
@@ -1475,6 +1632,7 @@ paths:
                 absoluteSessionHours: 12
                 keepSignedInDays: 30
                 trustedDeviceDays: 30
+                googleSignInAllowed: true
                 updatedAt: "2026-12-05T00:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -1535,6 +1693,7 @@ paths:
                 absoluteSessionHours: 12
                 keepSignedInDays: 30
                 trustedDeviceDays: 30
+                googleSignInAllowed: true
                 updatedAt: "2026-12-05T00:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -24690,6 +24849,16 @@ components:
           type: boolean
           default: false
           description: Skip two-step on this browser for the organization's trusted-device period (BR-SEC-001).
+    SignInMethods:
+      type: object
+      additionalProperties: false
+      required:
+        - google
+      description: The sign-in methods this server offers besides the password (IMP-148).
+      properties:
+        google:
+          type: boolean
+          description: True only when Google sign-in is configured on the server.
     PasswordResetRequest:
       type: object
       additionalProperties: false
@@ -25111,6 +25280,45 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TrustedDevice"
+    GoogleIdentity:
+      type: object
+      additionalProperties: false
+      required:
+        - linked
+        - available
+        - hasPassword
+      description: The caller's Google link (IMP-148). The Google subject is never shown.
+      properties:
+        linked:
+          type: boolean
+        emailAtLink:
+          type:
+            - string
+            - "null"
+          maxLength: 320
+          description: The Google email when the account was linked, if known.
+        linkedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        available:
+          type: boolean
+          description: Google is configured on the server and allowed by the company, so linking is offered.
+        hasPassword:
+          type: boolean
+          description: The caller has a password, so Google can be unlinked (it is never the last method).
+    GoogleLinkStart:
+      type: object
+      additionalProperties: false
+      required:
+        - redirectUrl
+      properties:
+        redirectUrl:
+          type: string
+          format: uri
+          maxLength: 4000
+          description: The Google URL to go to. It carries no secret; the verifier stays on the server.
     AccountType:
       type: string
       enum:
@@ -25488,6 +25696,7 @@ components:
         - absoluteSessionHours
         - keepSignedInDays
         - trustedDeviceDays
+        - googleSignInAllowed
         - updatedAt
       properties:
         passwordMinLength:
@@ -25524,6 +25733,9 @@ components:
         trustedDeviceDays:
           type: integer
           minimum: 0
+        googleSignInAllowed:
+          type: boolean
+          description: Whether the company's people may sign in, accept an invitation and link an account with Google (IMP-148; on by default, a recorded default). It takes effect only when Google is configured on the server. Google never grants access by email domain (AUTH-003).
         updatedAt:
           type: string
           format: date-time
@@ -25566,6 +25778,9 @@ components:
         trustedDeviceDays:
           type: integer
           minimum: 0
+        googleSignInAllowed:
+          type: boolean
+          description: Turning it on or off needs organization.settings.manage for all branches (IMP-148).
     NotificationTemplate:
       type: object
       required:

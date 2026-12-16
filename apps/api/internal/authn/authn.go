@@ -47,6 +47,8 @@ type Handlers struct {
 	TrustedProxies []netip.Prefix
 	PasswordParams password.Params
 	Log            *slog.Logger
+	// Google is Google sign-in (IMP-148); nil when the server is not configured for it.
+	Google *Google
 }
 
 var _ api.StrictServerInterface = (*Handlers)(nil)
@@ -210,6 +212,7 @@ func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string
 	}
 	return problemResponse{r, httpx.InvalidCredentials()}, nil
 }
+
 
 func (h *Handlers) limited(r *http.Request, w http.ResponseWriter, d ratelimit.Decision) problemResponse {
 	ratelimit.SetHeaders(w, d)

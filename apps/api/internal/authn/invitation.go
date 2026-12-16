@@ -24,9 +24,15 @@ func (x problemResponse) VisitAcceptInvitationResponse(w http.ResponseWriter) er
 	return nil
 }
 
-// servedMethods are the acceptance methods this server offers. Google acceptance waits for
-// Google sign-in (KL-28, KL-67), so only the password is offered (IMP-058).
-var servedMethods = []string{"password"}
+// servedMethods are the acceptance methods this server offers: the password, and Google when the
+// server is configured for it (IMP-148). The database leaves Google out when the company has
+// turned it off.
+func (h *Handlers) servedMethods() []string {
+	if h.Google != nil {
+		return []string{"password", "google"}
+	}
+	return []string{"password"}
+}
 
 // recoveryGate refuses a client address over the credential-recovery failure limit.
 func (h *Handlers) recoveryGate(ctx context.Context) (addr string, refusedWith *problemResponse, err error) {
@@ -74,8 +80,16 @@ func (h *Handlers) InspectInvitation(ctx context.Context, req api.InspectInvitat
 	}
 	methods := []api.InvitationSummaryMethods{}
 	for _, m := range s.Methods {
-		if slices.Contains(servedMethods, m) {
+		if slices.Contains(h.servedMethods(), m) {
 			methods = append(methods, api.InvitationSummaryMethods(m))
+		}
+	}
+	// The sealed invitation cookie lets a Google acceptance find the invitation (KL-67). Set only
+	// when Google is offered for it.
+	if slices.Contains(methods, api.InvitationSummaryMethods("google")) {
+		w, _, _ := httpx.Exchange(ctx)
+		if err := h.setInvitationCookie(w, deref(req.Body.Token), s.ExpiresAt); err != nil {
+			return nil, err
 		}
 	}
 	return api.InspectInvitation200JSONResponse{Body: api.InvitationSummary{

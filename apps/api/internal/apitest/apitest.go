@@ -30,10 +30,13 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/config"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google/googlefake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
@@ -66,6 +69,8 @@ type Env struct {
 	Store   *storagelocal.Store
 	Scanner *SwitchScanner
 	skew    atomic.Int64
+	// Google is the local test OpenID provider the API's Google sign-in uses; nil without Google.
+	Google *googlefake.Server
 	// origin is the public origin the API answers; Do sends it.
 	origin string
 	mu     sync.Mutex
@@ -85,8 +90,14 @@ func repoRoot() string {
 // New builds the API for the test origin.
 func New(t *testing.T) *Env { t.Helper(); return NewFor(t, Origin) }
 
-// NewFor builds the API for another public origin (the web app's, in browser tests).
-func NewFor(t *testing.T, origin string) *Env {
+// NewFor builds the API for another public origin (the web app's, in browser tests). Google sign-in
+// is configured against a local test provider (googlefake): no network, no real credentials.
+func NewFor(t *testing.T, origin string) *Env { t.Helper(); return build(t, origin, true) }
+
+// NewWithoutGoogle builds the API as a server the operator has not configured for Google.
+func NewWithoutGoogle(t *testing.T) *Env { t.Helper(); return build(t, Origin, false) }
+
+func build(t *testing.T, origin string, withGoogle bool) *Env {
 	t.Helper()
 	e := &Env{T: t, D: testdb.New(t), origin: origin}
 	sql, err := os.ReadFile(filepath.Join(repoRoot(), "db", "security", "install-approved-parameters.sql"))
@@ -124,6 +135,9 @@ func NewFor(t *testing.T, origin string) *Env {
 		PasswordParams: FastParams,
 		Log:            log,
 	}
+	if withGoogle {
+		h.Google = e.startGoogle(origin)
+	}
 	store, err := storagelocal.New(t.TempDir(), origin+server.StoragePath, bytes.Repeat([]byte{0x56}, 32),
 		func() time.Time { return time.Now().Add(time.Duration(e.skew.Load())) })
 	if err != nil {
@@ -134,6 +148,26 @@ func NewFor(t *testing.T, origin string) *Env {
 		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner,
 			Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform))}), c, log)})
 	return e
+}
+
+// GoogleClientID is the test provider's client; never a real Google client.
+const GoogleClientID = "acube-test-client"
+
+func (e *Env) startGoogle(origin string) *authn.Google {
+	t := e.T
+	fake, err := googlefake.Start(GoogleClientID, "test-only-client-secret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(fake.Close)
+	redirect := origin + config.GoogleCallbackPath
+	p, err := google.New(google.Config{ClientID: GoogleClientID, ClientSecret: "test-only-client-secret", RedirectURIs: []string{redirect},
+		DiscoveryIssuer: fake.URL, HTTPClient: fake.Client()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Google = fake
+	return &authn.Google{Provider: p, RedirectURI: redirect}
 }
 
 // StorageLater moves the storage adapter's clock forward, so pre-signed URLs expire.

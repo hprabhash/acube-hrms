@@ -61,8 +61,12 @@ SELECT * FROM app.auth_inspect_invitation(@token);
 SELECT app.auth_accept_invitation(@token, @password_hash, sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text) AS session_token;
 
 -- name: AcceptInvitationWithGoogle :one
-SELECT app.auth_accept_invitation_google(@token, @issuer, @subject, @assertion::app.assertion,
+-- IMP-148: the Google email must be the invitation's (any case), and the company must allow Google.
+SELECT app.auth_accept_invitation_google(@token, @issuer, @subject, @email, @assertion::app.assertion,
                                          sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text) AS session_token;
+
+-- name: InvitationGoogleContext :one
+SELECT * FROM app.auth_invitation_google_context(@token);
 
 -- name: ConfirmPasswordReset :one
 SELECT app.auth_confirm_password_reset(@token, @password_hash) AS ok;
@@ -139,7 +143,11 @@ SELECT app.app_regenerate_recovery_codes() AS recovery_codes;
 SELECT app.app_forget_trusted_device(@device_id);
 
 -- name: LinkGoogle :one
-SELECT app.app_link_google(@issuer, @subject, @assertion::app.assertion) AS ok;
+SELECT app.app_link_google(@issuer, @subject, sqlc.narg(email)::text, @assertion::app.assertion) AS ok;
+
+-- name: UnlinkGoogle :one
+-- IMP-148: 'unlinked', or 'refused', 'not_linked' or 'last_method'.
+SELECT app.app_unlink_google(@reauth::app.assertion) AS outcome;
 
 -- name: AdminRevokeUserSessions :one
 -- Typed result (r5 F.3): the handler commits done and refused, and rolls back otherwise.

@@ -25,6 +25,12 @@ const (
 	TwoStep
 	// TrustedDevice marks a browser trusted to skip two-step ("trust this browser").
 	TrustedDevice
+	// OIDCState holds a Google sign-in's state between the start and the callback (login-CSRF
+	// defence, IMP-148).
+	OIDCState
+	// Invitation holds the sealed invitation token after inspection, for a Google acceptance
+	// (IMP-148, KL-67).
+	Invitation
 )
 
 // Cookie names: the __Host- prefix makes browsers require Secure, Path=/ and no Domain.
@@ -38,6 +44,10 @@ func (z Zone) cookie() string {
 		return "__Host-acube_two_step"
 	case TrustedDevice:
 		return "__Host-acube_trusted_device"
+	case OIDCState:
+		return "__Host-acube_oidc_state"
+	case Invitation:
+		return "__Host-acube_invitation"
 	}
 	panic("session: unknown zone")
 }

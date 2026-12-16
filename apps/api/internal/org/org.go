@@ -59,10 +59,10 @@ func loadSettings(ctx context.Context, tx db.Tx, b db.Binding, lock bool) (setti
 	var s settingsRow
 	err := tx.QueryRow(ctx, `SELECT password_min_length, lockout_threshold, lockout_window_minutes, lockout_duration_minutes,
 		otp_max_attempts, otp_lock_minutes, idle_timeout_privileged_minutes, idle_timeout_minutes, absolute_session_hours,
-		keep_signed_in_days, trusted_device_days, updated_at FROM organization_settings WHERE tenant_id = $1::uuid`+q, b.TenantID).
+		keep_signed_in_days, trusted_device_days, google_sign_in_allowed, updated_at FROM organization_settings WHERE tenant_id = $1::uuid`+q, b.TenantID).
 		Scan(&s.v.PasswordMinLength, &s.v.LockoutThreshold, &s.v.LockoutWindowMinutes, &s.v.LockoutDurationMinutes,
 			&s.v.OtpMaxAttempts, &s.v.OtpLockMinutes, &s.v.IdleTimeoutPrivilegedMinutes, &s.v.IdleTimeoutMinutes,
-			&s.v.AbsoluteSessionHours, &s.v.KeepSignedInDays, &s.v.TrustedDeviceDays, &s.version)
+			&s.v.AbsoluteSessionHours, &s.v.KeepSignedInDays, &s.v.TrustedDeviceDays, &s.v.GoogleSignInAllowed, &s.version)
 	s.v.UpdatedAt = s.version
 	return s, err
 }
@@ -131,6 +131,19 @@ func (h *Handlers) UpdateOrganizationSettings(ctx context.Context, req api.Updat
 				return err
 			}
 			if _, err := tx.Exec(ctx, `RELEASE SAVEPOINT s`); err != nil {
+				return err
+			}
+		}
+		// IMP-148: the Google switch is company-wide, so only an all-branch settings manager changes it.
+		if p.GoogleSignInAllowed != nil {
+			var all bool
+			if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, settingsManage).Scan(&all); err != nil {
+				return err
+			}
+			if !all {
+				return module.Refuse(httpx.Forbidden())
+			}
+			if _, err := tx.Exec(ctx, `UPDATE organization_settings SET google_sign_in_allowed = $2 WHERE tenant_id = $1::uuid`, b.TenantID, *p.GoogleSignInAllowed); err != nil {
 				return err
 			}
 		}

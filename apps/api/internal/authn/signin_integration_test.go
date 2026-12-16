@@ -25,6 +25,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/session"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google/googlefake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/testdb"
 )
 
@@ -45,6 +46,7 @@ type env struct {
 	h       http.Handler
 	csrfKey []byte
 	fields  *fieldcrypt.Cipher
+	google  *googlefake.Server
 	mu      sync.Mutex
 	logs    bytes.Buffer
 }
@@ -60,7 +62,11 @@ func newEnv(t *testing.T) *env {
 
 // newEnvFor is newEnv for another public origin, such as the web app's in
 // browser tests (browser_serve_integration_test.go).
-func newEnvFor(t *testing.T, origin string) *env {
+func newEnvFor(t *testing.T, origin string) *env { t.Helper(); return newEnvWith(t, origin, false) }
+
+// newEnvWith builds the API, with Google sign-in against a local test provider when google is
+// true (IMP-148). Without it the server is one the operator has not configured for Google.
+func newEnvWith(t *testing.T, origin string, google bool) *env {
 	t.Helper()
 	e := &env{t: t, d: testdb.New(t), csrfKey: bytes.Repeat([]byte{0xef}, 32)}
 	ctx := context.Background()
@@ -103,6 +109,9 @@ func newEnvFor(t *testing.T, origin string) *env {
 		Fields:         e.fields,
 		PasswordParams: fastParams,
 		Log:            log,
+	}
+	if google {
+		h.Google = e.startGoogle(origin)
 	}
 	e.h = server.Handler(server.Options{PublicOrigin: origin, Log: log, API: api.Routes(h, c, log)})
 	return e

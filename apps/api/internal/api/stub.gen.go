@@ -124,6 +124,10 @@ func (Unserved) SignIn(context.Context, SignInRequestObject) (SignInResponseObje
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetSignInMethods(context.Context, GetSignInMethodsRequestObject) (GetSignInMethodsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) VerifyTwoStep(context.Context, VerifyTwoStepRequestObject) (VerifyTwoStepResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -617,6 +621,18 @@ func (Unserved) ResignMyExit(context.Context, ResignMyExitRequestObject) (Resign
 }
 
 func (Unserved) WithdrawMyExit(context.Context, WithdrawMyExitRequestObject) (WithdrawMyExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UnlinkMyGoogleIdentity(context.Context, UnlinkMyGoogleIdentityRequestObject) (UnlinkMyGoogleIdentityResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyGoogleIdentity(context.Context, GetMyGoogleIdentityRequestObject) (GetMyGoogleIdentityResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) StartGoogleLink(context.Context, StartGoogleLinkRequestObject) (StartGoogleLinkResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

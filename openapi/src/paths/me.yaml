@@ -677,3 +677,104 @@ me-notification-preferences:
                 - category: payroll
                   enabled: false
       "422": *r422
+
+me-google-identity:
+  get:
+    operationId: getMyGoogleIdentity
+    tags: [My account]
+    summary: My Google account
+    description: >-
+      Whether the caller's sign-in is linked to a Google account, with the email it had when it was
+      linked, and whether linking is offered (IMP-148): Google configured on the server and allowed
+      by the company. The Google subject is never returned.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's Google link.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/GoogleIdentity"
+            example:
+              linked: true
+              emailAtLink: asha@tenant-a.example
+              linkedAt: "2026-12-16T08:00:00Z"
+              available: true
+              hasPassword: true
+  delete:
+    operationId: unlinkMyGoogleIdentity
+    tags: [My account]
+    summary: Unlink my Google account
+    description: >-
+      Removes the caller's Google link after re-authentication with the current password or an
+      authenticator code (wrong credentials are 422). Google is never the last sign-in method removed:
+      without a password it is 409 `last_sign_in_method`; with nothing linked, 409 `not_linked`. The
+      caller's other sessions end, and the caller is told by a mandatory email (IMP-148).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.identity_unlinked
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/ReauthRequest"
+          example:
+            method: password
+            currentPassword: example-password
+    responses:
+      <<: *self
+      "204": *r204
+      "409": *r409
+      "422": *r422
+
+me-google-identity-link:
+  post:
+    operationId: startGoogleLink
+    tags: [My account]
+    summary: Start linking my Google account
+    description: >-
+      Re-authenticates the caller (current password or an authenticator code; wrong credentials are
+      422), then starts a Google sign-in bound to this session and answers the Google URL to go to,
+      with the `__Host-` state cookie. The callback links the Google account it returns, as long as
+      its email is verified and it is linked to no one else (IMP-148). 409 `google_unavailable` when
+      Google is not configured on the server or the company has turned it off; 409 `already_linked`
+      when a Google account is linked already.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: secret
+    x-acube-audit: none
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/ReauthRequest"
+          example:
+            method: password
+            currentPassword: example-password
+    responses:
+      <<: *self
+      "200":
+        description: Go to the Google URL.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/GoogleLinkStart"
+            example:
+              redirectUrl: https://accounts.google.com/o/oauth2/v2/auth?response_type=code
+      "409": *r409
+      "422": *r422

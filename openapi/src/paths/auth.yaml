@@ -258,9 +258,13 @@ oidc-google-authorize:
     tags: [Authentication]
     summary: Start Google sign-in
     description: >-
-      Redirects to Google with state, nonce and PKCE (ADR-007). `sign_in` signs in an already-linked
-      account; `accept_invitation` needs the invitation cookie set by inspecting an invitation;
-      `link_account` needs a signed-in session. Google never grants access by email domain (AUTH-003).
+      Redirects to Google with state, nonce and PKCE (ADR-007; IMP-148). `sign_in` signs in an
+      already-linked account; `accept_invitation` needs the invitation cookie set by inspecting an
+      invitation. Linking a signed-in account starts from `startGoogleLink`, which re-authenticates
+      first. The flow is kept server-side for 10 minutes and bound to a `__Host-` state cookie.
+      Without Google configured on the server, or with a `returnTo` that is not a relative path,
+      nothing is started: the answer redirects to the sign-in page with the generic error
+      (`/sign-in?error=google`). Google never grants access by email domain (AUTH-003).
     security: []
     x-acube-public:
       reason: Starts sign-in; the intent decides what the callback may do.
@@ -274,6 +278,9 @@ oidc-google-authorize:
         schema:
           type: string
           enum: [sign_in, accept_invitation, link_account]
+        description: >-
+          `link_account` is kept for compatibility and starts nothing (the generic error): linking
+          starts from `startGoogleLink`, which re-authenticates first (IMP-148).
       - name: returnTo
         in: query
         description: Application path to return to. Must be a relative path; anything else is ignored.
@@ -300,9 +307,15 @@ oidc-google-callback:
     tags: [Authentication]
     summary: Google sign-in callback
     description: >-
-      Validates state, nonce, PKCE, issuer, audience and a verified email, then redirects into the
-      application. An unknown Google account is never provisioned automatically (BR-AUTH-003); failures
-      redirect to the sign-in page with a generic error code.
+      Validates the state cookie, the single-use flow, state, nonce, PKCE, issuer, audience, expiry and
+      a verified email, then redirects into the application. `sign_in` signs in only an active user
+      whose Google identity (issuer and subject) is already linked, in a company that allows Google
+      sign-in, with the same two-step rule as a password sign-in (a challenge redirects to
+      `/sign-in?step=two-step`). `accept_invitation` needs the Google email to be the invitation's
+      email, ignoring case. A link redirects to `/me/profile/security?google=linked` (or
+      `?google=error`). An unknown Google account is never provisioned and a matching email or domain
+      never links (BR-AUTH-003); every other failure redirects to `/sign-in?error=google`, with one
+      generic message, and is recorded without the email.
     security: []
     x-acube-public:
       reason: Called by the browser on return from Google.
@@ -477,3 +490,30 @@ invitations-accept:
               session: *exampleSession
       "404": *r404
       "422": *r422
+
+sign-in-methods:
+  get:
+    operationId: getSignInMethods
+    tags: [Authentication]
+    summary: Sign-in methods this server offers
+    description: >-
+      Whether "Continue with Google" is offered (IMP-148): true only when the server has Google
+      configured. Configuring Google is an operator action (KL-28); a company can still turn Google
+      off for its own people (`googleSignInAllowed`), which this public answer does not reveal.
+    security: []
+    x-acube-public:
+      reason: The sign-in page asks before anyone is signed in.
+    x-acube-rate-limit: sign-in
+    x-acube-sensitivity: public
+    x-acube-audit: none
+    responses:
+      <<: *public
+      "200":
+        description: The methods.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/SignInMethods"
+            example:
+              google: false

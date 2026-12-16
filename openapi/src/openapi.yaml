@@ -75,6 +75,8 @@ paths:
     $ref: paths/auth.yaml#/oidc-google-authorize
   /auth/oidc/google/callback:
     $ref: paths/auth.yaml#/oidc-google-callback
+  /auth/sign-in-methods:
+    $ref: paths/auth.yaml#/sign-in-methods
   /auth/password-reset:
     $ref: paths/auth.yaml#/password-reset
   /auth/password-reset/confirm:
@@ -101,6 +103,10 @@ paths:
     $ref: paths/me.yaml#/me-trusted-devices
   /me/trusted-devices/{deviceId}:
     $ref: paths/me.yaml#/me-trusted-device
+  /me/google-identity:
+    $ref: paths/me.yaml#/me-google-identity
+  /me/google-identity/link:
+    $ref: paths/me.yaml#/me-google-identity-link
   /me/bank-accounts:
     $ref: paths/me.yaml#/me-bank-accounts
   /me/assignments:
