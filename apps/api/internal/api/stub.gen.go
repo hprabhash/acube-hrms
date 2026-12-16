@@ -8,6 +8,14 @@ import "context"
 // server writes as 404 not_found: an operation no module serves yet does not exist.
 type Unserved struct{}
 
+func (Unserved) GetAadhaarSettings(context.Context, GetAadhaarSettingsRequestObject) (GetAadhaarSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateAadhaarSettings(context.Context, UpdateAadhaarSettingsRequestObject) (UpdateAadhaarSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAccessories(context.Context, ListAccessoriesRequestObject) (ListAccessoriesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -273,6 +281,18 @@ func (Unserved) GetEmployee(context.Context, GetEmployeeRequestObject) (GetEmplo
 }
 
 func (Unserved) UpdateEmployee(context.Context, UpdateEmployeeRequestObject) (UpdateEmployeeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeeAadhaar(context.Context, RemoveEmployeeAadhaarRequestObject) (RemoveEmployeeAadhaarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetEmployeeAadhaar(context.Context, GetEmployeeAadhaarRequestObject) (GetEmployeeAadhaarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetEmployeeAadhaar(context.Context, SetEmployeeAadhaarRequestObject) (SetEmployeeAadhaarResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -625,6 +645,18 @@ func (Unserved) GetMasterValue(context.Context, GetMasterValueRequestObject) (Ge
 }
 
 func (Unserved) UpdateMasterValue(context.Context, UpdateMasterValueRequestObject) (UpdateMasterValueResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveMyAadhaar(context.Context, RemoveMyAadhaarRequestObject) (RemoveMyAadhaarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyAadhaar(context.Context, GetMyAadhaarRequestObject) (GetMyAadhaarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetMyAadhaar(context.Context, SetMyAadhaarRequestObject) (SetMyAadhaarResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

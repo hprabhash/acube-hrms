@@ -18,6 +18,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AadhaarConsentBy.
+const (
+	AadhaarConsentByEmployee AadhaarConsentBy = "employee"
+	AadhaarConsentByHr       AadhaarConsentBy = "hr"
+)
+
+// Valid indicates whether the value is a known member of the AadhaarConsentBy enum.
+func (e AadhaarConsentBy) Valid() bool {
+	switch e {
+	case AadhaarConsentByEmployee:
+		return true
+	case AadhaarConsentByHr:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccessoryOutcome.
 const (
 	AccessoryOutcomeDamaged  AccessoryOutcome = "damaged"
@@ -875,6 +893,7 @@ func (e DocumentStatus) Valid() bool {
 
 // Defines values for DocumentType.
 const (
+	DocumentTypeAadhaarCard       DocumentType = "aadhaar_card"
 	DocumentTypeAddressProof      DocumentType = "address_proof"
 	DocumentTypeAppointmentLetter DocumentType = "appointment_letter"
 	DocumentTypeBankProof         DocumentType = "bank_proof"
@@ -890,6 +909,8 @@ const (
 // Valid indicates whether the value is a known member of the DocumentType enum.
 func (e DocumentType) Valid() bool {
 	switch e {
+	case DocumentTypeAadhaarCard:
+		return true
 	case DocumentTypeAddressProof:
 		return true
 	case DocumentTypeAppointmentLetter:
@@ -927,6 +948,24 @@ func (e EmailIntegrationDelivery) Valid() bool {
 	case EmailIntegrationDeliveryConsole:
 		return true
 	case EmailIntegrationDeliveryNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmployeeAadhaarStatus.
+const (
+	EmployeeAadhaarStatusNone   EmployeeAadhaarStatus = "none"
+	EmployeeAadhaarStatusOnFile EmployeeAadhaarStatus = "on_file"
+)
+
+// Valid indicates whether the value is a known member of the EmployeeAadhaarStatus enum.
+func (e EmployeeAadhaarStatus) Valid() bool {
+	switch e {
+	case EmployeeAadhaarStatusNone:
+		return true
+	case EmployeeAadhaarStatusOnFile:
 		return true
 	default:
 		return false
@@ -2531,6 +2570,7 @@ func (e PmFlagKind) Valid() bool {
 
 // Defines values for PolicySettingArea.
 const (
+	PolicySettingAreaAadhaar       PolicySettingArea = "aadhaar"
 	PolicySettingAreaApprovals     PolicySettingArea = "approvals"
 	PolicySettingAreaAssets        PolicySettingArea = "assets"
 	PolicySettingAreaAttendance    PolicySettingArea = "attendance"
@@ -2551,6 +2591,8 @@ const (
 // Valid indicates whether the value is a known member of the PolicySettingArea enum.
 func (e PolicySettingArea) Valid() bool {
 	switch e {
+	case PolicySettingAreaAadhaar:
+		return true
 	case PolicySettingAreaApprovals:
 		return true
 	case PolicySettingAreaAssets:
@@ -3937,6 +3979,67 @@ func (e ListUsersParamsStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AadhaarConsent The consent the last 4 digits were recorded with.
+type AadhaarConsent struct {
+	At time.Time `json:"at"`
+
+	// By employee, given on their own profile; hr, the employee's consent recorded by HR.
+	By            AadhaarConsentBy `json:"by"`
+	NoticeVersion int              `json:"noticeVersion"`
+
+	// RecordedBy The name of who recorded it.
+	RecordedBy *string `json:"recordedBy"`
+}
+
+// AadhaarConsentBy employee, given on their own profile; hr, the employee's consent recorded by HR.
+type AadhaarConsentBy string
+
+// AadhaarNotice The purpose notice shown before the last 4 digits are recorded, as in force today.
+type AadhaarNotice struct {
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	Source        string             `json:"source"`
+
+	// Text Why the company asks, that giving it is voluntary, what it keeps, for how long and who sees it.
+	Text string `json:"text"`
+
+	// Version The notice version a consent is given to (send it back as noticeVersion).
+	Version int `json:"version"`
+}
+
+// AadhaarSettings The Aadhaar purpose notice (IMP-170; owner decision 2026-12-16 F6, BR-DATA-002), a provisional default for the legal adviser to confirm. A change is a new notice version from today; people who consented keep the version they consented to.
+type AadhaarSettings struct {
+	// EffectiveFrom The day the notice in force applies from; null for the notice from the start.
+	EffectiveFrom *openapi_types.Date `json:"effectiveFrom"`
+	NoticeText    string              `json:"noticeText"`
+
+	// NoticeVersion The version of the notice in force.
+	NoticeVersion int `json:"noticeVersion"`
+
+	// Source The source of the notice in force (the owner's decision, or a company setting).
+	Source string `json:"source"`
+
+	// Version The ETag value for If-Match.
+	Version string `json:"version"`
+}
+
+// AadhaarSettingsPut defines model for AadhaarSettingsPut.
+type AadhaarSettingsPut struct {
+	// NoticeText The purpose notice; 40 to 4000 characters.
+	NoticeText string `json:"noticeText"`
+}
+
+// AadhaarWrite The last 4 digits only, with consent to the notice in force. Anything but exactly four digits (a full or masked number included) is refused with 422 /last4, never shortened.
+type AadhaarWrite struct {
+	// Consent The employee consents (or HR records the employee's consent) to the notice; false is refused with 422 /consent.
+	Consent bool `json:"consent"`
+
+	// Last4 Exactly the last four digits of the Aadhaar number.
+	Last4 string `json:"last4"`
+
+	// NoticeVersion The notice version shown; 409 notice_changed when it is no longer the one in force.
+	NoticeVersion int `json:"noticeVersion"`
 }
 
 // Accessory defines model for Accessory.
@@ -5523,7 +5626,7 @@ type DocumentPerson struct {
 // DocumentStatus `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
 type DocumentStatus string
 
-// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). aadhaar_card (IMP-170, F6): attached only by HR holding employee records and documents access, after the employee's consent to the Aadhaar notice is on file; read only by them, never by managers or the employee.
 type DocumentType string
 
 // DownloadLink defines model for DownloadLink.
@@ -5584,6 +5687,23 @@ type Employee struct {
 	WorkEmail *openapi_types.Email `json:"workEmail"`
 }
 
+// EmployeeAadhaar The last 4 digits of the employee's Aadhaar number, masked as XXXX XXXX 1234, with the consent they were recorded with and the notice in force (IMP-170). Never the full number.
+type EmployeeAadhaar struct {
+	// CanChange Whether the caller may record or remove the digits (the employee on their own profile, or HR with employees.records.manage).
+	CanChange bool            `json:"canChange"`
+	Consent   *AadhaarConsent `json:"consent"`
+
+	// Masked XXXX XXXX and the last 4 digits; null when none is on file.
+	Masked *string `json:"masked"`
+
+	// Notice The purpose notice shown before the last 4 digits are recorded, as in force today.
+	Notice AadhaarNotice         `json:"notice"`
+	Status EmployeeAadhaarStatus `json:"status"`
+}
+
+// EmployeeAadhaarStatus defines model for EmployeeAadhaar.Status.
+type EmployeeAadhaarStatus string
+
 // EmployeeCode Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key.
 type EmployeeCode = string
 
@@ -5630,7 +5750,7 @@ type EmployeeDocument struct {
 	Actions   []EmployeeDocumentActions `json:"actions"`
 	CreatedAt time.Time                 `json:"createdAt"`
 
-	// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+	// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). aadhaar_card (IMP-170, F6): attached only by HR holding employee records and documents access, after the employee's consent to the Aadhaar notice is on file; read only by them, never by managers or the employee.
 	DocumentType DocumentType       `json:"documentType"`
 	EmployeeId   openapi_types.UUID `json:"employeeId"`
 	File         FileInfo           `json:"file"`
@@ -5653,7 +5773,7 @@ type EmployeeDocumentActions string
 
 // EmployeeDocumentCreate defines model for EmployeeDocumentCreate.
 type EmployeeDocumentCreate struct {
-	// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+	// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). aadhaar_card (IMP-170, F6): attached only by HR holding employee records and documents access, after the employee's consent to the Aadhaar notice is on file; read only by them, never by managers or the employee.
 	DocumentType DocumentType `json:"documentType"`
 
 	// FileId A file uploaded with purpose `employee_document` and completed (status `ready`).
@@ -11593,6 +11713,12 @@ type Unauthorized = Problem
 // UnprocessableContent RFC 9457 problem details, extended with a stable machine code and the request ID.
 type UnprocessableContent = Problem
 
+// UpdateAadhaarSettingsParams defines parameters for UpdateAadhaarSettings.
+type UpdateAadhaarSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // CreateAccessoryParams defines parameters for CreateAccessory.
 type CreateAccessoryParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
@@ -12689,6 +12815,9 @@ type GrantUserRoleParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// UpdateAadhaarSettingsJSONRequestBody defines body for UpdateAadhaarSettings for application/json ContentType.
+type UpdateAadhaarSettingsJSONRequestBody = AadhaarSettingsPut
+
 // CreateAccessoryJSONRequestBody defines body for CreateAccessory for application/json ContentType.
 type CreateAccessoryJSONRequestBody = AccessoryWrite
 
@@ -12793,6 +12922,9 @@ type CreateEmployeeJSONRequestBody = EmployeeCreate
 
 // UpdateEmployeeJSONRequestBody defines body for UpdateEmployee for application/json ContentType.
 type UpdateEmployeeJSONRequestBody = EmployeePatch
+
+// SetEmployeeAadhaarJSONRequestBody defines body for SetEmployeeAadhaar for application/json ContentType.
+type SetEmployeeAadhaarJSONRequestBody = AadhaarWrite
 
 // AddEmployeeBankAccountJSONRequestBody defines body for AddEmployeeBankAccount for application/json ContentType.
 type AddEmployeeBankAccountJSONRequestBody = BankAccountCreate
@@ -12907,6 +13039,9 @@ type CreateMasterValueJSONRequestBody = MasterValueCreate
 
 // UpdateMasterValueJSONRequestBody defines body for UpdateMasterValue for application/json ContentType.
 type UpdateMasterValueJSONRequestBody = MasterValuePatch
+
+// SetMyAadhaarJSONRequestBody defines body for SetMyAadhaar for application/json ContentType.
+type SetMyAadhaarJSONRequestBody = AadhaarWrite
 
 // CreateApprovalDelegationJSONRequestBody defines body for CreateApprovalDelegation for application/json ContentType.
 type CreateApprovalDelegationJSONRequestBody = ApprovalDelegationCreate
@@ -13242,6 +13377,12 @@ func (t *SignInResult) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAadhaarSettings Aadhaar notice
+	// (GET /aadhaar-settings)
+	GetAadhaarSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateAadhaarSettings Change the Aadhaar notice
+	// (PUT /aadhaar-settings)
+	UpdateAadhaarSettings(w http.ResponseWriter, r *http.Request, params UpdateAadhaarSettingsParams)
 	// ListAccessories Accessories in stock
 	// (GET /accessories)
 	ListAccessories(w http.ResponseWriter, r *http.Request)
@@ -13443,6 +13584,15 @@ type ServerInterface interface {
 	// UpdateEmployee Change an employee record
 	// (PATCH /employees/{employeeId})
 	UpdateEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params UpdateEmployeeParams)
+	// RemoveEmployeeAadhaar Remove the last 4 digits
+	// (DELETE /employees/{employeeId}/aadhaar)
+	RemoveEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// GetEmployeeAadhaar Aadhaar (last 4 digits, masked)
+	// (GET /employees/{employeeId}/aadhaar)
+	GetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// SetEmployeeAadhaar Record the last 4 digits with the employee's consent
+	// (PUT /employees/{employeeId}/aadhaar)
+	SetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
 	// ListEmployeeAttendanceDays An employee's attendance for a month
 	// (GET /employees/{employeeId}/attendance/days)
 	ListEmployeeAttendanceDays(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ListEmployeeAttendanceDaysParams)
@@ -13707,6 +13857,15 @@ type ServerInterface interface {
 	// UpdateMasterValue Rename, hide or show a value
 	// (PATCH /master-values/{valueId})
 	UpdateMasterValue(w http.ResponseWriter, r *http.Request, valueId openapi_types.UUID, params UpdateMasterValueParams)
+	// RemoveMyAadhaar Withdraw my consent and remove my last 4 digits
+	// (DELETE /me/aadhaar)
+	RemoveMyAadhaar(w http.ResponseWriter, r *http.Request)
+	// GetMyAadhaar My Aadhaar (last 4 digits, masked)
+	// (GET /me/aadhaar)
+	GetMyAadhaar(w http.ResponseWriter, r *http.Request)
+	// SetMyAadhaar Give my last 4 digits with my consent
+	// (PUT /me/aadhaar)
+	SetMyAadhaar(w http.ResponseWriter, r *http.Request)
 	// ListMyAccessories My accessories
 	// (GET /me/accessories)
 	ListMyAccessories(w http.ResponseWriter, r *http.Request)
@@ -14387,6 +14546,18 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
 
+// GetAadhaarSettings Aadhaar notice
+// (GET /aadhaar-settings)
+func (_ Unimplemented) GetAadhaarSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAadhaarSettings Change the Aadhaar notice
+// (PUT /aadhaar-settings)
+func (_ Unimplemented) UpdateAadhaarSettings(w http.ResponseWriter, r *http.Request, params UpdateAadhaarSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAccessories Accessories in stock
 // (GET /accessories)
 func (_ Unimplemented) ListAccessories(w http.ResponseWriter, r *http.Request) {
@@ -14786,6 +14957,24 @@ func (_ Unimplemented) GetEmployee(w http.ResponseWriter, r *http.Request, emplo
 // UpdateEmployee Change an employee record
 // (PATCH /employees/{employeeId})
 func (_ Unimplemented) UpdateEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params UpdateEmployeeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveEmployeeAadhaar Remove the last 4 digits
+// (DELETE /employees/{employeeId}/aadhaar)
+func (_ Unimplemented) RemoveEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetEmployeeAadhaar Aadhaar (last 4 digits, masked)
+// (GET /employees/{employeeId}/aadhaar)
+func (_ Unimplemented) GetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetEmployeeAadhaar Record the last 4 digits with the employee's consent
+// (PUT /employees/{employeeId}/aadhaar)
+func (_ Unimplemented) SetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15314,6 +15503,24 @@ func (_ Unimplemented) GetMasterValue(w http.ResponseWriter, r *http.Request, va
 // UpdateMasterValue Rename, hide or show a value
 // (PATCH /master-values/{valueId})
 func (_ Unimplemented) UpdateMasterValue(w http.ResponseWriter, r *http.Request, valueId openapi_types.UUID, params UpdateMasterValueParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveMyAadhaar Withdraw my consent and remove my last 4 digits
+// (DELETE /me/aadhaar)
+func (_ Unimplemented) RemoveMyAadhaar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyAadhaar My Aadhaar (last 4 digits, masked)
+// (GET /me/aadhaar)
+func (_ Unimplemented) GetMyAadhaar(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetMyAadhaar Give my last 4 digits with my consent
+// (PUT /me/aadhaar)
+func (_ Unimplemented) SetMyAadhaar(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -16675,6 +16882,65 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAadhaarSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAadhaarSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAadhaarSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAadhaarSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAadhaarSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateAadhaarSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAadhaarSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAccessories operation middleware
 func (siw *ServerInterfaceWrapper) ListAccessories(w http.ResponseWriter, r *http.Request) {
@@ -19221,6 +19487,84 @@ func (siw *ServerInterfaceWrapper) UpdateEmployee(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateEmployee(w, r, employeeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveEmployeeAadhaar operation middleware
+func (siw *ServerInterfaceWrapper) RemoveEmployeeAadhaar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveEmployeeAadhaar(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEmployeeAadhaar operation middleware
+func (siw *ServerInterfaceWrapper) GetEmployeeAadhaar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmployeeAadhaar(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEmployeeAadhaar operation middleware
+func (siw *ServerInterfaceWrapper) SetEmployeeAadhaar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEmployeeAadhaar(w, r, employeeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22176,6 +22520,48 @@ func (siw *ServerInterfaceWrapper) UpdateMasterValue(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMasterValue(w, r, valueId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMyAadhaar operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMyAadhaar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMyAadhaar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyAadhaar operation middleware
+func (siw *ServerInterfaceWrapper) GetMyAadhaar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyAadhaar(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetMyAadhaar operation middleware
+func (siw *ServerInterfaceWrapper) SetMyAadhaar(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetMyAadhaar(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29264,6 +29650,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/me/bank-accounts", wrapper.ListMyBankAccounts)
 	})
 	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/me/aadhaar", wrapper.RemoveMyAadhaar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/aadhaar", wrapper.GetMyAadhaar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/aadhaar", wrapper.SetMyAadhaar)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/assignments", wrapper.ListMyAssignments)
 	})
 	r.Group(func(r chi.Router) {
@@ -29415,6 +29810,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees/{employeeId}/pan/reveal", wrapper.RevealEmployeePan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/employees/{employeeId}/aadhaar", wrapper.RemoveEmployeeAadhaar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employees/{employeeId}/aadhaar", wrapper.GetEmployeeAadhaar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/employees/{employeeId}/aadhaar", wrapper.SetEmployeeAadhaar)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}/pt-exemption", wrapper.GetEmployeePtExemption)
@@ -29802,6 +30206,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/claim-settings", wrapper.UpdateClaimSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/aadhaar-settings", wrapper.GetAadhaarSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/aadhaar-settings", wrapper.UpdateAadhaarSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/announcements", wrapper.ListAnnouncementFeed)
@@ -30421,6 +30831,460 @@ type UnprocessableContentApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers UnprocessableContentResponseHeaders
+}
+
+type GetAadhaarSettingsRequestObject struct {
+}
+
+type GetAadhaarSettingsResponseObject interface {
+	VisitGetAadhaarSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetAadhaarSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetAadhaarSettings200JSONResponse struct {
+	Body    AadhaarSettings
+	Headers GetAadhaarSettings200ResponseHeaders
+}
+
+func (response GetAadhaarSettings200JSONResponse) VisitGetAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAadhaarSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAadhaarSettings401ApplicationProblemPlusJSONResponse) VisitGetAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAadhaarSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAadhaarSettings403ApplicationProblemPlusJSONResponse) VisitGetAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAadhaarSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAadhaarSettings429ApplicationProblemPlusJSONResponse) VisitGetAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAadhaarSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetAadhaarSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettingsRequestObject struct {
+	Params UpdateAadhaarSettingsParams
+	Body   *UpdateAadhaarSettingsJSONRequestBody
+}
+
+type UpdateAadhaarSettingsResponseObject interface {
+	VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateAadhaarSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateAadhaarSettings200JSONResponse struct {
+	Body    AadhaarSettings
+	Headers UpdateAadhaarSettings200ResponseHeaders
+}
+
+func (response UpdateAadhaarSettings200JSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings401ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings403ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings409ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings412ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings422ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings428ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAadhaarSettings429ApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAadhaarSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateAadhaarSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateAadhaarSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListAccessoriesRequestObject struct {
@@ -44350,6 +45214,619 @@ type UpdateEmployeedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateEmployeedefaultApplicationProblemPlusJSONResponse) VisitUpdateEmployeeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeAadhaarRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type RemoveEmployeeAadhaarResponseObject interface {
+	VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error
+}
+
+type RemoveEmployeeAadhaar204Response = NoContentResponse
+
+func (response RemoveEmployeeAadhaar204Response) VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveEmployeeAadhaar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeAadhaar401ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeAadhaar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeAadhaar403ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeAadhaar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeAadhaar404ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeAadhaar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeAadhaar429ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeAadhaardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveEmployeeAadhaardefaultApplicationProblemPlusJSONResponse) VisitRemoveEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeAadhaarRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type GetEmployeeAadhaarResponseObject interface {
+	VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error
+}
+
+type GetEmployeeAadhaar200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetEmployeeAadhaar200JSONResponse struct {
+	Body    EmployeeAadhaar
+	Headers GetEmployeeAadhaar200ResponseHeaders
+}
+
+func (response GetEmployeeAadhaar200JSONResponse) VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeAadhaar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeAadhaar401ApplicationProblemPlusJSONResponse) VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeAadhaar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeAadhaar403ApplicationProblemPlusJSONResponse) VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeAadhaar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeAadhaar404ApplicationProblemPlusJSONResponse) VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeAadhaar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeAadhaar429ApplicationProblemPlusJSONResponse) VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeAadhaardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetEmployeeAadhaardefaultApplicationProblemPlusJSONResponse) VisitGetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaarRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Body       *SetEmployeeAadhaarJSONRequestBody
+}
+
+type SetEmployeeAadhaarResponseObject interface {
+	VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error
+}
+
+type SetEmployeeAadhaar200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetEmployeeAadhaar200JSONResponse struct {
+	Body    EmployeeAadhaar
+	Headers SetEmployeeAadhaar200ResponseHeaders
+}
+
+func (response SetEmployeeAadhaar200JSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeeAadhaar401ApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaar403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeeAadhaar403ApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeeAadhaar404ApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaar409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeeAadhaar409ApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaar422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeeAadhaar422ApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeeAadhaar429ApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeeAadhaardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetEmployeeAadhaardefaultApplicationProblemPlusJSONResponse) VisitSetEmployeeAadhaarResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -63957,6 +65434,541 @@ type UpdateMasterValuedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateMasterValuedefaultApplicationProblemPlusJSONResponse) VisitUpdateMasterValueResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyAadhaarRequestObject struct {
+}
+
+type RemoveMyAadhaarResponseObject interface {
+	VisitRemoveMyAadhaarResponse(w http.ResponseWriter) error
+}
+
+type RemoveMyAadhaar204Response = NoContentResponse
+
+func (response RemoveMyAadhaar204Response) VisitRemoveMyAadhaarResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMyAadhaar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyAadhaar401ApplicationProblemPlusJSONResponse) VisitRemoveMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyAadhaar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyAadhaar404ApplicationProblemPlusJSONResponse) VisitRemoveMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyAadhaar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyAadhaar429ApplicationProblemPlusJSONResponse) VisitRemoveMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyAadhaardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveMyAadhaardefaultApplicationProblemPlusJSONResponse) VisitRemoveMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAadhaarRequestObject struct {
+}
+
+type GetMyAadhaarResponseObject interface {
+	VisitGetMyAadhaarResponse(w http.ResponseWriter) error
+}
+
+type GetMyAadhaar200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyAadhaar200JSONResponse struct {
+	Body    EmployeeAadhaar
+	Headers GetMyAadhaar200ResponseHeaders
+}
+
+func (response GetMyAadhaar200JSONResponse) VisitGetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAadhaar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyAadhaar401ApplicationProblemPlusJSONResponse) VisitGetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAadhaar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyAadhaar404ApplicationProblemPlusJSONResponse) VisitGetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAadhaar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyAadhaar429ApplicationProblemPlusJSONResponse) VisitGetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAadhaardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyAadhaardefaultApplicationProblemPlusJSONResponse) VisitGetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaarRequestObject struct {
+	Body *SetMyAadhaarJSONRequestBody
+}
+
+type SetMyAadhaarResponseObject interface {
+	VisitSetMyAadhaarResponse(w http.ResponseWriter) error
+}
+
+type SetMyAadhaar200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetMyAadhaar200JSONResponse struct {
+	Body    EmployeeAadhaar
+	Headers SetMyAadhaar200ResponseHeaders
+}
+
+func (response SetMyAadhaar200JSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaar401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetMyAadhaar401ApplicationProblemPlusJSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaar404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetMyAadhaar404ApplicationProblemPlusJSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaar409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetMyAadhaar409ApplicationProblemPlusJSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaar422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetMyAadhaar422ApplicationProblemPlusJSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaar429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetMyAadhaar429ApplicationProblemPlusJSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetMyAadhaardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetMyAadhaardefaultApplicationProblemPlusJSONResponse) VisitSetMyAadhaarResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -108882,6 +110894,12 @@ func (response RevokeUserSessionsdefaultApplicationProblemPlusJSONResponse) Visi
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetAadhaarSettings Aadhaar notice
+	// (GET /aadhaar-settings)
+	GetAadhaarSettings(ctx context.Context, request GetAadhaarSettingsRequestObject) (GetAadhaarSettingsResponseObject, error)
+	// UpdateAadhaarSettings Change the Aadhaar notice
+	// (PUT /aadhaar-settings)
+	UpdateAadhaarSettings(ctx context.Context, request UpdateAadhaarSettingsRequestObject) (UpdateAadhaarSettingsResponseObject, error)
 	// ListAccessories Accessories in stock
 	// (GET /accessories)
 	ListAccessories(ctx context.Context, request ListAccessoriesRequestObject) (ListAccessoriesResponseObject, error)
@@ -109083,6 +111101,15 @@ type StrictServerInterface interface {
 	// UpdateEmployee Change an employee record
 	// (PATCH /employees/{employeeId})
 	UpdateEmployee(ctx context.Context, request UpdateEmployeeRequestObject) (UpdateEmployeeResponseObject, error)
+	// RemoveEmployeeAadhaar Remove the last 4 digits
+	// (DELETE /employees/{employeeId}/aadhaar)
+	RemoveEmployeeAadhaar(ctx context.Context, request RemoveEmployeeAadhaarRequestObject) (RemoveEmployeeAadhaarResponseObject, error)
+	// GetEmployeeAadhaar Aadhaar (last 4 digits, masked)
+	// (GET /employees/{employeeId}/aadhaar)
+	GetEmployeeAadhaar(ctx context.Context, request GetEmployeeAadhaarRequestObject) (GetEmployeeAadhaarResponseObject, error)
+	// SetEmployeeAadhaar Record the last 4 digits with the employee's consent
+	// (PUT /employees/{employeeId}/aadhaar)
+	SetEmployeeAadhaar(ctx context.Context, request SetEmployeeAadhaarRequestObject) (SetEmployeeAadhaarResponseObject, error)
 	// ListEmployeeAttendanceDays An employee's attendance for a month
 	// (GET /employees/{employeeId}/attendance/days)
 	ListEmployeeAttendanceDays(ctx context.Context, request ListEmployeeAttendanceDaysRequestObject) (ListEmployeeAttendanceDaysResponseObject, error)
@@ -109347,6 +111374,15 @@ type StrictServerInterface interface {
 	// UpdateMasterValue Rename, hide or show a value
 	// (PATCH /master-values/{valueId})
 	UpdateMasterValue(ctx context.Context, request UpdateMasterValueRequestObject) (UpdateMasterValueResponseObject, error)
+	// RemoveMyAadhaar Withdraw my consent and remove my last 4 digits
+	// (DELETE /me/aadhaar)
+	RemoveMyAadhaar(ctx context.Context, request RemoveMyAadhaarRequestObject) (RemoveMyAadhaarResponseObject, error)
+	// GetMyAadhaar My Aadhaar (last 4 digits, masked)
+	// (GET /me/aadhaar)
+	GetMyAadhaar(ctx context.Context, request GetMyAadhaarRequestObject) (GetMyAadhaarResponseObject, error)
+	// SetMyAadhaar Give my last 4 digits with my consent
+	// (PUT /me/aadhaar)
+	SetMyAadhaar(ctx context.Context, request SetMyAadhaarRequestObject) (SetMyAadhaarResponseObject, error)
 	// ListMyAccessories My accessories
 	// (GET /me/accessories)
 	ListMyAccessories(ctx context.Context, request ListMyAccessoriesRequestObject) (ListMyAccessoriesResponseObject, error)
@@ -110064,6 +112100,63 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetAadhaarSettings operation middleware
+func (sh *strictHandler) GetAadhaarSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetAadhaarSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAadhaarSettings(ctx, request.(GetAadhaarSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAadhaarSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAadhaarSettingsResponseObject); ok {
+		if err := validResponse.VisitGetAadhaarSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAadhaarSettings operation middleware
+func (sh *strictHandler) UpdateAadhaarSettings(w http.ResponseWriter, r *http.Request, params UpdateAadhaarSettingsParams) {
+	var request UpdateAadhaarSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateAadhaarSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAadhaarSettings(ctx, request.(UpdateAadhaarSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAadhaarSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAadhaarSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateAadhaarSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListAccessories operation middleware
@@ -112018,6 +114111,91 @@ func (sh *strictHandler) UpdateEmployee(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateEmployeeResponseObject); ok {
 		if err := validResponse.VisitUpdateEmployeeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveEmployeeAadhaar operation middleware
+func (sh *strictHandler) RemoveEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request RemoveEmployeeAadhaarRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveEmployeeAadhaar(ctx, request.(RemoveEmployeeAadhaarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveEmployeeAadhaar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveEmployeeAadhaarResponseObject); ok {
+		if err := validResponse.VisitRemoveEmployeeAadhaarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEmployeeAadhaar operation middleware
+func (sh *strictHandler) GetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request GetEmployeeAadhaarRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEmployeeAadhaar(ctx, request.(GetEmployeeAadhaarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEmployeeAadhaar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEmployeeAadhaarResponseObject); ok {
+		if err := validResponse.VisitGetEmployeeAadhaarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetEmployeeAadhaar operation middleware
+func (sh *strictHandler) SetEmployeeAadhaar(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request SetEmployeeAadhaarRequestObject
+
+	request.EmployeeId = employeeId
+
+	var body SetEmployeeAadhaarJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetEmployeeAadhaar(ctx, request.(SetEmployeeAadhaarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetEmployeeAadhaar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetEmployeeAadhaarResponseObject); ok {
+		if err := validResponse.VisitSetEmployeeAadhaarResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -114568,6 +116746,85 @@ func (sh *strictHandler) UpdateMasterValue(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMasterValueResponseObject); ok {
 		if err := validResponse.VisitUpdateMasterValueResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMyAadhaar operation middleware
+func (sh *strictHandler) RemoveMyAadhaar(w http.ResponseWriter, r *http.Request) {
+	var request RemoveMyAadhaarRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMyAadhaar(ctx, request.(RemoveMyAadhaarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMyAadhaar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMyAadhaarResponseObject); ok {
+		if err := validResponse.VisitRemoveMyAadhaarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyAadhaar operation middleware
+func (sh *strictHandler) GetMyAadhaar(w http.ResponseWriter, r *http.Request) {
+	var request GetMyAadhaarRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyAadhaar(ctx, request.(GetMyAadhaarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyAadhaar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyAadhaarResponseObject); ok {
+		if err := validResponse.VisitGetMyAadhaarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetMyAadhaar operation middleware
+func (sh *strictHandler) SetMyAadhaar(w http.ResponseWriter, r *http.Request) {
+	var request SetMyAadhaarRequestObject
+
+	var body SetMyAadhaarJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetMyAadhaar(ctx, request.(SetMyAadhaarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetMyAadhaar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetMyAadhaarResponseObject); ok {
+		if err := validResponse.VisitSetMyAadhaarResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

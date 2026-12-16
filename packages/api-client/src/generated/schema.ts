@@ -2,6 +2,30 @@
 // Do not edit by hand: run `pnpm --filter @acube/api-client generate`.
 
 export type paths = {
+    readonly "/aadhaar-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Aadhaar notice
+         * @description The purpose notice shown before the last 4 digits are recorded (IMP-170; owner decision 2026-12-16 F6, BR-DATA-002 provisional default), with its version and source.
+         */
+        readonly get: operations["getAadhaarSettings"];
+        /**
+         * Change the Aadhaar notice
+         * @description A new version of the aadhaar area (IMP-152) from today; consents already given keep the version they were given to, and a new consent follows the new notice. A locked area is 409 setting_locked. The notice runs 40 to 4000 characters (422 /noticeText).
+         */
+        readonly put: operations["updateAadhaarSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/accessories": {
         readonly parameters: {
             readonly query?: never;
@@ -1157,6 +1181,36 @@ export type paths = {
          * @description The employee ID and status cannot change here.
          */
         readonly patch: operations["updateEmployee"];
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/aadhaar": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Aadhaar (last 4 digits, masked)
+         * @description The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored.
+         */
+        readonly get: operations["getEmployeeAadhaar"];
+        /**
+         * Record the last 4 digits with the employee's consent
+         * @description Records (or replaces) the last 4 digits with the employee's consent to the notice in force, recorded by HR. Anything but four digits is 422 /last4, never shortened; consent false is 422 /consent; a notice version no longer in force is 409 notice_changed.
+         */
+        readonly put: operations["setEmployeeAadhaar"];
+        readonly post?: never;
+        /**
+         * Remove the last 4 digits
+         * @description Removes the last 4 digits and their consent, for example when the employee withdraws consent. 404 when none is on file.
+         */
+        readonly delete: operations["removeEmployeeAadhaar"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/employees/{employeeId}/attendance/days": {
@@ -2612,6 +2666,34 @@ export type paths = {
          * @description A rename keeps the value's ID, so records follow it, and closes the old label in the history; the new label is unique in the list ignoring case (422 /label duplicate). active false hides the value: it stays on existing records and is not offered for new ones. Values are never deleted.
          */
         readonly patch: operations["updateMasterValue"];
+        readonly trace?: never;
+    };
+    readonly "/me/aadhaar": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My Aadhaar (last 4 digits, masked)
+         * @description The caller's last 4 digits as XXXX XXXX 1234, the consent they were recorded with, and the notice in force.
+         */
+        readonly get: operations["getMyAadhaar"];
+        /**
+         * Give my last 4 digits with my consent
+         * @description Records (or replaces) the caller's last 4 digits with their consent to the notice in force. Anything but four digits is 422 /last4, never shortened; consent false is 422 /consent; a notice version no longer in force is 409 notice_changed.
+         */
+        readonly put: operations["setMyAadhaar"];
+        readonly post?: never;
+        /**
+         * Withdraw my consent and remove my last 4 digits
+         * @description Removes the caller's last 4 digits and their consent. 404 when none is on file.
+         */
+        readonly delete: operations["removeMyAadhaar"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/me/accessories": {
@@ -6685,6 +6767,57 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        /** @description The consent the last 4 digits were recorded with. */
+        readonly AadhaarConsent: {
+            /** Format: date-time */
+            readonly at: string;
+            /**
+             * @description employee, given on their own profile; hr, the employee's consent recorded by HR.
+             * @enum {string}
+             */
+            readonly by: "employee" | "hr";
+            readonly noticeVersion: number;
+            /** @description The name of who recorded it. */
+            readonly recordedBy: string | null;
+        };
+        /** @description The purpose notice shown before the last 4 digits are recorded, as in force today. */
+        readonly AadhaarNotice: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly source: string;
+            /** @description Why the company asks, that giving it is voluntary, what it keeps, for how long and who sees it. */
+            readonly text: string;
+            /** @description The notice version a consent is given to (send it back as noticeVersion). */
+            readonly version: number;
+        };
+        /** @description The Aadhaar purpose notice (IMP-170; owner decision 2026-12-16 F6, BR-DATA-002), a provisional default for the legal adviser to confirm. A change is a new notice version from today; people who consented keep the version they consented to. */
+        readonly AadhaarSettings: {
+            /**
+             * Format: date
+             * @description The day the notice in force applies from; null for the notice from the start.
+             */
+            readonly effectiveFrom: string | null;
+            readonly noticeText: string;
+            /** @description The version of the notice in force. */
+            readonly noticeVersion: number;
+            /** @description The source of the notice in force (the owner's decision, or a company setting). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly AadhaarSettingsPut: {
+            /** @description The purpose notice; 40 to 4000 characters. */
+            readonly noticeText: string;
+        };
+        /** @description The last 4 digits only, with consent to the notice in force. Anything but exactly four digits (a full or masked number included) is refused with 422 /last4, never shortened. */
+        readonly AadhaarWrite: {
+            /** @description The employee consents (or HR records the employee's consent) to the notice; false is refused with 422 /consent. */
+            readonly consent: boolean;
+            /** @description Exactly the last four digits of the Aadhaar number. */
+            readonly last4: string;
+            /** @description The notice version shown; 409 notice_changed when it is no longer the one in force. */
+            readonly noticeVersion: number;
+        };
         readonly Accessory: {
             readonly category: components["schemas"]["AccessoryCategoryRef"];
             /** Format: uuid */
@@ -7958,10 +8091,10 @@ export type components = {
          */
         readonly DocumentStatus: "pending_review" | "verified" | "rejected";
         /**
-         * @description Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+         * @description Document category (IMP-119, recorded default until the ORG-006 master list). aadhaar_card (IMP-170, F6): attached only by HR holding employee records and documents access, after the employee's consent to the Aadhaar notice is on file; read only by them, never by managers or the employee.
          * @enum {string}
          */
-        readonly DocumentType: "offer_letter" | "appointment_letter" | "pan_card" | "passport" | "degree_certificate" | "experience_letter" | "relieving_letter" | "address_proof" | "bank_proof" | "other";
+        readonly DocumentType: "offer_letter" | "appointment_letter" | "pan_card" | "passport" | "degree_certificate" | "experience_letter" | "relieving_letter" | "address_proof" | "bank_proof" | "other" | "aadhaar_card";
         readonly DownloadLink: {
             /** Format: date-time */
             readonly expiresAt: string;
@@ -8010,6 +8143,17 @@ export type components = {
             readonly status: components["schemas"]["EmployeeStatus"];
             /** Format: email */
             readonly workEmail: string | null;
+        };
+        /** @description The last 4 digits of the employee's Aadhaar number, masked as XXXX XXXX 1234, with the consent they were recorded with and the notice in force (IMP-170). Never the full number. */
+        readonly EmployeeAadhaar: {
+            /** @description Whether the caller may record or remove the digits (the employee on their own profile, or HR with employees.records.manage). */
+            readonly canChange: boolean;
+            readonly consent: components["schemas"]["AadhaarConsent"] | null;
+            /** @description XXXX XXXX and the last 4 digits; null when none is on file. */
+            readonly masked: string | null;
+            readonly notice: components["schemas"]["AadhaarNotice"];
+            /** @enum {string} */
+            readonly status: "none" | "on_file";
         };
         /** @description Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key. */
         readonly EmployeeCode: string;
@@ -10597,7 +10741,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -12662,6 +12806,92 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    readonly getAadhaarSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The notice. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+                     *       "noticeVersion": 1,
+                     *       "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+                     *       "effectiveFrom": null,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AadhaarSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateAadhaarSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AadhaarSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The notice. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+                     *       "noticeVersion": 1,
+                     *       "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+                     *       "effectiveFrom": null,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AadhaarSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAccessories: {
         readonly parameters: {
             readonly query?: never;
@@ -16456,6 +16686,132 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeeAadhaar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The last 4 digits, masked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "on_file",
+                     *       "masked": "XXXX XXXX 1234",
+                     *       "consent": {
+                     *         "at": "2026-12-17T10:00:00Z",
+                     *         "by": "employee",
+                     *         "noticeVersion": 1,
+                     *         "recordedBy": "Asha A"
+                     *       },
+                     *       "notice": {
+                     *         "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+                     *         "version": 1,
+                     *         "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+                     *         "effectiveFrom": "2026-12-17"
+                     *       },
+                     *       "canChange": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeAadhaar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setEmployeeAadhaar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "last4": "1234",
+                 *       "consent": true,
+                 *       "noticeVersion": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AadhaarWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Recorded; the last 4 digits, masked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "on_file",
+                     *       "masked": "XXXX XXXX 1234",
+                     *       "consent": {
+                     *         "at": "2026-12-17T10:00:00Z",
+                     *         "by": "employee",
+                     *         "noticeVersion": 1,
+                     *         "recordedBy": "Asha A"
+                     *       },
+                     *       "notice": {
+                     *         "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+                     *         "version": 1,
+                     *         "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+                     *         "effectiveFrom": "2026-12-17"
+                     *       },
+                     *       "canChange": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeAadhaar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeeAadhaar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -22677,6 +23033,123 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyAadhaar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The last 4 digits, masked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "on_file",
+                     *       "masked": "XXXX XXXX 1234",
+                     *       "consent": {
+                     *         "at": "2026-12-17T10:00:00Z",
+                     *         "by": "employee",
+                     *         "noticeVersion": 1,
+                     *         "recordedBy": "Asha A"
+                     *       },
+                     *       "notice": {
+                     *         "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+                     *         "version": 1,
+                     *         "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+                     *         "effectiveFrom": "2026-12-17"
+                     *       },
+                     *       "canChange": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeAadhaar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setMyAadhaar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "last4": "1234",
+                 *       "consent": true,
+                 *       "noticeVersion": 1
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AadhaarWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Recorded; the last 4 digits, masked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "on_file",
+                     *       "masked": "XXXX XXXX 1234",
+                     *       "consent": {
+                     *         "at": "2026-12-17T10:00:00Z",
+                     *         "by": "employee",
+                     *         "noticeVersion": 1,
+                     *         "recordedBy": "Asha A"
+                     *       },
+                     *       "notice": {
+                     *         "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+                     *         "version": 1,
+                     *         "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+                     *         "effectiveFrom": "2026-12-17"
+                     *       },
+                     *       "canChange": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeAadhaar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMyAadhaar: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

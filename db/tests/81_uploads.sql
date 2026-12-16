@@ -146,7 +146,9 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:done, 'ready', NULL, '
 
 -- Attaching (rules 3 and 4). %1$s employee, %2$s file, %3$s type.
 \set att '$q$INSERT INTO employee_documents (tenant_id, employee_id, file_id, document_type) VALUES (''00000000-0000-7000-8000-00000000000a'', %1$L, %2$L, %3$L) RETURNING concat_ws('' '', status, uploaded_by, verified_by)$q$'
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:att, :asha, '00000000-0000-7000-8000-0000000081f1', 'aadhaar_card')), 'error 23514', 'Aadhaar is not accepted while BR-DATA-002 is open');
+-- 00081 (IMP-170, F6) accepts aadhaar_card from HR only, after consent: the employee's own attach is refused (db test 105).
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:att, :asha, '00000000-0000-7000-8000-0000000081f1', 'aadhaar_card')), 'error 42501', 'the employee does not attach an Aadhaar card');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:att, :asha, '00000000-0000-7000-8000-0000000081f1', 'driving_licence')), 'error 23514', 'a type outside the list is refused');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:att, :asha, '00000000-0000-7000-8000-0000000081f1', 'pan_card')),
   'pending_review 00000000-0000-7000-8000-0000000000a1', 'Asha attaches her own upload, pending review');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:att, :asha, '00000000-0000-7000-8000-0000000081f1', 'other')), 'error 23505', 'a file is attached once');

@@ -1,0 +1,295 @@
+# The Aadhaar last 4 digits (IMP-170; owner decision 2026-12-16 F6 and F7, BR-DATA-002): recorded by
+# HR or by the employee on their own profile, each time with consent to the purpose notice in force;
+# shown as XXXX XXXX 1234; never in exports, notifications or search; deleted a year after exit. The
+# full number is never accepted (422 /last4, never shortened), stored, sent or logged. The notice is
+# HR's setting (area aadhaar): versioned, audited, lockable by an org admin. Provisional defaults; no
+# compliance is claimed.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  employeeParam: &employeeParam
+    - name: employeeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own employee record; without one, 404.
+_view: &view
+  permission: employees.records.view
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope; employees.records.manage also reads. Managers hold neither and never see it.
+_manage: &manage
+  permission: employees.records.manage
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope.
+_settingsRead: &settingsRead
+  permission: employees.records.view
+  scopes: [branch, all]
+  resourceCheck: The company's notice; employees.records.manage also reads. Everyone reads the notice in force with their own Aadhaar (getMyAadhaar).
+_settings: &settings
+  permission: employees.records.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+
+_notice: &notice
+  text: "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits."
+  version: 1
+  source: "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)"
+  effectiveFrom: "2026-12-17"
+_aadhaar: &aadhaar
+  status: on_file
+  masked: XXXX XXXX 1234
+  consent: { at: "2026-12-17T10:00:00Z", by: employee, noticeVersion: 1, recordedBy: Asha A }
+  notice: *notice
+  canChange: true
+_settingsExample: &settingsExample
+  noticeText: "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits."
+  noticeVersion: 1
+  source: "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)"
+  effectiveFrom: null
+  version: '"1765965600000000"'
+
+employee-aadhaar:
+  parameters: *employeeParam
+  get:
+    operationId: getEmployeeAadhaar
+    tags: [People]
+    summary: Aadhaar (last 4 digits, masked)
+    description: >-
+      The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in
+      force. Never the full number, which is not stored.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The last 4 digits, masked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/aadhaar.yaml#/EmployeeAadhaar"
+            example: *aadhaar
+      "404": *r404
+  put:
+    operationId: setEmployeeAadhaar
+    tags: [People]
+    summary: Record the last 4 digits with the employee's consent
+    description: >-
+      Records (or replaces) the last 4 digits with the employee's consent to the notice in force,
+      recorded by HR. Anything but four digits is 422 /last4, never shortened; consent false is 422
+      /consent; a notice version no longer in force is 409 notice_changed.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.aadhaar_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/aadhaar.yaml#/AadhaarWrite"
+          example: { last4: "1234", consent: true, noticeVersion: 1 }
+    responses:
+      <<: *guarded
+      "200":
+        description: Recorded; the last 4 digits, masked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/aadhaar.yaml#/EmployeeAadhaar"
+            example: *aadhaar
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: removeEmployeeAadhaar
+    tags: [People]
+    summary: Remove the last 4 digits
+    description: Removes the last 4 digits and their consent, for example when the employee withdraws consent. 404 when none is on file.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.aadhaar_removed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+
+me-aadhaar:
+  get:
+    operationId: getMyAadhaar
+    tags: [My account]
+    summary: My Aadhaar (last 4 digits, masked)
+    description: The caller's last 4 digits as XXXX XXXX 1234, the consent they were recorded with, and the notice in force.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The last 4 digits, masked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/aadhaar.yaml#/EmployeeAadhaar"
+            example: *aadhaar
+      "404": *r404
+  put:
+    operationId: setMyAadhaar
+    tags: [My account]
+    summary: Give my last 4 digits with my consent
+    description: >-
+      Records (or replaces) the caller's last 4 digits with their consent to the notice in force.
+      Anything but four digits is 422 /last4, never shortened; consent false is 422 /consent; a notice
+      version no longer in force is 409 notice_changed.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.aadhaar_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/aadhaar.yaml#/AadhaarWrite"
+          example: { last4: "1234", consent: true, noticeVersion: 1 }
+    responses:
+      <<: *self
+      "200":
+        description: Recorded; the last 4 digits, masked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/aadhaar.yaml#/EmployeeAadhaar"
+            example: *aadhaar
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: removeMyAadhaar
+    tags: [My account]
+    summary: Withdraw my consent and remove my last 4 digits
+    description: Removes the caller's last 4 digits and their consent. 404 when none is on file.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.aadhaar_removed
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+
+aadhaar-settings:
+  get:
+    operationId: getAadhaarSettings
+    tags: [People]
+    summary: Aadhaar notice
+    description: >-
+      The purpose notice shown before the last 4 digits are recorded (IMP-170; owner decision
+      2026-12-16 F6, BR-DATA-002 provisional default), with its version and source.
+    x-acube-authorization: *settingsRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The notice.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/aadhaar.yaml#/AadhaarSettings"
+            example: *settingsExample
+  put:
+    operationId: updateAadhaarSettings
+    tags: [People]
+    summary: Change the Aadhaar notice
+    description: >-
+      A new version of the aadhaar area (IMP-152) from today; consents already given keep the
+      version they were given to, and a new consent follows the new notice. A locked area is 409
+      setting_locked. The notice runs 40 to 4000 characters (422 /noticeText).
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: aadhaar.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/aadhaar.yaml#/AadhaarSettingsPut"
+          example: { noticeText: "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary." }
+    responses:
+      <<: *guarded
+      "200":
+        description: The notice.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/aadhaar.yaml#/AadhaarSettings"
+            example: *settingsExample
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428

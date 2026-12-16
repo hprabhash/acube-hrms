@@ -16,7 +16,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_reset_completed,'
   -- 00055 (IMP-124, AUTH-013): auth.session_ended_exited and auth.sign_in_refused_exited.
   'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'
-  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,employee.contact_updated,employee.created,employee.position_changed,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,employee.aadhaar_purged,employee.contact_updated,employee.created,employee.position_changed,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
   -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.
@@ -33,6 +33,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved database event names');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.application_audit_actions),
+  -- 00081 (IMP-170): aadhaar.settings_updated, employee.aadhaar_removed, employee.aadhaar_set.
+  'aadhaar.settings_updated,'
   -- 00080 (IMP-168): accessory.created, issued, returned, settings_updated, updated.
   'accessory.created,accessory.issued,accessory.returned,accessory.settings_updated,accessory.updated,'
   'announcement.archived,announcement.created,announcement.pinned,announcement.published,announcement.read,announcement.restored,announcement.unpinned,announcement.updated,'
@@ -44,7 +46,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
   -- 00079 (IMP-166): claim.settings_updated.
   'auth.two_step_succeeded,branch.default_shift_set,claim.settings_updated,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
-  'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.bank_change_approved,employee.bank_change_cancelled,employee.bank_change_rejected,employee.bank_change_requested,employee.change_request_revealed,employee.document_attached,employee.document_rejected,employee.document_verified,employee.pan_change_approved,employee.pan_change_cancelled,employee.pan_change_rejected,employee.pan_change_requested,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
+  'designation.created,designation.updated,employee.aadhaar_removed,employee.aadhaar_set,employee.bank_account_added,employee.bank_accounts_viewed,employee.bank_change_approved,employee.bank_change_cancelled,employee.bank_change_rejected,employee.bank_change_requested,employee.change_request_revealed,employee.document_attached,employee.document_rejected,employee.document_verified,employee.pan_change_approved,employee.pan_change_cancelled,employee.pan_change_rejected,employee.pan_change_requested,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
   'employee_salary.created,employee_salary.viewed,'
   -- 00055 (IMP-124) and 00058 (IMP-125): the exit names.
   'exit.accepted,exit.cancelled,exit.clearance_updated,exit.closed,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.letter_downloaded,exit.resigned,exit.settings_updated,exit.settled,exit.settling,exit.started,exit.withdrawn,'

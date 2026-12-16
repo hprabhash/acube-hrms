@@ -260,7 +260,7 @@ func TestEmployeeDocumentsAreReviewedByHRNeverByThemselves(t *testing.T) {
 		t.Fatal("attaching is not audited")
 	}
 	apitest.Status(t, e.Do(http.MethodPost, mine, asha, map[string]any{"fileId": pan, "documentType": "other"}), 409, "a file is attached once")
-	apitest.Status(t, e.Do(http.MethodPost, mine, asha, map[string]any{"fileId": pan, "documentType": "aadhaar_card"}), 422, "Aadhaar is not accepted")
+	apitest.Status(t, e.Do(http.MethodPost, mine, asha, map[string]any{"fileId": pan, "documentType": "aadhaar_card"}), 422, "only HR adds an Aadhaar card (IMP-170)")
 	if got := apitest.JSON[documents](t, e.Do(http.MethodGet, mine, asha, nil), 200); len(got.Data) != 1 || got.Data[0].File.Status != "ready" {
 		t.Fatalf("my documents: %+v", got)
 	}

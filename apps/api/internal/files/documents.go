@@ -179,6 +179,10 @@ func (h *Handlers) AttachMyDocument(ctx context.Context, req api.AttachMyDocumen
 		if emp == nil {
 			return module.NotFound()
 		}
+		if req.Body.DocumentType == api.DocumentTypeAadhaarCard {
+			// IMP-170 (F6): the card is HR's restricted document (migration 00081 refuses it too).
+			return module.Invalid("/documentType", "hr_only", "Only HR adds an Aadhaar card. Give the last 4 digits on Bank & IDs instead.")
+		}
 		out, err = attach(ctx, tx, b, *emp, *req.Body, false)
 		return err
 	})
@@ -252,6 +256,11 @@ func (h *Handlers) AttachEmployeeDocument(ctx context.Context, req api.AttachEmp
 	}
 	var out api.EmployeeDocument
 	err := h.managing(ctx, req.EmployeeId, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if req.Body.DocumentType == api.DocumentTypeAadhaarCard {
+			if err := aadhaarCardAllowed(ctx, tx, req.EmployeeId); err != nil {
+				return err
+			}
+		}
 		canReview, err := mayReview(ctx, tx, req.EmployeeId)
 		if err != nil {
 			return err
@@ -264,6 +273,40 @@ func (h *Handlers) AttachEmployeeDocument(ctx context.Context, req api.AttachEmp
 	}
 	return api.AttachEmployeeDocument201JSONResponse{Body: out, Headers: api.AttachEmployeeDocument201ResponseHeaders{
 		Location: module.Location("/employees/%s/documents", req.EmployeeId)}}, nil
+}
+
+// aadhaarCardAllowed: an Aadhaar card (IMP-170, F6) is attached by HR holding employee records
+// management covering the employee, never on their own record, once the employee's consent to the
+// Aadhaar notice is on file, and only one (migration 00081 checks each again).
+func aadhaarCardAllowed(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
+	records, err := covers(ctx, tx, "employees.records.manage", employee)
+	if err != nil {
+		return err
+	}
+	own, err := isOwn(ctx, tx, employee)
+	if err != nil {
+		return err
+	}
+	if !records || own {
+		return module.Refuse(httpx.Forbidden())
+	}
+	var consent bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_aadhaar WHERE employee_id = $1)`, employee).Scan(&consent); err != nil {
+		return err
+	}
+	if !consent {
+		return module.Invalid("/documentType", "consent_missing", "Record the employee's consent to the Aadhaar notice (with the last 4 digits) before adding the card.")
+	}
+	// One card per employee (a unique index checks again): to replace it, remove the digits (the card
+	// goes with them) and record them again with consent.
+	var onFile bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_documents WHERE employee_id = $1 AND document_type = 'aadhaar_card')`, employee).Scan(&onFile); err != nil {
+		return err
+	}
+	if onFile {
+		return module.Conflict("aadhaar_card_on_file", "An Aadhaar card is already on file. Remove the Aadhaar digits (the card goes with them) to replace it.")
+	}
+	return nil
 }
 
 // review verifies or rejects a document pending review: never the reviewer's own (403), once

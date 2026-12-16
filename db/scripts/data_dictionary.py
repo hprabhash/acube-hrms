@@ -18,7 +18,7 @@ GROUPS = [
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts idempotency_keys"),
-    ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_pt_exemptions files employee_documents employee_change_requests"),
+    ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_pt_exemptions files file_object_purges employee_documents employee_change_requests"),
     ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
@@ -43,7 +43,7 @@ GROUPS = [
 # Internal: configuration and reference data.
 _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
-    "employee_bank_accounts employee_change_requests employee_tax_ids employee_pt_exemptions employee_salaries employee_salary_lines payroll_run_lines "
+    "employee_bank_accounts employee_change_requests employee_tax_ids employee_aadhaar employee_pt_exemptions employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears "
     "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
@@ -58,7 +58,7 @@ _PERSONAL = (
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
-    "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings assets asset_settings accessory_categories accessory_items payroll_settings "
+    "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings accessory_categories accessory_items payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates project_settings master_values master_value_labels grades shifts attendance_settings"
 )

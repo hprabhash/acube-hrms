@@ -460,6 +460,7 @@ DocumentType:
       address_proof,
       bank_proof,
       other,
+      aadhaar_card,
     ]
   x-enum-varnames:
     [
@@ -473,10 +474,12 @@ DocumentType:
       DocumentTypeAddressProof,
       DocumentTypeBankProof,
       DocumentTypeOther,
+      DocumentTypeAadhaarCard,
     ]
   description: >-
-    Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted
-    while BR-DATA-002 is open.
+    Document category (IMP-119, recorded default until the ORG-006 master list). aadhaar_card (IMP-170,
+    F6): attached only by HR holding employee records and documents access, after the employee's consent
+    to the Aadhaar notice is on file; read only by them, never by managers or the employee.
 EmployeeDocumentReject:
   type: object
   additionalProperties: false

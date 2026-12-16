@@ -1824,6 +1824,204 @@
     }
    }
   },
+  "/me/aadhaar": {
+   "get": {
+    "operationId": "getMyAadhaar",
+    "tags": [
+     "My account"
+    ],
+    "summary": "My Aadhaar (last 4 digits, masked)",
+    "description": "The caller's last 4 digits as XXXX XXXX 1234, the consent they were recorded with, and the notice in force.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own employee record; without one, 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The last 4 digits, masked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeAadhaar"
+        },
+        "example": {
+         "status": "on_file",
+         "masked": "XXXX XXXX 1234",
+         "consent": {
+          "at": "2026-12-17T10:00:00Z",
+          "by": "employee",
+          "noticeVersion": 1,
+          "recordedBy": "Asha A"
+         },
+         "notice": {
+          "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+          "version": 1,
+          "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+          "effectiveFrom": "2026-12-17"
+         },
+         "canChange": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "setMyAadhaar",
+    "tags": [
+     "My account"
+    ],
+    "summary": "Give my last 4 digits with my consent",
+    "description": "Records (or replaces) the caller's last 4 digits with their consent to the notice in force. Anything but four digits is 422 /last4, never shortened; consent false is 422 /consent; a notice version no longer in force is 409 notice_changed.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own employee record; without one, 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.aadhaar_set",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AadhaarWrite"
+       },
+       "example": {
+        "last4": "1234",
+        "consent": true,
+        "noticeVersion": 1
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Recorded; the last 4 digits, masked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeAadhaar"
+        },
+        "example": {
+         "status": "on_file",
+         "masked": "XXXX XXXX 1234",
+         "consent": {
+          "at": "2026-12-17T10:00:00Z",
+          "by": "employee",
+          "noticeVersion": 1,
+          "recordedBy": "Asha A"
+         },
+         "notice": {
+          "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+          "version": 1,
+          "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+          "effectiveFrom": "2026-12-17"
+         },
+         "canChange": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "removeMyAadhaar",
+    "tags": [
+     "My account"
+    ],
+    "summary": "Withdraw my consent and remove my last 4 digits",
+    "description": "Removes the caller's last 4 digits and their consent. 404 when none is on file.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own employee record; without one, 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.aadhaar_removed",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/assignments": {
    "get": {
     "operationId": "listMyAssignments",
@@ -6380,6 +6578,227 @@
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/aadhaar": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getEmployeeAadhaar",
+    "tags": [
+     "People"
+    ],
+    "summary": "Aadhaar (last 4 digits, masked)",
+    "description": "The last 4 digits as XXXX XXXX 1234 with the consent they were recorded with, and the notice in force. Never the full number, which is not stored.",
+    "x-acube-authorization": {
+     "permission": "employees.records.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be within the caller's branch scope; employees.records.manage also reads. Managers hold neither and never see it."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The last 4 digits, masked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeAadhaar"
+        },
+        "example": {
+         "status": "on_file",
+         "masked": "XXXX XXXX 1234",
+         "consent": {
+          "at": "2026-12-17T10:00:00Z",
+          "by": "employee",
+          "noticeVersion": 1,
+          "recordedBy": "Asha A"
+         },
+         "notice": {
+          "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+          "version": 1,
+          "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+          "effectiveFrom": "2026-12-17"
+         },
+         "canChange": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "setEmployeeAadhaar",
+    "tags": [
+     "People"
+    ],
+    "summary": "Record the last 4 digits with the employee's consent",
+    "description": "Records (or replaces) the last 4 digits with the employee's consent to the notice in force, recorded by HR. Anything but four digits is 422 /last4, never shortened; consent false is 422 /consent; a notice version no longer in force is 409 notice_changed.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.records.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be within the caller's branch scope."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.aadhaar_set",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AadhaarWrite"
+       },
+       "example": {
+        "last4": "1234",
+        "consent": true,
+        "noticeVersion": 1
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Recorded; the last 4 digits, masked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeAadhaar"
+        },
+        "example": {
+         "status": "on_file",
+         "masked": "XXXX XXXX 1234",
+         "consent": {
+          "at": "2026-12-17T10:00:00Z",
+          "by": "employee",
+          "noticeVersion": 1,
+          "recordedBy": "Asha A"
+         },
+         "notice": {
+          "text": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+          "version": 1,
+          "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+          "effectiveFrom": "2026-12-17"
+         },
+         "canChange": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "removeEmployeeAadhaar",
+    "tags": [
+     "People"
+    ],
+    "summary": "Remove the last 4 digits",
+    "description": "Removes the last 4 digits and their consent, for example when the employee withdraws consent. 404 when none is on file.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.records.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be within the caller's branch scope."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.aadhaar_removed",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -19100,6 +19519,159 @@
          "effectiveFrom": null,
          "changesApplyFrom": "2026-12-17",
          "version": "\"1781654400000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/aadhaar-settings": {
+   "get": {
+    "operationId": "getAadhaarSettings",
+    "tags": [
+     "People"
+    ],
+    "summary": "Aadhaar notice",
+    "description": "The purpose notice shown before the last 4 digits are recorded (IMP-170; owner decision 2026-12-16 F6, BR-DATA-002 provisional default), with its version and source.",
+    "x-acube-authorization": {
+     "permission": "employees.records.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The company's notice; employees.records.manage also reads. Everyone reads the notice in force with their own Aadhaar (getMyAadhaar)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The notice.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AadhaarSettings"
+        },
+        "example": {
+         "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+         "noticeVersion": 1,
+         "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+         "effectiveFrom": null,
+         "version": "\"1765965600000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateAadhaarSettings",
+    "tags": [
+     "People"
+    ],
+    "summary": "Change the Aadhaar notice",
+    "description": "A new version of the aadhaar area (IMP-152) from today; consents already given keep the version they were given to, and a new consent follows the new notice. A locked area is 409 setting_locked. The notice runs 40 to 4000 characters (422 /noticeText).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.records.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "aadhaar.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AadhaarSettingsPut"
+       },
+       "example": {
+        "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The notice.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AadhaarSettings"
+        },
+        "example": {
+         "noticeText": "Why we ask: to identify you in payroll and statutory records. Giving it is voluntary. What we keep: only the last 4 digits.",
+         "noticeVersion": 1,
+         "source": "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+         "effectiveFrom": null,
+         "version": "\"1765965600000000\""
         }
        }
       }
@@ -40390,6 +40962,140 @@
      }
     }
    },
+   "AadhaarConsent": {
+    "type": "object",
+    "description": "The consent the last 4 digits were recorded with.",
+    "required": [
+     "at",
+     "by",
+     "noticeVersion",
+     "recordedBy"
+    ],
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "by": {
+      "type": "string",
+      "enum": [
+       "employee",
+       "hr"
+      ],
+      "description": "employee, given on their own profile; hr, the employee's consent recorded by HR."
+     },
+     "noticeVersion": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "recordedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The name of who recorded it."
+     }
+    }
+   },
+   "AadhaarNotice": {
+    "type": "object",
+    "description": "The purpose notice shown before the last 4 digits are recorded, as in force today.",
+    "required": [
+     "text",
+     "version",
+     "source",
+     "effectiveFrom"
+    ],
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "Why the company asks, that giving it is voluntary, what it keeps, for how long and who sees it."
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The notice version a consent is given to (send it back as noticeVersion)."
+     },
+     "source": {
+      "type": "string"
+     },
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   },
+   "EmployeeAadhaar": {
+    "type": "object",
+    "description": "The last 4 digits of the employee's Aadhaar number, masked as XXXX XXXX 1234, with the consent they were recorded with and the notice in force (IMP-170). Never the full number.",
+    "required": [
+     "status",
+     "masked",
+     "consent",
+     "notice",
+     "canChange"
+    ],
+    "properties": {
+     "status": {
+      "type": "string",
+      "enum": [
+       "none",
+       "on_file"
+      ]
+     },
+     "masked": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^XXXX XXXX [0-9]{4}$",
+      "description": "XXXX XXXX and the last 4 digits; null when none is on file."
+     },
+     "consent": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AadhaarConsent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "notice": {
+      "$ref": "#/components/schemas/AadhaarNotice"
+     },
+     "canChange": {
+      "type": "boolean",
+      "description": "Whether the caller may record or remove the digits (the employee on their own profile, or HR with employees.records.manage)."
+     }
+    }
+   },
+   "AadhaarWrite": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "The last 4 digits only, with consent to the notice in force. Anything but exactly four digits (a full or masked number included) is refused with 422 /last4, never shortened.",
+    "required": [
+     "last4",
+     "consent",
+     "noticeVersion"
+    ],
+    "properties": {
+     "last4": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "description": "Exactly the last four digits of the Aadhaar number."
+     },
+     "consent": {
+      "type": "boolean",
+      "description": "The employee consents (or HR records the employee's consent) to the notice; false is refused with 422 /consent."
+     },
+     "noticeVersion": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The notice version shown; 409 notice_changed when it is no longer the one in force."
+     }
+    }
+   },
    "Percent": {
     "type": "string",
     "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
@@ -41370,7 +42076,8 @@
      "timesheets",
      "loans",
      "claims",
-     "assets"
+     "assets",
+     "aadhaar"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -42942,7 +43649,8 @@
      "relieving_letter",
      "address_proof",
      "bank_proof",
-     "other"
+     "other",
+     "aadhaar_card"
     ],
     "x-enum-varnames": [
      "DocumentTypeOfferLetter",
@@ -42954,9 +43662,10 @@
      "DocumentTypeRelievingLetter",
      "DocumentTypeAddressProof",
      "DocumentTypeBankProof",
-     "DocumentTypeOther"
+     "DocumentTypeOther",
+     "DocumentTypeAadhaarCard"
     ],
-    "description": "Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open."
+    "description": "Document category (IMP-119, recorded default until the ORG-006 master list). aadhaar_card (IMP-170, F6): attached only by HR holding employee records and documents access, after the employee's consent to the Aadhaar notice is on file; read only by them, never by managers or the employee."
    },
    "DocumentStatus": {
     "type": "string",
@@ -50359,6 +51068,58 @@
      },
      "benefitTypesEnabled": {
       "type": "boolean"
+     }
+    }
+   },
+   "AadhaarSettings": {
+    "type": "object",
+    "description": "The Aadhaar purpose notice (IMP-170; owner decision 2026-12-16 F6, BR-DATA-002), a provisional default for the legal adviser to confirm. A change is a new notice version from today; people who consented keep the version they consented to.",
+    "required": [
+     "noticeText",
+     "noticeVersion",
+     "source",
+     "effectiveFrom",
+     "version"
+    ],
+    "properties": {
+     "noticeText": {
+      "type": "string"
+     },
+     "noticeVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The version of the notice in force."
+     },
+     "source": {
+      "type": "string",
+      "description": "The source of the notice in force (the owner's decision, or a company setting)."
+     },
+     "effectiveFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The day the notice in force applies from; null for the notice from the start."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "AadhaarSettingsPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "noticeText"
+    ],
+    "properties": {
+     "noticeText": {
+      "type": "string",
+      "minLength": 40,
+      "maxLength": 4000,
+      "description": "The purpose notice; 40 to 4000 characters."
      }
     }
    },
