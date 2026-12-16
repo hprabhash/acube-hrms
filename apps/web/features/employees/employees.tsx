@@ -597,6 +597,7 @@ export function EmployeeProfile({
   attendance,
   documents,
   separation,
+  aadhaar,
 }: {
   api: ApiClient;
   employeeId: string;
@@ -612,6 +613,8 @@ export function EmployeeProfile({
   documents?: (person: { id: string; name: string }) => ReactNode;
   /** The Separation tab's content (IMP-126), for exit managers. */
   separation?: (person: { id: string; name: string }) => ReactNode;
+  /** The Aadhaar last 4 digits on the Overview (IMP-171), for employee records holders. */
+  aadhaar?: (person: { id: string; name: string }) => ReactNode;
 }) {
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
@@ -765,7 +768,10 @@ export function EmployeeProfile({
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0">
         {tab === "overview" ? (
-          <Overview x={x} />
+          <div className="grid min-w-0 gap-4">
+            <Overview x={x} />
+            {aadhaar?.({ id: x.id, name: x.displayName })}
+          </div>
         ) : tab === "leave" && leave ? (
           leave({ id: x.id, name: x.displayName })
         ) : tab === "attendance" && attendance ? (

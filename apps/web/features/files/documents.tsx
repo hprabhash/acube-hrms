@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import {
   attachDocument,
   documentLabel,
+  AADHAAR_CARD,
   DOCUMENT_TYPES,
   downloadLink,
   listDocuments,
@@ -277,6 +278,11 @@ function UploadDialog({
     setStage(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid" && r.fields.documentType && type === "aadhaar_card")
+      return setProblem("Record the employee's consent with the last 4 digits (Overview, Aadhaar) before adding the card.");
+    if (r.kind === "conflict" && r.code === "aadhaar_card_on_file")
+      return setProblem("An Aadhaar card is already on file. Remove the Aadhaar digits (the card goes with them) to replace it.");
+    if (r.kind === "forbidden" && type === "aadhaar_card") return setProblem("Only HR with employee records access adds an Aadhaar card, and never to their own record.");
     setProblem(r.kind === "invalid" && r.fields.documentType ? "Choose the document type." : failMessage(r));
   }
 
@@ -306,7 +312,8 @@ function UploadDialog({
           setType(e.target.value as DocumentType);
           setErrors((x) => ({ ...x, type: undefined }));
         }}
-        options={[{ value: "", label: "Choose a type" }, ...DOCUMENT_TYPES]}
+        options={[{ value: "", label: "Choose a type" }, ...DOCUMENT_TYPES, ...(scope.kind === "employee" ? [AADHAAR_CARD] : [])]}
+        hint={type === "aadhaar_card" ? "Only HR with employee records access sees it. Record the employee's consent (Overview, Aadhaar) first." : undefined}
       />
       <div className="grid gap-1.5">
         <span className="text-[13px] text-ac-fg">File</span>

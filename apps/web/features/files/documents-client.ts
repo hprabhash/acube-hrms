@@ -11,7 +11,7 @@ export type DownloadLink = Schemas["DownloadLink"];
 /** Whose documents: the caller's own, or one employee's (documents managers and viewers). */
 export type DocumentScope = { kind: "me" } | { kind: "employee"; employeeId: string };
 
-/** The recorded default list (IMP-119); Aadhaar is not offered while BR-DATA-002 is open. */
+/** The recorded default list (IMP-119). The Aadhaar card is HR's only (AADHAAR_CARD below). */
 export const DOCUMENT_TYPES: { value: DocumentType; label: string }[] = [
   { value: "offer_letter", label: "Offer letter" },
   { value: "appointment_letter", label: "Appointment letter" },
@@ -24,7 +24,9 @@ export const DOCUMENT_TYPES: { value: DocumentType; label: string }[] = [
   { value: "bank_proof", label: "Bank proof" },
   { value: "other", label: "Other document" },
 ];
-export const documentLabel = (t: DocumentType) => DOCUMENT_TYPES.find((d) => d.value === t)?.label ?? "Document";
+/** IMP-170 (F6): the Aadhaar card, a restricted document HR adds after the employee's consent; never offered to the employee. */
+export const AADHAAR_CARD: { value: DocumentType; label: string } = { value: "aadhaar_card", label: "Aadhaar card" };
+export const documentLabel = (t: DocumentType) => [...DOCUMENT_TYPES, AADHAAR_CARD].find((d) => d.value === t)?.label ?? "Document";
 
 const unwrap = async (r: Promise<Result<{ data: readonly EmployeeDocument[] }>>): Promise<Result<EmployeeDocument[]>> => {
   const x = await r;

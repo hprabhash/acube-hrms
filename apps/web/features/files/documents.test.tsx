@@ -176,6 +176,29 @@ describe("DocumentsPanel", () => {
     expect(calls.find((c) => c.url === "/employees/e1/documents/d2/reject")?.body).toEqual({ note: "Upload a bill from the last 3 months." });
   });
 
+  it("offers the Aadhaar card to HR only, never on the employee's own documents (IMP-171, F6)", async () => {
+    const options = async () => {
+      await screen.findByRole("table", { name: "Documents" });
+      await userEvent.click(screen.getByRole("button", { name: "Upload document" }));
+      const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+      return { dialog, labels: Array.from((within(dialog).getByLabelText("Document type") as HTMLSelectElement).options).map((o) => o.text) };
+    };
+    const mine = render(<DocumentsPanel api={fake().api} scope={{ kind: "me" }} canUpload />);
+    expect((await options()).labels).not.toContain("Aadhaar card");
+    mine.unmount();
+    const { api } = fake((c) =>
+      c.url === "/employees/e1/documents" && c.method === "POST" ? [422, { type: "about:blank", title: "Invalid", status: 422, errors: [{ pointer: "/documentType", code: "consent_missing", message: "x" }] }] : c.url === "/files/uploads" ? [201, { file: { ...file("f9", "card.pdf"), status: "pending" }, upload: { method: "PUT", url: "http://web.test/s", headers: {}, expiresAt: "2026-12-15T06:15:00Z" } }] : c.url === "/files/f9/complete" ? [200, file("f9", "card.pdf")] : undefined,
+    );
+    render(<DocumentsPanel api={api} scope={{ kind: "employee", employeeId: "e1" }} canUpload putFetch={(async () => new Response(null, { status: 200 })) as unknown as typeof fetch} />);
+    const { dialog, labels } = await options();
+    expect(labels).toContain("Aadhaar card");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Document type"), "aadhaar_card");
+    expect(within(dialog).getByText(/Only HR with employee records access sees it/)).toBeTruthy();
+    await userEvent.upload(within(dialog).getByLabelText(/Choose a file/), new File(["%PDF"], "card.pdf", { type: "application/pdf" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Upload" }));
+    expect(await within(dialog).findByText(/Record the employee's consent with the last 4 digits/)).toBeTruthy();
+  });
+
   it("hides Upload from someone who may only view", async () => {
     render(<DocumentsPanel api={fake().api} scope={{ kind: "employee", employeeId: "e1" }} canUpload={false} />);
     await screen.findByRole("table", { name: "Documents" });

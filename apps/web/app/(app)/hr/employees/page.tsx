@@ -1,4 +1,5 @@
-// Employees (03-02; HR-002, HR-004): the company directory, and adding a person.
+// Employees (03-02; HR-002, HR-004): the company directory, and adding a person. Records holders
+// find the Aadhaar notice from here (IMP-171).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -18,6 +19,13 @@ export default async function EmployeesPage({ searchParams }: { searchParams: Se
       <AppHeader title="Employees" />
       <PageMain>
         <PageHeader title="Employees" description={`Everyone at ${session.organization.name}. Open a person to see their profile.`} />
+        {can("employees.records.view", "employees.records.manage") && (
+          <p className="text-[13px]">
+            <a href="/hr/employees/aadhaar" className="text-ac-link hover:underline">
+              Aadhaar notice
+            </a>
+          </p>
+        )}
         {can("employees.directory.view") ? (
           <DirectoryScreen csrfToken={session.csrfToken} canViewRecords={can("employees.records.view")} canManage={can("employees.records.manage")} startAdding={addNew === "1"} />
         ) : (

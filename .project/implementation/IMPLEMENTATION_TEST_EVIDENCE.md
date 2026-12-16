@@ -2351,3 +2351,28 @@ Evidence: `.project/implementation/evidence/claim-settings/` (screenshots from t
 | Codex | `codex exec -s read-only` | 1 Medium, fixed (the settings source query now filters by the company; RLS already did); no High or Low; see IMP-168/169 as built |
 
 Evidence: `.project/implementation/evidence/accessories/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-170 and IMP-171: Aadhaar last 4 digits (2026-12-17)
+
+**Test-first:**
+- **Database:** `105_aadhaar_last4.sql` was written before 00081. Run with `ACUBE_MIGRATE_TO=80`, it failed (relation `aadhaar_settings` does not exist); at 81 it passed, and Down then Up ran clean. The changed `10_platform_catalog.sql`, `16_audit_events.sql`, `81_uploads.sql` (the card is now refused for want of HR rights, 42501, not by type) and `95_policy_settings.sql` failed on the new catalogue first, then passed with the real values. The full run then failed `14_employee_changes.sql` (the reserved database event names lacked `employee.aadhaar_purged`); after adding it, every file passed. The checks added for the Codex fixes (one card, the card going with the digits, documents and files not deletable by the app) were written together with the migration change (**not red first**).
+- **Go integration:** `TestAadhaarLast4`, `TestAadhaarNotice` and `TestAadhaarCardIsReadOnlyByHR` were first run with the handlers (**not red first**). Each covers: 12 digits and masked values refused on `/last4`, never stored; consent required; masked answers; HR, viewer, manager-like user, payroll and tenant B; the digits absent from the record, the search and the audit; the notice version and lock; the card for HR only; and, after Codex, one card per employee and the card deleted with the digits.
+- **Web:** `aadhaar.test.tsx` and the new `documents.test.tsx` case were first run with the screens (**not red first**).
+- **Count tests moved:**
+  - `10_platform_catalog.sql`: the fingerprint moved from 457 to 467. Verified: without the ten new functions it still equals `457 808e684c5b2f06c7d49d94d01cab1ddc`. Two functions were added to the granted list and one to the invoker list.
+  - `policy_settings_integration_test.go`: `aadhaar` was added to the area list.
+  - The contract has 388 operations (was 380).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | First full run: 1 failure (`14_employee_changes.sql`, reserved event names), fixed. After the Codex fixes, a full rerun passed all 105 files, with Down migrations, the two-connection checks and concurrency. Fingerprint `467 c9db00fb7176008e8dcd1ad52d6f3b8b`. |
+| Go template | `go-test-template.sh` | ready, version 81 (rebuilt after the Codex fix) |
+| Data dictionary | generate, `--check`; `test_data_dictionary` (unittest) | written; current; 10 tests OK |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | All contract checks passed (388 operations), including the breaking-change check |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 68 packages one at a time: 55 passed, 13 without tests. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 140 files, 1398 tests passed; tsc and lint clean; build passed (`/hr/employees/aadhaar`) |
+| Mock e2e + axe | `aadhaar` (new), then `employees-pages`, `onboarding-pages`, `policy-settings-page`, `shell` (`--workers=2`, six projects) | First run: axe found `scrollable-region-focusable` on the notice box in the consent dialog (6 failures, one per project). It is now a labelled, focusable region; `aadhaar` then passed 24. The others passed 104. After the final build, `aadhaar` passed 24 again. |
+| Real API | `real-api/aadhaar.spec.ts` with `documents.spec.ts`; then `employees.spec.ts` with `policy-settings.spec.ts` | 4 passed; 4 passed. The Aadhaar journey covers a full number refused, the digits saved with consent, HR seeing them masked with the consent, and the employee removing them. |
+| Codex | `codex exec -s read-only` | 2 Medium, both fixed: one card per employee, and the card deleted with the digits. No High or Low. See IMP-170/171 as built. |
+
+Evidence: `.project/implementation/evidence/aadhaar/` (screenshots from the mock e2e, not committed by this unit).

@@ -8,6 +8,7 @@ import { EmployeeLeave } from "@/features/leave/employee-leave";
 import { DocumentsPanel } from "@/features/files/documents";
 import { EmployeeSeparation } from "@/features/exits/employee-separation";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
+import { AadhaarCard } from "./aadhaar";
 import { MyBankAccounts, MyOverview } from "./my-profile";
 
 function useApi(csrfToken: string) {
@@ -68,6 +69,7 @@ export function ProfileScreen({
           : undefined
       }
       separation={canManageExits ? (p) => <EmployeeSeparation api={api} employeeId={p.id} name={p.name} manages /> : undefined}
+      aadhaar={(p) => <AadhaarCard key={p.id} api={api} scope={{ kind: "employee", employeeId: p.id, name: p.name }} timeZone={timeZone} />}
     />
   );
 }
@@ -76,8 +78,14 @@ export function MyOverviewScreen({ csrfToken, today }: { csrfToken: string; toda
   return <MyOverview api={useApi(csrfToken)} today={today} />;
 }
 
-export function MyBankScreen({ csrfToken }: { csrfToken: string }) {
-  return <MyBankAccounts api={useApi(csrfToken)} />;
+export function MyBankScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+  const api = useApi(csrfToken);
+  return (
+    <div className="grid min-w-0 gap-4">
+      <MyBankAccounts api={api} />
+      <AadhaarCard api={api} scope={{ kind: "me" }} timeZone={timeZone} />
+    </div>
+  );
 }
 
 export function MyDocumentsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {

@@ -9,6 +9,13 @@
 import { createServer } from "node:http";
 import process from "node:process";
 
+// IMP-171: the owner's default Aadhaar notice (migration 00081), as the API answers it.
+const AADHAAR_NOTICE = {
+  text: "Why we ask: payroll and statutory identity checks. Your UAN carries the link to your PF account. Giving it is voluntary. If you prefer not to, HR records another identity document instead.\n\nWhat we keep: only the last 4 digits of your Aadhaar number, and a copy of the card only if HR needs one. The full number is never stored.\n\nHow long: until one year after you leave the company; then it is deleted.\n\nWho sees it: HR with access to employee records. Never your manager, and never in exports, notifications or search.",
+  version: 1,
+  source: "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
+  effectiveFrom: "2026-12-16",
+};
 const port = Number(process.argv[2] ?? 3199); // node e2e/mock-api.mjs <port>
 const grant = (code) => ({ code, scope: "all", branchIds: [] });
 const base = (name, email) => ({
@@ -1803,6 +1810,23 @@ Object.assign(LISTS, {
   [`/api/v1/employees/${id(802)}/documents`]: { data: documents(true) },
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
+  // IMP-171: the Aadhaar last 4 digits (e2e/aadhaar.spec.ts). HR's view of the long-named person is on
+  // file and masked; the caller's own is not on file yet. The notice is the owner's default (F6).
+  [`/api/v1/employees/${id(802)}/aadhaar`]: {
+    status: "on_file",
+    masked: "XXXX XXXX 4821",
+    consent: { at: "2026-12-16T05:00:00Z", by: "hr", noticeVersion: 1, recordedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+    notice: AADHAAR_NOTICE,
+    canChange: true,
+  },
+  "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },
+  "/api/v1/aadhaar-settings": {
+    noticeText: AADHAAR_NOTICE.text,
+    noticeVersion: 1,
+    source: AADHAAR_NOTICE.source,
+    effectiveFrom: "2026-12-16",
+    version: '"1"',
+  },
   [`/api/v1/employees/${id(802)}/bank-accounts`]: {
     data: [
       {
