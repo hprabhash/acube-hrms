@@ -13,7 +13,7 @@ The payroll engine stores each value as a versioned rule-set row with `effective
 
 ## Owner verification needed before any real payroll run
 
-1. The Gazette text of S.O. 5109(E), 17 Sep 2026 (EPF wage ceiling of ₹25,000), especially whether EPS uses the same ceiling and how September 2026 is prorated.
+1. ~~The Gazette text of S.O. 5109(E)~~ **Read in official sources on 2026-12-16** (`.project/research/KARNATAKA_POLICY_RESEARCH_2026-12-16.md`, "EPF wage ceiling verification"): ₹25,000 from 17 Sep 2026 for EPF, EPS and EDLI; September 2026 prorated by calendar days. Still for the CA: the joint-option "fifteen thousand" text in EPS para 4(2), the EPF Scheme 2026 higher-wage paragraph (not located), and the September 2026 proration.
 2. The ESI re-notification under the Code on Social Security (reported as S.O. 6339(E), 20 Nov 2026).
 3. S.O. 4710(E) and 4711(E), 25 Aug 2026 (bonus), and whether the employer's state has notified its own.
 4. The Income-tax Act, 2025 sections 19, 156 and 202, the HRA rule of the Income-tax Rules, 2026, the gratuity exemption section, and how an employee opts out of the default regime.
@@ -46,9 +46,13 @@ The payroll engine stores each value as a versioned rule-set row with `effective
 | Wages (Code s.2(88)) | Basic + DA + retaining allowance; excluded components above 50% of total remuneration are added back | 21 Nov 2025 | PIB factsheet | P |
 | Employee PF | 12% of PF wages | unchanged | secondary | S |
 | Employer | 3.67% EPF + 8.33% EPS | unchanged | secondary | S |
-| Wage ceiling | ₹25,000 a month (was ₹15,000 until 16 Sep 2026) | 17 Sep 2026 | S.O. 5109(E), 17 Sep 2026, supersedes S.O. 2702(E) of 29 May 2026 | S (consistent across sources) |
-| EPS maximum | ₹2,083 a month (₹1,250 before 17 Sep 2026) | 17 Sep 2026 | as above | S |
-| EDLI | 0.50%, maximum ₹125 a month | 17 Sep 2026 | as above | S |
+| Wage ceiling (EPF, EPS and EDLI) | ₹25,000 a month (₹15,000 up to 16 Sep 2026) | 17 Sep 2026 (date of publication) | S.O. 5109(E), Gazette of India Extraordinary No. 4918, 17 Sep 2026 (Code on Social Security s.2(89)), supersedes S.O. 2702(E) of 29 May 2026; EPFO FAQ Q5 (scope) | P (read official, 2026-12-16) |
+| EPS employer share | 8.33% of wages up to the ceiling, rounded to the rupee (50 paise up): maximum ₹2,083 a month (₹1,250 before 17 Sep 2026) | 17 Sep 2026 | EPS 2026 paras 4(1), 4(3) (G.S.R. 527(E), 29 Jun 2026); EPFO FAQ Q13; PIB 23 Sep 2026 | P |
+| EPS Central Government 1.16% | base stays ₹15,000 (display and reconciliation only; the employer does not pay it) | 17 Sep 2026 | G.S.R. 890(E), 15 Oct 2026 (EPS para 4(2)) | P |
+| EDLI | 0.50%, maximum ₹125 a month | 17 Sep 2026 | S.O. 5109(E) | P |
+| September 2026 | prorated by calendar days: 1-16 Sep at ₹15,000 (×16/30), 17-30 Sep at ₹25,000 (×14/30); one ECR for the month | Sep 2026 | EPFO FAQ Q7-Q11 | P (CA to confirm the method) |
+| EPS membership | an EPF member outside EPS whose wages on 17 Sep 2026 are at or below ₹25,000 joins EPS from that date; a new joiner above ₹25,000 does not | 17 Sep 2026 | G.S.R. 847(E), 25 Sep 2026 (EPS para 7(1)(iii)); EPFO FAQ Q9, Q13, Q29, Q31 | P |
+| Higher wages / joint option | unchanged; a per-employee flag. Joint-option members pay 9.49% employer EPS on wages "exceeding fifteen thousand rupees" (literal text, unchanged) | — | EPS para 4(2) second proviso; EPFO FAQ Q21, Q22; EPF Scheme 2026 higher-wage paragraph not located | C (CA to confirm) |
 | PF admin charge | 0.50%, minimum ₹500 per establishment a month | 1 Jun 2018 | — | K |
 | EDLI admin charge | Nil | 1 Apr 2017 | — | K |
 
