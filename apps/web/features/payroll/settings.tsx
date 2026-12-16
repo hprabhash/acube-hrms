@@ -1,11 +1,12 @@
 "use client";
-// Payroll settings (PAY-007, PAY-003; PayrollSettings.dc.html; IMP-078, IMP-082): the pay
-// schedule, statutory deductions and the default tax regime, then the salary components.
-// The values are provisional defaults until the owner approves them (BR-PAY-003). Not drawn,
-// because they are not built: statutory registrations, payslip templates and the pay date's
-// non-working-day rule.
+// Payroll settings (PAY-007, PAY-003; PayrollSettings.dc.html; IMP-078, IMP-082, IMP-163): the pay
+// schedule with the pay date rule, inputs cutoff and rounding, the salary structure template,
+// statutory deductions and the default tax regime, then the salary components. The values are
+// provisional defaults until the owner's CA confirms them (owner decisions 2026-12-16 items 7, 8,
+// F3; BR-PAY-002, BR-PAY-003); the payroll area's source and an org admin's lock (IMP-152) show
+// here. Not drawn, because they are not built: statutory registrations and payslip templates.
 import { useEffect, useId, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { Lock, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
   Busy,
@@ -22,6 +23,9 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { cutoffWords, cycleErrors, payDateWords, templateLine, type CycleField } from "./pay-cycle-logic";
 import {
   addComponent,
   components,
@@ -29,8 +33,8 @@ import {
   saveSettings,
   SETUP_WORDS,
   updateComponent,
+  type PayrollSettingsData,
   type SalaryComponent,
-  type SettingsWrite,
 } from "./payroll-client";
 
 const PT = [
@@ -124,12 +128,21 @@ export function PayrollSettings({ api, canManage }: { api: ApiClient; canManage:
   );
 }
 
+type Form = Omit<PayrollSettingsData, "updatedAt">;
+const CYCLE_FIELDS = ["templateBasicPercent", "templateHraPercent", "templateHraMetroPercent", "gratuityPercent", "maternityMedicalBonus"] as const;
+
+function Provisional({ children }: { children: ReactNode }) {
+  return <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">{children}</span>;
+}
+
 function SettingsForm({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getSettings(api), [api]);
-  const [form, setForm] = useState<SettingsWrite | null>(null);
+  const [area] = useLoad(() => listPolicySettings(api), [api]);
+  const [form, setForm] = useState<Form | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<CycleField, string>>>({});
 
   useEffect(() => {
     if (state.kind === "ok") {
@@ -142,25 +155,53 @@ function SettingsForm({ api }: { api: ApiClient }) {
   if (state.kind === "loading" || (state.kind === "ok" && !form)) return <LoadingRows rows={3} label="Loading payroll settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const f = form!;
-  const set = <K extends keyof SettingsWrite>(k: K, v: SettingsWrite[K]) => setForm({ ...f, [k]: v });
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...f, [k]: v });
+  // The payroll area of Admin › Policy settings (IMP-152): its source, and an org admin's lock.
+  const setting = area.kind === "ok" ? area.data.data.find((a) => a.area === "payroll") : undefined;
+  const locked = !!setting?.lock;
 
   async function save() {
-    setBusy(true);
     setProblem(null);
     setSaved(null);
+    const e = cycleErrors(f);
+    setErrors(e);
+    if (Object.keys(e).length) return setProblem("Check the values marked below.");
+    setBusy(true);
     const r = await saveSettings(api, f);
     setBusy(false);
-    if (r.kind === "ok") return setSaved("Settings saved. They apply from the next computed run.");
+    if (r.kind === "ok") return setSaved("Settings saved. They apply from the next computed run; a month already approved keeps the values it used.");
     if (r.kind === "signed_out") return goToSignIn();
-    setProblem(r.kind === "invalid" && r.fields.payDay ? "Choose a pay day from 1 to 31." : failMessage(r));
+    if (r.kind === "invalid") {
+      const fe: Partial<Record<CycleField, string>> = {};
+      for (const [k, code] of Object.entries(r.fields)) {
+        if ((CYCLE_FIELDS as readonly string[]).includes(k)) fe[k as CycleField] = SETUP_WORDS[code] ?? "Check this value.";
+      }
+      setErrors(fe);
+      if (r.fields.payDay) return setProblem("Choose a pay day from 1 to 31.");
+      if (r.fields.inputCutoffDay) return setProblem("Choose a cutoff day from 1 to 31.");
+      if (Object.keys(fe).length) return setProblem("Check the values marked below.");
+    }
+    setProblem(failMessage(r));
   }
+
+  const pct = (k: CycleField, label: string, hint?: string) => (
+    <TextField
+      label={label}
+      inputMode="decimal"
+      value={f[k]}
+      error={errors[k]}
+      hint={hint}
+      disabled={locked || busy}
+      onChange={(e) => set(k, e.target.value)}
+    />
+  );
 
   return (
     <form
       noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (!busy) void save();
+        if (!busy && !locked) void save();
       }}
       className="grid gap-5"
     >
@@ -169,64 +210,137 @@ function SettingsForm({ api }: { api: ApiClient }) {
           These are provisional defaults; nothing is saved yet. Statutory values stay provisional until the owner approves them.
         </p>
       )}
-      <Section title="Pay schedule" description="How one day's salary is worked out for loss of pay and mid-month joiners, and when salaries are paid.">
-        <Radios
-          legend="Payable days"
-          name="basis"
-          value={f.payableDaysBasis}
-          onChange={(v) => set("payableDaysBasis", v)}
-          options={[
-            ["calendar", "Calendar days of the month"],
-            ["fixed_26", "Fixed 26 days"],
-            ["fixed_30", "Fixed 30 days"],
-          ]}
-        />
-        <SelectField
-          label="Pay day"
-          className="max-w-[240px]"
-          value={String(f.payDay)}
-          onChange={(e) => set("payDay", Number(e.target.value))}
-          hint="In a shorter month, the month's last day."
-          options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `Day ${i + 1}` }))}
-        />
-      </Section>
-      <Section title="Statutory deductions" description="Turn on what the company is registered for. Rates, ceilings and slabs come from the versioned statutory rules.">
-        <Check label="Deduct provident fund (EPF)" checked={f.pfEnabled} onChange={(v) => set("pfEnabled", v)} hint="Employee 12% and employer share on PF wages, up to the wage ceiling." />
-        <Check label="Deduct Employees' State Insurance (ESI)" checked={f.esiEnabled} onChange={(v) => set("esiEnabled", v)} hint="For employees whose monthly salary is within the ESI limit." />
-        <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-          <SelectField label="Professional tax" value={f.ptCode ?? ""} onChange={(e) => set("ptCode", (e.target.value || null) as SettingsWrite["ptCode"])} options={PT.map(([value, label]) => ({ value, label }))} hint={PT_SCOPE[f.ptCode ?? ""]} />
-          <SelectField label="Labour Welfare Fund" value={f.lwfState ?? ""} onChange={(e) => set("lwfState", (e.target.value || null) as SettingsWrite["lwfState"])} options={LWF.map(([value, label]) => ({ value, label }))} />
-        </div>
-      </Section>
-      <Section title="Income tax" description="Used for everyone until tax declarations are built.">
-        <Radios
-          legend="Default tax regime"
-          name="regime"
-          value={f.defaultRegime}
-          onChange={(v) => set("defaultRegime", v)}
-          options={[
-            ["new", "New regime"],
-            ["old", "Old regime"],
-          ]}
-        />
-      </Section>
+      {setting && <p className="text-[12px] text-ac-muted">Source: {setting.source}.</p>}
+      {locked && setting?.lock && (
+        <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
+          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
+        </p>
+      )}
+      <fieldset disabled={locked} className="m-0 grid min-w-0 gap-5 border-0 p-0">
+        <Section title="Pay schedule" description="How one day's salary is worked out for loss of pay and mid-month joiners, and when salaries are paid.">
+          <Radios
+            legend="Payable days"
+            name="basis"
+            value={f.payableDaysBasis}
+            onChange={(v) => set("payableDaysBasis", v)}
+            options={[
+              ["calendar", "Calendar days of the month"],
+              ["fixed_26", "Fixed 26 days"],
+              ["fixed_30", "Fixed 30 days"],
+            ]}
+          />
+          <Radios
+            legend="Pay date"
+            name="payDateRule"
+            value={f.payDateRule}
+            onChange={(v) => set("payDateRule", v)}
+            options={[
+              ["last_working_day", "Last working day of the month"],
+              ["fixed_day", "A fixed day"],
+            ]}
+          />
+          <p className="-mt-2 text-[12px] text-ac-muted">
+            {payDateWords(f.payDateRule, f.payDay)} A run opened without a pay date takes this one.
+          </p>
+          {f.payDateRule === "fixed_day" && (
+            <SelectField
+              label="Pay day"
+              className="max-w-[240px]"
+              value={String(f.payDay)}
+              onChange={(e) => set("payDay", Number(e.target.value))}
+              hint="In a shorter month, the month's last day."
+              options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `Day ${i + 1}` }))}
+            />
+          )}
+          <SelectField
+            label="Inputs cutoff"
+            className="max-w-[240px]"
+            value={String(f.inputCutoffDay)}
+            onChange={(e) => set("inputCutoffDay", Number(e.target.value))}
+            hint={cutoffWords(f.inputCutoffDay)}
+            options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `Day ${i + 1}` }))}
+          />
+          <p className="text-[13px] text-ac-fg">
+            <span className="font-medium">Rounding:</span> each salary component to the nearest rupee, half up.
+          </p>
+        </Section>
+        <Section
+          title="Salary structure template"
+          description="Used when a salary structure is built from the template under Salary. Changing it builds new structures only; existing structures and salaries keep their lines."
+        >
+          <p className="flex flex-wrap items-center gap-2 text-[13px] text-ac-fg">
+            {templateLine(f)} <Provisional>Provisional</Provisional>
+          </p>
+          <div className="grid grid-cols-3 gap-4 max-md:grid-cols-1">
+            {pct("templateBasicPercent", "Basic (% of monthly gross)")}
+            {pct("templateHraPercent", "HRA (% of Basic)")}
+            {pct("templateHraMetroPercent", "HRA in a metro (% of Basic)")}
+          </div>
+          <Check
+            label="Our city counts as a metro for HRA"
+            checked={f.hraMetro}
+            onChange={(v) => set("hraMetro", v)}
+            hint="Bengaluru is among the 50% cities of rule 279 of the Income-tax Rules 2026. Verify with the CA under the new tax rules."
+          />
+          <Check
+            label="CTC includes the employer's PF and gratuity"
+            checked={f.ctcIncludesEmployerCosts}
+            onChange={(v) => set("ctcIncludesEmployerCosts", v)}
+            hint="CTC is gross plus the employer's PF (when PF is deducted) and the gratuity provision."
+          />
+          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+            {pct("gratuityPercent", "Gratuity provision (% of Basic)", "4.81% is 15/26 of a month's Basic for each year of service, over 12 months. Provisional; the CA confirms it.")}
+            <TextField
+              label="Maternity medical bonus (₹)"
+              inputMode="decimal"
+              value={f.maternityMedicalBonus}
+              error={errors.maternityMedicalBonus}
+              hint="₹3,500 or the amount notified. Paid as a one-time earning on the run. Provisional; the CA confirms it."
+              disabled={locked || busy}
+              onChange={(e) => set("maternityMedicalBonus", e.target.value)}
+            />
+          </div>
+        </Section>
+        <Section title="Statutory deductions" description="Turn on what the company is registered for. Rates, ceilings and slabs come from the versioned statutory rules.">
+          <Check label="Deduct provident fund (EPF)" checked={f.pfEnabled} onChange={(v) => set("pfEnabled", v)} hint="Employee 12% and employer share on PF wages, up to the wage ceiling." />
+          <Check label="Deduct Employees' State Insurance (ESI)" checked={f.esiEnabled} onChange={(v) => set("esiEnabled", v)} hint="For employees whose monthly salary is within the ESI limit." />
+          <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
+            <SelectField label="Professional tax" value={f.ptCode ?? ""} onChange={(e) => set("ptCode", (e.target.value || null) as Form["ptCode"])} options={PT.map(([value, label]) => ({ value, label }))} hint={PT_SCOPE[f.ptCode ?? ""]} />
+            <SelectField label="Labour Welfare Fund" value={f.lwfState ?? ""} onChange={(e) => set("lwfState", (e.target.value || null) as Form["lwfState"])} options={LWF.map(([value, label]) => ({ value, label }))} />
+          </div>
+        </Section>
+        <Section title="Income tax" description="Used for everyone until tax declarations are built.">
+          <Radios
+            legend="Default tax regime"
+            name="regime"
+            value={f.defaultRegime}
+            onChange={(v) => set("defaultRegime", v)}
+            options={[
+              ["new", "New regime"],
+              ["old", "Old regime"],
+            ]}
+          />
+        </Section>
+      </fieldset>
       {problem && <ErrorState message={problem} />}
       {saved && (
         <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
           {saved}
         </p>
       )}
-      <div className="flex justify-end">
-        <button type="submit" className={primaryClass} disabled={busy}>
-          <Busy busy={busy} label="Saving…">
-            Save settings
-          </Busy>
-        </button>
-      </div>
+      {!locked && (
+        <div className="flex justify-end">
+          <button type="submit" className={primaryClass} disabled={busy}>
+            <Busy busy={busy} label="Saving…">
+              Save settings
+            </Busy>
+          </button>
+        </div>
+      )}
     </form>
   );
 }
-
 const WAGE_WORDS: Record<SalaryComponent["wageClass"], string> = { wages: "Counts", excluded: "Excluded", none: "—" };
 
 function Components({ api, canManage }: { api: ApiClient; canManage: boolean }) {

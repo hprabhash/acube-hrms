@@ -5593,3 +5593,46 @@ This was built to the IMP-160/161 spec in two parts: the API and database (IMP-1
   - The database test ran red first (migration 74: `timesheet_settings` missing).
   - The Go tests first failed to compile (`jobs.TimesheetReminders` undefined), so they were not red on behaviour.
   - The web tests ran red first (the settings module was missing; the POST body had no `note`).
+
+## IMP-162 and IMP-163 as built: Pay cycle and salary structure template (2026-12-16)
+
+This was built to the IMP-162/163 spec in two parts: the API and database (IMP-162) and the screens (IMP-163). It follows the owner decisions of 2026-12-16 (items 7 and 8, F3) with BR-PAY-002 and BR-PAY-003 as decided. Every value is a provisional default with its source; no compliance is claimed.
+
+- **Database (00076):**
+  - `payroll_settings` gains, with column comments giving each source:
+    - `pay_date_rule`: `last_working_day` (default) or `fixed_day` (the existing `pay_day` of the month paid, its last day in a shorter month);
+    - `input_cutoff_day` (25; 1 to 31, the month's last day when past it);
+    - `rounding`: `nearest_rupee` only (each component half up, which the engine already did);
+    - the template: `template_basic_percent` (50, of monthly gross), `template_hra_percent` (40, of Basic), `template_hra_metro_percent` (50), `hra_metro` (on: rule 279 of the Income-tax Rules 2026 lists Bengaluru; tagged verify with the CA), `ctc_includes_employer_costs` (on), `gratuity_percent` (4.81: 15/26 of a month's Basic a year of service, over 12 months);
+    - `maternity_medical_bonus` (Rs 3,500, F3).
+  - A check keeps Basic plus the larger HRA rate within the gross (`basic * (100 + max(hra, metro)) <= 10000`), so Special allowance is never negative. The Go handler and the screen apply the same rule first.
+  - The columns sit on the existing `payroll` area of the IMP-152 framework, so they are versioned, audited and locked with it (ACB11, 409 `setting_locked`). A change takes effect after the last closed (approved) payroll month.
+  - `app.payroll_pay_date(period)` (for `payroll.runs.manage` or `payroll.settings.manage` holders; owner-only `_of` form): the fixed day, or the last day of the month whose weekday is not a weekly off (`leave_settings.weekly_off_days`, default Saturday and Sunday) and is not a holiday of a published company-wide calendar (branch calendars are not used); the month's last day if every day is off.
+  - `app.payroll_input_cutoff_day_of(tenant, period)` (owner only): the cutoff day by the payroll version in force on the month's last day (the first version for a month before it, 25 when there is none). A later change never moves a past month's cutoff. `app.payroll_input_cutoff_of` gives the instant: the start of the next day in the company's time zone.
+  - `app.payroll_run_cutoff(run)` and `app.payroll_run_after_cutoff(run)` (run readers: `payroll.runs.view`, `manage` or `approve`; regular runs only). The second lists, for people with a line on the run: salary revisions in force by the month's end created after the cutoff; approved unpaid leave overlapping the month decided after it; HR-confirmed loss-of-pay flags in the month decided after it; claims the run pays verified after it; and loans whose recovery starts in the month approved after it.
+- **API:**
+  - `GET/PUT /payroll/settings` carry the ten fields. They are optional on PUT, so an older client's body keeps the stored values. Errors: 422 for a range or enum, and `over_gross` on `/templateHraPercent` or `/templateHraMetroPercent`.
+  - `POST /payroll/runs`: `payDate` is now optional. Without it, the pay date comes from the rule.
+  - `GET /payroll/runs/{id}` gains `inputCutoff` (null for off-cycle and settlement runs) and `afterCutoff` (oldest first).
+  - `POST /payroll/salary-structures/from-template` (`payroll.salary.manage`, idempotent, audited `salary_structure.created`) builds BASIC (percent of CTC), HRA (percent of Basic, the metro rate when marked) and SPECIAL (balance). It needs active earnings with those codes (409 `template_components`) and a unique name (409 `name_taken`). With `monthlyGross`, it returns the month's split and the CTC with the employer's PF (EPF and EPS on PF wages after the Code on Wages test and the ceiling in force, when PF is deducted) and the gratuity provision. A later template change builds new structures only; existing structures keep their lines.
+  - `structure.Template` and `structure.FromGross` do the split in Go with unit tests.
+- **Screens:**
+  - **Payroll › Settings:** "Pay schedule" gains the pay date rule (pay day shown only for a fixed day), the inputs cutoff, and the rounding line. A new "Salary structure template" section holds the three percentages, the metro switch (with the rule 279 note and "verify with the CA"), employer costs in CTC, the gratuity percentage and the maternity medical bonus, with a Provisional mark. The page shows the payroll area's source. Under an org admin's lock it shows who locked it and why, with every field disabled and no Save button. Field errors come from the form's own checks and from the API's 422 pointers.
+  - **Payroll › Salary:** "From the template" opens a dialog that takes a name and an optional monthly gross. It shows the split and the CTC until the dialog is closed.
+  - **Opening a monthly run:** the pay date is optional ("Pay date (optional)"); empty means the rule. Off-cycle runs still need a date.
+  - **A run's Review tab:** "Inputs after the cutoff", with the cutoff date and each late input (who, what, its date or reference, when recorded). It is informational and does not block approval.
+- **Deviations from the spec:**
+  - There is no `salary_structure_templates` table. The template is a set of columns on `payroll_settings`, so the existing payroll area's versions and lock cover it (KL-140).
+  - Late inputs are flagged on the run, not moved to the next month. Moving them needs arrears for each kind of input (KL-138).
+  - The maternity medical bonus is a setting with no component or automatic payment (KL-141).
+  - Rounding has one value (KL-139).
+- **Agent defaults (recorded, not invented rules):** the metro switch defaults on (Bengaluru); employer PF in CTC is EPF plus EPS (12%), without EDLI and admin charges; gratuity is 4.81% of Basic; the after-cutoff list is computed when the run is read, for people on the run.
+- **Codex review** (read-only): one High, one Medium and a test gap.
+  - **High:** CTC is said to include the employer's PF and gratuity, but a salary recorded on a template structure splits its whole "annual CTC" into earnings, so the employer costs come on top. Not changed in the engine, with the reason: the engine's annual CTC has always been the gross (IMP-078), and reserving employer costs inside an entered CTC changes every structure and payslip, which is a separate change. The dialog now says plainly that the structure splits the gross and that payroll records the gross shown. KL-140 records the deferral.
+  - **Medium:** the dialog's split and CTC are lost on a reload. Not changed: the structure itself is saved, and its lines and description record the split. The breakdown is a preview for a chosen gross. The structure's CTC preview on Payroll › Salary still splits any figure.
+  - **Test gap:** the integration test covered only late salary revisions. Accepted. `TestRunFlagsLateLeaveAndLossOfPay` checks the leave and loss-of-pay sources: listed when late; not listed when before the cutoff, paid, next month's, pending, or an open flag. It passed on its first run; it was written after the code. Claims and loans are still checked only by the database test's function-text checks (KL-138).
+- **Test-first record:**
+  - `100_pay_cycle.sql` ran red at migration 75 (column `pay_date_rule` does not exist); every other file passed.
+  - The Go integration tests and the structure unit tests were written in staging before the handlers were copied in, but were first run after them, so they were not red on behaviour.
+  - The web tests were written with the screens and were first run after them, so they were not red first. One locked-state assertion failed on its first run: jsdom does not reflect a disabled fieldset in `.disabled`. It now checks `:disabled`.
+  - The contract test's idempotent count was raised from 48 to 49 for the new operation before it was run, so it was not run red.

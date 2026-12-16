@@ -11,6 +11,7 @@ export type PayrollRunLineDetail = Schemas["PayrollRunLineDetail"];
 export type PayrollRunInputs = Schemas["PayrollRunInputs"];
 export type PayrollRunVariance = Schemas["PayrollRunVariance"];
 export type StatutoryDue = Schemas["StatutoryDue"];
+export type RunAfterCutoff = Schemas["RunAfterCutoff"];
 export type SalaryComponent = Schemas["SalaryComponent"];
 export type PayslipSummary = Schemas["PayslipSummary"];
 export type Payslip = Schemas["Payslip"];
@@ -126,6 +127,10 @@ export const addStructure = (api: ApiClient, body: StructureWrite) =>
   call<SalaryStructure>(() => api.POST("/payroll/salary-structures", { params: { header: key() }, body }));
 export const updateStructure = (api: ApiClient, structureId: string, body: StructureWrite) =>
   call<SalaryStructure>(() => api.PUT("/payroll/salary-structures/{structureId}", { params: { path: { structureId } }, body }));
+/** A structure from the payroll settings' template (IMP-163), with a month's split when a gross is given. */
+export type SalaryTemplateResult = Schemas["SalaryTemplateResult"];
+export const addStructureFromTemplate = (api: ApiClient, body: Schemas["SalaryTemplateRequest"]) =>
+  call<SalaryTemplateResult>(() => api.POST("/payroll/salary-structures/from-template", { params: { header: key() }, body }));
 export const preview = (api: ApiClient, body: Schemas["SalaryPreviewRequest"]) =>
   call<SalaryPreview>(() => api.POST("/payroll/salary-preview", { body }));
 export const payrollEmployees = async (api: ApiClient) => list<PayrollEmployee>(await call(() => api.GET("/payroll/employees")));
@@ -152,6 +157,9 @@ export const SETUP_WORDS: Record<string, string> = {
   format: "Give a number with up to two decimal places.",
   range: "Give a value in range.",
   required: "Fill this in.",
+  over_gross: "Basic and its HRA come to more than the gross, so Special allowance would be negative. Lower Basic or HRA.",
+  template_components: "Add active earnings with the codes BASIC, HRA and SPECIAL under Salary components first.",
+  template_invalid: "The template's Basic and HRA come to more than the gross. Change them in Payroll settings.",
 };
 
 // ---- The caller's payslips ----

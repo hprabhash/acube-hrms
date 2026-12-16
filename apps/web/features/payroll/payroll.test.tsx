@@ -102,9 +102,11 @@ describe("PayrollRuns", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Open a run" }));
     expect((screen.getByLabelText("Month") as HTMLInputElement).value).toBe("2026-12");
-    expect((screen.getByLabelText("Pay date") as HTMLInputElement).value).toBe("2026-12-31");
+    // No pay date given: the payroll settings' rule sets it (IMP-163; the last working day by default).
+    expect((screen.getByLabelText("Pay date (optional)") as HTMLInputElement).value).toBe("");
+    expect(screen.getByText(/payroll settings' rule/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Open run" }));
-    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ period: "2026-12", payDate: "2026-12-31" });
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ period: "2026-12" });
     expect(push).toHaveBeenCalledWith("/payroll/runs/r2");
   });
 
@@ -179,8 +181,30 @@ describe("PayrollRunPage", () => {
     expect(runRefusal("inputs_changed")).toBe("Salaries, bank accounts, tax IDs or other inputs changed after the run was computed. Compute it again, then approve.");
   });
 
-  it("approves after confirmation, then offers marking it paid", async () => {
-    let status = "computed";
+  // IMP-163 (owner decision 2026-12-16 item 8): inputs recorded after the month's cutoff are listed
+  // on the review, not moved; approval is not blocked by them.
+  it("lists the inputs recorded after the month's cutoff", async () => {
+    const late = [
+      { kind: "salary_revision", employee: asha, recordedAt: "2026-11-26T06:00:00Z", reference: "2026-11-01" },
+      { kind: "unpaid_leave", employee: asha, recordedAt: "2026-11-27T06:00:00Z", reference: "2026-11-27/2026-11-28" },
+    ];
+    const { api: client } = api((c) => (c.url === "/payroll/runs/r1" ? [200, detail({ inputCutoff: "2026-11-25", afterCutoff: late })] : undefined));
+    const { container } = render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    const list = await screen.findByRole("list", { name: "Inputs after the cutoff" });
+    expect(screen.getByText(/were due by 25 Nov 2026/)).toBeTruthy();
+    expect(within(list).getByText("Salary revision · From 1 Nov 2026")).toBeTruthy();
+    expect(within(list).getByText("Unpaid leave or loss of pay · 27 Nov 2026 to 28 Nov 2026")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Approve and lock/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says when nothing came after the cutoff, and shows no cutoff for a run without one", async () => {
+    const { api: client } = api((c) => (c.url === "/payroll/runs/r1" ? [200, detail({ inputCutoff: "2026-11-25", afterCutoff: [] })] : undefined));
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    expect(await screen.findByText("Nothing was recorded after the cutoff.")).toBeTruthy();
+  });
+
+  it("approves after confirmation, then offers marking it paid", async () => {    let status = "computed";
     const { api: client, calls } = api((c) => {
       if (c.url === "/payroll/runs/r1/approve") {
         status = "approved";

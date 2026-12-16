@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
   addStructure,
+  addStructureFromTemplate,
   components,
   payrollEmployees,
   preview,
@@ -40,6 +41,7 @@ import {
   type SalaryPreview,
   type SalaryStructure,
   type StructureWrite,
+  type SalaryTemplateResult,
 } from "./payroll-client";
 import { money } from "./payroll-logic";
 
@@ -114,6 +116,7 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
 function Structures({ api, canManage, list, reload }: { api: ApiClient; canManage: boolean; list: SalaryStructure[]; reload: () => void }) {
   const [pick, setPick] = useState<string | null>(null);
   const [editing, setEditing] = useState<SalaryStructure | "new" | null>(null);
+  const [fromTemplate, setFromTemplate] = useState(false);
   const current = list.find((s) => s.id === pick) ?? list[0];
   return (
     <div className="grid gap-4">
@@ -122,6 +125,9 @@ function Structures({ api, canManage, list, reload }: { api: ApiClient; canManag
           <button type="button" className={primaryClass} onClick={() => setEditing("new")}>
             <Plus aria-hidden="true" className="size-4" />
             New structure
+          </button>
+          <button type="button" className={cn(buttonClass, "ml-2")} onClick={() => setFromTemplate(true)}>
+            From the template
           </button>
         </div>
       )}
@@ -160,6 +166,17 @@ function Structures({ api, canManage, list, reload }: { api: ApiClient; canManag
           onSaved={(s) => {
             setEditing(null);
             setPick(s.id);
+            reload();
+          }}
+        />
+      )}
+      {fromTemplate && (
+        <TemplateDialog
+          api={api}
+          onClose={() => setFromTemplate(false)}
+          onSaved={(id) => {
+            setFromTemplate(false);
+            setPick(id);
             reload();
           }}
         />
@@ -607,5 +624,94 @@ function HistoryDialog({ api, person, onClose }: { api: ApiClient; person: Payro
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A structure from the payroll settings' template (IMP-163; owner decision 2026-12-16 item 7):
+ * Basic of gross, HRA of Basic, Special allowance the balance. With a monthly gross, the server
+ * shows the split and the CTC with the employer's PF and gratuity. */
+function TemplateDialog({ api, onClose, onSaved }: { api: ApiClient; onClose: () => void; onSaved: (id: string) => void }) {
+  const [name, setName] = useState("");
+  const [gross, setGross] = useState("");
+  const [errors, setErrors] = useState<{ name?: string; gross?: string }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<SalaryTemplateResult | null>(null);
+
+  // The list reloads when the dialog closes, so the breakdown stays in view until then.
+  const close = () => (done ? onSaved(done.structure.id) : onClose());
+
+  async function submit() {
+    if (done) return close();
+    const e: typeof errors = {};
+    if (!name.trim()) e.name = "Give the structure a name.";
+    if (gross.trim() && (!CTC.test(gross.trim()) || Number(gross) <= 0)) e.gross = "Give the monthly gross in rupees, above zero.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await addStructureFromTemplate(api, gross.trim() ? { name: name.trim(), monthlyGross: gross.trim() } : { name: name.trim() });
+    setBusy(false);
+    if (r.kind === "ok") return setDone(r.data);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "conflict" && r.code === "name_taken") return setErrors({ name: SETUP_WORDS.name_taken });
+    if (r.kind === "invalid" && r.fields.monthlyGross) return setErrors({ gross: "Give the monthly gross in rupees, above zero." });
+    setProblem((r.kind === "conflict" && r.code ? SETUP_WORDS[r.code] : undefined) ?? failMessage(r));
+  }
+
+  const b = done?.breakdown;
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && close()}
+      title="A structure from the template"
+      description="Built from the template in Payroll settings: Basic a share of gross, HRA a share of Basic, Special allowance the rest. A later change to the template builds new structures only. Provisional values."
+      submitLabel={done ? "Done" : "Add structure"}
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      {!done ? (
+        <>
+          <TextField label="Name" value={name} error={errors.name} maxLength={80} onChange={(e) => setName(e.target.value)} required />
+          <TextField
+            label="Monthly gross to show (₹, optional)"
+            inputMode="decimal"
+            value={gross}
+            error={errors.gross}
+            hint="Shows the month's split and the CTC with the employer's PF and gratuity."
+            onChange={(e) => setGross(e.target.value)}
+          />
+        </>
+      ) : (
+        <div role="status" className="grid gap-2 text-[13px] text-ac-fg">
+          <p>
+            Added {done.structure.name}: Basic {Number(done.template.basicPercent)}% of gross, HRA {Number(done.template.hraPercent)}% of Basic
+            {done.template.metro ? " (metro rate)" : ""}, Special allowance the balance.
+          </p>
+          {b && (
+            <dl className="grid grid-cols-[auto_auto] justify-start gap-x-6 gap-y-1">
+              <dt className="text-ac-muted">Monthly gross</dt>
+              <dd className="text-right tabular-nums">{money(b.monthlyGross)}</dd>
+              <dt className="text-ac-muted">Basic</dt>
+              <dd className="text-right tabular-nums">{money(b.basic)}</dd>
+              <dt className="text-ac-muted">HRA</dt>
+              <dd className="text-right tabular-nums">{money(b.hra)}</dd>
+              <dt className="text-ac-muted">Special allowance</dt>
+              <dd className="text-right tabular-nums">{money(b.special)}</dd>
+              <dt className="text-ac-muted">Employer PF</dt>
+              <dd className="text-right tabular-nums">{money(b.employerPf)}</dd>
+              <dt className="text-ac-muted">Gratuity provision</dt>
+              <dd className="text-right tabular-nums">{money(b.gratuity)}</dd>
+              <dt className="font-semibold">CTC a month</dt>
+              <dd className="text-right font-semibold tabular-nums">{money(b.monthlyCtc)}</dd>
+              <dt className="font-semibold">CTC a year</dt>
+              <dd className="text-right font-semibold tabular-nums">{money(b.annualCtc)}</dd>
+            </dl>
+          )}
+          <p className="text-[12px] text-ac-muted">This structure splits the gross. A salary recorded on it takes the gross as its annual CTC figure, so for a CTC that includes the employer&apos;s PF and gratuity, record the gross shown here (twelve times the monthly gross).</p>
+        </div>
+      )}
+    </FormDialog>
   );
 }

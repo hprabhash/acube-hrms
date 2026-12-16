@@ -8,6 +8,7 @@ import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { PayrollSettings } from "./settings";
 import { SalaryStructures } from "./salary";
+import { SETUP_WORDS } from "./payroll-client";
 
 const defaults = {
   payDay: 1,
@@ -18,6 +19,28 @@ const defaults = {
   lwfState: null,
   defaultRegime: "new",
   updatedAt: null,
+  payDateRule: "last_working_day",
+  inputCutoffDay: 25,
+  rounding: "nearest_rupee",
+  templateBasicPercent: "50.00",
+  templateHraPercent: "40.00",
+  templateHraMetroPercent: "50.00",
+  hraMetro: true,
+  ctcIncludesEmployerCosts: true,
+  gratuityPercent: "4.81",
+  maternityMedicalBonus: "3500.00",
+};
+const cycleDefaults = {
+  payDateRule: "last_working_day",
+  inputCutoffDay: 25,
+  rounding: "nearest_rupee",
+  templateBasicPercent: "50.00",
+  templateHraPercent: "40.00",
+  templateHraMetroPercent: "50.00",
+  hraMetro: true,
+  ctcIncludesEmployerCosts: true,
+  gratuityPercent: "4.81",
+  maternityMedicalBonus: "3500.00",
 };
 const basic = { id: "c1", code: "BASIC", name: "Basic", kind: "earning", wageClass: "wages", taxable: true, active: true };
 const hra = { id: "c2", code: "HRA", name: "House rent allowance", kind: "earning", wageClass: "excluded", taxable: true, active: true };
@@ -42,6 +65,9 @@ describe("PayrollSettings", () => {
     expect(await axeViolations(container)).toEqual([]);
 
     await userEvent.click(screen.getByRole("radio", { name: "Fixed 26 days" }));
+    // The pay day applies only to a fixed-day rule (IMP-163).
+    expect(screen.queryByLabelText("Pay day")).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "A fixed day" }));
     await userEvent.selectOptions(screen.getByLabelText("Pay day"), "28");
     await userEvent.click(screen.getByRole("checkbox", { name: /provident fund/i }));
     await userEvent.click(screen.getByRole("checkbox", { name: /ESI/ }));
@@ -57,8 +83,98 @@ describe("PayrollSettings", () => {
       ptCode: "KA",
       lwfState: "KA",
       defaultRegime: "old",
+      ...cycleDefaults,
+      payDateRule: "fixed_day",
     });
     expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
+  });
+
+  // IMP-163 (owner decisions 2026-12-16 items 7, 8, F3): the pay date rule, the inputs cutoff, the
+  // rounding and the salary structure template, each editable, checked and provisional.
+  it("edits the pay cycle and the template, refusing a negative Special allowance before sending", async () => {
+    const { api, calls } = settingsApi((c) => (c.method === "PUT" ? [200, { ...defaults, updatedAt: "2026-12-16T08:00:00Z" }] : undefined));
+    const { container } = render(<PayrollSettings api={api} canManage />);
+    expect(await screen.findByText(/last working day of the month, by the company's working week/i)).toBeTruthy();
+    expect(screen.getByText(/each salary component to the nearest rupee/i)).toBeTruthy();
+    expect(screen.getByText("Basic 50% of monthly gross; HRA 50% of Basic (metro rate); Special allowance the balance.")).toBeTruthy();
+    expect(screen.getAllByText("Provisional").length).toBeGreaterThan(0);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.selectOptions(screen.getByLabelText("Inputs cutoff"), "20");
+    expect(screen.getByText(/recorded after the 20th/)).toBeTruthy();
+    const basicField = screen.getByLabelText("Basic (% of monthly gross)");
+    await userEvent.clear(basicField);
+    await userEvent.type(basicField, "80");
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    expect(screen.getAllByText(/Special allowance would be negative/).length).toBe(2);
+    expect(screen.getByLabelText("HRA (% of Basic)").getAttribute("aria-invalid")).toBe("true");
+
+    await userEvent.clear(basicField);
+    await userEvent.type(basicField, "45");
+    await userEvent.click(screen.getByRole("checkbox", { name: /counts as a metro/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /CTC includes the employer's PF and gratuity/ }));
+    const bonus = screen.getByLabelText("Maternity medical bonus (₹)");
+    await userEvent.clear(bonus);
+    await userEvent.type(bonus, "4000");
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+      payDateRule: "last_working_day",
+      inputCutoffDay: 20,
+      rounding: "nearest_rupee",
+      templateBasicPercent: "45",
+      templateHraPercent: "40.00",
+      templateHraMetroPercent: "50.00",
+      hraMetro: false,
+      ctcIncludesEmployerCosts: false,
+      gratuityPercent: "4.81",
+      maternityMedicalBonus: "4000",
+    });
+    expect((await screen.findByRole("status")).textContent).toMatch(/already approved keeps the values it used/);
+  });
+
+  it("puts the server's refusal on the field", async () => {
+    const { api } = settingsApi((c) =>
+      c.method === "PUT" ? [422, { code: "validation_failed", errors: [{ pointer: "/templateHraMetroPercent", code: "over_gross" }] }] : undefined,
+    );
+    render(<PayrollSettings api={api} canManage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Save settings" }));
+    expect(await screen.findByText(/Special allowance would be negative/)).toBeTruthy();
+    expect(screen.getByLabelText("HRA in a metro (% of Basic)").getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows the payroll settings read-only while an org admin has locked them, with who and why", async () => {
+    const { api, calls } = settingsApi((c) =>
+      c.url === "/policy-settings"
+        ? [
+            200,
+            {
+              data: [
+                {
+                  area: "payroll",
+                  title: "Payroll settings and salary components",
+                  statutory: true,
+                  version: 3,
+                  source: "Company setting",
+                  canEdit: false,
+                  canLock: false,
+                  lock: { reason: "Month-end review", lockedBy: "Arjun Admin", lockedAt: "2026-12-16T05:00:00Z" },
+                },
+              ],
+            },
+          ]
+        : undefined,
+    );
+    const { container } = render(<PayrollSettings api={api} canManage />);
+    expect((await screen.findByRole("note")).textContent).toContain("Locked by Arjun Admin: Month-end review");
+    expect(screen.getByText("Source: Company setting.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+    expect((screen.getByLabelText("Basic (% of monthly gross)") as HTMLInputElement).disabled).toBe(true);
+    // Inside the disabled fieldset, so not editable in the browser.
+    expect(screen.getByLabelText("Inputs cutoff").matches(":disabled")).toBe(true);
+    expect(screen.getByRole("checkbox", { name: /counts as a metro/ }).matches(":disabled")).toBe(true);
+    expect(await axeViolations(container)).toEqual([]);
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 
   it("states the scope of the Gujarat and West Bengal tables when they are chosen (IMP-099)", async () => {
@@ -211,8 +327,72 @@ describe("SalaryStructures", () => {
     expect(screen.getByRole("cell", { name: "₹15,000 a month" })).toBeTruthy();
   });
 
-  it("explains a CTC the structure can't split", async () => {
-    const { api } = salaryApi((c) => (c.url === "/payroll/salary-preview" ? [422, { errors: [{ pointer: "/annualCtc", code: "over_ctc" }] }] : undefined));
+  // IMP-163 (owner decision 2026-12-16 item 7): a structure from the payroll settings' template,
+  // with the month's split and CTC for a gross when one is given.
+  it("adds a structure from the template and shows its split and CTC", async () => {
+    const made = {
+      ...standard,
+      id: "s9",
+      name: "Template staff",
+      description: "From the template",
+      lines: [
+        { componentId: "c1", code: "BASIC", name: "Basic", calc: "percent_ctc", value: "50.00" },
+        { componentId: "c2", code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50.00" },
+        { componentId: "c3", code: "SPECIAL", name: "Special allowance", calc: "balance", value: null },
+      ],
+    };
+    let tries = 0;
+    const { api, calls } = salaryApi((c) => {
+      if (c.url !== "/payroll/salary-structures/from-template") return undefined;
+      tries += 1;
+      if (tries === 1) return [409, { code: "name_taken" }];
+      return [
+        201,
+        {
+          structure: made,
+          template: { basicPercent: "50.00", hraPercent: "50.00", metro: true },
+          breakdown: {
+            monthlyGross: "50000.00",
+            basic: "25000.00",
+            hra: "12500.00",
+            special: "12500.00",
+            employerPf: "1800.00",
+            gratuity: "1203.00",
+            monthlyCtc: "53003.00",
+            annualCtc: "636036.00",
+          },
+        },
+      ];
+    });
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.click(await screen.findByRole("button", { name: "From the template" }));
+    const dialog = screen.getByRole("dialog", { name: "A structure from the template" });
+    expect(await axeViolations(dialog)).toEqual([]);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add structure" }));
+    expect(within(dialog).getByText("Give the structure a name.")).toBeTruthy();
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Template staff");
+    await userEvent.type(within(dialog).getByLabelText("Monthly gross to show (₹, optional)"), "0");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add structure" }));
+    expect(within(dialog).getByText("Give the monthly gross in rupees, above zero.")).toBeTruthy();
+    expect(calls.some((c) => c.url === "/payroll/salary-structures/from-template")).toBe(false);
+
+    const gross = within(dialog).getByLabelText("Monthly gross to show (₹, optional)");
+    await userEvent.clear(gross);
+    await userEvent.type(gross, "50000");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add structure" }));
+    expect(calls.find((c) => c.url === "/payroll/salary-structures/from-template")?.body).toEqual({ name: "Template staff", monthlyGross: "50000" });
+    expect(await within(dialog).findByText(SETUP_WORDS.name_taken!)).toBeTruthy();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add structure" }));
+    const status = await within(dialog).findByRole("status");
+    expect(status.textContent).toContain("Basic 50% of gross, HRA 50% of Basic (metro rate)");
+    expect(within(status).getByText("₹53,003")).toBeTruthy();
+    expect(within(status).getByText("₹1,203")).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("explains a CTC the structure can't split", async () => {    const { api } = salaryApi((c) => (c.url === "/payroll/salary-preview" ? [422, { errors: [{ pointer: "/annualCtc", code: "over_ctc" }] }] : undefined));
     render(<SalaryStructures api={api} canManage />);
     await userEvent.type(await screen.findByLabelText("Annual CTC (₹)"), "1000");
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));

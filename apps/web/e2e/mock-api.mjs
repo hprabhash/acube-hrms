@@ -2061,6 +2061,12 @@ Object.assign(LISTS, {
     ...PAY_RUN,
     problems: [{ employee: PAY_PEOPLE[1], problem: "no_bank" }],
     inputsChanged: [],
+    // IMP-163: November's inputs cutoff and two inputs recorded after it.
+    inputCutoff: "2026-11-25",
+    afterCutoff: [
+      { kind: "salary_revision", employee: PAY_PEOPLE[0], recordedAt: "2026-11-26T06:30:00Z", reference: "2026-11-01" },
+      { kind: "unpaid_leave", employee: PAY_PEOPLE[2], recordedAt: "2026-11-27T09:00:00Z", reference: "2026-11-27/2026-11-28" },
+    ],
     counts: { lop: 1, joiners: 1, leavers: 0, held: 1, noSalary: 0, variable: 1, noPan: 1 },
     statutory: [
       { code: "EPF", dueBy: "2026-12-15", employees: 3, employeeShare: "5400.00", employerShare: "5400.00", total: "10800.00" },
@@ -2148,6 +2154,8 @@ Object.assign(LISTS, {
     disbursedBy: "Pooja Payroll",
     problems: [],
     inputsChanged: [],
+    inputCutoff: "2026-10-25",
+    afterCutoff: [],
     counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 },
     statutory: [],
   },
@@ -2232,6 +2240,17 @@ Object.assign(LISTS, {
     lwfState: "TN",
     defaultRegime: "new",
     updatedAt: null,
+    // IMP-163: the pay cycle and the salary structure template, provisional defaults.
+    payDateRule: "last_working_day",
+    inputCutoffDay: 25,
+    rounding: "nearest_rupee",
+    templateBasicPercent: "50.00",
+    templateHraPercent: "40.00",
+    templateHraMetroPercent: "50.00",
+    hraMetro: true,
+    ctcIncludesEmployerCosts: true,
+    gratuityPercent: "4.81",
+    maternityMedicalBonus: "3500.00",
   },
   "/api/v1/payroll/salary-structures": {
     data: [

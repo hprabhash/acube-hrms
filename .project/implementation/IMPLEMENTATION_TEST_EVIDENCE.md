@@ -2242,3 +2242,25 @@ Evidence: `.project/implementation/evidence/approvals/` (screenshots from the mo
 | Codex | `codex exec -s read-only` | 1 Medium (fixed), 1 Low (not changed, with the reason), no High; see IMP-160/161 as built |
 
 Evidence: `.project/implementation/evidence/timesheet-rules/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-162 and IMP-163: Pay cycle and salary structure template (2026-12-16)
+
+**Test-first:**
+- **Database:** `100_pay_cycle.sql` was written before 00076. Run at migration version 75, it failed (column `pay_date_rule` does not exist); every other file passed.
+- **Go:** `paycycle_integration_test.go` and `structure/template_test.go` were written in staging with the handlers and were first run after them, so they were **not red on behaviour**. `TestRunFlagsLateLeaveAndLossOfPay` was added after the Codex review and passed on its first run. The contract test's idempotent count was raised to 49 before it was run.
+- **Web:** `pay-cycle-logic.test.ts`, the new cases in `setup.test.tsx` and `payroll.test.tsx` were written with the screens and were first run after them, so they were **not red first**. On its first run, one locked-state assertion failed because jsdom does not reflect a disabled fieldset in `.disabled`. It now checks `:disabled`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | The full run passed every file except `10_platform_catalog.sql`, the expected catalogue change. `100_pay_cycle.sql`, the two-connection checks and concurrency passed. After `10_platform_catalog` was updated (three functions granted to acube_app; the fingerprint), it and `100_pay_cycle` were run again alone on fresh copies of the migrated database, as test.sh does, and passed. The fingerprint went from 438 to 444, `475b683ce97d3de2d58562a5b599dc47`. Without the six new functions it equals the previous value, 438 `1f7e8fa0f0a58c4c51db390369a8cbae`. |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | current; 10 tests OK |
+| Go template | `go-test-template.sh` | ready, version 76 |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | The first run had 1 breach: the example ID `…0e31` was not in `docs/api/EXAMPLES.md`. After the row was added, every contract check passed, with no breaking change. |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet are clean. Every package passed (68 packages, run one at a time), including the new pay cycle tests (`TestPayCycleSettings`, `TestSalaryStructureFromTemplate`, `TestRunPayDateFromRule`, `TestRunFlagsInputsAfterCutoff`, `TestRunFlagsLateLeaveAndLossOfPay`) and `structure` (template splits, rounding, over-gross, employer costs). |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | The full suite passed: 135 files and 1346 tests. tsc first failed on one test line (`SETUP_WORDS.name_taken` may be undefined); after the fix, tsc and lint are clean. `pnpm build` passed. |
+| Mock e2e + axe | `pay-cycle`, `payroll-setup-pages`, `payroll-pages`, `shell` (`--workers=2`, six projects) | 114 passed and 12 skipped (viewport-specific shell checks) |
+| Real API | `real-api/payroll.spec.ts` and the new `real-api/salary-template.spec.ts` | 4 passed: the cutoff and template were saved and kept after a reload, Basic 80% was refused before sending, and the template structure showed ₹25,000, ₹10,000, ₹15,000 and gratuity ₹1,203 |
+| Real API | `settlements.spec.ts` and `policy-settings.spec.ts` | policy-settings: 2 passed. Settlements failed when run without payroll.spec ("Payroll settings are not saved yet"; the spec is marked HELD for its seed data and relies on payroll.spec). With payroll, salary-template and settlements in that order: 6 passed. |
+| Codex | `codex exec -s read-only` | 1 High and 1 Medium (both not changed in code, with the reasons; wording and KL-140 updated), and 1 test gap (accepted, a test added); see IMP-162/163 as built |
+
+Evidence: `.project/implementation/evidence/pay-cycle/` (screenshots from the mock e2e, not committed by this unit).

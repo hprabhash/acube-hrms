@@ -77,6 +77,8 @@ import {
 } from "./payroll-client";
 import { download } from "@/features/reports/reports-client";
 import { OpenRunDialog } from "./open-run";
+import { afterCutoffKind, afterCutoffReference } from "./pay-cycle-logic";
+import { formatDateTime } from "@/features/security/format";
 import {
   arrearsCalc,
   arrearsTaxYear,
@@ -729,7 +731,44 @@ function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: R
           ))}
         </ul>
       )}
+      <AfterCutoff run={run} />
     </div>
+  );
+}
+
+/** Inputs recorded after the month's cutoff (IMP-163; owner decision 2026-12-16 item 8): listed for
+ * review, not moved to the next month. */
+function AfterCutoff({ run }: { run: PayrollRunDetail }) {
+  if (!run.inputCutoff) return null;
+  const late = run.afterCutoff;
+  return (
+    <section aria-labelledby="cutoff-h" className={cn(cardClass, "grid min-w-0 gap-3 p-4")}>
+      <div className="grid gap-0.5">
+        <h2 id="cutoff-h" className="text-[14px] font-semibold text-ac-fg">
+          Inputs after the cutoff
+        </h2>
+        <p className="text-[12.5px] text-ac-muted">
+          This month&apos;s inputs were due by {formatDate(run.inputCutoff)}. Anything recorded later is listed here for review; it is in this
+          run, not moved to next month.
+        </p>
+      </div>
+      {late.length === 0 ? (
+        <p className="text-[13px] text-ac-fg-2">{run.computedAt ? "Nothing was recorded after the cutoff." : "Compute the run to see inputs recorded after the cutoff."}</p>
+      ) : (
+        <ul className="grid gap-2" aria-label="Inputs after the cutoff">
+          {late.map((a) => (
+            <li key={`${a.kind}-${a.employee.id}-${a.reference}-${a.recordedAt}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[13px]">
+              <span className="font-semibold text-ac-fg">{a.employee.name}</span>
+              <span className="font-mono text-[12px] text-ac-muted">{a.employee.code}</span>
+              <span className="text-ac-fg">
+                {afterCutoffKind(a.kind)} · {afterCutoffReference(a)}
+              </span>
+              <span className="text-[12px] text-ac-muted">recorded {formatDateTime(a.recordedAt, Intl.DateTimeFormat().resolvedOptions().timeZone)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

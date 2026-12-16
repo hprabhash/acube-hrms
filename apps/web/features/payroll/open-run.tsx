@@ -1,7 +1,8 @@
 "use client";
 // Opening a payroll run (PAY-005): the month's run, or an off-cycle run for one-time pay
 // outside it (IMP-092; the design's "Off-cycle" button), which payroll names. The API
-// refuses a second monthly run for a month and a run before settings exist.
+// refuses a second monthly run for a month and a run before settings exist. A monthly run's pay
+// date may be left to the payroll settings' rule (IMP-163; the last working day by default).
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ApiClient } from "@acube/api-client";
@@ -29,7 +30,8 @@ export function OpenRunDialog({
   const router = useRouter();
   const [label, setLabel] = useState("");
   const [period, setPeriod] = useState(suggested);
-  const [payDate, setPayDate] = useState(lastDay(suggested));
+  // A monthly run may leave the pay date to the payroll settings' rule (IMP-163).
+  const [payDate, setPayDate] = useState(offCycle ? lastDay(suggested) : "");
   const [errors, setErrors] = useState<{ label?: string; period?: string; payDate?: string }>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,13 +41,14 @@ export function OpenRunDialog({
     const name = label.trim();
     if (offCycle && (name.length < 3 || name.length > 80)) e.label = "Name the run, in 3 to 80 characters.";
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) e.period = "Choose the month.";
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(payDate)) e.payDate = "Choose the pay date.";
-    else if (payDate < `${period}-01`) e.payDate = "The pay date can't be before the month starts.";
+    if (payDate === "" && offCycle) e.payDate = "Choose the pay date.";
+    else if (payDate !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(payDate)) e.payDate = "Choose the pay date.";
+    else if (payDate !== "" && payDate < `${period}-01`) e.payDate = "The pay date can't be before the month starts.";
     setErrors(e);
     if (Object.keys(e).length) return;
     setBusy(true);
     setProblem(null);
-    const r = await openRun(api, offCycle ? { period, payDate, kind: "off_cycle", label: name } : { period, payDate });
+    const r = await openRun(api, offCycle ? { period, payDate, kind: "off_cycle", label: name } : payDate ? { period, payDate } : { period });
     setBusy(false);
     if (r.kind === "ok") {
       router.push(`/payroll/runs/${(r.data as PayrollRun).id}`);
@@ -97,18 +100,22 @@ export function OpenRunDialog({
         hint={offCycle ? "Its tax is worked out in this month's tax year." : undefined}
         onChange={(e) => {
           setPeriod(e.target.value);
-          if (/^\d{4}-\d{2}$/.test(e.target.value)) setPayDate(lastDay(e.target.value));
+          if (offCycle && /^\d{4}-\d{2}$/.test(e.target.value)) setPayDate(lastDay(e.target.value));
         }}
         required
       />
       <TextField
-        label="Pay date"
+        label={offCycle ? "Pay date" : "Pay date (optional)"}
         type="date"
         value={payDate}
         error={errors.payDate}
-        hint="The day the money reaches bank accounts."
+        hint={
+          offCycle
+            ? "The day the money reaches bank accounts."
+            : "The day the money reaches bank accounts. Leave it empty and the payroll settings' rule sets it: the last working day of the month by default."
+        }
         onChange={(e) => setPayDate(e.target.value)}
-        required
+        required={offCycle}
       />
     </FormDialog>
   );
