@@ -2,14 +2,21 @@ package config
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 )
 
 // WorkerConfig is the background worker's configuration (P09 D-6). The worker connects as
-// acube_worker only and needs none of the API's URLs or keys.
+// acube_worker only and needs none of the API's URLs or keys. The storage settings are optional
+// (IMP-185): with them the worker removes the stored objects of deleted files; without them those
+// objects wait in file_object_purges.
 type WorkerConfig struct {
 	Env         Environment
 	DBWorkerURL Secret
+	// StorageProvider is "" (no object sweeper), "local" or "s3", as the API's.
+	StorageProvider        string
+	StorageLocalRoot       string
+	StorageLocalSigningKey SecretBytes
 }
 
 // LoadWorker reads and validates the worker's configuration; it reports every problem at once.
@@ -31,6 +38,25 @@ func LoadWorker(get Lookup) (WorkerConfig, error) {
 		bad("ACUBE_DB_WORKER_URL", "required")
 	}
 	c.DBWorkerURL = checkDBURL(v, "ACUBE_DB_WORKER_URL", "acube_worker", c.Env == Production, bad)
+	switch p := str("ACUBE_STORAGE_PROVIDER"); {
+	case p == "":
+	case !storageProviders[p]:
+		bad("ACUBE_STORAGE_PROVIDER", "unknown provider")
+	case c.Env == Production && devOnly[p]:
+		bad("ACUBE_STORAGE_PROVIDER", "production must not use the development-only "+p+" adapter")
+	default:
+		c.StorageProvider = p
+	}
+	if c.StorageProvider == "local" {
+		c.StorageLocalRoot = str("ACUBE_STORAGE_LOCAL_ROOT")
+		switch {
+		case c.StorageLocalRoot == "":
+			bad("ACUBE_STORAGE_LOCAL_ROOT", "required")
+		case !filepath.IsAbs(c.StorageLocalRoot) && !strings.HasPrefix(c.StorageLocalRoot, "/"):
+			bad("ACUBE_STORAGE_LOCAL_ROOT", "must be an absolute path")
+		}
+		c.StorageLocalSigningKey = hexKey(str("ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX"), "ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX", bad)
+	}
 	if len(problems) > 0 {
 		return WorkerConfig{}, fmt.Errorf("%w:\n  %s", ErrInvalid, strings.Join(problems, "\n  "))
 	}

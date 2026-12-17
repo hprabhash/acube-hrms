@@ -105,5 +105,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000a7c1` | Tenant A's 2026 appraisal cycle (IMP-182) | 2026-01-01 to 2026-12-31, self-reviews due 2027-01-15, ratings due 2027-01-31, open |
 | `00000000-0000-7000-8000-00000000a7c2` | Asha A's appraisal in that cycle (IMP-182) | appraised by Mohan M, waiting for the rating |
 | `00000000-0000-7000-8000-00000000a7c3` | Tenant A's employee Mohan M, ATS-000042 (IMP-182) | Asha A's manager and appraiser |
+| `00000000-0000-7000-8000-0000000113f2` | Tenant A's former employee Lata L, ATS-000302 (IMP-185) | exited two months ago; the erasure examples' subject |
+| `00000000-0000-7000-8000-0000000185a1` | An erasure request for Lata L's personal data (IMP-185) | asked by Hema HR, waiting for another HR person's approval |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

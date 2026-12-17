@@ -536,6 +536,30 @@ func (Unserved) SignOffAppraisal(context.Context, SignOffAppraisalRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListErasureRequests(context.Context, ListErasureRequestsRequestObject) (ListErasureRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateErasureRequest(context.Context, CreateErasureRequestRequestObject) (CreateErasureRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApproveErasureRequest(context.Context, ApproveErasureRequestRequestObject) (ApproveErasureRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelErasureRequest(context.Context, CancelErasureRequestRequestObject) (CancelErasureRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectErasureRequest(context.Context, RejectErasureRequestRequestObject) (RejectErasureRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetErasurePreview(context.Context, GetErasurePreviewRequestObject) (GetErasurePreviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetExitOverview(context.Context, GetExitOverviewRequestObject) (GetExitOverviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1645,6 +1669,14 @@ func (Unserved) GetPlannerSettings(context.Context, GetPlannerSettingsRequestObj
 }
 
 func (Unserved) UpdatePlannerSettings(context.Context, UpdatePlannerSettingsRequestObject) (UpdatePlannerSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetRetentionSettings(context.Context, GetRetentionSettingsRequestObject) (GetRetentionSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateRetentionSettings(context.Context, UpdateRetentionSettingsRequestObject) (UpdateRetentionSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

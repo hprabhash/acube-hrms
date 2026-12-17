@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/queue"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 const (
@@ -195,8 +196,21 @@ func ReportSchedules(ctx context.Context, pool *pgxpool.Pool, now time.Time) (in
 	return sent, notified, waiting, nil
 }
 
-// NewWorkerClient builds the River client for the worker command, over an acube_worker pool.
+// WorkerOptions are the worker's optional providers.
+type WorkerOptions struct {
+	// Storage, when set, runs the storage sweeper (IMP-185): the stored objects of deleted files
+	// are removed. Without it they wait in file_object_purges.
+	Storage storage.Storage
+}
+
+// NewWorkerClient builds the River client for the worker command, over an acube_worker pool,
+// without the storage sweeper.
 func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Handler) (*river.Client[pgx.Tx], error) {
+	return NewWorkerClientWith(pool, log, WorkerOptions{}, handlers...)
+}
+
+// NewWorkerClientWith builds the River client for the worker command with its optional providers.
+func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOptions, handlers ...queue.Handler) (*river.Client[pgx.Tx], error) {
 	cfg := BaseConfig(log)
 	workers := river.NewWorkers()
 	for _, h := range handlers {
@@ -206,6 +220,10 @@ func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Han
 	river.AddWorker(workers, &approvalRemindersWorker{pool: pool, log: log})
 	river.AddWorker(workers, &timesheetRemindersWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
+	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
+	if opts.Storage != nil {
+		river.AddWorker(workers, &sweepWorker{pool: pool, store: opts.Storage, log: log})
+	}
 	cfg.Workers = workers
 	cfg.Queues = map[string]river.QueueConfig{
 		DefaultQueue: {MaxWorkers: DefaultConcurrency},
@@ -220,6 +238,12 @@ func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Han
 			func() (river.JobArgs, *river.InsertOpts) { return timesheetRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return retentionArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+	}
+	if opts.Storage != nil {
+		cfg.PeriodicJobs = append(cfg.PeriodicJobs, river.NewPeriodicJob(river.PeriodicInterval(SweepInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return sweepArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}))
 	}
 	return river.NewClient(riverpgxv5.New(pool), cfg)
 }

@@ -113,10 +113,11 @@ func TestSeedDemo(t *testing.T) {
 	// adds its project manager Karthik P, Arjun P and Kavya P, and the profile changes journey
 	// (IMP-143) Uma U, the shifts journey (IMP-147) Ishaan I, and the attendance flags journey
 	// (IMP-157) Farah F, and the appraisals journey (IMP-183) Manu M and Esha E, who reports to him.
+	// The erasure journey (IMP-186) adds the former employee Leena L, with no position.
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 38 || strings.Count(dir, `"position":null`) != 6 ||
+	if strings.Count(dir, `"firstName"`) != 39 || strings.Count(dir, `"position":null`) != 7 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
-		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
+		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 2 {
 		t.Fatal(dir)
 	}
 	// Asha can add a person: the next ID follows the demo people, the demo joiners (ATS-000113

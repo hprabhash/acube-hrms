@@ -1,0 +1,242 @@
+# Data retention and erasure (IMP-185; owner decision 2026-12-16 F7, amending item 18; BR-DATA-001).
+# Keeping data indefinitely is the default; each category is off until an org admin turns it on.
+# Statutory records have no erase option. Provisional: the legal adviser confirms the categories, the
+# periods and what is kept. Nothing here is a compliance claim.
+RetentionCategory:
+  type: object
+  description: A data category of the retention settings, as the catalogue describes it.
+  required: [key, kind, title, covers, countsFrom, legalBasis, source, months]
+  properties:
+    key:
+      type: string
+      description: The category's key; a setting's key names its field of RetentionPeriods.
+    kind:
+      type: string
+      enum: [setting, kept, fixed]
+      x-enum-varnames: [RetentionKindSetting, RetentionKindKept, RetentionKindFixed]
+      description: setting (a company may turn it on), kept (statutory, no erase option) or fixed (the Aadhaar rule).
+    title:
+      type: string
+    covers:
+      type: string
+      description: What the category holds, and what stays.
+    countsFrom:
+      type: [string, "null"]
+      description: The date a period counts from (settings only).
+    legalBasis:
+      type: string
+      description: The note on its legal basis, with who confirms it. Not legal advice.
+    source:
+      type: string
+      description: The decision the category and its default come from.
+    months:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 1200
+      description: For a setting, the months kept (null keeps it indefinitely, the default); null for the others.
+RetentionRun:
+  type: object
+  description: A day the retention job ran for the company, with how many rows each category removed (counts only).
+  required: [runOn, lastRanAt, complete, counts]
+  properties:
+    runOn:
+      type: string
+      format: date
+    lastRanAt:
+      type: string
+      format: date-time
+    complete:
+      type: boolean
+      description: False while the batch limit left rows for the next hourly pass.
+    counts:
+      type: object
+      additionalProperties:
+        type: integer
+      description: Rows removed by category key; aadhaar is the fixed Aadhaar rule.
+RetentionSettings:
+  type: object
+  description: >-
+    The company's retention settings (area retention, IMP-152): versioned, audited, lockable by an org
+    admin. A period applies once it has been in force for safetyDelayDays, at the longer of the old and
+    new periods, so a mistaken change can be undone before anything goes.
+  required: [categories, safetyDelayDays, source, version, runs, objectsWaiting, objectsStuck]
+  properties:
+    categories:
+      type: array
+      items:
+        $ref: "#/RetentionCategory"
+    safetyDelayDays:
+      type: integer
+    source:
+      type: string
+    version:
+      type: string
+      description: The ETag value for If-Match.
+    runs:
+      type: array
+      maxItems: 14
+      items:
+        $ref: "#/RetentionRun"
+      description: The latest runs, newest first.
+    objectsWaiting:
+      type: integer
+      description: Stored objects of deleted files still waiting for the worker to remove them.
+    objectsStuck:
+      type: integer
+      description: Of those, the ones that failed 10 times and wait for an operator.
+RetentionPeriods:
+  type: object
+  additionalProperties: false
+  description: Every category's period in months, 1 to 1200 (422 with its pointer); null keeps it indefinitely.
+  required: [attendance, leave, timesheets, helpdesk, notifications, documents, formerEmployeeDetails]
+  properties:
+    attendance:
+      type: [integer, "null"]
+    leave:
+      type: [integer, "null"]
+    timesheets:
+      type: [integer, "null"]
+    helpdesk:
+      type: [integer, "null"]
+    notifications:
+      type: [integer, "null"]
+    documents:
+      type: [integer, "null"]
+    formerEmployeeDetails:
+      type: [integer, "null"]
+ErasureItem:
+  type: object
+  description: One kind of record an erasure takes or keeps, with how many there are and why. Counts only, never a value.
+  required: [key, action, title, count, reason]
+  properties:
+    key:
+      type: string
+    action:
+      type: string
+      enum: [erase, keep]
+      x-enum-varnames: [ErasureItemActionErase, ErasureItemActionKeep]
+    title:
+      type: string
+    count:
+      type: integer
+    reason:
+      type: string
+ErasurePerson:
+  type: object
+  required: [id, employeeCode, name, exitDate]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employeeCode:
+      type: string
+    name:
+      type: string
+    exitDate:
+      type: [string, "null"]
+      format: date
+ErasurePreview:
+  type: object
+  description: What erasing a former employee's personal data would take and keep.
+  required: [employee, erasable, items]
+  properties:
+    employee:
+      $ref: "#/ErasurePerson"
+    erasable:
+      type: boolean
+      description: False unless the employee has left (status exited).
+    items:
+      type: array
+      items:
+        $ref: "#/ErasureItem"
+ErasureRequest:
+  type: object
+  description: A request to erase a former employee's non-statutory personal data. Another holder approves it, which erases at once; it cannot be undone.
+  required: [id, employee, reason, status, requestedBy, requestedAt, mine, decidedBy, decidedAt, decisionNote, preview, result, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "#/ErasurePerson"
+    reason:
+      type: string
+    status:
+      type: string
+      enum: [pending, approved, rejected, cancelled]
+    requestedBy:
+      type: string
+      description: The asker's name.
+    requestedAt:
+      type: string
+      format: date-time
+    mine:
+      type: boolean
+      description: "The caller asked: they may cancel, never approve or reject."
+    decidedBy:
+      type: [string, "null"]
+    decidedAt:
+      type: [string, "null"]
+      format: date-time
+    decisionNote:
+      type: [string, "null"]
+    preview:
+      type: array
+      items:
+        $ref: "#/ErasureItem"
+      description: What it would take and keep when asked.
+    result:
+      type: [array, "null"]
+      items:
+        $ref: "#/ErasureItem"
+      description: What the approved erasure took.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+ErasureRequests:
+  type: object
+  required: [data, formerEmployees]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/ErasureRequest"
+    formerEmployees:
+      type: array
+      items:
+        $ref: "#/ErasurePerson"
+      description: The company's former employees, latest first (at most 1000), to choose whom a request is about.
+ErasureRequestInput:
+  type: object
+  additionalProperties: false
+  required: [employeeId, reason]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    reason:
+      type: string
+      minLength: 10
+      maxLength: 1000
+      description: Why (10 to 1,000 characters, 422 /reason); kept with the request, never in the audit log.
+ErasureApproval:
+  type: object
+  additionalProperties: false
+  required: [confirm]
+  properties:
+    confirm:
+      type: boolean
+      description: "Must be true (422 /confirm): the erasure cannot be undone."
+    note:
+      type: [string, "null"]
+      maxLength: 1000
+ErasureRejection:
+  type: object
+  additionalProperties: false
+  required: [note]
+  properties:
+    note:
+      type: string
+      minLength: 3
+      maxLength: 1000
+      description: Why not (3 to 1,000 characters, 422 /note).

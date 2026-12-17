@@ -56,6 +56,7 @@ INSERT INTO expected_use VALUES
   ('hr', 'exits.manage'), ('it_admin', 'exits.clear.it'), ('payroll', 'exits.clear.finance'), -- 00055 (IMP-124)
   ('hr', 'policies.manage'), -- 00084 (IMP-176)
   ('hr', 'appraisals.manage'), -- 00088 (IMP-182)
+  ('hr', 'employees.erasure.manage'), -- 00089 (IMP-185)
   ('payroll', 'approvals.decide'), ('payroll', 'holidays.view'), ('payroll', 'organization.settings.view'), ('payroll', 'organization.structure.view'),
   ('finance_viewer', 'holidays.view'), ('finance_viewer', 'projects.billing.view'),
   ('it_admin', 'approvals.decide'), ('it_admin', 'holidays.view'), ('it_admin', 'organization.structure.view'), ('it_admin', 'projects.assignments.manage'),

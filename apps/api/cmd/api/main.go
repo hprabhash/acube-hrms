@@ -92,7 +92,11 @@ func runWorker(ctx context.Context, getenv config.Lookup, stderr io.Writer) erro
 		return errors.New("ACUBE_DB_WORKER_URL: cannot create the pool")
 	}
 	defer pool.Close()
-	client, err := jobs.NewWorkerClient(pool, log)
+	opts, err := workerOptions(cfg)
+	if err != nil {
+		return err
+	}
+	client, err := jobs.NewWorkerClientWith(pool, log, opts)
 	if err != nil {
 		return fmt.Errorf("worker: %w", err)
 	}
@@ -236,6 +240,25 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 	err = server.Run(ctx, srv, ln, shutdownGrace)
 	log.Info("stopped", "clean", err == nil)
 	return err
+}
+
+// workerOptions gives the worker the file storage its object sweeper removes from (IMP-185), when
+// one is configured: local only; the S3 adapter is not built (KL-28). Without storage the sweeper
+// is not run and the queued objects wait (shown on Settings › Data retention). The worker never
+// presigns, so the local adapter's base URL is a placeholder.
+func workerOptions(cfg config.WorkerConfig) (jobs.WorkerOptions, error) {
+	switch cfg.StorageProvider {
+	case "":
+		return jobs.WorkerOptions{}, nil
+	case "local":
+		store, err := storagelocal.New(cfg.StorageLocalRoot, "http://worker.invalid"+server.StoragePath, cfg.StorageLocalSigningKey.Reveal(), time.Now)
+		if err != nil {
+			return jobs.WorkerOptions{}, err
+		}
+		return jobs.WorkerOptions{Storage: store}, nil
+	default:
+		return jobs.WorkerOptions{}, fmt.Errorf("worker: the %s storage adapter is not built (KL-28)", cfg.StorageProvider)
+	}
 }
 
 // uploadProviders builds private storage and the malware scanner for uploads (IMP-119). The

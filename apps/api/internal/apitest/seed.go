@@ -508,7 +508,27 @@ func SeedBrowser(e *Env) {
 		// Manu, writes her self-review and Manu rates her. Accounts of their own keep the shared ones
 		// under the sign-in limit (KL-115).
 		seedBrowserAppraisals(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "920", 1))
+		// The retention and erasure journey (IMP-186): Ria manages the organisation settings for every
+		// branch; Era asks to erase Leena's personal data and Ezra approves it. Accounts of their own
+		// keep the shared ones under the sign-in limit (KL-115).
+		seedBrowserPrivacy(e, t.tenant, t.email, strings.Replace(t.code, "900", "922", 1))
 	}
+}
+
+// seedBrowserPrivacy gives the retention and erasure journey (IMP-186) an org admin for the settings
+// (ria@..., "Ria Retention"), two HR people holding employees.erasure.manage for every branch
+// (era@..., "Era Erasure"; ezra@..., "Ezra Approver") and a former employee with contact details and
+// no sign-in (Leena L, left 60 days ago). Fictional data only.
+func seedBrowserPrivacy(e *Env, tenant, adminEmail, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(e.User(tenant, at("ria"), "Ria Retention"), "organization.settings.view", "organization.settings.manage")
+	e.Grant(e.User(tenant, at("era"), "Era Erasure"), "employees.erasure.manage")
+	e.Grant(e.User(tenant, at("ezra"), "Ezra Approver"), "employees.erasure.manage")
+	e.Exec(`INSERT INTO employees (tenant_id, employee_code, first_name, last_name, work_email, joining_date, status, exit_date,
+	    personal_email, mobile_phone, current_address)
+	  VALUES ($1, $2, 'Leena', 'L', $3, '2025-01-06', 'exited', current_date - 60, 'leena.home@example.test', '9000000922', '12 Imaginary Lane')`,
+		tenant, code, at("leena"))
 }
 
 // seedBrowserAppraisals gives the appraisals journey (IMP-183) an HR person who manages appraisals

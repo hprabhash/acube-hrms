@@ -1,0 +1,386 @@
+# Data retention and erasure (IMP-185; owner decision 2026-12-16 F7, amending item 18; BR-DATA-001).
+# The retention settings are area retention of IMP-152 (org admin, all branches): every category is
+# off by default and data is kept indefinitely; a period applies once in force for 7 days; statutory
+# records have no erase option; the Aadhaar digits always go at exit + 1 year. The erasure is HR's
+# (employees.erasure.manage, all branches): a former employee's non-statutory personal data, asked for
+# with a reason and approved by another holder; audited with counts only; it cannot be undone.
+# Provisional: the legal adviser confirms the categories, periods and what is kept. No compliance claim.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  employeeId: &employeeId
+    name: employeeId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  requestIdPath: &requestIdPath
+    name: erasureRequestId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_read: &read
+  permission: organization.settings.view
+  scopes: [all]
+  resourceCheck: The caller's organization only; organization.settings.manage also reads.
+_write: &write
+  permission: organization.settings.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only; the caller's organization only.
+_erasure: &erasure
+  permission: employees.erasure.manage
+  scopes: [all]
+  resourceCheck: >-
+    All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to
+    erase their own record; the asker never approves or rejects their own request.
+
+_attendance: &attendance
+  key: attendance
+  kind: setting
+  title: Attendance
+  covers: Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.
+  countsFrom: The day worked
+  legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
+  source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
+  months: null
+_payroll: &payroll
+  key: payroll
+  kind: kept
+  title: Payroll and wage records
+  covers: Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.
+  countsFrom: null
+  legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
+  source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
+  months: null
+_settings: &settings
+  categories: [*attendance, *payroll]
+  safetyDelayDays: 7
+  source: "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)"
+  version: '"1734400000000000"'
+  runs:
+    - { runOn: "2026-12-17", lastRanAt: "2026-12-17T00:30:00Z", complete: true, counts: { aadhaar: 0 } }
+  objectsWaiting: 0
+  objectsStuck: 0
+_lata: &lata
+  id: 00000000-0000-7000-8000-0000000113f2
+  employeeCode: ATS-000302
+  name: Lata L
+  exitDate: "2026-10-18"
+_preview: &preview
+  - { key: contact_details, action: erase, title: Contact details, count: 6, reason: "Personal email, mobile, addresses and the emergency contact." }
+  - { key: payroll, action: keep, title: Payroll and wage records, count: 14, reason: "Statutory: kept with no erase option." }
+_request: &request
+  id: 00000000-0000-7000-8000-0000000185a1
+  employee: *lata
+  reason: Asked by the former employee in writing on 2 December.
+  status: pending
+  requestedBy: Hema HR
+  requestedAt: "2026-12-17T09:00:00Z"
+  mine: false
+  decidedBy: null
+  decidedAt: null
+  decisionNote: null
+  preview: *preview
+  result: null
+  version: '"1"'
+
+retention-settings:
+  get:
+    operationId: getRetentionSettings
+    tags: [Organization]
+    summary: Data retention settings
+    description: >-
+      Every data category with what it covers, its legal basis note, its source and, for a category a
+      company may turn on, its period (null: kept indefinitely, the default); the statutory records kept
+      with no erase option; the fixed Aadhaar rule; the latest runs and how many stored objects wait to
+      be removed. Provisional: the legal adviser confirms; nothing here is a compliance claim.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/RetentionSettings"
+            example: *settings
+  put:
+    operationId: updateRetentionSettings
+    tags: [Organization]
+    summary: Change the data retention periods
+    description: >-
+      A new version of the retention area (IMP-152), applying once in force for 7 days. Each period is
+      1 to 1200 months or null to keep indefinitely (422 with its pointer, for example /attendance). An
+      unchanged save records nothing. A locked area is 409 setting_locked; a stale If-Match 412.
+    security: *unsafe
+    x-acube-authorization: *write
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: retention.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/RetentionPeriods"
+          example: { attendance: null, leave: null, timesheets: 36, helpdesk: 24, notifications: 12, documents: null, formerEmployeeDetails: null }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/RetentionSettings"
+            example: *settings
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+erasure-preview:
+  get:
+    operationId: getErasurePreview
+    tags: [Employees]
+    summary: Preview an erasure
+    description: >-
+      What erasing the employee's non-statutory personal data would take and what it keeps, and why,
+      as counts only. erasable is false unless the employee has left. Another organization's employee is
+      404.
+    x-acube-authorization: *erasure
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *employeeId
+    responses:
+      <<: *guarded
+      "200":
+        description: The preview.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/ErasurePreview"
+            example: { employee: *lata, erasable: true, items: *preview }
+      "404": *r404
+
+erasure-requests:
+  get:
+    operationId: listErasureRequests
+    tags: [Employees]
+    summary: Erasure requests
+    description: The organization's erasure requests, pending first then newest (at most 500), and its former employees to choose from.
+    x-acube-authorization: *erasure
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/ErasureRequests"
+            example: { data: [*request], formerEmployees: [*lata] }
+  post:
+    operationId: createErasureRequest
+    tags: [Employees]
+    summary: Ask for an erasure
+    description: >-
+      Asks to erase a former employee's non-statutory personal data, with a reason (10 to 1,000
+      characters, 422 /reason). Only a former employee (422 /employeeId not_exited), never the caller's
+      own record (403), one pending request per person (409 duplicate). Another holder approves it.
+      Audited without the reason.
+    security: *unsafe
+    x-acube-authorization: *erasure
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.erasure_requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/ErasureRequestInput"
+          example: { employeeId: 00000000-0000-7000-8000-0000000113f2, reason: Asked by the former employee in writing on 2 December. }
+    responses:
+      <<: *guarded
+      "201":
+        description: Asked.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/ErasureRequest"
+            example: { <<: *request, mine: true }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+erasure-request-approve:
+  post:
+    operationId: approveErasureRequest
+    tags: [Employees]
+    summary: Approve an erasure
+    description: >-
+      Erases the former employee's non-statutory personal data at once, as the preview showed: contact
+      details, Aadhaar digits and card, personal documents and their files, their notifications and help
+      desk tickets, the exit interview's notes. Payroll, tax, PF/ESI, settlement and work records, the
+      employment letters and the audit log stay. confirm must be true (422 /confirm). Never the asker
+      (403). A decided request is 409 not_pending; a stale If-Match 412. Cannot be undone. Audited
+      employee.erasure_approved, and employee.personal_data_erased with counts only.
+    security: *unsafe
+    x-acube-authorization: *erasure
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.erasure_approved
+    parameters:
+      - *requestIdPath
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/ErasureApproval"
+          example: { confirm: true, note: Checked with payroll. }
+    responses:
+      <<: *guarded
+      "200":
+        description: Approved and erased.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/ErasureRequest"
+            example: { <<: *request, status: approved, decidedBy: Indu HR, decidedAt: "2026-12-17T10:00:00Z", decisionNote: Checked with payroll., result: *preview, version: '"2"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+erasure-request-reject:
+  post:
+    operationId: rejectErasureRequest
+    tags: [Employees]
+    summary: Reject an erasure
+    description: Rejects the request with a note (3 to 1,000 characters, 422 /note); nothing is erased. Never the asker (403). A decided request is 409 not_pending; a stale If-Match 412.
+    security: *unsafe
+    x-acube-authorization: *erasure
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.erasure_rejected
+    parameters:
+      - *requestIdPath
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/ErasureRejection"
+          example: { note: Payroll queries are still open. }
+    responses:
+      <<: *guarded
+      "200":
+        description: Rejected.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/ErasureRequest"
+            example: { <<: *request, status: rejected, decidedBy: Indu HR, decidedAt: "2026-12-17T10:00:00Z", decisionNote: Payroll queries are still open., version: '"2"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+erasure-request-cancel:
+  post:
+    operationId: cancelErasureRequest
+    tags: [Employees]
+    summary: Cancel an erasure request
+    description: The asker withdraws their pending request (403 for anyone else); nothing is erased. A decided request is 409 not_pending; a stale If-Match 412.
+    security: *unsafe
+    x-acube-authorization: *erasure
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.erasure_cancelled
+    parameters:
+      - *requestIdPath
+      - *ifMatch
+    responses:
+      <<: *guarded
+      "200":
+        description: Cancelled.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/ErasureRequest"
+            example: { <<: *request, status: cancelled, mine: true, decidedBy: Hema HR, decidedAt: "2026-12-17T10:00:00Z", version: '"2"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "428": *r428

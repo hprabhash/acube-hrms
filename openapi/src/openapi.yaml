@@ -475,6 +475,18 @@ paths:
     $ref: paths/appraisals.yaml#/hr-appraisal-appraiser
   /appraisal-settings:
     $ref: paths/appraisals.yaml#/settings
+  /retention-settings:
+    $ref: paths/privacy.yaml#/retention-settings
+  /hr/erasure/employees/{employeeId}/preview:
+    $ref: paths/privacy.yaml#/erasure-preview
+  /hr/erasure-requests:
+    $ref: paths/privacy.yaml#/erasure-requests
+  /hr/erasure-requests/{erasureRequestId}/approve:
+    $ref: paths/privacy.yaml#/erasure-request-approve
+  /hr/erasure-requests/{erasureRequestId}/reject:
+    $ref: paths/privacy.yaml#/erasure-request-reject
+  /hr/erasure-requests/{erasureRequestId}/cancel:
+    $ref: paths/privacy.yaml#/erasure-request-cancel
   /hr/onboarding:
     $ref: paths/onboarding.yaml#/hr-onboarding
   /hr/onboarding/settings:
@@ -859,6 +871,11 @@ x-acube-permission-catalogue:
     {
       description: Create and change employee records and positions.,
       matrix: Employee records (C E),
+    }
+  employees.erasure.manage:
+    {
+      description: "Ask for, approve or reject the erasure of a former employee's non-statutory personal data (all branches); another holder approves; it cannot be undone (IMP-185, provisional name). Sensitive.",
+      matrix: "Data erasure (C a for hr)",
     }
   employees.bank.view:
     {

@@ -2191,6 +2191,110 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/erasure-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Erasure requests
+         * @description The organization's erasure requests, pending first then newest (at most 500), and its former employees to choose from.
+         */
+        readonly get: operations["listErasureRequests"];
+        readonly put?: never;
+        /**
+         * Ask for an erasure
+         * @description Asks to erase a former employee's non-statutory personal data, with a reason (10 to 1,000 characters, 422 /reason). Only a former employee (422 /employeeId not_exited), never the caller's own record (403), one pending request per person (409 duplicate). Another holder approves it. Audited without the reason.
+         */
+        readonly post: operations["createErasureRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/erasure-requests/{erasureRequestId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve an erasure
+         * @description Erases the former employee's non-statutory personal data at once, as the preview showed: contact details, Aadhaar digits and card, personal documents and their files, their notifications and help desk tickets, the exit interview's notes. Payroll, tax, PF/ESI, settlement and work records, the employment letters and the audit log stay. confirm must be true (422 /confirm). Never the asker (403). A decided request is 409 not_pending; a stale If-Match 412. Cannot be undone. Audited employee.erasure_approved, and employee.personal_data_erased with counts only.
+         */
+        readonly post: operations["approveErasureRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/erasure-requests/{erasureRequestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel an erasure request
+         * @description The asker withdraws their pending request (403 for anyone else); nothing is erased. A decided request is 409 not_pending; a stale If-Match 412.
+         */
+        readonly post: operations["cancelErasureRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/erasure-requests/{erasureRequestId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject an erasure
+         * @description Rejects the request with a note (3 to 1,000 characters, 422 /note); nothing is erased. Never the asker (403). A decided request is 409 not_pending; a stale If-Match 412.
+         */
+        readonly post: operations["rejectErasureRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/erasure/employees/{employeeId}/preview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Preview an erasure
+         * @description What erasing the employee's non-statutory personal data would take and what it keeps, and why, as counts only. erasable is false unless the employee has left. Another organization's employee is 404.
+         */
+        readonly get: operations["getErasurePreview"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/exits": {
         readonly parameters: {
             readonly query?: never;
@@ -7039,6 +7143,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/retention-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Data retention settings
+         * @description Every data category with what it covers, its legal basis note, its source and, for a category a company may turn on, its period (null: kept indefinitely, the default); the statutory records kept with no erase option; the fixed Aadhaar rule; the latest runs and how many stored objects wait to be removed. Provisional: the legal adviser confirms; nothing here is a compliance claim.
+         */
+        readonly get: operations["getRetentionSettings"];
+        /**
+         * Change the data retention periods
+         * @description A new version of the retention area (IMP-152), applying once in force for 7 days. Each period is 1 to 1200 months or null to keep indefinitely (422 with its pointer, for example /attendance). An unchanged save records nothing. A locked area is 409 setting_locked; a stale If-Match 412.
+         */
+        readonly put: operations["updateRetentionSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -9408,6 +9536,75 @@ export type components = {
          * @enum {string|null}
          */
         readonly EpsExclusion: "joined_above_ceiling" | "other" | null;
+        readonly ErasureApproval: {
+            /** @description Must be true (422 /confirm): the erasure cannot be undone. */
+            readonly confirm: boolean;
+            readonly note?: string | null;
+        };
+        /** @description One kind of record an erasure takes or keeps, with how many there are and why. Counts only, never a value. */
+        readonly ErasureItem: {
+            /** @enum {string} */
+            readonly action: "erase" | "keep";
+            readonly count: number;
+            readonly key: string;
+            readonly reason: string;
+            readonly title: string;
+        };
+        readonly ErasurePerson: {
+            readonly employeeCode: string;
+            /** Format: date */
+            readonly exitDate: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        /** @description What erasing a former employee's personal data would take and keep. */
+        readonly ErasurePreview: {
+            readonly employee: components["schemas"]["ErasurePerson"];
+            /** @description False unless the employee has left (status exited). */
+            readonly erasable: boolean;
+            readonly items: readonly components["schemas"]["ErasureItem"][];
+        };
+        readonly ErasureRejection: {
+            /** @description Why not (3 to 1,000 characters, 422 /note). */
+            readonly note: string;
+        };
+        /** @description A request to erase a former employee's non-statutory personal data. Another holder approves it, which erases at once; it cannot be undone. */
+        readonly ErasureRequest: {
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decidedBy: string | null;
+            readonly decisionNote: string | null;
+            readonly employee: components["schemas"]["ErasurePerson"];
+            /** Format: uuid */
+            readonly id: string;
+            /** @description The caller asked: they may cancel, never approve or reject. */
+            readonly mine: boolean;
+            /** @description What it would take and keep when asked. */
+            readonly preview: readonly components["schemas"]["ErasureItem"][];
+            readonly reason: string;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** @description The asker's name. */
+            readonly requestedBy: string;
+            /** @description What the approved erasure took. */
+            readonly result: readonly components["schemas"]["ErasureItem"][] | null;
+            /** @enum {string} */
+            readonly status: "pending" | "approved" | "rejected" | "cancelled";
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly ErasureRequestInput: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            /** @description Why (10 to 1,000 characters, 422 /reason); kept with the request, never in the audit log. */
+            readonly reason: string;
+        };
+        readonly ErasureRequests: {
+            readonly data: readonly components["schemas"]["ErasureRequest"][];
+            /** @description The company's former employees, latest first (at most 1000), to choose whom a request is about. */
+            readonly formerEmployees: readonly components["schemas"]["ErasurePerson"][];
+        };
         /** @description An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers. */
         readonly Exit: components["schemas"]["ExitSummary"] & {
             /** Format: date-time */
@@ -11999,7 +12196,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals" | "retention";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -12458,6 +12655,64 @@ export type components = {
             /** Format: uuid */
             readonly projectId: string | null;
             readonly projectName: string | null;
+        };
+        /** @description A data category of the retention settings, as the catalogue describes it. */
+        readonly RetentionCategory: {
+            /** @description The date a period counts from (settings only). */
+            readonly countsFrom: string | null;
+            /** @description What the category holds, and what stays. */
+            readonly covers: string;
+            /** @description The category's key; a setting's key names its field of RetentionPeriods. */
+            readonly key: string;
+            /**
+             * @description setting (a company may turn it on), kept (statutory, no erase option) or fixed (the Aadhaar rule).
+             * @enum {string}
+             */
+            readonly kind: "setting" | "kept" | "fixed";
+            /** @description The note on its legal basis, with who confirms it. Not legal advice. */
+            readonly legalBasis: string;
+            /** @description For a setting, the months kept (null keeps it indefinitely, the default); null for the others. */
+            readonly months: number | null;
+            /** @description The decision the category and its default come from. */
+            readonly source: string;
+            readonly title: string;
+        };
+        /** @description Every category's period in months, 1 to 1200 (422 with its pointer); null keeps it indefinitely. */
+        readonly RetentionPeriods: {
+            readonly attendance: number | null;
+            readonly documents: number | null;
+            readonly formerEmployeeDetails: number | null;
+            readonly helpdesk: number | null;
+            readonly leave: number | null;
+            readonly notifications: number | null;
+            readonly timesheets: number | null;
+        };
+        /** @description A day the retention job ran for the company, with how many rows each category removed (counts only). */
+        readonly RetentionRun: {
+            /** @description False while the batch limit left rows for the next hourly pass. */
+            readonly complete: boolean;
+            /** @description Rows removed by category key; aadhaar is the fixed Aadhaar rule. */
+            readonly counts: {
+                readonly [key: string]: number;
+            };
+            /** Format: date-time */
+            readonly lastRanAt: string;
+            /** Format: date */
+            readonly runOn: string;
+        };
+        /** @description The company's retention settings (area retention, IMP-152): versioned, audited, lockable by an org admin. A period applies once it has been in force for safetyDelayDays, at the longer of the old and new periods, so a mistaken change can be undone before anything goes. */
+        readonly RetentionSettings: {
+            readonly categories: readonly components["schemas"]["RetentionCategory"][];
+            /** @description Of those, the ones that failed 10 times and wait for an operator. */
+            readonly objectsStuck: number;
+            /** @description Stored objects of deleted files still waiting for the worker to remove them. */
+            readonly objectsWaiting: number;
+            /** @description The latest runs, newest first. */
+            readonly runs: readonly components["schemas"]["RetentionRun"][];
+            readonly safetyDelayDays: number;
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
         };
         /** @enum {string} */
         readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
@@ -21736,6 +21991,467 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listErasureRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000185a1",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000113f2",
+                     *             "employeeCode": "ATS-000302",
+                     *             "name": "Lata L",
+                     *             "exitDate": "2026-10-18"
+                     *           },
+                     *           "reason": "Asked by the former employee in writing on 2 December.",
+                     *           "status": "pending",
+                     *           "requestedBy": "Hema HR",
+                     *           "requestedAt": "2026-12-17T09:00:00Z",
+                     *           "mine": false,
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionNote": null,
+                     *           "preview": [
+                     *             {
+                     *               "key": "contact_details",
+                     *               "action": "erase",
+                     *               "title": "Contact details",
+                     *               "count": 6,
+                     *               "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *             },
+                     *             {
+                     *               "key": "payroll",
+                     *               "action": "keep",
+                     *               "title": "Payroll and wage records",
+                     *               "count": 14,
+                     *               "reason": "Statutory: kept with no erase option."
+                     *             }
+                     *           ],
+                     *           "result": null,
+                     *           "version": "\"1\""
+                     *         }
+                     *       ],
+                     *       "formerEmployees": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000113f2",
+                     *           "employeeCode": "ATS-000302",
+                     *           "name": "Lata L",
+                     *           "exitDate": "2026-10-18"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasureRequests"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createErasureRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000113f2",
+                 *       "reason": "Asked by the former employee in writing on 2 December."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ErasureRequestInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Asked. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000185a1",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000113f2",
+                     *         "employeeCode": "ATS-000302",
+                     *         "name": "Lata L",
+                     *         "exitDate": "2026-10-18"
+                     *       },
+                     *       "reason": "Asked by the former employee in writing on 2 December.",
+                     *       "status": "pending",
+                     *       "requestedBy": "Hema HR",
+                     *       "requestedAt": "2026-12-17T09:00:00Z",
+                     *       "mine": true,
+                     *       "decidedBy": null,
+                     *       "decidedAt": null,
+                     *       "decisionNote": null,
+                     *       "preview": [
+                     *         {
+                     *           "key": "contact_details",
+                     *           "action": "erase",
+                     *           "title": "Contact details",
+                     *           "count": 6,
+                     *           "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "action": "keep",
+                     *           "title": "Payroll and wage records",
+                     *           "count": 14,
+                     *           "reason": "Statutory: kept with no erase option."
+                     *         }
+                     *       ],
+                     *       "result": null,
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasureRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approveErasureRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly erasureRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "confirm": true,
+                 *       "note": "Checked with payroll."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ErasureApproval"];
+            };
+        };
+        readonly responses: {
+            /** @description Approved and erased. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000185a1",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000113f2",
+                     *         "employeeCode": "ATS-000302",
+                     *         "name": "Lata L",
+                     *         "exitDate": "2026-10-18"
+                     *       },
+                     *       "reason": "Asked by the former employee in writing on 2 December.",
+                     *       "status": "approved",
+                     *       "requestedBy": "Hema HR",
+                     *       "requestedAt": "2026-12-17T09:00:00Z",
+                     *       "mine": false,
+                     *       "decidedBy": "Indu HR",
+                     *       "decidedAt": "2026-12-17T10:00:00Z",
+                     *       "decisionNote": "Checked with payroll.",
+                     *       "preview": [
+                     *         {
+                     *           "key": "contact_details",
+                     *           "action": "erase",
+                     *           "title": "Contact details",
+                     *           "count": 6,
+                     *           "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "action": "keep",
+                     *           "title": "Payroll and wage records",
+                     *           "count": 14,
+                     *           "reason": "Statutory: kept with no erase option."
+                     *         }
+                     *       ],
+                     *       "result": [
+                     *         {
+                     *           "key": "contact_details",
+                     *           "action": "erase",
+                     *           "title": "Contact details",
+                     *           "count": 6,
+                     *           "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "action": "keep",
+                     *           "title": "Payroll and wage records",
+                     *           "count": 14,
+                     *           "reason": "Statutory: kept with no erase option."
+                     *         }
+                     *       ],
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasureRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelErasureRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly erasureRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000185a1",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000113f2",
+                     *         "employeeCode": "ATS-000302",
+                     *         "name": "Lata L",
+                     *         "exitDate": "2026-10-18"
+                     *       },
+                     *       "reason": "Asked by the former employee in writing on 2 December.",
+                     *       "status": "cancelled",
+                     *       "requestedBy": "Hema HR",
+                     *       "requestedAt": "2026-12-17T09:00:00Z",
+                     *       "mine": true,
+                     *       "decidedBy": "Hema HR",
+                     *       "decidedAt": "2026-12-17T10:00:00Z",
+                     *       "decisionNote": null,
+                     *       "preview": [
+                     *         {
+                     *           "key": "contact_details",
+                     *           "action": "erase",
+                     *           "title": "Contact details",
+                     *           "count": 6,
+                     *           "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "action": "keep",
+                     *           "title": "Payroll and wage records",
+                     *           "count": 14,
+                     *           "reason": "Statutory: kept with no erase option."
+                     *         }
+                     *       ],
+                     *       "result": null,
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasureRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectErasureRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly erasureRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "Payroll queries are still open."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ErasureRejection"];
+            };
+        };
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000185a1",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000113f2",
+                     *         "employeeCode": "ATS-000302",
+                     *         "name": "Lata L",
+                     *         "exitDate": "2026-10-18"
+                     *       },
+                     *       "reason": "Asked by the former employee in writing on 2 December.",
+                     *       "status": "rejected",
+                     *       "requestedBy": "Hema HR",
+                     *       "requestedAt": "2026-12-17T09:00:00Z",
+                     *       "mine": false,
+                     *       "decidedBy": "Indu HR",
+                     *       "decidedAt": "2026-12-17T10:00:00Z",
+                     *       "decisionNote": "Payroll queries are still open.",
+                     *       "preview": [
+                     *         {
+                     *           "key": "contact_details",
+                     *           "action": "erase",
+                     *           "title": "Contact details",
+                     *           "count": 6,
+                     *           "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "action": "keep",
+                     *           "title": "Payroll and wage records",
+                     *           "count": 14,
+                     *           "reason": "Statutory: kept with no erase option."
+                     *         }
+                     *       ],
+                     *       "result": null,
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasureRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getErasurePreview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The preview. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000113f2",
+                     *         "employeeCode": "ATS-000302",
+                     *         "name": "Lata L",
+                     *         "exitDate": "2026-10-18"
+                     *       },
+                     *       "erasable": true,
+                     *       "items": [
+                     *         {
+                     *           "key": "contact_details",
+                     *           "action": "erase",
+                     *           "title": "Contact details",
+                     *           "count": 6,
+                     *           "reason": "Personal email, mobile, addresses and the emergency contact."
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "action": "keep",
+                     *           "title": "Payroll and wage records",
+                     *           "count": 14,
+                     *           "reason": "Statutory: kept with no erase option."
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasurePreview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -40493,6 +41209,162 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PlannerSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getRetentionSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "key": "attendance",
+                     *           "kind": "setting",
+                     *           "title": "Attendance",
+                     *           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+                     *           "countsFrom": "The day worked",
+                     *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+                     *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+                     *           "months": null
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "kind": "kept",
+                     *           "title": "Payroll and wage records",
+                     *           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+                     *           "countsFrom": null,
+                     *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+                     *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+                     *           "months": null
+                     *         }
+                     *       ],
+                     *       "safetyDelayDays": 7,
+                     *       "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+                     *       "version": "\"1734400000000000\"",
+                     *       "runs": [
+                     *         {
+                     *           "runOn": "2026-12-17",
+                     *           "lastRanAt": "2026-12-17T00:30:00Z",
+                     *           "complete": true,
+                     *           "counts": {
+                     *             "aadhaar": 0
+                     *           }
+                     *         }
+                     *       ],
+                     *       "objectsWaiting": 0,
+                     *       "objectsStuck": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RetentionSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateRetentionSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "attendance": null,
+                 *       "leave": null,
+                 *       "timesheets": 36,
+                 *       "helpdesk": 24,
+                 *       "notifications": 12,
+                 *       "documents": null,
+                 *       "formerEmployeeDetails": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RetentionPeriods"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "key": "attendance",
+                     *           "kind": "setting",
+                     *           "title": "Attendance",
+                     *           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+                     *           "countsFrom": "The day worked",
+                     *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+                     *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+                     *           "months": null
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "kind": "kept",
+                     *           "title": "Payroll and wage records",
+                     *           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+                     *           "countsFrom": null,
+                     *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+                     *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+                     *           "months": null
+                     *         }
+                     *       ],
+                     *       "safetyDelayDays": 7,
+                     *       "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+                     *       "version": "\"1734400000000000\"",
+                     *       "runs": [
+                     *         {
+                     *           "runOn": "2026-12-17",
+                     *           "lastRanAt": "2026-12-17T00:30:00Z",
+                     *           "complete": true,
+                     *           "counts": {
+                     *             "aadhaar": 0
+                     *           }
+                     *         }
+                     *       ],
+                     *       "objectsWaiting": 0,
+                     *       "objectsStuck": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RetentionSettings"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

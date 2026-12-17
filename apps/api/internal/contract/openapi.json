@@ -24728,6 +24728,939 @@
     }
    }
   },
+  "/retention-settings": {
+   "get": {
+    "operationId": "getRetentionSettings",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Data retention settings",
+    "description": "Every data category with what it covers, its legal basis note, its source and, for a category a company may turn on, its period (null: kept indefinitely, the default); the statutory records kept with no erase option; the fixed Aadhaar rule; the latest runs and how many stored objects wait to be removed. Provisional: the legal adviser confirms; nothing here is a compliance claim.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; organization.settings.manage also reads."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RetentionSettings"
+        },
+        "example": {
+         "categories": [
+          {
+           "key": "attendance",
+           "kind": "setting",
+           "title": "Attendance",
+           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+           "countsFrom": "The day worked",
+           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+           "months": null
+          },
+          {
+           "key": "payroll",
+           "kind": "kept",
+           "title": "Payroll and wage records",
+           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+           "countsFrom": null,
+           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+           "months": null
+          }
+         ],
+         "safetyDelayDays": 7,
+         "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+         "version": "\"1734400000000000\"",
+         "runs": [
+          {
+           "runOn": "2026-12-17",
+           "lastRanAt": "2026-12-17T00:30:00Z",
+           "complete": true,
+           "counts": {
+            "aadhaar": 0
+           }
+          }
+         ],
+         "objectsWaiting": 0,
+         "objectsStuck": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateRetentionSettings",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Change the data retention periods",
+    "description": "A new version of the retention area (IMP-152), applying once in force for 7 days. Each period is 1 to 1200 months or null to keep indefinitely (422 with its pointer, for example /attendance). An unchanged save records nothing. A locked area is 409 setting_locked; a stale If-Match 412.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "retention.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RetentionPeriods"
+       },
+       "example": {
+        "attendance": null,
+        "leave": null,
+        "timesheets": 36,
+        "helpdesk": 24,
+        "notifications": 12,
+        "documents": null,
+        "formerEmployeeDetails": null
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RetentionSettings"
+        },
+        "example": {
+         "categories": [
+          {
+           "key": "attendance",
+           "kind": "setting",
+           "title": "Attendance",
+           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+           "countsFrom": "The day worked",
+           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+           "months": null
+          },
+          {
+           "key": "payroll",
+           "kind": "kept",
+           "title": "Payroll and wage records",
+           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+           "countsFrom": null,
+           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+           "months": null
+          }
+         ],
+         "safetyDelayDays": 7,
+         "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+         "version": "\"1734400000000000\"",
+         "runs": [
+          {
+           "runOn": "2026-12-17",
+           "lastRanAt": "2026-12-17T00:30:00Z",
+           "complete": true,
+           "counts": {
+            "aadhaar": 0
+           }
+          }
+         ],
+         "objectsWaiting": 0,
+         "objectsStuck": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/erasure/employees/{employeeId}/preview": {
+   "get": {
+    "operationId": "getErasurePreview",
+    "tags": [
+     "Employees"
+    ],
+    "summary": "Preview an erasure",
+    "description": "What erasing the employee's non-statutory personal data would take and what it keeps, and why, as counts only. erasable is false unless the employee has left. Another organization's employee is 404.",
+    "x-acube-authorization": {
+     "permission": "employees.erasure.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "employeeId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The preview.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErasurePreview"
+        },
+        "example": {
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000113f2",
+          "employeeCode": "ATS-000302",
+          "name": "Lata L",
+          "exitDate": "2026-10-18"
+         },
+         "erasable": true,
+         "items": [
+          {
+           "key": "contact_details",
+           "action": "erase",
+           "title": "Contact details",
+           "count": 6,
+           "reason": "Personal email, mobile, addresses and the emergency contact."
+          },
+          {
+           "key": "payroll",
+           "action": "keep",
+           "title": "Payroll and wage records",
+           "count": 14,
+           "reason": "Statutory: kept with no erase option."
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/erasure-requests": {
+   "get": {
+    "operationId": "listErasureRequests",
+    "tags": [
+     "Employees"
+    ],
+    "summary": "Erasure requests",
+    "description": "The organization's erasure requests, pending first then newest (at most 500), and its former employees to choose from.",
+    "x-acube-authorization": {
+     "permission": "employees.erasure.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErasureRequests"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000185a1",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000113f2",
+            "employeeCode": "ATS-000302",
+            "name": "Lata L",
+            "exitDate": "2026-10-18"
+           },
+           "reason": "Asked by the former employee in writing on 2 December.",
+           "status": "pending",
+           "requestedBy": "Hema HR",
+           "requestedAt": "2026-12-17T09:00:00Z",
+           "mine": false,
+           "decidedBy": null,
+           "decidedAt": null,
+           "decisionNote": null,
+           "preview": [
+            {
+             "key": "contact_details",
+             "action": "erase",
+             "title": "Contact details",
+             "count": 6,
+             "reason": "Personal email, mobile, addresses and the emergency contact."
+            },
+            {
+             "key": "payroll",
+             "action": "keep",
+             "title": "Payroll and wage records",
+             "count": 14,
+             "reason": "Statutory: kept with no erase option."
+            }
+           ],
+           "result": null,
+           "version": "\"1\""
+          }
+         ],
+         "formerEmployees": [
+          {
+           "id": "00000000-0000-7000-8000-0000000113f2",
+           "employeeCode": "ATS-000302",
+           "name": "Lata L",
+           "exitDate": "2026-10-18"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createErasureRequest",
+    "tags": [
+     "Employees"
+    ],
+    "summary": "Ask for an erasure",
+    "description": "Asks to erase a former employee's non-statutory personal data, with a reason (10 to 1,000 characters, 422 /reason). Only a former employee (422 /employeeId not_exited), never the caller's own record (403), one pending request per person (409 duplicate). Another holder approves it. Audited without the reason.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.erasure.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.erasure_requested",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ErasureRequestInput"
+       },
+       "example": {
+        "employeeId": "00000000-0000-7000-8000-0000000113f2",
+        "reason": "Asked by the former employee in writing on 2 December."
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Asked.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErasureRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000185a1",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000113f2",
+          "employeeCode": "ATS-000302",
+          "name": "Lata L",
+          "exitDate": "2026-10-18"
+         },
+         "reason": "Asked by the former employee in writing on 2 December.",
+         "status": "pending",
+         "requestedBy": "Hema HR",
+         "requestedAt": "2026-12-17T09:00:00Z",
+         "mine": true,
+         "decidedBy": null,
+         "decidedAt": null,
+         "decisionNote": null,
+         "preview": [
+          {
+           "key": "contact_details",
+           "action": "erase",
+           "title": "Contact details",
+           "count": 6,
+           "reason": "Personal email, mobile, addresses and the emergency contact."
+          },
+          {
+           "key": "payroll",
+           "action": "keep",
+           "title": "Payroll and wage records",
+           "count": 14,
+           "reason": "Statutory: kept with no erase option."
+          }
+         ],
+         "result": null,
+         "version": "\"1\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/erasure-requests/{erasureRequestId}/approve": {
+   "post": {
+    "operationId": "approveErasureRequest",
+    "tags": [
+     "Employees"
+    ],
+    "summary": "Approve an erasure",
+    "description": "Erases the former employee's non-statutory personal data at once, as the preview showed: contact details, Aadhaar digits and card, personal documents and their files, their notifications and help desk tickets, the exit interview's notes. Payroll, tax, PF/ESI, settlement and work records, the employment letters and the audit log stay. confirm must be true (422 /confirm). Never the asker (403). A decided request is 409 not_pending; a stale If-Match 412. Cannot be undone. Audited employee.erasure_approved, and employee.personal_data_erased with counts only.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.erasure.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.erasure_approved",
+    "parameters": [
+     {
+      "name": "erasureRequestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ErasureApproval"
+       },
+       "example": {
+        "confirm": true,
+        "note": "Checked with payroll."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Approved and erased.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErasureRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000185a1",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000113f2",
+          "employeeCode": "ATS-000302",
+          "name": "Lata L",
+          "exitDate": "2026-10-18"
+         },
+         "reason": "Asked by the former employee in writing on 2 December.",
+         "status": "approved",
+         "requestedBy": "Hema HR",
+         "requestedAt": "2026-12-17T09:00:00Z",
+         "mine": false,
+         "decidedBy": "Indu HR",
+         "decidedAt": "2026-12-17T10:00:00Z",
+         "decisionNote": "Checked with payroll.",
+         "preview": [
+          {
+           "key": "contact_details",
+           "action": "erase",
+           "title": "Contact details",
+           "count": 6,
+           "reason": "Personal email, mobile, addresses and the emergency contact."
+          },
+          {
+           "key": "payroll",
+           "action": "keep",
+           "title": "Payroll and wage records",
+           "count": 14,
+           "reason": "Statutory: kept with no erase option."
+          }
+         ],
+         "result": [
+          {
+           "key": "contact_details",
+           "action": "erase",
+           "title": "Contact details",
+           "count": 6,
+           "reason": "Personal email, mobile, addresses and the emergency contact."
+          },
+          {
+           "key": "payroll",
+           "action": "keep",
+           "title": "Payroll and wage records",
+           "count": 14,
+           "reason": "Statutory: kept with no erase option."
+          }
+         ],
+         "version": "\"2\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/erasure-requests/{erasureRequestId}/reject": {
+   "post": {
+    "operationId": "rejectErasureRequest",
+    "tags": [
+     "Employees"
+    ],
+    "summary": "Reject an erasure",
+    "description": "Rejects the request with a note (3 to 1,000 characters, 422 /note); nothing is erased. Never the asker (403). A decided request is 409 not_pending; a stale If-Match 412.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.erasure.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.erasure_rejected",
+    "parameters": [
+     {
+      "name": "erasureRequestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ErasureRejection"
+       },
+       "example": {
+        "note": "Payroll queries are still open."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Rejected.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErasureRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000185a1",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000113f2",
+          "employeeCode": "ATS-000302",
+          "name": "Lata L",
+          "exitDate": "2026-10-18"
+         },
+         "reason": "Asked by the former employee in writing on 2 December.",
+         "status": "rejected",
+         "requestedBy": "Hema HR",
+         "requestedAt": "2026-12-17T09:00:00Z",
+         "mine": false,
+         "decidedBy": "Indu HR",
+         "decidedAt": "2026-12-17T10:00:00Z",
+         "decisionNote": "Payroll queries are still open.",
+         "preview": [
+          {
+           "key": "contact_details",
+           "action": "erase",
+           "title": "Contact details",
+           "count": 6,
+           "reason": "Personal email, mobile, addresses and the emergency contact."
+          },
+          {
+           "key": "payroll",
+           "action": "keep",
+           "title": "Payroll and wage records",
+           "count": 14,
+           "reason": "Statutory: kept with no erase option."
+          }
+         ],
+         "result": null,
+         "version": "\"2\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/erasure-requests/{erasureRequestId}/cancel": {
+   "post": {
+    "operationId": "cancelErasureRequest",
+    "tags": [
+     "Employees"
+    ],
+    "summary": "Cancel an erasure request",
+    "description": "The asker withdraws their pending request (403 for anyone else); nothing is erased. A decided request is 409 not_pending; a stale If-Match 412.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.erasure.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.erasure_cancelled",
+    "parameters": [
+     {
+      "name": "erasureRequestId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Cancelled.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ErasureRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000185a1",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000113f2",
+          "employeeCode": "ATS-000302",
+          "name": "Lata L",
+          "exitDate": "2026-10-18"
+         },
+         "reason": "Asked by the former employee in writing on 2 December.",
+         "status": "cancelled",
+         "requestedBy": "Hema HR",
+         "requestedAt": "2026-12-17T09:00:00Z",
+         "mine": true,
+         "decidedBy": "Hema HR",
+         "decidedAt": "2026-12-17T10:00:00Z",
+         "decisionNote": null,
+         "preview": [
+          {
+           "key": "contact_details",
+           "action": "erase",
+           "title": "Contact details",
+           "count": 6,
+           "reason": "Personal email, mobile, addresses and the emergency contact."
+          },
+          {
+           "key": "payroll",
+           "action": "keep",
+           "title": "Payroll and wage records",
+           "count": 14,
+           "reason": "Statutory: kept with no erase option."
+          }
+         ],
+         "result": null,
+         "version": "\"2\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/hr/onboarding": {
    "get": {
     "operationId": "getOnboardingOverview",
@@ -47199,7 +48132,8 @@
      "legal_details",
      "policies",
      "statutory_outputs",
-     "appraisals"
+     "appraisals",
+     "retention"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -58532,6 +59466,464 @@
      }
     }
    },
+   "RetentionCategory": {
+    "type": "object",
+    "description": "A data category of the retention settings, as the catalogue describes it.",
+    "required": [
+     "key",
+     "kind",
+     "title",
+     "covers",
+     "countsFrom",
+     "legalBasis",
+     "source",
+     "months"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "description": "The category's key; a setting's key names its field of RetentionPeriods."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "setting",
+       "kept",
+       "fixed"
+      ],
+      "x-enum-varnames": [
+       "RetentionKindSetting",
+       "RetentionKindKept",
+       "RetentionKindFixed"
+      ],
+      "description": "setting (a company may turn it on), kept (statutory, no erase option) or fixed (the Aadhaar rule)."
+     },
+     "title": {
+      "type": "string"
+     },
+     "covers": {
+      "type": "string",
+      "description": "What the category holds, and what stays."
+     },
+     "countsFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The date a period counts from (settings only)."
+     },
+     "legalBasis": {
+      "type": "string",
+      "description": "The note on its legal basis, with who confirms it. Not legal advice."
+     },
+     "source": {
+      "type": "string",
+      "description": "The decision the category and its default come from."
+     },
+     "months": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 1,
+      "maximum": 1200,
+      "description": "For a setting, the months kept (null keeps it indefinitely, the default); null for the others."
+     }
+    }
+   },
+   "RetentionRun": {
+    "type": "object",
+    "description": "A day the retention job ran for the company, with how many rows each category removed (counts only).",
+    "required": [
+     "runOn",
+     "lastRanAt",
+     "complete",
+     "counts"
+    ],
+    "properties": {
+     "runOn": {
+      "type": "string",
+      "format": "date"
+     },
+     "lastRanAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "complete": {
+      "type": "boolean",
+      "description": "False while the batch limit left rows for the next hourly pass."
+     },
+     "counts": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer"
+      },
+      "description": "Rows removed by category key; aadhaar is the fixed Aadhaar rule."
+     }
+    }
+   },
+   "RetentionSettings": {
+    "type": "object",
+    "description": "The company's retention settings (area retention, IMP-152): versioned, audited, lockable by an org admin. A period applies once it has been in force for safetyDelayDays, at the longer of the old and new periods, so a mistaken change can be undone before anything goes.",
+    "required": [
+     "categories",
+     "safetyDelayDays",
+     "source",
+     "version",
+     "runs",
+     "objectsWaiting",
+     "objectsStuck"
+    ],
+    "properties": {
+     "categories": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/RetentionCategory"
+      }
+     },
+     "safetyDelayDays": {
+      "type": "integer"
+     },
+     "source": {
+      "type": "string"
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     },
+     "runs": {
+      "type": "array",
+      "maxItems": 14,
+      "items": {
+       "$ref": "#/components/schemas/RetentionRun"
+      },
+      "description": "The latest runs, newest first."
+     },
+     "objectsWaiting": {
+      "type": "integer",
+      "description": "Stored objects of deleted files still waiting for the worker to remove them."
+     },
+     "objectsStuck": {
+      "type": "integer",
+      "description": "Of those, the ones that failed 10 times and wait for an operator."
+     }
+    }
+   },
+   "RetentionPeriods": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Every category's period in months, 1 to 1200 (422 with its pointer); null keeps it indefinitely.",
+    "required": [
+     "attendance",
+     "leave",
+     "timesheets",
+     "helpdesk",
+     "notifications",
+     "documents",
+     "formerEmployeeDetails"
+    ],
+    "properties": {
+     "attendance": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "leave": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "timesheets": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "helpdesk": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "notifications": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "documents": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "formerEmployeeDetails": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "ErasurePerson": {
+    "type": "object",
+    "required": [
+     "id",
+     "employeeCode",
+     "name",
+     "exitDate"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employeeCode": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "exitDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
+   "ErasureItem": {
+    "type": "object",
+    "description": "One kind of record an erasure takes or keeps, with how many there are and why. Counts only, never a value.",
+    "required": [
+     "key",
+     "action",
+     "title",
+     "count",
+     "reason"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "action": {
+      "type": "string",
+      "enum": [
+       "erase",
+       "keep"
+      ],
+      "x-enum-varnames": [
+       "ErasureItemActionErase",
+       "ErasureItemActionKeep"
+      ]
+     },
+     "title": {
+      "type": "string"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   },
+   "ErasurePreview": {
+    "type": "object",
+    "description": "What erasing a former employee's personal data would take and keep.",
+    "required": [
+     "employee",
+     "erasable",
+     "items"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/ErasurePerson"
+     },
+     "erasable": {
+      "type": "boolean",
+      "description": "False unless the employee has left (status exited)."
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ErasureItem"
+      }
+     }
+    }
+   },
+   "ErasureRequest": {
+    "type": "object",
+    "description": "A request to erase a former employee's non-statutory personal data. Another holder approves it, which erases at once; it cannot be undone.",
+    "required": [
+     "id",
+     "employee",
+     "reason",
+     "status",
+     "requestedBy",
+     "requestedAt",
+     "mine",
+     "decidedBy",
+     "decidedAt",
+     "decisionNote",
+     "preview",
+     "result",
+     "version"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/ErasurePerson"
+     },
+     "reason": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "approved",
+       "rejected",
+       "cancelled"
+      ]
+     },
+     "requestedBy": {
+      "type": "string",
+      "description": "The asker's name."
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "mine": {
+      "type": "boolean",
+      "description": "The caller asked: they may cancel, never approve or reject."
+     },
+     "decidedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "decisionNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "preview": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ErasureItem"
+      },
+      "description": "What it would take and keep when asked."
+     },
+     "result": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "$ref": "#/components/schemas/ErasureItem"
+      },
+      "description": "What the approved erasure took."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "ErasureRequests": {
+    "type": "object",
+    "required": [
+     "data",
+     "formerEmployees"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ErasureRequest"
+      }
+     },
+     "formerEmployees": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ErasurePerson"
+      },
+      "description": "The company's former employees, latest first (at most 1000), to choose whom a request is about."
+     }
+    }
+   },
+   "ErasureRequestInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employeeId",
+     "reason"
+    ],
+    "properties": {
+     "employeeId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 10,
+      "maxLength": 1000,
+      "description": "Why (10 to 1,000 characters, 422 /reason); kept with the request, never in the audit log."
+     }
+    }
+   },
+   "ErasureApproval": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "confirm"
+    ],
+    "properties": {
+     "confirm": {
+      "type": "boolean",
+      "description": "Must be true (422 /confirm): the erasure cannot be undone."
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000
+     }
+    }
+   },
+   "ErasureRejection": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "note"
+    ],
+    "properties": {
+     "note": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 1000,
+      "description": "Why not (3 to 1,000 characters, 422 /note)."
+     }
+    }
+   },
    "OnboardingStage": {
     "type": "string",
     "enum": [
@@ -68423,6 +69815,10 @@
   "employees.records.manage": {
    "description": "Create and change employee records and positions.",
    "matrix": "Employee records (C E)"
+  },
+  "employees.erasure.manage": {
+   "description": "Ask for, approve or reject the erasure of a former employee's non-statutory personal data (all branches); another holder approves; it cannot be undone (IMP-185, provisional name). Sensitive.",
+   "matrix": "Data erasure (C a for hr)"
   },
   "employees.bank.view": {
    "description": "See masked bank accounts of others.",

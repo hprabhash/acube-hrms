@@ -267,7 +267,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,'
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_reset_completed,'
   'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'
-  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,employee.position_changed,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
   -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.
@@ -281,7 +281,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00071 (IMP-152): policy_setting.locked, policy_setting.unlocked.
   -- 00081 (IMP-170): employee.aadhaar_purged (the purge at exit + 1 year).
   -- 00086 (IMP-180): report.schedule_sent (the scheduled report job).
-  'employee.updated,first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
+  -- 00089 (IMP-185): employee.personal_data_erased (an approved erasure) and retention.purged (the retention job).
+  'employee.personal_data_erased,employee.position_changed,'
+  'employee.updated,first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
   'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved event names');

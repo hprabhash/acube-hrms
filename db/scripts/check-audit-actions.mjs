@@ -27,6 +27,8 @@ const NAME = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
 // 00009 adds the Stage D database-only names (r5 D.3, D.4) unit by unit, as their writers
 // are added.
 const DATABASE_ONLY = new Set([
+  "employee.personal_data_erased", // IMP-185: written by app.erase_personal_data when an erasure is approved
+  "retention.purged", // IMP-185: written by the worker's retention run (system)
   "auth.recovery_code_used",
   "platform.recovery_code_used",
   "platform.totp_enrolment_failed", // r5 C.6 and D.4 #5 (E10, migration 00062, IMP-129)

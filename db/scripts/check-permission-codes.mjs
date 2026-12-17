@@ -38,6 +38,7 @@ for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sor
 const designSensitive = new Set([
   "employees.bank.view", "employees.bank.manage",
   "employees.records.view", "employees.records.manage",
+  "employees.erasure.manage", // IMP-185: erases a former employee's personal data
   "employees.documents.view", "employees.documents.manage",
   "projects.billing.view", "projects.billing.manage",
   // Salary data (IMP-078, IMP-079; RPT-003, SEC-005): an extension of the approved list (X-34),
@@ -54,6 +55,9 @@ const designSensitive = new Set([
   // Exits (IMP-124, BR-EXT-001 provisional): exits.manage ends employment and sign-in and reads
   // the exit interview, so granting it needs a second admin's approval; the clearing codes do not.
   "exits.manage",
+  // Appraisals (IMP-182): appraisals.manage reads confidential appraisals and ratings (00088 seeds it
+  // sensitive; this list had not been updated, found while running IMP-185's gates).
+  "appraisals.manage",
 ]);
 
 const failures = [];

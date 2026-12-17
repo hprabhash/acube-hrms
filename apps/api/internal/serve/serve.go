@@ -25,6 +25,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platformadmin"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/policies"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/privacy"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
@@ -56,6 +57,7 @@ type (
 	Exits        = exits.Handlers
 	Policies     = policies.Handlers
 	Appraisals   = appraisals.Handlers
+	Privacy      = privacy.Handlers
 	Files        = files.Handlers
 	PlatformZone = platformadmin.Handlers
 )
@@ -82,6 +84,7 @@ type API struct {
 	*Exits
 	*Policies
 	*Appraisals
+	*Privacy
 	*Files
 	*PlatformZone
 }
@@ -112,8 +115,8 @@ func New(a *authn.Handlers, p Providers) *API {
 		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base}, Reports: &reports.Handlers{Base: base}, Claims: &reimbursements.Handlers{Base: base},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
 		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base}, Policies: &policies.Handlers{Base: base},
-		Appraisals: &appraisals.Handlers{Base: base},
-		Files:      &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner},
+		Appraisals: &appraisals.Handlers{Base: base}, Privacy: &privacy.Handlers{Base: base},
+		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner},
 		PlatformZone: &platformadmin.Handlers{DB: p.Platform, Signer: a.Signer, Limiter: a.Limiter, CSRFKey: a.CSRFKey, Fields: a.Fields,
 			TrustedProxies: a.TrustedProxies, PasswordParams: a.PasswordParams, Log: a.Log}}
 }
