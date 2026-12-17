@@ -1,0 +1,358 @@
+# Appraisals (IMP-182; owner decision 2026-12-16 item 23; PERF-001): a simple yearly appraisal. HR opens
+# a cycle; each employee writes a self-review; their manager (the appraiser) rates them on the cycle's
+# scale with comments; HR signs off; the employee sees the rating after the sign-off. No goals, OKRs or
+# pay linkage. Confidential: the database decides who reads each appraisal and each rating. Provisional
+# defaults (BR-PERF-001); no HR rule is claimed.
+AppraisalStage:
+  type: string
+  enum: [self_review, manager_review, hr_review, signed_off]
+  description: >-
+    Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's
+    sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its
+    due date passed.
+AppraisalCycleStatus:
+  type: string
+  enum: [open, closed]
+  description: An open cycle takes reviews, ratings and sign-offs; a closed one never changes.
+AppraisalCycle:
+  type: object
+  description: A yearly appraisal cycle with its dates and the scale it copied from the settings when it opened.
+  required: [id, year, periodStart, periodEnd, selfReviewEnabled, selfReviewDue, managerReviewDue, ratingLabels, status, openedAt, closedAt, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    year:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+    periodStart:
+      type: string
+      format: date
+      description: The first day of the period assessed.
+    periodEnd:
+      type: string
+      format: date
+    selfReviewEnabled:
+      type: boolean
+      description: Whether the cycle asks each employee for a self-review (the setting when it opened).
+    selfReviewDue:
+      type: [string, "null"]
+      format: date
+      description: When self-reviews are due; after it the appraiser may rate without one. Null without self-reviews.
+    managerReviewDue:
+      type: string
+      format: date
+      description: When ratings are due (a later rating is still taken).
+    ratingLabels:
+      type: array
+      items:
+        type: string
+      minItems: 3
+      maxItems: 10
+      description: The cycle's scale; label i is rating i.
+    status:
+      $ref: "#/AppraisalCycleStatus"
+    openedAt:
+      type: string
+      format: date-time
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+    version:
+      type: string
+      description: The ETag value for If-Match.
+AppraisalStageCounts:
+  type: object
+  description: How many appraisals are at each stage, of those the caller covers.
+  required: [total, selfReview, managerReview, hrReview, signedOff]
+  properties:
+    total:
+      type: integer
+      minimum: 0
+    selfReview:
+      type: integer
+      minimum: 0
+    managerReview:
+      type: integer
+      minimum: 0
+    hrReview:
+      type: integer
+      minimum: 0
+    signedOff:
+      type: integer
+      minimum: 0
+AppraisalCycleOverview:
+  type: object
+  required: [cycle, counts]
+  properties:
+    cycle:
+      $ref: "#/AppraisalCycle"
+    counts:
+      $ref: "#/AppraisalStageCounts"
+AppraisalCycles:
+  type: object
+  required: [manageCycles, data]
+  properties:
+    manageCycles:
+      type: boolean
+      description: Whether the caller opens, changes and closes cycles (appraisals.manage for all branches).
+    data:
+      type: array
+      items:
+        $ref: "#/AppraisalCycleOverview"
+AppraisalPerson:
+  type: object
+  required: [employeeId, employeeCode, name, department]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    employeeCode:
+      type: string
+    name:
+      type: string
+    department:
+      type: [string, "null"]
+AppraisalRating:
+  type: object
+  description: The appraiser's rating; shown to the employee only after HR signs off.
+  required: [rating, label, comments, ratedAt, ratedBy]
+  properties:
+    rating:
+      type: integer
+      minimum: 1
+      maximum: 10
+    label:
+      type: string
+      description: The rating's label on the cycle's scale.
+    comments:
+      type: string
+    ratedAt:
+      type: string
+      format: date-time
+    ratedBy:
+      type: [string, "null"]
+      description: Who rated, by name.
+Appraisal:
+  type: object
+  description: >-
+    One employee's appraisal in a cycle as the caller may see it. The rating is null until the caller
+    may read it: the employee reads it after HR's sign-off; HR never reads their own before it.
+  required: [id, cycle, employee, appraiser, stage, selfReview, selfSubmittedAt, rating, signedOffAt, signedOffBy, canSelfReview, canRate, canSignOff, canChangeAppraiser]
+  properties:
+    id:
+      type: string
+      format: uuid
+    cycle:
+      $ref: "#/AppraisalCycle"
+    employee:
+      $ref: "#/AppraisalPerson"
+    appraiser:
+      oneOf:
+        - $ref: "#/AppraisalPerson"
+        - type: "null"
+      description: Who rates; null until HR names one.
+    stage:
+      $ref: "#/AppraisalStage"
+    selfReview:
+      type: [string, "null"]
+    selfSubmittedAt:
+      type: [string, "null"]
+      format: date-time
+    rating:
+      oneOf:
+        - $ref: "#/AppraisalRating"
+        - type: "null"
+    signedOffAt:
+      type: [string, "null"]
+      format: date-time
+    signedOffBy:
+      type: [string, "null"]
+    canSelfReview:
+      type: boolean
+      description: The caller is the employee and the self-review is waiting.
+    canRate:
+      type: boolean
+      description: The caller is the appraiser and may rate now (or change the rating before the sign-off).
+    canSignOff:
+      type: boolean
+      description: The caller is HR covering the employee, neither the employee nor the appraiser, and the rating is in.
+    canChangeAppraiser:
+      type: boolean
+      description: The caller is HR covering the employee (not their own) and the rating is not in yet.
+Appraisals:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Appraisal"
+AppraisalRow:
+  type: object
+  description: One appraisal in HR's list of a cycle; no review, no rating.
+  required: [id, employee, appraiser, stage, selfSubmittedAt, signedOffAt, canSignOff, canChangeAppraiser]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "#/AppraisalPerson"
+    appraiser:
+      oneOf:
+        - $ref: "#/AppraisalPerson"
+        - type: "null"
+    stage:
+      $ref: "#/AppraisalStage"
+    selfSubmittedAt:
+      type: [string, "null"]
+      format: date-time
+    signedOffAt:
+      type: [string, "null"]
+      format: date-time
+    canSignOff:
+      type: boolean
+    canChangeAppraiser:
+      type: boolean
+AppraisalCycleDetail:
+  type: object
+  required: [cycle, counts, appraisals]
+  properties:
+    cycle:
+      $ref: "#/AppraisalCycle"
+    counts:
+      $ref: "#/AppraisalStageCounts"
+    appraisals:
+      type: array
+      description: The cycle's appraisals of the employees the caller covers, by name.
+      items:
+        $ref: "#/AppraisalRow"
+AppraisalCycleInput:
+  type: object
+  additionalProperties: false
+  required: [year, periodStart, periodEnd, managerReviewDue]
+  properties:
+    year:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+      description: One cycle per year (409 year_taken); one open at a time (409 cycle_open).
+    periodStart:
+      type: string
+      format: date
+    periodEnd:
+      type: string
+      format: date
+      description: On or after periodStart, at most two years later (422 /periodEnd).
+    selfReviewDue:
+      type: [string, "null"]
+      format: date
+      description: Required while the settings ask for a self-review (422 /selfReviewDue); ignored otherwise.
+    managerReviewDue:
+      type: string
+      format: date
+      description: On or after selfReviewDue (422 /managerReviewDue).
+AppraisalCycleUpdate:
+  type: object
+  additionalProperties: false
+  required: [periodStart, periodEnd, selfReviewDue, managerReviewDue]
+  properties:
+    periodStart:
+      type: string
+      format: date
+    periodEnd:
+      type: string
+      format: date
+    selfReviewDue:
+      type: [string, "null"]
+      format: date
+    managerReviewDue:
+      type: string
+      format: date
+SelfReviewInput:
+  type: object
+  additionalProperties: false
+  required: [selfReview]
+  properties:
+    selfReview:
+      type: string
+      minLength: 1
+      maxLength: 4000
+      description: Written once; 422 /selfReview when blank or longer than 4,000 characters.
+AppraisalRatingInput:
+  type: object
+  additionalProperties: false
+  required: [rating, comments]
+  properties:
+    rating:
+      type: integer
+      minimum: 1
+      maximum: 10
+      description: A point of the cycle's scale (422 /rating beyond it).
+    comments:
+      type: string
+      minLength: 1
+      maxLength: 4000
+AppraiserInput:
+  type: object
+  additionalProperties: false
+  required: [appraiserEmployeeId]
+  properties:
+    appraiserEmployeeId:
+      type: string
+      format: uuid
+      description: Someone in post of the company, not the employee (422 /appraiserEmployeeId).
+AppraisalSettings:
+  type: object
+  description: "The appraisal settings (area appraisals, IMP-152): versioned, audited, lockable by an org admin. A cycle copies the scale and the self-review switch when it opens and keeps them."
+  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, source, version]
+  properties:
+    ratingLabels:
+      type: array
+      items:
+        type: string
+      minItems: 3
+      maxItems: 10
+      description: The rating scale; label i is rating i.
+    selfReviewEnabled:
+      type: boolean
+    selfReviewDays:
+      type: integer
+      minimum: 1
+      maximum: 90
+      description: The days from opening a cycle to the self-review due date, as the opening form suggests.
+    managerReviewDays:
+      type: integer
+      minimum: 1
+      maximum: 90
+      description: The days after that to the manager review due date, as suggested.
+    source:
+      type: string
+    version:
+      type: string
+      description: The ETag value for If-Match.
+AppraisalSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays]
+  properties:
+    ratingLabels:
+      type: array
+      items:
+        type: string
+        minLength: 1
+        maxLength: 40
+      minItems: 3
+      maxItems: 10
+      description: 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels).
+    selfReviewEnabled:
+      type: boolean
+    selfReviewDays:
+      type: integer
+      minimum: 1
+      maximum: 90
+    managerReviewDays:
+      type: integer
+      minimum: 1
+      maximum: 90

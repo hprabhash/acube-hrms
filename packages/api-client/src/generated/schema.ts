@@ -186,6 +186,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/appraisal-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Appraisals settings
+         * @description The rating scale, the self-review switch and the suggested days, with the source (area appraisals).
+         */
+        readonly get: operations["getAppraisalSettings"];
+        /**
+         * Change the appraisals settings
+         * @description A new version of the appraisals area (IMP-152); cycles already opened keep theirs. 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels). A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updateAppraisalSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/approval-settings": {
         readonly parameters: {
             readonly query?: never;
@@ -2029,6 +2053,144 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/appraisal-cycles": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Appraisal cycles (HR)
+         * @description Every cycle, newest first, with how many appraisals of the employees the caller covers are at each stage. No review and no rating.
+         */
+        readonly get: operations["listAppraisalCycles"];
+        readonly put?: never;
+        /**
+         * Open a cycle
+         * @description Opens the year's cycle with the settings' scale and self-review switch, which it keeps. Every employee in post gets an appraisal with their reporting manager as the appraiser and is told in the app. One cycle per year (409 year_taken), one open at a time (409 cycle_open). The period ends on or after its start and within two years (422 /periodEnd); the self-review is due when the settings ask for one (422 /selfReviewDue), on or before the ratings (422 /managerReviewDue). A locked appraisals area is 409 setting_locked.
+         */
+        readonly post: operations["openAppraisalCycle"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/appraisal-cycles/{cycleId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A cycle with its appraisals (HR)
+         * @description The cycle, its stage counts and the appraisals of the employees the caller covers, by name, with the stage and the appraiser. No review and no rating: those are on getHrAppraisal.
+         */
+        readonly get: operations["getAppraisalCycle"];
+        /**
+         * Change an open cycle's dates
+         * @description Its period and due dates, under the opening's rules (422). The scale and the self-review switch never change. A closed cycle: 409 cycle_closed. A locked appraisals area is 409 setting_locked.
+         */
+        readonly put: operations["updateAppraisalCycle"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/appraisal-cycles/{cycleId}/close": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Close a cycle
+         * @description Ends the cycle: nothing in it changes again. Appraisals not signed off stay as they are and their ratings are never shown to the employee. Already closed: 409 cycle_closed. A locked appraisals area is 409 setting_locked.
+         */
+        readonly post: operations["closeAppraisalCycle"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/appraisals/{appraisalId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An appraisal (HR)
+         * @description The appraisal with the self-review and the rating, for HR covering the employee. Every reading is audited. HR's own appraisal shows no rating before the sign-off.
+         */
+        readonly get: operations["getHrAppraisal"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/appraisals/{appraisalId}/appraiser": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change the appraiser
+         * @description Before the rating (409 already_rated), by HR covering the employee, never for their own appraisal (409 own_appraisal). The appraiser is someone in post of the company other than the employee (422 /appraiserEmployeeId), and is told when the appraisal waits for them. A closed cycle: 409 cycle_closed.
+         */
+        readonly put: operations["changeAppraiser"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/appraisals/{appraisalId}/sign-off": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign an appraisal off
+         * @description Once rated (409 not_rated), by HR covering the employee who is neither the employee (409 own_appraisal) nor the appraiser (409 own_rating); the employee sees the rating from now on and is told. Already signed off: 409 already_signed_off. A closed cycle: 409 cycle_closed.
+         */
+        readonly post: operations["signOffAppraisal"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/exits": {
         readonly parameters: {
             readonly query?: never;
@@ -2874,6 +3036,48 @@ export type paths = {
         readonly get: operations["listMyAccessories"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/appraisals": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My appraisals
+         * @description The caller's own appraisals, newest cycle first. The self-review is theirs; the rating and the appraiser's comments are shown only after HR signs the appraisal off.
+         */
+        readonly get: operations["listMyAppraisals"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/appraisals/{appraisalId}/self-review": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Submit my self-review
+         * @description Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up to 4,000 characters (422 /selfReview).
+         */
+        readonly post: operations["submitSelfReview"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6901,6 +7105,48 @@ export type paths = {
         readonly patch: operations["updateShift"];
         readonly trace?: never;
     };
+    readonly "/team/appraisals": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Appraisals I rate
+         * @description The appraisals the caller is the appraiser of, open cycles first, those waiting for the caller's rating first, with each self-review and the caller's rating.
+         */
+        readonly get: operations["listTeamAppraisals"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/team/appraisals/{appraisalId}/rating": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Rate an appraisal
+         * @description The appraiser's rating on the cycle's scale (422 /rating beyond it) with comments of 1 to 4,000 characters (422 /comments); the appraisal goes to HR. The appraiser changes it until HR signs off (409 already_signed_off). Before the self-review is in and its due date has passed: 409 self_review_pending. A closed cycle: 409 cycle_closed. No pay effect.
+         */
+        readonly put: operations["rateAppraisal"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/team/reimbursements": {
         readonly parameters: {
             readonly query?: never;
@@ -7565,6 +7811,196 @@ export type components = {
          * @enum {string}
          */
         readonly AnnouncementWhen: "now" | "schedule" | "draft";
+        /** @description One employee's appraisal in a cycle as the caller may see it. The rating is null until the caller may read it: the employee reads it after HR's sign-off; HR never reads their own before it. */
+        readonly Appraisal: {
+            /** @description Who rates; null until HR names one. */
+            readonly appraiser: components["schemas"]["AppraisalPerson"] | null;
+            /** @description The caller is HR covering the employee (not their own) and the rating is not in yet. */
+            readonly canChangeAppraiser: boolean;
+            /** @description The caller is the appraiser and may rate now (or change the rating before the sign-off). */
+            readonly canRate: boolean;
+            /** @description The caller is the employee and the self-review is waiting. */
+            readonly canSelfReview: boolean;
+            /** @description The caller is HR covering the employee, neither the employee nor the appraiser, and the rating is in. */
+            readonly canSignOff: boolean;
+            readonly cycle: components["schemas"]["AppraisalCycle"];
+            readonly employee: components["schemas"]["AppraisalPerson"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly rating: components["schemas"]["AppraisalRating"] | null;
+            readonly selfReview: string | null;
+            /** Format: date-time */
+            readonly selfSubmittedAt: string | null;
+            /** Format: date-time */
+            readonly signedOffAt: string | null;
+            readonly signedOffBy: string | null;
+            readonly stage: components["schemas"]["AppraisalStage"];
+        };
+        /** @description A yearly appraisal cycle with its dates and the scale it copied from the settings when it opened. */
+        readonly AppraisalCycle: {
+            /** Format: date-time */
+            readonly closedAt: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: date
+             * @description When ratings are due (a later rating is still taken).
+             */
+            readonly managerReviewDue: string;
+            /** Format: date-time */
+            readonly openedAt: string;
+            /** Format: date */
+            readonly periodEnd: string;
+            /**
+             * Format: date
+             * @description The first day of the period assessed.
+             */
+            readonly periodStart: string;
+            /** @description The cycle's scale; label i is rating i. */
+            readonly ratingLabels: readonly string[];
+            /**
+             * Format: date
+             * @description When self-reviews are due; after it the appraiser may rate without one. Null without self-reviews.
+             */
+            readonly selfReviewDue: string | null;
+            /** @description Whether the cycle asks each employee for a self-review (the setting when it opened). */
+            readonly selfReviewEnabled: boolean;
+            readonly status: components["schemas"]["AppraisalCycleStatus"];
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+            readonly year: number;
+        };
+        readonly AppraisalCycleDetail: {
+            /** @description The cycle's appraisals of the employees the caller covers, by name. */
+            readonly appraisals: readonly components["schemas"]["AppraisalRow"][];
+            readonly counts: components["schemas"]["AppraisalStageCounts"];
+            readonly cycle: components["schemas"]["AppraisalCycle"];
+        };
+        readonly AppraisalCycleInput: {
+            /**
+             * Format: date
+             * @description On or after selfReviewDue (422 /managerReviewDue).
+             */
+            readonly managerReviewDue: string;
+            /**
+             * Format: date
+             * @description On or after periodStart, at most two years later (422 /periodEnd).
+             */
+            readonly periodEnd: string;
+            /** Format: date */
+            readonly periodStart: string;
+            /**
+             * Format: date
+             * @description Required while the settings ask for a self-review (422 /selfReviewDue); ignored otherwise.
+             */
+            readonly selfReviewDue?: string | null;
+            /** @description One cycle per year (409 year_taken); one open at a time (409 cycle_open). */
+            readonly year: number;
+        };
+        readonly AppraisalCycleOverview: {
+            readonly counts: components["schemas"]["AppraisalStageCounts"];
+            readonly cycle: components["schemas"]["AppraisalCycle"];
+        };
+        readonly AppraisalCycles: {
+            readonly data: readonly components["schemas"]["AppraisalCycleOverview"][];
+            /** @description Whether the caller opens, changes and closes cycles (appraisals.manage for all branches). */
+            readonly manageCycles: boolean;
+        };
+        /**
+         * @description An open cycle takes reviews, ratings and sign-offs; a closed one never changes.
+         * @enum {string}
+         */
+        readonly AppraisalCycleStatus: "open" | "closed";
+        readonly AppraisalCycleUpdate: {
+            /** Format: date */
+            readonly managerReviewDue: string;
+            /** Format: date */
+            readonly periodEnd: string;
+            /** Format: date */
+            readonly periodStart: string;
+            /** Format: date */
+            readonly selfReviewDue: string | null;
+        };
+        readonly AppraisalPerson: {
+            readonly department: string | null;
+            readonly employeeCode: string;
+            /** Format: uuid */
+            readonly employeeId: string;
+            readonly name: string;
+        };
+        /** @description The appraiser's rating; shown to the employee only after HR signs off. */
+        readonly AppraisalRating: {
+            readonly comments: string;
+            /** @description The rating's label on the cycle's scale. */
+            readonly label: string;
+            /** Format: date-time */
+            readonly ratedAt: string;
+            /** @description Who rated, by name. */
+            readonly ratedBy: string | null;
+            readonly rating: number;
+        };
+        readonly AppraisalRatingInput: {
+            readonly comments: string;
+            /** @description A point of the cycle's scale (422 /rating beyond it). */
+            readonly rating: number;
+        };
+        /** @description One appraisal in HR's list of a cycle; no review, no rating. */
+        readonly AppraisalRow: {
+            readonly appraiser: components["schemas"]["AppraisalPerson"] | null;
+            readonly canChangeAppraiser: boolean;
+            readonly canSignOff: boolean;
+            readonly employee: components["schemas"]["AppraisalPerson"];
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly selfSubmittedAt: string | null;
+            /** Format: date-time */
+            readonly signedOffAt: string | null;
+            readonly stage: components["schemas"]["AppraisalStage"];
+        };
+        readonly Appraisals: {
+            readonly data: readonly components["schemas"]["Appraisal"][];
+        };
+        /** @description The appraisal settings (area appraisals, IMP-152): versioned, audited, lockable by an org admin. A cycle copies the scale and the self-review switch when it opens and keeps them. */
+        readonly AppraisalSettings: {
+            /** @description The days after that to the manager review due date, as suggested. */
+            readonly managerReviewDays: number;
+            /** @description The rating scale; label i is rating i. */
+            readonly ratingLabels: readonly string[];
+            /** @description The days from opening a cycle to the self-review due date, as the opening form suggests. */
+            readonly selfReviewDays: number;
+            readonly selfReviewEnabled: boolean;
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly AppraisalSettingsPut: {
+            readonly managerReviewDays: number;
+            /** @description 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels). */
+            readonly ratingLabels: readonly string[];
+            readonly selfReviewDays: number;
+            readonly selfReviewEnabled: boolean;
+        };
+        /**
+         * @description Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its due date passed.
+         * @enum {string}
+         */
+        readonly AppraisalStage: "self_review" | "manager_review" | "hr_review" | "signed_off";
+        /** @description How many appraisals are at each stage, of those the caller covers. */
+        readonly AppraisalStageCounts: {
+            readonly hrReview: number;
+            readonly managerReview: number;
+            readonly selfReview: number;
+            readonly signedOff: number;
+            readonly total: number;
+        };
+        readonly AppraiserInput: {
+            /**
+             * Format: uuid
+             * @description Someone in post of the company, not the employee (422 /appraiserEmployeeId).
+             */
+            readonly appraiserEmployeeId: string;
+        };
         readonly ApprovalDecision: {
             readonly comment?: string;
             /** @enum {string} */
@@ -11563,7 +11999,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs" | "appraisals";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -12352,6 +12788,10 @@ export type components = {
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
+        readonly SelfReviewInput: {
+            /** @description Written once; 422 /selfReview when blank or longer than 4,000 characters. */
+            readonly selfReview: string;
+        };
         readonly Session: {
             /** Format: date-time */
             readonly absoluteExpiresAt: string;
@@ -14598,6 +15038,115 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAppraisalSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ratingLabels": [
+                     *         "Not met",
+                     *         "Partly met",
+                     *         "Met",
+                     *         "Exceeded",
+                     *         "Far exceeded"
+                     *       ],
+                     *       "selfReviewEnabled": true,
+                     *       "selfReviewDays": 14,
+                     *       "managerReviewDays": 14,
+                     *       "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateAppraisalSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "ratingLabels": [
+                 *         "Not met",
+                 *         "Partly met",
+                 *         "Met",
+                 *         "Exceeded",
+                 *         "Far exceeded"
+                 *       ],
+                 *       "selfReviewEnabled": true,
+                 *       "selfReviewDays": 14,
+                 *       "managerReviewDays": 14
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ratingLabels": [
+                     *         "Not met",
+                     *         "Partly met",
+                     *         "Met",
+                     *         "Exceeded",
+                     *         "Far exceeded"
+                     *       ],
+                     *       "selfReviewEnabled": true,
+                     *       "selfReviewDays": 14,
+                     *       "managerReviewDays": 14,
+                     *       "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -20621,6 +21170,576 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listAppraisalCycles: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The cycles. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "manageCycles": true,
+                     *       "data": [
+                     *         {
+                     *           "cycle": {
+                     *             "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *             "year": 2026,
+                     *             "periodStart": "2026-01-01",
+                     *             "periodEnd": "2026-12-31",
+                     *             "selfReviewEnabled": true,
+                     *             "selfReviewDue": "2026-12-31",
+                     *             "managerReviewDue": "2027-01-14",
+                     *             "ratingLabels": [
+                     *               "Not met",
+                     *               "Partly met",
+                     *               "Met",
+                     *               "Exceeded",
+                     *               "Far exceeded"
+                     *             ],
+                     *             "status": "open",
+                     *             "openedAt": "2026-12-17T09:00:00Z",
+                     *             "closedAt": null,
+                     *             "version": "\"1\""
+                     *           },
+                     *           "counts": {
+                     *             "total": 40,
+                     *             "selfReview": 22,
+                     *             "managerReview": 11,
+                     *             "hrReview": 4,
+                     *             "signedOff": 3
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalCycles"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly openAppraisalCycle: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "year": 2026,
+                 *       "periodStart": "2026-01-01",
+                 *       "periodEnd": "2026-12-31",
+                 *       "selfReviewDue": "2026-12-31",
+                 *       "managerReviewDue": "2027-01-14"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalCycleInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Opened. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "cycle": {
+                     *         "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *         "year": 2026,
+                     *         "periodStart": "2026-01-01",
+                     *         "periodEnd": "2026-12-31",
+                     *         "selfReviewEnabled": true,
+                     *         "selfReviewDue": "2026-12-31",
+                     *         "managerReviewDue": "2027-01-14",
+                     *         "ratingLabels": [
+                     *           "Not met",
+                     *           "Partly met",
+                     *           "Met",
+                     *           "Exceeded",
+                     *           "Far exceeded"
+                     *         ],
+                     *         "status": "open",
+                     *         "openedAt": "2026-12-17T09:00:00Z",
+                     *         "closedAt": null,
+                     *         "version": "\"1\""
+                     *       },
+                     *       "counts": {
+                     *         "total": 40,
+                     *         "selfReview": 40,
+                     *         "managerReview": 0,
+                     *         "hrReview": 0,
+                     *         "signedOff": 0
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalCycleOverview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAppraisalCycle: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The cycle. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "cycle": {
+                     *         "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *         "year": 2026,
+                     *         "periodStart": "2026-01-01",
+                     *         "periodEnd": "2026-12-31",
+                     *         "selfReviewEnabled": true,
+                     *         "selfReviewDue": "2026-12-31",
+                     *         "managerReviewDue": "2027-01-14",
+                     *         "ratingLabels": [
+                     *           "Not met",
+                     *           "Partly met",
+                     *           "Met",
+                     *           "Exceeded",
+                     *           "Far exceeded"
+                     *         ],
+                     *         "status": "open",
+                     *         "openedAt": "2026-12-17T09:00:00Z",
+                     *         "closedAt": null,
+                     *         "version": "\"1\""
+                     *       },
+                     *       "counts": {
+                     *         "total": 40,
+                     *         "selfReview": 22,
+                     *         "managerReview": 11,
+                     *         "hrReview": 4,
+                     *         "signedOff": 3
+                     *       },
+                     *       "appraisals": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *           "employee": {
+                     *             "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "name": "Asha A",
+                     *             "department": "Engineering"
+                     *           },
+                     *           "appraiser": {
+                     *             "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *             "employeeCode": "ATS-000042",
+                     *             "name": "Mohan M",
+                     *             "department": "Engineering"
+                     *           },
+                     *           "stage": "hr_review",
+                     *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *           "signedOffAt": null,
+                     *           "canSignOff": true,
+                     *           "canChangeAppraiser": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalCycleDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateAppraisalCycle: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "periodStart": "2026-01-01",
+                 *       "periodEnd": "2026-12-31",
+                 *       "selfReviewDue": "2027-01-05",
+                 *       "managerReviewDue": "2027-01-21"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalCycleUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *       "year": 2026,
+                     *       "periodStart": "2026-01-01",
+                     *       "periodEnd": "2026-12-31",
+                     *       "selfReviewEnabled": true,
+                     *       "selfReviewDue": "2027-01-05",
+                     *       "managerReviewDue": "2027-01-21",
+                     *       "ratingLabels": [
+                     *         "Not met",
+                     *         "Partly met",
+                     *         "Met",
+                     *         "Exceeded",
+                     *         "Far exceeded"
+                     *       ],
+                     *       "status": "open",
+                     *       "openedAt": "2026-12-17T09:00:00Z",
+                     *       "closedAt": null,
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalCycle"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly closeAppraisalCycle: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Closed. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *       "year": 2026,
+                     *       "periodStart": "2026-01-01",
+                     *       "periodEnd": "2026-12-31",
+                     *       "selfReviewEnabled": true,
+                     *       "selfReviewDue": "2026-12-31",
+                     *       "managerReviewDue": "2027-01-14",
+                     *       "ratingLabels": [
+                     *         "Not met",
+                     *         "Partly met",
+                     *         "Met",
+                     *         "Exceeded",
+                     *         "Far exceeded"
+                     *       ],
+                     *       "status": "closed",
+                     *       "openedAt": "2026-12-17T09:00:00Z",
+                     *       "closedAt": "2027-02-01T09:00:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalCycle"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getHrAppraisal: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The appraisal. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "cycle": {
+                     *         "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *         "year": 2026,
+                     *         "periodStart": "2026-01-01",
+                     *         "periodEnd": "2026-12-31",
+                     *         "selfReviewEnabled": true,
+                     *         "selfReviewDue": "2026-12-31",
+                     *         "managerReviewDue": "2027-01-14",
+                     *         "ratingLabels": [
+                     *           "Not met",
+                     *           "Partly met",
+                     *           "Met",
+                     *           "Exceeded",
+                     *           "Far exceeded"
+                     *         ],
+                     *         "status": "open",
+                     *         "openedAt": "2026-12-17T09:00:00Z",
+                     *         "closedAt": null,
+                     *         "version": "\"1\""
+                     *       },
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "hr_review",
+                     *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *       "rating": {
+                     *         "rating": 4,
+                     *         "label": "Exceeded",
+                     *         "comments": "Led the leave module to release; mentors new joiners.",
+                     *         "ratedAt": "2027-01-08T10:00:00Z",
+                     *         "ratedBy": "Mohan M"
+                     *       },
+                     *       "signedOffAt": null,
+                     *       "signedOffBy": null,
+                     *       "canSelfReview": false,
+                     *       "canRate": false,
+                     *       "canSignOff": true,
+                     *       "canChangeAppraiser": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Appraisal"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly changeAppraiser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "appraiserEmployeeId": "00000000-0000-7000-8000-00000000a7c3"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraiserInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "manager_review",
+                     *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *       "signedOffAt": null,
+                     *       "canSignOff": false,
+                     *       "canChangeAppraiser": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalRow"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly signOffAppraisal: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Signed off. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "cycle": {
+                     *         "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *         "year": 2026,
+                     *         "periodStart": "2026-01-01",
+                     *         "periodEnd": "2026-12-31",
+                     *         "selfReviewEnabled": true,
+                     *         "selfReviewDue": "2026-12-31",
+                     *         "managerReviewDue": "2027-01-14",
+                     *         "ratingLabels": [
+                     *           "Not met",
+                     *           "Partly met",
+                     *           "Met",
+                     *           "Exceeded",
+                     *           "Far exceeded"
+                     *         ],
+                     *         "status": "open",
+                     *         "openedAt": "2026-12-17T09:00:00Z",
+                     *         "closedAt": null,
+                     *         "version": "\"1\""
+                     *       },
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "signed_off",
+                     *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *       "rating": {
+                     *         "rating": 4,
+                     *         "label": "Exceeded",
+                     *         "comments": "Led the leave module to release; mentors new joiners.",
+                     *         "ratedAt": "2027-01-08T10:00:00Z",
+                     *         "ratedBy": "Mohan M"
+                     *       },
+                     *       "signedOffAt": "2027-01-12T09:30:00Z",
+                     *       "signedOffBy": "Hema H",
+                     *       "canSelfReview": false,
+                     *       "canRate": false,
+                     *       "canSignOff": false,
+                     *       "canChangeAppraiser": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Appraisal"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getExitOverview: {
         readonly parameters: {
             readonly query?: never;
@@ -24929,6 +26048,172 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyAppraisals: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The appraisals. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *           "cycle": {
+                     *             "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *             "year": 2026,
+                     *             "periodStart": "2026-01-01",
+                     *             "periodEnd": "2026-12-31",
+                     *             "selfReviewEnabled": true,
+                     *             "selfReviewDue": "2026-12-31",
+                     *             "managerReviewDue": "2027-01-14",
+                     *             "ratingLabels": [
+                     *               "Not met",
+                     *               "Partly met",
+                     *               "Met",
+                     *               "Exceeded",
+                     *               "Far exceeded"
+                     *             ],
+                     *             "status": "open",
+                     *             "openedAt": "2026-12-17T09:00:00Z",
+                     *             "closedAt": null,
+                     *             "version": "\"1\""
+                     *           },
+                     *           "employee": {
+                     *             "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "name": "Asha A",
+                     *             "department": "Engineering"
+                     *           },
+                     *           "appraiser": {
+                     *             "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *             "employeeCode": "ATS-000042",
+                     *             "name": "Mohan M",
+                     *             "department": "Engineering"
+                     *           },
+                     *           "stage": "signed_off",
+                     *           "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *           "rating": {
+                     *             "rating": 4,
+                     *             "label": "Exceeded",
+                     *             "comments": "Led the leave module to release; mentors new joiners.",
+                     *             "ratedAt": "2027-01-08T10:00:00Z",
+                     *             "ratedBy": "Mohan M"
+                     *           },
+                     *           "signedOffAt": "2027-01-12T09:30:00Z",
+                     *           "signedOffBy": "Hema H",
+                     *           "canSelfReview": false,
+                     *           "canRate": false,
+                     *           "canSignOff": false,
+                     *           "canChangeAppraiser": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Appraisals"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly submitSelfReview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "selfReview": "Shipped the leave module and cut payroll run time by half."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SelfReviewInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Submitted. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "cycle": {
+                     *         "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *         "year": 2026,
+                     *         "periodStart": "2026-01-01",
+                     *         "periodEnd": "2026-12-31",
+                     *         "selfReviewEnabled": true,
+                     *         "selfReviewDue": "2026-12-31",
+                     *         "managerReviewDue": "2027-01-14",
+                     *         "ratingLabels": [
+                     *           "Not met",
+                     *           "Partly met",
+                     *           "Met",
+                     *           "Exceeded",
+                     *           "Far exceeded"
+                     *         ],
+                     *         "status": "open",
+                     *         "openedAt": "2026-12-17T09:00:00Z",
+                     *         "closedAt": null,
+                     *         "version": "\"1\""
+                     *       },
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "manager_review",
+                     *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *       "rating": null,
+                     *       "signedOffAt": null,
+                     *       "signedOffBy": null,
+                     *       "canSelfReview": false,
+                     *       "canRate": false,
+                     *       "canSignOff": false,
+                     *       "canChangeAppraiser": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Appraisal"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -39488,6 +40773,179 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTeamAppraisals: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The appraisals. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *           "cycle": {
+                     *             "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *             "year": 2026,
+                     *             "periodStart": "2026-01-01",
+                     *             "periodEnd": "2026-12-31",
+                     *             "selfReviewEnabled": true,
+                     *             "selfReviewDue": "2026-12-31",
+                     *             "managerReviewDue": "2027-01-14",
+                     *             "ratingLabels": [
+                     *               "Not met",
+                     *               "Partly met",
+                     *               "Met",
+                     *               "Exceeded",
+                     *               "Far exceeded"
+                     *             ],
+                     *             "status": "open",
+                     *             "openedAt": "2026-12-17T09:00:00Z",
+                     *             "closedAt": null,
+                     *             "version": "\"1\""
+                     *           },
+                     *           "employee": {
+                     *             "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "name": "Asha A",
+                     *             "department": "Engineering"
+                     *           },
+                     *           "appraiser": {
+                     *             "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *             "employeeCode": "ATS-000042",
+                     *             "name": "Mohan M",
+                     *             "department": "Engineering"
+                     *           },
+                     *           "stage": "hr_review",
+                     *           "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *           "rating": {
+                     *             "rating": 4,
+                     *             "label": "Exceeded",
+                     *             "comments": "Led the leave module to release; mentors new joiners.",
+                     *             "ratedAt": "2027-01-08T10:00:00Z",
+                     *             "ratedBy": "Mohan M"
+                     *           },
+                     *           "signedOffAt": null,
+                     *           "signedOffBy": null,
+                     *           "canSelfReview": false,
+                     *           "canRate": true,
+                     *           "canSignOff": false,
+                     *           "canChangeAppraiser": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Appraisals"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rateAppraisal: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "rating": 4,
+                 *       "comments": "Led the leave module to release; mentors new joiners."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalRatingInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Rated. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "cycle": {
+                     *         "id": "00000000-0000-7000-8000-00000000a7c1",
+                     *         "year": 2026,
+                     *         "periodStart": "2026-01-01",
+                     *         "periodEnd": "2026-12-31",
+                     *         "selfReviewEnabled": true,
+                     *         "selfReviewDue": "2026-12-31",
+                     *         "managerReviewDue": "2027-01-14",
+                     *         "ratingLabels": [
+                     *           "Not met",
+                     *           "Partly met",
+                     *           "Met",
+                     *           "Exceeded",
+                     *           "Far exceeded"
+                     *         ],
+                     *         "status": "open",
+                     *         "openedAt": "2026-12-17T09:00:00Z",
+                     *         "closedAt": null,
+                     *         "version": "\"1\""
+                     *       },
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "hr_review",
+                     *       "selfReview": "Shipped the leave module and cut payroll run time by half.",
+                     *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
+                     *       "rating": {
+                     *         "rating": 4,
+                     *         "label": "Exceeded",
+                     *         "comments": "Led the leave module to release; mentors new joiners.",
+                     *         "ratedAt": "2027-01-08T10:00:00Z",
+                     *         "ratedBy": "Mohan M"
+                     *       },
+                     *       "signedOffAt": null,
+                     *       "signedOffBy": null,
+                     *       "canSelfReview": false,
+                     *       "canRate": true,
+                     *       "canSignOff": false,
+                     *       "canChangeAppraiser": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Appraisal"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

@@ -36,6 +36,7 @@ GROUPS = [
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines"),
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients"),
+    ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings"),
     ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates email_sender_settings email_test_sends audit_events"),
 ]
 
@@ -69,6 +70,11 @@ DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})
 DATA_CLASS.update({t: "Internal" for t in _INTERNAL.split()})
 DATA_CLASS.update({
     "project_assignment_rates": "Sensitive (business-confidential)",
+    # IMP-182: appraisals are confidential (the employee, the appraiser and HR only).
+    "appraisals": "Sensitive (confidential: the self-review, who appraises whom, the stage)",
+    "appraisal_ratings": "Sensitive (confidential: the rating and the appraiser's comments)",
+    "appraisal_settings": "Internal",
+    "appraisal_cycles": "Internal (who opened or closed a cycle is Personal)",
     # IMP-180: saved reports keep a report's definition, never its figures; who owns and receives them is Personal.
     "saved_reports": "Internal (the owner's user ID and the name they chose are Personal)",
     "saved_report_shares": "Internal",

@@ -56,6 +56,14 @@ func (Unserved) MarkAnnouncementRead(context.Context, MarkAnnouncementReadReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetAppraisalSettings(context.Context, GetAppraisalSettingsRequestObject) (GetAppraisalSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateAppraisalSettings(context.Context, UpdateAppraisalSettingsRequestObject) (UpdateAppraisalSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetApprovalSettings(context.Context, GetApprovalSettingsRequestObject) (GetApprovalSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -496,6 +504,38 @@ func (Unserved) UnpinAnnouncement(context.Context, UnpinAnnouncementRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAppraisalCycles(context.Context, ListAppraisalCyclesRequestObject) (ListAppraisalCyclesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) OpenAppraisalCycle(context.Context, OpenAppraisalCycleRequestObject) (OpenAppraisalCycleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAppraisalCycle(context.Context, GetAppraisalCycleRequestObject) (GetAppraisalCycleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateAppraisalCycle(context.Context, UpdateAppraisalCycleRequestObject) (UpdateAppraisalCycleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CloseAppraisalCycle(context.Context, CloseAppraisalCycleRequestObject) (CloseAppraisalCycleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetHrAppraisal(context.Context, GetHrAppraisalRequestObject) (GetHrAppraisalResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeAppraiser(context.Context, ChangeAppraiserRequestObject) (ChangeAppraiserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SignOffAppraisal(context.Context, SignOffAppraisalRequestObject) (SignOffAppraisalResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetExitOverview(context.Context, GetExitOverviewRequestObject) (GetExitOverviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -705,6 +745,14 @@ func (Unserved) SetMyAadhaar(context.Context, SetMyAadhaarRequestObject) (SetMyA
 }
 
 func (Unserved) ListMyAccessories(context.Context, ListMyAccessoriesRequestObject) (ListMyAccessoriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyAppraisals(context.Context, ListMyAppraisalsRequestObject) (ListMyAppraisalsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SubmitSelfReview(context.Context, SubmitSelfReviewRequestObject) (SubmitSelfReviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1613,6 +1661,14 @@ func (Unserved) CreateShift(context.Context, CreateShiftRequestObject) (CreateSh
 }
 
 func (Unserved) UpdateShift(context.Context, UpdateShiftRequestObject) (UpdateShiftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListTeamAppraisals(context.Context, ListTeamAppraisalsRequestObject) (ListTeamAppraisalsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RateAppraisal(context.Context, RateAppraisalRequestObject) (RateAppraisalResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

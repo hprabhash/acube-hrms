@@ -50,6 +50,8 @@ tags:
     description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
   - name: Policies
     description: The employee handbook and company policies as versioned PDFs, each employee's acknowledgement of each new version, and who has not acknowledged (owner decision 2026-12-16 item 27; PORT-004; IMP-176).
+  - name: Appraisals
+    description: A simple yearly appraisal, confidential to the employee, the appraiser and HR covering them - a self-review, the manager's rating of 1 to 5 with comments, and HR's sign-off; no goals, OKRs or pay linkage (owner decision 2026-12-16 item 23; PERF-001; IMP-182).
   - name: Onboarding
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
   - name: Help desk
@@ -451,6 +453,28 @@ paths:
     $ref: paths/policies.yaml#/hr-policy-remind
   /policy-document-settings:
     $ref: paths/policies.yaml#/settings
+  /me/appraisals:
+    $ref: paths/appraisals.yaml#/mine
+  /me/appraisals/{appraisalId}/self-review:
+    $ref: paths/appraisals.yaml#/mine-self-review
+  /team/appraisals:
+    $ref: paths/appraisals.yaml#/team
+  /team/appraisals/{appraisalId}/rating:
+    $ref: paths/appraisals.yaml#/team-rating
+  /hr/appraisal-cycles:
+    $ref: paths/appraisals.yaml#/hr-cycles
+  /hr/appraisal-cycles/{cycleId}:
+    $ref: paths/appraisals.yaml#/hr-cycle
+  /hr/appraisal-cycles/{cycleId}/close:
+    $ref: paths/appraisals.yaml#/hr-cycle-close
+  /hr/appraisals/{appraisalId}:
+    $ref: paths/appraisals.yaml#/hr-appraisal
+  /hr/appraisals/{appraisalId}/sign-off:
+    $ref: paths/appraisals.yaml#/hr-appraisal-sign-off
+  /hr/appraisals/{appraisalId}/appraiser:
+    $ref: paths/appraisals.yaml#/hr-appraisal-appraiser
+  /appraisal-settings:
+    $ref: paths/appraisals.yaml#/settings
   /hr/onboarding:
     $ref: paths/onboarding.yaml#/hr-onboarding
   /hr/onboarding/settings:
@@ -907,6 +931,11 @@ x-acube-permission-catalogue:
     {
       description: "Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).",
       matrix: "Policies (V C E a for hr; V and acknowledge for everyone)",
+    }
+  appraisals.manage:
+    {
+      description: "Open, date and close the yearly appraisal cycle and set the rating scale and stages (all branches); read, sign off and name the appraiser of the appraisals of the employees covered (IMP-182, provisional name). Sensitive: appraisals are confidential.",
+      matrix: "Appraisals (V E a for hr; own appraisal for everyone; rating for the appraiser)",
     }
   onboarding.manage:
     {

@@ -504,7 +504,38 @@ func SeedBrowser(e *Env) {
 		// The policies journey (IMP-177): Polly manages policies for every branch; Devi acknowledges them.
 		// An account of her own keeps the shared ones under the sign-in limit (KL-115).
 		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "polly@", 1), "Polly Policies"), "policies.manage")
+		// The appraisals journey (IMP-183): Apu manages appraisals for every branch; Esha, who reports to
+		// Manu, writes her self-review and Manu rates her. Accounts of their own keep the shared ones
+		// under the sign-in limit (KL-115).
+		seedBrowserAppraisals(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "920", 1))
 	}
+}
+
+// seedBrowserAppraisals gives the appraisals journey (IMP-183) an HR person who manages appraisals
+// for every branch (apu@..., "Apu Appraisals"), a manager (manu@..., "Manu M") and an employee who
+// reports to him (esha@..., "Esha E"), both at the head office with employee records and the
+// Employee role. Fictional data only.
+func seedBrowserAppraisals(e *Env, tenant, adminEmail, fixture, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(e.User(tenant, at("apu"), "Apu Appraisals"), "appraisals.manage")
+	manu := e.User(tenant, at("manu"), "Manu M")
+	e.GrantRoleKey(manu, "employee")
+	esha := e.User(tenant, at("esha"), "Esha E")
+	e.GrantRoleKey(esha, "employee")
+	var manuEmp string
+	if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Manu', 'M', $4, '2026-01-05', 'active') RETURNING id),
+	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x)
+	  SELECT id::text FROM x`, tenant, manu, code, at("manu"), fixture+"2", fixture+"3", fixture+"4").Scan(&manuEmp); err != nil {
+		e.T.Fatal(err)
+	}
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Esha', 'E', $4, '2026-01-05', 'active') RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id, reporting_manager_id)
+	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid, $8::uuid FROM x`,
+		tenant, esha, strings.Replace(code, "920", "921", 1), at("esha"), fixture+"2", fixture+"3", fixture+"4", manuEmp)
 }
 
 // seedBrowserShifts gives the shifts journey (IMP-147) an attendance manager for every branch

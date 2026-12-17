@@ -1,0 +1,584 @@
+# Appraisals (IMP-182; owner decision 2026-12-16 item 23; PERF-001): a simple yearly appraisal. HR
+# (appraisals.manage, all branches) opens a cycle for a year; each employee in post writes a
+# self-review once; their manager (the appraiser) rates them on the cycle's scale with comments; HR
+# covering the employee signs it off; the employee sees the rating after the sign-off. No goals, OKRs
+# or pay linkage. Confidential: the database shows an appraisal only to the employee, the appraiser and
+# HR covering the employee, and the rating to the employee only once signed off. Notices are in-app
+# and by email only when the company's sending switch is on (IMP-172). The settings are area
+# appraisals: versioned, audited, lockable by an org admin.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cycleId: &cycleId
+    name: cycleId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  appraisalId: &appraisalId
+    name: appraisalId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: The caller's own appraisals (their employee record's); the rating only once HR signed it off.
+_team: &team
+  permission: self
+  scopes: [team]
+  resourceCheck: Appraisals the caller is the appraiser of (the database's appraisals policy); never another company's.
+_manage: &manage
+  permission: appraisals.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+_cover: &cover
+  permission: appraisals.manage
+  scopes: [branch, all]
+  resourceCheck: >-
+    Appraisals of the employees in the branches the grant covers. HR never reads the rating of, signs
+    off, or changes the appraiser of their own appraisal, and never signs off one they rated.
+
+_cycle: &cycle
+  id: 00000000-0000-7000-8000-00000000a7c1
+  year: 2026
+  periodStart: "2026-01-01"
+  periodEnd: "2026-12-31"
+  selfReviewEnabled: true
+  selfReviewDue: "2026-12-31"
+  managerReviewDue: "2027-01-14"
+  ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded]
+  status: open
+  openedAt: "2026-12-17T09:00:00Z"
+  closedAt: null
+  version: '"1"'
+_counts: &counts
+  total: 40
+  selfReview: 22
+  managerReview: 11
+  hrReview: 4
+  signedOff: 3
+_asha: &asha
+  employeeId: 00000000-0000-7000-8000-0000000000a5
+  employeeCode: ATS-000001
+  name: Asha A
+  department: Engineering
+_mohan: &mohan
+  employeeId: 00000000-0000-7000-8000-00000000a7c3
+  employeeCode: ATS-000042
+  name: Mohan M
+  department: Engineering
+_rating: &rating
+  rating: 4
+  label: Exceeded
+  comments: "Led the leave module to release; mentors new joiners."
+  ratedAt: "2027-01-08T10:00:00Z"
+  ratedBy: Mohan M
+_appraisal: &appraisal
+  id: 00000000-0000-7000-8000-00000000a7c2
+  cycle: *cycle
+  employee: *asha
+  appraiser: *mohan
+  stage: signed_off
+  selfReview: "Shipped the leave module and cut payroll run time by half."
+  selfSubmittedAt: "2026-12-20T11:00:00Z"
+  rating: *rating
+  signedOffAt: "2027-01-12T09:30:00Z"
+  signedOffBy: Hema H
+  canSelfReview: false
+  canRate: false
+  canSignOff: false
+  canChangeAppraiser: false
+_row: &row
+  id: 00000000-0000-7000-8000-00000000a7c2
+  employee: *asha
+  appraiser: *mohan
+  stage: hr_review
+  selfSubmittedAt: "2026-12-20T11:00:00Z"
+  signedOffAt: null
+  canSignOff: true
+  canChangeAppraiser: false
+_settings: &settings
+  ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded]
+  selfReviewEnabled: true
+  selfReviewDays: 14
+  managerReviewDays: 14
+  source: "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)"
+  version: '"1765965600000000"'
+
+mine:
+  get:
+    operationId: listMyAppraisals
+    tags: [Appraisals]
+    summary: My appraisals
+    description: >-
+      The caller's own appraisals, newest cycle first. The self-review is theirs; the rating and the
+      appraiser's comments are shown only after HR signs the appraisal off.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The appraisals.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/Appraisals"
+            example: { data: [*appraisal] }
+
+mine-self-review:
+  parameters:
+    - *appraisalId
+  post:
+    operationId: submitSelfReview
+    tags: [Appraisals]
+    summary: Submit my self-review
+    description: >-
+      Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser
+      has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up
+      to 4,000 characters (422 /selfReview).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: appraisal.self_review_submitted
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/SelfReviewInput"
+          example: { selfReview: "Shipped the leave module and cut payroll run time by half." }
+    responses:
+      <<: *self
+      "200":
+        description: Submitted.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/Appraisal"
+            example: { <<: *appraisal, stage: manager_review, rating: null, signedOffAt: null, signedOffBy: null }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+team:
+  get:
+    operationId: listTeamAppraisals
+    tags: [Appraisals]
+    summary: Appraisals I rate
+    description: >-
+      The appraisals the caller is the appraiser of, open cycles first, those waiting for the caller's
+      rating first, with each self-review and the caller's rating.
+    x-acube-authorization: *team
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The appraisals.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/Appraisals"
+            example: { data: [{ <<: *appraisal, stage: hr_review, signedOffAt: null, signedOffBy: null, canRate: true }] }
+
+team-rating:
+  parameters:
+    - *appraisalId
+  put:
+    operationId: rateAppraisal
+    tags: [Appraisals]
+    summary: Rate an appraisal
+    description: >-
+      The appraiser's rating on the cycle's scale (422 /rating beyond it) with comments of 1 to 4,000
+      characters (422 /comments); the appraisal goes to HR. The appraiser changes it until HR signs off
+      (409 already_signed_off). Before the self-review is in and its due date has passed: 409
+      self_review_pending. A closed cycle: 409 cycle_closed. No pay effect.
+    security: *unsafe
+    x-acube-authorization: *team
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: appraisal.rated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalRatingInput"
+          example: { rating: 4, comments: "Led the leave module to release; mentors new joiners." }
+    responses:
+      <<: *self
+      "200":
+        description: Rated.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/Appraisal"
+            example: { <<: *appraisal, stage: hr_review, signedOffAt: null, signedOffBy: null, canRate: true }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+hr-cycles:
+  get:
+    operationId: listAppraisalCycles
+    tags: [Appraisals]
+    summary: Appraisal cycles (HR)
+    description: >-
+      Every cycle, newest first, with how many appraisals of the employees the caller covers are at
+      each stage. No review and no rating.
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The cycles.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalCycles"
+            example: { manageCycles: true, data: [{ cycle: *cycle, counts: *counts }] }
+  post:
+    operationId: openAppraisalCycle
+    tags: [Appraisals]
+    summary: Open a cycle
+    description: >-
+      Opens the year's cycle with the settings' scale and self-review switch, which it keeps. Every
+      employee in post gets an appraisal with their reporting manager as the appraiser and is told in
+      the app. One cycle per year (409 year_taken), one open at a time (409 cycle_open). The period
+      ends on or after its start and within two years (422 /periodEnd); the self-review is due when the
+      settings ask for one (422 /selfReviewDue), on or before the ratings (422 /managerReviewDue). A
+      locked appraisals area is 409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.cycle_opened
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalCycleInput"
+          example: { year: 2026, periodStart: "2026-01-01", periodEnd: "2026-12-31", selfReviewDue: "2026-12-31", managerReviewDue: "2027-01-14" }
+    responses:
+      <<: *guarded
+      "201":
+        description: Opened.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalCycleOverview"
+            example: { cycle: *cycle, counts: { total: 40, selfReview: 40, managerReview: 0, hrReview: 0, signedOff: 0 } }
+      "409": *r409
+      "422": *r422
+
+hr-cycle:
+  parameters:
+    - *cycleId
+  get:
+    operationId: getAppraisalCycle
+    tags: [Appraisals]
+    summary: A cycle with its appraisals (HR)
+    description: >-
+      The cycle, its stage counts and the appraisals of the employees the caller covers, by name, with
+      the stage and the appraiser. No review and no rating: those are on getHrAppraisal.
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The cycle.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalCycleDetail"
+            example: { cycle: *cycle, counts: *counts, appraisals: [*row] }
+      "404": *r404
+  put:
+    operationId: updateAppraisalCycle
+    tags: [Appraisals]
+    summary: Change an open cycle's dates
+    description: >-
+      Its period and due dates, under the opening's rules (422). The scale and the self-review switch
+      never change. A closed cycle: 409 cycle_closed. A locked appraisals area is 409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.cycle_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalCycleUpdate"
+          example: { periodStart: "2026-01-01", periodEnd: "2026-12-31", selfReviewDue: "2027-01-05", managerReviewDue: "2027-01-21" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalCycle"
+            example: { <<: *cycle, selfReviewDue: "2027-01-05", managerReviewDue: "2027-01-21", version: '"2"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-cycle-close:
+  parameters:
+    - *cycleId
+  post:
+    operationId: closeAppraisalCycle
+    tags: [Appraisals]
+    summary: Close a cycle
+    description: >-
+      Ends the cycle: nothing in it changes again. Appraisals not signed off stay as they are and their
+      ratings are never shown to the employee. Already closed: 409 cycle_closed. A locked appraisals
+      area is 409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.cycle_closed
+    parameters:
+      - *ifMatch
+    responses:
+      <<: *guarded
+      "200":
+        description: Closed.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalCycle"
+            example: { <<: *cycle, status: closed, closedAt: "2027-02-01T09:00:00Z", version: '"3"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "428": *r428
+
+hr-appraisal:
+  parameters:
+    - *appraisalId
+  get:
+    operationId: getHrAppraisal
+    tags: [Appraisals]
+    summary: An appraisal (HR)
+    description: >-
+      The appraisal with the self-review and the rating, for HR covering the employee. Every reading
+      is audited. HR's own appraisal shows no rating before the sign-off.
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: appraisal.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The appraisal.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/Appraisal"
+            example: { <<: *appraisal, stage: hr_review, signedOffAt: null, signedOffBy: null, canSignOff: true }
+      "404": *r404
+
+hr-appraisal-sign-off:
+  parameters:
+    - *appraisalId
+  post:
+    operationId: signOffAppraisal
+    tags: [Appraisals]
+    summary: Sign an appraisal off
+    description: >-
+      Once rated (409 not_rated), by HR covering the employee who is neither the employee (409
+      own_appraisal) nor the appraiser (409 own_rating); the employee sees the rating from now on and is
+      told. Already signed off: 409 already_signed_off. A closed cycle: 409 cycle_closed.
+    security: *unsafe
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: appraisal.signed_off
+    responses:
+      <<: *guarded
+      "200":
+        description: Signed off.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/Appraisal"
+            example: *appraisal
+      "404": *r404
+      "409": *r409
+
+hr-appraisal-appraiser:
+  parameters:
+    - *appraisalId
+  put:
+    operationId: changeAppraiser
+    tags: [Appraisals]
+    summary: Change the appraiser
+    description: >-
+      Before the rating (409 already_rated), by HR covering the employee, never for their own appraisal
+      (409 own_appraisal). The appraiser is someone in post of the company other than the employee (422
+      /appraiserEmployeeId), and is told when the appraisal waits for them. A closed cycle: 409
+      cycle_closed.
+    security: *unsafe
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.appraiser_changed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraiserInput"
+          example: { appraiserEmployeeId: 00000000-0000-7000-8000-00000000a7c3 }
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalRow"
+            example: { <<: *row, stage: manager_review, canSignOff: false, canChangeAppraiser: true }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+settings:
+  get:
+    operationId: getAppraisalSettings
+    tags: [Appraisals]
+    summary: Appraisals settings
+    description: The rating scale, the self-review switch and the suggested days, with the source (area appraisals).
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalSettings"
+            example: *settings
+  put:
+    operationId: updateAppraisalSettings
+    tags: [Appraisals]
+    summary: Change the appraisals settings
+    description: >-
+      A new version of the appraisals area (IMP-152); cycles already opened keep theirs. 3 to 10 labels
+      of 1 to 40 characters, different whatever the case (422 /ratingLabels). A locked area is 409
+      setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalSettingsPut"
+          example: { ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalSettings"
+            example: *settings
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
