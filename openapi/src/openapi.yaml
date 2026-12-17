@@ -195,6 +195,8 @@ paths:
     $ref: paths/aadhaar.yaml#/employee-aadhaar
   /employees/{employeeId}/pt-exemption:
     $ref: paths/people.yaml#/employee-pt-exemption
+  /employees/{employeeId}/statutory-numbers:
+    $ref: paths/statutory-outputs.yaml#/employee-statutory-numbers
   /employees/{employeeId}/invitation:
     $ref: paths/people.yaml#/employee-invitation
   /employees/{employeeId}/documents:
@@ -549,6 +551,16 @@ paths:
     $ref: paths/payroll.yaml#/run-variance
   /payroll/runs/{runId}/bank-advice:
     $ref: paths/payroll.yaml#/run-bank-advice
+  /payroll/runs/{runId}/ecr:
+    $ref: paths/statutory-outputs.yaml#/run-ecr
+  /payroll/runs/{runId}/esi-register:
+    $ref: paths/statutory-outputs.yaml#/run-esi-register
+  /payroll/runs/{runId}/pt-register:
+    $ref: paths/statutory-outputs.yaml#/run-pt-register
+  /payroll/form130-draft/{taxYear}:
+    $ref: paths/statutory-outputs.yaml#/form130-draft
+  /payroll/statutory-output-settings:
+    $ref: paths/statutory-outputs.yaml#/settings
   /payroll/settlements:
     $ref: paths/settlements.yaml#/settlements
   /payroll/settlements/{runId}:

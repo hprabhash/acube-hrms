@@ -1,0 +1,155 @@
+# Statutory outputs (IMP-178; owner decision 2026-12-16 item 25 and F5; PAY-009): the EPF ECR file, the
+# ESI and professional tax registers of an approved run, and a Form 130 Part B/C draft of a tax year, each
+# marked "Verify before filing", with the employee numbers they need and the settings they follow.
+# Provisional formats; no compliance is claimed.
+StatutoryFile:
+  type: object
+  description: >-
+    One statutory output, generated from approved payroll runs only and marked "Verify before filing"
+    in its name and its notice. The content is the file, base64-encoded; the figures are the approved
+    runs', never recomputed. The format is provisional and names its source and what was not verified.
+  required: [kind, fileName, mediaType, content, notice, format, rows, warnings, totals, issuer, settingsVersion]
+  properties:
+    kind:
+      type: string
+      enum: [ecr, esi_register, pt_register, form130_draft]
+    fileName:
+      type: string
+      description: The file's name; always contains VERIFY-BEFORE-FILING.
+    mediaType:
+      type: string
+      enum: [text/plain, text/csv, application/pdf]
+    content:
+      type: string
+      contentEncoding: base64
+      description: The file, base64-encoded.
+    notice:
+      type: string
+      description: '"Verify before filing" and why.'
+    format:
+      $ref: "#/StatutoryFormat"
+    rows:
+      type: integer
+      minimum: 0
+      description: People in the file.
+    warnings:
+      type: array
+      items:
+        $ref: "#/StatutoryWarning"
+    totals:
+      type: object
+      description: The file's totals by name (for example epfWages, eeShare), as decimal rupees.
+      additionalProperties:
+        $ref: "./payroll.yaml#/Rupees"
+    issuer:
+      $ref: "./legal-details.yaml#/LegalDetailsOnDocument"
+      description: The company's legal details as of the run's approval (IMP-174); null fields print as "Not set".
+    settingsVersion:
+      type: integer
+      minimum: 0
+      description: The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format).
+StatutoryFormat:
+  type: object
+  required: [key, name, source, tag, provisional, unverified]
+  properties:
+    key:
+      type: string
+      enum: [epfo_ecr_2_0, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
+    name:
+      type: string
+    source:
+      type: string
+    tag:
+      type: string
+      enum: [P, S, K, C]
+      description: P primary text read; S secondary only; K known, not re-read; C sources conflict or part unverified.
+    provisional:
+      type: boolean
+      description: Always true until the owner's CA confirms the format.
+    unverified:
+      type: array
+      items:
+        type: string
+      description: What could not be verified from an official source.
+StatutoryWarning:
+  type: object
+  required: [code, employeeCode, message]
+  properties:
+    code:
+      type: string
+      enum: [uan_missing, esi_number_missing]
+    employeeCode:
+      type: string
+    message:
+      type: string
+Form130DraftRequest:
+  type: object
+  additionalProperties: false
+  required: [employeeId]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+StatutoryOutputSettings:
+  type: object
+  description: >-
+    How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area
+    statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An
+    approved run's outputs keep the version in force at its approval. Provisional; CA to confirm.
+  required: [ecrNcpRounding, formats, source, version, provisional]
+  properties:
+    ecrNcpRounding:
+      $ref: "#/NcpRounding"
+    formats:
+      type: array
+      description: The format of each output with its source (one version of each today).
+      items:
+        $ref: "#/StatutoryFormat"
+    source:
+      type: string
+      description: The source of the values in force (the latest version's, or the owner's decision).
+    provisional:
+      type: boolean
+    version:
+      type: string
+      description: The opaque version for If-Match (also the ETag).
+NcpRounding:
+  type: string
+  enum: [up, down]
+  description: How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
+StatutoryOutputSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [ecrNcpRounding]
+  properties:
+    ecrNcpRounding:
+      $ref: "#/NcpRounding"
+EmployeeStatutoryNumbers:
+  type: object
+  description: >-
+    The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI
+    register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.
+  required: [uan, esiIpNumber, updatedAt]
+  properties:
+    uan:
+      type: [string, "null"]
+      pattern: "^[0-9]{12}$"
+    esiIpNumber:
+      type: [string, "null"]
+      pattern: "^[0-9]{10}$"
+    updatedAt:
+      type: [string, "null"]
+      format: date-time
+EmployeeStatutoryNumbersWrite:
+  type: object
+  additionalProperties: false
+  required: [uan, esiIpNumber]
+  properties:
+    uan:
+      type: [string, "null"]
+      maxLength: 20
+      description: 12 digits; spaces are dropped. Null or blank clears it.
+    esiIpNumber:
+      type: [string, "null"]
+      maxLength: 20
+      description: 10 digits; spaces are dropped. Null or blank clears it.

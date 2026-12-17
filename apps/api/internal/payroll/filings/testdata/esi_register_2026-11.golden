@@ -1,0 +1,9 @@
+ESI monthly register,November 2026
+Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.
+Format,ESI monthly register in the ESIC upload's column order (provisional; check against the template downloaded from the ESIC portal before upload)
+Employer,Fictional Example Technologies Private Limited,ESI employer code,53000123450001001
+
+IP number,IP name,Employee code,Days paid,Total monthly wages,Employee contribution,Employer contribution,Reason code for zero working days,Last working day
+3100000002,Bala Nair,E002,30,18000.00,135.00,585.00,0,
+Not set,Chitra Menon,E003,20,20000.00,150.00,650.00,2,20/11/2026
+Total,,,2,38000.00,285.00,1235.00,,

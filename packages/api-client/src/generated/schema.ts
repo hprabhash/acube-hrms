@@ -1625,6 +1625,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/statutory-numbers": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The employee's UAN and ESI insurance number
+         * @description The UAN and ESI IP number recorded, each null when not (IMP-178).
+         */
+        readonly get: operations["getEmployeeStatutoryNumbers"];
+        /**
+         * Record or clear the UAN and ESI insurance number
+         * @description Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers.
+         */
+        readonly put: operations["setEmployeeStatutoryNumbers"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/files/{fileId}/complete": {
         readonly parameters: {
             readonly query?: never;
@@ -4578,6 +4604,29 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/form130-draft/{taxYear}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). */
+                readonly taxYear: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * A Form 130 Part B/C draft for one employee and tax year
+         * @description A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Form 24Q is prepared in the CA's utility, not here. Audited.
+         */
+        readonly post: operations["exportPayrollForm130Draft"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/loans": {
         readonly parameters: {
             readonly query?: never;
@@ -4982,6 +5031,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/ecr": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * The EPF ECR file of a payroll run
+         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees), for an approved or paid run only (409 not_approved). NCP days are loss-of-pay days with half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.
+         */
+        readonly post: operations["exportPayrollEcr"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/esi-register": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * The ESI monthly register of a payroll run
+         * @description A CSV of the run's ESI-covered employees (those with a contribution) and of everyone with an ESI insurance number recorded but no contribution (a zero row, its reason code left blank with a warning unless they left in the month), in the ESIC upload's column order (secondary sources only), with each contribution and the totals; an approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
+         */
+        readonly post: operations["exportPayrollEsiRegister"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs/{runId}/holds/{employeeId}": {
         readonly parameters: {
             readonly query?: never;
@@ -5121,6 +5214,28 @@ export type paths = {
          * @description Only while the run is open (409 run_locked). Not one's own (403).
          */
         readonly delete: operations["clearPayrollRunLossOfPay"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/pt-register": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * The professional tax monthly register of a payroll run
+         * @description A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement's due date (the 20th of the next month, Karnataka s.6A); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited.
+         */
+        readonly post: operations["exportPayrollPtRegister"];
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -5500,6 +5615,30 @@ export type paths = {
          */
         readonly get: operations["getSettlementStatementPdf"];
         readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/statutory-output-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Statutory output settings
+         * @description The ECR's NCP-day rounding and the format of each output with its source (IMP-178; owner decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
+         */
+        readonly get: operations["getStatutoryOutputSettings"];
+        /**
+         * Change the statutory output settings
+         * @description A new version of the statutory_outputs area (IMP-152), applying after the last approved payroll month; an approved run's outputs keep the version in force at its approval. A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updateStatutoryOutputSettings"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -8611,6 +8750,19 @@ export type components = {
          * @enum {string}
          */
         readonly EmployeeStatus: "onboarding" | "probation" | "active" | "on_notice" | "exited";
+        /** @description The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded. */
+        readonly EmployeeStatutoryNumbers: {
+            readonly esiIpNumber: string | null;
+            readonly uan: string | null;
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+        };
+        readonly EmployeeStatutoryNumbersWrite: {
+            /** @description 10 digits; spaces are dropped. Null or blank clears it. */
+            readonly esiIpNumber: string | null;
+            /** @description 12 digits; spaces are dropped. Null or blank clears it. */
+            readonly uan: string | null;
+        };
         /** @description Directory fields. No personal data. */
         readonly EmployeeSummary: {
             readonly displayName: string;
@@ -8894,6 +9046,10 @@ export type components = {
          * @enum {string}
          */
         readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document";
+        readonly Form130DraftRequest: {
+            /** Format: uuid */
+            readonly employeeId: string;
+        };
         /**
          * @description Optional; used where a state's professional tax has a women's table (IMP-097).
          * @enum {string}
@@ -9992,6 +10148,11 @@ export type components = {
             readonly id: string;
             readonly name: string;
         };
+        /**
+         * @description How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
+         * @enum {string}
+         */
+        readonly NcpRounding: "up" | "down";
         readonly NightConsent: {
             readonly history: readonly components["schemas"]["NightConsentRecord"][];
             /** @description A written consent is recorded and not revoked. */
@@ -11213,7 +11374,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies" | "statutory_outputs";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -12176,6 +12337,66 @@ export type components = {
             readonly employeeShare: components["schemas"]["Rupees"];
             readonly employerShare: components["schemas"]["Rupees"];
             readonly total: components["schemas"]["Rupees"];
+        };
+        /** @description One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The content is the file, base64-encoded; the figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified. */
+        readonly StatutoryFile: {
+            /** @description The file, base64-encoded. */
+            readonly content: string;
+            /** @description The file's name; always contains VERIFY-BEFORE-FILING. */
+            readonly fileName: string;
+            readonly format: components["schemas"]["StatutoryFormat"];
+            /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
+            readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
+            /** @enum {string} */
+            readonly kind: "ecr" | "esi_register" | "pt_register" | "form130_draft";
+            /** @enum {string} */
+            readonly mediaType: "text/plain" | "text/csv" | "application/pdf";
+            /** @description "Verify before filing" and why. */
+            readonly notice: string;
+            /** @description People in the file. */
+            readonly rows: number;
+            /** @description The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format). */
+            readonly settingsVersion: number;
+            /** @description The file's totals by name (for example epfWages, eeShare), as decimal rupees. */
+            readonly totals: {
+                readonly [key: string]: components["schemas"]["Rupees"];
+            };
+            readonly warnings: readonly components["schemas"]["StatutoryWarning"][];
+        };
+        readonly StatutoryFormat: {
+            /** @enum {string} */
+            readonly key: "epfo_ecr_2_0" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+            readonly name: string;
+            /** @description Always true until the owner's CA confirms the format. */
+            readonly provisional: boolean;
+            readonly source: string;
+            /**
+             * @description P primary text read; S secondary only; K known, not re-read; C sources conflict or part unverified.
+             * @enum {string}
+             */
+            readonly tag: "P" | "S" | "K" | "C";
+            /** @description What could not be verified from an official source. */
+            readonly unverified: readonly string[];
+        };
+        /** @description How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An approved run's outputs keep the version in force at its approval. Provisional; CA to confirm. */
+        readonly StatutoryOutputSettings: {
+            readonly ecrNcpRounding: components["schemas"]["NcpRounding"];
+            /** @description The format of each output with its source (one version of each today). */
+            readonly formats: readonly components["schemas"]["StatutoryFormat"][];
+            readonly provisional: boolean;
+            /** @description The source of the values in force (the latest version's, or the owner's decision). */
+            readonly source: string;
+            /** @description The opaque version for If-Match (also the ETag). */
+            readonly version: string;
+        };
+        readonly StatutoryOutputSettingsPut: {
+            readonly ecrNcpRounding: components["schemas"]["NcpRounding"];
+        };
+        readonly StatutoryWarning: {
+            /** @enum {string} */
+            readonly code: "uan_missing" | "esi_number_missing";
+            readonly employeeCode: string;
+            readonly message: string;
         };
         readonly StructureLine: {
             readonly calc: components["schemas"]["LineCalc"];
@@ -18786,6 +19007,88 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["ShiftAssignment"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeeStatutoryNumbers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The numbers. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "uan": "100100100101",
+                     *       "esiIpNumber": null,
+                     *       "updatedAt": "2026-12-17T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeStatutoryNumbers"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setEmployeeStatutoryNumbers: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "uan": "100100100101",
+                 *       "esiIpNumber": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeStatutoryNumbersWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Recorded; the numbers. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "uan": "100100100101",
+                     *       "esiIpNumber": null,
+                     *       "updatedAt": "2026-12-17T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeStatutoryNumbers"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -30141,6 +30444,85 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportPayrollForm130Draft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). */
+                readonly taxYear: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["Form130DraftRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The draft. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "form130_draft",
+                     *       "fileName": "Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf",
+                     *       "mediaType": "application/pdf",
+                     *       "content": "JVBERi0xLjQK",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ]
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listPayrollLoans: {
         readonly parameters: {
             readonly query?: never;
@@ -31658,6 +32040,148 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportPayrollEcr: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The ECR file. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "ecr",
+                     *       "fileName": "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
+                     *       "mediaType": "text/plain",
+                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ]
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [
+                     *         {
+                     *           "code": "uan_missing",
+                     *           "employeeCode": "E003",
+                     *           "message": "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again."
+                     *         }
+                     *       ],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollEsiRegister: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The register. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "esi_register",
+                     *       "fileName": "ESI_register_2026-11_VERIFY-BEFORE-FILING.csv",
+                     *       "mediaType": "text/csv",
+                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ]
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly holdPayrollRunSalary: {
         readonly parameters: {
             readonly query?: never;
@@ -32267,6 +32791,74 @@ export interface operations {
         readonly requestBody?: never;
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollPtRegister: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The register. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "pt_register",
+                     *       "fileName": "PT_register_2026-11_VERIFY-BEFORE-FILING.csv",
+                     *       "mediaType": "text/csv",
+                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ]
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
@@ -34216,6 +34808,114 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getStatutoryOutputSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ecrNcpRounding": "up",
+                     *       "formats": [
+                     *         {
+                     *           "key": "epfo_ecr_2_0",
+                     *           "name": "EPFO ECR 2.0, regular return, member lines",
+                     *           "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *           "tag": "C",
+                     *           "provisional": true,
+                     *           "unverified": [
+                     *             "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "source": "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm",
+                     *       "provisional": true,
+                     *       "version": "\"2026-12-17T05:00:00.000000Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryOutputSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateStatutoryOutputSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "ecrNcpRounding": "down"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StatutoryOutputSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ecrNcpRounding": "down",
+                     *       "formats": [
+                     *         {
+                     *           "key": "epfo_ecr_2_0",
+                     *           "name": "EPFO ECR 2.0, regular return, member lines",
+                     *           "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *           "tag": "C",
+                     *           "provisional": true,
+                     *           "unverified": [
+                     *             "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "source": "Company setting",
+                     *       "provisional": true,
+                     *       "version": "\"2026-12-17T05:00:00.000000Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryOutputSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

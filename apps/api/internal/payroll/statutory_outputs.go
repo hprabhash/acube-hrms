@@ -1,0 +1,478 @@
+package payroll
+
+// The statutory outputs (IMP-178; owner decision 2026-12-16 item 25 and F5; PAY-009): the EPF ECR file,
+// the ESI and professional tax registers of an approved or paid run, and a Form 130 Part B/C draft of a
+// tax year, each marked "Verify before filing" (package filings writes them). They are generated only
+// from approved runs, whose lines never change, with the run's own values: the legal details and the
+// statutory output settings its approval recorded (migrations 00083, 00085). Exporting needs all-branch
+// payroll.runs.manage and is audited every time, with no pay or number in the audit record. Nothing
+// here is a compliance claim.
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/filings"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+func (x problem) VisitExportPayrollEcrResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportPayrollEsiRegisterResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitExportPayrollPtRegisterResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportPayrollForm130DraftResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitGetStatutoryOutputSettingsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitUpdateStatutoryOutputSettingsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+
+// issuer is the legal details as the filings print them.
+func issuer(d legaldetails.Details) filings.Issuer {
+	s := func(v *string) string {
+		if v == nil {
+			return ""
+		}
+		return *v
+	}
+	is := filings.Issuer{LegalName: s(d.LegalName), PAN: s(d.Pan), TAN: s(d.Tan), EPFCode: s(d.EpfEstablishmentCode),
+		ESICode: s(d.EsiEmployerCode), PTRegistration: s(d.PtRegistration)}
+	if d.RegisteredAddress != nil && strings.TrimSpace(*d.RegisteredAddress) != "" {
+		is.Address = legaldetails.AddressLines(d.RegisteredAddress)
+	}
+	return is
+}
+
+func apiFormat(f filings.Format) api.StatutoryFormat {
+	return api.StatutoryFormat{Key: api.StatutoryFormatKey(f.Key), Name: f.Name, Source: f.Source, Tag: api.StatutoryFormatTag(f.Tag),
+		Provisional: f.Provisional, Unverified: append([]string{}, f.Unverified...)}
+}
+
+func apiFile(kind api.StatutoryFileKind, f filings.File, d legaldetails.Details, version int) api.StatutoryFile {
+	out := api.StatutoryFile{Kind: kind, FileName: f.Name, MediaType: api.StatutoryFileMediaType(f.MediaType), Content: f.Content,
+		Notice: f.Notice, Format: apiFormat(f.Format), Rows: f.Rows, Warnings: []api.StatutoryWarning{}, Totals: map[string]api.Rupees{},
+		Issuer: d.OnDocument(), SettingsVersion: version}
+	for _, w := range f.Warnings {
+		out.Warnings = append(out.Warnings, api.StatutoryWarning{Code: api.StatutoryWarningCode(w.Code), EmployeeCode: w.EmployeeCode, Message: w.Message})
+	}
+	for k, v := range f.Totals {
+		out.Totals[k] = v.String()
+	}
+	return out
+}
+
+// outputSettings is app.statutory_output_settings_for_run (migration 00085).
+type outputSettings struct {
+	Rounding string `json:"ecr_ncp_rounding"`
+	Version  int    `json:"version"`
+}
+
+// approvedRun is what every run output reads: the run (approved or paid, else 409 not_approved), its
+// lines with the numbers HR recorded, the legal details and settings its approval recorded.
+type approvedRun struct {
+	id       openapi_types.UUID
+	period   time.Time
+	members  []filings.Member
+	details  legaldetails.Details
+	settings outputSettings
+}
+
+func tenthsOf(s string) (int64, error) {
+	p, err := ParseDecimal(s) // hundredths of a day
+	return p / 10, err
+}
+
+func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (approvedRun, error) {
+	r := approvedRun{id: id}
+	if err := needAll(ctx, tx, codeRunsManage); err != nil {
+		return r, err
+	}
+	var status string
+	err := tx.QueryRow(ctx, `SELECT period, status FROM payroll_runs WHERE id = $1`, id).Scan(&r.period, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, module.NotFound()
+	}
+	if err != nil {
+		return r, err
+	}
+	if status != "approved" && status != "disbursed" {
+		return r, module.Conflict("not_approved", "Statutory outputs are made from approved payroll runs only. Approve the run first.")
+	}
+	var raw *string
+	if err := tx.QueryRow(ctx, `SELECT app.statutory_output_settings_for_run($1)::text`, id).Scan(&raw); err != nil {
+		return r, err
+	}
+	if raw == nil {
+		return r, errors.New("payroll: an approved run has no statutory output settings")
+	}
+	if err := json.Unmarshal([]byte(*raw), &r.settings); err != nil {
+		return r, err
+	}
+	if r.details, err = legaldetails.ForRun(ctx, tx, id.String()); err != nil {
+		return r, err
+	}
+	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.exit_date, l.gross::text, l.pf_wages::text, l.pf_employee::text,
+		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.esi_employee::text, l.esi_employer::text, l.pt::text,
+		l.paid_days::text, l.lop_days::text, coalesce(l.pan_last5, ''),
+		l.error IS NOT DISTINCT FROM 'no_salary'
+		FROM payroll_run_lines l JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
+		WHERE l.run_id = $1 ORDER BY e.employee_code`, id)
+	if err != nil {
+		return r, err
+	}
+	var ids []openapi_types.UUID
+	anyPF := false
+	for rows.Next() {
+		var m filings.Member
+		var eid openapi_types.UUID
+		var amounts [9]string
+		var paid, lop string
+		if err := rows.Scan(&eid, &m.Code, &m.Name, &m.Exited, &amounts[0], &amounts[1], &amounts[2], &amounts[3], &amounts[4], &amounts[5],
+			&amounts[6], &amounts[7], &amounts[8], &paid, &lop, &m.PAN, &m.NoSalary); err != nil {
+			rows.Close()
+			return r, err
+		}
+		targets := []*statutory.Paise{&m.Gross, &m.PFWages, &m.PFEmployee, &m.PFEmployerEPF, &m.PFEPS, &m.PFEDLI, &m.ESIEmployee, &m.ESIEmployer, &m.PT}
+		var errs [11]error
+		for i, a := range amounts {
+			*targets[i], errs[i] = paise(a)
+		}
+		m.PaidTenths, errs[9] = tenthsOf(paid)
+		m.LOPTenths, errs[10] = tenthsOf(lop)
+		if err := errors.Join(errs[:]...); err != nil {
+			rows.Close()
+			return r, err
+		}
+		if m.NoSalary {
+			m.PaidTenths = 0 // nothing was paid, whatever days the line counted
+		}
+		if m.PFEmployee > 0 || m.PFWages > 0 {
+			m.PFMember, anyPF = true, true
+		}
+		ids = append(ids, eid)
+		r.members = append(r.members, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return r, err
+	}
+	numbers := map[openapi_types.UUID][2]string{}
+	rows, err = tx.Query(ctx, `SELECT employee_id, coalesce(uan, ''), coalesce(esi_ip_number, '') FROM app.payroll_employee_statutory_numbers($1::uuid[])`, ids)
+	if err != nil {
+		return r, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var eid openapi_types.UUID
+		var n [2]string
+		if err := rows.Scan(&eid, &n[0], &n[1]); err != nil {
+			return r, err
+		}
+		numbers[eid] = n
+	}
+	if err := rows.Err(); err != nil {
+		return r, err
+	}
+	for i, eid := range ids {
+		m := &r.members[i]
+		m.UAN, m.ESIIP = numbers[eid][0], numbers[eid][1]
+		// PF applies in the run: a line that earned nothing is still a member, with the month's NCP days;
+		// a line without salary only when a UAN is recorded (Codex review, IMP-178).
+		if anyPF && m.Gross == 0 && (!m.NoSalary || m.UAN != "") {
+			m.PFMember = true
+		}
+	}
+	return r, nil
+}
+
+// runOutput loads the run, writes one output and audits it.
+func (h *Handlers) runOutput(ctx context.Context, id openapi_types.UUID, kind api.StatutoryFileKind, action string,
+	write func(tx db.Tx, r approvedRun) (filings.File, error)) (api.StatutoryFile, error) {
+	var out api.StatutoryFile
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		r, err := loadApprovedRun(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		f, err := write(tx, r)
+		if err != nil {
+			return err
+		}
+		out = apiFile(kind, f, r.details, r.settings.Version)
+		return db.RecordAuditDetails(ctx, tx, b, action, "payroll_run", id.String(), httpx.RequestIDFrom(ctx),
+			map[string]string{"period": r.period.Format("2006-01"), "rows": strconv.Itoa(f.Rows), "format": f.Format.Key,
+				"settingsVersion": strconv.Itoa(r.settings.Version)})
+	})
+	return out, err
+}
+
+// ExportPayrollEcr is the run's ECR file.
+func (h *Handlers) ExportPayrollEcr(ctx context.Context, req api.ExportPayrollEcrRequestObject) (api.ExportPayrollEcrResponseObject, error) {
+	out, err := h.runOutput(ctx, req.RunId, api.Ecr, "payroll_run.ecr_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
+		return filings.ECR(r.period, issuer(r.details), r.members, r.settings.Rounding)
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollEcr200JSONResponse{Body: out}, nil
+}
+
+// ExportPayrollEsiRegister is the run's ESI register.
+func (h *Handlers) ExportPayrollEsiRegister(ctx context.Context, req api.ExportPayrollEsiRegisterRequestObject) (api.ExportPayrollEsiRegisterResponseObject, error) {
+	out, err := h.runOutput(ctx, req.RunId, api.EsiRegister, "payroll_run.esi_register_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
+		return filings.ESIRegister(r.period, issuer(r.details), r.members)
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollEsiRegister200JSONResponse{Body: out}, nil
+}
+
+// ExportPayrollPtRegister is the run's professional tax register.
+func (h *Handlers) ExportPayrollPtRegister(ctx context.Context, req api.ExportPayrollPtRegisterRequestObject) (api.ExportPayrollPtRegisterResponseObject, error) {
+	out, err := h.runOutput(ctx, req.RunId, api.PtRegister, "payroll_run.pt_register_exported", func(tx db.Tx, r approvedRun) (filings.File, error) {
+		var state *string
+		if err := tx.QueryRow(ctx, `SELECT pt_code FROM payroll_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&state); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return filings.File{}, err
+		}
+		code := ""
+		if state != nil {
+			code = *state
+		}
+		return filings.PTRegister(r.period, code, issuer(r.details), r.members)
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollPtRegister200JSONResponse{Body: out}, nil
+}
+
+// ExportPayrollForm130Draft is one employee's Form 130 Part B/C draft for a tax year, from their approved
+// or paid runs, on the engine's rules and the employee's latest submitted declaration.
+func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.ExportPayrollForm130DraftRequestObject) (api.ExportPayrollForm130DraftResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	var out api.StatutoryFile
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeRunsManage); err != nil {
+			return err
+		}
+		if req.TaxYear < 2000 || req.TaxYear > 2100 {
+			return module.Invalid("/taxYear", "range", "Choose a tax year from 2000 to 2100.")
+		}
+		emp := req.Body.EmployeeId
+		in := filings.Form130Input{TaxYear: req.TaxYear}
+		var born *time.Time
+		err := tx.QueryRow(ctx, `SELECT e.employee_code, `+personName+`, e.birth_date FROM employees e WHERE e.id = $1`, emp).
+			Scan(&in.EmployeeCode, &in.EmployeeName, &born)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		start := time.Date(req.TaxYear, time.April, 1, 0, 0, 0, 0, time.UTC)
+		end := start.AddDate(1, 0, 0)
+		rows, err := tx.Query(ctx, `SELECT to_char(r.period, 'YYYY-MM'), sum(l.gross)::text, sum(l.taxable)::text, sum(l.tds)::text,
+			sum(l.pf_employee)::text, sum(l.pt)::text, bool_or(r.kind = 'regular')
+			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
+			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
+			  AND l.error IS DISTINCT FROM 'no_salary'
+			GROUP BY r.period ORDER BY r.period`, emp, start, end)
+		if err != nil {
+			return err
+		}
+		var regularMonths statutory.Paise
+		for rows.Next() {
+			var m filings.MonthPay
+			var v [5]string
+			var regular bool
+			if err := rows.Scan(&m.Period, &v[0], &v[1], &v[2], &v[3], &v[4], &regular); err != nil {
+				rows.Close()
+				return err
+			}
+			var errs [5]error
+			for i, t := range []*statutory.Paise{&m.Gross, &m.Taxable, &m.TDS, &m.PF, &m.PT} {
+				*t, errs[i] = paise(v[i])
+			}
+			if err := errors.Join(errs[:]...); err != nil {
+				rows.Close()
+				return err
+			}
+			if regular {
+				regularMonths++
+			}
+			in.Months = append(in.Months, m)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(in.Months) == 0 {
+			return module.Conflict("no_pay", "This person has no approved pay in this tax year, so there is nothing to draft.")
+		}
+		// The latest approved line: the PAN it was computed with and the legal details its run's approval recorded.
+		var lastRun openapi_types.UUID
+		var noPAN bool
+		if err := tx.QueryRow(ctx, `SELECT r.id, coalesce(l.pan_last5, ''), 'no_pan' = ANY (l.flags)
+			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
+			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
+			  AND l.error IS DISTINCT FROM 'no_salary'
+			ORDER BY r.period DESC, r.approved_at DESC LIMIT 1`, emp, start, end).Scan(&lastRun, &in.PAN, &noPAN); err != nil {
+			return err
+		}
+		in.NoPAN = noPAN
+		details, err := legaldetails.ForRun(ctx, tx, lastRun.String())
+		if err != nil {
+			return err
+		}
+		in.Issuer = issuer(details)
+		if born != nil {
+			in.Age = statutory.AgeOn(*born, end.AddDate(0, 0, -1))
+		}
+		// The regime and deductions: the latest submitted declaration with the proofs as at March, else the company's default.
+		settings, err := loadSettings(ctx, tx)
+		if err != nil {
+			return err
+		}
+		in.Regime = settings.Regime
+		people := map[string]*payrun.Employee{emp.String(): {ID: emp.String()}}
+		if err := addDeclarations(ctx, tx, time.Date(req.TaxYear+1, time.March, 1, 0, 0, 0, 0, time.UTC), people, []string{emp.String()}); err != nil {
+			return err
+		}
+		if d := people[emp.String()].Declaration; d != nil {
+			in.Regime = d.Regime
+			in.OtherIncome, in.PreviousIncome, in.PreviousTDS, in.PreviousPF = d.OtherIncome, d.PreviousIncome, d.PreviousTDS, d.PreviousPF
+			if d.Regime == statutory.RegimeOld {
+				in.Section80C, in.HomeLoanInterest = d.Section80C, d.HomeLoanInterest
+				var hra, basic string
+				if err := tx.QueryRow(ctx, `SELECT coalesce(sum(i.amount) FILTER (WHERE i.code = $4), 0)::text,
+					coalesce(sum(i.amount) FILTER (WHERE c.wage_class = 'wages' AND i.code <> $4), 0)::text
+					FROM payroll_run_line_items i
+					JOIN payroll_run_lines l ON l.tenant_id = i.tenant_id AND l.id = i.line_id
+					JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
+					LEFT JOIN salary_components c ON c.tenant_id = i.tenant_id AND c.id = i.component_id
+					WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
+					  AND i.kind = 'earning' AND l.error IS DISTINCT FROM 'no_salary'`, emp, start, end, payrun.HRACode).Scan(&hra, &basic); err != nil {
+					return err
+				}
+				h, err1 := paise(hra)
+				bs, err2 := paise(basic)
+				if err := errors.Join(err1, err2); err != nil {
+					return err
+				}
+				in.HRAExempt = statutory.HRAExemption(h, d.RentMonthly*regularMonths, bs, d.Metro)
+			}
+		}
+		c, err := filings.ComputeForm130(statutory.Defaults(), in)
+		if err != nil {
+			return fmt.Errorf("payroll: form 130 draft: %w", err)
+		}
+		var now time.Time
+		if err := tx.QueryRow(ctx, `SELECT now()`).Scan(&now); err != nil {
+			return err
+		}
+		f := filings.Form130PDF(in, c, now)
+		out = apiFile(api.Form130Draft, f, details, 0)
+		return db.RecordAuditDetails(ctx, tx, b, "payroll.tax_certificate_draft_exported", "employee", emp.String(), httpx.RequestIDFrom(ctx),
+			map[string]string{"taxYear": strconv.Itoa(req.TaxYear), "format": f.Format.Key})
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollForm130Draft200JSONResponse{Body: out}, nil
+}
+
+// ---- Settings ----
+
+func readOutputSettings(ctx context.Context, tx db.Tx) (api.StatutoryOutputSettings, time.Time, error) {
+	var s api.StatutoryOutputSettings
+	var v time.Time
+	var rounding string
+	err := tx.QueryRow(ctx, `SELECT s.ecr_ncp_rounding, s.updated_at,
+		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.area = 'statutory_outputs' ORDER BY x.version DESC LIMIT 1),
+			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'statutory_outputs'))
+		FROM statutory_output_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&rounding, &v, &s.Source)
+	s.EcrNcpRounding = api.NcpRounding(rounding)
+	s.Provisional = true
+	s.Formats = []api.StatutoryFormat{apiFormat(filings.ECRFormat), apiFormat(filings.ESIFormat), apiFormat(filings.PTFormat), apiFormat(filings.Form130Format)}
+	s.Version = module.ETag(v)
+	return s, v, err
+}
+
+func (h *Handlers) GetStatutoryOutputSettings(ctx context.Context, _ api.GetStatutoryOutputSettingsRequestObject) (api.GetStatutoryOutputSettingsResponseObject, error) {
+	var s api.StatutoryOutputSettings
+	var v time.Time
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needAll(ctx, tx, codeSettings, codeRunsView, codeRunsManage, codeRunsApprove); err != nil {
+			return err
+		}
+		var err error
+		s, v, err = readOutputSettings(ctx, tx)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetStatutoryOutputSettings200JSONResponse{Body: s, Headers: api.GetStatutoryOutputSettings200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
+}
+
+func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.UpdateStatutoryOutputSettingsRequestObject) (api.UpdateStatutoryOutputSettingsResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	in := *req.Body
+	var s api.StatutoryOutputSettings
+	var v time.Time
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSettings); err != nil {
+			return err
+		}
+		version, err := module.Version(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		if in.EcrNcpRounding != api.Up && in.EcrNcpRounding != api.Down {
+			return module.Invalid("/ecrNcpRounding", "enum", "Choose up or down.")
+		}
+		tag, err := tx.Exec(ctx, `UPDATE statutory_output_settings SET ecr_ncp_rounding = $2 WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
+			version, string(in.EcrNcpRounding))
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		if s, v, err = readOutputSettings(ctx, tx); err != nil {
+			return err
+		}
+		// The new version is recorded at commit (IMP-152's deferred trigger), with this source.
+		s.Source = "Company setting"
+		return db.RecordAuditDetails(ctx, tx, b, "payroll.statutory_output_settings_updated", "statutory_output_settings", b.TenantID,
+			httpx.RequestIDFrom(ctx), map[string]string{"ecrNcpRounding": string(in.EcrNcpRounding)})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UpdateStatutoryOutputSettings200JSONResponse{Body: s, Headers: api.UpdateStatutoryOutputSettings200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
+}

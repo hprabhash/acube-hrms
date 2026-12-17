@@ -4817,6 +4817,108 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/statutory-numbers:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEmployeeStatutoryNumbers
+      tags:
+        - People
+      summary: The employee's UAN and ESI insurance number
+      description: The UAN and ESI IP number recorded, each null when not (IMP-178).
+      x-acube-authorization:
+        permission: employees.bank.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope. employees.bank.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The numbers.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeStatutoryNumbers"
+              example:
+                uan: "100100100101"
+                esiIpNumber: null
+                updatedAt: "2026-12-17T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setEmployeeStatutoryNumbers
+      tags:
+        - People
+      summary: Record or clear the UAN and ESI insurance number
+      description: Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.statutory_numbers_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeStatutoryNumbersWrite"
+            example:
+              uan: "100100100101"
+              esiIpNumber: null
+      responses:
+        "200":
+          description: Recorded; the numbers.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeStatutoryNumbers"
+              example:
+                uan: "100100100101"
+                esiIpNumber: null
+                updatedAt: "2026-12-17T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /employees/{employeeId}/invitation:
     parameters:
       - name: employeeId
@@ -22012,6 +22114,461 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/ecr:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: exportPayrollEcr
+      tags:
+        - Payroll
+      summary: The EPF ECR file of a payroll run
+      description: 'The run''s ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee''s share, the EPS contribution, the employer''s EPF share, NCP days, refunds; #~# between fields; whole rupees), for an approved or paid run only (409 not_approved). NCP days are loss-of-pay days with half days rounded as the settings in force at the run''s approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.'
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.ecr_exported
+      responses:
+        "200":
+          description: The ECR file.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatutoryFile"
+              example:
+                kind: ecr
+                fileName: ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt
+                mediaType: text/plain
+                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
+                format:
+                  key: epfo_ecr_2_0
+                  name: EPFO ECR 2.0, regular return, member lines
+                  source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+                  tag: C
+                  provisional: true
+                  unverified:
+                    - "the #~# separator and no header line (official file-structure PDF not reachable)"
+                rows: 1
+                warnings:
+                  - code: uan_missing
+                    employeeCode: E003
+                    message: Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again.
+                totals:
+                  gross: "60000.00"
+                  epfWages: "25000.00"
+                  eeShare: "3000.00"
+                issuer:
+                  legalName: Fictional Example Technologies Private Limited
+                  registeredAddress: |-
+                    No. 1, Example Road
+                    Bengaluru 560038
+                  pan: AAACF1234E
+                  tan: BLRF12345E
+                  gstin: null
+                  epfEstablishmentCode: KNBNG0012345000
+                  esiEmployerCode: null
+                  ptRegistration: null
+                  lwfRegistration: null
+                  shopsActRegistration: null
+                settingsVersion: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/esi-register:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: exportPayrollEsiRegister
+      tags:
+        - Payroll
+      summary: The ESI monthly register of a payroll run
+      description: A CSV of the run's ESI-covered employees (those with a contribution) and of everyone with an ESI insurance number recorded but no contribution (a zero row, its reason code left blank with a warning unless they left in the month), in the ESIC upload's column order (secondary sources only), with each contribution and the totals; an approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.esi_register_exported
+      responses:
+        "200":
+          description: The register.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatutoryFile"
+              example:
+                kind: esi_register
+                fileName: ESI_register_2026-11_VERIFY-BEFORE-FILING.csv
+                mediaType: text/csv
+                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
+                format:
+                  key: epfo_ecr_2_0
+                  name: EPFO ECR 2.0, regular return, member lines
+                  source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+                  tag: C
+                  provisional: true
+                  unverified:
+                    - "the #~# separator and no header line (official file-structure PDF not reachable)"
+                rows: 1
+                warnings: []
+                totals:
+                  gross: "60000.00"
+                  epfWages: "25000.00"
+                  eeShare: "3000.00"
+                issuer:
+                  legalName: Fictional Example Technologies Private Limited
+                  registeredAddress: |-
+                    No. 1, Example Road
+                    Bengaluru 560038
+                  pan: AAACF1234E
+                  tan: BLRF12345E
+                  gstin: null
+                  epfEstablishmentCode: KNBNG0012345000
+                  esiEmployerCode: null
+                  ptRegistration: null
+                  lwfRegistration: null
+                  shopsActRegistration: null
+                settingsVersion: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/pt-register:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: exportPayrollPtRegister
+      tags:
+        - Payroll
+      summary: The professional tax monthly register of a payroll run
+      description: A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement's due date (the 20th of the next month, Karnataka s.6A); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.pt_register_exported
+      responses:
+        "200":
+          description: The register.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatutoryFile"
+              example:
+                kind: pt_register
+                fileName: PT_register_2026-11_VERIFY-BEFORE-FILING.csv
+                mediaType: text/csv
+                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
+                format:
+                  key: epfo_ecr_2_0
+                  name: EPFO ECR 2.0, regular return, member lines
+                  source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+                  tag: C
+                  provisional: true
+                  unverified:
+                    - "the #~# separator and no header line (official file-structure PDF not reachable)"
+                rows: 1
+                warnings: []
+                totals:
+                  gross: "60000.00"
+                  epfWages: "25000.00"
+                  eeShare: "3000.00"
+                issuer:
+                  legalName: Fictional Example Technologies Private Limited
+                  registeredAddress: |-
+                    No. 1, Example Road
+                    Bengaluru 560038
+                  pan: AAACF1234E
+                  tan: BLRF12345E
+                  gstin: null
+                  epfEstablishmentCode: KNBNG0012345000
+                  esiEmployerCode: null
+                  ptRegistration: null
+                  lwfRegistration: null
+                  shopsActRegistration: null
+                settingsVersion: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/form130-draft/{taxYear}:
+    parameters:
+      - name: taxYear
+        in: path
+        required: true
+        description: The year the tax year starts in (2026 for April 2026 to March 2027).
+        schema:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+    post:
+      operationId: exportPayrollForm130Draft
+      tags:
+        - Payroll
+      summary: A Form 130 Part B/C draft for one employee and tax year
+      description: 'A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee''s approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Form 24Q is prepared in the CA''s utility, not here. Audited.'
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll.tax_certificate_draft_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Form130DraftRequest"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+      responses:
+        "200":
+          description: The draft.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatutoryFile"
+              example:
+                kind: form130_draft
+                fileName: Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf
+                mediaType: application/pdf
+                content: JVBERi0xLjQK
+                notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
+                format:
+                  key: epfo_ecr_2_0
+                  name: EPFO ECR 2.0, regular return, member lines
+                  source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+                  tag: C
+                  provisional: true
+                  unverified:
+                    - "the #~# separator and no header line (official file-structure PDF not reachable)"
+                rows: 1
+                warnings: []
+                totals:
+                  gross: "60000.00"
+                  epfWages: "25000.00"
+                  eeShare: "3000.00"
+                issuer:
+                  legalName: Fictional Example Technologies Private Limited
+                  registeredAddress: |-
+                    No. 1, Example Road
+                    Bengaluru 560038
+                  pan: AAACF1234E
+                  tan: BLRF12345E
+                  gstin: null
+                  epfEstablishmentCode: KNBNG0012345000
+                  esiEmployerCode: null
+                  ptRegistration: null
+                  lwfRegistration: null
+                  shopsActRegistration: null
+                settingsVersion: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/statutory-output-settings:
+    get:
+      operationId: getStatutoryOutputSettings
+      tags:
+        - Payroll
+      summary: Statutory output settings
+      description: The ECR's NCP-day rounding and the format of each output with its source (IMP-178; owner decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.runs.view, payroll.runs.manage and payroll.runs.approve also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatutoryOutputSettings"
+              example:
+                ecrNcpRounding: up
+                formats:
+                  - key: epfo_ecr_2_0
+                    name: EPFO ECR 2.0, regular return, member lines
+                    source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+                    tag: C
+                    provisional: true
+                    unverified:
+                      - "the #~# separator and no header line (official file-structure PDF not reachable)"
+                source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm"
+                provisional: true
+                version: '"2026-12-17T05:00:00.000000Z"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateStatutoryOutputSettings
+      tags:
+        - Payroll
+      summary: Change the statutory output settings
+      description: A new version of the statutory_outputs area (IMP-152), applying after the last approved payroll month; an approved run's outputs keep the version in force at its approval. A locked area is 409 setting_locked.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only; a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll.statutory_output_settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StatutoryOutputSettingsPut"
+            example:
+              ecrNcpRounding: down
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatutoryOutputSettings"
+              example:
+                ecrNcpRounding: down
+                formats:
+                  - key: epfo_ecr_2_0
+                    name: EPFO ECR 2.0, regular return, member lines
+                    source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+                    tag: C
+                    provisional: true
+                    unverified:
+                      - "the #~# separator and no header line (official file-structure PDF not reachable)"
+                source: Company setting
+                provisional: true
+                version: '"2026-12-17T05:00:00.000000Z"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/settlements:
     get:
       operationId: listSettlements
@@ -30643,6 +31200,7 @@ components:
         - email
         - legal_details
         - policies
+        - statutory_outputs
       description: A policy settings area; each is one existing settings store and the tables its lock covers.
     PolicySettingLock:
       type: object
@@ -31737,6 +32295,48 @@ components:
       properties:
         class:
           $ref: "#/components/schemas/PtExemptionClass"
+    EmployeeStatutoryNumbers:
+      type: object
+      description: The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.
+      required:
+        - uan
+        - esiIpNumber
+        - updatedAt
+      properties:
+        uan:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{12}$
+        esiIpNumber:
+          type:
+            - string
+            - "null"
+          pattern: ^[0-9]{10}$
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    EmployeeStatutoryNumbersWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - uan
+        - esiIpNumber
+      properties:
+        uan:
+          type:
+            - string
+            - "null"
+          maxLength: 20
+          description: 12 digits; spaces are dropped. Null or blank clears it.
+        esiIpNumber:
+          type:
+            - string
+            - "null"
+          maxLength: 20
+          description: 10 digits; spaces are dropped. Null or blank clears it.
     Invitation:
       type: object
       required:
@@ -41015,6 +41615,168 @@ components:
           items:
             $ref: "#/components/schemas/BankPayment"
           description: By employee code.
+    StatutoryFormat:
+      type: object
+      required:
+        - key
+        - name
+        - source
+        - tag
+        - provisional
+        - unverified
+      properties:
+        key:
+          type: string
+          enum:
+            - epfo_ecr_2_0
+            - esic_monthly_v1
+            - ka_pt_monthly_v1
+            - form130_bc_draft_v1
+        name:
+          type: string
+        source:
+          type: string
+        tag:
+          type: string
+          enum:
+            - P
+            - S
+            - K
+            - C
+          description: P primary text read; S secondary only; K known, not re-read; C sources conflict or part unverified.
+        provisional:
+          type: boolean
+          description: Always true until the owner's CA confirms the format.
+        unverified:
+          type: array
+          items:
+            type: string
+          description: What could not be verified from an official source.
+    StatutoryWarning:
+      type: object
+      required:
+        - code
+        - employeeCode
+        - message
+      properties:
+        code:
+          type: string
+          enum:
+            - uan_missing
+            - esi_number_missing
+        employeeCode:
+          type: string
+        message:
+          type: string
+    StatutoryFile:
+      type: object
+      description: One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The content is the file, base64-encoded; the figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified.
+      required:
+        - kind
+        - fileName
+        - mediaType
+        - content
+        - notice
+        - format
+        - rows
+        - warnings
+        - totals
+        - issuer
+        - settingsVersion
+      properties:
+        kind:
+          type: string
+          enum:
+            - ecr
+            - esi_register
+            - pt_register
+            - form130_draft
+        fileName:
+          type: string
+          description: The file's name; always contains VERIFY-BEFORE-FILING.
+        mediaType:
+          type: string
+          enum:
+            - text/plain
+            - text/csv
+            - application/pdf
+        content:
+          type: string
+          contentEncoding: base64
+          description: The file, base64-encoded.
+        notice:
+          type: string
+          description: '"Verify before filing" and why.'
+        format:
+          $ref: "#/components/schemas/StatutoryFormat"
+        rows:
+          type: integer
+          minimum: 0
+          description: People in the file.
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/StatutoryWarning"
+        totals:
+          type: object
+          description: The file's totals by name (for example epfWages, eeShare), as decimal rupees.
+          additionalProperties:
+            $ref: "#/components/schemas/Rupees"
+        issuer:
+          $ref: "#/components/schemas/LegalDetailsOnDocument"
+          description: The company's legal details as of the run's approval (IMP-174); null fields print as "Not set".
+        settingsVersion:
+          type: integer
+          minimum: 0
+          description: The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format).
+    Form130DraftRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+    NcpRounding:
+      type: string
+      enum:
+        - up
+        - down
+      description: How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
+    StatutoryOutputSettings:
+      type: object
+      description: "How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An approved run's outputs keep the version in force at its approval. Provisional; CA to confirm."
+      required:
+        - ecrNcpRounding
+        - formats
+        - source
+        - version
+        - provisional
+      properties:
+        ecrNcpRounding:
+          $ref: "#/components/schemas/NcpRounding"
+        formats:
+          type: array
+          description: The format of each output with its source (one version of each today).
+          items:
+            $ref: "#/components/schemas/StatutoryFormat"
+        source:
+          type: string
+          description: The source of the values in force (the latest version's, or the owner's decision).
+        provisional:
+          type: boolean
+        version:
+          type: string
+          description: The opaque version for If-Match (also the ETag).
+    StatutoryOutputSettingsPut:
+      type: object
+      additionalProperties: false
+      required:
+        - ecrNcpRounding
+      properties:
+        ecrNcpRounding:
+          $ref: "#/components/schemas/NcpRounding"
     SettlementSummary:
       type: object
       required:

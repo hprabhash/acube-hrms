@@ -404,6 +404,14 @@ func (Unserved) AssignShift(context.Context, AssignShiftRequestObject) (AssignSh
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeStatutoryNumbers(context.Context, GetEmployeeStatutoryNumbersRequestObject) (GetEmployeeStatutoryNumbersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetEmployeeStatutoryNumbers(context.Context, SetEmployeeStatutoryNumbersRequestObject) (SetEmployeeStatutoryNumbersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) CreateUpload(context.Context, CreateUploadRequestObject) (CreateUploadResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1104,6 +1112,10 @@ func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollForm130Draft(context.Context, ExportPayrollForm130DraftRequestObject) (ExportPayrollForm130DraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListPayrollLoans(context.Context, ListPayrollLoansRequestObject) (ListPayrollLoansResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1184,6 +1196,14 @@ func (Unserved) DisbursePayrollRun(context.Context, DisbursePayrollRunRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollEcr(context.Context, ExportPayrollEcrRequestObject) (ExportPayrollEcrResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportPayrollEsiRegister(context.Context, ExportPayrollEsiRegisterRequestObject) (ExportPayrollEsiRegisterResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReleasePayrollRunSalary(context.Context, ReleasePayrollRunSalaryRequestObject) (ReleasePayrollRunSalaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1213,6 +1233,10 @@ func (Unserved) ClearPayrollRunLossOfPay(context.Context, ClearPayrollRunLossOfP
 }
 
 func (Unserved) SetPayrollRunLossOfPay(context.Context, SetPayrollRunLossOfPayRequestObject) (SetPayrollRunLossOfPayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportPayrollPtRegister(context.Context, ExportPayrollPtRegisterRequestObject) (ExportPayrollPtRegisterResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -1297,6 +1321,14 @@ func (Unserved) ComputeSettlement(context.Context, ComputeSettlementRequestObjec
 }
 
 func (Unserved) GetSettlementStatementPdf(context.Context, GetSettlementStatementPdfRequestObject) (GetSettlementStatementPdfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetStatutoryOutputSettings(context.Context, GetStatutoryOutputSettingsRequestObject) (GetStatutoryOutputSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateStatutoryOutputSettings(context.Context, UpdateStatutoryOutputSettingsRequestObject) (UpdateStatutoryOutputSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

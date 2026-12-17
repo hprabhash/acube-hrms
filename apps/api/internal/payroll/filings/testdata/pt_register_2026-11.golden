@@ -1,0 +1,20 @@
+Professional tax monthly register,November 2026,Karnataka (KA)
+Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.
+Format,Professional tax monthly register with the statement's totals (provisional; not the prescribed statement form; file and pay on the state's PT e-portal)
+Employer,Fictional Example Technologies Private Limited
+PT registration,Not set
+
+Employee code,Employee name,PAN,Gross salary,Professional tax deducted
+E001,Asha Rao,XXXXX1234F,60000.00,200.00
+E002,Bala Nair,Not furnished,18000.00,0.00
+E003,Chitra Menon,XXXXX5678K,20000.00,0.00
+E004,Dev Kumar,Not furnished,0.00,0.00
+E005,Esha Iyer,XXXXX9012L,30000.50,200.00
+Total,,,128000.50,400.00
+
+Statement totals
+Tax per employee,Employees,Tax deducted
+0.00,3,0.00
+200.00,2,400.00
+Total,5,400.00
+Statement due by,20/12/2026,Monthly; quarterly where the month's tax is Rs 5000 or less (s.6A(1)); with proof of payment (s.6A(2))

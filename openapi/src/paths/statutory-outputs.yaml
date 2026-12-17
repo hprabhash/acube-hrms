@@ -1,0 +1,384 @@
+# Statutory outputs (IMP-178; owner decision 2026-12-16 item 25 and F5; PAY-009). Every output comes from
+# approved or paid runs only, is marked "Verify before filing", prints the company legal details its run's
+# approval recorded (IMP-174; "Not set" where empty), and is audited. Provisional formats with their
+# sources; no compliance is claimed.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  runId: &runId
+    name: runId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  employeeParam: &employeeParam
+    - name: employeeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+_export: &export
+  permission: payroll.runs.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
+_settingsRead: &settingsRead
+  permission: payroll.settings.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only. payroll.runs.view, payroll.runs.manage and payroll.runs.approve also read.
+_settingsWrite: &settingsWrite
+  permission: payroll.settings.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only; a branch-limited grant is refused (403).
+
+_issuer: &issuer
+  legalName: Fictional Example Technologies Private Limited
+  registeredAddress: "No. 1, Example Road\nBengaluru 560038"
+  pan: AAACF1234E
+  tan: BLRF12345E
+  gstin: null
+  epfEstablishmentCode: KNBNG0012345000
+  esiEmployerCode: null
+  ptRegistration: null
+  lwfRegistration: null
+  shopsActRegistration: null
+_file: &file
+  kind: ecr
+  fileName: ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt
+  mediaType: text/plain
+  content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+  notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
+  format:
+    key: epfo_ecr_2_0
+    name: EPFO ECR 2.0, regular return, member lines
+    source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+    tag: C
+    provisional: true
+    unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)"]
+  rows: 1
+  warnings:
+    - { code: uan_missing, employeeCode: E003, message: "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again." }
+  totals: { gross: "60000.00", epfWages: "25000.00", eeShare: "3000.00" }
+  issuer: *issuer
+  settingsVersion: 1
+_settings: &settings
+  ecrNcpRounding: up
+  formats:
+    - key: epfo_ecr_2_0
+      name: EPFO ECR 2.0, regular return, member lines
+      source: "EPFO, Introduction: Electronic Challan cum Return Version II"
+      tag: C
+      provisional: true
+      unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)"]
+  source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm"
+  provisional: true
+  version: '"2026-12-17T05:00:00.000000Z"'
+
+run-ecr:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollEcr
+    tags: [Payroll]
+    summary: The EPF ECR file of a payroll run
+    description: >-
+      The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share,
+      the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole
+      rupees), for an approved or paid run only (409 not_approved). NCP days are loss-of-pay days with
+      half days rounded as the settings in force at the run's approval say (up by default, owner
+      decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before
+      filing"; the format is provisional. Every export is audited.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.ecr_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The ECR file.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example: *file
+      "404": *r404
+      "409": *r409
+run-esi-register:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollEsiRegister
+    tags: [Payroll]
+    summary: The ESI monthly register of a payroll run
+    description: >-
+      A CSV of the run's ESI-covered employees (those with a contribution) and of everyone with an ESI
+      insurance number recorded but no contribution (a zero row, its reason code left blank with a warning
+      unless they left in the month), in the ESIC upload's column order (secondary sources only), with each contribution and the totals; an approved or paid run
+      only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.esi_register_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The register.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example:
+              <<: *file
+              kind: esi_register
+              fileName: ESI_register_2026-11_VERIFY-BEFORE-FILING.csv
+              mediaType: text/csv
+              warnings: []
+      "404": *r404
+      "409": *r409
+run-pt-register:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollPtRegister
+    tags: [Payroll]
+    summary: The professional tax monthly register of a payroll run
+    description: >-
+      A CSV of everyone paid in the run with their gross and professional tax, the totals by amount
+      deducted and the statement's due date (the 20th of the next month, Karnataka s.6A); an approved
+      or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before
+      filing"; provisional. Audited.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.pt_register_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The register.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example:
+              <<: *file
+              kind: pt_register
+              fileName: PT_register_2026-11_VERIFY-BEFORE-FILING.csv
+              mediaType: text/csv
+              warnings: []
+      "404": *r404
+      "409": *r409
+form130-draft:
+  parameters:
+    - name: taxYear
+      in: path
+      required: true
+      description: The year the tax year starts in (2026 for April 2026 to March 2027).
+      schema:
+        type: integer
+        minimum: 2000
+        maximum: 2100
+  post:
+    operationId: exportPayrollForm130Draft
+    tags: [Payroll]
+    summary: A Form 130 Part B/C draft for one employee and tax year
+    description: >-
+      A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part
+      B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part
+      C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none).
+      For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules
+      2026 rule 215; owner decision F5); never the certificate. Form 24Q is prepared in the CA's
+      utility, not here. Audited.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll.tax_certificate_draft_exported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/statutory-outputs.yaml#/Form130DraftRequest"
+          example: { employeeId: 00000000-0000-7000-8000-0000000000a5 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The draft.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example:
+              <<: *file
+              kind: form130_draft
+              fileName: Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf
+              mediaType: application/pdf
+              content: JVBERi0xLjQK
+              warnings: []
+              settingsVersion: 0
+      "404": *r404
+      "409": *r409
+      "422": *r422
+settings:
+  get:
+    operationId: getStatutoryOutputSettings
+    tags: [Payroll]
+    summary: Statutory output settings
+    description: >-
+      The ECR's NCP-day rounding and the format of each output with its source (IMP-178; owner
+      decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
+    x-acube-authorization: *settingsRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          ETag:
+            $ref: "../components/common.yaml#/headers/ETag"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryOutputSettings"
+            example: *settings
+  put:
+    operationId: updateStatutoryOutputSettings
+    tags: [Payroll]
+    summary: Change the statutory output settings
+    description: >-
+      A new version of the statutory_outputs area (IMP-152), applying after the last approved payroll
+      month; an approved run's outputs keep the version in force at its approval. A locked area is 409
+      setting_locked.
+    security: *unsafe
+    x-acube-authorization: *settingsWrite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll.statutory_output_settings_updated
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/IfMatch"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/statutory-outputs.yaml#/StatutoryOutputSettingsPut"
+          example: { ecrNcpRounding: down }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          ETag:
+            $ref: "../components/common.yaml#/headers/ETag"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryOutputSettings"
+            example:
+              <<: *settings
+              ecrNcpRounding: down
+              source: Company setting
+      "409": *r409
+      "412":
+        $ref: "../components/common.yaml#/responses/PreconditionFailed"
+      "422": *r422
+      "428":
+        $ref: "../components/common.yaml#/responses/PreconditionRequired"
+employee-statutory-numbers:
+  parameters: *employeeParam
+  get:
+    operationId: getEmployeeStatutoryNumbers
+    tags: [People]
+    summary: The employee's UAN and ESI insurance number
+    description: The UAN and ESI IP number recorded, each null when not (IMP-178).
+    x-acube-authorization:
+      permission: employees.bank.view
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope. employees.bank.manage also reads.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The numbers.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbers"
+            example: { uan: "100100100101", esiIpNumber: null, updatedAt: "2026-12-17T09:00:00Z" }
+      "404": *r404
+  put:
+    operationId: setEmployeeStatutoryNumbers
+    tags: [People]
+    summary: Record or clear the UAN and ESI insurance number
+    description: >-
+      Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified.
+      Each is unique in the company (409 number_in_use). Audited without the numbers.
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.statutory_numbers_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbersWrite"
+          example: { uan: "100100100101", esiIpNumber: null }
+    responses:
+      <<: *guarded
+      "200":
+        description: Recorded; the numbers.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbers"
+            example: { uan: "100100100101", esiIpNumber: null, updatedAt: "2026-12-17T09:00:00Z" }
+      "404": *r404
+      "409": *r409
+      "422": *r422
