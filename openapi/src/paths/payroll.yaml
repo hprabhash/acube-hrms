@@ -1395,6 +1395,17 @@ _payslip: &payslip
     - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, kind: earning, value: "40000.00" }
     - { componentId: null, code: EPF, name: Employee provident fund, kind: deduction, value: "3000.00" }
   employer: { epf: "917.00", eps: "2083.00", edli: "125.00", esi: "0.00", lwf: "0.00" }
+  issuer:
+    legalName: Fictional Example Technologies Private Limited
+    registeredAddress: "No. 1, Example Road\nBengaluru 560038"
+    pan: AAACF1234E
+    tan: null
+    gstin: 29AAACF1234E1Z5
+    epfEstablishmentCode: KNBNG0012345000
+    esiEmployerCode: null
+    ptRegistration: null
+    lwfRegistration: null
+    shopsActRegistration: null
 
 me-payslips:
   get:

@@ -1259,7 +1259,7 @@ PayslipList:
       description: Paid months, newest first.
 Payslip:
   type: object
-  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer]
+  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer, issuer]
   properties:
     lineId:
       type: string
@@ -1323,6 +1323,9 @@ Payslip:
           $ref: "#/Rupees"
         lwf:
           $ref: "#/Rupees"
+    issuer:
+      $ref: "./legal-details.yaml#/LegalDetailsOnDocument"
+      description: The company's legal details as of the run's approval (IMP-174); null fields print as "Not set".
 # ---- Payroll people (IMP-082): the matrix's "Employee records V b (payroll fields)" ----
 PayrollEmployee:
   type: object

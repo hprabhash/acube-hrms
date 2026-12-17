@@ -59,7 +59,8 @@ func TestPolicySettingsList(t *testing.T) {
 	// IMP-158 adds approvals (reminder and escalation days, delegation; screen Admin › Approvals).
 	// IMP-154 adds the leave policy (statutory, a leave-year period, screen Leave policy › Policy).
 	// IMP-172 adds email (sending on or off, the sender; screen Admin › Integrations › Email sending).
-	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets", "aadhaar", "email"}
+	// IMP-174 adds legal_details (the company's legal details; screen Admin › Settings › Organisation).
+	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy", "approvals", "timesheets", "loans", "claims", "assets", "aadhaar", "email", "legal_details"}
 	if len(all) != len(want) {
 		t.Fatalf("an org admin sees %d areas, want %d: %+v", len(all), len(want), all)
 	}

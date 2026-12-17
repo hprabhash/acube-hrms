@@ -15,6 +15,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
@@ -144,11 +145,16 @@ func (h *Handlers) GetExitLetterPdf(ctx context.Context, req api.GetExitLetterPd
 		if err != nil {
 			return err
 		}
+		// IMP-174: the company's legal details in force now, "Not set" until the org admin enters them.
+		legal, err := legaldetails.At(ctx, tx, nil)
+		if err != nil {
+			return err
+		}
 		designation := ""
 		if x.Designation != nil {
 			designation = x.Designation.Name
 		}
-		body, name = letterPDF(req.Letter, company, x.Employee, designation, joined, x.FinalLastWorkingDay.Time, now)
+		body, name = letterPDF(req.Letter, company, legal, x.Employee, designation, joined, x.FinalLastWorkingDay.Time, now)
 		return auditDetails(ctx, tx, b, "exit.letter_downloaded", req.ExitId.String(), map[string]string{"letter": string(req.Letter)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -160,12 +166,35 @@ func (h *Handlers) GetExitLetterPdf(ctx context.Context, req api.GetExitLetterPd
 }
 
 // letterPDF draws a letter on one A4 page.
-func letterPDF(letter api.ExitLetter, company string, who api.PersonRef, designation string, joined, lwd, issued time.Time) ([]byte, string) {
-	const left, right, top = 64.0, pdf.PageWidth - 64, 72.0
+func letterPDF(letter api.ExitLetter, company string, legal legaldetails.Details, who api.PersonRef, designation string, joined, lwd, issued time.Time) ([]byte, string) {
+	const left, right = 64.0, pdf.PageWidth - 64
+	top := 72.0
 	d := pdf.New()
 	d.Page()
 	d.Gray(0.42)
 	d.Text(left, top, 9, true, strings.ToUpper(company))
+	// IMP-174: the registered name and office under the company's name, "Not set" until entered.
+	signer := company
+	if set(legal.LegalName) {
+		signer = *legal.LegalName
+		d.Gray(0)
+		for _, line := range d.Wrap(signer, 10, true, right-left) {
+			top += 14
+			d.Text(left, top, 10, true, line)
+		}
+		d.Gray(0.42)
+	} else {
+		top += 14
+		d.Text(left, top, 9, false, "Registered name: "+legaldetails.NotSet)
+	}
+	office := []string{"Registered office: " + legaldetails.NotSet}
+	if set(legal.RegisteredAddress) {
+		office = wrapText(d, strings.Join(legaldetails.AddressLines(legal.RegisteredAddress), ", "), 9, right-left)
+	}
+	for _, line := range office {
+		top += 12
+		d.Text(left, top, 9, false, line)
+	}
 	d.Gray(0)
 	d.Text(left, top+20, 10, false, issued.Format("2 January 2006"))
 	title, file := "Service certificate", "Service_certificate_"
@@ -178,7 +207,7 @@ func letterPDF(letter api.ExitLetter, company string, who api.PersonRef, designa
 	case api.ServiceCertificate:
 		paragraphs = []string{
 			"To whom it may concern",
-			"This is to certify that " + who.DisplayName + " (employee code " + who.EmployeeCode + ") was employed with " + company + role +
+			"This is to certify that " + who.DisplayName + " (employee code " + who.EmployeeCode + ") was employed with " + signer + role +
 				" from " + joined.Format("2 January 2006") + " to " + lwd.Format("2 January 2006") + ".",
 			"This certificate is issued at the employee's request on leaving the company.",
 		}
@@ -186,46 +215,74 @@ func letterPDF(letter api.ExitLetter, company string, who api.PersonRef, designa
 		title, file = "Relieving letter", "Relieving_letter_"
 		paragraphs = []string{
 			"Dear " + who.DisplayName + ",",
-			"This is to confirm that you are relieved of your duties" + role + " with " + company + " at the close of business on " +
+			"This is to confirm that you are relieved of your duties" + role + " with " + signer + " at the close of business on " +
 				lwd.Format("2 January 2006") + ", your last working day.",
 			"Your full-and-final settlement is handled separately, and its statement is issued once it is approved.",
 			"We thank you for your contribution and wish you well.",
 		}
 	}
-	d.Text(left, top+60, 18, true, title)
-	y := top + 100
+	// The company's registrations at the foot of every page, "Not set" for each not entered. The body
+	// stops above them and continues on a new page when it would reach them (Codex, Medium).
+	show := legaldetails.Show
+	var foot []string
+	for _, f := range []string{
+		"PAN: " + show(legal.Pan) + "; TAN: " + show(legal.Tan) + "; GSTIN: " + show(legal.Gstin),
+		"EPF: " + show(legal.EpfEstablishmentCode) + "; ESI: " + show(legal.EsiEmployerCode) + "; PT: " + show(legal.PtRegistration),
+		"LWF: " + show(legal.LwfRegistration) + "; Shops and establishments: " + show(legal.ShopsActRegistration),
+	} {
+		foot = append(foot, wrapText(d, f, 8, right-left)...)
+	}
+	footTop := 790 - 11*float64(len(foot))
+	drawFoot := func() {
+		d.Gray(0.42)
+		fy := footTop
+		for _, line := range foot {
+			d.Text(left, fy, 8, false, line)
+			fy += 11
+		}
+		d.Text(left, 805, 8, false, "Generated by ACUBE HRMS from the exit record; a provisional template (KL-111).")
+		d.Gray(0)
+	}
+	y := top + 60
+	put := func(size float64, bold bool, line string, advance float64) {
+		if y > footTop-size-6 {
+			drawFoot()
+			d.Page()
+			y = 72
+		}
+		d.Text(left, y, size, bold, line)
+		y += advance
+	}
+	put(18, true, title, 40)
 	for _, p := range paragraphs {
 		for _, line := range wrapText(d, p, 11, right-left) {
-			d.Text(left, y, 11, false, line)
-			y += 16
+			put(11, false, line, 16)
 		}
 		y += 10
 	}
 	y += 30
-	d.Text(left, y, 11, false, "For "+company)
-	d.Text(left, y+48, 11, false, "Authorised signatory")
-	d.Gray(0.42)
-	d.Text(left, 805, 8, false, "Generated by ACUBE HRMS from the exit record; a provisional template (KL-111).")
-	d.Gray(0)
+	for _, line := range wrapText(d, "For "+signer, 11, right-left) {
+		put(11, false, line, 16)
+	}
+	// The signatory's name and role under the space for the signature, "Authorised signatory" alone
+	// until a name is entered.
+	y += 24
+	signs := []string{"Authorised signatory"}
+	if set(legal.SignatoryName) {
+		role := "Authorised signatory"
+		if set(legal.SignatoryDesignation) {
+			role = *legal.SignatoryDesignation + ", authorised signatory"
+		}
+		signs = append(wrapText(d, *legal.SignatoryName, 11, right-left), wrapText(d, role, 11, right-left)...)
+	}
+	for _, line := range signs {
+		put(11, false, line, 16)
+	}
+	drawFoot()
 	return d.Bytes(pdf.Info{Title: title + " · " + who.DisplayName, Created: issued}), file + who.EmployeeCode + ".pdf"
 }
 
-func wrapText(d *pdf.Doc, s string, size, w float64) []string {
-	var out []string
-	line := ""
-	for _, word := range strings.Fields(s) {
-		next := word
-		if line != "" {
-			next = line + " " + word
-		}
-		if d.Width(next, size, false) > w && line != "" {
-			out = append(out, line)
-			next = word
-		}
-		line = next
-	}
-	if line != "" {
-		out = append(out, line)
-	}
-	return out
-}
+// set reports whether a legal detail has been entered.
+func set(v *string) bool { return v != nil && strings.TrimSpace(*v) != "" }
+
+func wrapText(d *pdf.Doc, s string, size, w float64) []string { return d.Wrap(s, size, false, w) }

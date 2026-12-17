@@ -22,6 +22,13 @@ func SeedDemo(e *Env) {
 	e.GrantRoleKey(UserA1, "employee")
 	e.owner(TenantA, "owner@tenant-a.example")
 	e.Exec(`UPDATE tenants SET name = 'Acubetech Solutions Pvt Ltd' WHERE id = $1`, TenantA)
+	// IMP-174 (owner decision 2026-12-16 item 28): fictional legal details, before payroll so the demo's
+	// payslips print them; the labour welfare fund and shops registrations are left "Not set". None of
+	// these identifiers is real.
+	e.Exec(`UPDATE organization_legal_details SET legal_name = 'Acubetech Solutions Private Limited (demo)',
+	  registered_address = E'No. 0, Demo Street, Guindy\nChennai 600032, Tamil Nadu', pan = 'ABCDE1234F', tan = 'CHEA99999Z',
+	  gstin = '33ABCDE1234F1Z5', epf_establishment_code = 'TNMAS0099999000', esi_employer_code = '51000000000000000',
+	  pt_registration = 'PTEC/DEMO/000001', signatory_name = 'Asha A', signatory_designation = 'Director (demo)' WHERE tenant_id = $1`, TenantA)
 	e.Exec(`UPDATE branches SET name = 'Chennai head office', city = 'Chennai', state = 'Tamil Nadu' WHERE id = '00000000-0000-7000-8000-0000000000a2'`)
 	e.Exec(`INSERT INTO branches (tenant_id, code, name, city, state) VALUES
 	  ($1, 'CBE', 'Coimbatore', 'Coimbatore', 'Tamil Nadu'),
@@ -491,6 +498,9 @@ func SeedBrowser(e *Env) {
 		// sign-in limit (KL-115).
 		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "arya@", 1), "Arya Approver"), "approvals.decide")
 		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "bina@", 1), "Bina Backup"), "approvals.decide")
+		// The legal details journey (IMP-175): Lalit manages the organisation settings for every branch.
+		// An account of his own keeps the shared ones under the sign-in limit (KL-115).
+		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "legal@", 1), "Lalit Legal"), "organization.settings.view", "organization.settings.manage")
 	}
 }
 

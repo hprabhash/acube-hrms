@@ -1,0 +1,114 @@
+# The company's legal details (IMP-174; owner decision 2026-12-16 item 28, BR-ORG-002): entered by the org
+# admin, printed on payslips, letters and statutory outputs ("Not set" while null). Formats are checked,
+# not verified with any department; no compliance is claimed.
+LegalDetailsPut:
+  type: object
+  additionalProperties: false
+  description: >-
+    Every field, replacing the details: null (or blank) clears a field. The API trims, upper-cases the
+    identifiers and drops their spaces (and the EPF code's / and -) before checking the format; a value
+    of the wrong shape is 422 with its pointer, never shortened.
+  required: [legalName, registeredAddress, pan, tan, gstin, epfEstablishmentCode, esiEmployerCode, ptRegistration, lwfRegistration, shopsActRegistration, signatoryName, signatoryDesignation]
+  properties: &fields
+    legalName:
+      type: [string, "null"]
+      maxLength: 300
+      description: The registered legal name, as on the certificate of incorporation.
+    registeredAddress:
+      type: [string, "null"]
+      maxLength: 1000
+      description: The registered office address; lines separated by newlines.
+    pan:
+      type: [string, "null"]
+      maxLength: 20
+      description: The company's PAN, AAAAA9999A.
+    tan:
+      type: [string, "null"]
+      maxLength: 20
+      description: The TAN for TDS, AAAA99999A.
+    gstin:
+      type: [string, "null"]
+      maxLength: 30
+      description: The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed).
+    epfEstablishmentCode:
+      type: [string, "null"]
+      maxLength: 30
+      description: The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension).
+    esiEmployerCode:
+      type: [string, "null"]
+      maxLength: 30
+      description: The ESIC employer code, 17 digits.
+    ptRegistration:
+      type: [string, "null"]
+      maxLength: 40
+      description: The professional tax employer registration (Karnataka); 3 to 30 of A-Z, 0-9, / and -.
+    lwfRegistration:
+      type: [string, "null"]
+      maxLength: 40
+      description: The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -.
+    shopsActRegistration:
+      type: [string, "null"]
+      maxLength: 40
+      description: The shops and establishments registration; 3 to 30 of A-Z, 0-9, / and -.
+    signatoryName:
+      type: [string, "null"]
+      maxLength: 120
+      description: The authorised signatory printed on letters.
+    signatoryDesignation:
+      type: [string, "null"]
+      maxLength: 120
+      description: The authorised signatory's designation.
+LegalDetails:
+  type: object
+  description: >-
+    The company's legal details with the version in force and its source. Null fields print as "Not
+    set". A change is a new version of the legal_details area from today; an approved payroll run's
+    payslips keep the version in force when it was approved.
+  required: [legalName, registeredAddress, pan, tan, gstin, epfEstablishmentCode, esiEmployerCode, ptRegistration, lwfRegistration, shopsActRegistration, signatoryName, signatoryDesignation,
+    detailsVersion, source, effectiveFrom, canChange, version]
+  properties:
+    <<: *fields
+    detailsVersion:
+      type: integer
+      minimum: 0
+      description: The legal_details version in force (IMP-152).
+    source:
+      type: string
+      description: The source of the version in force (the owner's decision, or a company setting).
+    effectiveFrom:
+      type: [string, "null"]
+      format: date
+      description: The day the version in force applies from; null for the version from the start.
+    canChange:
+      type: boolean
+      description: Whether the caller may change them (all-branch organization.settings.manage); a lock shows on /policy-settings.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+LegalDetailsOnDocument:
+  type: object
+  description: >-
+    The legal details a document prints (IMP-174): on a payslip, as of its payroll run's approval. Null
+    prints as "Not set".
+  required: [legalName, registeredAddress, pan, tan, gstin, epfEstablishmentCode, esiEmployerCode, ptRegistration, lwfRegistration, shopsActRegistration]
+  properties:
+    legalName:
+      type: [string, "null"]
+    registeredAddress:
+      type: [string, "null"]
+    pan:
+      type: [string, "null"]
+    tan:
+      type: [string, "null"]
+    gstin:
+      type: [string, "null"]
+    epfEstablishmentCode:
+      type: [string, "null"]
+    esiEmployerCode:
+      type: [string, "null"]
+    ptRegistration:
+      type: [string, "null"]
+    lwfRegistration:
+      type: [string, "null"]
+    shopsActRegistration:
+      type: [string, "null"]

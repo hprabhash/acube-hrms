@@ -189,3 +189,35 @@ var winAnsiHigh = map[rune]byte{
 	'”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '˜': 0x98, '™': 0x99, 'š': 0x9A, '›': 0x9B,
 	'œ': 0x9C, 'ž': 0x9E, 'Ÿ': 0x9F,
 }
+
+// Wrap breaks s into lines no wider than w at size: at spaces where it can, and between characters
+// inside a word longer than w, so nothing runs off the page and no text is lost (IMP-174).
+func (d *Doc) Wrap(s string, size float64, bold bool, w float64) []string {
+	var out []string
+	line := ""
+	for _, word := range strings.Fields(s) {
+		next := word
+		if line != "" {
+			next = line + " " + word
+		}
+		if d.Width(next, size, bold) <= w {
+			line = next
+			continue
+		}
+		if line != "" {
+			out = append(out, line)
+		}
+		line = ""
+		for _, r := range word {
+			if line != "" && d.Width(line+string(r), size, bold) > w {
+				out = append(out, line)
+				line = ""
+			}
+			line += string(r)
+		}
+	}
+	if line != "" {
+		out = append(out, line)
+	}
+	return out
+}

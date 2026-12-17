@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/pdf"
 )
 
@@ -47,7 +48,9 @@ func (s *slipPage) need(h float64) {
 
 func (s *slipPage) row(label, value string, bold bool) {
 	s.need(16)
-	s.d.Text(slipLeft, s.y, 10, bold, label)
+	if label != "" {
+		s.d.Text(slipLeft, s.y, 10, bold, label)
+	}
 	s.d.TextRight(slipRight, s.y, 10, bold, value)
 	s.y += 16
 }
@@ -147,6 +150,31 @@ func payslipPDF(company string, p api.Payslip, generated time.Time) ([]byte, str
 	s.row("Taxable pay this month", indianRupees(p.Taxable), false)
 	s.row("Income tax deducted (TDS)", indianRupees(p.Tds), false)
 	s.row("Projected taxable salary for the year", indianRupees(p.ProjectedTaxable), false)
+
+	// IMP-174: the company's legal details its run's approval recorded, "Not set" for each not entered.
+	// Each value wraps to the room its label leaves, so a long label and value never collide (Codex, Low).
+	is := p.Issuer
+	s.heading("Employer details")
+	detail := func(label string, lines ...string) {
+		room := slipRight - slipLeft - d.Width(label, 10, false) - 16
+		for i, line := range wrapLines(d, lines, 10, room) {
+			if i > 0 {
+				label = ""
+			}
+			s.row(label, line, false)
+		}
+	}
+	show := legaldetails.Show
+	detail("Registered name", show(is.LegalName))
+	detail("Registered office", legaldetails.AddressLines(is.RegisteredAddress)...)
+	detail("PAN", show(is.Pan))
+	detail("TAN", show(is.Tan))
+	detail("GSTIN", show(is.Gstin))
+	detail("EPF establishment code", show(is.EpfEstablishmentCode))
+	detail("ESI employer code", show(is.EsiEmployerCode))
+	detail("Professional tax registration", show(is.PtRegistration))
+	detail("Labour welfare fund registration", show(is.LwfRegistration))
+	detail("Shops and establishments registration", show(is.ShopsActRegistration))
 	s.footer()
 
 	return d.Bytes(pdf.Info{Title: title, Created: generated}), "Payslip_" + fileStem(p.Period, p.Label) + ".pdf"
@@ -179,6 +207,15 @@ func fileStem(period string, label *string) string {
 		return period + "-off-cycle"
 	}
 	return period + "-off-cycle-" + slug
+}
+
+// wrapLines fits each line to w points at size (pdf.Doc.Wrap: a long word is broken, never lost).
+func wrapLines(d *pdf.Doc, lines []string, size, w float64) []string {
+	var out []string
+	for _, l := range lines {
+		out = append(out, d.Wrap(l, size, false, w)...)
+	}
+	return out
 }
 
 func zeroAmount(v string) bool { return strings.Trim(strings.ReplaceAll(v, ".", ""), "0") == "" }

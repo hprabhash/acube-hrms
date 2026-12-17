@@ -1032,6 +1032,14 @@ func (Unserved) GetOperation(context.Context, GetOperationRequestObject) (GetOpe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetLegalDetails(context.Context, GetLegalDetailsRequestObject) (GetLegalDetailsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateLegalDetails(context.Context, UpdateLegalDetailsRequestObject) (UpdateLegalDetailsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetOrganizationSettings(context.Context, GetOrganizationSettingsRequestObject) (GetOrganizationSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

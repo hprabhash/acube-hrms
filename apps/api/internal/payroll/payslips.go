@@ -16,6 +16,7 @@ import (
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 )
@@ -96,11 +97,12 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 		return out, err
 	}
 	var pay time.Time
+	var runID string
 	var paid, lop, kind string
 	rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, e.id, e.employee_code, `+personName+`, br.name,
 		l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.deductions::text, l.net::text, l.tds::text, l.held,
 		l.taxable::text, l.projected_taxable::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
-		l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5
+		l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5, r.id::text
 		FROM payroll_run_lines l
 		JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
@@ -117,7 +119,7 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 		found = true
 		if err := rows.Scan(&out.LineId, &kind, &out.Label, &out.Period, &pay, &out.Employee.Id, &out.Employee.Code, &out.Employee.Name, &out.Branch,
 			&out.PeriodDays, &paid, &lop, &out.Gross, &out.Deductions, &out.Net, &out.Tds, &out.Held, &out.Taxable,
-			&out.ProjectedTaxable, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf, &out.Pan); err != nil {
+			&out.ProjectedTaxable, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf, &out.Pan, &runID); err != nil {
 			rows.Close()
 			return out, err
 		}
@@ -139,6 +141,12 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 		return out, err
 	}
 	out.PaidDays, out.LopDays = float32(p), float32(o)
+	// IMP-174: the legal details the run's approval recorded, so a later change never rewrites an issued payslip.
+	issuer, err := legaldetails.ForRun(ctx, tx, runID)
+	if err != nil {
+		return out, err
+	}
+	out.Issuer = issuer.OnDocument()
 	out.Items, err = readItems(ctx, tx, out.LineId)
 	return out, err
 }

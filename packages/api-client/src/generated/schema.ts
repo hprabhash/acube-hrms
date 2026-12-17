@@ -4304,6 +4304,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/organization/legal-details": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Company legal details
+         * @description The legal details payslips, letters and statutory outputs print (IMP-174), with the version in force and its source. A field not yet entered is null and prints as "Not set".
+         */
+        readonly get: operations["getLegalDetails"];
+        /**
+         * Change the company legal details
+         * @description Replaces every field (null or blank clears one). The API trims, upper-cases identifiers and drops their spaces before checking each format; a wrong shape is 422 with its pointer (for example /pan), never shortened. A change is a new version of the legal_details area from today; payslips of runs approved earlier keep theirs. A locked area is 409 setting_locked; a stale If-Match 412. Formats only: a value of the right shape is not verified with any department.
+         */
+        readonly put: operations["updateLegalDetails"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/organization/settings": {
         readonly parameters: {
             readonly query?: never;
@@ -9254,6 +9278,86 @@ export type components = {
                 readonly year: number;
             }[];
         };
+        /** @description The company's legal details with the version in force and its source. Null fields print as "Not set". A change is a new version of the legal_details area from today; an approved payroll run's payslips keep the version in force when it was approved. */
+        readonly LegalDetails: {
+            /** @description Whether the caller may change them (all-branch organization.settings.manage); a lock shows on /policy-settings. */
+            readonly canChange: boolean;
+            /** @description The legal_details version in force (IMP-152). */
+            readonly detailsVersion: number;
+            /**
+             * Format: date
+             * @description The day the version in force applies from; null for the version from the start.
+             */
+            readonly effectiveFrom: string | null;
+            /** @description The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension). */
+            readonly epfEstablishmentCode: string | null;
+            /** @description The ESIC employer code, 17 digits. */
+            readonly esiEmployerCode: string | null;
+            /** @description The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed). */
+            readonly gstin: string | null;
+            /** @description The registered legal name, as on the certificate of incorporation. */
+            readonly legalName: string | null;
+            /** @description The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -. */
+            readonly lwfRegistration: string | null;
+            /** @description The company's PAN, AAAAA9999A. */
+            readonly pan: string | null;
+            /** @description The professional tax employer registration (Karnataka); 3 to 30 of A-Z, 0-9, / and -. */
+            readonly ptRegistration: string | null;
+            /** @description The registered office address; lines separated by newlines. */
+            readonly registeredAddress: string | null;
+            /** @description The shops and establishments registration; 3 to 30 of A-Z, 0-9, / and -. */
+            readonly shopsActRegistration: string | null;
+            /** @description The authorised signatory's designation. */
+            readonly signatoryDesignation: string | null;
+            /** @description The authorised signatory printed on letters. */
+            readonly signatoryName: string | null;
+            /** @description The source of the version in force (the owner's decision, or a company setting). */
+            readonly source: string;
+            /** @description The TAN for TDS, AAAA99999A. */
+            readonly tan: string | null;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        /** @description The legal details a document prints (IMP-174): on a payslip, as of its payroll run's approval. Null prints as "Not set". */
+        readonly LegalDetailsOnDocument: {
+            readonly epfEstablishmentCode: string | null;
+            readonly esiEmployerCode: string | null;
+            readonly gstin: string | null;
+            readonly legalName: string | null;
+            readonly lwfRegistration: string | null;
+            readonly pan: string | null;
+            readonly ptRegistration: string | null;
+            readonly registeredAddress: string | null;
+            readonly shopsActRegistration: string | null;
+            readonly tan: string | null;
+        };
+        /** @description Every field, replacing the details: null (or blank) clears a field. The API trims, upper-cases the identifiers and drops their spaces (and the EPF code's / and -) before checking the format; a value of the wrong shape is 422 with its pointer, never shortened. */
+        readonly LegalDetailsPut: {
+            /** @description The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension). */
+            readonly epfEstablishmentCode: string | null;
+            /** @description The ESIC employer code, 17 digits. */
+            readonly esiEmployerCode: string | null;
+            /** @description The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed). */
+            readonly gstin: string | null;
+            /** @description The registered legal name, as on the certificate of incorporation. */
+            readonly legalName: string | null;
+            /** @description The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -. */
+            readonly lwfRegistration: string | null;
+            /** @description The company's PAN, AAAAA9999A. */
+            readonly pan: string | null;
+            /** @description The professional tax employer registration (Karnataka); 3 to 30 of A-Z, 0-9, / and -. */
+            readonly ptRegistration: string | null;
+            /** @description The registered office address; lines separated by newlines. */
+            readonly registeredAddress: string | null;
+            /** @description The shops and establishments registration; 3 to 30 of A-Z, 0-9, / and -. */
+            readonly shopsActRegistration: string | null;
+            /** @description The authorised signatory's designation. */
+            readonly signatoryDesignation: string | null;
+            /** @description The authorised signatory printed on letters. */
+            readonly signatoryName: string | null;
+            /** @description The TAN for TDS, AAAA99999A. */
+            readonly tan: string | null;
+        };
         /**
          * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
          * @enum {string}
@@ -10476,6 +10580,8 @@ export type components = {
             };
             readonly gross: components["schemas"]["Rupees"];
             readonly held: boolean;
+            /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
+            readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
             readonly items: readonly components["schemas"]["PayslipItem"][];
             readonly kind: components["schemas"]["PayrollRunKind"];
             /** @description The off-cycle run's name; null for the monthly payslip. */
@@ -10843,7 +10949,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -26221,6 +26327,18 @@ export interface operations {
                      *         "edli": "125.00",
                      *         "esi": "0.00",
                      *         "lwf": "0.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": null,
+                     *         "gstin": "29AAACF1234E1Z5",
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
                      *       }
                      *     }
                      */
@@ -28624,6 +28742,127 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLegalDetails: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The legal details. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "legalName": "Fictional Example Technologies Private Limited",
+                     *       "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+                     *       "pan": "AAACF1234E",
+                     *       "tan": "BLRF12345E",
+                     *       "gstin": "29AAACF1234E1Z5",
+                     *       "epfEstablishmentCode": "KNBNG0012345000",
+                     *       "esiEmployerCode": "53000123450001001",
+                     *       "ptRegistration": "PTEC/BLR/000123",
+                     *       "lwfRegistration": null,
+                     *       "shopsActRegistration": null,
+                     *       "signatoryName": "Asha A",
+                     *       "signatoryDesignation": "Director",
+                     *       "detailsVersion": 2,
+                     *       "source": "Company setting",
+                     *       "effectiveFrom": "2026-12-17",
+                     *       "canChange": true,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LegalDetails"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLegalDetails: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "legalName": "Fictional Example Technologies Private Limited",
+                 *       "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+                 *       "pan": "aaacf 1234 e",
+                 *       "tan": "BLRF12345E",
+                 *       "gstin": "29AAACF1234E1Z5",
+                 *       "epfEstablishmentCode": "KN/BNG/0012345/000",
+                 *       "esiEmployerCode": "53000123450001001",
+                 *       "ptRegistration": "PTEC/BLR/000123",
+                 *       "lwfRegistration": null,
+                 *       "shopsActRegistration": null,
+                 *       "signatoryName": "Asha A",
+                 *       "signatoryDesignation": "Director"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LegalDetailsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The legal details. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "legalName": "Fictional Example Technologies Private Limited",
+                     *       "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+                     *       "pan": "AAACF1234E",
+                     *       "tan": "BLRF12345E",
+                     *       "gstin": "29AAACF1234E1Z5",
+                     *       "epfEstablishmentCode": "KNBNG0012345000",
+                     *       "esiEmployerCode": "53000123450001001",
+                     *       "ptRegistration": "PTEC/BLR/000123",
+                     *       "lwfRegistration": null,
+                     *       "shopsActRegistration": null,
+                     *       "signatoryName": "Asha A",
+                     *       "signatoryDesignation": "Director",
+                     *       "detailsVersion": 2,
+                     *       "source": "Company setting",
+                     *       "effectiveFrom": "2026-12-17",
+                     *       "canChange": true,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LegalDetails"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

@@ -2761,6 +2761,193 @@
     }
    }
   },
+  "/organization/legal-details": {
+   "get": {
+    "operationId": "getLegalDetails",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Company legal details",
+    "description": "The legal details payslips, letters and statutory outputs print (IMP-174), with the version in force and its source. A field not yet entered is null and prints as \"Not set\".",
+    "x-acube-authorization": {
+     "permission": "organization.settings.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; organization.settings.manage also reads."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The legal details.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LegalDetails"
+        },
+        "example": {
+         "legalName": "Fictional Example Technologies Private Limited",
+         "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+         "pan": "AAACF1234E",
+         "tan": "BLRF12345E",
+         "gstin": "29AAACF1234E1Z5",
+         "epfEstablishmentCode": "KNBNG0012345000",
+         "esiEmployerCode": "53000123450001001",
+         "ptRegistration": "PTEC/BLR/000123",
+         "lwfRegistration": null,
+         "shopsActRegistration": null,
+         "signatoryName": "Asha A",
+         "signatoryDesignation": "Director",
+         "detailsVersion": 2,
+         "source": "Company setting",
+         "effectiveFrom": "2026-12-17",
+         "canChange": true,
+         "version": "\"1765965600000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateLegalDetails",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Change the company legal details",
+    "description": "Replaces every field (null or blank clears one). The API trims, upper-cases identifiers and drops their spaces before checking each format; a wrong shape is 422 with its pointer (for example /pan), never shortened. A change is a new version of the legal_details area from today; payslips of runs approved earlier keep theirs. A locked area is 409 setting_locked; a stale If-Match 412. Formats only: a value of the right shape is not verified with any department.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.legal_details_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LegalDetailsPut"
+       },
+       "example": {
+        "legalName": "Fictional Example Technologies Private Limited",
+        "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+        "pan": "aaacf 1234 e",
+        "tan": "BLRF12345E",
+        "gstin": "29AAACF1234E1Z5",
+        "epfEstablishmentCode": "KN/BNG/0012345/000",
+        "esiEmployerCode": "53000123450001001",
+        "ptRegistration": "PTEC/BLR/000123",
+        "lwfRegistration": null,
+        "shopsActRegistration": null,
+        "signatoryName": "Asha A",
+        "signatoryDesignation": "Director"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The legal details.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LegalDetails"
+        },
+        "example": {
+         "legalName": "Fictional Example Technologies Private Limited",
+         "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+         "pan": "AAACF1234E",
+         "tan": "BLRF12345E",
+         "gstin": "29AAACF1234E1Z5",
+         "epfEstablishmentCode": "KNBNG0012345000",
+         "esiEmployerCode": "53000123450001001",
+         "ptRegistration": "PTEC/BLR/000123",
+         "lwfRegistration": null,
+         "shopsActRegistration": null,
+         "signatoryName": "Asha A",
+         "signatoryDesignation": "Director",
+         "detailsVersion": 2,
+         "source": "Company setting",
+         "effectiveFrom": "2026-12-17",
+         "canChange": true,
+         "version": "\"1765965600000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/notification-settings": {
    "get": {
     "operationId": "getNotificationSettings",
@@ -14995,6 +15182,18 @@
           "edli": "125.00",
           "esi": "0.00",
           "lwf": "0.00"
+         },
+         "issuer": {
+          "legalName": "Fictional Example Technologies Private Limited",
+          "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+          "pan": "AAACF1234E",
+          "tan": null,
+          "gstin": "29AAACF1234E1Z5",
+          "epfEstablishmentCode": "KNBNG0012345000",
+          "esiEmployerCode": null,
+          "ptRegistration": null,
+          "lwfRegistration": null,
+          "shopsActRegistration": null
          }
         }
        }
@@ -41895,6 +42094,269 @@
      }
     }
    },
+   "LegalDetails": {
+    "type": "object",
+    "description": "The company's legal details with the version in force and its source. Null fields print as \"Not set\". A change is a new version of the legal_details area from today; an approved payroll run's payslips keep the version in force when it was approved.",
+    "required": [
+     "legalName",
+     "registeredAddress",
+     "pan",
+     "tan",
+     "gstin",
+     "epfEstablishmentCode",
+     "esiEmployerCode",
+     "ptRegistration",
+     "lwfRegistration",
+     "shopsActRegistration",
+     "signatoryName",
+     "signatoryDesignation",
+     "detailsVersion",
+     "source",
+     "effectiveFrom",
+     "canChange",
+     "version"
+    ],
+    "properties": {
+     "legalName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 300,
+      "description": "The registered legal name, as on the certificate of incorporation."
+     },
+     "registeredAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000,
+      "description": "The registered office address; lines separated by newlines."
+     },
+     "pan": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 20,
+      "description": "The company's PAN, AAAAA9999A."
+     },
+     "tan": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 20,
+      "description": "The TAN for TDS, AAAA99999A."
+     },
+     "gstin": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 30,
+      "description": "The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed)."
+     },
+     "epfEstablishmentCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 30,
+      "description": "The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension)."
+     },
+     "esiEmployerCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 30,
+      "description": "The ESIC employer code, 17 digits."
+     },
+     "ptRegistration": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "The professional tax employer registration (Karnataka); 3 to 30 of A-Z, 0-9, / and -."
+     },
+     "lwfRegistration": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -."
+     },
+     "shopsActRegistration": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "The shops and establishments registration; 3 to 30 of A-Z, 0-9, / and -."
+     },
+     "signatoryName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "The authorised signatory printed on letters."
+     },
+     "signatoryDesignation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "The authorised signatory's designation."
+     },
+     "detailsVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The legal_details version in force (IMP-152)."
+     },
+     "source": {
+      "type": "string",
+      "description": "The source of the version in force (the owner's decision, or a company setting)."
+     },
+     "effectiveFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The day the version in force applies from; null for the version from the start."
+     },
+     "canChange": {
+      "type": "boolean",
+      "description": "Whether the caller may change them (all-branch organization.settings.manage); a lock shows on /policy-settings."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "LegalDetailsPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "Every field, replacing the details: null (or blank) clears a field. The API trims, upper-cases the identifiers and drops their spaces (and the EPF code's / and -) before checking the format; a value of the wrong shape is 422 with its pointer, never shortened.",
+    "required": [
+     "legalName",
+     "registeredAddress",
+     "pan",
+     "tan",
+     "gstin",
+     "epfEstablishmentCode",
+     "esiEmployerCode",
+     "ptRegistration",
+     "lwfRegistration",
+     "shopsActRegistration",
+     "signatoryName",
+     "signatoryDesignation"
+    ],
+    "properties": {
+     "legalName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 300,
+      "description": "The registered legal name, as on the certificate of incorporation."
+     },
+     "registeredAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 1000,
+      "description": "The registered office address; lines separated by newlines."
+     },
+     "pan": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 20,
+      "description": "The company's PAN, AAAAA9999A."
+     },
+     "tan": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 20,
+      "description": "The TAN for TDS, AAAA99999A."
+     },
+     "gstin": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 30,
+      "description": "The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed)."
+     },
+     "epfEstablishmentCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 30,
+      "description": "The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension)."
+     },
+     "esiEmployerCode": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 30,
+      "description": "The ESIC employer code, 17 digits."
+     },
+     "ptRegistration": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "The professional tax employer registration (Karnataka); 3 to 30 of A-Z, 0-9, / and -."
+     },
+     "lwfRegistration": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -."
+     },
+     "shopsActRegistration": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "The shops and establishments registration; 3 to 30 of A-Z, 0-9, / and -."
+     },
+     "signatoryName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "The authorised signatory printed on letters."
+     },
+     "signatoryDesignation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 120,
+      "description": "The authorised signatory's designation."
+     }
+    }
+   },
    "NotificationTemplate": {
     "type": "object",
     "required": [
@@ -42335,7 +42797,8 @@
      "claims",
      "assets",
      "aadhaar",
-     "email"
+     "email",
+     "legal_details"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -48349,6 +48812,84 @@
      }
     }
    },
+   "LegalDetailsOnDocument": {
+    "type": "object",
+    "description": "The legal details a document prints (IMP-174): on a payslip, as of its payroll run's approval. Null prints as \"Not set\".",
+    "required": [
+     "legalName",
+     "registeredAddress",
+     "pan",
+     "tan",
+     "gstin",
+     "epfEstablishmentCode",
+     "esiEmployerCode",
+     "ptRegistration",
+     "lwfRegistration",
+     "shopsActRegistration"
+    ],
+    "properties": {
+     "legalName": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "registeredAddress": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pan": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "tan": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "gstin": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "epfEstablishmentCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "esiEmployerCode": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "ptRegistration": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "lwfRegistration": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "shopsActRegistration": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
    "Payslip": {
     "type": "object",
     "required": [
@@ -48371,7 +48912,8 @@
      "taxable",
      "projectedTaxable",
      "items",
-     "employer"
+     "employer",
+     "issuer"
     ],
     "properties": {
      "lineId": {
@@ -48477,6 +49019,10 @@
         "$ref": "#/components/schemas/Rupees"
        }
       }
+     },
+     "issuer": {
+      "$ref": "#/components/schemas/LegalDetailsOnDocument",
+      "description": "The company's legal details as of the run's approval (IMP-174); null fields print as \"Not set\"."
      }
     }
    },

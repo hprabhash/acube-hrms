@@ -117,3 +117,31 @@ func TestTextBeforePagePanics(t *testing.T) {
 	}()
 	New().Text(0, 0, 10, false, "x")
 }
+
+// IMP-174 (Codex, Low): Wrap fits text to a width, breaking at spaces, and breaks a word longer than
+// the width between characters, so no text runs off the page and none is lost.
+func TestWrap(t *testing.T) {
+	d := New()
+	got := d.Wrap("Fictional Example Technologies Private Limited", 10, false, 120)
+	if len(got) < 2 || strings.Join(got, " ") != "Fictional Example Technologies Private Limited" {
+		t.Fatalf("wrapped at spaces: %q", got)
+	}
+	for _, l := range got {
+		if d.Width(l, 10, false) > 120 {
+			t.Errorf("%q is wider than 120", l)
+		}
+	}
+	long := strings.Repeat("W", 60)
+	got = d.Wrap(long, 10, true, 100)
+	if strings.Join(got, "") != long {
+		t.Fatalf("a long word lost text: %q", got)
+	}
+	for _, l := range got {
+		if d.Width(l, 10, true) > 100 {
+			t.Errorf("%q is wider than 100", l)
+		}
+	}
+	if got := d.Wrap("   ", 10, false, 100); len(got) != 0 {
+		t.Errorf("blank text gave %q", got)
+	}
+}
