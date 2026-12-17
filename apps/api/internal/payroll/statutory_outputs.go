@@ -164,7 +164,7 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.esi_employee::text, l.esi_employer::text, l.pt::text,
 		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text,
 		l.paid_days::text, l.lop_days::text, coalesce(l.pan_last5, ''),
-		l.error IS NOT DISTINCT FROM 'no_salary'
+		l.error IS NOT DISTINCT FROM 'no_salary', l.pf_eps_govt_wages::text
 		FROM payroll_run_lines l JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
 		WHERE l.run_id = $1 ORDER BY e.employee_code`, id)
 	if err != nil {
@@ -172,24 +172,33 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	}
 	var ids []openapi_types.UUID
 	anyPF := false
+	coded := statutory.Defaults()
 	for rows.Next() {
 		var m filings.Member
 		var eid openapi_types.UUID
 		var amounts [11]string
 		var paid, lop string
+		var govt *string
 		if err := rows.Scan(&eid, &m.Code, &m.Name, &m.Joined, &m.Exited, &amounts[0], &amounts[1], &amounts[2], &amounts[3], &amounts[4], &amounts[5],
-			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary); err != nil {
+			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary, &govt); err != nil {
 			rows.Close()
 			return r, err
 		}
 		targets := []*statutory.Paise{&m.Gross, &m.PFWages, &m.PFEmployee, &m.PFEmployerEPF, &m.PFEPS, &m.PFEDLI, &m.ESIEmployee, &m.ESIEmployer, &m.PT,
 			&m.EPSWages, &m.EDLIWages}
-		var errs [13]error
+		var errs [14]error
 		for i, a := range amounts {
 			*targets[i], errs[i] = paise(a)
 		}
 		m.PaidTenths, errs[11] = tenthsOf(paid)
 		m.LOPTenths, errs[12] = tenthsOf(lop)
+		// IMP-187: the government's EPS base, for the ECR's totals; a line computed before 00090 kept none,
+		// so it is the EPS wages up to the coded Rs 15,000 (G.S.R. 890(E)), which no company setting changes.
+		if govt != nil {
+			m.EPSGovtWages, errs[13] = paise(*govt)
+		} else if errs[9] == nil {
+			m.EPSGovtWages, errs[13] = coded.GovtEPSWagesOf(m.EPSWages, r.period)
+		}
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
 			return r, err
@@ -466,15 +475,17 @@ func readOutputSettings(ctx context.Context, tx db.Tx) (api.StatutoryOutputSetti
 	var s api.StatutoryOutputSettings
 	var v time.Time
 	var rounding, frequency string
-	var cutoff time.Time
+	var cutoff, ceilingFrom time.Time
+	// IMP-187: and the PF wage ceiling with the day it applies from.
 	err := tx.QueryRow(ctx, `SELECT s.ecr_ncp_rounding, s.eps_age_limit, s.eps_new_member_cutoff, s.pt_statement_frequency,
-		s.pt_quarterly_threshold::text, s.updated_at,
+		s.pt_quarterly_threshold::text, s.pf_wage_ceiling::text, s.pf_wage_ceiling_from, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.area = 'statutory_outputs' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'statutory_outputs'))
 		FROM statutory_output_settings s WHERE s.tenant_id = app.current_tenant_id()`).
-		Scan(&rounding, &s.EpsAgeLimit, &cutoff, &frequency, &s.PtQuarterlyThreshold, &v, &s.Source)
+		Scan(&rounding, &s.EpsAgeLimit, &cutoff, &frequency, &s.PtQuarterlyThreshold, &s.PfWageCeiling, &ceilingFrom, &v, &s.Source)
 	s.EcrNcpRounding = api.NcpRounding(rounding)
 	s.EpsNewMemberCutoff = openapi_types.Date{Time: cutoff}
+	s.PfWageCeilingFrom = openapi_types.Date{Time: ceilingFrom}
 	s.PtStatementFrequency = api.PtStatementFrequency(frequency)
 	s.Provisional = true
 	s.Formats = []api.StatutoryFormat{apiFormat(filings.ECRFormat), apiFormat(filings.ESIUploadFormat), apiFormat(filings.ESIFormat),
@@ -551,11 +562,16 @@ func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.Up
 			threshold = &th
 			details["ptQuarterlyThreshold"] = th
 		}
+		ceiling, ceilingFrom, err := pfCeilingChange(ctx, tx, in, details)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE statutory_output_settings SET ecr_ncp_rounding = $2,
 			eps_age_limit = coalesce($3::smallint, eps_age_limit), eps_new_member_cutoff = coalesce($4::date, eps_new_member_cutoff),
-			pt_statement_frequency = coalesce($5::text, pt_statement_frequency), pt_quarterly_threshold = coalesce($6::numeric, pt_quarterly_threshold)
+			pt_statement_frequency = coalesce($5::text, pt_statement_frequency), pt_quarterly_threshold = coalesce($6::numeric, pt_quarterly_threshold),
+			pf_wage_ceiling = coalesce($7::numeric, pf_wage_ceiling), pf_wage_ceiling_from = coalesce($8::date, pf_wage_ceiling_from)
 			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
-			version, string(in.EcrNcpRounding), age, cutoff, frequency, threshold)
+			version, string(in.EcrNcpRounding), age, cutoff, frequency, threshold, ceiling, ceilingFrom)
 		if err != nil {
 			return err
 		}

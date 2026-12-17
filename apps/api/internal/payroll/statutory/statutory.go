@@ -129,28 +129,43 @@ type PFRule struct {
 	EDLIBP       BP
 	AdminBP      BP
 	AdminMinimum Paise
+	// GovtEPSCeiling is the wage limit of the Central Government's 1.16% EPS contribution (EPS para
+	// 4(2)): kept for reconciliation only, never charged to the employer or the employee (IMP-187).
+	GovtEPSCeiling Paise
 }
 
 func (r PFRule) version() Version { return r.Version }
 
 // PFResult is one month's PF for one employee.
 type PFResult struct {
-	Wages       Paise // the wages contributions are computed on, after the ceiling
-	EPSWages    Paise // the EPS wages: Wages capped at the ceiling, or zero for a member outside EPS (IMP-191)
-	EDLIWages   Paise // the EDLI wages: Wages capped at the ceiling (IMP-191)
-	Employee    Paise
-	EmployerEPF Paise
-	EPS         Paise
-	EDLI        Paise
-	Admin       Paise // employer's admin charge on these wages; the minimum is per establishment
-	Version     Version
+	Wages     Paise // the wages contributions are computed on, after the ceiling
+	EPSWages  Paise // the EPS wages: Wages capped at the ceiling, or zero for a member outside EPS (IMP-191)
+	EDLIWages Paise // the EDLI wages: Wages capped at the ceiling (IMP-191)
+	// EPSGovtWages is the base of the Central Government's 1.16% (IMP-187): the EPS wages up to its own
+	// limit (₹15,000), zero outside EPS. For reconciliation only; nothing is charged on it.
+	EPSGovtWages Paise
+	Employee     Paise
+	EmployerEPF  Paise
+	EPS          Paise
+	EDLI         Paise
+	Admin        Paise // employer's admin charge on these wages; the minimum is per establishment
+	Version      Version
+}
+
+// PFPart is the part of a wage month that one wage ceiling covers (IMP-187): the month's PF wages up to
+// the ceiling × the part's calendar days ÷ the month's, rounded to the paisa.
+type PFPart struct {
+	From, To time.Time
+	Ceiling  Paise
+	Wages    Paise
 }
 
 // PF computes the month's contributions on PF wages, capped at the ceiling in force, for a member
 // of the pension scheme (EPS).
 func (r *Rules) PF(wages Paise, on time.Time) (PFResult, error) { return r.PFFor(wages, on, true) }
 
-// PFFor computes the month's contributions on PF wages, capped at the ceiling in force. A member
+// PFFor computes the month's contributions on PF wages, capped at the ceiling in force on the date for
+// the whole month (no split; PFMonth splits a month in which the ceiling changes). A member
 // outside EPS (eps false: past the age limit, or not an EPS member; IMP-191, E1) has EPS wages and an
 // EPS contribution of nil, and the employer's whole share goes to EPF. EPS and EDLI wages are capped
 // at the ceiling explicitly (E3), whatever the PF wages.
@@ -159,46 +174,295 @@ func (r *Rules) PFFor(wages Paise, on time.Time, eps bool) (PFResult, error) {
 	if err != nil {
 		return PFResult{}, err
 	}
-	base := min(wages, rule.Ceiling)
-	res := PFResult{
-		Wages:     base,
-		EDLIWages: min(base, rule.Ceiling),
-		Employee:  pctRupee(base, rule.EmployeeBP),
-		Admin:     pctRupee(base, rule.AdminBP),
-		Version:   rule.Version,
+	return pfOn(rule, []span{{rule: rule, days: 1}}, 1, wages, eps), nil
+}
+
+// span is a run of days of a wage month under one version.
+type span struct {
+	from, to time.Time
+	rule     PFRule
+	days     int64
+}
+
+// pfOn is the month's PF on raw PF wages over its spans (days of days): each span's wages are the
+// wages up to its ceiling × its days ÷ the month's, rounded to the paisa, and the month's PF wages are
+// their sum. EPS and EDLI wages are the PF wages (the same ceiling); the contributions are on them at
+// rule's rates, each rounded to the rupee, 50 paise up.
+func pfOn(rule PFRule, spans []span, days int64, wages Paise, eps bool) PFResult {
+	wages = max(wages, 0)
+	res := PFResult{Version: rule.Version}
+	for _, s := range spans {
+		res.Wages += Paise(divRound(int64(min(wages, s.rule.Ceiling))*s.days, days))
+		if eps {
+			res.EPSGovtWages += Paise(divRound(int64(min(wages, s.rule.Ceiling, s.rule.GovtEPSCeiling))*s.days, days))
+		}
 	}
+	res.EDLIWages = res.Wages
+	res.Employee = pctRupee(res.Wages, rule.EmployeeBP)
+	res.Admin = pctRupee(res.Wages, rule.AdminBP)
 	res.EDLI = pctRupee(res.EDLIWages, rule.EDLIBP)
 	if eps {
-		res.EPSWages = min(base, rule.Ceiling)
+		res.EPSWages = res.Wages
 		res.EPS = pctRupee(res.EPSWages, rule.EPSBP)
 	}
-	res.EmployerEPF = pctRupee(base, rule.EmployerBP) - res.EPS
-	return res, nil
+	res.EmployerEPF = pctRupee(res.Wages, rule.EmployerBP) - res.EPS
+	return res
+}
+
+// monthSpans are the days of the wage month of the date by the version in force on them, runs of the
+// same ceiling joined (IMP-187), and the month-end version. Days before the first version are the
+// first version's (there is no earlier rule, not a change of ceiling).
+func (r *Rules) monthSpans(on time.Time) ([]span, PFRule, int64, error) {
+	start := time.Date(on.Year(), on.Month(), 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 1, -1)
+	last, err := pick(r.PFRules, end)
+	if err != nil {
+		return nil, PFRule{}, 0, err
+	}
+	first := last // the earliest version in force by the month's end
+	for _, v := range r.PFRules {
+		if !v.EffectiveFrom.After(end) && v.EffectiveFrom.Before(first.EffectiveFrom) {
+			first = v
+		}
+	}
+	days := int64(end.Day())
+	var spans []span
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		rule, err := pick(r.PFRules, d)
+		if err != nil {
+			rule = first
+		}
+		if n := len(spans); n > 0 && spans[n-1].rule.Ceiling == rule.Ceiling && spans[n-1].rule.GovtEPSCeiling == rule.GovtEPSCeiling {
+			spans[n-1].to, spans[n-1].days = d, spans[n-1].days+1
+			continue
+		}
+		spans = append(spans, span{from: d, to: d, rule: rule, days: 1})
+	}
+	return spans, last, days, nil
+}
+
+// PFMonth computes the PF of the wage month of the date on its PF wages (IMP-187). When a version that
+// changes the ceiling starts inside the month, the month is split by calendar days: each part's wages are
+// the wages up to its ceiling × its days ÷ the month's (EPFO FAQ Q7: Sep 2026 is 1-16 at ₹15,000 ×16/30
+// and 17-30 at ₹25,000 ×14/30), generically for any version date. The month's EPF, EPS and EDLI wages are
+// the parts' sum; the contributions are on it at the month-end version's rates. parts is nil when one
+// ceiling covers the month, which is then PFFor on the month's last day.
+func (r *Rules) PFMonth(wages Paise, on time.Time, eps bool) (PFResult, []PFPart, error) {
+	spans, rule, days, err := r.monthSpans(on)
+	if err != nil {
+		return PFResult{}, nil, err
+	}
+	res := pfOn(rule, spans, days, wages, eps)
+	if len(spans) == 1 {
+		return res, nil, nil
+	}
+	return res, partsOf(spans, days, wages), nil
+}
+
+func partsOf(spans []span, days int64, wages Paise) []PFPart {
+	out := make([]PFPart, len(spans))
+	for i, s := range spans {
+		out[i] = PFPart{From: s.from, To: s.to, Ceiling: s.rule.Ceiling,
+			Wages: Paise(divRound(int64(min(max(wages, 0), s.rule.Ceiling))*s.days, days))}
+	}
+	return out
+}
+
+// UncappedPFWages is the least PF wages, before the ceiling, that give capped PF wages in the wage month
+// of the date (IMP-187): capped itself up to the ceiling in a month of one ceiling; in a split month the
+// inverse of the split, and the highest ceiling once capped reaches the month's most. The month's runs
+// keep only the capped wages they charged, so the next run works out its headroom from them (IMP-193).
+func (r *Rules) UncappedPFWages(capped Paise, on time.Time) (Paise, error) {
+	spans, _, days, err := r.monthSpans(on)
+	if err != nil {
+		return 0, err
+	}
+	var top Paise
+	for _, s := range spans {
+		top = max(top, s.rule.Ceiling)
+	}
+	if capped <= 0 {
+		return 0, nil
+	}
+	if len(spans) == 1 {
+		return min(capped, top), nil
+	}
+	f := func(w Paise) Paise {
+		var sum Paise
+		for _, s := range spans {
+			sum += Paise(divRound(int64(min(w, s.rule.Ceiling))*s.days, days))
+		}
+		return sum
+	}
+	if capped >= f(top) {
+		return top, nil
+	}
+	lo, hi := Paise(0), top // f(hi) >= capped; find the least such
+	for lo < hi {
+		mid := lo + (hi-lo)/2
+		if f(mid) >= capped {
+			hi = mid
+		} else {
+			lo = mid + 1
+		}
+	}
+	return lo, nil
 }
 
 // PFAfter computes the PF on wages paid in a wage month in which other approved runs already charged PF
 // on prior PF wages (IMP-193, M1). The ceiling is per member per wage month, so only the headroom left
 // under it is charged: each figure is the month's on prior + wages less the month's on prior, never below
 // zero. The month's runs together then charge what one computation on all its wages would (a figure
-// clamped at zero by rounding can leave them a rupee apart). With no prior it is PFFor.
+// clamped at zero by rounding can leave them a rupee apart). The month is split where its ceiling changes
+// (PFMonth, IMP-187); prior is the capped PF wages the runs kept, taken back to wages (UncappedPFWages).
+// With no prior it is PFMonth.
 func (r *Rules) PFAfter(prior, wages Paise, on time.Time, eps bool) (PFResult, error) {
+	res, _, err := r.PFAfterParts(prior, wages, on, eps)
+	return res, err
+}
+
+// PFAfterParts is PFAfter with the parts of a split month that this run charges (nil when one ceiling
+// covers the month).
+func (r *Rules) PFAfterParts(prior, wages Paise, on time.Time, eps bool) (PFResult, []PFPart, error) {
 	if prior <= 0 {
-		return r.PFFor(wages, on, eps)
+		return r.PFMonth(wages, on, eps)
 	}
-	all, err := r.PFFor(prior+max(wages, 0), on, eps)
+	base, err := r.UncappedPFWages(prior, on)
 	if err != nil {
-		return PFResult{}, err
+		return PFResult{}, nil, err
 	}
-	before, err := r.PFFor(prior, on, eps)
+	all, allParts, err := r.PFMonth(base+max(wages, 0), on, eps)
 	if err != nil {
-		return PFResult{}, err
+		return PFResult{}, nil, err
 	}
-	less := func(a, b Paise) Paise { return max(0, a-b) }
+	before, beforeParts, err := r.PFMonth(base, on, eps)
+	if err != nil {
+		return PFResult{}, nil, err
+	}
+	return LessPF(all, before), LessParts(allParts, beforeParts), nil
+}
+
+// LessPF is a less b, figure by figure, never below zero, with a's version.
+func LessPF(a, b PFResult) PFResult {
+	less := func(x, y Paise) Paise { return max(0, x-y) }
 	return PFResult{
-		Wages: less(all.Wages, before.Wages), EPSWages: less(all.EPSWages, before.EPSWages), EDLIWages: less(all.EDLIWages, before.EDLIWages),
-		Employee: less(all.Employee, before.Employee), EmployerEPF: less(all.EmployerEPF, before.EmployerEPF), EPS: less(all.EPS, before.EPS),
-		EDLI: less(all.EDLI, before.EDLI), Admin: less(all.Admin, before.Admin), Version: all.Version,
-	}, nil
+		Wages: less(a.Wages, b.Wages), EPSWages: less(a.EPSWages, b.EPSWages), EDLIWages: less(a.EDLIWages, b.EDLIWages),
+		EPSGovtWages: less(a.EPSGovtWages, b.EPSGovtWages), Employee: less(a.Employee, b.Employee),
+		EmployerEPF: less(a.EmployerEPF, b.EmployerEPF), EPS: less(a.EPS, b.EPS), EDLI: less(a.EDLI, b.EDLI),
+		Admin: less(a.Admin, b.Admin), Version: a.Version,
+	}
+}
+
+// LessParts is a's parts less b's, part by part, never below zero; nil when a has none or nothing is left.
+func LessParts(a, b []PFPart) []PFPart {
+	out := append([]PFPart(nil), a...)
+	var left Paise
+	for i := range out {
+		if i < len(b) {
+			out[i].Wages = max(0, out[i].Wages-b[i].Wages)
+		}
+		left += out[i].Wages
+	}
+	if left == 0 {
+		return nil
+	}
+	return out
+}
+
+// GovtEPSWagesOf is the Central Government's 1.16% base for EPS wages of the wage month of the date, for a
+// line that kept none (computed before IMP-187): the EPS wages up to the limit in force at the month's end.
+func (r *Rules) GovtEPSWagesOf(epsWages Paise, on time.Time) (Paise, error) {
+	start := time.Date(on.Year(), on.Month(), 1, 0, 0, 0, 0, time.UTC)
+	rule, err := pick(r.PFRules, start.AddDate(0, 1, -1))
+	if err != nil {
+		return 0, err
+	}
+	return max(0, min(epsWages, rule.GovtEPSCeiling)), nil
+}
+
+// CeilingRise is the latest version of the wage month of the date that raises the ceiling, with its
+// start and ceiling (IMP-187; G.S.R. 847(E): a member outside EPS whose wages on that date are at or below
+// the new ceiling joins EPS from it). ok is false when no version starting in the month raises it.
+func (r *Rules) CeilingRise(on time.Time) (from time.Time, ceiling Paise, ok bool) {
+	start := time.Date(on.Year(), on.Month(), 1, 0, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 1, -1)
+	for _, v := range r.PFRules {
+		if v.EffectiveFrom.Before(start) || v.EffectiveFrom.After(end) {
+			continue
+		}
+		prev, err := pick(r.PFRules, v.EffectiveFrom.AddDate(0, 0, -1))
+		if err != nil || v.Ceiling <= prev.Ceiling || (ok && v.EffectiveFrom.Before(from)) {
+			continue
+		}
+		from, ceiling, ok = v.EffectiveFrom, v.Ceiling, true
+	}
+	return from, ceiling, ok
+}
+
+// WithPFCeiling is a copy of the rules with the company's wage ceiling from a date (IMP-187; the
+// statutory output setting, versioned with its source). Versions before the date are kept; from it the
+// ceiling is the company's, at the rates of the version in force that day; later versions keep their
+// own dates and rates at the company's ceiling. The coded value itself (same date and ceiling) changes
+// nothing, so its own source stays. The receiver is not changed.
+func (r *Rules) WithPFCeiling(from time.Time, ceiling Paise, src Source) (*Rules, error) {
+	if ceiling <= 0 {
+		return nil, fmt.Errorf("statutory: a wage ceiling of %s", ceiling)
+	}
+	// The coded value changes nothing only when no later version has another ceiling.
+	same, later := false, false
+	for _, v := range r.PFRules {
+		same = same || (v.EffectiveFrom.Equal(from) && v.Ceiling == ceiling)
+		later = later || (v.EffectiveFrom.After(from) && v.Ceiling != ceiling)
+	}
+	if same && !later {
+		return r, nil
+	}
+	base, err := pick(r.PFRules, from)
+	if err != nil {
+		if len(r.PFRules) == 0 {
+			return nil, err
+		}
+		base = r.PFRules[0]
+		for _, v := range r.PFRules {
+			if v.EffectiveFrom.Before(base.EffectiveFrom) {
+				base = v
+			}
+		}
+	}
+	out := *r
+	out.PFRules = nil
+	for _, v := range r.PFRules {
+		switch {
+		case v.EffectiveFrom.Before(from):
+			out.PFRules = append(out.PFRules, v)
+		case v.EffectiveFrom.After(from):
+			v.Ceiling = ceiling
+			out.PFRules = append(out.PFRules, v)
+		}
+	}
+	base.Version = Version{EffectiveFrom: from, Source: src}
+	base.Ceiling = ceiling
+	out.PFRules = append(out.PFRules, base)
+	return &out, nil
+}
+
+// SamePFCeilingThrough says whether two sets of rules give every day up to and including a date the same
+// wage ceiling (IMP-187): a change of the company's ceiling setting may not reach a closed payroll month.
+// The ceiling only changes where a version starts, so the days compared are those starts.
+func SamePFCeilingThrough(a, b *Rules, through time.Time) bool {
+	for _, list := range [][]PFRule{a.PFRules, b.PFRules} {
+		for _, v := range list {
+			if v.EffectiveFrom.After(through) {
+				continue
+			}
+			x, errA := pick(a.PFRules, v.EffectiveFrom)
+			y, errB := pick(b.PFRules, v.EffectiveFrom)
+			if (errA == nil) != (errB == nil) || (errA == nil && x.Ceiling != y.Ceiling) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // DefaultEPSAgeLimit is the age at which EPS membership ends (EPS 1995 as known; EPFO circular

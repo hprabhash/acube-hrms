@@ -18,7 +18,6 @@ import (
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
-	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 )
 
@@ -100,7 +99,11 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 		return err
 	}
 
-	rules := statutory.Defaults()
+	// IMP-187: with the company's PF wage ceiling.
+	rules, err := payrollRules(ctx, tx)
+	if err != nil {
+		return err
+	}
 	var l lineArrays
 	var it itemArrays
 	for _, id := range order {

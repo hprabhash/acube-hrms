@@ -658,6 +658,7 @@ _runLineDetail: &runLineDetail
   taxable: "100000.00"
   projectedTaxable: "1200000.00"
   employer: { epf: "917.00", eps: "2083.00", edli: "125.00", pfAdmin: "0.00", esi: "0.00", lwf: "0.00" }
+  pfWages: { epf: "25000.00", eps: "25000.00", edli: "25000.00", epsGovernment: "15000.00", parts: [] }
 _inputs: &inputs
   variable:
     - id: 00000000-0000-7000-8000-000000000f70
@@ -789,7 +790,9 @@ run-line:
     operationId: getPayrollRunLine
     tags: [Payroll]
     summary: One employee's pay in a run
-    description: The line with every earning and deduction and the employer's contributions. Audited.
+    description: >-
+      The line with every earning and deduction, the employer's contributions and the PF wages, split by
+      calendar days in a month whose wage ceiling changed (IMP-187). Audited.
     x-acube-authorization: *runsView
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: sensitive

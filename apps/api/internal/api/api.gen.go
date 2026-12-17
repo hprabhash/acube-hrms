@@ -2492,21 +2492,27 @@ func (e PayrollRunKind) Valid() bool {
 
 // Defines values for PayrollRunLineFlags.
 const (
-	PayrollRunLineFlagsHeld   PayrollRunLineFlags = "held"
-	PayrollRunLineFlagsJoiner PayrollRunLineFlags = "joiner"
-	PayrollRunLineFlagsLeaver PayrollRunLineFlags = "leaver"
-	PayrollRunLineFlagsLop    PayrollRunLineFlags = "lop"
-	PayrollRunLineFlagsNoPan  PayrollRunLineFlags = "no_pan"
+	PayrollRunLineFlagsEpsEnrol  PayrollRunLineFlags = "eps_enrol"
+	PayrollRunLineFlagsHeld      PayrollRunLineFlags = "held"
+	PayrollRunLineFlagsJoiner    PayrollRunLineFlags = "joiner"
+	PayrollRunLineFlagsLeaver    PayrollRunLineFlags = "leaver"
+	PayrollRunLineFlagsLoanShort PayrollRunLineFlags = "loan_short"
+	PayrollRunLineFlagsLop       PayrollRunLineFlags = "lop"
+	PayrollRunLineFlagsNoPan     PayrollRunLineFlags = "no_pan"
 )
 
 // Valid indicates whether the value is a known member of the PayrollRunLineFlags enum.
 func (e PayrollRunLineFlags) Valid() bool {
 	switch e {
+	case PayrollRunLineFlagsEpsEnrol:
+		return true
 	case PayrollRunLineFlagsHeld:
 		return true
 	case PayrollRunLineFlagsJoiner:
 		return true
 	case PayrollRunLineFlagsLeaver:
+		return true
+	case PayrollRunLineFlagsLoanShort:
 		return true
 	case PayrollRunLineFlagsLop:
 		return true
@@ -2543,21 +2549,27 @@ func (e PayrollRunLineProblem) Valid() bool {
 
 // Defines values for PayrollRunLineDetailFlags.
 const (
-	PayrollRunLineDetailFlagsHeld   PayrollRunLineDetailFlags = "held"
-	PayrollRunLineDetailFlagsJoiner PayrollRunLineDetailFlags = "joiner"
-	PayrollRunLineDetailFlagsLeaver PayrollRunLineDetailFlags = "leaver"
-	PayrollRunLineDetailFlagsLop    PayrollRunLineDetailFlags = "lop"
-	PayrollRunLineDetailFlagsNoPan  PayrollRunLineDetailFlags = "no_pan"
+	PayrollRunLineDetailFlagsEpsEnrol  PayrollRunLineDetailFlags = "eps_enrol"
+	PayrollRunLineDetailFlagsHeld      PayrollRunLineDetailFlags = "held"
+	PayrollRunLineDetailFlagsJoiner    PayrollRunLineDetailFlags = "joiner"
+	PayrollRunLineDetailFlagsLeaver    PayrollRunLineDetailFlags = "leaver"
+	PayrollRunLineDetailFlagsLoanShort PayrollRunLineDetailFlags = "loan_short"
+	PayrollRunLineDetailFlagsLop       PayrollRunLineDetailFlags = "lop"
+	PayrollRunLineDetailFlagsNoPan     PayrollRunLineDetailFlags = "no_pan"
 )
 
 // Valid indicates whether the value is a known member of the PayrollRunLineDetailFlags enum.
 func (e PayrollRunLineDetailFlags) Valid() bool {
 	switch e {
+	case PayrollRunLineDetailFlagsEpsEnrol:
+		return true
 	case PayrollRunLineDetailFlagsHeld:
 		return true
 	case PayrollRunLineDetailFlagsJoiner:
 		return true
 	case PayrollRunLineDetailFlagsLeaver:
+		return true
+	case PayrollRunLineDetailFlagsLoanShort:
 		return true
 	case PayrollRunLineDetailFlagsLop:
 		return true
@@ -9397,7 +9409,9 @@ type PayrollRunLine struct {
 	Epf Rupees `json:"epf"`
 
 	// Esi Indian rupees as a decimal string, like "40000.00".
-	Esi   Rupees                `json:"esi"`
+	Esi Rupees `json:"esi"`
+
+	// Flags loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record.
 	Flags []PayrollRunLineFlags `json:"flags"`
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
@@ -9462,7 +9476,9 @@ type PayrollRunLineDetail struct {
 	Epf Rupees `json:"epf"`
 
 	// Esi Indian rupees as a decimal string, like "40000.00".
-	Esi   Rupees                      `json:"esi"`
+	Esi Rupees `json:"esi"`
+
+	// Flags loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record.
 	Flags []PayrollRunLineDetailFlags `json:"flags"`
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
@@ -9479,10 +9495,13 @@ type PayrollRunLineDetail struct {
 	Net SignedRupees `json:"net"`
 
 	// OtherDeductions Indian rupees as a decimal string, like "40000.00".
-	OtherDeductions Rupees                       `json:"otherDeductions"`
-	PaidDays        float32                      `json:"paidDays"`
-	PeriodDays      int                          `json:"periodDays"`
-	Problem         *PayrollRunLineDetailProblem `json:"problem"`
+	OtherDeductions Rupees  `json:"otherDeductions"`
+	PaidDays        float32 `json:"paidDays"`
+	PeriodDays      int     `json:"periodDays"`
+
+	// PfWages The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm.
+	PfWages *PfWages                     `json:"pfWages,omitempty"`
+	Problem *PayrollRunLineDetailProblem `json:"problem"`
 
 	// ProjectedTaxable The tax year's projected taxable salary the month's TDS was worked out on.
 	ProjectedTaxable Rupees `json:"projectedTaxable"`
@@ -9850,6 +9869,31 @@ type PersonRef struct {
 	// EmployeeCode Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key.
 	EmployeeCode EmployeeCode       `json:"employeeCode"`
 	Id           openapi_types.UUID `json:"id"`
+}
+
+// PfCeilingPart defines model for PfCeilingPart.
+type PfCeilingPart struct {
+	// Ceiling Indian rupees as a decimal string, like "40000.00".
+	Ceiling Rupees             `json:"ceiling"`
+	From    openapi_types.Date `json:"from"`
+	To      openapi_types.Date `json:"to"`
+
+	// Wages The part's EPF wages, as this line charged them, rounded to the paisa.
+	Wages Rupees `json:"wages"`
+}
+
+// PfWages The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm.
+type PfWages struct {
+	// Edli Indian rupees as a decimal string, like "40000.00".
+	Edli Rupees `json:"edli"`
+
+	// Epf Indian rupees as a decimal string, like "40000.00".
+	Epf Rupees `json:"epf"`
+
+	// Eps Indian rupees as a decimal string, like "40000.00".
+	Eps           Rupees          `json:"eps"`
+	EpsGovernment *Rupees         `json:"epsGovernment"`
+	Parts         []PfCeilingPart `json:"parts"`
 }
 
 // PlannerSettings The resource planner's thresholds (IMP-140): the planned utilisation target, over-allocation and the bench. While the company has saved none, the provisional defaults with their source. The version is the project settings' (one record).
@@ -11865,7 +11909,7 @@ type StatutoryFile struct {
 	// SettingsVersion The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format).
 	SettingsVersion int `json:"settingsVersion"`
 
-	// Totals The file's totals by name (for example epfWages, eeShare), as decimal rupees.
+	// Totals The file's totals by name (for example epfWages, eeShare), as decimal rupees. The ECR's epsGovtWages (IMP-187) is the base of the Central Government's 1.16% EPS contribution, wages up to Rs 15,000 (G.S.R. 890(E)): for reconciliation only, in no field of the file and charged to no one.
 	Totals   map[string]Rupees  `json:"totals"`
 	Warnings []StatutoryWarning `json:"warnings"`
 }
@@ -11910,8 +11954,14 @@ type StatutoryOutputSettings struct {
 	EpsNewMemberCutoff openapi_types.Date `json:"epsNewMemberCutoff"`
 
 	// Formats The format of each output with its source (one version of each today).
-	Formats     []StatutoryFormat `json:"formats"`
-	Provisional bool              `json:"provisional"`
+	Formats []StatutoryFormat `json:"formats"`
+
+	// PfWageCeiling The EPF, EPS and EDLI wage ceiling a month from pfWageCeilingFrom (IMP-187): Rs 25,000 by default (S.O. 5109(E), Gazette 17 Sep 2026, read official). Earlier months keep the coded versions (Rs 15,000 before 17 Sep 2026). A wage month in which the ceiling changes is split by calendar days (EPFO FAQ Q7). EPS is 8.33% of wages up to it, rounded to the rupee. Provisional; CA to confirm.
+	PfWageCeiling Rupees `json:"pfWageCeiling"`
+
+	// PfWageCeilingFrom The day the ceiling applies from (17 Sep 2026 by default, the date of publication).
+	PfWageCeilingFrom openapi_types.Date `json:"pfWageCeilingFrom"`
+	Provisional       bool               `json:"provisional"`
 
 	// PtQuarterlyThreshold For by_amount, the month's professional tax at or below which the statement is quarterly (Rs 5,000 by default, Karnataka s.6A(1)).
 	PtQuarterlyThreshold Rupees `json:"ptQuarterlyThreshold"`
@@ -11932,6 +11982,10 @@ type StatutoryOutputSettingsPut struct {
 	EcrNcpRounding     NcpRounding         `json:"ecrNcpRounding"`
 	EpsAgeLimit        *int                `json:"epsAgeLimit,omitempty"`
 	EpsNewMemberCutoff *openapi_types.Date `json:"epsNewMemberCutoff,omitempty"`
+
+	// PfWageCeiling Whole rupees from Rs 1,000 to Rs 5,00,000 (422 /pfWageCeiling range). A changed ceiling or date needs a date after the last approved payroll month and on or after 21 Nov 2025 (422 /pfWageCeilingFrom closed_period or range): approved months never change.
+	PfWageCeiling     *Rupees             `json:"pfWageCeiling,omitempty"`
+	PfWageCeilingFrom *openapi_types.Date `json:"pfWageCeilingFrom,omitempty"`
 
 	// PtQuarterlyThreshold Indian rupees as a decimal string, like "40000.00".
 	PtQuarterlyThreshold *Rupees `json:"ptQuarterlyThreshold,omitempty"`

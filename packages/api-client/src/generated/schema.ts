@@ -5352,7 +5352,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The EPF ECR file of a payroll run
-         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.
+         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. In a month whose wage ceiling changed (September 2026), they are the line's wages split by calendar days (IMP-187), one ECR for the month. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.
          */
         readonly post: operations["exportPayrollEcr"];
         readonly delete?: never;
@@ -5511,7 +5511,7 @@ export type paths = {
         };
         /**
          * One employee's pay in a run
-         * @description The line with every earning and deduction and the employer's contributions. Audited.
+         * @description The line with every earning and deduction, the employer's contributions and the PF wages, split by calendar days in a month whose wage ceiling changed (IMP-187). Audited.
          */
         readonly get: operations["getPayrollRunLine"];
         readonly put?: never;
@@ -5961,12 +5961,12 @@ export type paths = {
         };
         /**
          * Statutory output settings
-         * @description The ECR's NCP-day rounding, the EPS age limit and new-member cutoff, the professional tax statement's period, and the format of each output with its source (IMP-178, IMP-191; owner decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
+         * @description The ECR's NCP-day rounding, the EPS age limit and new-member cutoff, the professional tax statement's period, the PF wage ceiling and its date (IMP-187), and the format of each output with its source (IMP-178, IMP-191; owner decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
          */
         readonly get: operations["getStatutoryOutputSettings"];
         /**
          * Change the statutory output settings
-         * @description A new version of the statutory_outputs area (IMP-152), applying after the last approved payroll month; an approved run's outputs keep the version in force at its approval. A locked area is 409 setting_locked.
+         * @description A new version of the statutory_outputs area (IMP-152), applying after the last approved payroll month; an approved run's outputs keep the version in force at its approval. A locked area is 409 setting_locked. A changed PF wage ceiling or date (IMP-187) needs a date after the last approved payroll month (422 /pfWageCeilingFrom closed_period): approved runs never change.
          */
         readonly put: operations["updateStatutoryOutputSettings"];
         readonly post?: never;
@@ -11558,7 +11558,8 @@ export type components = {
             readonly employee: components["schemas"]["RunPeople"];
             readonly epf: components["schemas"]["Rupees"];
             readonly esi: components["schemas"]["Rupees"];
-            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held" | "no_pan")[];
+            /** @description loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record. */
+            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held" | "no_pan" | "loan_short" | "eps_enrol")[];
             readonly gross: components["schemas"]["Rupees"];
             readonly held: boolean;
             /** Format: uuid */
@@ -11584,6 +11585,7 @@ export type components = {
                 readonly pfAdmin: components["schemas"]["Rupees"];
             };
             readonly items: readonly components["schemas"]["PayslipItem"][];
+            readonly pfWages?: components["schemas"]["PfWages"];
             /** @description The tax year's projected taxable salary the month's TDS was worked out on. */
             readonly projectedTaxable: components["schemas"]["Rupees"];
             readonly taxable: components["schemas"]["Rupees"];
@@ -11809,6 +11811,23 @@ export type components = {
             readonly employeeCode: components["schemas"]["EmployeeCode"];
             /** Format: uuid */
             readonly id: string;
+        };
+        readonly PfCeilingPart: {
+            readonly ceiling: components["schemas"]["Rupees"];
+            /** Format: date */
+            readonly from: string;
+            /** Format: date */
+            readonly to: string;
+            /** @description The part's EPF wages, as this line charged them, rounded to the paisa. */
+            readonly wages: components["schemas"]["Rupees"];
+        };
+        /** @description The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm. */
+        readonly PfWages: {
+            readonly edli: components["schemas"]["Rupees"];
+            readonly epf: components["schemas"]["Rupees"];
+            readonly eps: components["schemas"]["Rupees"];
+            readonly epsGovernment: components["schemas"]["Rupees"] | null;
+            readonly parts: readonly components["schemas"]["PfCeilingPart"][];
         };
         /** @description The resource planner's thresholds (IMP-140): the planned utilisation target, over-allocation and the bench. While the company has saved none, the provisional defaults with their source. The version is the project settings' (one record). */
         readonly PlannerSettings: {
@@ -13384,7 +13403,7 @@ export type components = {
             readonly rows: number;
             /** @description The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format). */
             readonly settingsVersion: number;
-            /** @description The file's totals by name (for example epfWages, eeShare), as decimal rupees. */
+            /** @description The file's totals by name (for example epfWages, eeShare), as decimal rupees. The ECR's epsGovtWages (IMP-187) is the base of the Central Government's 1.16% EPS contribution, wages up to Rs 15,000 (G.S.R. 890(E)): for reconciliation only, in no field of the file and charged to no one. */
             readonly totals: {
                 readonly [key: string]: components["schemas"]["Rupees"];
             };
@@ -13417,6 +13436,13 @@ export type components = {
             readonly epsNewMemberCutoff: string;
             /** @description The format of each output with its source (one version of each today). */
             readonly formats: readonly components["schemas"]["StatutoryFormat"][];
+            /** @description The EPF, EPS and EDLI wage ceiling a month from pfWageCeilingFrom (IMP-187): Rs 25,000 by default (S.O. 5109(E), Gazette 17 Sep 2026, read official). Earlier months keep the coded versions (Rs 15,000 before 17 Sep 2026). A wage month in which the ceiling changes is split by calendar days (EPFO FAQ Q7). EPS is 8.33% of wages up to it, rounded to the rupee. Provisional; CA to confirm. */
+            readonly pfWageCeiling: components["schemas"]["Rupees"];
+            /**
+             * Format: date
+             * @description The day the ceiling applies from (17 Sep 2026 by default, the date of publication).
+             */
+            readonly pfWageCeilingFrom: string;
             readonly provisional: boolean;
             /** @description For by_amount, the month's professional tax at or below which the statement is quarterly (Rs 5,000 by default, Karnataka s.6A(1)). */
             readonly ptQuarterlyThreshold: components["schemas"]["Rupees"];
@@ -13432,6 +13458,10 @@ export type components = {
             readonly epsAgeLimit?: number;
             /** Format: date */
             readonly epsNewMemberCutoff?: string;
+            /** @description Whole rupees from Rs 1,000 to Rs 5,00,000 (422 /pfWageCeiling range). A changed ceiling or date needs a date after the last approved payroll month and on or after 21 Nov 2025 (422 /pfWageCeilingFrom closed_period or range): approved months never change. */
+            readonly pfWageCeiling?: components["schemas"]["Rupees"];
+            /** Format: date */
+            readonly pfWageCeilingFrom?: string;
             readonly ptQuarterlyThreshold?: components["schemas"]["Rupees"];
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
@@ -32852,7 +32882,8 @@ export interface operations {
                      *       "totals": {
                      *         "gross": "60000.00",
                      *         "epfWages": "25000.00",
-                     *         "eeShare": "3000.00"
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
                      *       },
                      *       "issuer": {
                      *         "legalName": "Fictional Example Technologies Private Limited",
@@ -34444,7 +34475,8 @@ export interface operations {
                      *       "totals": {
                      *         "gross": "60000.00",
                      *         "epfWages": "25000.00",
-                     *         "eeShare": "3000.00"
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
                      *       },
                      *       "issuer": {
                      *         "legalName": "Fictional Example Technologies Private Limited",
@@ -34512,7 +34544,8 @@ export interface operations {
                      *       "totals": {
                      *         "gross": "60000.00",
                      *         "epfWages": "25000.00",
-                     *         "eeShare": "3000.00"
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
                      *       },
                      *       "issuer": {
                      *         "legalName": "Fictional Example Technologies Private Limited",
@@ -34580,7 +34613,8 @@ export interface operations {
                      *       "totals": {
                      *         "gross": "60000.00",
                      *         "epfWages": "25000.00",
-                     *         "eeShare": "3000.00"
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
                      *       },
                      *       "issuer": {
                      *         "legalName": "Fictional Example Technologies Private Limited",
@@ -35086,6 +35120,13 @@ export interface operations {
                      *         "pfAdmin": "0.00",
                      *         "esi": "0.00",
                      *         "lwf": "0.00"
+                     *       },
+                     *       "pfWages": {
+                     *         "epf": "25000.00",
+                     *         "eps": "25000.00",
+                     *         "edli": "25000.00",
+                     *         "epsGovernment": "15000.00",
+                     *         "parts": []
                      *       }
                      *     }
                      */
@@ -35265,7 +35306,8 @@ export interface operations {
                      *       "totals": {
                      *         "gross": "60000.00",
                      *         "epfWages": "25000.00",
-                     *         "eeShare": "3000.00"
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
                      *       },
                      *       "issuer": {
                      *         "legalName": "Fictional Example Technologies Private Limited",
@@ -35417,6 +35459,13 @@ export interface operations {
                      *             "pfAdmin": "0.00",
                      *             "esi": "0.00",
                      *             "lwf": "0.00"
+                     *           },
+                     *           "pfWages": {
+                     *             "epf": "25000.00",
+                     *             "eps": "25000.00",
+                     *             "edli": "25000.00",
+                     *             "epsGovernment": "15000.00",
+                     *             "parts": []
                      *           }
                      *         }
                      *       ]
@@ -37262,6 +37311,8 @@ export interface operations {
                      *       "epsNewMemberCutoff": "2014-09-01",
                      *       "ptStatementFrequency": "by_amount",
                      *       "ptQuarterlyThreshold": "5000.00",
+                     *       "pfWageCeiling": "25000.00",
+                     *       "pfWageCeilingFrom": "2026-09-17",
                      *       "formats": [
                      *         {
                      *           "key": "epfo_ecr_2_0",
@@ -37324,6 +37375,8 @@ export interface operations {
                      *       "epsNewMemberCutoff": "2014-09-01",
                      *       "ptStatementFrequency": "by_amount",
                      *       "ptQuarterlyThreshold": "5000.00",
+                     *       "pfWageCeiling": "25000.00",
+                     *       "pfWageCeilingFrom": "2026-09-17",
                      *       "formats": [
                      *         {
                      *           "key": "epfo_ecr_2_0",

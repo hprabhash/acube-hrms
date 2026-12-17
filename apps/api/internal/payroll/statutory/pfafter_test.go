@@ -35,8 +35,9 @@ func TestPFAfterChargesOnlyTheHeadroomLeft(t *testing.T) {
 	// Together with what was charged, the month's figures are one computation's.
 	first, _ := d.PFFor(Rupees(20000), on, true)
 	whole, _ := d.PFFor(Rupees(30000), on, true)
+	// IMP-187: the government's EPS base is a figure of the month too.
 	sum := PFResult{Wages: first.Wages + pf.Wages, EPSWages: first.EPSWages + pf.EPSWages, EDLIWages: first.EDLIWages + pf.EDLIWages,
-		Employee: first.Employee + pf.Employee, EmployerEPF: first.EmployerEPF + pf.EmployerEPF, EPS: first.EPS + pf.EPS,
+		EPSGovtWages: first.EPSGovtWages + pf.EPSGovtWages, Employee: first.Employee + pf.Employee, EmployerEPF: first.EmployerEPF + pf.EmployerEPF, EPS: first.EPS + pf.EPS,
 		EDLI: first.EDLI + pf.EDLI, Admin: first.Admin + pf.Admin, Version: whole.Version}
 	if sum != whole {
 		t.Errorf("the month's runs together %+v, one computation %+v", sum, whole)

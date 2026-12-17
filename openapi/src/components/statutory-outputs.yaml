@@ -38,7 +38,10 @@ StatutoryFile:
         $ref: "#/StatutoryWarning"
     totals:
       type: object
-      description: The file's totals by name (for example epfWages, eeShare), as decimal rupees.
+      description: >-
+        The file's totals by name (for example epfWages, eeShare), as decimal rupees. The ECR's
+        epsGovtWages (IMP-187) is the base of the Central Government's 1.16% EPS contribution, wages up
+        to Rs 15,000 (G.S.R. 890(E)): for reconciliation only, in no field of the file and charged to no one.
       additionalProperties:
         $ref: "./payroll.yaml#/Rupees"
     issuer:
@@ -96,10 +99,22 @@ StatutoryOutputSettings:
     How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area
     statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An
     approved run's outputs keep the version in force at its approval. Provisional; CA to confirm.
-  required: [ecrNcpRounding, epsAgeLimit, epsNewMemberCutoff, ptStatementFrequency, ptQuarterlyThreshold, formats, source, version, provisional]
+  required: [ecrNcpRounding, epsAgeLimit, epsNewMemberCutoff, ptStatementFrequency, ptQuarterlyThreshold, pfWageCeiling, pfWageCeilingFrom,
+    formats, source, version, provisional]
   properties:
     ecrNcpRounding:
       $ref: "#/NcpRounding"
+    pfWageCeiling:
+      $ref: "./payroll.yaml#/Rupees"
+      description: >-
+        The EPF, EPS and EDLI wage ceiling a month from pfWageCeilingFrom (IMP-187): Rs 25,000 by default
+        (S.O. 5109(E), Gazette 17 Sep 2026, read official). Earlier months keep the coded versions (Rs 15,000
+        before 17 Sep 2026). A wage month in which the ceiling changes is split by calendar days (EPFO FAQ
+        Q7). EPS is 8.33% of wages up to it, rounded to the rupee. Provisional; CA to confirm.
+    pfWageCeilingFrom:
+      type: string
+      format: date
+      description: The day the ceiling applies from (17 Sep 2026 by default, the date of publication).
     epsAgeLimit:
       type: integer
       minimum: 50
@@ -162,6 +177,15 @@ StatutoryOutputSettingsPut:
       $ref: "#/PtStatementFrequency"
     ptQuarterlyThreshold:
       $ref: "./payroll.yaml#/Rupees"
+    pfWageCeiling:
+      $ref: "./payroll.yaml#/Rupees"
+      description: >-
+        Whole rupees from Rs 1,000 to Rs 5,00,000 (422 /pfWageCeiling range). A changed ceiling or date
+        needs a date after the last approved payroll month and on or after 21 Nov 2025 (422
+        /pfWageCeilingFrom closed_period or range): approved months never change.
+    pfWageCeilingFrom:
+      type: string
+      format: date
 EmployeeStatutoryNumbers:
   type: object
   description: >-

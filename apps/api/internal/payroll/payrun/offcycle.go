@@ -80,12 +80,10 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 		}
 	}
 	if s.PF && wages > 0 {
-		pf, err := rules.PFAfter(e.PFWagesCharged, wages, lastDay(period), epsApplies(s, e, period))
-		if err != nil {
+		if err := chargePF(rules, &l, s, e, period, wages); err != nil {
 			return Line{}, err
 		}
-		l.PF = pf
-		statutoryItem("EPF", "Employee provident fund", pf.Employee)
+		statutoryItem("EPF", "Employee provident fund", l.PF.Employee)
 	}
 
 	if projected == 0 {

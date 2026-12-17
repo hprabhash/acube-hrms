@@ -83,7 +83,7 @@ _file: &file
   rows: 1
   warnings:
     - { code: uan_missing, employeeCode: E003, message: "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again." }
-  totals: { gross: "60000.00", epfWages: "25000.00", eeShare: "3000.00" }
+  totals: { gross: "60000.00", epfWages: "25000.00", eeShare: "3000.00", epsGovtWages: "15000.00" }
   issuer: *issuer
   settingsVersion: 1
 _settings: &settings
@@ -92,6 +92,8 @@ _settings: &settings
   epsNewMemberCutoff: "2014-09-01"
   ptStatementFrequency: by_amount
   ptQuarterlyThreshold: "5000.00"
+  pfWageCeiling: "25000.00"
+  pfWageCeilingFrom: "2026-09-17"
   formats:
     - key: epfo_ecr_2_0
       name: EPFO ECR 2.0, regular return, member lines
@@ -116,7 +118,8 @@ run-ecr:
       rupees; no line end after the last line), for an approved or paid run only (409 not_approved).
       EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the
       EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as
-      it did. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days,
+      it did. In a month whose wage ceiling changed (September 2026), they are the line's wages split by
+      calendar days (IMP-187), one ECR for the month. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days,
       half days rounded as the settings in force at the run's approval say (up by default, owner
       decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before
       filing"; the format is provisional. Every export is audited.
@@ -308,7 +311,7 @@ settings:
     summary: Statutory output settings
     description: >-
       The ECR's NCP-day rounding, the EPS age limit and new-member cutoff, the professional tax
-      statement's period, and the format of each output with its source (IMP-178, IMP-191; owner
+      statement's period, the PF wage ceiling and its date (IMP-187), and the format of each output with its source (IMP-178, IMP-191; owner
       decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
     x-acube-authorization: *settingsRead
     x-acube-rate-limit: standard-read
@@ -335,7 +338,8 @@ settings:
     description: >-
       A new version of the statutory_outputs area (IMP-152), applying after the last approved payroll
       month; an approved run's outputs keep the version in force at its approval. A locked area is 409
-      setting_locked.
+      setting_locked. A changed PF wage ceiling or date (IMP-187) needs a date after the last approved
+      payroll month (422 /pfWageCeilingFrom closed_period): approved runs never change.
     security: *unsafe
     x-acube-authorization: *settingsWrite
     x-acube-rate-limit: standard-write

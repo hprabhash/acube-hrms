@@ -306,8 +306,8 @@ const codeEPF = "EPF"
 // addPF adds two PF results figure by figure (IMP-193).
 func addPF(a, b statutory.PFResult) statutory.PFResult {
 	return statutory.PFResult{Wages: a.Wages + b.Wages, EPSWages: a.EPSWages + b.EPSWages, EDLIWages: a.EDLIWages + b.EDLIWages,
-		Employee: a.Employee + b.Employee, EmployerEPF: a.EmployerEPF + b.EmployerEPF, EPS: a.EPS + b.EPS, EDLI: a.EDLI + b.EDLI,
-		Admin: a.Admin + b.Admin}
+		EPSGovtWages: a.EPSGovtWages + b.EPSGovtWages, Employee: a.Employee + b.Employee, EmployerEPF: a.EmployerEPF + b.EmployerEPF,
+		EPS: a.EPS + b.EPS, EDLI: a.EDLI + b.EDLI, Admin: a.Admin + b.Admin}
 }
 
 // Line is one line of the settlement statement.
@@ -354,6 +354,7 @@ type Result struct {
 	PeriodDays                            int
 	PaidTenths, LOPTenths, LOPLeaveTenths int64
 	PF                                    statutory.PFResult
+	PFParts                               []statutory.PFPart // a month split where its ceiling changed (IMP-187); nil otherwise
 	ESIEmployee, ESIEmployer, PT          Paise
 	LWFEmployee, LWFEmployer              Paise
 	ArrearsEarnings                       Paise
@@ -457,7 +458,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	// member per wage month, so the month's PF is worked out on its wages together with those the month's
 	// approved off-cycle runs charged (PFCharged), and what they and the monthly run charged is taken off.
 	res.PeriodDays, res.PaidTenths, res.LOPTenths, res.LOPLeaveTenths = month.PeriodDays, month.PaidTenths, month.LOPTenths, month.LOPLeaveTenths
-	res.PF, res.ESIEmployee, res.ESIEmployer, res.PT = month.PF, month.ESIEmployee, month.ESIEmployer, month.PT
+	res.PF, res.PFParts, res.ESIEmployee, res.ESIEmployer, res.PT = month.PF, month.PFParts, month.ESIEmployee, month.ESIEmployer, month.PT
 	res.LWFEmployee, res.LWFEmployer, res.ArrearsEarnings = month.LWFEmployee, month.LWFEmployer, month.ArrearsEarnings
 	less := func(a, b Paise) Paise { return max(0, a-b) }
 	charged := in.PFCharged
@@ -465,19 +466,54 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		charged = addPF(charged, mp.PF)
 	}
 	if in.MonthPaid != nil || charged != (statutory.PFResult{}) {
-		whole := month.PF
+		end := period.AddDate(0, 1, -1)
+		whole, wholeParts := month.PF, month.PFParts
 		if ps.PF && in.PFCharged.Wages > 0 {
+			// IMP-187: the runs kept capped PF wages; the month's are worked out on the wages before the
+			// ceiling, split where it changed in the month.
+			// The off-cycle runs charged headroom above what was charged before them: with the monthly
+			// run approved (taken to come first, as runs are approved in month order), their wages are what
+			// the month's whole charge needs beyond the monthly run's; else they started from nothing.
+			offCycle, err := rules.UncappedPFWages(in.PFCharged.Wages, end)
+			if err != nil {
+				return Result{}, err
+			}
+			if mp := in.MonthPaid; mp != nil && mp.PF.Wages > 0 {
+				all, err := rules.UncappedPFWages(mp.PF.Wages+in.PFCharged.Wages, end)
+				if err != nil {
+					return Result{}, err
+				}
+				monthly, err := rules.UncappedPFWages(mp.PF.Wages, end)
+				if err != nil {
+					return Result{}, err
+				}
+				offCycle = max(0, all-monthly)
+			}
 			eps := statutory.EPSApplies(in.Born, period, ps.EPSAgeLimit, in.EPSNotMember)
-			if whole, err = rules.PFFor(month.PF.Wages+in.PFCharged.Wages, period.AddDate(0, 1, -1), eps); err != nil {
+			if whole, wholeParts, err = rules.PFMonth(month.PFBase+offCycle, end, eps); err != nil {
 				return Result{}, err
 			}
 		}
 		res.PF = statutory.PFResult{Wages: less(whole.Wages, charged.Wages), EPSWages: less(whole.EPSWages, charged.EPSWages),
-			EDLIWages: less(whole.EDLIWages, charged.EDLIWages), Employee: less(whole.Employee, charged.Employee),
-			EmployerEPF: less(whole.EmployerEPF, charged.EmployerEPF), EPS: less(whole.EPS, charged.EPS),
+			EDLIWages: less(whole.EDLIWages, charged.EDLIWages), EPSGovtWages: less(whole.EPSGovtWages, charged.EPSGovtWages),
+			Employee: less(whole.Employee, charged.Employee), EmployerEPF: less(whole.EmployerEPF, charged.EmployerEPF), EPS: less(whole.EPS, charged.EPS),
 			EDLI: less(whole.EDLI, charged.EDLI), Admin: less(whole.Admin, charged.Admin)}
-		// IMP-191: EPS and EDLI wages never above the PF wages (a membership changed since the month was paid).
+		// IMP-191: EPS and EDLI wages never above the PF wages (a membership changed since the month was paid);
+		// IMP-187: nor the government's EPS base above the EPS wages.
 		res.PF.EPSWages, res.PF.EDLIWages = min(res.PF.EPSWages, res.PF.Wages), min(res.PF.EDLIWages, res.PF.Wages)
+		res.PF.EPSGovtWages = min(res.PF.EPSGovtWages, res.PF.EPSWages)
+		res.PFParts = nil
+		if wholeParts != nil && res.PF.Wages > 0 {
+			before, err := rules.UncappedPFWages(charged.Wages, end)
+			if err != nil {
+				return Result{}, err
+			}
+			_, chargedParts, err := rules.PFMonth(before, end, true)
+			if err != nil {
+				return Result{}, err
+			}
+			res.PFParts = statutory.LessParts(wholeParts, chargedParts)
+		}
 		// IMP-193: nor the employer's share over the month above its 12% when the membership changed within
 		// the month: EPS and EPF are netted as one total, EPS first. Unchanged when it did not.
 		employer := less(whole.EPS+whole.EmployerEPF, charged.EPS+charged.EmployerEPF)

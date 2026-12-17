@@ -39,10 +39,17 @@ func Defaults() *Rules {
 			{
 				Version: v("2025-11-21", "Code on Social Security, 2020 in force (PIB factsheet 22 Nov 2025); ceiling 15,000 and rates unchanged (secondary)", TagSecondary),
 				Ceiling: Rupees(15000), EmployeeBP: 1200, EmployerBP: 1200, EPSBP: 833, EDLIBP: 50, AdminBP: 50, AdminMinimum: Rupees(500),
+				GovtEPSCeiling: Rupees(15000),
 			},
 			{
-				Version: v("2026-09-17", "S.O. 5109(E), 17 Sep 2026: wage ceiling 25,000 (secondary; Gazette text to be verified)", TagSecondary),
+				// IMP-187: read in the Gazette (2026-12-16). A month the version starts in is split by
+				// calendar days (EPFO FAQ Q7; Rules.PFMonth). The Central Government's 1.16% stays on
+				// 15,000 (G.S.R. 890(E), 15 Oct 2026, effective 17 Sep 2026), never charged.
+				Version: v("2026-09-17", "S.O. 5109(E), Gazette 17 Sep 2026 (read official 2026-12-16): wage ceiling 25,000 for EPF, EPS and EDLI; "+
+					"September 2026 split by calendar days (EPFO FAQ Q7); EPS 8.33% rounded to the rupee (EPS 2026 para 4(3)); "+
+					"Central Government 1.16% on 15,000 (G.S.R. 890(E)); provisional, CA to confirm", TagPrimary),
 				Ceiling: Rupees(25000), EmployeeBP: 1200, EmployerBP: 1200, EPSBP: 833, EDLIBP: 50, AdminBP: 50, AdminMinimum: Rupees(500),
+				GovtEPSCeiling: Rupees(15000),
 			},
 		},
 		ESIRules: []ESIRule{{

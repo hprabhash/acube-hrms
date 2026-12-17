@@ -99,7 +99,9 @@ type Member struct {
 	Gross, PFWages, PFEmployee, PFEmployerEPF, PFEPS, PFEDLI statutory.Paise
 	// EPSWages and EDLIWages are the line's (IMP-191); for a line approved before they were kept, the
 	// caller gives the PF wages, EPS wages only where EPS was charged.
-	EPSWages, EDLIWages          statutory.Paise
+	EPSWages, EDLIWages statutory.Paise
+	// EPSGovtWages is the base of the Central Government's 1.16% (IMP-187), for the ECR's totals only.
+	EPSGovtWages                 statutory.Paise
 	ESIEmployee, ESIEmployer, PT statutory.Paise
 	PaidTenths, LOPTenths        int64 // days in tenths, half days at most
 	Joined                       time.Time
@@ -229,9 +231,10 @@ func ECR(period time.Time, is Issuer, members []Member, rounding string) (File, 
 		}
 		lines = append(lines, strings.Join(parts, "#~#"))
 		f.Rows++
+		// IMP-187: the Central Government's 1.16% base, for reconciliation only (no field of the file).
 		for k, v := range map[string]statutory.Paise{"gross": m.Gross, "epfWages": m.PFWages, "epsWages": statutory.Rupees(eps),
 			"edliWages": statutory.Rupees(edli), "eeShare": m.PFEmployee, "epsContribution": m.PFEPS, "erShare": m.PFEmployerEPF,
-			"edliContribution": m.PFEDLI} {
+			"edliContribution": m.PFEDLI, "epsGovtWages": min(m.EPSGovtWages, m.EPSWages)} {
 			f.Totals[k] += v
 		}
 	}

@@ -174,14 +174,19 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err := settlementYTD(ctx, tx, run, w.period, e); err != nil {
 		return nil, err
 	}
-	monthPaid, err := paidMonth(ctx, tx, w.period, w.employee)
+	// IMP-187: the statutory rules with the company's PF wage ceiling.
+	rules, err := payrollRules(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	monthPaid, err := paidMonth(ctx, tx, rules, w.period, w.employee)
 	if err != nil {
 		return nil, err
 	}
 	if monthPaid != nil {
 		w.monthPaid = &monthPaid.run
 	}
-	pfCharged, err := chargedPF(ctx, tx, run, w.period, w.employee)
+	pfCharged, err := chargedPF(ctx, tx, rules, run, w.period, w.employee)
 	if err != nil {
 		return nil, err
 	}
@@ -288,7 +293,6 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if monthPaid != nil {
 		input.MonthPaid = &monthPaid.line
 	}
-	rules := statutory.Defaults()
 	first, err := settlement.Compute(rules, input, s)
 	if errors.Is(err, settlement.ErrInput) {
 		return nil, module.Conflict("invalid_inputs", "The settlement cannot be worked out from these records: "+err.Error())
@@ -325,7 +329,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	// The run's line.
 	r := w.res
 	l := payrun.Line{EmployeeID: id, PeriodDays: r.PeriodDays, PaidTenths: r.PaidTenths, LOPTenths: r.LOPTenths, LOPLeaveTenths: r.LOPLeaveTenths,
-		Gross: r.Gross, Taxable: income, ProjectedTaxable: projected, PF: r.PF, ESIEmployee: r.ESIEmployee, ESIEmployer: r.ESIEmployer,
+		Gross: r.Gross, Taxable: income, ProjectedTaxable: projected, PF: r.PF, PFParts: r.PFParts, ESIEmployee: r.ESIEmployee, ESIEmployer: r.ESIEmployer,
 		PT: r.PT, LWFEmployee: r.LWFEmployee, LWFEmployer: r.LWFEmployer, TDS: tds, ArrearsEarnings: r.ArrearsEarnings,
 		Deductions: r.Deductions, Net: r.Gross - r.Deductions, Flags: []string{payrun.FlagLeaver}}
 	component := map[string]string{}
@@ -440,26 +444,38 @@ func settlementYTD(ctx context.Context, tx db.Tx, run openapi_types.UUID, period
 // summed, the monthly run aside (the double-payment rule nets its line, paidMonth): IMP-193 (M1), the
 // ceiling is per member per wage month. A line approved before 00087 has no EPS or EDLI wages; they were
 // the PF wages, EPS wages only where EPS was charged (IMP-191).
-func chargedPF(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, employee openapi_types.UUID) (statutory.PFResult, error) {
-	var v [8]string
+func chargedPF(ctx context.Context, tx db.Tx, rules *statutory.Rules, run openapi_types.UUID, period time.Time, employee openapi_types.UUID) (statutory.PFResult, error) {
+	var v [9]string
+	var older bool
+	// IMP-187: and the government EPS base; a line computed before 00090 kept none, so it is the EPS
+	// wages up to its ceiling (GovtEPSWagesOf).
 	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.pf_wages), 0)::text,
 		coalesce(sum(coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)), 0)::text,
 		coalesce(sum(coalesce(l.pf_edli_wages, l.pf_wages)), 0)::text, coalesce(sum(l.pf_employee), 0)::text,
 		coalesce(sum(l.pf_employer_epf), 0)::text, coalesce(sum(l.pf_eps), 0)::text, coalesce(sum(l.pf_edli), 0)::text,
-		coalesce(sum(l.pf_admin), 0)::text
+		coalesce(sum(l.pf_admin), 0)::text, coalesce(sum(l.pf_eps_govt_wages), 0)::text, coalesce(bool_or(l.pf_eps_govt_wages IS NULL), false)
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period = $1 AND p.kind <> 'regular' AND p.id <> $2 AND l.employee_id = $3`,
-		period, run, employee).Scan(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7])
+		period, run, employee).Scan(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &older)
 	if err != nil {
 		return statutory.PFResult{}, err
 	}
-	var p [8]statutory.Paise
-	var errs [8]error
+	var p [9]statutory.Paise
+	var errs [9]error
 	for i := range v {
 		p[i], errs[i] = paise(v[i])
 	}
-	return statutory.PFResult{Wages: p[0], EPSWages: p[1], EDLIWages: p[2], Employee: p[3], EmployerEPF: p[4], EPS: p[5], EDLI: p[6], Admin: p[7]},
-		errors.Join(errs[:]...)
+	if err := errors.Join(errs[:]...); err != nil {
+		return statutory.PFResult{}, err
+	}
+	out := statutory.PFResult{Wages: p[0], EPSWages: p[1], EDLIWages: p[2], Employee: p[3], EmployerEPF: p[4], EPS: p[5], EDLI: p[6], Admin: p[7],
+		EPSGovtWages: p[8]}
+	if older {
+		if out.EPSGovtWages, err = rules.GovtEPSWagesOf(out.EPSWages, period); err != nil {
+			return statutory.PFResult{}, err
+		}
+	}
+	return out, nil
 }
 
 type monthLine struct {
@@ -469,19 +485,21 @@ type monthLine struct {
 
 // paidMonth is the approved monthly run's line that paid the leaver for the settlement's month,
 // or nil.
-func paidMonth(ctx context.Context, tx db.Tx, period time.Time, employee openapi_types.UUID) (*monthLine, error) {
+func paidMonth(ctx context.Context, tx db.Tx, rules *statutory.Rules, period time.Time, employee openapi_types.UUID) (*monthLine, error) {
 	var m monthLine
 	var line openapi_types.UUID
 	var v [13]string
+	var govt *string
 	// IMP-191: a line approved before 00087 has no EPS or EDLI wages; they were the PF wages, EPS
-	// wages only where EPS was charged.
+	// wages only where EPS was charged. IMP-187: one computed before 00090 has no government EPS base.
 	err := tx.QueryRow(ctx, `SELECT p.id, l.id, l.pf_wages::text, l.pf_employee::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
 		l.pf_admin::text, l.esi_employee::text, l.esi_employer::text, l.pt::text, l.lwf_employee::text, l.lwf_employer::text,
-		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text
+		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text,
+		l.pf_eps_govt_wages::text
 		FROM payroll_runs p JOIN payroll_run_lines l ON l.tenant_id = p.tenant_id AND l.run_id = p.id
 		WHERE p.kind = 'regular' AND p.period = $1 AND p.status IN ('approved', 'disbursed') AND l.employee_id = $2
 		  AND l.error IS DISTINCT FROM 'no_salary'`, period, employee).
-		Scan(&m.run, &line, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11], &v[12])
+		Scan(&m.run, &line, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11], &v[12], &govt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -497,6 +515,14 @@ func paidMonth(ctx context.Context, tx db.Tx, period time.Time, employee openapi
 		return nil, err
 	}
 	m.line.PF = statutory.PFResult{Wages: p[0], Employee: p[1], EmployerEPF: p[2], EPS: p[3], EDLI: p[4], Admin: p[5], EPSWages: p[11], EDLIWages: p[12]}
+	if govt != nil {
+		m.line.PF.EPSGovtWages, err = paise(*govt)
+	} else {
+		m.line.PF.EPSGovtWages, err = rules.GovtEPSWagesOf(m.line.PF.EPSWages, period)
+	}
+	if err != nil {
+		return nil, err
+	}
 	m.line.ESIEmployee, m.line.ESIEmployer, m.line.PT, m.line.LWFEmployee, m.line.LWFEmployer = p[6], p[7], p[8], p[9], p[10]
 	rows, err := tx.Query(ctx, `SELECT coalesce(component_id::text, ''), code, name, kind, amount::text FROM payroll_run_line_items
 		WHERE line_id = $1 ORDER BY position`, line)

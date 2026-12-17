@@ -235,7 +235,11 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 		}
 		out.Template = api.SalaryTemplate{BasicPercent: decimal(tpl.BasicBP), HraPercent: decimal(tpl.HRABP), Metro: s.HraMetro}
 		if gross > 0 {
-			bd, err := breakdown(s, tpl, classes, statutory.Paise(gross))
+			rules, err := payrollRules(ctx, tx)
+			if err != nil {
+				return err
+			}
+			bd, err := breakdown(rules, s, tpl, classes, statutory.Paise(gross))
 			if err != nil {
 				return err
 			}
@@ -253,10 +257,10 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 // breakdown is a month's pay by the template and, when the company counts them inside CTC, the
 // employer's costs a salary on the structure would reserve this month (ctcReserve: PF when deducted,
 // ESI when deducted, counted and the gross is covered, and the gratuity provision on Basic).
-func breakdown(s api.PayrollSettings, tpl structure.Template, classes []string, gross statutory.Paise) (api.SalaryTemplateBreakdown, error) {
+func breakdown(rules *statutory.Rules, s api.PayrollSettings, tpl structure.Template, classes []string, gross statutory.Paise) (api.SalaryTemplateBreakdown, error) {
 	var r *structure.Reserve
 	if s.CtcIncludesEmployerCosts {
-		x, err := ctcReserve(s, classes, time.Now().UTC())
+		x, err := ctcReserve(rules, s, classes, time.Now().UTC())
 		if err != nil {
 			return api.SalaryTemplateBreakdown{}, err
 		}

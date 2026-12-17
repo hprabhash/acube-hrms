@@ -20,6 +20,9 @@
 //     have reached the EPS age limit (58 by default) on the month's first day (IMP-191, E1).
 //   - The PF ceiling is per member per wage month (IMP-193, M1): a run charges PF, EPS and EDLI only on
 //     the headroom that the month's other approved runs left (Employee.PFWagesCharged).
+//   - A month in which the ceiling changes is split by calendar days (IMP-187; EPFO FAQ Q7), and a
+//     member outside EPS whose monthly wages are at or below the new ceiling is flagged for HR to enrol
+//     (G.S.R. 847(E)).
 package payrun
 
 import (
@@ -67,6 +70,10 @@ const (
 	FlagNoPAN  = "no_pan" // no valid PAN: TDS by the no-PAN rule (IMP-096)
 	// FlagLoanShort: net pay could not cover a loan's due recovery; the rest carries to later months (IMP-108).
 	FlagLoanShort = "loan_short"
+	// FlagEPSEnrol: HR recorded the member as outside EPS, and the month's wage ceiling rose to at or above
+	// their monthly wages: G.S.R. 847(E) brings them into EPS from the rise (IMP-187); HR confirms and
+	// records the membership. Nothing is charged to EPS until then.
+	FlagEPSEnrol = "eps_enrol"
 )
 
 // ExcludedShare is the Code on Wages limit on excluded components: 50%. Gratuity wages use it too.
@@ -200,19 +207,23 @@ type Line struct {
 	Taxable          Paise
 	ProjectedTaxable Paise
 	PF               statutory.PFResult
-	ESIEmployee      Paise
-	ESIEmployer      Paise
-	PT               Paise
-	LWFEmployee      Paise
-	LWFEmployer      Paise
-	TDS              Paise
-	Loans            []LoanRecovery // loan and advance recoveries, after TDS (IMP-108)
-	Claims           []ClaimPayment // reimbursement claims paid, in gross (IMP-112)
-	Reimbursed       Paise          // their total
-	Deductions       Paise
-	Net              Paise
-	Flags            []string
-	Error            string
+	// PFParts are the parts of a wage month whose ceiling changed in it, as this line charged them
+	// (IMP-187); nil when one ceiling covered the month. PFBase is the PF wages before the ceiling.
+	PFParts     []statutory.PFPart
+	PFBase      Paise
+	ESIEmployee Paise
+	ESIEmployer Paise
+	PT          Paise
+	LWFEmployee Paise
+	LWFEmployer Paise
+	TDS         Paise
+	Loans       []LoanRecovery // loan and advance recoveries, after TDS (IMP-108)
+	Claims      []ClaimPayment // reimbursement claims paid, in gross (IMP-112)
+	Reimbursed  Paise          // their total
+	Deductions  Paise
+	Net         Paise
+	Flags       []string
+	Error       string
 }
 
 // ErrInput reports inputs that cannot be computed; the caller validates them first.
@@ -360,12 +371,15 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 
 	if s.PF {
-		pf, err := rules.PFAfter(e.PFWagesCharged, statutory.CodeWages(wages, excluded, ExcludedShare), end, epsApplies(s, e, period))
-		if err != nil {
+		if err := chargePF(rules, &l, s, e, period, statutory.CodeWages(wages, excluded, ExcludedShare)); err != nil {
 			return Line{}, err
 		}
-		l.PF = pf
-		statutoryItem("EPF", "Employee provident fund", pf.Employee)
+		statutoryItem("EPF", "Employee provident fund", l.PF.Employee)
+		if e.EPSNotMember {
+			if _, ceiling, ok := rules.CeilingRise(end); ok && monthlyPFWages(e.Salary) <= ceiling {
+				l.Flags = append(l.Flags, FlagEPSEnrol)
+			}
+		}
 	}
 	if s.ESI {
 		esiFrom, _ := statutory.ESIPeriod(period)
@@ -486,6 +500,33 @@ func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, g
 	}
 	t, _, err := rules.NoPANTax(r, taxYearStart(period))
 	return t, err
+}
+
+// chargePF puts the month's PF on the line (IMP-193, IMP-187): on raw PF wages, after what the month's
+// other approved runs charged, the month split by calendar days where its ceiling changed.
+func chargePF(rules *statutory.Rules, l *Line, s Settings, e Employee, period time.Time, raw Paise) error {
+	pf, parts, err := rules.PFAfterParts(e.PFWagesCharged, raw, lastDay(period), epsApplies(s, e, period))
+	if err != nil {
+		return err
+	}
+	l.PF, l.PFParts, l.PFBase = pf, parts, raw
+	return nil
+}
+
+// monthlyPFWages are a salary's full-month PF wages: its wage components with excluded pay above half
+// counted back (Code on Wages), before loss of pay and proration (IMP-187: the wages G.S.R. 847(E) reads).
+func monthlyPFWages(salary []Pay) Paise {
+	var wages, excluded Paise
+	for _, p := range salary {
+		switch {
+		case p.Kind != Earning:
+		case p.Class == ClassWages:
+			wages += p.Amount
+		case p.Class == ClassExcluded:
+			excluded += p.Amount
+		}
+	}
+	return statutory.CodeWages(wages, excluded, ExcludedShare)
 }
 
 // epsApplies says whether the month charges EPS (IMP-191, E1): not for a person HR recorded as

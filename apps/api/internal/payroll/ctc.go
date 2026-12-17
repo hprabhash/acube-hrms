@@ -23,12 +23,13 @@ import (
 // a date: PF and ESI amounts by the rules in force on the month's last day (as the run takes them),
 // ESI coverage by the rule at the start of the contribution period. classes are the wage classes of
 // the structure's lines, in their order.
-func ctcReserve(s api.PayrollSettings, classes []string, on time.Time) (structure.Reserve, error) {
+// IMP-187: rules carry the company's PF wage ceiling; a month in which the ceiling changes reserves on
+// the month-end ceiling for the whole month (the run splits it).
+func ctcReserve(rules *statutory.Rules, s api.PayrollSettings, classes []string, on time.Time) (structure.Reserve, error) {
 	gratuity, err := percentBP(s.GratuityPercent, "/gratuityPercent")
 	if err != nil {
 		return structure.Reserve{}, err
 	}
-	rules := statutory.Defaults()
 	end := time.Date(on.Year(), on.Month()+1, 0, 0, 0, 0, 0, time.UTC)
 	r := structure.Reserve{GratuityBP: gratuity}
 	esi := s.EsiEnabled && s.CtcIncludesEmployerEsi
@@ -104,7 +105,11 @@ func deriveGross(ctx context.Context, tx db.Tx, s api.SalaryStructure, lines []s
 	if err != nil {
 		return structure.Derived{}, err
 	}
-	r, err := ctcReserve(settings, classes, on)
+	rules, err := payrollRules(ctx, tx)
+	if err != nil {
+		return structure.Derived{}, err
+	}
+	r, err := ctcReserve(rules, settings, classes, on)
 	if err != nil {
 		return structure.Derived{}, err
 	}

@@ -835,9 +835,13 @@ PayrollRunLine:
       type: boolean
     flags:
       type: array
+      description: >-
+        loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as
+        outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be
+        enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record.
       items:
         type: string
-        enum: [joiner, leaver, lop, held, no_pan]
+        enum: [joiner, leaver, lop, held, no_pan, loan_short, eps_enrol]
     problem:
       type: [string, "null"]
       enum: [no_salary, no_bank, negative_net, null]
@@ -898,6 +902,48 @@ PayrollRunLineDetail:
               $ref: "#/Rupees"
             lwf:
               $ref: "#/Rupees"
+        pfWages:
+          $ref: "#/PfWages"
+PfWages:
+  type: object
+  description: >-
+    The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the
+    Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation
+    only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts
+    gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000
+    ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187.
+    Provisional; CA to confirm.
+  required: [epf, eps, edli, epsGovernment, parts]
+  properties:
+    epf:
+      $ref: "#/Rupees"
+    eps:
+      $ref: "#/Rupees"
+    edli:
+      $ref: "#/Rupees"
+    epsGovernment:
+      oneOf:
+        - $ref: "#/Rupees"
+        - type: "null"
+    parts:
+      type: array
+      items:
+        $ref: "#/PfCeilingPart"
+PfCeilingPart:
+  type: object
+  required: [from, to, ceiling, wages]
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    ceiling:
+      $ref: "#/Rupees"
+    wages:
+      $ref: "#/Rupees"
+      description: The part's EPF wages, as this line charged them, rounded to the paisa.
 PayrollRegister:
   type: object
   required: [run, lines]
