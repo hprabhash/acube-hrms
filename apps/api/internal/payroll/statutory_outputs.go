@@ -32,6 +32,9 @@ import (
 )
 
 func (x problem) VisitExportPayrollEcrResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitExportPayrollEsiRegisterResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -80,10 +83,35 @@ func apiFile(kind api.StatutoryFileKind, f filings.File, d legaldetails.Details,
 	return out
 }
 
-// outputSettings is app.statutory_output_settings_for_run (migration 00085).
+// outputSettings is app.statutory_output_settings_for_run (migration 00085). A version recorded before
+// 00087 has no professional tax statement keys: the defaults apply (IMP-191, P1).
 type outputSettings struct {
-	Rounding string `json:"ecr_ncp_rounding"`
-	Version  int    `json:"version"`
+	Rounding    string       `json:"ecr_ncp_rounding"`
+	PTFrequency string       `json:"pt_statement_frequency"`
+	PTThreshold *json.Number `json:"pt_quarterly_threshold"`
+	Version     int          `json:"version"`
+}
+
+// The professional tax statement defaults (IMP-191, P1; migration 00087): by the month's tax, quarterly
+// at or below Rs 5,000 (Karnataka s.6A(1) as recorded on 2026-12-16; consolidated text on an unofficial host).
+const (
+	defaultPTFrequency = filings.PTByAmount
+	defaultPTThreshold = "5000.00"
+)
+
+// ptStatement is the run's professional tax statement setting, with the defaults for an older version.
+func (s outputSettings) ptStatement() (filings.PTStatement, error) {
+	st := filings.PTStatement{Frequency: s.PTFrequency}
+	if st.Frequency == "" {
+		st.Frequency = defaultPTFrequency
+	}
+	threshold := defaultPTThreshold
+	if s.PTThreshold != nil {
+		threshold = s.PTThreshold.String()
+	}
+	var err error
+	st.QuarterlyAtOrBelow, err = paise(threshold)
+	return st, err
 }
 
 // approvedRun is what every run output reads: the run (approved or paid, else 409 not_approved), its
@@ -130,8 +158,11 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	if r.details, err = legaldetails.ForRun(ctx, tx, id.String()); err != nil {
 		return r, err
 	}
-	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.exit_date, l.gross::text, l.pf_wages::text, l.pf_employee::text,
+	// IMP-191: the line's EPS and EDLI wages; a line approved before 00087 kept neither, and they were the
+	// PF wages (EPS wages only where EPS was charged), as the ECR printed them then.
+	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.joining_date, e.exit_date, l.gross::text, l.pf_wages::text, l.pf_employee::text,
 		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.esi_employee::text, l.esi_employer::text, l.pt::text,
+		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text,
 		l.paid_days::text, l.lop_days::text, coalesce(l.pan_last5, ''),
 		l.error IS NOT DISTINCT FROM 'no_salary'
 		FROM payroll_run_lines l JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
@@ -144,20 +175,21 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	for rows.Next() {
 		var m filings.Member
 		var eid openapi_types.UUID
-		var amounts [9]string
+		var amounts [11]string
 		var paid, lop string
-		if err := rows.Scan(&eid, &m.Code, &m.Name, &m.Exited, &amounts[0], &amounts[1], &amounts[2], &amounts[3], &amounts[4], &amounts[5],
-			&amounts[6], &amounts[7], &amounts[8], &paid, &lop, &m.PAN, &m.NoSalary); err != nil {
+		if err := rows.Scan(&eid, &m.Code, &m.Name, &m.Joined, &m.Exited, &amounts[0], &amounts[1], &amounts[2], &amounts[3], &amounts[4], &amounts[5],
+			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary); err != nil {
 			rows.Close()
 			return r, err
 		}
-		targets := []*statutory.Paise{&m.Gross, &m.PFWages, &m.PFEmployee, &m.PFEmployerEPF, &m.PFEPS, &m.PFEDLI, &m.ESIEmployee, &m.ESIEmployer, &m.PT}
-		var errs [11]error
+		targets := []*statutory.Paise{&m.Gross, &m.PFWages, &m.PFEmployee, &m.PFEmployerEPF, &m.PFEPS, &m.PFEDLI, &m.ESIEmployee, &m.ESIEmployer, &m.PT,
+			&m.EPSWages, &m.EDLIWages}
+		var errs [13]error
 		for i, a := range amounts {
 			*targets[i], errs[i] = paise(a)
 		}
-		m.PaidTenths, errs[9] = tenthsOf(paid)
-		m.LOPTenths, errs[10] = tenthsOf(lop)
+		m.PaidTenths, errs[11] = tenthsOf(paid)
+		m.LOPTenths, errs[12] = tenthsOf(lop)
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
 			return r, err
@@ -247,6 +279,17 @@ func (h *Handlers) ExportPayrollEsiRegister(ctx context.Context, req api.ExportP
 	return api.ExportPayrollEsiRegister200JSONResponse{Body: out}, nil
 }
 
+// ExportPayrollEsiUpload is the run's ESI upload: the six columns of the ESIC template (IMP-191, S1).
+func (h *Handlers) ExportPayrollEsiUpload(ctx context.Context, req api.ExportPayrollEsiUploadRequestObject) (api.ExportPayrollEsiUploadResponseObject, error) {
+	out, err := h.runOutput(ctx, req.RunId, api.EsiUpload, "payroll_run.esi_upload_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
+		return filings.ESIUpload(r.period, r.members)
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollEsiUpload200JSONResponse{Body: out}, nil
+}
+
 // ExportPayrollPtRegister is the run's professional tax register.
 func (h *Handlers) ExportPayrollPtRegister(ctx context.Context, req api.ExportPayrollPtRegisterRequestObject) (api.ExportPayrollPtRegisterResponseObject, error) {
 	out, err := h.runOutput(ctx, req.RunId, api.PtRegister, "payroll_run.pt_register_exported", func(tx db.Tx, r approvedRun) (filings.File, error) {
@@ -258,13 +301,21 @@ func (h *Handlers) ExportPayrollPtRegister(ctx context.Context, req api.ExportPa
 		if state != nil {
 			code = *state
 		}
-		return filings.PTRegister(r.period, code, issuer(r.details), r.members)
+		st, err := r.settings.ptStatement()
+		if err != nil {
+			return filings.File{}, err
+		}
+		return filings.PTRegister(r.period, code, issuer(r.details), r.members, st)
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err
 	}
 	return api.ExportPayrollPtRegister200JSONResponse{Body: out}, nil
 }
+
+// form130FirstYear is the first tax year of Form No. 130 (2026-27; Income-tax Rules 2026, notified 20 Mar
+// 2026, rule 215 as read on 2026-12-16; secondary sources agree).
+const form130FirstYear = 2026
 
 // ExportPayrollForm130Draft is one employee's Form 130 Part B/C draft for a tax year, from their approved
 // or paid runs, on the engine's rules and the employee's latest submitted declaration.
@@ -279,6 +330,12 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		}
 		if req.TaxYear < 2000 || req.TaxYear > 2100 {
 			return module.Invalid("/taxYear", "range", "Choose a tax year from 2000 to 2100.")
+		}
+		// IMP-191 (F2): Form No. 130 replaces Form 16 from tax year 2026-27 (Income-tax Rules 2026 rule
+		// 215); an earlier year's certificate is Form 16 under the 1961 Act, which this draft is not.
+		if req.TaxYear < form130FirstYear {
+			return module.Invalid("/taxYear", "form130_from_2026",
+				"Form No. 130 applies from tax year 2026-27. For an earlier year the certificate is Form 16 under the Income-tax Act 1961, which is not drafted here.")
 		}
 		emp := req.Body.EmployeeId
 		in := filings.Form130Input{TaxYear: req.TaxYear}
@@ -408,14 +465,20 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 func readOutputSettings(ctx context.Context, tx db.Tx) (api.StatutoryOutputSettings, time.Time, error) {
 	var s api.StatutoryOutputSettings
 	var v time.Time
-	var rounding string
-	err := tx.QueryRow(ctx, `SELECT s.ecr_ncp_rounding, s.updated_at,
+	var rounding, frequency string
+	var cutoff time.Time
+	err := tx.QueryRow(ctx, `SELECT s.ecr_ncp_rounding, s.eps_age_limit, s.eps_new_member_cutoff, s.pt_statement_frequency,
+		s.pt_quarterly_threshold::text, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.area = 'statutory_outputs' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'statutory_outputs'))
-		FROM statutory_output_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&rounding, &v, &s.Source)
+		FROM statutory_output_settings s WHERE s.tenant_id = app.current_tenant_id()`).
+		Scan(&rounding, &s.EpsAgeLimit, &cutoff, &frequency, &s.PtQuarterlyThreshold, &v, &s.Source)
 	s.EcrNcpRounding = api.NcpRounding(rounding)
+	s.EpsNewMemberCutoff = openapi_types.Date{Time: cutoff}
+	s.PtStatementFrequency = api.PtStatementFrequency(frequency)
 	s.Provisional = true
-	s.Formats = []api.StatutoryFormat{apiFormat(filings.ECRFormat), apiFormat(filings.ESIFormat), apiFormat(filings.PTFormat), apiFormat(filings.Form130Format)}
+	s.Formats = []api.StatutoryFormat{apiFormat(filings.ECRFormat), apiFormat(filings.ESIUploadFormat), apiFormat(filings.ESIFormat),
+		apiFormat(filings.PTFormat), apiFormat(filings.Form130Format)}
 	s.Version = module.ETag(v)
 	return s, v, err
 }
@@ -455,8 +518,44 @@ func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.Up
 		if in.EcrNcpRounding != api.Up && in.EcrNcpRounding != api.Down {
 			return module.Invalid("/ecrNcpRounding", "enum", "Choose up or down.")
 		}
-		tag, err := tx.Exec(ctx, `UPDATE statutory_output_settings SET ecr_ncp_rounding = $2 WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
-			version, string(in.EcrNcpRounding))
+		// IMP-191: the EPS and professional tax statement values; each omitted one keeps its value.
+		var age *int
+		var cutoff *time.Time
+		var frequency, threshold *string
+		details := map[string]string{"ecrNcpRounding": string(in.EcrNcpRounding)}
+		if in.EpsAgeLimit != nil {
+			if *in.EpsAgeLimit < 50 || *in.EpsAgeLimit > 70 {
+				return module.Invalid("/epsAgeLimit", "range", "Enter an age from 50 to 70.")
+			}
+			age = in.EpsAgeLimit
+			details["epsAgeLimit"] = strconv.Itoa(*age)
+		}
+		if in.EpsNewMemberCutoff != nil {
+			cutoff = &in.EpsNewMemberCutoff.Time
+			details["epsNewMemberCutoff"] = cutoff.Format(time.DateOnly)
+		}
+		if in.PtStatementFrequency != nil {
+			f := string(*in.PtStatementFrequency)
+			if f != filings.PTByAmount && f != filings.PTMonthly && f != filings.PTQuarterly {
+				return module.Invalid("/ptStatementFrequency", "enum", "Choose by amount, monthly or quarterly.")
+			}
+			frequency = &f
+			details["ptStatementFrequency"] = f
+		}
+		if in.PtQuarterlyThreshold != nil {
+			p, err := paise(*in.PtQuarterlyThreshold)
+			if err != nil || p < 0 || p > statutory.Rupees(1000000) {
+				return module.Invalid("/ptQuarterlyThreshold", "range", "Enter an amount in rupees from 0 to 10,00,000.")
+			}
+			th := p.String()
+			threshold = &th
+			details["ptQuarterlyThreshold"] = th
+		}
+		tag, err := tx.Exec(ctx, `UPDATE statutory_output_settings SET ecr_ncp_rounding = $2,
+			eps_age_limit = coalesce($3::smallint, eps_age_limit), eps_new_member_cutoff = coalesce($4::date, eps_new_member_cutoff),
+			pt_statement_frequency = coalesce($5::text, pt_statement_frequency), pt_quarterly_threshold = coalesce($6::numeric, pt_quarterly_threshold)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
+			version, string(in.EcrNcpRounding), age, cutoff, frequency, threshold)
 		if err != nil {
 			return err
 		}
@@ -469,7 +568,7 @@ func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.Up
 		// The new version is recorded at commit (IMP-152's deferred trigger), with this source.
 		s.Source = "Company setting"
 		return db.RecordAuditDetails(ctx, tx, b, "payroll.statutory_output_settings_updated", "statutory_output_settings", b.TenantID,
-			httpx.RequestIDFrom(ctx), map[string]string{"ecrNcpRounding": string(in.EcrNcpRounding)})
+			httpx.RequestIDFrom(ctx), details)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

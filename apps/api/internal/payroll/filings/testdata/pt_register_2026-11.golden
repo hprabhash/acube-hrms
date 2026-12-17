@@ -17,4 +17,4 @@ Tax per employee,Employees,Tax deducted
 0.00,3,0.00
 200.00,2,400.00
 Total,5,400.00
-Statement due by,20/12/2026,Monthly; quarterly where the month's tax is Rs 5000 or less (s.6A(1)); with proof of payment (s.6A(2))
+Statement due by,20/12/2026,"Monthly statement, within 20 days of the month's end (s.6A(1)); with proof of payment (s.6A(2))"

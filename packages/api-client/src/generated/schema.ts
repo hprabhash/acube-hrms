@@ -1635,13 +1635,13 @@ export type paths = {
             readonly cookie?: never;
         };
         /**
-         * The employee's UAN and ESI insurance number
-         * @description The UAN and ESI IP number recorded, each null when not (IMP-178).
+         * The employee's UAN, ESI insurance number and EPS membership
+         * @description The UAN and ESI IP number recorded, each null when not (IMP-178), and whether the employee is in the pension scheme (EPS), with the reason and date of first joining EPF when not (IMP-191).
          */
         readonly get: operations["getEmployeeStatutoryNumbers"];
         /**
-         * Record or clear the UAN and ESI insurance number
-         * @description Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers.
+         * Record or clear the UAN and ESI insurance number, and the EPS membership
+         * @description Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers. With epsMember, also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a date of first joining EPF on or after the cutoff setting (422). A membership change is audited as employee.eps_membership_set with the new values; a run computed afterwards follows it, an approved run never changes.
          */
         readonly put: operations["setEmployeeStatutoryNumbers"];
         readonly post?: never;
@@ -4609,7 +4609,7 @@ export type paths = {
             readonly query?: never;
             readonly header?: never;
             readonly path: {
-                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). */
+                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). Form No. 130 applies from 2026-27: an earlier year is 422 form130_from_2026 (its certificate is Form 16 under the 1961 Act). */
                 readonly taxYear: number;
             };
             readonly cookie?: never;
@@ -4618,7 +4618,7 @@ export type paths = {
         readonly put?: never;
         /**
          * A Form 130 Part B/C draft for one employee and tax year
-         * @description A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Form 24Q is prepared in the CA's utility, not here. Audited.
+         * @description A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA's utility, not here. Audited.
          */
         readonly post: operations["exportPayrollForm130Draft"];
         readonly delete?: never;
@@ -5044,7 +5044,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The EPF ECR file of a payroll run
-         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees), for an approved or paid run only (409 not_approved). NCP days are loss-of-pay days with half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.
+         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.
          */
         readonly post: operations["exportPayrollEcr"];
         readonly delete?: never;
@@ -5065,10 +5065,32 @@ export type paths = {
         readonly get?: never;
         readonly put?: never;
         /**
-         * The ESI monthly register of a payroll run
-         * @description A CSV of the run's ESI-covered employees (those with a contribution) and of everyone with an ESI insurance number recorded but no contribution (a zero row, its reason code left blank with a warning unless they left in the month), in the ESIC upload's column order (secondary sources only), with each contribution and the totals; an approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
+         * The ESI contribution register of a payroll run (not an upload file)
+         * @description A CSV for checking: the ESI upload's rows (days in whole days, rounded up) with the employee code and each contribution as the run computed it, and the totals; anyone without an ESI number is listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
          */
         readonly post: operations["exportPayrollEsiRegister"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/esi-upload": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * The ESI monthly contribution upload of a payroll run
+         * @description A CSV in the six columns of the ESIC monthly contribution template (IMP-191; secondary sources only): IP number, IP name, days paid (whole days, a part day rounded up), total monthly wages, reason code for zero working days and last working day, under one heading row. The run's ESI-covered employees and everyone with an ESI insurance number recorded but no contribution (the reason code left blank with a warning unless they left in the month). Anyone without an ESI number is left out and named in the warnings. The portal takes its own Excel template: copy the rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the name and the answer; provisional. Audited.
+         */
+        readonly post: operations["exportPayrollEsiUpload"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5232,7 +5254,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The professional tax monthly register of a payroll run
-         * @description A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement's due date (the 20th of the next month, Karnataka s.6A); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited.
+         * @description A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement's due date (Karnataka s.6A: 20 days after the month, or after the quarter for a quarterly statement, as the settings in force at the run's approval say, IMP-191); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited.
          */
         readonly post: operations["exportPayrollPtRegister"];
         readonly delete?: never;
@@ -5631,7 +5653,7 @@ export type paths = {
         };
         /**
          * Statutory output settings
-         * @description The ECR's NCP-day rounding and the format of each output with its source (IMP-178; owner decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
+         * @description The ECR's NCP-day rounding, the EPS age limit and new-member cutoff, the professional tax statement's period, and the format of each output with its source (IMP-178, IMP-191; owner decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
          */
         readonly get: operations["getStatutoryOutputSettings"];
         /**
@@ -8898,12 +8920,28 @@ export type components = {
         readonly EmployeeStatus: "onboarding" | "probation" | "active" | "on_notice" | "exited";
         /** @description The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded. */
         readonly EmployeeStatutoryNumbers: {
+            /**
+             * Format: date
+             * @description The date the employee first joined EPF with any employer; required for joined_above_ceiling.
+             */
+            readonly epfFirstJoinedOn: string | null;
+            readonly epsExclusion: components["schemas"]["EpsExclusion"];
+            /** @description Whether the employee, as a PF member, is in the Employees' Pension Scheme (IMP-191); true unless payroll records a reason. Outside it, or past the EPS age limit, the whole employer share goes to EPF. */
+            readonly epsMember: boolean;
             readonly esiIpNumber: string | null;
             readonly uan: string | null;
             /** Format: date-time */
             readonly updatedAt: string | null;
         };
         readonly EmployeeStatutoryNumbersWrite: {
+            /**
+             * Format: date
+             * @description For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future (422 before_cutoff or future). Optional for other.
+             */
+            readonly epfFirstJoinedOn?: string | null;
+            readonly epsExclusion?: components["schemas"]["EpsExclusion"];
+            /** @description Omitted keeps the recorded membership (and then epsExclusion and epfFirstJoinedOn must be omitted too). True: in EPS, with no reason or date. False: a reason is required. */
+            readonly epsMember?: boolean;
             /** @description 10 digits; spaces are dropped. Null or blank clears it. */
             readonly esiIpNumber: string | null;
             /** @description 12 digits; spaces are dropped. Null or blank clears it. */
@@ -8929,6 +8967,11 @@ export type components = {
          * @enum {string}
          */
         readonly EndHalf: "full" | "first_half";
+        /**
+         * @description Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
+         * @enum {string|null}
+         */
+        readonly EpsExclusion: "joined_above_ceiling" | "other" | null;
         /** @description An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers. */
         readonly Exit: components["schemas"]["ExitSummary"] & {
             /** Format: date-time */
@@ -11832,6 +11875,11 @@ export type components = {
         readonly PtCode: "MH" | "KA" | "TS" | "TN-CHENNAI" | "GJ" | "WB" | null;
         /** @enum {string|null} */
         readonly PtExemptionClass: "armed_forces" | "disability" | "disability_guardian" | null;
+        /**
+         * @description The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
+         * @enum {string}
+         */
+        readonly PtStatementFrequency: "by_amount" | "monthly" | "quarterly";
         readonly Punch: {
             /** @enum {string} */
             readonly direction: "in" | "out";
@@ -12632,7 +12680,7 @@ export type components = {
             /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
             readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
             /** @enum {string} */
-            readonly kind: "ecr" | "esi_register" | "pt_register" | "form130_draft";
+            readonly kind: "ecr" | "esi_upload" | "esi_register" | "pt_register" | "form130_draft";
             /** @enum {string} */
             readonly mediaType: "text/plain" | "text/csv" | "application/pdf";
             /** @description "Verify before filing" and why. */
@@ -12649,7 +12697,7 @@ export type components = {
         };
         readonly StatutoryFormat: {
             /** @enum {string} */
-            readonly key: "epfo_ecr_2_0" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+            readonly key: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
             readonly name: string;
             /** @description Always true until the owner's CA confirms the format. */
             readonly provisional: boolean;
@@ -12665,20 +12713,36 @@ export type components = {
         /** @description How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An approved run's outputs keep the version in force at its approval. Provisional; CA to confirm. */
         readonly StatutoryOutputSettings: {
             readonly ecrNcpRounding: components["schemas"]["NcpRounding"];
+            /** @description The age from which no EPS contribution is made (IMP-191): from the wage month whose first day is on or after the birthday, the whole employer share goes to EPF. 58 by default (the EPS paragraph not read; EPFO circular of 26 Sep 2025, secondary extracts). Deferred pension is not offered. Provisional. */
+            readonly epsAgeLimit: number;
+            /**
+             * Format: date
+             * @description The date from which a new EPF member with pay above the ceiling may be recorded as outside EPS (1 Sep 2014 by default; G.S.R. 609(E), secondary text). Provisional.
+             */
+            readonly epsNewMemberCutoff: string;
             /** @description The format of each output with its source (one version of each today). */
             readonly formats: readonly components["schemas"]["StatutoryFormat"][];
             readonly provisional: boolean;
+            /** @description For by_amount, the month's professional tax at or below which the statement is quarterly (Rs 5,000 by default, Karnataka s.6A(1)). */
+            readonly ptQuarterlyThreshold: components["schemas"]["Rupees"];
+            readonly ptStatementFrequency: components["schemas"]["PtStatementFrequency"];
             /** @description The source of the values in force (the latest version's, or the owner's decision). */
             readonly source: string;
             /** @description The opaque version for If-Match (also the ETag). */
             readonly version: string;
         };
+        /** @description Each value but ecrNcpRounding may be omitted to keep it. */
         readonly StatutoryOutputSettingsPut: {
             readonly ecrNcpRounding: components["schemas"]["NcpRounding"];
+            readonly epsAgeLimit?: number;
+            /** Format: date */
+            readonly epsNewMemberCutoff?: string;
+            readonly ptQuarterlyThreshold?: components["schemas"]["Rupees"];
+            readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         readonly StatutoryWarning: {
             /** @enum {string} */
-            readonly code: "uan_missing" | "esi_number_missing";
+            readonly code: "uan_missing" | "esi_number_missing" | "esi_reason_needed";
             readonly employeeCode: string;
             readonly message: string;
         };
@@ -19324,6 +19388,9 @@ export interface operations {
                      * @example {
                      *       "uan": "100100100101",
                      *       "esiIpNumber": null,
+                     *       "epsMember": true,
+                     *       "epsExclusion": null,
+                     *       "epfFirstJoinedOn": null,
                      *       "updatedAt": "2026-12-17T09:00:00Z"
                      *     }
                      */
@@ -19351,7 +19418,10 @@ export interface operations {
                 /**
                  * @example {
                  *       "uan": "100100100101",
-                 *       "esiIpNumber": null
+                 *       "esiIpNumber": null,
+                 *       "epsMember": false,
+                 *       "epsExclusion": "joined_above_ceiling",
+                 *       "epfFirstJoinedOn": "2024-07-01"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["EmployeeStatutoryNumbersWrite"];
@@ -19369,6 +19439,9 @@ export interface operations {
                      * @example {
                      *       "uan": "100100100101",
                      *       "esiIpNumber": null,
+                     *       "epsMember": true,
+                     *       "epsExclusion": null,
+                     *       "epfFirstJoinedOn": null,
                      *       "updatedAt": "2026-12-17T09:00:00Z"
                      *     }
                      */
@@ -30733,7 +30806,7 @@ export interface operations {
             readonly query?: never;
             readonly header?: never;
             readonly path: {
-                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). */
+                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). Form No. 130 applies from 2026-27: an earlier year is 422 form130_from_2026 (its certificate is Form 16 under the 1961 Act). */
                 readonly taxYear: number;
             };
             readonly cookie?: never;
@@ -32419,7 +32492,75 @@ export interface operations {
                     /**
                      * @example {
                      *       "kind": "esi_register",
-                     *       "fileName": "ESI_register_2026-11_VERIFY-BEFORE-FILING.csv",
+                     *       "fileName": "ESI_contribution_register_2026-11_VERIFY-BEFORE-FILING.csv",
+                     *       "mediaType": "text/csv",
+                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ]
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollEsiUpload: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The upload file. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "esi_upload",
+                     *       "fileName": "ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv",
                      *       "mediaType": "text/csv",
                      *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
                      *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
@@ -35116,6 +35257,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "ecrNcpRounding": "up",
+                     *       "epsAgeLimit": 58,
+                     *       "epsNewMemberCutoff": "2014-09-01",
+                     *       "ptStatementFrequency": "by_amount",
+                     *       "ptQuarterlyThreshold": "5000.00",
                      *       "formats": [
                      *         {
                      *           "key": "epfo_ecr_2_0",
@@ -35174,6 +35319,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "ecrNcpRounding": "down",
+                     *       "epsAgeLimit": 58,
+                     *       "epsNewMemberCutoff": "2014-09-01",
+                     *       "ptStatementFrequency": "by_amount",
+                     *       "ptQuarterlyThreshold": "5000.00",
                      *       "formats": [
                      *         {
                      *           "key": "epfo_ecr_2_0",

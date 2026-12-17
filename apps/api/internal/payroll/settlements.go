@@ -273,7 +273,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	input := settlement.Input{
 		Type: sepType, Probation: prior != nil && *prior == "probation", Joined: e.Joined, LWD: w.lwd, AcceptedOn: acceptedOn,
 		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, Born: e.Born, Female: e.Female,
-		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
+		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
 		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue,
 	}
@@ -299,6 +299,8 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		x.Variable = []payrun.Pay{{Component: payrun.Component{ID: "settlement", Code: "SETTLEMENT", Name: "Settlement", Kind: payrun.Earning,
 			Class: payrun.ClassNone, Taxable: true}, Amount: income}}
 		x.LOPTenths, x.LOPDays, x.Loans, x.Claims, x.Arrears = 0, nil, nil, nil, nil
+		// IMP-191 (F1): the settlement's own professional tax counts with the year's under the old regime.
+		x.YTD.PT += first.PT
 		off := ps
 		off.PF = false
 		l, err := payrun.ComputeOffCycle(rules, w.period, off, x, payrun.OffCycleProjection(w.period, x, true))
@@ -409,19 +411,20 @@ func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.
 // month (this run aside), for TDS at the margin, and the professional-tax half-year's gross
 // before the month.
 func settlementYTD(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, e *payrun.Employee) error {
-	var taxable, tds, half string
+	var taxable, tds, half, pt string
 	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.taxable), 0)::text, coalesce(sum(l.tds), 0)::text,
-		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3 AND p.period < $2), 0)::text
+		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3 AND p.period < $2), 0)::text, coalesce(sum(l.pt), 0)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1 AND p.period <= $2 AND p.id <> $4 AND l.employee_id = $5`,
-		taxYearStart(period), period, halfYearStart(period), run, e.ID).Scan(&taxable, &tds, &half)
+		taxYearStart(period), period, halfYearStart(period), run, e.ID).Scan(&taxable, &tds, &half, &pt)
 	if err != nil {
 		return err
 	}
-	var errs [3]error
+	var errs [4]error
 	e.YTD.Taxable, errs[0] = paise(taxable)
 	e.YTD.TDS, errs[1] = paise(tds)
 	e.YTD.HalfGross, errs[2] = paise(half)
+	e.YTD.PT, errs[3] = paise(pt) // IMP-191 (F1): professional tax so far, deducted from income under the old regime
 	return errors.Join(errs[:]...)
 }
 
@@ -435,28 +438,31 @@ type monthLine struct {
 func paidMonth(ctx context.Context, tx db.Tx, period time.Time, employee openapi_types.UUID) (*monthLine, error) {
 	var m monthLine
 	var line openapi_types.UUID
-	var v [11]string
+	var v [13]string
+	// IMP-191: a line approved before 00087 has no EPS or EDLI wages; they were the PF wages, EPS
+	// wages only where EPS was charged.
 	err := tx.QueryRow(ctx, `SELECT p.id, l.id, l.pf_wages::text, l.pf_employee::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
-		l.pf_admin::text, l.esi_employee::text, l.esi_employer::text, l.pt::text, l.lwf_employee::text, l.lwf_employer::text
+		l.pf_admin::text, l.esi_employee::text, l.esi_employer::text, l.pt::text, l.lwf_employee::text, l.lwf_employer::text,
+		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text
 		FROM payroll_runs p JOIN payroll_run_lines l ON l.tenant_id = p.tenant_id AND l.run_id = p.id
 		WHERE p.kind = 'regular' AND p.period = $1 AND p.status IN ('approved', 'disbursed') AND l.employee_id = $2
 		  AND l.error IS DISTINCT FROM 'no_salary'`, period, employee).
-		Scan(&m.run, &line, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10])
+		Scan(&m.run, &line, &v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7], &v[8], &v[9], &v[10], &v[11], &v[12])
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	var p [11]statutory.Paise
-	var errs [11]error
+	var p [13]statutory.Paise
+	var errs [13]error
 	for i := range v {
 		p[i], errs[i] = paise(v[i])
 	}
 	if err := errors.Join(errs[:]...); err != nil {
 		return nil, err
 	}
-	m.line.PF = statutory.PFResult{Wages: p[0], Employee: p[1], EmployerEPF: p[2], EPS: p[3], EDLI: p[4], Admin: p[5]}
+	m.line.PF = statutory.PFResult{Wages: p[0], Employee: p[1], EmployerEPF: p[2], EPS: p[3], EDLI: p[4], Admin: p[5], EPSWages: p[11], EDLIWages: p[12]}
 	m.line.ESIEmployee, m.line.ESIEmployer, m.line.PT, m.line.LWFEmployee, m.line.LWFEmployer = p[6], p[7], p[8], p[9], p[10]
 	rows, err := tx.Query(ctx, `SELECT coalesce(component_id::text, ''), code, name, kind, amount::text FROM payroll_run_line_items
 		WHERE line_id = $1 ORDER BY position`, line)

@@ -93,7 +93,7 @@ func TestStatutoryOutputs(t *testing.T) {
 		}
 		apitest.Status(t, e.Do(http.MethodPost, base+"/compute", pay, nil), 200, period+" computed")
 		if period == "2026-11" {
-			for _, kind := range []string{"ecr", "esi-register", "pt-register"} {
+			for _, kind := range []string{"ecr", "esi-upload", "esi-register", "pt-register"} {
 				problem(t, export(r.ID, kind, pay), 409, "not_approved")
 			}
 		}
@@ -116,17 +116,19 @@ func TestStatutoryOutputs(t *testing.T) {
 	apitest.Status(t, export(nov, "esi-register", e.SignIn("branch-pay@tenant-a.example")), 403, "a branch-limited run manager")
 	e.Grant(apitest.UserB1, "payroll.runs.manage")
 	other := e.SignIn("bala@tenant-b.example")
-	for _, kind := range []string{"ecr", "esi-register", "pt-register"} {
+	for _, kind := range []string{"ecr", "esi-upload", "esi-register", "pt-register"} {
 		if w := export(nov, kind, other); w.Code != 404 || strings.Contains(w.Body.String(), "100100100101") {
 			t.Fatalf("another company's %s: %d %s", kind, w.Code, w.Body.String())
 		}
 	}
 
+	// The settings version in force at the approvals (the baseline, and IMP-191's where the company existed before 00087).
+	baseVersion := int(e.Count(`SELECT max(version) FROM policy_setting_versions WHERE tenant_id = $1 AND area = 'statutory_outputs'`, apitest.TenantA))
 	lines := apitest.JSON[struct{ Data []runLine }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+nov+"/lines", pay, nil), 200).Data
 	ecr := apitest.JSON[statutoryFile](t, export(nov, "ecr", pay), 200)
 	if ecr.Kind != "ecr" || ecr.MediaType != "text/plain" || !strings.Contains(ecr.FileName, "2026-11") || !strings.Contains(ecr.FileName, "VERIFY-BEFORE-FILING") ||
 		!strings.HasPrefix(ecr.Notice, "Verify before filing") || !ecr.Format.Provisional || ecr.Format.Key != "epfo_ecr_2_0" || len(ecr.Format.Unverified) == 0 ||
-		ecr.SettingsVersion != 1 || ecr.Issuer.LegalName == nil || *ecr.Issuer.LegalName != "Fictional Example Technologies Private Limited" {
+		ecr.SettingsVersion != baseVersion || ecr.Issuer.LegalName == nil || *ecr.Issuer.LegalName != "Fictional Example Technologies Private Limited" {
 		t.Fatalf("ECR: %+v", ecr)
 	}
 	l := ecrLine(t, ecr, "100100100101")
@@ -162,16 +164,27 @@ func TestStatutoryOutputs(t *testing.T) {
 		t.Fatalf("ESI register (%d covered): %+v\n%s", covered, esi, esi.Content)
 	}
 
+	// IMP-191 (S1, S2): the upload has the ESIC template's six columns, whole days, and only people with an ESI number.
+	up := apitest.JSON[statutoryFile](t, export(nov, "esi-upload", pay), 200)
+	if up.Kind != "esi_upload" || up.MediaType != "text/csv" || up.Format.Key != "esic_mc_upload_v1" || !strings.Contains(up.FileName, "VERIFY-BEFORE-FILING") ||
+		!strings.HasPrefix(string(up.Content), "IP Number,IP Name,No of Days for which wages paid/payable during the month,Total Monthly Wages,Reason Code for Zero workings days,Last Working Day\r\n") ||
+		!strings.Contains(string(up.Content), "3100000003,Esha Iyer,30,") || !strings.Contains(string(up.Content), "3100000004,Gopal Das,0,0.00,,\r\n") ||
+		strings.Contains(string(up.Content), "Verify before filing") || strings.Contains(string(up.Content), "ATS-0000") || up.Rows != covered+1 {
+		t.Fatalf("ESI upload: %+v\n%s", up, up.Content)
+	}
+
 	pt := apitest.JSON[statutoryFile](t, export(nov, "pt-register", pay), 200)
 	if pt.Kind != "pt_register" || pt.Rows != len(lines)-1 /* not Gopal: nothing paid */ || !strings.Contains(string(pt.Content), "Verify before filing") ||
-		strings.Contains(string(pt.Content), "Gopal") || !strings.Contains(string(pt.Content), "Karnataka (KA)") || !strings.Contains(string(pt.Content), ",200.00\r\n") {
+		strings.Contains(string(pt.Content), "Gopal") || !strings.Contains(string(pt.Content), "Karnataka (KA)") || !strings.Contains(string(pt.Content), ",200.00\r\n") ||
+		// IMP-191 (P1): by the month's tax, at most Rs 5,000: quarterly, due 20 days after December.
+		!strings.Contains(string(pt.Content), "Statement due by,20/01/2027,") {
 		t.Fatalf("PT register: %+v\n%s", pt, pt.Content)
 	}
 
 	// The settings: run readers read them; the settings holder changes them, with If-Match.
 	w := e.Do(http.MethodGet, "/api/v1/payroll/statutory-output-settings", fin, nil)
 	cur := apitest.JSON[outputSettings](t, w, 200)
-	if cur.EcrNcpRounding != "up" || !cur.Provisional || len(cur.Formats) != 4 || !strings.Contains(cur.Source, "Owner decision 2026-12-16") || w.Header().Get("ETag") == "" {
+	if cur.EcrNcpRounding != "up" || !cur.Provisional || len(cur.Formats) != 5 || !strings.Contains(cur.Source, "Owner decision 2026-12-16") || w.Header().Get("ETag") == "" {
 		t.Fatalf("settings: %+v", cur)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/statutory-output-settings", a, nil), 403, "an employee")
@@ -185,11 +198,11 @@ func TestStatutoryOutputs(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/payroll/statutory-output-settings", pay, map[string]any{"ecrNcpRounding": "up"}, "If-Match", cur.Version), 412, "a stale version")
 
 	// November keeps the version its approval saw; December, approved after, rounds down.
-	if again := apitest.JSON[statutoryFile](t, export(nov, "ecr", pay), 200); again.SettingsVersion != 1 || ecrLine(t, again, "100100100101")[9] != "2" {
+	if again := apitest.JSON[statutoryFile](t, export(nov, "ecr", pay), 200); again.SettingsVersion != baseVersion || ecrLine(t, again, "100100100101")[9] != "2" {
 		t.Fatalf("November after the change: %+v", again)
 	}
 	dec := paid("2026-12", "2026-12-31", 1.5)
-	if d := apitest.JSON[statutoryFile](t, export(dec, "ecr", pay), 200); d.SettingsVersion != 2 || ecrLine(t, d, "100100100101")[9] != "1" {
+	if d := apitest.JSON[statutoryFile](t, export(dec, "ecr", pay), 200); d.SettingsVersion != baseVersion+1 || ecrLine(t, d, "100100100101")[9] != "1" {
 		t.Fatalf("December, rounded down: %+v", d)
 	}
 
@@ -210,12 +223,14 @@ func TestStatutoryOutputs(t *testing.T) {
 		t.Fatalf("Form 130 draft: %+v", draft.FileName)
 	}
 	apitest.Status(t, form("2026", asha, fin), 403, "a run viewer")
-	problem(t, form("2025", asha, pay), 409, "no_pay")
+	// IMP-191 (F2): Form No. 130 is from tax year 2026-27; no pay in 2027-28.
+	problem(t, form("2025", asha, pay), 422, "form130_from_2026")
+	problem(t, form("2027", asha, pay), 409, "no_pay")
 	apitest.Status(t, form("2026", "00000000-0000-7000-8000-0000000fffff", pay), 404, "no such employee")
 	apitest.Status(t, form("2026", asha, other), 404, "another company's employee")
 
 	// Audited, every export, with no pay or number in the record.
-	for action, want := range map[string]int{"payroll_run.ecr_exported": 4, "payroll_run.esi_register_exported": 1, "payroll_run.pt_register_exported": 1,
+	for action, want := range map[string]int{"payroll_run.ecr_exported": 4, "payroll_run.esi_register_exported": 1, "payroll_run.esi_upload_exported": 1, "payroll_run.pt_register_exported": 1,
 		"payroll.tax_certificate_draft_exported": 1, "payroll.statutory_output_settings_updated": 1} {
 		if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = $1 AND tenant_id = $2`, action, apitest.TenantA); n != want {
 			t.Fatalf("%s audited %d times, want %d", action, n, want)
@@ -253,7 +268,9 @@ func TestForm130DraftOldRegime(t *testing.T) {
 		t.Fatal(err)
 	}
 	rs := func(p int64) string { return fmt.Sprintf("(Rs %s.%02d) Tj", indian(p/100), p%100) }
-	for _, want := range []string{`(Old regime \(declared by the employee\)) Tj`, "(XXXXX1234A) Tj", rs(100000000), rs(10000000), rs(2000000), rs(tds)} {
+	// IMP-191 (F1): the professional tax deducted is taken off salary under the old regime.
+	for _, want := range []string{`(Old regime \(declared by the employee\)) Tj`, "(XXXXX1234A) Tj", rs(100000000), rs(10000000), rs(2000000), rs(tds),
+		`(Less: professional tax paid \(old regime\)) Tj`, rs(20000)} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("the draft lacks %s", want)
 		}

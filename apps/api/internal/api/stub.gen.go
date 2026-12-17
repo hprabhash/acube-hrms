@@ -1204,6 +1204,10 @@ func (Unserved) ExportPayrollEsiRegister(context.Context, ExportPayrollEsiRegist
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollEsiUpload(context.Context, ExportPayrollEsiUploadRequestObject) (ExportPayrollEsiUploadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ReleasePayrollRunSalary(context.Context, ReleasePayrollRunSalaryRequestObject) (ReleasePayrollRunSalaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -1,12 +1,14 @@
 // Package filings writes the statutory outputs of approved payroll runs (IMP-178; owner decision
-// 2026-12-16 item 25 as amended by F5; PAY-009): the EPF ECR text file, the ESI and professional tax
-// monthly registers (CSV) and a Form 130 Part B/C draft (PDF) for a tax year.
+// 2026-12-16 item 25 as amended by F5; PAY-009): the EPF ECR text file, the ESI upload (the ESIC
+// template's six columns, IMP-191) and the ESI and professional tax monthly registers (CSV), and a Form
+// 130 Part B/C draft (PDF) for a tax year.
 //
 // Every output is marked "Verify before filing" and carries its format's source. The formats are
 // PROVISIONAL (.project/implementation/PAYROLL_STATUTORY_SOURCES.md section 10): the ECR follows EPFO's
 // ECR 2.0 member line as read in EPFO's own introduction, with the separator from secondary sources; the
-// ESI register follows the ESIC upload's columns as given by secondary sources only; the PT register and
-// the Form 130 draft are this product's layouts because the official forms were not read. Nothing here
+// ESI upload follows the ESIC template's columns as given by secondary sources only, and the ESI register
+// adds the contributions for checking; the PT register and the Form 130 draft are this product's layouts
+// because the official forms were not read. Nothing here
 // is a compliance claim. The package is pure: the caller reads the approved runs' lines, which never
 // change after approval, and passes them in; amounts are the run's, never recomputed.
 package filings
@@ -47,20 +49,31 @@ var (
 			"EPFO's older file-structure document as quoted by secondary sources (the official PDF returns 404)",
 		Tag: statutory.TagConflict, Provisional: true,
 		Unverified: []string{"the #~# separator and no header line (official file-structure PDF not reachable)",
-			"line endings (LF used)", "NCP days for days before joining or after leaving (only loss-of-pay days are counted)",
-			"EPS wages of members past 58 (no such flag is kept; EPS follows the run's EPS contribution)"}}
-	ESIFormat = Format{Key: "esic_monthly_v1", Name: "ESI monthly register in the ESIC upload's column order",
-		Source: "Column order of the ESIC monthly contribution upload as given by secondary sources (payroll vendors and published templates); " +
-			"the ESIC Employers Booklet (esic.gov.in) has no file format",
+			"line endings (LF between lines, none after the last: secondary sources say no blank line at the end)",
+			"NCP days count the calendar days before joining and after leaving plus loss-of-pay days (EPFO file-structure extract: days for which wages are not due)",
+			"EPS wages are 0 for a member outside EPS and once the member is 58 on the wage month's first day (provisional reading; deferred pension is not offered)"}}
+	ESIUploadFormat = Format{Key: "esic_mc_upload_v1", Name: "ESIC monthly contribution upload: the template's six columns",
+		Source: "The six columns of the ESIC monthly contribution template (IP number, IP name, days, total monthly wages, reason code " +
+			"for zero working days, last working day) as given by secondary sources (Zoho, PocketHRMS, an MC template copy); the ESIC " +
+			"Employers Booklet (esic.gov.in) has no file format",
 		Tag: statutory.TagSecondary, Provisional: true,
-		Unverified: []string{"the column order and headings (no official template read)", "the reason codes (0 none, 2 left service; a zero row's code is left blank to choose in the portal)",
-			"days paid as the run's paid days, which may hold a half day", "the portal takes an Excel (.xls) file, not CSV"}}
+		Unverified: []string{"the template itself and its guidance sheet (no official copy read)",
+			"the reason codes (0, or 2 left service; a zero row's code is left to choose in the portal)",
+			"whether total monthly wages take paise (written with two decimals)",
+			"the portal takes an Excel (.xls) file with every column as text: copy the rows into its template, the file is CSV"}}
+	ESIFormat = Format{Key: "esic_monthly_v1", Name: "ESI contribution register (not an upload file)",
+		Source: "This product's register for checking: the upload's columns with the employee code and each contribution added; the ESIC portal " +
+			"computes the contributions itself (secondary sources)",
+		Tag: statutory.TagSecondary, Provisional: true,
+		Unverified: []string{"the contributions are the run's, rounded up to the rupee; the portal's own may differ",
+			"the reason codes (0 none, 2 left service; a zero row's code is left blank to choose in the portal)"}}
 	PTFormat = Format{Key: "ka_pt_monthly_v1", Name: "Professional tax monthly register with the statement's totals",
 		Source: "Karnataka Tax on Professions, Trades, Callings and Employments Act 1976 s.6A(1) (statement within 20 days of the month; " +
 			"quarterly where the month's tax is Rs 5,000 or less), consolidated text on prsindia.org (unofficial host)",
 		Tag: statutory.TagSecondary, Provisional: true,
 		Unverified: []string{"the prescribed statement form (reported as Form 5-A) was not read; this register is not that form",
-			"the Karnataka PT e-portal's upload layout"}}
+			"the Karnataka PT e-portal's upload layout",
+			"the quarterly due date (20 days after the quarter ends) and its Rs 5,000 test, both company settings"}}
 	Form130Format = Format{Key: "form130_bc_draft_v1", Name: "Form No. 130 Parts B and C, draft computation",
 		Source: "Income-tax Rules 2026 rule 215 (incometaxindia.gov.in, read 2026-12-16): Form No. 130 replaces Form 16, Parts A, B and C, " +
 			"generated from the department's portal (rule 215(1)); owner decision F5",
@@ -84,9 +97,13 @@ type Member struct {
 	// PFMember: the run deducted PF for this line, or PF applies in the run and this line earned nothing.
 	PFMember                                                 bool
 	Gross, PFWages, PFEmployee, PFEmployerEPF, PFEPS, PFEDLI statutory.Paise
-	ESIEmployee, ESIEmployer, PT                             statutory.Paise
-	PaidTenths, LOPTenths                                    int64 // days in tenths, half days at most
-	Exited                                                   *time.Time
+	// EPSWages and EDLIWages are the line's (IMP-191); for a line approved before they were kept, the
+	// caller gives the PF wages, EPS wages only where EPS was charged.
+	EPSWages, EDLIWages          statutory.Paise
+	ESIEmployee, ESIEmployer, PT statutory.Paise
+	PaidTenths, LOPTenths        int64 // days in tenths, half days at most
+	Joined                       time.Time
+	Exited                       *time.Time
 	// NoSalary: the run had no salary for this person (nothing paid).
 	NoSalary bool
 }
@@ -147,9 +164,28 @@ func month(period time.Time) string { return period.Format("2006-01") }
 
 func monthName(period time.Time) string { return period.Format("January 2006") }
 
+// notEmployed is the calendar days of the month before joining or after leaving (IMP-191, E2).
+func notEmployed(period time.Time, joined time.Time, exited *time.Time) int64 {
+	end := period.AddDate(0, 1, -1)
+	from, to := period, end
+	if !joined.IsZero() && joined.After(from) {
+		from = joined
+	}
+	if exited != nil && exited.Before(to) {
+		to = *exited
+	}
+	all := int64(end.Day())
+	if to.Before(from) {
+		return all
+	}
+	return all - (int64(to.Sub(from).Hours()/24) + 1)
+}
+
 // ECR writes the month's ECR member lines: UAN, name, gross wages, EPF wages, EPS wages, EDLI wages, the
 // employee's share, the EPS contribution, the employer's EPF share, NCP days and refunds, separated by
-// #~#, one member a line, whole rupees. A member without a UAN is left out and named in the warnings.
+// #~#, one member a line, whole rupees, no line end after the last line (IMP-191, E4). NCP days are the
+// calendar days before joining and after leaving plus the loss-of-pay days (E2). A member without a UAN
+// is left out and named in the warnings.
 func ECR(period time.Time, is Issuer, members []Member, rounding string) (File, error) {
 	if rounding != NCPUp && rounding != NCPDown {
 		return File{}, fmt.Errorf("filings: unknown NCP rounding %q", rounding)
@@ -161,7 +197,7 @@ func ECR(period time.Time, is Issuer, members []Member, rounding string) (File, 
 		est = "NOT-SET"
 	}
 	f.Name = "ECR_" + month(period) + "_" + est + "_VERIFY-BEFORE-FILING.txt"
-	var b strings.Builder
+	var lines []string
 	for _, m := range members {
 		if !m.PFMember {
 			continue
@@ -172,34 +208,34 @@ func ECR(period time.Time, is Issuer, members []Member, rounding string) (File, 
 			continue
 		}
 		epf := rupee(m.PFWages)
-		eps := int64(0)
-		if m.PFEPS > 0 {
-			eps = epf
-		}
+		// E1, E3: the line's EPS and EDLI wages, each capped at the ceiling by the engine and never above
+		// the EPF wages; EPS wages are 0 for a member outside EPS.
+		eps := min(rupee(m.EPSWages), epf)
+		edli := min(rupee(m.EDLIWages), epf)
 		var ncp int64
 		switch {
 		case epf == 0 && m.Gross == 0:
 			ncp = monthDays // no wages: the month's days (EPFO)
 		case rounding == NCPUp:
-			ncp = (m.LOPTenths + 9) / 10
+			ncp = notEmployed(period, m.Joined, m.Exited) + (m.LOPTenths+9)/10
 		default:
-			ncp = m.LOPTenths / 10
+			ncp = notEmployed(period, m.Joined, m.Exited) + m.LOPTenths/10
 		}
 		ncp = min(ncp, monthDays)
-		fields := []int64{rupee(m.Gross), epf, eps, epf, rupee(m.PFEmployee), rupee(m.PFEPS), rupee(m.PFEmployerEPF), ncp, 0}
+		fields := []int64{rupee(m.Gross), epf, eps, edli, rupee(m.PFEmployee), rupee(m.PFEPS), rupee(m.PFEmployerEPF), ncp, 0}
 		parts := []string{m.UAN, cleanName(m.Name)}
 		for _, v := range fields {
 			parts = append(parts, strconv.FormatInt(v, 10))
 		}
-		b.WriteString(strings.Join(parts, "#~#"))
-		b.WriteString("\n")
+		lines = append(lines, strings.Join(parts, "#~#"))
 		f.Rows++
 		for k, v := range map[string]statutory.Paise{"gross": m.Gross, "epfWages": m.PFWages, "epsWages": statutory.Rupees(eps),
-			"eeShare": m.PFEmployee, "epsContribution": m.PFEPS, "erShare": m.PFEmployerEPF, "edliContribution": m.PFEDLI} {
+			"edliWages": statutory.Rupees(edli), "eeShare": m.PFEmployee, "epsContribution": m.PFEPS, "erShare": m.PFEmployerEPF,
+			"edliContribution": m.PFEDLI} {
 			f.Totals[k] += v
 		}
 	}
-	f.Content = []byte(b.String())
+	f.Content = []byte(strings.Join(lines, "\n"))
 	return f, nil
 }
 
@@ -219,11 +255,10 @@ func cells(xs ...string) []string {
 	return out
 }
 
+// days is a number of days in whole days, a part day rounded up (IMP-191, S2: the ESIC template takes
+// whole days only; secondary: PocketHRMS).
 func days(tenths int64) string {
-	if tenths%10 == 0 {
-		return strconv.FormatInt(tenths/10, 10)
-	}
-	return strconv.FormatFloat(float64(tenths)/10, 'f', 1, 64)
+	return strconv.FormatInt((tenths+9)/10, 10)
 }
 
 func writeCSV(rows [][]string) []byte {
@@ -234,44 +269,94 @@ func writeCSV(rows [][]string) []byte {
 	return buf.Bytes()
 }
 
-// ESIRegister lists the month's ESI-covered employees (those with a contribution) and every registered
-// insured person (an ESI number recorded) without one, in the column order of the ESIC upload, with each
-// contribution and the totals. A zero row's reason code is left for payroll to choose (never guessed), except
-// "2" for someone who left in the month (Codex review, IMP-178).
+// esiRow is one insured person's row: ESI-covered employees (those with a contribution) and every
+// registered insured person (an ESI number recorded) without one. A zero row's reason code is left for
+// payroll to choose (never guessed), except "2" for someone who left in the month (Codex review,
+// IMP-178).
+type esiRow struct {
+	m            Member
+	zero         bool
+	reason, last string
+}
+
+func esiRows(period time.Time, members []Member) []esiRow {
+	end := period.AddDate(0, 1, -1)
+	var out []esiRow
+	for _, m := range members {
+		r := esiRow{m: m, zero: m.ESIEmployee == 0 && m.ESIEmployer == 0, reason: "0"}
+		if r.zero && m.ESIIP == "" {
+			continue
+		}
+		if m.Exited != nil && !m.Exited.Before(period) && !m.Exited.After(end) {
+			r.reason, r.last = "2", m.Exited.Format("02/01/2006")
+		} else if r.zero {
+			r.reason = ""
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+func reasonWarning(m Member) Warning {
+	return Warning{Code: "esi_reason_needed", EmployeeCode: m.Code,
+		Message: m.Name + " has an ESI insurance number but no contribution this month. Choose the reason code for zero working days in the ESIC portal before upload."}
+}
+
+// ESIUpload writes the month's rows in the six columns of the ESIC monthly contribution template (IMP-191,
+// S1; secondary sources): IP number, IP name, days paid (whole days, rounded up), total monthly wages,
+// reason code for zero working days and last working day, under one heading row and nothing else, so the
+// rows can be copied into the portal's template. The portal computes the contributions. A person without
+// an ESI number recorded is left out and named in the warnings.
+func ESIUpload(period time.Time, members []Member) (File, error) {
+	f := File{Name: "ESI_upload_" + month(period) + "_VERIFY-BEFORE-FILING.csv", MediaType: "text/csv", Notice: Notice,
+		Format: ESIUploadFormat, Totals: map[string]statutory.Paise{}}
+	rows := [][]string{cells("IP Number", "IP Name", "No of Days for which wages paid/payable during the month", "Total Monthly Wages",
+		"Reason Code for Zero workings days", "Last Working Day")}
+	for _, r := range esiRows(period, members) {
+		m := r.m
+		if m.ESIIP == "" {
+			f.Warnings = append(f.Warnings, Warning{Code: "esi_number_missing", EmployeeCode: m.Code,
+				Message: m.Name + " has no ESI insurance number recorded, so they are not in the file. Record it on their profile and export again."})
+			continue
+		}
+		if r.reason == "" {
+			f.Warnings = append(f.Warnings, reasonWarning(m))
+		}
+		rows = append(rows, cells(m.ESIIP, cleanName(m.Name), days(m.PaidTenths), m.Gross.String(), r.reason, r.last))
+		f.Rows++
+		f.Totals["wages"] += m.Gross
+	}
+	f.Content = writeCSV(rows)
+	return f, nil
+}
+
+// ESIRegister lists the same rows as the upload, for checking (not an upload file: IMP-191, S1), with the
+// employee code and each contribution as the run computed it, and the totals.
 func ESIRegister(period time.Time, is Issuer, members []Member) (File, error) {
-	f := File{Name: "ESI_register_" + month(period) + "_VERIFY-BEFORE-FILING.csv", MediaType: "text/csv", Notice: Notice,
+	f := File{Name: "ESI_contribution_register_" + month(period) + "_VERIFY-BEFORE-FILING.csv", MediaType: "text/csv", Notice: Notice,
 		Format: ESIFormat, Totals: map[string]statutory.Paise{}}
 	rows := [][]string{
-		cells("ESI monthly register", monthName(period)),
+		cells("ESI contribution register", monthName(period)),
 		cells(Notice),
-		cells("Format", ESIFormat.Name+" (provisional; check against the template downloaded from the ESIC portal before upload)"),
+		cells("Format", ESIFormat.Name+" (provisional; for checking. Upload the ESI upload file's rows in the ESIC portal's own template)"),
 		cells("Employer", show(is.LegalName), "ESI employer code", show(is.ESICode)),
 		{},
 		cells("IP number", "IP name", "Employee code", "Days paid", "Total monthly wages", "Employee contribution",
 			"Employer contribution", "Reason code for zero working days", "Last working day"),
 	}
-	end := period.AddDate(0, 1, -1)
-	for _, m := range members {
-		zero := m.ESIEmployee == 0 && m.ESIEmployer == 0
-		if zero && m.ESIIP == "" {
-			continue
-		}
+	for _, r := range esiRows(period, members) {
+		m := r.m
 		ip := m.ESIIP
 		if ip == "" {
 			ip = NotSet
 			f.Warnings = append(f.Warnings, Warning{Code: "esi_number_missing", EmployeeCode: m.Code,
 				Message: m.Name + " has no ESI insurance number recorded. Record it on their profile before upload."})
 		}
-		reason, last := "0", ""
-		if m.Exited != nil && !m.Exited.Before(period) && !m.Exited.After(end) {
-			reason, last = "2", m.Exited.Format("02/01/2006")
-		} else if zero {
-			reason = ""
-			f.Warnings = append(f.Warnings, Warning{Code: "esi_reason_needed", EmployeeCode: m.Code,
-				Message: m.Name + " has an ESI insurance number but no contribution this month. Choose the reason code for zero working days in the ESIC portal before upload."})
+		if r.reason == "" {
+			f.Warnings = append(f.Warnings, reasonWarning(m))
 		}
 		rows = append(rows, cells(ip, cleanName(m.Name), m.Code, days(m.PaidTenths), m.Gross.String(), m.ESIEmployee.String(),
-			m.ESIEmployer.String(), reason, last))
+			m.ESIEmployer.String(), r.reason, r.last))
 		f.Rows++
 		f.Totals["wages"] += m.Gross
 		f.Totals["employee"] += m.ESIEmployee
@@ -286,9 +371,38 @@ func ESIRegister(period time.Time, is Issuer, members []Member) (File, error) {
 var stateNames = map[string]string{"KA": "Karnataka", "MH": "Maharashtra", "TS": "Telangana", "TN-CHENNAI": "Tamil Nadu (Chennai)",
 	"GJ": "Gujarat", "WB": "West Bengal"}
 
+// The professional tax statement's period (IMP-191, P1; settings pt_statement_frequency): monthly,
+// quarterly, or by the month's tax (quarterly where it is at or below the threshold, Karnataka s.6A(1)).
+const (
+	PTByAmount  = "by_amount"
+	PTMonthly   = "monthly"
+	PTQuarterly = "quarterly"
+)
+
+// PTStatement is how the register dates the statement.
+type PTStatement struct {
+	Frequency          string
+	QuarterlyAtOrBelow statutory.Paise // the month's tax at or below which the statement is quarterly (by_amount)
+}
+
+// ptDue is the statement's due date and its words: the 20th of the next month, or for a quarterly
+// statement the 20th of the month after the quarter ends (the financial year's quarters).
+func ptDue(period time.Time, quarterly bool) (time.Time, string) {
+	if !quarterly {
+		return time.Date(period.Year(), period.Month()+1, 20, 0, 0, 0, 0, time.UTC),
+			"Monthly statement, within 20 days of the month's end (s.6A(1)); with proof of payment (s.6A(2))"
+	}
+	last := time.Month((int(period.Month()) + 2) / 3 * 3) // June, September, December or March
+	return time.Date(period.Year(), last+1, 20, 0, 0, 0, 0, time.UTC),
+		"Quarterly statement, within 20 days of the quarter's end (s.6A(1)); with proof of payment (s.6A(2))"
+}
+
 // PTRegister lists every employee paid in the run (not a line without salary) with their gross and professional tax, and the
-// statement's totals by the amount deducted, with the s.6A due date (the 20th of the next month).
-func PTRegister(period time.Time, state string, is Issuer, members []Member) (File, error) {
+// statement's totals by the amount deducted, with the s.6A due date: monthly, or quarterly as the settings say (IMP-191, P1).
+func PTRegister(period time.Time, state string, is Issuer, members []Member, st PTStatement) (File, error) {
+	if st.Frequency != PTByAmount && st.Frequency != PTMonthly && st.Frequency != PTQuarterly {
+		return File{}, fmt.Errorf("filings: unknown PT statement frequency %q", st.Frequency)
+	}
 	f := File{Name: "PT_register_" + month(period) + "_VERIFY-BEFORE-FILING.csv", MediaType: "text/csv", Notice: Notice,
 		Format: PTFormat, Totals: map[string]statutory.Paise{}}
 	where := NotSet
@@ -341,9 +455,10 @@ func PTRegister(period time.Time, state string, is Issuer, members []Member) (Fi
 	for _, a := range order {
 		rows = append(rows, cells(a.String(), strconv.Itoa(groups[a].people), groups[a].total.String()))
 	}
-	due := time.Date(period.Year(), period.Month()+1, 20, 0, 0, 0, 0, time.UTC)
+	quarterly := st.Frequency == PTQuarterly || (st.Frequency == PTByAmount && f.Totals["tax"] <= st.QuarterlyAtOrBelow)
+	due, words := ptDue(period, quarterly)
 	rows = append(rows, cells("Total", strconv.Itoa(f.Rows), f.Totals["tax"].String()),
-		cells("Statement due by", due.Format("02/01/2006"), "Monthly; quarterly where the month's tax is Rs 5000 or less (s.6A(1)); with proof of payment (s.6A(2))"))
+		cells("Statement due by", due.Format("02/01/2006"), words))
 	f.Content = writeCSV(rows)
 	return f, nil
 }

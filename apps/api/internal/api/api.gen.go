@@ -1113,6 +1113,27 @@ func (e EndHalf) Valid() bool {
 	}
 }
 
+// Defines values for EpsExclusion.
+const (
+	EpsExclusionJoinedAboveCeiling EpsExclusion = "joined_above_ceiling"
+	EpsExclusionLessThannil        EpsExclusion = "<nil>"
+	EpsExclusionOther              EpsExclusion = "other"
+)
+
+// Valid indicates whether the value is a known member of the EpsExclusion enum.
+func (e EpsExclusion) Valid() bool {
+	switch e {
+	case EpsExclusionJoinedAboveCeiling:
+		return true
+	case EpsExclusionLessThannil:
+		return true
+	case EpsExclusionOther:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExitClearanceState.
 const (
 	ExitClearanceStateCleared ExitClearanceState = "cleared"
@@ -2955,6 +2976,27 @@ func (e PtExemptionClass) Valid() bool {
 	}
 }
 
+// Defines values for PtStatementFrequency.
+const (
+	PtStatementFrequencyByAmount  PtStatementFrequency = "by_amount"
+	PtStatementFrequencyMonthly   PtStatementFrequency = "monthly"
+	PtStatementFrequencyQuarterly PtStatementFrequency = "quarterly"
+)
+
+// Valid indicates whether the value is a known member of the PtStatementFrequency enum.
+func (e PtStatementFrequency) Valid() bool {
+	switch e {
+	case PtStatementFrequencyByAmount:
+		return true
+	case PtStatementFrequencyMonthly:
+		return true
+	case PtStatementFrequencyQuarterly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PunchDirection.
 const (
 	PunchDirectionIn  PunchDirection = "in"
@@ -3442,6 +3484,7 @@ func (e StatutoryDueCode) Valid() bool {
 const (
 	Ecr          StatutoryFileKind = "ecr"
 	EsiRegister  StatutoryFileKind = "esi_register"
+	EsiUpload    StatutoryFileKind = "esi_upload"
 	Form130Draft StatutoryFileKind = "form130_draft"
 	PtRegister   StatutoryFileKind = "pt_register"
 )
@@ -3452,6 +3495,8 @@ func (e StatutoryFileKind) Valid() bool {
 	case Ecr:
 		return true
 	case EsiRegister:
+		return true
+	case EsiUpload:
 		return true
 	case Form130Draft:
 		return true
@@ -3486,6 +3531,7 @@ func (e StatutoryFileMediaType) Valid() bool {
 // Defines values for StatutoryFormatKey.
 const (
 	EpfoEcr20        StatutoryFormatKey = "epfo_ecr_2_0"
+	EsicMcUploadV1   StatutoryFormatKey = "esic_mc_upload_v1"
 	EsicMonthlyV1    StatutoryFormatKey = "esic_monthly_v1"
 	Form130BcDraftV1 StatutoryFormatKey = "form130_bc_draft_v1"
 	KaPtMonthlyV1    StatutoryFormatKey = "ka_pt_monthly_v1"
@@ -3495,6 +3541,8 @@ const (
 func (e StatutoryFormatKey) Valid() bool {
 	switch e {
 	case EpfoEcr20:
+		return true
+	case EsicMcUploadV1:
 		return true
 	case EsicMonthlyV1:
 		return true
@@ -3534,6 +3582,7 @@ func (e StatutoryFormatTag) Valid() bool {
 // Defines values for StatutoryWarningCode.
 const (
 	EsiNumberMissing StatutoryWarningCode = "esi_number_missing"
+	EsiReasonNeeded  StatutoryWarningCode = "esi_reason_needed"
 	UanMissing       StatutoryWarningCode = "uan_missing"
 )
 
@@ -3541,6 +3590,8 @@ const (
 func (e StatutoryWarningCode) Valid() bool {
 	switch e {
 	case EsiNumberMissing:
+		return true
+	case EsiReasonNeeded:
 		return true
 	case UanMissing:
 		return true
@@ -6303,6 +6354,14 @@ type EmployeeStatus string
 
 // EmployeeStatutoryNumbers The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.
 type EmployeeStatutoryNumbers struct {
+	// EpfFirstJoinedOn The date the employee first joined EPF with any employer; required for joined_above_ceiling.
+	EpfFirstJoinedOn *openapi_types.Date `json:"epfFirstJoinedOn"`
+
+	// EpsExclusion Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
+	EpsExclusion *EpsExclusion `json:"epsExclusion"`
+
+	// EpsMember Whether the employee, as a PF member, is in the Employees' Pension Scheme (IMP-191); true unless payroll records a reason. Outside it, or past the EPS age limit, the whole employer share goes to EPF.
+	EpsMember   bool       `json:"epsMember"`
 	EsiIpNumber *string    `json:"esiIpNumber"`
 	Uan         *string    `json:"uan"`
 	UpdatedAt   *time.Time `json:"updatedAt"`
@@ -6310,6 +6369,15 @@ type EmployeeStatutoryNumbers struct {
 
 // EmployeeStatutoryNumbersWrite defines model for EmployeeStatutoryNumbersWrite.
 type EmployeeStatutoryNumbersWrite struct {
+	// EpfFirstJoinedOn For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future (422 before_cutoff or future). Optional for other.
+	EpfFirstJoinedOn *openapi_types.Date `json:"epfFirstJoinedOn"`
+
+	// EpsExclusion Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
+	EpsExclusion *EpsExclusion `json:"epsExclusion"`
+
+	// EpsMember Omitted keeps the recorded membership (and then epsExclusion and epfFirstJoinedOn must be omitted too). True: in EPS, with no reason or date. False: a reason is required.
+	EpsMember *bool `json:"epsMember,omitempty"`
+
 	// EsiIpNumber 10 digits; spaces are dropped. Null or blank clears it.
 	EsiIpNumber *string `json:"esiIpNumber"`
 
@@ -6338,6 +6406,9 @@ type EmployeeSummary struct {
 
 // EndHalf `first_half`: the last day ends at the midday break.
 type EndHalf string
+
+// EpsExclusion Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
+type EpsExclusion string
 
 // Exit An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers.
 type Exit struct {
@@ -10199,6 +10270,9 @@ type PtCode string
 // PtExemptionClass defines model for PtExemptionClass.
 type PtExemptionClass string
 
+// PtStatementFrequency The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
+type PtStatementFrequency string
+
 // Punch defines model for Punch.
 type Punch struct {
 	Direction PunchDirection     `json:"direction"`
@@ -11345,9 +11419,21 @@ type StatutoryOutputSettings struct {
 	// EcrNcpRounding How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
 	EcrNcpRounding NcpRounding `json:"ecrNcpRounding"`
 
+	// EpsAgeLimit The age from which no EPS contribution is made (IMP-191): from the wage month whose first day is on or after the birthday, the whole employer share goes to EPF. 58 by default (the EPS paragraph not read; EPFO circular of 26 Sep 2025, secondary extracts). Deferred pension is not offered. Provisional.
+	EpsAgeLimit int `json:"epsAgeLimit"`
+
+	// EpsNewMemberCutoff The date from which a new EPF member with pay above the ceiling may be recorded as outside EPS (1 Sep 2014 by default; G.S.R. 609(E), secondary text). Provisional.
+	EpsNewMemberCutoff openapi_types.Date `json:"epsNewMemberCutoff"`
+
 	// Formats The format of each output with its source (one version of each today).
 	Formats     []StatutoryFormat `json:"formats"`
 	Provisional bool              `json:"provisional"`
+
+	// PtQuarterlyThreshold For by_amount, the month's professional tax at or below which the statement is quarterly (Rs 5,000 by default, Karnataka s.6A(1)).
+	PtQuarterlyThreshold Rupees `json:"ptQuarterlyThreshold"`
+
+	// PtStatementFrequency The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
+	PtStatementFrequency PtStatementFrequency `json:"ptStatementFrequency"`
 
 	// Source The source of the values in force (the latest version's, or the owner's decision).
 	Source string `json:"source"`
@@ -11356,10 +11442,18 @@ type StatutoryOutputSettings struct {
 	Version string `json:"version"`
 }
 
-// StatutoryOutputSettingsPut defines model for StatutoryOutputSettingsPut.
+// StatutoryOutputSettingsPut Each value but ecrNcpRounding may be omitted to keep it.
 type StatutoryOutputSettingsPut struct {
 	// EcrNcpRounding How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
-	EcrNcpRounding NcpRounding `json:"ecrNcpRounding"`
+	EcrNcpRounding     NcpRounding         `json:"ecrNcpRounding"`
+	EpsAgeLimit        *int                `json:"epsAgeLimit,omitempty"`
+	EpsNewMemberCutoff *openapi_types.Date `json:"epsNewMemberCutoff,omitempty"`
+
+	// PtQuarterlyThreshold Indian rupees as a decimal string, like "40000.00".
+	PtQuarterlyThreshold *Rupees `json:"ptQuarterlyThreshold,omitempty"`
+
+	// PtStatementFrequency The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
+	PtStatementFrequency *PtStatementFrequency `json:"ptStatementFrequency,omitempty"`
 }
 
 // StatutoryWarning defines model for StatutoryWarning.
@@ -14708,10 +14802,10 @@ type ServerInterface interface {
 	// AssignShift Change an employee's shift
 	// (POST /employees/{employeeId}/shift-assignments)
 	AssignShift(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params AssignShiftParams)
-	// GetEmployeeStatutoryNumbers The employee's UAN and ESI insurance number
+	// GetEmployeeStatutoryNumbers The employee's UAN, ESI insurance number and EPS membership
 	// (GET /employees/{employeeId}/statutory-numbers)
 	GetEmployeeStatutoryNumbers(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
-	// SetEmployeeStatutoryNumbers Record or clear the UAN and ESI insurance number
+	// SetEmployeeStatutoryNumbers Record or clear the UAN and ESI insurance number, and the EPS membership
 	// (PUT /employees/{employeeId}/statutory-numbers)
 	SetEmployeeStatutoryNumbers(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
 	// CreateUpload Start an upload
@@ -15305,9 +15399,12 @@ type ServerInterface interface {
 	// ExportPayrollEcr The EPF ECR file of a payroll run
 	// (POST /payroll/runs/{runId}/ecr)
 	ExportPayrollEcr(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
-	// ExportPayrollEsiRegister The ESI monthly register of a payroll run
+	// ExportPayrollEsiRegister The ESI contribution register of a payroll run (not an upload file)
 	// (POST /payroll/runs/{runId}/esi-register)
 	ExportPayrollEsiRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ExportPayrollEsiUpload The ESI monthly contribution upload of a payroll run
+	// (POST /payroll/runs/{runId}/esi-upload)
+	ExportPayrollEsiUpload(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// ReleasePayrollRunSalary Release a held salary
 	// (DELETE /payroll/runs/{runId}/holds/{employeeId})
 	ReleasePayrollRunSalary(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID)
@@ -16273,13 +16370,13 @@ func (_ Unimplemented) AssignShift(w http.ResponseWriter, r *http.Request, emplo
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetEmployeeStatutoryNumbers The employee's UAN and ESI insurance number
+// GetEmployeeStatutoryNumbers The employee's UAN, ESI insurance number and EPS membership
 // (GET /employees/{employeeId}/statutory-numbers)
 func (_ Unimplemented) GetEmployeeStatutoryNumbers(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// SetEmployeeStatutoryNumbers Record or clear the UAN and ESI insurance number
+// SetEmployeeStatutoryNumbers Record or clear the UAN and ESI insurance number, and the EPS membership
 // (PUT /employees/{employeeId}/statutory-numbers)
 func (_ Unimplemented) SetEmployeeStatutoryNumbers(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -17467,9 +17564,15 @@ func (_ Unimplemented) ExportPayrollEcr(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ExportPayrollEsiRegister The ESI monthly register of a payroll run
+// ExportPayrollEsiRegister The ESI contribution register of a payroll run (not an upload file)
 // (POST /payroll/runs/{runId}/esi-register)
 func (_ Unimplemented) ExportPayrollEsiRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollEsiUpload The ESI monthly contribution upload of a payroll run
+// (POST /payroll/runs/{runId}/esi-upload)
+func (_ Unimplemented) ExportPayrollEsiUpload(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27710,6 +27813,32 @@ func (siw *ServerInterfaceWrapper) ExportPayrollEsiRegister(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ExportPayrollEsiUpload operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollEsiUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollEsiUpload(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReleasePayrollRunSalary operation middleware
 func (siw *ServerInterfaceWrapper) ReleasePayrollRunSalary(w http.ResponseWriter, r *http.Request) {
 
@@ -32809,6 +32938,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/ecr", wrapper.ExportPayrollEcr)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/esi-upload", wrapper.ExportPayrollEsiUpload)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/esi-register", wrapper.ExportPayrollEsiRegister)
@@ -94602,6 +94734,223 @@ func (response ExportPayrollEsiRegisterdefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type ExportPayrollEsiUploadRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+}
+
+type ExportPayrollEsiUploadResponseObject interface {
+	VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollEsiUpload200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollEsiUpload200JSONResponse struct {
+	Body    StatutoryFile
+	Headers ExportPayrollEsiUpload200ResponseHeaders
+}
+
+func (response ExportPayrollEsiUpload200JSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUpload401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiUpload401ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUpload403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiUpload403ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUpload404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiUpload404ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUpload409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiUpload409ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUpload429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiUpload429ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUploaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollEsiUploaddefaultApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReleasePayrollRunSalaryRequestObject struct {
 	RunId      openapi_types.UUID `json:"runId"`
 	EmployeeId openapi_types.UUID `json:"employeeId"`
@@ -120725,10 +121074,10 @@ type StrictServerInterface interface {
 	// AssignShift Change an employee's shift
 	// (POST /employees/{employeeId}/shift-assignments)
 	AssignShift(ctx context.Context, request AssignShiftRequestObject) (AssignShiftResponseObject, error)
-	// GetEmployeeStatutoryNumbers The employee's UAN and ESI insurance number
+	// GetEmployeeStatutoryNumbers The employee's UAN, ESI insurance number and EPS membership
 	// (GET /employees/{employeeId}/statutory-numbers)
 	GetEmployeeStatutoryNumbers(ctx context.Context, request GetEmployeeStatutoryNumbersRequestObject) (GetEmployeeStatutoryNumbersResponseObject, error)
-	// SetEmployeeStatutoryNumbers Record or clear the UAN and ESI insurance number
+	// SetEmployeeStatutoryNumbers Record or clear the UAN and ESI insurance number, and the EPS membership
 	// (PUT /employees/{employeeId}/statutory-numbers)
 	SetEmployeeStatutoryNumbers(ctx context.Context, request SetEmployeeStatutoryNumbersRequestObject) (SetEmployeeStatutoryNumbersResponseObject, error)
 	// CreateUpload Start an upload
@@ -121322,9 +121671,12 @@ type StrictServerInterface interface {
 	// ExportPayrollEcr The EPF ECR file of a payroll run
 	// (POST /payroll/runs/{runId}/ecr)
 	ExportPayrollEcr(ctx context.Context, request ExportPayrollEcrRequestObject) (ExportPayrollEcrResponseObject, error)
-	// ExportPayrollEsiRegister The ESI monthly register of a payroll run
+	// ExportPayrollEsiRegister The ESI contribution register of a payroll run (not an upload file)
 	// (POST /payroll/runs/{runId}/esi-register)
 	ExportPayrollEsiRegister(ctx context.Context, request ExportPayrollEsiRegisterRequestObject) (ExportPayrollEsiRegisterResponseObject, error)
+	// ExportPayrollEsiUpload The ESI monthly contribution upload of a payroll run
+	// (POST /payroll/runs/{runId}/esi-upload)
+	ExportPayrollEsiUpload(ctx context.Context, request ExportPayrollEsiUploadRequestObject) (ExportPayrollEsiUploadResponseObject, error)
 	// ReleasePayrollRunSalary Release a held salary
 	// (DELETE /payroll/runs/{runId}/holds/{employeeId})
 	ReleasePayrollRunSalary(ctx context.Context, request ReleasePayrollRunSalaryRequestObject) (ReleasePayrollRunSalaryResponseObject, error)
@@ -130193,6 +130545,32 @@ func (sh *strictHandler) ExportPayrollEsiRegister(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportPayrollEsiRegisterResponseObject); ok {
 		if err := validResponse.VisitExportPayrollEsiRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollEsiUpload operation middleware
+func (sh *strictHandler) ExportPayrollEsiUpload(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request ExportPayrollEsiUploadRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollEsiUpload(ctx, request.(ExportPayrollEsiUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollEsiUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollEsiUploadResponseObject); ok {
+		if err := validResponse.VisitExportPayrollEsiUploadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

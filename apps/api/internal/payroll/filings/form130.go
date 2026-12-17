@@ -54,7 +54,8 @@ type Form130Computation struct {
 	Section80C        statutory.Paise // under the old regime: declared, plus PF deducted here and earlier, before the cap
 	HomeLoanInterest  statutory.Paise
 	HRAExempt         statutory.Paise
-	PT                statutory.Paise // shown; the engine does not deduct it from taxable income
+	PT                statutory.Paise // professional tax deducted by this employer in the year
+	PTDeducted        statutory.Paise // the part deducted from salary income: all of it under the old regime, none under the new (IMP-191, F1)
 	Tax               statutory.TaxResult
 	TaxDue            statutory.Paise // the tax, or the no-PAN amount where higher
 	TDS               statutory.Paise // deducted by this employer
@@ -91,10 +92,13 @@ func ComputeForm130(rules *statutory.Rules, in Form130Input) (Form130Computation
 	if err != nil {
 		return c, err
 	}
-	tin := statutory.TaxInput{Regime: in.Regime, GrossSalary: c.Salary, OtherIncome: in.OtherIncome, Age: in.Age, TaxYearStart: start}
+	tin := statutory.TaxInput{Regime: in.Regime, GrossSalary: c.Salary, OtherIncome: in.OtherIncome, ProfessionalTax: c.PT, Age: in.Age, TaxYearStart: start}
 	switch in.Regime {
 	case statutory.RegimeOld:
 		c.StandardDeduction = min(rule.Old.StandardDeduction, c.Salary)
+		if rule.Old.AllowsProfessionalTax {
+			c.PTDeducted = min(c.PT, c.Salary-c.StandardDeduction)
+		}
 		c.Section80C = in.Section80C + pf + in.PreviousPF
 		c.HomeLoanInterest = in.HomeLoanInterest
 		c.HRAExempt = in.HRAExempt
@@ -249,7 +253,8 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 	s.row("Salary chargeable", money(c.Salary), true)
 	s.row("Less: standard deduction", money(c.StandardDeduction), false)
 	if in.Regime == statutory.RegimeOld {
-		s.row("Less: section 80C items, PF included (before the cap)", money(c.Section80C), false)
+		s.row("Less: professional tax paid (old regime)", money(c.PTDeducted), false)
+		s.row("Less: section 123 items (section 80C of the 1961 Act), PF included (before the cap)", money(c.Section80C), false)
 		s.row("Less: interest on a home loan (before the cap)", money(c.HomeLoanInterest), false)
 		s.row("Less: house rent allowance exempt", money(c.HRAExempt), false)
 	}
@@ -274,7 +279,9 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 		label = "Deducted in excess"
 	}
 	s.row(label, money(max(c.Balance, -c.Balance)), true)
-	s.row("Professional tax deducted (shown; not deducted above)", money(c.PT), false)
+	if in.Regime != statutory.RegimeOld {
+		s.row("Professional tax deducted (not deductible from income under the new regime)", money(c.PT), false)
+	}
 	s.y += 6
 	s.para("Rules: "+c.Tax.Version.Source.Ref+" (tag "+string(c.Tax.Version.Source.Tag)+"). Format: "+Form130Format.Name+
 		", provisional: "+strings.Join(Form130Format.Unverified, "; ")+".", 8)

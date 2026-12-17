@@ -144,6 +144,10 @@ func Defaults() *Rules {
 				SuperSeniorSlabs:  []Slab{{Above: 0, Rate: 0}, {Above: Rupees(500000), Rate: 2000}, {Above: Rupees(1000000), Rate: 3000}},
 				RebateLimit:       Rupees(500000), RebateMax: Rupees(12500),
 				AllowsDeductions: true,
+				// IMP-191 (F1): professional tax paid is deducted from salary under the old regime: s.16(iii)
+				// of the 1961 Act as known; Form 130 Part C lists it with the deductions from salary
+				// (taxguru, caclubindia: secondary); the 2025 Act's section was not read officially. CA to confirm.
+				AllowsProfessionalTax: true,
 			},
 			Surcharge: []SurchargeBand{
 				{Above: Rupees(5000000), Rate: 1000}, {Above: Rupees(10000000), Rate: 1500},

@@ -1,5 +1,5 @@
 # Statutory outputs (IMP-178; owner decision 2026-12-16 item 25 and F5; PAY-009): the EPF ECR file, the
-# ESI and professional tax registers of an approved run, and a Form 130 Part B/C draft of a tax year, each
+# ESI upload (IMP-191), the ESI and professional tax registers of an approved run, and a Form 130 Part B/C draft of a tax year, each
 # marked "Verify before filing", with the employee numbers they need and the settings they follow.
 # Provisional formats; no compliance is claimed.
 StatutoryFile:
@@ -12,7 +12,7 @@ StatutoryFile:
   properties:
     kind:
       type: string
-      enum: [ecr, esi_register, pt_register, form130_draft]
+      enum: [ecr, esi_upload, esi_register, pt_register, form130_draft]
     fileName:
       type: string
       description: The file's name; always contains VERIFY-BEFORE-FILING.
@@ -54,7 +54,7 @@ StatutoryFormat:
   properties:
     key:
       type: string
-      enum: [epfo_ecr_2_0, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
+      enum: [epfo_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
     name:
       type: string
     source:
@@ -77,7 +77,7 @@ StatutoryWarning:
   properties:
     code:
       type: string
-      enum: [uan_missing, esi_number_missing]
+      enum: [uan_missing, esi_number_missing, esi_reason_needed]
     employeeCode:
       type: string
     message:
@@ -96,10 +96,29 @@ StatutoryOutputSettings:
     How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area
     statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An
     approved run's outputs keep the version in force at its approval. Provisional; CA to confirm.
-  required: [ecrNcpRounding, formats, source, version, provisional]
+  required: [ecrNcpRounding, epsAgeLimit, epsNewMemberCutoff, ptStatementFrequency, ptQuarterlyThreshold, formats, source, version, provisional]
   properties:
     ecrNcpRounding:
       $ref: "#/NcpRounding"
+    epsAgeLimit:
+      type: integer
+      minimum: 50
+      maximum: 70
+      description: >-
+        The age from which no EPS contribution is made (IMP-191): from the wage month whose first day is
+        on or after the birthday, the whole employer share goes to EPF. 58 by default (the EPS paragraph not read; EPFO
+        circular of 26 Sep 2025, secondary extracts). Deferred pension is not offered. Provisional.
+    epsNewMemberCutoff:
+      type: string
+      format: date
+      description: >-
+        The date from which a new EPF member with pay above the ceiling may be recorded as outside EPS
+        (1 Sep 2014 by default; G.S.R. 609(E), secondary text). Provisional.
+    ptStatementFrequency:
+      $ref: "#/PtStatementFrequency"
+    ptQuarterlyThreshold:
+      $ref: "./payroll.yaml#/Rupees"
+      description: For by_amount, the month's professional tax at or below which the statement is quarterly (Rs 5,000 by default, Karnataka s.6A(1)).
     formats:
       type: array
       description: The format of each output with its source (one version of each today).
@@ -117,19 +136,38 @@ NcpRounding:
   type: string
   enum: [up, down]
   description: How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
+PtStatementFrequency:
+  type: string
+  enum: [by_amount, monthly, quarterly]
+  description: >-
+    The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the
+    month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or
+    quarterly. A quarterly statement is due 20 days after the quarter ends.
 StatutoryOutputSettingsPut:
   type: object
   additionalProperties: false
   required: [ecrNcpRounding]
+  description: Each value but ecrNcpRounding may be omitted to keep it.
   properties:
     ecrNcpRounding:
       $ref: "#/NcpRounding"
+    epsAgeLimit:
+      type: integer
+      minimum: 50
+      maximum: 70
+    epsNewMemberCutoff:
+      type: string
+      format: date
+    ptStatementFrequency:
+      $ref: "#/PtStatementFrequency"
+    ptQuarterlyThreshold:
+      $ref: "./payroll.yaml#/Rupees"
 EmployeeStatutoryNumbers:
   type: object
   description: >-
     The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI
     register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.
-  required: [uan, esiIpNumber, updatedAt]
+  required: [uan, esiIpNumber, epsMember, epsExclusion, epfFirstJoinedOn, updatedAt]
   properties:
     uan:
       type: [string, "null"]
@@ -137,6 +175,17 @@ EmployeeStatutoryNumbers:
     esiIpNumber:
       type: [string, "null"]
       pattern: "^[0-9]{10}$"
+    epsMember:
+      type: boolean
+      description: >-
+        Whether the employee, as a PF member, is in the Employees' Pension Scheme (IMP-191); true unless
+        payroll records a reason. Outside it, or past the EPS age limit, the whole employer share goes to EPF.
+    epsExclusion:
+      $ref: "#/EpsExclusion"
+    epfFirstJoinedOn:
+      type: [string, "null"]
+      format: date
+      description: The date the employee first joined EPF with any employer; required for joined_above_ceiling.
     updatedAt:
       type: [string, "null"]
       format: date-time
@@ -153,3 +202,24 @@ EmployeeStatutoryNumbersWrite:
       type: [string, "null"]
       maxLength: 20
       description: 10 digits; spaces are dropped. Null or blank clears it.
+    epsMember:
+      type: boolean
+      description: >-
+        Omitted keeps the recorded membership (and then epsExclusion and epfFirstJoinedOn must be
+        omitted too). True: in EPS, with no reason or date. False: a reason is required.
+    epsExclusion:
+      $ref: "#/EpsExclusion"
+    epfFirstJoinedOn:
+      type: [string, "null"]
+      format: date
+      description: >-
+        For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future
+        (422 before_cutoff or future). Optional for other.
+EpsExclusion:
+  type: [string, "null"]
+  enum: [joined_above_ceiling, other, null]
+  description: >-
+    Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the
+    cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E);
+    under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii),
+    secondary text); or other. Null for a member. Provisional; CA to confirm.

@@ -55,7 +55,7 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 
 	// What approved runs of any kind paid this tax year up to this month, this run aside, and
 	// whether this month's monthly run is already approved (its salary is then in that sum).
-	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text
+	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text, sum(l.pt)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1 AND p.period <= $2 AND p.id <> $3
 		  AND l.employee_id = ANY ($4::uuid[])
@@ -65,15 +65,16 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 	}
 	for rows.Next() {
 		var emp openapi_types.UUID
-		var taxable, tds string
-		if err := rows.Scan(&emp, &taxable, &tds); err != nil {
+		var taxable, tds, pt string
+		if err := rows.Scan(&emp, &taxable, &tds, &pt); err != nil {
 			rows.Close()
 			return err
 		}
 		e := people[emp.String()]
-		var errs [2]error
+		var errs [3]error
 		e.YTD.Taxable, errs[0] = paise(taxable)
 		e.YTD.TDS, errs[1] = paise(tds)
+		e.YTD.PT, errs[2] = paise(pt) // IMP-191 (F1)
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
 			return err

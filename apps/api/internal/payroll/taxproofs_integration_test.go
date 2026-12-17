@@ -234,11 +234,13 @@ func TestTaxProofsInTDS(t *testing.T) {
 		return l.Tds, st.Paise(epf)
 	}
 	// November and four months to March: salary ₹5,00,000 plus ₹10,00,000 earlier, ₹1,00,000 tax
-	// deducted there.
+	// deducted there. IMP-191 (F1): less the year's professional tax under the old regime, November to
+	// March at Karnataka's ₹200 a month and ₹300 in February: ₹1,100.
 	want := func(c80 st.Paise, hraExempt st.Paise) string {
 		t.Helper()
 		r, err := st.Defaults().AnnualTax(st.TaxInput{Regime: st.RegimeOld, GrossSalary: st.Rupees(1500000), TaxYearStart: time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
-			Deductions: st.Deductions{Section80C: min(c80, st.Rupees(150000)), HRAExempt: hraExempt}})
+			ProfessionalTax: st.Rupees(1100),
+			Deductions:      st.Deductions{Section80C: min(c80, st.Rupees(150000)), HRAExempt: hraExempt}})
 		if err != nil {
 			t.Fatal(err)
 		}

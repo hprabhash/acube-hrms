@@ -565,6 +565,8 @@ paths:
     $ref: paths/payroll.yaml#/run-bank-advice
   /payroll/runs/{runId}/ecr:
     $ref: paths/statutory-outputs.yaml#/run-ecr
+  /payroll/runs/{runId}/esi-upload:
+    $ref: paths/statutory-outputs.yaml#/run-esi-upload
   /payroll/runs/{runId}/esi-register:
     $ref: paths/statutory-outputs.yaml#/run-esi-register
   /payroll/runs/{runId}/pt-register:

@@ -88,6 +88,10 @@ _file: &file
   settingsVersion: 1
 _settings: &settings
   ecrNcpRounding: up
+  epsAgeLimit: 58
+  epsNewMemberCutoff: "2014-09-01"
+  ptStatementFrequency: by_amount
+  ptQuarterlyThreshold: "5000.00"
   formats:
     - key: epfo_ecr_2_0
       name: EPFO ECR 2.0, regular return, member lines
@@ -109,7 +113,10 @@ run-ecr:
     description: >-
       The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share,
       the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole
-      rupees), for an approved or paid run only (409 not_approved). NCP days are loss-of-pay days with
+      rupees; no line end after the last line), for an approved or paid run only (409 not_approved).
+      EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the
+      EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as
+      it did. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days,
       half days rounded as the settings in force at the run's approval say (up by default, owner
       decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before
       filing"; the format is provisional. Every export is audited.
@@ -130,18 +137,57 @@ run-ecr:
             example: *file
       "404": *r404
       "409": *r409
+run-esi-upload:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollEsiUpload
+    tags: [Payroll]
+    summary: The ESI monthly contribution upload of a payroll run
+    description: >-
+      A CSV in the six columns of the ESIC monthly contribution template (IMP-191; secondary sources
+      only): IP number, IP name, days paid (whole days, a part day rounded up), total monthly wages,
+      reason code for zero working days and last working day, under one heading row. The run's
+      ESI-covered employees and everyone with an ESI insurance number recorded but no contribution (the
+      reason code left blank with a warning unless they left in the month). Anyone without an ESI
+      number is left out and named in the warnings. The portal takes its own Excel template: copy the
+      rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the
+      name and the answer; provisional. Audited.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.esi_upload_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The upload file.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example:
+              <<: *file
+              kind: esi_upload
+              fileName: ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv
+              mediaType: text/csv
+              warnings: []
+      "404": *r404
+      "409": *r409
 run-esi-register:
   parameters:
     - *runId
   post:
     operationId: exportPayrollEsiRegister
     tags: [Payroll]
-    summary: The ESI monthly register of a payroll run
+    summary: The ESI contribution register of a payroll run (not an upload file)
     description: >-
-      A CSV of the run's ESI-covered employees (those with a contribution) and of everyone with an ESI
-      insurance number recorded but no contribution (a zero row, its reason code left blank with a warning
-      unless they left in the month), in the ESIC upload's column order (secondary sources only), with each contribution and the totals; an approved or paid run
-      only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
+      A CSV for checking: the ESI upload's rows (days in whole days, rounded up) with the employee code
+      and each contribution as the run computed it, and the totals; anyone without an ESI number is
+      listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the
+      contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before
+      filing"; provisional. Audited.
     security: *unsafe
     x-acube-authorization: *export
     x-acube-rate-limit: standard-write
@@ -159,7 +205,7 @@ run-esi-register:
             example:
               <<: *file
               kind: esi_register
-              fileName: ESI_register_2026-11_VERIFY-BEFORE-FILING.csv
+              fileName: ESI_contribution_register_2026-11_VERIFY-BEFORE-FILING.csv
               mediaType: text/csv
               warnings: []
       "404": *r404
@@ -173,9 +219,10 @@ run-pt-register:
     summary: The professional tax monthly register of a payroll run
     description: >-
       A CSV of everyone paid in the run with their gross and professional tax, the totals by amount
-      deducted and the statement's due date (the 20th of the next month, Karnataka s.6A); an approved
-      or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before
-      filing"; provisional. Audited.
+      deducted and the statement's due date (Karnataka s.6A: 20 days after the month, or after the
+      quarter for a quarterly statement, as the settings in force at the run's approval say, IMP-191);
+      an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked
+      "Verify before filing"; provisional. Audited.
     security: *unsafe
     x-acube-authorization: *export
     x-acube-rate-limit: standard-write
@@ -203,7 +250,9 @@ form130-draft:
     - name: taxYear
       in: path
       required: true
-      description: The year the tax year starts in (2026 for April 2026 to March 2027).
+      description: >-
+        The year the tax year starts in (2026 for April 2026 to March 2027). Form No. 130 applies from
+        2026-27: an earlier year is 422 form130_from_2026 (its certificate is Form 16 under the 1961 Act).
       schema:
         type: integer
         minimum: 2000
@@ -217,8 +266,9 @@ form130-draft:
       B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part
       C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none).
       For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules
-      2026 rule 215; owner decision F5); never the certificate. Form 24Q is prepared in the CA's
-      utility, not here. Audited.
+      2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional
+      tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA's utility, not
+      here. Audited.
     security: *unsafe
     x-acube-authorization: *export
     x-acube-rate-limit: standard-write
@@ -257,7 +307,8 @@ settings:
     tags: [Payroll]
     summary: Statutory output settings
     description: >-
-      The ECR's NCP-day rounding and the format of each output with its source (IMP-178; owner
+      The ECR's NCP-day rounding, the EPS age limit and new-member cutoff, the professional tax
+      statement's period, and the format of each output with its source (IMP-178, IMP-191; owner
       decision 2026-12-16 item 25 and F5), provisional, with the source of the values in force.
     x-acube-authorization: *settingsRead
     x-acube-rate-limit: standard-read
@@ -327,8 +378,10 @@ employee-statutory-numbers:
   get:
     operationId: getEmployeeStatutoryNumbers
     tags: [People]
-    summary: The employee's UAN and ESI insurance number
-    description: The UAN and ESI IP number recorded, each null when not (IMP-178).
+    summary: The employee's UAN, ESI insurance number and EPS membership
+    description: >-
+      The UAN and ESI IP number recorded, each null when not (IMP-178), and whether the employee is in
+      the pension scheme (EPS), with the reason and date of first joining EPF when not (IMP-191).
     x-acube-authorization:
       permission: employees.bank.view
       scopes: [branch, all]
@@ -345,15 +398,19 @@ employee-statutory-numbers:
           application/json:
             schema:
               $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbers"
-            example: { uan: "100100100101", esiIpNumber: null, updatedAt: "2026-12-17T09:00:00Z" }
+            example: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: "2026-12-17T09:00:00Z" }
       "404": *r404
   put:
     operationId: setEmployeeStatutoryNumbers
     tags: [People]
-    summary: Record or clear the UAN and ESI insurance number
+    summary: Record or clear the UAN and ESI insurance number, and the EPS membership
     description: >-
       Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified.
-      Each is unique in the company (409 number_in_use). Audited without the numbers.
+      Each is unique in the company (409 number_in_use). Audited without the numbers. With epsMember,
+      also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a
+      date of first joining EPF on or after the cutoff setting (422). A membership change is audited
+      as employee.eps_membership_set with the new values; a run computed afterwards follows it, an
+      approved run never changes.
     security: *unsafe
     x-acube-authorization:
       permission: employees.bank.manage
@@ -361,14 +418,14 @@ employee-statutory-numbers:
       resourceCheck: The employee must be within the caller's branch scope.
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: employee.statutory_numbers_set
+    x-acube-audit: employee.statutory_numbers_set / employee.eps_membership_set
     requestBody:
       required: true
       content:
         application/json:
           schema:
             $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbersWrite"
-          example: { uan: "100100100101", esiIpNumber: null }
+          example: { uan: "100100100101", esiIpNumber: null, epsMember: false, epsExclusion: joined_above_ceiling, epfFirstJoinedOn: "2024-07-01" }
     responses:
       <<: *guarded
       "200":
@@ -378,7 +435,7 @@ employee-statutory-numbers:
           application/json:
             schema:
               $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbers"
-            example: { uan: "100100100101", esiIpNumber: null, updatedAt: "2026-12-17T09:00:00Z" }
+            example: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: "2026-12-17T09:00:00Z" }
       "404": *r404
       "409": *r409
       "422": *r422

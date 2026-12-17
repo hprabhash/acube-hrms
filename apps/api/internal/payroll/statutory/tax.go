@@ -36,6 +36,9 @@ type RegimeRule struct {
 	RebateMarginal    bool // tax above the limit cannot exceed income above it
 	SurchargeCap      BP   // zero means no cap
 	AllowsDeductions  bool // Chapter VI-A style deductions, HRA and home-loan interest
+	// AllowsProfessionalTax: professional tax paid is deducted from salary income (IMP-191, F1): the
+	// old regime (s.16(iii) of the 1961 Act; the 2025 Act's section not read officially), not the new.
+	AllowsProfessionalTax bool
 }
 
 // TaxRule is one tax year's income-tax rules.
@@ -67,12 +70,15 @@ type Deductions struct {
 
 // TaxInput is one employee's year.
 type TaxInput struct {
-	Regime       Regime
-	GrossSalary  Paise // projected for the year
-	OtherIncome  Paise // declared income outside salary (IMP-105): no standard deduction
-	Deductions   Deductions
-	Age          int
-	TaxYearStart time.Time
+	Regime      Regime
+	GrossSalary Paise // projected for the year
+	OtherIncome Paise // declared income outside salary (IMP-105): no standard deduction
+	// ProfessionalTax is the year's professional tax on the salary (paid and projected); deducted from
+	// salary income only where the regime allows it (IMP-191, F1).
+	ProfessionalTax Paise
+	Deductions      Deductions
+	Age             int
+	TaxYearStart    time.Time
 }
 
 // TaxResult shows each step of the computation.
@@ -159,7 +165,11 @@ func (r *Rules) AnnualTax(in TaxInput) (TaxResult, error) {
 	default:
 		return TaxResult{}, fmt.Errorf("statutory: unknown regime %q", in.Regime)
 	}
-	taxable := max(in.GrossSalary-g.StandardDeduction, 0) + in.OtherIncome
+	fromSalary := g.StandardDeduction
+	if g.AllowsProfessionalTax {
+		fromSalary += max(in.ProfessionalTax, 0)
+	}
+	taxable := max(in.GrossSalary-fromSalary, 0) + in.OtherIncome
 	if g.AllowsDeductions {
 		d := in.Deductions
 		cap80D := func(senior bool) Paise {

@@ -146,9 +146,14 @@ func TestTaxDeclarations(t *testing.T) {
 	}
 	// November and four months to March: salary ₹5,00,000 plus ₹10,00,000 earlier; 80C ₹1,00,000
 	// and five months' PF; HRA exempt: least of ₹1,00,000 received, ₹1,25,000 rent less ₹20,000
-	// and half of Basic ₹1,00,000.
+	// and half of Basic ₹1,00,000. IMP-191 (F1): the old regime deducts the year's professional tax,
+	// November to March projected at Karnataka's ₹200 a month and ₹300 in February: ₹1,100.
+	if line.Pt != "200.00" {
+		t.Fatalf("professional tax: %+v", line)
+	}
 	want, err := st.Defaults().AnnualTax(st.TaxInput{Regime: st.RegimeOld, GrossSalary: st.Rupees(1500000), TaxYearStart: time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
-		Deductions: st.Deductions{Section80C: min(st.Rupees(100000)+5*st.Paise(epf), st.Rupees(150000)), HRAExempt: st.Rupees(100000)}})
+		ProfessionalTax: st.Rupees(1100),
+		Deductions:      st.Deductions{Section80C: min(st.Rupees(100000)+5*st.Paise(epf), st.Rupees(150000)), HRAExempt: st.Rupees(100000)}})
 	if err != nil {
 		t.Fatal(err)
 	}

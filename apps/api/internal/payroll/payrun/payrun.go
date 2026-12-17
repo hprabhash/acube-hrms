@@ -14,7 +14,10 @@
 //   - ESI coverage is decided on the full monthly salary; contributions on the month's gross.
 //   - TDS projects the tax year as the year so far, this month, and the full regular salary
 //     for each month left before March or the exit; the tax still due is spread over the
-//     months left, this one included.
+//     months left, this one included. Under the old regime the year's professional tax (deducted
+//     so far, this month's and the projected months') is deducted from salary income (IMP-191, F1).
+//   - EPS is not charged for a person HR recorded as outside the pension scheme, nor once they
+//     have reached the EPS age limit (58 by default) on the month's first day (IMP-191, E1).
 package payrun
 
 import (
@@ -74,6 +77,9 @@ type Settings struct {
 	PTCode   string // empty when the company deducts no professional tax
 	LWFState string // empty when no Labour Welfare Fund applies
 	Regime   statutory.Regime
+	// EPSAgeLimit is the age at which EPS stops (IMP-191, E1; the company's statutory output setting);
+	// zero is statutory.DefaultEPSAgeLimit.
+	EPSAgeLimit int
 }
 
 // Component is a salary component as configured.
@@ -96,6 +102,7 @@ type YTD struct {
 	TDS       Paise
 	HalfGross Paise // gross in the current professional-tax half-year
 	EPF       Paise // employee provident fund deducted (IMP-105: counts towards 80C)
+	PT        Paise // professional tax deducted (IMP-191, F1: deducted from income under the old regime)
 	Months    int64 // earlier months of the tax year with a regular run (IMP-105: the HRA exemption's months)
 }
 
@@ -122,22 +129,25 @@ type Employee struct {
 	Salary []Pay // the revision in force on the last day employed in the period; nil if none
 	// Earlier revisions in force in the period before Salary, oldest first, and the date Salary
 	// took effect; the month is paid in parts (IMP-094). Without them Salary pays the month.
-	Earlier     []Revision
-	SalaryFrom  time.Time
-	LOPTenths   int64      // loss-of-pay days, in tenths of a day, LOPDays included
-	LOPDays     []DatedLOP // the dated part of LOPTenths: unpaid leave (IMP-095)
-	Variable    []Pay      // one-time pay for the month
-	Arrears     []Arrear   // arrears for earlier months, paid this month (IMP-093)
-	Held        bool
-	HasBank     bool
-	NoPAN       bool              // no valid PAN on file (missing or inoperative), IMP-096
-	PANLast5    string            // the operative PAN's last five characters, kept on the line; the engine does not read it
-	Female      bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
-	PTClass     statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
-	Declaration *Declaration      // the latest submitted tax declaration, if any (IMP-105)
-	Loans       []LoanDue         // approved loans and advances due this month, in loan-number order (IMP-108)
-	Claims      []ClaimDue        // verified reimbursement claims paid this month (IMP-112)
-	YTD         YTD
+	Earlier    []Revision
+	SalaryFrom time.Time
+	LOPTenths  int64      // loss-of-pay days, in tenths of a day, LOPDays included
+	LOPDays    []DatedLOP // the dated part of LOPTenths: unpaid leave (IMP-095)
+	Variable   []Pay      // one-time pay for the month
+	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093)
+	Held       bool
+	HasBank    bool
+	NoPAN      bool              // no valid PAN on file (missing or inoperative), IMP-096
+	PANLast5   string            // the operative PAN's last five characters, kept on the line; the engine does not read it
+	Female     bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
+	PTClass    statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
+	// EPSNotMember: HR recorded the person as outside the pension scheme (IMP-191, E1), so no EPS is
+	// charged and the employer's whole PF share goes to EPF.
+	EPSNotMember bool
+	Declaration  *Declaration // the latest submitted tax declaration, if any (IMP-105)
+	Loans        []LoanDue    // approved loans and advances due this month, in loan-number order (IMP-108)
+	Claims       []ClaimDue   // verified reimbursement claims paid this month (IMP-112)
+	YTD          YTD
 }
 
 // Loan recovery items (IMP-108).
@@ -345,7 +355,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 
 	if s.PF {
-		pf, err := rules.PF(statutory.CodeWages(wages, excluded, ExcludedShare), end)
+		pf, err := rules.PFFor(statutory.CodeWages(wages, excluded, ExcludedShare), end, epsApplies(s, e, period))
 		if err != nil {
 			return Line{}, err
 		}
@@ -392,7 +402,11 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 
 	future, left := projection(period, e.Exited)
 	l.ProjectedTaxable = e.YTD.Taxable + l.Taxable + regularTaxable*Paise(future)
-	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future)
+	pt, err := yearPT(rules, s, e, period, l.PT, l.Gross, future)
+	if err != nil {
+		return Line{}, err
+	}
+	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future, pt)
 	if err != nil {
 		return Line{}, err
 	}
@@ -435,9 +449,11 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 // yearTax is the tax year's tax on the projected salary: at the rates in force, or for an
 // employee without a valid PAN by the no-PAN rule (IMP-096). A submitted declaration chooses the
 // regime and adds other and earlier employers' income and, under the old regime, 80C (with
-// Provident Fund), home-loan interest and the HRA exemption (IMP-105).
-func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross, pfMonth Paise, future int64) (Paise, error) {
-	in := statutory.TaxInput{Regime: regime(s, e), GrossSalary: gross, Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)}
+// Provident Fund), home-loan interest and the HRA exemption (IMP-105). pt is the year's professional
+// tax, deducted from salary income where the regime allows it (IMP-191, F1).
+func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross, pfMonth Paise, future int64, pt Paise) (Paise, error) {
+	in := statutory.TaxInput{Regime: regime(s, e), GrossSalary: gross, ProfessionalTax: pt, Age: age(e.Born, taxYearEnd(period)),
+		TaxYearStart: taxYearStart(period)}
 	if d := e.Declaration; d != nil {
 		in.Regime = d.Regime
 		in.GrossSalary += d.PreviousIncome
@@ -465,6 +481,58 @@ func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, g
 	}
 	t, _, err := rules.NoPANTax(r, taxYearStart(period))
 	return t, err
+}
+
+// epsApplies says whether the month charges EPS (IMP-191, E1): not for a person HR recorded as
+// outside the scheme, nor once they have reached the company's EPS age limit on the month's first day.
+func epsApplies(s Settings, e Employee, period time.Time) bool {
+	return statutory.EPSApplies(e.Born, period, s.EPSAgeLimit, e.EPSNotMember)
+}
+
+// yearPT is the tax year's professional tax for the TDS projection (IMP-191, F1): what approved runs
+// deducted, this month's, and the tax on the regular monthly earnings for each later month the
+// projection holds (monthly schemes each month; half-yearly schemes in September and March on the
+// half-year's income, this half-year's earlier gross and this month's included). Nothing is projected
+// when no professional tax applies.
+func yearPT(rules *statutory.Rules, s Settings, e Employee, period time.Time, month, gross Paise, future int64) (Paise, error) {
+	total := e.YTD.PT + month
+	if s.PTCode == "" || future == 0 {
+		return total, nil
+	}
+	var regular Paise
+	for _, p := range e.Salary {
+		if p.Kind == Earning {
+			regular += p.Amount
+		}
+	}
+	half := e.YTD.HalfGross + gross
+	m := period
+	for i := int64(0); i < future; i++ {
+		m = m.AddDate(0, 1, 0)
+		end := lastDay(m)
+		person := statutory.PTPerson{Female: e.Female, Age: age(e.Born, end), Class: e.PTClass}
+		halfYearly, err := rules.PTIsHalfYearly(s.PTCode, m)
+		if err != nil {
+			return 0, err
+		}
+		var pt Paise
+		if !halfYearly {
+			pt, err = rules.PTMonthly(s.PTCode, regular, m.Month(), person, end)
+		} else {
+			if m.Month() == time.April || m.Month() == time.October {
+				half = 0
+			}
+			half += regular
+			if m.Month() == time.September || m.Month() == time.March {
+				pt, err = rules.PTHalfYearly(s.PTCode, half, person, end)
+			}
+		}
+		if err != nil {
+			return 0, err
+		}
+		total += pt
+	}
+	return total, nil
 }
 
 // professionalTax is the month's tax: monthly schemes every month, half-yearly schemes in

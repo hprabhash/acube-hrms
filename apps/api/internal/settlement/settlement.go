@@ -259,6 +259,9 @@ type Input struct {
 	Female      bool
 	PTClass     statutory.PTClass
 	PTHalfGross Paise // gross so far in a half-yearly professional-tax half-year
+	// EPSNotMember: HR recorded the leaver as outside the pension scheme (IMP-191, E1); the EPS age
+	// limit is in Payroll.
+	EPSNotMember bool
 
 	Notice          Notice
 	RecoveryConsent bool // the employee consented to the shortfall being set off against non-wage dues
@@ -403,7 +406,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	}
 	lwd := in.LWD
 	e := payrun.Employee{
-		ID: "settlement", Joined: in.Joined, Exited: &lwd, Born: in.Born, Female: in.Female, PTClass: in.PTClass,
+		ID: "settlement", Joined: in.Joined, Exited: &lwd, Born: in.Born, Female: in.Female, PTClass: in.PTClass, EPSNotMember: in.EPSNotMember,
 		Salary: in.Salary, LOPTenths: in.LOPTenths, LOPDays: in.LOPDays, Arrears: in.Arrears,
 		HasBank: true, YTD: payrun.YTD{HalfGross: in.PTHalfGross},
 	}
@@ -449,9 +452,12 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		}
 		less := func(a, b Paise) Paise { return max(0, a-b) }
 		res.PaidTenths = 0
-		res.PF = statutory.PFResult{Wages: less(month.PF.Wages, mp.PF.Wages), Employee: less(month.PF.Employee, mp.PF.Employee),
+		res.PF = statutory.PFResult{Wages: less(month.PF.Wages, mp.PF.Wages), EPSWages: less(month.PF.EPSWages, mp.PF.EPSWages),
+			EDLIWages: less(month.PF.EDLIWages, mp.PF.EDLIWages), Employee: less(month.PF.Employee, mp.PF.Employee),
 			EmployerEPF: less(month.PF.EmployerEPF, mp.PF.EmployerEPF), EPS: less(month.PF.EPS, mp.PF.EPS),
 			EDLI: less(month.PF.EDLI, mp.PF.EDLI), Admin: less(month.PF.Admin, mp.PF.Admin)}
+		// IMP-191: EPS and EDLI wages never above the PF wages (a membership changed since the month was paid).
+		res.PF.EPSWages, res.PF.EDLIWages = min(res.PF.EPSWages, res.PF.Wages), min(res.PF.EDLIWages, res.PF.Wages)
 		res.ESIEmployee, res.ESIEmployer = less(month.ESIEmployee, mp.ESIEmployee), less(month.ESIEmployer, mp.ESIEmployer)
 		res.PT, res.LWFEmployee, res.LWFEmployer = less(month.PT, mp.PT), less(month.LWFEmployee, mp.LWFEmployee), less(month.LWFEmployer, mp.LWFEmployer)
 	}

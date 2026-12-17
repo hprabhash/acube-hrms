@@ -1143,14 +1143,22 @@ func loadSettings(ctx context.Context, tx db.Tx) (payrun.Settings, error) {
 	var s payrun.Settings
 	var basis, regime string
 	var pt, lwf *string
-	err := tx.QueryRow(ctx, `SELECT payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime FROM payroll_settings`).
-		Scan(&basis, &s.PF, &s.ESI, &pt, &lwf, &regime)
+	var epsAge *int
+	// IMP-191: the EPS age limit is a statutory output setting (area statutory_outputs).
+	err := tx.QueryRow(ctx, `SELECT payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime,
+		(SELECT o.eps_age_limit FROM statutory_output_settings o WHERE o.tenant_id = app.current_tenant_id())
+		FROM payroll_settings`).
+		Scan(&basis, &s.PF, &s.ESI, &pt, &lwf, &regime, &epsAge)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, module.Conflict("no_settings", "Save the payroll settings before running payroll.")
 	}
 	if err != nil {
 		return s, err
 	}
+	if epsAge == nil {
+		return s, errors.New("payroll: the EPS age limit could not be read")
+	}
+	s.EPSAgeLimit = *epsAge
 	s.Basis, s.Regime = payrun.Basis(basis), statutory.Regime(regime)
 	if pt != nil {
 		s.PTCode = *pt
@@ -1217,7 +1225,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	// this month (IMP-092).
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
 		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
-		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2)
+		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2), sum(l.pt)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1
 		  AND (p.period < $2 OR (p.period = $2 AND p.kind = 'off_cycle'))
@@ -1227,9 +1235,9 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	}
 	for rows.Next() {
 		var emp openapi_types.UUID
-		var taxable, tds, half, epf string
+		var taxable, tds, half, epf, pt string
 		var paidMonths int64
-		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths); err != nil {
+		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths, &pt); err != nil {
 			rows.Close()
 			return err
 		}
@@ -1237,11 +1245,12 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		if e == nil {
 			continue
 		}
-		var errs [4]error
+		var errs [5]error
 		e.YTD.Taxable, errs[0] = paise(taxable)
 		e.YTD.TDS, errs[1] = paise(tds)
 		e.YTD.HalfGross, errs[2] = paise(half)
 		e.YTD.EPF, errs[3] = paise(epf)
+		e.YTD.PT, errs[4] = paise(pt)
 		e.YTD.Months = paidMonths
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
@@ -1308,17 +1317,20 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
 			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
-			lop_leave_days, pan_last5, reimbursed)
+			lop_leave_days, pan_last5, reimbursed, pf_eps_wages, pf_edli_wages)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
-			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan, u.rb
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan, u.rb,
+			  u.epsw, u.edliw
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
-			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[], $34::numeric[])
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[], $34::numeric[],
+			  $35::numeric[], $36::numeric[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb, epsw, edliw)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
-			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan, l.rb); err != nil {
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan, l.rb,
+			l.epsw, l.edliw); err != nil {
 			return err
 		}
 	}
@@ -1359,6 +1371,7 @@ type lineArrays struct {
 	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
 	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
 	arr, lopLeave, rb                                             []string
+	epsw, edliw                                                   []string // EPS and EDLI wages (IMP-191)
 	held                                                          []bool
 	// Loan recoveries (IMP-108): line, loan, employee and amount, one per recovery.
 	recLine, recLoan, recEmp, recAmt []string
@@ -1398,6 +1411,7 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 		{&a.edli, l.PF.EDLI}, {&a.adm, l.PF.Admin}, {&a.esie, l.ESIEmployee}, {&a.esir, l.ESIEmployer},
 		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
 		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings}, {&a.arr, l.ArrearsEarnings}, {&a.rb, l.Reimbursed},
+		{&a.epsw, l.PF.EPSWages}, {&a.edliw, l.PF.EDLIWages},
 	} {
 		*x.to = append(*x.to, x.v.String())
 	}
@@ -1607,6 +1621,25 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 		}
 		if e := people[emp.String()]; e != nil {
 			e.PTClass = statutory.PTClass(class)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// IMP-191 (E1): the people HR recorded as outside the pension scheme.
+	rows, err = tx.Query(ctx, `SELECT employee_id FROM app.payroll_employee_eps_non_members($1::uuid[])`, order)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		if err := rows.Scan(&emp); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.EPSNotMember = true
 		}
 	}
 	rows.Close()

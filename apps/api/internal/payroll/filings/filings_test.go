@@ -33,20 +33,23 @@ func ptr[T any](v T) *T { return &v }
 func november() []Member {
 	return []Member{
 		{Code: "E001", Name: "Asha Rao", UAN: "100100100101", PAN: "1234F", Gross: rs(60000), PFMember: true,
-			PFWages: rs(25000), PFEmployee: rs(3000), PFEmployerEPF: rs(917), PFEPS: rs(2083), PFEDLI: rs(125),
+			PFWages: rs(25000), EPSWages: rs(25000), EDLIWages: rs(25000), PFEmployee: rs(3000), PFEmployerEPF: rs(917), PFEPS: rs(2083), PFEDLI: rs(125),
 			PT: rs(200), PaidTenths: 285, LOPTenths: 15},
 		{Code: "E002", Name: "Bala Nair", UAN: "100100100102", ESIIP: "3100000002", Gross: rs(18000), PFMember: true,
-			PFWages: rs(9000), PFEmployee: rs(1080), PFEmployerEPF: rs(330), PFEPS: rs(750), PFEDLI: rs(45),
+			PFWages: rs(9000), EPSWages: rs(9000), EDLIWages: rs(9000), PFEmployee: rs(1080), PFEmployerEPF: rs(330), PFEPS: rs(750), PFEDLI: rs(45),
 			ESIEmployee: rs(135), ESIEmployer: rs(585), PaidTenths: 300},
 		{Code: "E003", Name: "Chitra Menon", PAN: "5678K", Gross: rs(20000), PFMember: true,
-			PFWages: rs(10000), PFEmployee: rs(1200), PFEmployerEPF: rs(367), PFEPS: rs(833), PFEDLI: rs(50),
+			PFWages: rs(10000), EPSWages: rs(10000), EDLIWages: rs(10000), PFEmployee: rs(1200), PFEmployerEPF: rs(367), PFEPS: rs(833), PFEDLI: rs(50),
 			ESIEmployee: rs(150), ESIEmployer: rs(650), PaidTenths: 200, Exited: ptr(day("2026-11-20"))},
 		{Code: "E004", Name: "Dev Kumar", UAN: "100100100104", PFMember: true, PaidTenths: 0, LOPTenths: 300},
 		{Code: "E005", Name: "Esha Iyer", UAN: "100100100105", PAN: "9012L", Gross: rs(30000) + 50, PFMember: true,
-			PFWages: rs(15000), PFEmployee: rs(1800), PFEmployerEPF: rs(550), PFEPS: rs(1250), PFEDLI: rs(75),
+			PFWages: rs(15000), EPSWages: rs(15000), EDLIWages: rs(15000), PFEmployee: rs(1800), PFEmployerEPF: rs(550), PFEPS: rs(1250), PFEDLI: rs(75),
 			PT: rs(200), PaidTenths: 295, LOPTenths: 5},
 	}
 }
+
+// monthly is a monthly professional tax statement (IMP-191, P1: the frequency is a setting).
+var monthly = PTStatement{Frequency: PTMonthly, QuarterlyAtOrBelow: rs(5000)}
 
 func issuer() Issuer {
 	return Issuer{LegalName: "Fictional Example Technologies Private Limited", EPFCode: "KNBNG0012345000",
@@ -81,7 +84,7 @@ func TestECRGolden(t *testing.T) {
 	want := "100100100101#~#Asha Rao#~#60000#~#25000#~#25000#~#25000#~#3000#~#2083#~#917#~#2#~#0\n" +
 		"100100100102#~#Bala Nair#~#18000#~#9000#~#9000#~#9000#~#1080#~#750#~#330#~#0#~#0\n" +
 		"100100100104#~#Dev Kumar#~#0#~#0#~#0#~#0#~#0#~#0#~#0#~#30#~#0\n" +
-		"100100100105#~#Esha Iyer#~#30001#~#15000#~#15000#~#15000#~#1800#~#1250#~#550#~#1#~#0\n"
+		"100100100105#~#Esha Iyer#~#30001#~#15000#~#15000#~#15000#~#1800#~#1250#~#550#~#1#~#0" // IMP-191 (E4): no line end after the last line
 	if string(f.Content) != want {
 		t.Fatalf("ECR:\n%s\nwant\n%s", f.Content, want)
 	}
@@ -117,13 +120,13 @@ func TestECRRoundsHalfDaysAsSet(t *testing.T) {
 
 func TestECRMemberOutsideEPSAndSafeNames(t *testing.T) {
 	m := []Member{{Code: "E9", Name: "Ravi #~# Fictional\tName", UAN: "100100100109", Gross: rs(40000), PFMember: true,
-		PFWages: rs(25000), PFEmployee: rs(3000), PFEmployerEPF: rs(3000), PFEDLI: rs(125), PaidTenths: 300}}
+		PFWages: rs(25000), EDLIWages: rs(25000), PFEmployee: rs(3000), PFEmployerEPF: rs(3000), PFEDLI: rs(125), PaidTenths: 300}}
 	f, err := ECR(day("2026-11-01"), Issuer{}, m, NCPUp)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Not an EPS member: EPS wages and contribution 0; the separator and control characters never reach the file.
-	if got := string(f.Content); got != "100100100109#~#Ravi Fictional Name#~#40000#~#25000#~#0#~#25000#~#3000#~#0#~#3000#~#0#~#0\n" {
+	if got := string(f.Content); got != "100100100109#~#Ravi Fictional Name#~#40000#~#25000#~#0#~#25000#~#3000#~#0#~#3000#~#0#~#0" {
 		t.Fatalf("got %q", got)
 	}
 	if f.Name != "ECR_2026-11_NOT-SET_VERIFY-BEFORE-FILING.txt" {
@@ -157,7 +160,7 @@ func TestESIRegisterGolden(t *testing.T) {
 	if strings.Contains(s, "Asha") || strings.Contains(s, "Dev Kumar") {
 		t.Fatalf("not covered, not listed:\n%s", s)
 	}
-	if f.Name != "ESI_register_2026-11_VERIFY-BEFORE-FILING.csv" || f.MediaType != "text/csv" || f.Rows != 2 {
+	if f.Name != "ESI_contribution_register_2026-11_VERIFY-BEFORE-FILING.csv" || f.MediaType != "text/csv" || f.Rows != 2 {
 		t.Fatalf("file %q %q %d", f.Name, f.MediaType, f.Rows)
 	}
 	if len(f.Warnings) != 1 || f.Warnings[0].Code != "esi_number_missing" {
@@ -166,7 +169,7 @@ func TestESIRegisterGolden(t *testing.T) {
 }
 
 func TestPTRegisterGolden(t *testing.T) {
-	f, err := PTRegister(day("2026-11-01"), "KA", issuer(), november())
+	f, err := PTRegister(day("2026-11-01"), "KA", issuer(), november(), monthly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +196,7 @@ func TestPTRegisterGolden(t *testing.T) {
 
 func TestPTRegisterFebruary(t *testing.T) {
 	m := []Member{{Code: "E001", Name: "Asha Rao", Gross: rs(60000), PT: rs(300)}, {Code: "E002", Name: "Bala Nair", Gross: rs(18000)}}
-	f, err := PTRegister(day("2027-02-01"), "KA", issuer(), m)
+	f, err := PTRegister(day("2027-02-01"), "KA", issuer(), m, monthly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -246,10 +249,10 @@ func TestNoSalaryLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(f.Content); got != "100100100107#~#Gopal Das#~#0#~#0#~#0#~#0#~#0#~#0#~#0#~#30#~#0\n" {
+	if got := string(f.Content); got != "100100100107#~#Gopal Das#~#0#~#0#~#0#~#0#~#0#~#0#~#0#~#30#~#0" {
 		t.Fatalf("ECR %q", got)
 	}
-	p, err := PTRegister(day("2026-11-01"), "KA", issuer(), append(november(), gopal))
+	p, err := PTRegister(day("2026-11-01"), "KA", issuer(), append(november(), gopal), monthly)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,9 +308,11 @@ func TestForm130Computation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Old regime: 80C 50,000 declared + 21,600 PF = 71,600; taxable 12,00,000 - 50,000 - 71,600 = 10,78,400.
-	// Tax 12,500 + 1,00,000 + 30% of 78,400 (23,520) = 1,36,020; cess 4% 5,440.80; total 1,41,461 (to the rupee).
-	if c.Section80C != rs(71600) || c.Tax.Taxable != rs(1078400) || c.Tax.Total != rs(141461) || c.Balance != rs(21461) {
+	// Old regime: 80C 50,000 declared + 21,600 PF = 71,600; professional tax 2,500 (IMP-191, F1); taxable
+	// 12,00,000 - 50,000 - 2,500 - 71,600 = 10,75,900. Tax 12,500 + 1,00,000 + 30% of 75,900 (22,770) = 1,35,270;
+	// cess 4% 5,410.80; total 1,40,681 (to the rupee).
+	if c.Section80C != rs(71600) || c.PT != rs(2500) || c.PTDeducted != rs(2500) || c.Tax.Taxable != rs(1075900) ||
+		c.Tax.Total != rs(140681) || c.Balance != rs(20681) {
 		t.Fatalf("old regime %+v", c)
 	}
 }
@@ -338,11 +343,12 @@ func TestForm130DraftPDF(t *testing.T) {
 func TestEveryOutputIsMarked(t *testing.T) {
 	ecr, _ := ECR(day("2026-11-01"), issuer(), november(), NCPUp)
 	esi, _ := ESIRegister(day("2026-11-01"), issuer(), november())
-	pt, _ := PTRegister(day("2026-11-01"), "KA", issuer(), november())
+	upload, _ := ESIUpload(day("2026-11-01"), november())
+	pt, _ := PTRegister(day("2026-11-01"), "KA", issuer(), november(), monthly)
 	in := form130Input()
 	c, _ := ComputeForm130(statutory.Defaults(), in)
 	draft := Form130PDF(in, c, day("2027-04-10"))
-	for _, f := range []File{ecr, esi, pt, draft} {
+	for _, f := range []File{ecr, esi, upload, pt, draft} {
 		if !strings.Contains(f.Name, "VERIFY-BEFORE-FILING") || f.Notice != Notice || !strings.HasPrefix(Notice, "Verify before filing") {
 			t.Fatalf("%s is not marked: %q", f.Name, f.Notice)
 		}

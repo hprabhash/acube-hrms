@@ -136,6 +136,8 @@ func (r PFRule) version() Version { return r.Version }
 // PFResult is one month's PF for one employee.
 type PFResult struct {
 	Wages       Paise // the wages contributions are computed on, after the ceiling
+	EPSWages    Paise // the EPS wages: Wages capped at the ceiling, or zero for a member outside EPS (IMP-191)
+	EDLIWages   Paise // the EDLI wages: Wages capped at the ceiling (IMP-191)
 	Employee    Paise
 	EmployerEPF Paise
 	EPS         Paise
@@ -144,25 +146,53 @@ type PFResult struct {
 	Version     Version
 }
 
-// PF computes the month's contributions on PF wages, capped at the ceiling in force.
-func (r *Rules) PF(wages Paise, on time.Time) (PFResult, error) {
+// PF computes the month's contributions on PF wages, capped at the ceiling in force, for a member
+// of the pension scheme (EPS).
+func (r *Rules) PF(wages Paise, on time.Time) (PFResult, error) { return r.PFFor(wages, on, true) }
+
+// PFFor computes the month's contributions on PF wages, capped at the ceiling in force. A member
+// outside EPS (eps false: past the age limit, or not an EPS member; IMP-191, E1) has EPS wages and an
+// EPS contribution of nil, and the employer's whole share goes to EPF. EPS and EDLI wages are capped
+// at the ceiling explicitly (E3), whatever the PF wages.
+func (r *Rules) PFFor(wages Paise, on time.Time, eps bool) (PFResult, error) {
 	rule, err := pick(r.PFRules, on)
 	if err != nil {
 		return PFResult{}, err
 	}
 	base := min(wages, rule.Ceiling)
-	employee := pctRupee(base, rule.EmployeeBP)
-	employer := pctRupee(base, rule.EmployerBP)
-	eps := pctRupee(base, rule.EPSBP)
-	return PFResult{
-		Wages:       base,
-		Employee:    employee,
-		EmployerEPF: employer - eps,
-		EPS:         eps,
-		EDLI:        pctRupee(base, rule.EDLIBP),
-		Admin:       pctRupee(base, rule.AdminBP),
-		Version:     rule.Version,
-	}, nil
+	res := PFResult{
+		Wages:     base,
+		EDLIWages: min(base, rule.Ceiling),
+		Employee:  pctRupee(base, rule.EmployeeBP),
+		Admin:     pctRupee(base, rule.AdminBP),
+		Version:   rule.Version,
+	}
+	res.EDLI = pctRupee(res.EDLIWages, rule.EDLIBP)
+	if eps {
+		res.EPSWages = min(base, rule.Ceiling)
+		res.EPS = pctRupee(res.EPSWages, rule.EPSBP)
+	}
+	res.EmployerEPF = pctRupee(base, rule.EmployerBP) - res.EPS
+	return res, nil
+}
+
+// DefaultEPSAgeLimit is the age at which EPS membership ends (EPS 1995 as known; EPFO circular
+// Compliance/ECR Revamp/2025/12997 of 26 Sep 2025, read in search extracts only: secondary). The
+// company setting starts with it.
+const DefaultEPSAgeLimit = 58
+
+// EPSApplies says whether EPS is charged for the wage month starting on period (IMP-191, E1): not for
+// a member HR recorded as outside EPS, and not once the member has reached the age limit on the
+// month's first day (a provisional reading: the month in which the age is reached is charged in
+// full; CA to confirm). An unknown birth date does not stop EPS. A limit below 1 is the default.
+func EPSApplies(born *time.Time, period time.Time, ageLimit int, notMember bool) bool {
+	if notMember {
+		return false
+	}
+	if ageLimit < 1 {
+		ageLimit = DefaultEPSAgeLimit
+	}
+	return born == nil || born.IsZero() || AgeOn(*born, period) < ageLimit
 }
 
 // ---- ESI ----

@@ -6,7 +6,8 @@ package payrun
 //   - Gross is the one-time earnings, unprorated; one-time deductions are deducted.
 //   - EPF is charged on the earnings whose component is PF wages, at the monthly rules; the
 //     Code on Wages add-back of excluded pay is not applied to one-time pay.
-//   - ESI, professional tax and LWF are not charged.
+//   - ESI, professional tax and LWF are not charged. EPS follows the person's EPS membership and
+//     age (IMP-191).
 //   - TDS is the tax on the extra income at the margin: tax on (projection + taxable
 //     earnings) less tax on the projection, never below zero. The projection is the year's
 //     projected taxable income from the employee's latest monthly line, or what approved runs
@@ -20,8 +21,8 @@ import (
 )
 
 // ComputeOffCycle works out one employee's one-time pay in an off-cycle run for the month
-// starting on period. projection is 0 when the employee has no monthly line to project from.
-func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Employee, projection Paise) (Line, error) {
+// starting on period. projected is 0 when the employee has no monthly line to project from.
+func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Employee, projected Paise) (Line, error) {
 	if period.Day() != 1 {
 		return Line{}, fmt.Errorf("%w: the period starts on the first of a month", ErrInput)
 	}
@@ -73,7 +74,7 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 		}
 	}
 	if s.PF && wages > 0 {
-		pf, err := rules.PF(wages, lastDay(period))
+		pf, err := rules.PFFor(wages, lastDay(period), epsApplies(s, e, period))
 		if err != nil {
 			return Line{}, err
 		}
@@ -81,17 +82,23 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 		statutoryItem("EPF", "Employee provident fund", pf.Employee)
 	}
 
-	if projection == 0 {
-		projection = e.YTD.Taxable
+	if projected == 0 {
+		projected = e.YTD.Taxable
 	}
 	// The tax on the payment is the difference between two computations on the same declaration
-	// (IMP-105), so the same deductions apply to both.
-	tax := func(gross Paise) (Paise, error) { return yearTax(rules, s, e, period, gross, 0, 0) }
-	before, err := tax(projection)
+	// (IMP-105), so the same deductions apply to both, professional tax included under the old regime
+	// (IMP-191, F1: deducted so far and projected for the months after this one).
+	future, _ := projection(period, e.Exited)
+	pt, err := yearPT(rules, s, e, period, 0, 0, future)
 	if err != nil {
 		return Line{}, err
 	}
-	l.ProjectedTaxable = projection + l.Taxable
+	tax := func(gross Paise) (Paise, error) { return yearTax(rules, s, e, period, gross, 0, 0, pt) }
+	before, err := tax(projected)
+	if err != nil {
+		return Line{}, err
+	}
+	l.ProjectedTaxable = projected + l.Taxable
 	after, err := tax(l.ProjectedTaxable)
 	if err != nil {
 		return Line{}, err
