@@ -65,7 +65,8 @@ export type IconName =
   | "FileSliders"
   | "FileCheck"
   | "Award"
-  | "Star";
+  | "Star"
+  | "Eraser";
 
 export interface MenuItem {
   id: string;
@@ -340,6 +341,15 @@ export const MENU: MenuSection[] = [
         href: "/hr/appraisals",
         icon: "Star",
         anyOf: ["appraisals.manage"],
+      },
+      {
+        // HR's data erasure (IMP-186; owner decision 2026-12-16 F7): a former employee's personal data,
+        // erased once another HR person approves. All branches only (the page and the API check again).
+        id: "hr-erasure",
+        label: "Data erasure",
+        href: "/hr/erasure",
+        icon: "Eraser",
+        anyOf: ["employees.erasure.manage"],
       },
       {
         id: "leave-policy",
@@ -665,6 +675,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/helpdesk/settings",
   "/appraisals",
   "/hr/appraisals",
+  "/hr/erasure",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

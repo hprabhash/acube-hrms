@@ -65,6 +65,7 @@ import {
   FileCheck,
   Award,
   Star,
+  Eraser,
   type LucideIcon,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
@@ -127,6 +128,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   FileCheck,
   Award,
   Star,
+  Eraser,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {

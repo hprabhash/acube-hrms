@@ -127,7 +127,7 @@ export const SESSIONS = {
   "e2e-hr": {
     ...base("Priya Venkatesh", "priya@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
-    permissions: ["announcements.manage", "organization.structure.view", "policies.manage", "appraisals.manage"].map(grant),
+    permissions: ["announcements.manage", "organization.structure.view", "policies.manage", "appraisals.manage", "employees.erasure.manage"].map(grant),
   },
   // HR who runs onboarding (IMP-122), with an employee record of their own.
   "e2e-onb": {
@@ -279,6 +279,56 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
+// Data retention and erasure (IMP-186): every category off, the statutory ones kept, the Aadhaar rule
+// fixed; one pending erasure request with a long name. Fictional.
+const RETENTION_SOURCE = "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely by default; provisional, legal adviser to confirm";
+const retentionCategory = (key, kind, title, covers, legalBasis) => ({ key, kind, title, covers, countsFrom: kind === "setting" ? "The record's own date" : null, legalBasis, source: RETENTION_SOURCE, months: null });
+const RETENTION_SETTINGS = {
+  categories: [
+    retentionCategory("attendance", "setting", "Attendance", "Punches and decided corrections.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("leave", "setting", "Leave requests", "Decided leave requests and refusals.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("timesheets", "setting", "Timesheets", "Timesheet weeks not waiting for approval.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("helpdesk", "setting", "Help desk tickets", "Closed tickets with their messages.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("notifications", "setting", "Notifications", "In-app notifications whose email has gone.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("documents", "setting", "Former employees' documents", "Personal documents of people who have left.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("former_employee_details", "setting", "Former employees' contact details", "Personal email, phone, addresses, emergency contact.", "No period set by the owner; the legal adviser to confirm."),
+    retentionCategory("payroll", "kept", "Payroll and wage records", "Runs, payslips, salaries, bank accounts.", "Statutory wage records; the CA to confirm the period."),
+    retentionCategory("tax", "kept", "Tax records", "PAN, declarations, proofs, TDS.", "Statutory tax records; the CA to confirm the period."),
+    retentionCategory("pf_esi", "kept", "PF and ESI records", "UAN, ESI numbers, contributions.", "Statutory records; the CA to confirm the period."),
+    retentionCategory("settlements", "kept", "Exits and settlements", "Exit cases and full and final settlements.", "Statutory records; the legal adviser to confirm."),
+    retentionCategory("audit", "kept", "Audit log", "Who did what and when.", "Kept for accountability; the legal adviser to confirm."),
+    retentionCategory("aadhaar", "fixed", "Aadhaar last 4 digits and card", "The last 4 digits and the card upload.", "Deleted a year after exit (F6); the legal adviser to confirm."),
+  ],
+  safetyDelayDays: 7,
+  source: RETENTION_SOURCE,
+  version: '"1765965600000000"',
+  runs: [{ runOn: "2026-12-17", lastRanAt: "2026-12-17T00:30:00Z", complete: true, counts: { aadhaar: 1 } }],
+  objectsWaiting: 0,
+  objectsStuck: 0,
+};
+const ERASURE_PERSON = { id: id(18501), employeeCode: "ATS-000302", name: "Meenakshi Sundaram Ramachandran Venkataraghavan", exitDate: "2026-10-18" };
+const ERASURE_ITEMS = [
+  { key: "contact_details", action: "erase", title: "Contact details", count: 7, reason: "Personal email, mobile, addresses and the emergency contact." },
+  { key: "aadhaar", action: "erase", title: "Aadhaar", count: 1, reason: "The last 4 digits and the card." },
+  { key: "personal_documents", action: "erase", title: "Personal documents", count: 2, reason: "PAN card, passport and other uploads, with their files." },
+  { key: "payroll", action: "keep", title: "Payroll and wage records", count: 14, reason: "Statutory: kept with no erase option." },
+  { key: "audit", action: "keep", title: "Audit log", count: 31, reason: "Kept for accountability." },
+];
+const ERASURE_REQUEST = {
+  id: id(18503),
+  employee: ERASURE_PERSON,
+  reason: "Asked by the former employee in writing on 2 December 2026.",
+  status: "pending",
+  requestedBy: "Ravi Kumar",
+  requestedAt: "2026-12-17T09:00:00Z",
+  mine: false,
+  decidedBy: null,
+  decidedAt: null,
+  decisionNote: null,
+  preview: ERASURE_ITEMS,
+  result: null,
+  version: '"1"',
+};
 // Saved reports (IMP-181): one owned and scheduled, one shared with a long name.
 const SAVED_HEADCOUNT_ROWS = [
   { branch: { id: id(2), name: "Chennai head office" }, department: { id: id(101), name: "Engineering" }, total: 6 },
@@ -1981,6 +2031,14 @@ Object.assign(LISTS, {
     source: "Owner decision 2026-12-16 (item 23): a yearly cycle with a self-review, the manager's rating of 1 to 5 with comments, and HR's sign-off; provisional default (IMP-182)",
     version: '"1765965600000000"',
   },
+  // IMP-186: data retention (every category off by default) and HR's erasure requests (e2e/privacy.spec.ts).
+  "/api/v1/retention-settings": RETENTION_SETTINGS,
+  "/api/v1/hr/erasure-requests": {
+    data: [ERASURE_REQUEST],
+    formerEmployees: [ERASURE_PERSON, { id: id(18502), employeeCode: "ATS-000231", name: "Gopalakrishnan Subramaniam Iyer", exitDate: "2024-03-31" }],
+  },
+  [`/api/v1/hr/erasure/employees/${id(18501)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
+  [`/api/v1/hr/erasure/employees/${id(18502)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },
   "/api/v1/aadhaar-settings": {
     noticeText: AADHAAR_NOTICE.text,

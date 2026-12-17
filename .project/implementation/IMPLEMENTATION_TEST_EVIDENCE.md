@@ -2549,3 +2549,24 @@ Evidence: `.project/implementation/evidence/appraisals/` (screenshots from the m
 | Database, contract, web | none | No migration, contract or web change; not run. The fingerprint is unchanged (`507 2e1e83b987777afe1605d3678c713991`). |
 | Real API | `real-api/payroll.spec.ts`, `statutory-filings.spec.ts`, `settlements.spec.ts` in one run | 6 passed |
 | Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent was used instead; this is not an independent review. APPROVE, no Critical or High; one Medium (fixed, above) and two Lows (KL-170; out of scope). There was no re-review. |
+
+### IMP-185 and IMP-186: data retention settings and the HR erasure tool (2026-12-17)
+
+- **Database, red at 00088:** `acube_test` taken down to 00088 (`goose down-to 88`, which also ran 00089's Down), `db/tests/113_retention_erasure.sql` failed (`employees.erasure.manage` is not in `permission_codes`); back up to 00089 it passed. The fixture's first full run at 00089 failed in tests 10, 14, 16, 25, 39, 95 and 112 (catalogue, audit names, HR's default right, worker functions, the policy area list, and `erasure_counts` reading `appraisals`); each was updated with its 00089 comment, or the migration fixed (112), and passed.
+- **Go:** `privacy_integration_test.go` uploaded the passport as an erasure holder (403); the upload now comes from a documents manager. Count tests updated with the real numbers: `access` (55 codes, `employees.erasure.manage` sensitive; the org admin may assign 55), `contract` (56 operations with `Idempotency-Key`: `createErasureRequest`), `serve` demo (39 people in the directory; Leena L, exited, has no position).
+- **Mock e2e:** the refusal test looked for "You do not have access"; the shared refusal says "You don't have access". The spec was corrected to the heading.
+- **Review:** see the decisions. Codex was unavailable (usage limit until 11 Jan 2027); a Claude reviewer subagent (`ecc:code-reviewer`, read-only) stood in, then re-reviewed the fixes. Neither is an independent review.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `db/scripts/test.sh` (full) | ALL DATABASE TESTS PASSED, after the fixes above (the run before the last fix failed in 95 only) |
+| Database red | `goose down-to 88`; test 113; `goose up`; tests 113 and 10 | 113 failed at 88, passed at 89; 10 passed alone |
+| Fingerprint | `db/tests/10_platform_catalog.sql` | `528 fa8c30d4971d8c46d6ef5c5895af1158` (was `507 2e1e83b987777afe1605d3678c713991`); permission counts `55 3 20` |
+| Go template | `go-test-template.sh` | ready, version 89 |
+| Data dictionary | `generate-data-dictionary.sh`, then `--check` | written; current |
+| Checks | `check-audit-actions.mjs`; `check-permission-codes.mjs` | PASS (237 application and 73 reserved names); PASS (58 codes, 20 sensitive) after adding `appraisals.manage` to the script's list |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | ALL CONTRACT CHECKS PASSED |
+| Go | `gofmt -l`; `go vet ./...` with and without `integration`; `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. All 75 packages one at a time: 58 passed and 3 failed on the first pass (`access`, `contract`, `serve`: counts, above), all three passed after the update; 14 have no tests. `privacy` passed after its upload fix. |
+| Web | vitest on the affected folders; full vitest; `tsc --noEmit -p .`; lint; `pnpm build` | 11 files, 105 tests passed; full suite exit 0 (its count line was not kept); tsc, lint and build clean |
+| Mock e2e (axe) | `privacy.spec.ts` and `shell.spec.ts`, `--workers=2` | 48 passed, 12 skipped, 6 failed (the refusal text); after the fix `privacy.spec.ts` 18 passed |
+| Real API | `real-api/privacy.spec.ts`; then `employees`, `policy-settings`, `exits`, `access` | 2 passed; 8 passed |

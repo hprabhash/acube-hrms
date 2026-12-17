@@ -1,0 +1,267 @@
+"use client";
+// Settings › Data retention (IMP-186; owner decision 2026-12-16 F7, amending item 18; BR-DATA-001;
+// Settings.dc.html "Security › Data" for the look). Every category is kept indefinitely until an org
+// admin gives it a period; each shows what it covers, its legal basis note and its source. Statutory
+// records are listed with no erase option, and the Aadhaar rule as fixed. Area retention of IMP-152:
+// versioned, audited, lockable. Provisional: the legal adviser confirms; no compliance is claimed.
+import { useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { Lock, ShieldCheck } from "lucide-react";
+import { Busy, ErrorState, LoadingRows, TextField, cardClass, primaryClass } from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage, type Fail } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { lockLine } from "@/features/policy-settings/policy-settings-logic";
+import {
+  CONFLICTS,
+  PERIOD_FIELDS,
+  fieldOf,
+  getRetention,
+  monthsError,
+  periodLabel,
+  runCounts,
+  saveRetention,
+  type RetentionCategory,
+  type RetentionPeriods,
+  type RetentionSettings,
+} from "./privacy-client";
+
+type Row = { on: boolean; months: string };
+
+const refusal = (r: Fail) => (r.kind === "conflict" && r.code && CONFLICTS[r.code] ? CONFLICTS[r.code]! : failMessage(r));
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">{children}</p>;
+}
+
+function CategoryText({ c }: { c: RetentionCategory }) {
+  return (
+    <div className="grid gap-1 text-[13px]">
+      <p className="text-ac-fg">{c.covers}</p>
+      {c.countsFrom && <p className="text-[12px] text-ac-muted">Counts from: {c.countsFrom}.</p>}
+      <p className="text-[12px] text-ac-muted">Legal basis: {c.legalBasis}</p>
+      <p className="text-[12px] text-ac-muted">Source: {c.source}.</p>
+    </div>
+  );
+}
+
+function PeriodsForm({ api, s, etag, readOnly, onSaved }: { api: ApiClient; s: RetentionSettings; etag: string; readOnly: boolean; onSaved: () => void }) {
+  const settings = s.categories.filter((c) => c.kind === "setting");
+  const [rows, setRows] = useState<Record<string, Row>>(() =>
+    Object.fromEntries(settings.map((c) => [c.key, { on: c.months != null, months: c.months != null ? String(c.months) : "" }])),
+  );
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const off = busy || readOnly;
+
+  async function submit() {
+    const e: Record<string, string | undefined> = {};
+    for (const c of settings) if (rows[c.key]!.on) e[c.key] = monthsError(rows[c.key]!.months);
+    setErrors(e);
+    setProblem(null);
+    if (Object.values(e).some(Boolean)) return;
+    const body = Object.fromEntries(
+      PERIOD_FIELDS.map(({ key, field }) => [field, rows[key]?.on ? Number(rows[key]!.months) : null]),
+    ) as RetentionPeriods;
+    setBusy(true);
+    const r = await saveRetention(api, body, etag);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onSaved();
+    if (r.kind === "invalid") {
+      const fe: Record<string, string> = {};
+      for (const { key, field } of PERIOD_FIELDS) if (r.fields[field]) fe[key] = "Choose 1 to 1200 months.";
+      return setErrors(fe);
+    }
+    setProblem(r.kind === "stale" ? "Someone else changed the settings. Reload the page to see them." : refusal(r));
+  }
+
+  return (
+    <form
+      noValidate
+      className="grid gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      {problem && (
+        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          {problem}
+        </p>
+      )}
+      <ul className="grid gap-3">
+        {settings.map((c) => {
+          const row = rows[c.key]!;
+          const field = fieldOf(c.key) ?? c.key;
+          return (
+            <li key={c.key} className="grid gap-3 rounded-lg border border-ac-border px-4 py-3 md:grid-cols-[minmax(0,1fr)_16rem]">
+              <div className="grid gap-1">
+                <h3 className="text-[14px] font-semibold text-ac-fg">{c.title}</h3>
+                <CategoryText c={c} />
+              </div>
+              <fieldset className="grid content-start gap-2">
+                <legend className="sr-only">{c.title}: how long it is kept</legend>
+                <label className="flex items-start gap-2 text-[13px] text-ac-fg">
+                  <input
+                    type="checkbox"
+                    name={`${field}-on`}
+                    className="mt-0.5 size-4 shrink-0 accent-ac-primary"
+                    checked={row.on}
+                    disabled={off}
+                    onChange={(e) => setRows({ ...rows, [c.key]: { ...row, on: e.target.checked } })}
+                  />
+                  Delete after a period
+                </label>
+                {row.on ? (
+                  <TextField
+                    label={`${c.title}: months kept`}
+                    inputMode="numeric"
+                    value={row.months}
+                    disabled={off}
+                    error={errors[c.key]}
+                    hint="1 to 1200 months; no period is suggested: the legal adviser confirms it."
+                    onChange={(e) => setRows({ ...rows, [c.key]: { ...row, months: e.target.value } })}
+                  />
+                ) : (
+                  <p className="text-[12px] text-ac-muted">Kept indefinitely.</p>
+                )}
+              </fieldset>
+            </li>
+          );
+        })}
+      </ul>
+      {!readOnly && (
+        <div>
+          <button type="submit" className={primaryClass} disabled={off}>
+            <Busy busy={busy} label="Saving…">
+              Save retention periods
+            </Busy>
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+export function RetentionSettingsPage({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [state, reload] = useLoad(() => getRetention(api), [api]);
+  const [area] = useLoad(() => listPolicySettings(api), [api]);
+  const [saved, setSaved] = useState(false);
+  const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "retention")?.lock : undefined;
+  if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the data retention settings" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const s = state.data;
+  const kept = s.categories.filter((c) => c.kind === "kept");
+  const fixed = s.categories.filter((c) => c.kind === "fixed");
+  const titles = Object.fromEntries(s.categories.map((c) => [c.key, c.title]));
+  return (
+    <div className="grid gap-5">
+      <section aria-labelledby="retention-h" className={cn(cardClass, "grid gap-4 px-5 py-4")}>
+        <h2 id="retention-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
+          Data retention
+          <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
+        </h2>
+        <Notice>
+          Everything is kept indefinitely until you give a category a period. A new period applies only after it has been in force for{" "}
+          {s.safetyDelayDays} days, so a mistake can be undone before anything is deleted. These settings are not legal advice: the legal adviser
+          confirms each category and period, and nothing here claims compliance with the DPDP Act or any other law.
+        </Notice>
+        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        {lock && (
+          <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
+            <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+            {lockLine(lock)}. These settings are read-only until an org admin unlocks them in Admin › Policy settings.
+          </p>
+        )}
+        {saved && (
+          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+            Saved as a new version. It applies after {s.safetyDelayDays} days.
+          </p>
+        )}
+        <PeriodsForm
+          key={s.version}
+          api={api}
+          s={s}
+          etag={state.etag ?? s.version}
+          readOnly={!canManage || !!lock}
+          onSaved={() => {
+            setSaved(true);
+            reload();
+          }}
+        />
+      </section>
+
+      <section aria-labelledby="kept-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+        <h2 id="kept-h" className="flex items-center gap-2 text-[15px] font-semibold text-ac-fg">
+          <ShieldCheck aria-hidden="true" className="size-4" />
+          Statutory records: no erase option
+        </h2>
+        <p className="text-[13px] text-ac-muted">These are kept, and an erasure request never removes them.</p>
+        <ul className="grid gap-3">
+          {kept.map((c) => (
+            <li key={c.key} className="grid gap-1 border-t border-ac-border pt-3 first:border-t-0 first:pt-0">
+              <h3 className="text-[14px] font-semibold text-ac-fg">{c.title}</h3>
+              <CategoryText c={c} />
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {fixed.map((c) => (
+        <section key={c.key} aria-labelledby={`fixed-${c.key}`} className={cn(cardClass, "grid gap-2 px-5 py-4")}>
+          <h2 id={`fixed-${c.key}`} className="text-[15px] font-semibold text-ac-fg">
+            Fixed rule: {c.title}
+          </h2>
+          <CategoryText c={c} />
+        </section>
+      ))}
+
+      <section aria-labelledby="runs-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+        <h2 id="runs-h" className="text-[15px] font-semibold text-ac-fg">
+          Recent runs
+        </h2>
+        {s.objectsWaiting > 0 && (
+          <p className="text-[13px] text-ac-muted">
+            {s.objectsWaiting} deleted {s.objectsWaiting === 1 ? "file waits" : "files wait"} for the worker to remove the stored copy
+            {s.objectsStuck > 0 ? `; ${s.objectsStuck} need the operator` : ""}.
+          </p>
+        )}
+        {s.runs.length === 0 ? (
+          <p className="text-[13px] text-ac-muted">The daily job has not run yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[13px]">
+              <caption className="sr-only">The latest retention runs</caption>
+              <thead className="text-[12px] text-ac-muted">
+                <tr>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Day
+                  </th>
+                  <th scope="col" className="py-2 pr-4 font-medium">
+                    Removed
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    State
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {s.runs.map((r) => (
+                  <tr key={r.runOn} className="border-t border-ac-border">
+                    <td className="py-2 pr-4 whitespace-nowrap">{r.runOn}</td>
+                    <td className="py-2 pr-4">{runCounts(r.counts, titles)}</td>
+                    <td className="py-2">{r.complete ? "Complete" : "Continuing"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="text-[12px] text-ac-muted">Periods in force: {s.categories.filter((c) => c.kind === "setting").map((c) => `${c.title} ${periodLabel(c.months).toLowerCase()}`).join("; ")}.</p>
+      </section>
+    </div>
+  );
+}

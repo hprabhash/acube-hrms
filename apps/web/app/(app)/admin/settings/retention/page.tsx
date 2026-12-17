@@ -1,0 +1,28 @@
+// Settings · Data retention (IMP-186; owner decision 2026-12-16 F7, amending item 18; BR-DATA-001):
+// how long each data category is kept, off by default, for all-branch organisation settings viewers;
+// the org admin (all-branch organization.settings.manage) changes them. The API checks again.
+import type { Metadata } from "next";
+import { AppHeader } from "@/components/shell/app-header";
+import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { RetentionSettingsScreen } from "@/features/privacy/screens";
+import { SETTINGS_TABS } from "@/features/notifications/settings-tabs";
+import { holdsForAllBranches } from "@/lib/grant-scope";
+import { pageSession } from "@/lib/page-access";
+
+export const metadata: Metadata = { title: "Data retention" };
+
+export default async function RetentionSettingsRoute() {
+  const { session } = await pageSession();
+  const manage = holdsForAllBranches(session.permissions, "organization.settings.manage");
+  const view = manage || holdsForAllBranches(session.permissions, "organization.settings.view");
+  return (
+    <>
+      <AppHeader title="Data retention" />
+      <PageMain>
+        <PageHeader title="Settings" description={`How long ${session.organization.name} keeps each kind of record.`} />
+        {manage && <TabLinks label="Settings sections" tabs={SETTINGS_TABS} current="retention" />}
+        {view ? <RetentionSettingsScreen csrfToken={session.csrfToken} canManage={manage} /> : <NoAccess what="the data retention settings" />}
+      </PageMain>
+    </>
+  );
+}
