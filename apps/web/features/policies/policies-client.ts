@@ -1,0 +1,105 @@
+// Browser calls and form rules for the Policies page (IMP-177 on the IMP-176 API; owner decision
+// 2026-12-16 item 27; PORT-004). HR publishes the handbook and policy PDFs in versions; employees read
+// them and acknowledge each new version; HR sees who has not. Every answer goes through the shared
+// result mapping; the API checks every rule again.
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { call } from "@/lib/api-result";
+
+export type PolicyCategory = Schemas["PolicyCategory"];
+export type PolicyVersion = Schemas["PolicyVersion"];
+export type PolicyFeed = Schemas["PolicyFeed"];
+export type PolicyFeedItem = Schemas["PolicyFeedItem"];
+export type PolicyDocument = Schemas["PolicyDocument"];
+export type PolicyDocumentDetail = Schemas["PolicyDocumentDetail"];
+export type PolicyPerson = Schemas["PolicyPerson"];
+export type PolicySettings = Schemas["PolicySettings"];
+export type PolicyDocumentInput = Schemas["PolicyDocumentInput"];
+export type PolicyDocumentUpdate = Schemas["PolicyDocumentUpdate"];
+export type PolicyVersionInput = Schemas["PolicyVersionInput"];
+
+export const CATEGORIES: { value: PolicyCategory; label: string }[] = [
+  { value: "handbook", label: "Handbook" },
+  { value: "policy", label: "Policy" },
+  { value: "guideline", label: "Guideline" },
+  { value: "other", label: "Other" },
+];
+export const categoryLabel = (c: PolicyCategory) => CATEGORIES.find((x) => x.value === c)?.label ?? "Other";
+
+const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
+const doc = (documentId: string) => ({ path: { documentId } });
+
+// ---- An employee's ----
+export const myPolicies = (api: ApiClient) => call<PolicyFeed>(() => api.GET("/policies"));
+export const acknowledgePolicy = (api: ApiClient, documentId: string, versionId: string) =>
+  call<PolicyFeedItem>(() => api.POST("/policies/{documentId}/acknowledge", { params: doc(documentId), body: { versionId } }));
+
+// ---- HR's ----
+export const listDocuments = (api: ApiClient) => call<Schemas["PolicyDocuments"]>(() => api.GET("/hr/policies"));
+export const getDocument = (api: ApiClient, documentId: string) =>
+  call<PolicyDocumentDetail>(() => api.GET("/hr/policies/{documentId}", { params: doc(documentId) }));
+export const createDocument = (api: ApiClient, body: PolicyDocumentInput) =>
+  call<PolicyDocument>(() => api.POST("/hr/policies", { params: { header: key() }, body }));
+export const updateDocument = (api: ApiClient, documentId: string, version: string, body: PolicyDocumentUpdate) =>
+  call<PolicyDocument>(() => api.PUT("/hr/policies/{documentId}", { params: { ...doc(documentId), header: { "If-Match": version } }, body }));
+export const publishVersion = (api: ApiClient, documentId: string, body: PolicyVersionInput) =>
+  call<PolicyDocument>(() => api.POST("/hr/policies/{documentId}/versions", { params: { ...doc(documentId), header: key() }, body }));
+export const remindPending = (api: ApiClient, documentId: string) =>
+  call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId) }));
+export const getSettings = (api: ApiClient) => call<PolicySettings>(() => api.GET("/policy-document-settings"));
+export const saveSettings = (api: ApiClient, acknowledgementDefault: boolean, etag: string) =>
+  call<PolicySettings>(() =>
+    api.PUT("/policy-document-settings", { params: { header: { "If-Match": etag } }, body: { acknowledgementDefault } }),
+  );
+
+// ---- Rules (the API checks again) ----
+
+/** Why the title is refused, or undefined. */
+export function titleError(title: string): string | undefined {
+  const n = Array.from(title.trim()).length;
+  if (n < 1) return "Enter a title.";
+  if (n > 150) return "Keep the title to 150 characters.";
+  return undefined;
+}
+
+/** Why a description or summary of changes is refused, or undefined. */
+export function longTextError(text: string, what: string): string | undefined {
+  return Array.from(text.trim()).length > 500 ? `Keep the ${what} to 500 characters.` : undefined;
+}
+
+/** A policy document is a PDF only, up to 10 MB (the files policy for policy_document). */
+export const POLICY_UPLOAD_HINT = "PDF, up to 10 MB";
+export const POLICY_ACCEPT = ".pdf,application/pdf";
+export function pdfError(file: File): string | undefined {
+  if (file.type !== "application/pdf" || !file.name.toLowerCase().endsWith(".pdf")) return "Upload the document as a PDF.";
+  if (file.size > 10 * 1024 * 1024) return `Upload a ${POLICY_UPLOAD_HINT}.`;
+  if (file.size === 0) return "This file is empty.";
+  return undefined;
+}
+
+/** Why the effective date is refused (within a year of today, as the API checks), or undefined. */
+export function effectiveError(date: string, today: string): string | undefined {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return "Choose the date the version takes effect.";
+  const shift = (d: string, years: number) => `${Number(d.slice(0, 4)) + years}${d.slice(4)}`;
+  if (date < shift(today, -1) || date > shift(today, 1)) return "Choose an effective date within a year of today.";
+  return undefined;
+}
+
+/** "12 of 40 acknowledged" with the percentage, for HR's list. */
+export function acknowledgedLine(d: Pick<PolicyDocument, "acknowledged" | "audience" | "acknowledgementRequired" | "current" | "archived">): string {
+  if (!d.current) return "No version published yet";
+  if (d.archived) return "Archived";
+  if (!d.acknowledgementRequired) return "No acknowledgement asked";
+  if (d.audience === 0) return "Nobody to ask yet";
+  return `${d.acknowledged} of ${d.audience} acknowledged (${Math.round((d.acknowledged / d.audience) * 100)}%)`;
+}
+
+/** Messages for the API's refusals on this page. */
+export const CONFLICTS: Record<string, string> = {
+  title_taken: "Another document already has this title.",
+  version_superseded: "A newer version was published. Read it, then acknowledge that one.",
+  acknowledgement_not_required: "This document asks for no acknowledgement.",
+  document_archived: "This document is archived. Restore it before publishing a new version.",
+  reminded_recently: "These people were reminded in the last 24 hours. Try again tomorrow.",
+  nothing_to_acknowledge: "This document has no version waiting for acknowledgement.",
+  setting_locked: "An org admin has locked the policies settings.",
+};

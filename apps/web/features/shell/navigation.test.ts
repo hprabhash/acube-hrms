@@ -31,7 +31,7 @@ describe("buildMenu", () => {
           "holidays",
         ],
       ],
-      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements"]],
+      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements", "my-policies"]],
       // Everyone raises tickets and follows their own (IMP-118; navigation-flows.md §4).
       ["support", ["helpdesk"]],
     ]);
@@ -162,6 +162,15 @@ describe("buildMenu", () => {
       "organisation",
       ["branches", "holiday-calendar", "hr-announcements"],
     ]);
+    // Policies (IMP-177): HR publishes them under Organisation with policies.manage for every branch,
+    // and the policy settings page shows the area to its owner; a branch-limited holder sees neither.
+    expect(shape(["announcements.manage", "policies.manage"])).toContainEqual(["organisation", ["hr-announcements", "hr-policies"]]);
+    expect(buildMenu(["policies.manage"].map(grant)).flatMap((s) => s.items.map((i) => i.id))).toContain("policy-settings");
+    const branchPolicies = { code: "policies.manage", scope: "branch", branchIds: ["b1"] } as Grant;
+    const ids = buildMenu([branchPolicies]).flatMap((s) => s.items.map((i) => i.id));
+    expect(ids).not.toContain("hr-policies");
+    expect(ids).not.toContain("policy-settings");
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-policies")).toMatchObject({ label: "Policies", href: "/policies", icon: "BookOpen" });
   });
 
   it("shows HR's Onboarding under People to each onboarding code (IMP-122)", () => {
@@ -185,7 +194,7 @@ describe("buildMenu", () => {
         .items.map((i) => i.id);
     expect(records()).not.toContain("my-onboarding");
     expect(records(false)).not.toContain("my-onboarding");
-    expect(records(true)).toEqual(["my-onboarding", "my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements"]);
+    expect(records(true)).toEqual(["my-onboarding", "my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements", "my-policies"]);
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-onboarding")?.href).toBe("/onboarding");
   });
 

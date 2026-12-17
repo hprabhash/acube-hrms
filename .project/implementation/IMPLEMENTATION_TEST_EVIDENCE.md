@@ -2420,3 +2420,27 @@ No real email was sent: every SMTP test uses `smtp/smtptest` on 127.0.0.1 with a
 | Codex | `codex exec -s read-only`, then two targeted re-reviews | No High. 2 Medium and 1 Low, then 2 Medium and 1 Low in the re-review of the fixes; all fixed, and the second re-review found every one resolved with no new finding. See IMP-174/175 as built. |
 
 Evidence: `.project/implementation/evidence/legal-details/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-176 and IMP-177: Policies (2026-12-17)
+
+**Test-first:**
+- **Database:** `108_policies.sql` was written with 00084 in Phase A (staged outside the repository). Run with `ACUBE_MIGRATE_TO=83`, it failed (the tables do not exist), and so did the count files already moved for it (`10_platform_catalog.sql`, `16_audit_events.sql`, `25_tenant_creation.sql`, `95_policy_settings.sql`); every other file passed. At 84 the first runs failed `01_schema_rules.sql` (`policy_reminders` lacked a unique `(tenant_id, id)`), `84_notifications.sql` (the titles said "company", which the identity-data pattern matches on "pan"; reworded), the fingerprint (moved to 482), and 108 itself on test faults (an explicit id the app cannot insert, a `\set` not quoted for `format`, booleans printed as `t`/`f`); each fixed and the suite rerun in full. The Codex Medium's direct-read assertions were red first against the database migrated before the fix (`1 1`, want `0 0`).
+- **Go:** `policies_integration_test.go` was written with the handlers in Phase A (**not red first**). The first package run found the effective-date check calling `app.company_today`, which acube_app may not execute (403), and a test that sent the current version as stale; both fixed. The Codex Low's weak-ETag check was red first (200, want 412). `TestThePolicyDocumentPolicyIsOnePDF` was written after the policy (**not red first**).
+- **Web:** `policies.test.tsx` was written with the screens in Phase A (**not red first**); its first run caught that a new document did not open until the list was read again (the test now answers the reread). The mock e2e's axe caught an Open PDF button whose name did not contain its text and a scrollable table that could not be focused on mobile; both fixed, then green.
+- **Count tests moved:** fingerprint 476 to 482 and the acube_app list (`policy_acknowledgement_status`); permission catalogue 52 to 53 tenant codes (`10_platform_catalog.sql`, `access_integration_test.go` twice); `25_tenant_creation.sql` (hr uses `policies.manage`); `16_audit_events.sql` (six `policy.*` names); `95_policy_settings.sql` and `policy_settings_integration_test.go` (area `policies`); `contract_test.go` (53 operations take Idempotency-Key); `files/policy_test.go` (4 purposes); `navigation.test.ts` and `app-sidebar.test.tsx` (My records gains Policies: Approvals is the 16th tab stop).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | Final run after the Codex fix: all 108 files passed, with Down migrations, the two-connection checks and concurrency. Fingerprint `482 30d9f80f49ed97b2ba5d01a3a8074e54`. |
+| Go template | `go-test-template.sh` | ready, version 84 |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | written (five tables; `policy_acknowledgements` and `policy_reminders` Personal, the rest Internal; group "Announcements and policies"); current; 10 tests OK |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | All contract checks passed: 403 operations; example IDs registered in `docs/api/EXAMPLES.md`; FilePurpose `policy_document` approved in `openapi/approved-breaking-changes.txt` as for `tax_proof` and `claim_bill` |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 72 packages one at a time: 54 passed, 4 failed (`access`, `contract`, `files`: counts; `policies`: the faults above), 14 without tests; the four then passed, `policies` and `files` again after the Codex fix. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 143 files: 1426 passed and 1 failed (the sidebar's tab count), which then passed with the shell files; the policies file passed again after the axe fixes. tsc and lint clean; build passed (`/policies`, `/hr/policies`). |
+| Mock e2e + axe | `policies` (new), `shell`, `announcements` (`--workers=2`, six projects) | 54 passed, 12 skipped (viewport-specific shell checks), after the two axe fixes (the first run: 8 failed) |
+| Real API | `real-api/policies.spec.ts` with `policy-settings.spec.ts`; then `payroll.spec.ts` with `exits.spec.ts` (IMP-174/175's pair, cut short by low memory in their run) | 4 passed; 4 passed (the payslip's Employer details and the exit letters with the legal details). `policies.spec.ts` again after the Codex fix: 2 passed. |
+| Codex | `codex exec -s read-only` | No High; 1 Medium and 1 Low, both fixed with tests red first. See IMP-176/177 as built. |
+
+Not run: `db/scripts/check-audit-actions.mjs` fails on `employee.aadhaar_purged` (reserved by 00081, IMP-170; this unit does not touch it); not among this unit's gates, reported to the coordinator.
+
+Evidence: `.project/implementation/evidence/policies/` (screenshots from the mock e2e, not committed by this unit).

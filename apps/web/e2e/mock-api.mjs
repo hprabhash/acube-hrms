@@ -16,6 +16,42 @@ const AADHAAR_NOTICE = {
   source: "Owner decision 2026-12-16 (F6): the last 4 digits only, with consent; provisional default, legal adviser to confirm (BR-DATA-002)",
   effectiveFrom: "2026-12-16",
 };
+// IMP-177: a policy version, document and reader item (fictional).
+const POLICY_VERSION = (n, acks) => ({
+  id: `0190a0a0-0000-7000-8000-000000000e0${n}`,
+  versionNumber: n,
+  effectiveFrom: n > 1 ? "2027-01-01" : "2026-06-01",
+  changeSummary: n > 1 ? "Leave section rewritten; new travel rules." : null,
+  publishedAt: n > 1 ? "2026-12-15T05:30:00Z" : "2026-06-01T05:30:00Z",
+  publishedBy: "Priya Venkatesh",
+  file: { id: `0190a0a0-0000-7000-8000-000000000f0${n}`, purpose: "policy_document", originalName: `Employee-handbook-v${n}.pdf`, contentType: "application/pdf", sizeBytes: 182044, status: "ready", rejectionReason: null, createdAt: "2026-12-15T05:30:00Z" },
+  acknowledgements: acks,
+});
+const POLICY_DOC = (id, title, category, versions, acknowledged) => ({
+  id,
+  title,
+  category,
+  description: null,
+  acknowledgementRequired: true,
+  archived: false,
+  current: POLICY_VERSION(versions, acknowledged),
+  versions,
+  audience: 3,
+  acknowledged,
+  createdAt: "2026-06-01T05:30:00Z",
+  updatedAt: "2026-12-15T05:30:00Z",
+  version: '"2"',
+});
+const POLICY_FEED = (id, title, category, n, acknowledgedAt, last) => ({
+  id,
+  title,
+  category,
+  description: category === "handbook" ? "How we work, our policies and your benefits." : null,
+  acknowledgementRequired: true,
+  current: POLICY_VERSION(n),
+  acknowledgedAt,
+  lastAcknowledgedVersion: last,
+});
 const port = Number(process.argv[2] ?? 3199); // node e2e/mock-api.mjs <port>
 const grant = (code) => ({ code, scope: "all", branchIds: [] });
 const base = (name, email) => ({
@@ -54,7 +90,7 @@ export const SESSIONS = {
   "e2e-hr": {
     ...base("Priya Venkatesh", "priya@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
-    permissions: ["announcements.manage", "organization.structure.view"].map(grant),
+    permissions: ["announcements.manage", "organization.structure.view", "policies.manage"].map(grant),
   },
   // HR who runs onboarding (IMP-122), with an employee record of their own.
   "e2e-onb": {
@@ -1825,6 +1861,33 @@ Object.assign(LISTS, {
     consent: { at: "2026-12-16T05:00:00Z", by: "hr", noticeVersion: 1, recordedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
     notice: AADHAAR_NOTICE,
     canChange: true,
+  },
+  // IMP-177: the Policies page (e2e/policies.spec.ts). The reader waits on version 2 of the handbook
+  // and has acknowledged the leave policy; HR sees who has not. Fictional data only.
+  "/api/v1/policies": {
+    pending: 1,
+    data: [
+      POLICY_FEED("0190a0a0-0000-7000-8000-000000000d01", "Employee handbook", "handbook", 2, null, 1),
+      POLICY_FEED("0190a0a0-0000-7000-8000-000000000d02", "Leave policy", "policy", 1, "2026-12-10T05:30:00Z", 1),
+    ],
+  },
+  "/api/v1/hr/policies": {
+    data: [POLICY_DOC("0190a0a0-0000-7000-8000-000000000d01", "Employee handbook", "handbook", 2, 1), POLICY_DOC("0190a0a0-0000-7000-8000-000000000d02", "Leave policy", "policy", 1, 3)],
+  },
+  "/api/v1/hr/policies/0190a0a0-0000-7000-8000-000000000d01": {
+    document: POLICY_DOC("0190a0a0-0000-7000-8000-000000000d01", "Employee handbook", "handbook", 2, 1),
+    history: [POLICY_VERSION(2, 1), POLICY_VERSION(1, 3)],
+    people: [
+      { employeeId: "01937000-0000-7000-8000-0000000d0102", employeeCode: "ATS-000102", name: "Divya Natarajan", department: "Engineering", acknowledgedAt: null, lastAcknowledgedVersion: 1 },
+      { employeeId: "01937000-0000-7000-8000-0000000d0113", employeeCode: "ATS-000113", name: "Venkata Subramanian Ramachandran Iyer", department: null, acknowledgedAt: null, lastAcknowledgedVersion: null },
+      { employeeId: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", name: "Priya Venkatesh", department: "People", acknowledgedAt: "2026-12-17T05:30:00Z", lastAcknowledgedVersion: 2 },
+    ],
+    lastRemindedAt: null,
+  },
+  "/api/v1/policy-document-settings": {
+    acknowledgementDefault: true,
+    source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
+    version: '"1765965600000000"',
   },
   "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },
   "/api/v1/aadhaar-settings": {

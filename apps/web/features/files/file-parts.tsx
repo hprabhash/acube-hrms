@@ -35,6 +35,7 @@ export function FileDropZone({
   invalid = false,
   errorId,
   layout = "stack",
+  accept = UPLOAD_ACCEPT,
   onFiles,
 }: {
   title: string;
@@ -48,6 +49,8 @@ export function FileDropZone({
   errorId?: string;
   /** "stack": centred (the dialog's .dropz); "row": icon then words (the card's .pf-drop). */
   layout?: "stack" | "row";
+  /** The file chooser's types; the purpose's own (IMP-177: policies take PDFs only). */
+  accept?: string;
   onFiles: (files: File[]) => void;
 }) {
   const [over, setOver] = useState(false);
@@ -84,7 +87,7 @@ export function FileDropZone({
       <input
         type="file"
         className="sr-only"
-        accept={UPLOAD_ACCEPT}
+        accept={accept}
         multiple={multiple}
         disabled={disabled}
         aria-invalid={invalid ? true : undefined}

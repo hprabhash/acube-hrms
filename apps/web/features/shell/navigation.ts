@@ -37,6 +37,8 @@ export type IconName =
   | "ReceiptIndianRupee"
   | "Megaphone"
   | "Newspaper"
+  | "BookOpen"
+  | "BookOpenCheck"
   | "Package"
   | "Mouse"
   | "RefreshCw"
@@ -183,6 +185,14 @@ export const MENU: MenuSection[] = [
         href: "/announcements",
         icon: "Newspaper",
         count: "announcements",
+      },
+      {
+        // Everyone's policies (Handbook.dc.html, "Employee handbook" in My records; IMP-177): the handbook and
+        // policies as PDFs, and the acknowledgement of each new version.
+        id: "my-policies",
+        label: "Policies",
+        href: "/policies",
+        icon: "BookOpen",
       },
     ],
   },
@@ -359,6 +369,16 @@ export const MENU: MenuSection[] = [
         icon: "Megaphone",
         anyOf: ["announcements.manage"],
       },
+      {
+        // HR's policies (Handbook.dc.html, "Employee handbook" under Organisation; IMP-177): publish versions, who has
+        // not acknowledged, reminders. All branches; the API checks again.
+        id: "hr-policies",
+        label: "Policies",
+        href: "/hr/policies",
+        icon: "BookOpenCheck",
+        anyOf: ["policies.manage"],
+        allBranches: true,
+      },
     ],
   },
   {
@@ -520,6 +540,7 @@ export const MENU: MenuSection[] = [
           "onboarding.manage",
           "projects.master.manage",
           "assets.manage",
+          "policies.manage",
         ],
         allBranches: true,
       },
@@ -600,6 +621,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/payroll/settings",
   "/announcements",
   "/hr/announcements",
+  "/policies",
+  "/hr/policies",
   "/hr/onboarding",
   "/hr/exits",
   "/onboarding",
