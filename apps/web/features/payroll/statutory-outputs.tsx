@@ -31,7 +31,7 @@ import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { listRuns, yearToDatePeople, type PayrollRun } from "./payroll-client";
-import { runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
+import { money, runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
 import { taxYearName } from "./report-logic";
 import { saveBytes } from "./statutory-files";
 import {
@@ -95,6 +95,11 @@ function LastFile({ file }: { file: StatutoryFile }) {
         {savedLine(file)}
       </p>
       <p className="text-[12.5px] text-ac-fg">{file.notice}</p>
+      {file.totals.epsGovtWages !== undefined && (
+        <p className="text-[12.5px] text-ac-muted">
+          Central Government&apos;s EPS base (1.16%): {money(file.totals.epsGovtWages)}. For reconciliation only; not charged to anyone.
+        </p>
+      )}
       {file.warnings.length > 0 && (
         <div className="grid gap-1">
           <h3 className="text-[13px] font-semibold text-ac-fg">
@@ -341,6 +346,8 @@ type Values = {
   cutoff: string;
   frequency: StatutoryOutputSettings["ptStatementFrequency"];
   threshold: string;
+  ceiling: string;
+  ceilingFrom: string;
 };
 
 function valuesOf(s: StatutoryOutputSettings): Values {
@@ -350,6 +357,8 @@ function valuesOf(s: StatutoryOutputSettings): Values {
     cutoff: s.epsNewMemberCutoff,
     frequency: s.ptStatementFrequency,
     threshold: s.ptQuarterlyThreshold,
+    ceiling: s.pfWageCeiling,
+    ceilingFrom: s.pfWageCeilingFrom,
   };
 }
 
@@ -361,6 +370,10 @@ export function checkValues(v: Values): Partial<Record<keyof Values, string>> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(v.cutoff)) out.cutoff = "Enter a date.";
   const amount = Number(v.threshold);
   if (!/^\d+(\.\d{1,2})?$/.test(v.threshold.trim()) || amount > 1000000) out.threshold = "Enter an amount from ₹0 to ₹10,00,000.";
+  // IMP-187: the PF wage ceiling, whole rupees, and the day it applies from (not before the Code, 21 Nov 2025).
+  const ceiling = Number(v.ceiling);
+  if (!/^\d+(\.0{1,2})?$/.test(v.ceiling.trim()) || ceiling < 1000 || ceiling > 500000) out.ceiling = "Enter whole rupees from ₹1,000 to ₹5,00,000.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.ceilingFrom) || v.ceilingFrom < "2025-11-21") out.ceilingFrom = "Enter a date on or after 21 Nov 2025.";
   return out;
 }
 
@@ -397,6 +410,10 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
         epsNewMemberCutoff: v.cutoff,
         ptStatementFrequency: v.frequency,
         ptQuarterlyThreshold: Number(v.threshold).toFixed(2),
+        // IMP-187: the ceiling and its date only when changed; omitted keeps them.
+        ...(draft?.ceiling !== undefined || draft?.ceilingFrom !== undefined
+          ? { pfWageCeiling: Number(v.ceiling).toFixed(2), pfWageCeilingFrom: v.ceilingFrom }
+          : {}),
       },
       etag,
     );
@@ -406,6 +423,10 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
       setDraft(null);
       setMessage("Statutory output settings saved. They apply to runs approved from now on; files of runs already approved keep their settings.");
       return reload();
+    }
+    if (r.kind === "invalid" && r.fields.pfWageCeilingFrom === "closed_period") {
+      setErrors({ ceilingFrom: "Approved payroll months keep their ceiling. Choose a date after the last approved month." });
+      return;
     }
     setProblem(r.kind === "conflict" && r.code === "setting_locked" ? "An org admin has locked these settings." : failMessage(r));
     if (r.kind === "stale" || r.kind === "conflict") {
@@ -423,8 +444,8 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
         </h2>
         <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
         <p className="text-[12px] text-ac-muted">
-          How the ECR counts half days of loss of pay, when EPS stops, how the professional tax statement is dated, and the
-          format each file follows. Files of an approved run keep the
+          How the ECR counts half days of loss of pay, when EPS stops, the PF wage ceiling, how the professional tax
+          statement is dated, and the format each file follows. Files of an approved run keep the
           settings in force when it was approved. Verify every file before filing.
         </p>
       </div>
@@ -508,6 +529,33 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
               disabled={!editable || busy}
               error={errors.cutoff}
               onChange={(e) => change("cutoff", e.target.value)}
+            />
+          </div>
+        </fieldset>
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-[13px] font-semibold text-ac-fg">PF wage ceiling</legend>
+          <p className="text-[12px] text-ac-muted">
+            The EPF, EPS and EDLI wage ceiling from the date below: ₹25,000 from 17 Sep 2026 by S.O. 5109(E). Earlier months
+            keep the ceiling in force then (₹15,000). A month in which the ceiling changes is split by calendar days, and the
+            Central Government&apos;s 1.16% stays on ₹15,000, for reconciliation only. Months already approved keep their
+            ceiling. Provisional: CA to confirm.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label="PF wage ceiling (₹ a month)"
+              inputMode="numeric"
+              value={v.ceiling}
+              disabled={!editable || busy}
+              error={errors.ceiling}
+              onChange={(e) => change("ceiling", e.target.value)}
+            />
+            <TextField
+              label="Applies from"
+              type="date"
+              value={v.ceilingFrom}
+              disabled={!editable || busy}
+              error={errors.ceilingFrom}
+              onChange={(e) => change("ceilingFrom", e.target.value)}
             />
           </div>
         </fieldset>

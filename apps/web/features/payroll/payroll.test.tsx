@@ -280,6 +280,75 @@ describe("PayrollRunPage", () => {
     expect(within(dialog).queryByRole("rowheader", { name: "ESI (employer)" })).toBeNull();
   });
 
+  // IMP-187: a month whose PF wage ceiling changed shows both sides and the government's EPS base,
+  // which is for reconciliation and charged to no one.
+  it("shows the PF wages of a split month and the government's EPS base", async () => {
+    const { api: client } = api((c) =>
+      c.url === "/payroll/runs/r1/lines/l-e1"
+        ? [
+            200,
+            {
+              ...line(asha),
+              items: [{ componentId: "c1", code: "BASIC", name: "Basic", kind: "earning", value: "40000.00" }],
+              taxable: "98333.00",
+              projectedTaxable: "1180000.00",
+              employer: { epf: "722.00", eps: "1638.00", edli: "98.00", pfAdmin: "98.00", esi: "0.00", lwf: "0.00" },
+              pfWages: {
+                epf: "19666.67",
+                eps: "19666.67",
+                edli: "19666.67",
+                epsGovernment: "15000.00",
+                parts: [
+                  { from: "2026-09-01", to: "2026-09-16", ceiling: "15000.00", wages: "8000.00" },
+                  { from: "2026-09-17", to: "2026-09-30", ceiling: "25000.00", wages: "11666.67" },
+                ],
+              },
+            },
+          ]
+        : undefined,
+    );
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Employees/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Asha A.*open pay$/ }));
+    const dialog = await screen.findByRole("dialog");
+    const pf = await within(dialog).findByRole("table", { name: "PF wages" });
+    expect(within(pf).getByRole("rowheader", { name: "1–16 Sep, ceiling ₹15,000" }).closest("tr")?.textContent).toContain("₹8,000");
+    expect(within(pf).getByRole("rowheader", { name: "17–30 Sep, ceiling ₹25,000" }).closest("tr")?.textContent).toContain("₹11,666.67");
+    expect(within(pf).getByRole("rowheader", { name: "EPF wages" }).closest("tr")?.textContent).toContain("₹19,666.67");
+    const govt = within(pf).getByRole("rowheader", { name: /Central Government's EPS base/ }).closest("tr");
+    expect(govt?.textContent).toContain("₹15,000");
+    expect(dialog.textContent).toMatch(/not charged/);
+    expect(dialog.textContent).toMatch(/Provisional/);
+  });
+
+  it("shows no split for a line of one ceiling, and nothing for a line kept before", async () => {
+    const detail = (pfWages: unknown) => ({
+      ...line(asha),
+      items: [],
+      taxable: "0.00",
+      projectedTaxable: "0.00",
+      employer: { epf: "917.00", eps: "2083.00", edli: "125.00", pfAdmin: "125.00", esi: "0.00", lwf: "0.00" },
+      ...(pfWages ? { pfWages } : {}),
+    });
+    let body: unknown = detail({ epf: "25000.00", eps: "25000.00", edli: "25000.00", epsGovernment: null, parts: [] });
+    const { api: client } = api((c) => (c.url === "/payroll/runs/r1/lines/l-e1" ? [200, body] : undefined));
+    const { unmount } = render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Employees/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Asha A.*open pay$/ }));
+    let dialog = await screen.findByRole("dialog");
+    const pf = await within(dialog).findByRole("table", { name: "PF wages" });
+    expect(within(pf).getAllByRole("row")).toHaveLength(1);
+    expect(within(pf).queryByRole("rowheader", { name: /Central Government/ })).toBeNull();
+    unmount();
+    body = detail(null);
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Employees/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Asha A.*open pay$/ }));
+    dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("Net pay");
+    expect(within(dialog).queryByRole("table", { name: "PF wages" })).toBeNull();
+  });
+
   it("records loss of pay and checks the days first", async () => {
     let saved = false;
     const { api: client, calls } = api((c) => {

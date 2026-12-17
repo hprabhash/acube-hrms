@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   FLAG_WORDS,
+  pfPartText,
   arrearsCalc,
   arrearsTaxYear,
   changePercent,
@@ -132,6 +133,17 @@ describe("reviewChecks", () => {
     expect([check!.tag, check!.tone, check!.text]).toEqual(["PAN", "warning", "2 employees have no valid PAN"]);
     expect(check!.sub).toMatch(/higher rate \(s\.206AA\)/);
     expect(FLAG_WORDS.no_pan).toBe("No PAN");
+  });
+  // IMP-187: a member outside EPS at or below a ceiling that rose this month (G.S.R. 847(E)), for HR to
+  // enrol; and IMP-108's short loan recovery, which had no words.
+  it("names the EPS enrolment and short loan recovery flags", () => {
+    expect(FLAG_WORDS.eps_enrol).toBe("Enrol in EPS?");
+    expect(FLAG_WORDS.loan_short).toBe("Loan not fully recovered");
+  });
+  // IMP-187: each side of a month whose PF wage ceiling changed, as the line charged it.
+  it("words a split month's PF wage parts", () => {
+    expect(pfPartText({ from: "2026-09-01", to: "2026-09-16", ceiling: "15000.00", wages: "8000.00" })).toBe("1–16 Sep, ceiling ₹15,000");
+    expect(pfPartText({ from: "2026-09-17", to: "2026-09-30", ceiling: "25000.00", wages: "11666.67" })).toBe("17–30 Sep, ceiling ₹25,000");
   });
 });
 

@@ -100,8 +100,23 @@ describe("statutory output rules", () => {
   });
 
   it("checks the EPS and professional tax statement settings as the API does", () => {
-    const ok = { rounding: "up", age: "58", cutoff: "2014-09-01", frequency: "by_amount", threshold: "5000.00" } as const;
+    const ok = {
+      rounding: "up",
+      age: "58",
+      cutoff: "2014-09-01",
+      frequency: "by_amount",
+      threshold: "5000.00",
+      ceiling: "25000.00",
+      ceilingFrom: "2026-09-17",
+    } as const;
     expect(checkValues(ok)).toEqual({});
+    // IMP-187: the PF wage ceiling in whole rupees from ₹1,000 to ₹5,00,000, from 21 Nov 2025.
+    expect(checkValues({ ...ok, ceiling: "30000" })).toEqual({});
+    expect(checkValues({ ...ok, ceiling: "999" }).ceiling).toBe("Enter whole rupees from ₹1,000 to ₹5,00,000.");
+    expect(checkValues({ ...ok, ceiling: "500001" }).ceiling).toBe("Enter whole rupees from ₹1,000 to ₹5,00,000.");
+    expect(checkValues({ ...ok, ceiling: "25000.50" }).ceiling).toBe("Enter whole rupees from ₹1,000 to ₹5,00,000.");
+    expect(checkValues({ ...ok, ceilingFrom: "" }).ceilingFrom).toBe("Enter a date on or after 21 Nov 2025.");
+    expect(checkValues({ ...ok, ceilingFrom: "2025-11-20" }).ceilingFrom).toBe("Enter a date on or after 21 Nov 2025.");
     expect(checkValues({ ...ok, age: "49" }).age).toBe("Enter an age from 50 to 70.");
     expect(checkValues({ ...ok, age: "58.5" }).age).toBe("Enter an age from 50 to 70.");
     expect(checkValues({ ...ok, cutoff: "" }).cutoff).toBe("Enter a date.");
@@ -217,6 +232,8 @@ const settings = (over: Record<string, unknown> = {}) => ({
   epsNewMemberCutoff: "2014-09-01",
   ptStatementFrequency: "by_amount",
   ptQuarterlyThreshold: "5000.00",
+  pfWageCeiling: "25000.00",
+  pfWageCeilingFrom: "2026-09-17",
   formats: [ecrFormat, { key: "ka_pt_monthly_v1", name: "Professional tax monthly register", source: "Karnataka Tax on Professions Act, s.6A", tag: "S", provisional: true, unverified: [] }],
   source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm",
   provisional: true,
@@ -331,5 +348,78 @@ describe("StatutoryOutputSettingsForm", () => {
       ptStatementFrequency: "quarterly",
       ptQuarterlyThreshold: "5000.00",
     });
+  });
+
+  // IMP-187: the PF wage ceiling and its date, provisional with the source, checked before saving; a date
+  // that reaches an approved month is refused by the API and said on the date.
+  it("changes the PF wage ceiling and its date, and says when an approved month would change", async () => {
+    let put: Call | undefined;
+    let refuse = true;
+    const { api } = routedApi((c) => {
+      if (c.url === "/payroll/statutory-output-settings" && c.method === "PUT") {
+        put = c;
+        if (refuse)
+          return [422, { type: "about:blank", title: "Invalid", status: 422, code: "invalid", errors: [{ pointer: "/pfWageCeilingFrom", code: "closed_period" }] }];
+        return [200, settings({ pfWageCeiling: "30000.00", pfWageCeilingFrom: "2027-04-11", source: "Company setting", version: '"2"' })];
+      }
+      if (c.url === "/payroll/statutory-output-settings") return [200, settings()];
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<StatutoryOutputSettingsForm api={api} canManage />);
+    const ceiling = (await screen.findByLabelText("PF wage ceiling (₹ a month)")) as HTMLInputElement;
+    const from = screen.getByLabelText("Applies from") as HTMLInputElement;
+    expect(ceiling.value).toBe("25000.00");
+    expect(from.value).toBe("2026-09-17");
+    const group = screen.getByRole("group", { name: "PF wage ceiling" });
+    expect(group.textContent).toMatch(/Provisional: CA to confirm/);
+    expect(group.textContent).toMatch(/S\.O\. 5109\(E\)/);
+    expect(group.textContent).toMatch(/split by calendar days/);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.clear(ceiling);
+    await user.type(ceiling, "999");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter whole rupees from ₹1,000 to ₹5,00,000.")).toBeTruthy();
+    expect(put).toBeUndefined();
+    await user.clear(ceiling);
+    await user.type(ceiling, "30000");
+    await user.clear(from);
+    await user.type(from, "2026-10-15");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Approved payroll months keep their ceiling/)).toBeTruthy();
+    expect(put?.body).toMatchObject({ pfWageCeiling: "30000.00", pfWageCeilingFrom: "2026-10-15" });
+    refuse = false;
+    await user.clear(from);
+    await user.type(from, "2027-04-11");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect(put?.body).toEqual({
+      ecrNcpRounding: "up",
+      epsAgeLimit: 58,
+      epsNewMemberCutoff: "2014-09-01",
+      ptStatementFrequency: "by_amount",
+      ptQuarterlyThreshold: "5000.00",
+      pfWageCeiling: "30000.00",
+      pfWageCeilingFrom: "2027-04-11",
+    });
+  });
+});
+
+describe("the ECR's government EPS base", () => {
+  // IMP-187: the Central Government's 1.16% base is in the ECR's totals, for reconciliation, charged to no one.
+  it("shows it with the last ECR, and nothing for a file without it", async () => {
+    const user = userEvent.setup();
+    let totals: Record<string, string> = { gross: "60000.00", epsGovtWages: "15000.00" };
+    const { api } = server((c) => (c.url === "/payroll/runs/r-nov/ecr" && c.method === "POST" ? [200, file({ totals })] : undefined));
+    const { unmount } = render(<StatutoryFilings api={api} today="2026-12-17" />);
+    await user.click(await screen.findByRole("button", { name: "ECR for November 2026 (download)" }));
+    const result = await screen.findByRole("region", { name: "Last file" });
+    expect(result.textContent).toContain("Central Government's EPS base (1.16%): ₹15,000. For reconciliation only; not charged to anyone.");
+    unmount();
+    totals = { gross: "60000.00" };
+    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    await user.click(await screen.findByRole("button", { name: "ECR for November 2026 (download)" }));
+    expect((await screen.findByRole("region", { name: "Last file" })).textContent).not.toContain("EPS base");
   });
 });

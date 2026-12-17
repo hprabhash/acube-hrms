@@ -2570,3 +2570,27 @@ Evidence: `.project/implementation/evidence/appraisals/` (screenshots from the m
 | Web | vitest on the affected folders; full vitest; `tsc --noEmit -p .`; lint; `pnpm build` | 11 files, 105 tests passed; full suite exit 0 (its count line was not kept); tsc, lint and build clean |
 | Mock e2e (axe) | `privacy.spec.ts` and `shell.spec.ts`, `--workers=2` | 48 passed, 12 skipped, 6 failed (the refusal text); after the fix `privacy.spec.ts` 18 passed |
 | Real API | `real-api/privacy.spec.ts`; then `employees`, `policy-settings`, `exits`, `access` | 2 passed; 8 passed |
+
+### IMP-187 and IMP-188: EPF wage ceiling from 17 Sep 2026 and the split month (2026-12-17)
+
+**Test-first:**
+- **Unit, red by compile** (run through a Go `-overlay` while the work was staged outside the tree): `statutory/ceilingsplit_test.go` (`PFMonth`, `PFPart`, `UncappedPFWages`, `CeilingRise`, `GovtEPSWagesOf`, `WithPFCeiling`, `SamePFCeilingThrough` undefined), `payrun/ceilingsplit_test.go` (`FlagEPSEnrol`, `PFParts` undefined), `settlement/ceilingsplit_test.go` (`PFParts` undefined), `filings/ceilingsplit_test.go` (`EPSGovtWages` undefined). One expectation in `TestSamePFCeilingThrough` was wrong (a later company date does not undo the coded 17 Sep version) and was corrected to the rule as specified.
+- **Review fixes, red first:** `TestSettlementNetsOffCycleHeadroomAfterTheMonthlyRun` failed with PF wages ₹1,337.78 (want ₹2,333.33), then passed; `TestWithPFCeilingEqualToAnEarlierVersion` failed with 25000 (want 15000), then passed.
+- **Database, red at 00089:** `acube_test` taken down to 89 (`goose down-to 89`, running 00090's Down), `db/tests/114_epf_wage_ceiling.sql` failed (`column "pf_wage_ceiling" does not exist`); back up to 90 it passed, and test 10 passed.
+- **Web, red first:** the new tests in `payroll-logic.test.ts`, `payroll.test.tsx` and `statutory-outputs.test.tsx` failed (7 failing) before the screens changed, then passed.
+- **Integration:** `pfceiling_integration_test.go` (`TestPFWageCeilingSplitMonth`) was written with the change; it was not run red separately.
+- **Found by the full database run:** test 10 (the acube_app function list and the fingerprint) and test 111 (the area source no longer cited G.S.R. 609(E)); 10 was updated with the real values and its 00090 comment, the migration's source text was fixed for 111.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `db/scripts/test.sh` (full) | ALL DATABASE TESTS PASSED, after the two fixes above (the run before failed in 10 and 111) |
+| Fingerprint | `db/tests/10_platform_catalog.sql` | `529 1574b2987c2cc272e7ac781802840bf0` (was `528 fa8c30d4971d8c46d6ef5c5895af1158`, which it equals without `pf_wage_ceiling`) |
+| Go template | `go-test-template.sh` | ready, version 90 |
+| Data dictionary | `generate-data-dictionary.sh`, then `--check` | written; current |
+| Checks | `check-audit-actions.mjs`; `check-permission-codes.mjs`; `check-queries.mjs` | PASS (237 application and 73 reserved names); PASS (58 codes, 20 sensitive); PASS (50 queries) |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | ALL CONTRACT CHECKS PASSED (444 operations; no breaking changes) |
+| Go | `gofmt -l`; `go vet ./...` with and without `integration`; `go test -tags integration -p 1 -count=1 ./...` | gofmt and vet clean. The full run was stopped for low memory after `reports` (63 packages passed, 13 with no tests, none failed, `payroll` 169 s); after a 5-minute wait the five packages left (`serve`, `settlement`, `settlementdoc`, `testdb`, `timesheets`) were run once: 4 passed, 1 has no tests |
+| Web | vitest on `features/payroll`; full vitest; `tsc --noEmit -p .`; lint | 29 files, 310 tests passed (rerun before commit); full suite 147 files, 1476 tests passed; tsc and lint clean |
+| Mock e2e | `payroll-pages.spec.ts`, `statutory-filings.spec.ts`, `--workers=2` | 66 passed |
+| Real API | `real-api/payroll.spec.ts`, `statutory-filings.spec.ts`, `settlements.spec.ts` in one run | 6 passed |
+| Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent stood in; this is not an independent review. No Critical or High; one Medium and one Low fixed (above), three Lows recorded (KL-177, KL-178). There was no re-review. |

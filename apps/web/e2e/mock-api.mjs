@@ -2884,13 +2884,16 @@ Object.assign(LISTS, {
   },
   // IMP-179: Payroll › Settings › Statutory outputs (e2e/statutory-filings.spec.ts), the owner's default
   // (NCP half days rounded up) and every format with its source and what is not verified; IMP-191 adds the
-  // EPS age limit and new-member cutoff and the PT statement period (provisional defaults).
+  // EPS age limit and new-member cutoff and the PT statement period (provisional defaults); IMP-187 the PF
+  // wage ceiling and its date (S.O. 5109(E), provisional).
   "/api/v1/payroll/statutory-output-settings": {
     ecrNcpRounding: "up",
     epsAgeLimit: 58,
     epsNewMemberCutoff: "2014-09-01",
     ptStatementFrequency: "by_amount",
     ptQuarterlyThreshold: "5000.00",
+    pfWageCeiling: "25000.00",
+    pfWageCeilingFrom: "2026-09-17",
     formats: [
       { key: "epfo_ecr_2_0", name: "EPFO ECR 2.0, regular return, member lines", source: "EPFO, Introduction: Electronic Challan cum Return Version II (epfindia.gov.in)", tag: "C", provisional: true,
         unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)", "how a member with no EPF wages in the month is shown"] },

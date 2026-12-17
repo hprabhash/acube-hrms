@@ -674,3 +674,16 @@ Fallback review findings (independent Claude review, read-only), all assessed as
 | R-193-1 | Medium | The off-cycle loader never read the half-year's gross, so a half-yearly state's PT in the off-cycle projection used the month's pay alone | Read it as `computeRegular` does | `TestOffCycleHalfYearlyProfessionalTax` failed first (TDS ₹13,208, want nil), then passes |
 | R-193-2 | Low | `PFAfter` works out the prior's figures with this run's EPS flag | Accepted: the EPS/EPF split is approximate only after a membership change within the month | KL-170 |
 | R-193-3 | Low | `monthPaid` is company-wide, not per employee | Out of scope: unchanged since IMP-092/191 | None |
+
+## IMP-187/188 EPF wage ceiling and split month, 2026-12-17
+
+- **Codex: unavailable** (usage limit until 11 Jan 2027). A read-only Claude reviewer subagent (`ecc:code-reviewer`) stood in; it is a stand-in, not an independent review.
+- **Result:** no Critical or High; one Medium and four Low. Each was assessed; the Medium and one Low were fixed test-first, three Lows are recorded as known limitations.
+
+| ID | Severity | Finding | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| R-187-1 | Medium | A settlement in a split month after the regular run and an off-cycle run worked out the off-cycle run's raw wages from scratch, not after the regular run, and under-charged PF | When the month's regular run has PF wages, the off-cycle run's raw wages are the difference between the uncapped wages of both runs together and of the regular run alone | `TestSettlementNetsOffCycleHeadroomAfterTheMonthlyRun` failed first (1337.78 for 2333.33), then passed |
+| R-187-2 | Low | `WithPFCeiling` returned the rules unchanged when a version with the same date and ceiling existed, even if a later coded version had a different ceiling | Return unchanged only when no later version differs | `TestWithPFCeilingEqualToAnEarlierVersion` failed first (25000 for 15000), then passed |
+| R-187-3 | Low | "Closed" for the ceiling setting counts the last approved regular month only | Accepted for now | KL-178 |
+| R-187-4 | Low | The ECR prints whole-rupee wages while EPS is worked on paise | Accepted: the CA confirms the rounding | KL-177 |
+| R-187-5 | Low | The government EPS base fallback for lines stored before 00090 is per month, so a month mixing old and new lines may differ | Accepted: affects only lines from before the migration | KL-178 |

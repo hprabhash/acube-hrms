@@ -195,6 +195,8 @@ export const FLAG_WORDS: Record<Schemas["PayrollRunLine"]["flags"][number], stri
   lop: "Loss of pay",
   held: "On hold",
   no_pan: "No PAN",
+  loan_short: "Loan not fully recovered",
+  eps_enrol: "Enrol in EPS?",
 };
 
 export const LINE_PROBLEM_WORDS: Record<NonNullable<Schemas["PayrollRunLine"]["problem"]>, string> = {
@@ -221,6 +223,11 @@ export function dayRange(start: string, end: string): string {
   if (sy === ey && sm === em) return `${sd}–${ed} ${SHORT[sm - 1]}`;
   if (sy === ey) return `${s} – ${ed} ${SHORT[em - 1]}`;
   return `${s} ${sy} – ${ed} ${SHORT[em - 1]} ${ey}`;
+}
+
+/** One side of a month whose PF wage ceiling changed (IMP-187): "1–16 Sep, ceiling ₹15,000". */
+export function pfPartText(p: Schemas["PfCeilingPart"]): string {
+  return `${dayRange(p.from, p.to)}, ceiling ${money(p.ceiling)}`;
 }
 
 /** One unpaid leave request in a run's loss of pay (IMP-095):

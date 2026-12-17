@@ -73,6 +73,7 @@ import {
   type PayrollRunDetail,
   type PayrollRunInputs,
   type PayrollRunLine,
+  type PayrollRunLineDetail,
   type PayrollRunVariance,
 } from "./payroll-client";
 import { download } from "@/features/reports/reports-client";
@@ -94,6 +95,7 @@ import {
   fileStem,
   journalCsv,
   paidToLine,
+  pfPartText,
   previousPeriod,
   registerCsv,
   reviewChecks,
@@ -871,25 +873,61 @@ function LineDetail({ api, runId, line, onClose }: { api: ApiClient; runId: stri
         ) : state.kind !== "ok" ? (
           <ErrorState message={failMessage(state)} onRetry={reload} />
         ) : (
-          <PayBreakdown
-            items={state.data.items}
-            gross={state.data.gross}
-            deductions={state.data.deductions}
-            net={state.data.net}
-            employer={[
-              ["EPF (employer)", state.data.employer.epf],
-              ["EPS", state.data.employer.eps],
-              ["EDLI", state.data.employer.edli],
-              ["PF admin charges", state.data.employer.pfAdmin],
-              ["ESI (employer)", state.data.employer.esi],
-              ["LWF (employer)", state.data.employer.lwf],
-            ]}
-            taxable={state.data.taxable}
-            projected={state.data.projectedTaxable}
-          />
+          <>
+            <PayBreakdown
+              items={state.data.items}
+              gross={state.data.gross}
+              deductions={state.data.deductions}
+              net={state.data.net}
+              employer={[
+                ["EPF (employer)", state.data.employer.epf],
+                ["EPS", state.data.employer.eps],
+                ["EDLI", state.data.employer.edli],
+                ["PF admin charges", state.data.employer.pfAdmin],
+                ["ESI (employer)", state.data.employer.esi],
+                ["LWF (employer)", state.data.employer.lwf],
+              ]}
+              taxable={state.data.taxable}
+              projected={state.data.projectedTaxable}
+            />
+            {state.data.pfWages && <PfWages pf={state.data.pfWages} />}
+          </>
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The PF wages a line charged (IMP-187): both sides of a month whose ceiling changed, and the
+ * government's 1.16% EPS base, kept for reconciliation and charged to no one. */
+function PfWages({ pf }: { pf: NonNullable<PayrollRunLineDetail["pfWages"]> }) {
+  if (pf.parts.length === 0 && /^0+(\.0+)?$/.test(pf.epf)) return null;
+  const row = (name: string, value: string, strong = false) => (
+    <tr key={name} className="border-b border-ac-border last:border-0">
+      <th scope="row" className={cn("py-1.5 text-left text-ac-fg", strong ? "font-semibold" : "font-normal")}>
+        {name}
+      </th>
+      <td className={cn("py-1.5 text-right text-ac-fg tabular-nums", strong && "font-semibold")}>{money(value)}</td>
+    </tr>
+  );
+  return (
+    <div className="grid gap-1.5">
+      <table className="w-full border-collapse text-[13px]">
+        <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">PF wages</caption>
+        <tbody>
+          {pf.parts.map((p) => row(pfPartText(p), p.wages))}
+          {row("EPF wages", pf.epf, pf.parts.length > 0)}
+          {pf.epsGovernment != null && row("Central Government's EPS base (1.16%)", pf.epsGovernment)}
+        </tbody>
+      </table>
+      {(pf.parts.length > 0 || pf.epsGovernment != null) && (
+        <p className="text-[12px] text-ac-muted">
+          {pf.parts.length > 0 && "The wage ceiling changed this month, so each side is paid on its calendar days. "}
+          {pf.epsGovernment != null && "The government's EPS base is for reconciliation only and is not charged to anyone. "}
+          Provisional: CA to confirm.
+        </p>
+      )}
+    </div>
   );
 }
 
