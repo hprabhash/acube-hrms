@@ -52,7 +52,44 @@ const POLICY_FEED = (id, title, category, n, acknowledgedAt, last) => ({
   acknowledgedAt,
   lastAcknowledgedVersion: last,
 });
-const port = Number(process.argv[2] ?? 3199); // node e2e/mock-api.mjs <port>
+// IMP-183: an appraisal cycle and appraisals (fictional), worst-case names and a long self-review.
+const APPRAISAL_LABELS = ["Not met", "Partly met", "Met", "Exceeded", "Far exceeded"];
+const APPRAISAL_CYCLE = {
+  id: "0190a0a0-0000-7000-8000-00000000a7c1",
+  year: 2026,
+  periodStart: "2026-01-01",
+  periodEnd: "2026-12-31",
+  selfReviewEnabled: true,
+  selfReviewDue: "2027-01-15",
+  managerReviewDue: "2027-01-31",
+  ratingLabels: APPRAISAL_LABELS,
+  status: "open",
+  openedAt: "2026-12-16T05:30:00Z",
+  closedAt: null,
+  version: '"1"',
+};
+const APPRAISAL_PERSON = (n, name, department) => ({ employeeId: `01937000-0000-7000-8000-0000000d0${n}`, employeeCode: `ATS-000${n}`, name, department });
+const APPRAISAL = (id, employee, stage, over = {}) => ({
+  id,
+  cycle: APPRAISAL_CYCLE,
+  employee,
+  appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"),
+  stage,
+  selfReview: null,
+  selfSubmittedAt: null,
+  rating: null,
+  signedOffAt: null,
+  signedOffBy: null,
+  canSelfReview: false,
+  canRate: false,
+  canSignOff: false,
+  canChangeAppraiser: false,
+  ...over,
+});
+const LONG_SELF_REVIEW =
+  "Led the move of the leave module to the new approvals flow, mentored two new joiners, and cut the monthly payroll checks from three days to one. Next year I would plan the hand-overs earlier.";
+const APPRAISAL_COUNTS = { total: 3, selfReview: 1, managerReview: 1, hrReview: 1, signedOff: 0 };
+const port =Number(process.argv[2] ?? 3199); // node e2e/mock-api.mjs <port>
 const grant = (code) => ({ code, scope: "all", branchIds: [] });
 const base = (name, email) => ({
   user: {
@@ -90,7 +127,7 @@ export const SESSIONS = {
   "e2e-hr": {
     ...base("Priya Venkatesh", "priya@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
-    permissions: ["announcements.manage", "organization.structure.view", "policies.manage"].map(grant),
+    permissions: ["announcements.manage", "organization.structure.view", "policies.manage", "appraisals.manage"].map(grant),
   },
   // HR who runs onboarding (IMP-122), with an employee record of their own.
   "e2e-onb": {
@@ -1902,6 +1939,46 @@ Object.assign(LISTS, {
   "/api/v1/policy-document-settings": {
     acknowledgementDefault: true,
     source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
+    version: '"1765965600000000"',
+  },
+  // IMP-183: Appraisals (e2e/appraisals.spec.ts). Divya waits on her self-review; Meena rates
+  // Venkata; HR signs off Meena's. Fictional data only.
+  "/api/v1/me/appraisals": {
+    data: [APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c2", APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), "self_review", { canSelfReview: true })],
+  },
+  "/api/v1/team/appraisals": {
+    data: [
+      APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c4", APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), "manager_review", {
+        selfReview: LONG_SELF_REVIEW,
+        selfSubmittedAt: "2026-12-17T05:30:00Z",
+        canRate: true,
+      }),
+      APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c2", APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), "self_review"),
+    ],
+  },
+  "/api/v1/hr/appraisal-cycles": { manageCycles: true, data: [{ cycle: APPRAISAL_CYCLE, counts: APPRAISAL_COUNTS }] },
+  "/api/v1/hr/appraisal-cycles/0190a0a0-0000-7000-8000-00000000a7c1": {
+    cycle: APPRAISAL_CYCLE,
+    counts: APPRAISAL_COUNTS,
+    appraisals: [
+      { id: "0190a0a0-0000-7000-8000-00000000a7c5", employee: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), appraiser: APPRAISAL_PERSON("107", "Priya Venkatesh", "People"), stage: "hr_review", selfSubmittedAt: "2026-12-16T09:00:00Z", signedOffAt: null, canSignOff: true, canChangeAppraiser: false },
+      { id: "0190a0a0-0000-7000-8000-00000000a7c4", employee: APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), stage: "manager_review", selfSubmittedAt: "2026-12-17T05:30:00Z", signedOffAt: null, canSignOff: false, canChangeAppraiser: true },
+      { id: "0190a0a0-0000-7000-8000-00000000a7c2", employee: APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), appraiser: null, stage: "self_review", selfSubmittedAt: null, signedOffAt: null, canSignOff: false, canChangeAppraiser: true },
+    ],
+  },
+  "/api/v1/hr/appraisals/0190a0a0-0000-7000-8000-00000000a7c5": APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c5", APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), "hr_review", {
+    appraiser: APPRAISAL_PERSON("107", "Priya Venkatesh", "People"),
+    selfReview: LONG_SELF_REVIEW,
+    selfSubmittedAt: "2026-12-16T09:00:00Z",
+    rating: { rating: 4, label: "Exceeded", comments: "Steady delivery through the year; a good mentor to new joiners.", ratedAt: "2026-12-17T06:00:00Z", ratedBy: "Priya Venkatesh" },
+    canSignOff: true,
+  }),
+  "/api/v1/appraisal-settings": {
+    ratingLabels: APPRAISAL_LABELS,
+    selfReviewEnabled: true,
+    selfReviewDays: 14,
+    managerReviewDays: 14,
+    source: "Owner decision 2026-12-16 (item 23): a yearly cycle with a self-review, the manager's rating of 1 to 5 with comments, and HR's sign-off; provisional default (IMP-182)",
     version: '"1765965600000000"',
   },
   "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },

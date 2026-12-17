@@ -4,7 +4,7 @@
 // call checks again (Session.permissions, RBAC-004).
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@acube/api-client";
-import { ALL_ROUTES, buildMenu, MENU } from "./navigation";
+import { ALL_ROUTES, BUILT_ROUTES, buildMenu, MENU } from "./navigation";
 
 type Grant = Schemas["PermissionGrant"];
 const grant = (code: string): Grant =>
@@ -32,16 +32,17 @@ describe("buildMenu", () => {
         ],
       ],
       ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements", "my-policies"]],
-      // Everyone raises tickets and follows their own (IMP-118; navigation-flows.md §4).
-      ["support", ["helpdesk"]],
+      // Everyone raises tickets and follows their own (IMP-118; navigation-flows.md §4), and has an
+      // appraisal (IMP-183).
+      ["support", ["helpdesk", "appraisals"]],
     ]);
   });
 
   it("shows the help desk queue to any queue's handler and its settings to settings managers (IMP-118)", () => {
     for (const code of ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"])
-      expect(shape([code])).toContainEqual(["support", ["helpdesk", "helpdesk-queue"]]);
-    expect(shape(["organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-settings"]]);
-    expect(shape(["helpdesk.it.handle", "organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "helpdesk-settings"]]);
+      expect(shape([code])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "appraisals"]]);
+    expect(shape(["organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-settings", "appraisals"]]);
+    expect(shape(["helpdesk.it.handle", "organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "helpdesk-settings", "appraisals"]]);
     const items = MENU.flatMap((s) => s.items);
     expect(items.find((i) => i.id === "helpdesk")).toMatchObject({ label: "Help desk", href: "/helpdesk" });
     expect(items.find((i) => i.id === "helpdesk-queue")).toMatchObject({ label: "Ticket queue", href: "/helpdesk/queue" });
@@ -173,6 +174,23 @@ describe("buildMenu", () => {
     expect(ids).not.toContain("hr-policies");
     expect(ids).not.toContain("policy-settings");
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-policies")).toMatchObject({ label: "Policies", href: "/policies", icon: "BookOpen" });
+  });
+
+  it("shows Appraisals to everyone and HR's appraisals under People to appraisals.manage (IMP-183)", () => {
+    const items = MENU.flatMap((s) => s.items);
+    expect(items.find((i) => i.id === "appraisals")).toMatchObject({ label: "Appraisals", href: "/appraisals", icon: "Award" });
+    expect(items.find((i) => i.id === "appraisals")?.anyOf).toBeUndefined();
+    expect(shape(["appraisals.manage"]).find(([id]) => id === "people")?.[1]).toContain("hr-appraisals");
+    expect(shape([]).find(([id]) => id === "people")).toBeUndefined();
+    // Branch HR signs off the people they cover, so the HR item shows for a branch grant too; the
+    // policy settings page (the area's lock and versions) needs all branches.
+    const branch = { code: "appraisals.manage", scope: "branch", branchIds: ["b1"] } as Grant;
+    const ids = buildMenu([branch]).flatMap((s) => s.items.map((i) => i.id));
+    expect(ids).toContain("hr-appraisals");
+    expect(ids).not.toContain("policy-settings");
+    expect(buildMenu(["appraisals.manage"].map(grant)).flatMap((s) => s.items.map((i) => i.id))).toContain("policy-settings");
+    expect(BUILT_ROUTES).toContain("/appraisals");
+    expect(BUILT_ROUTES).toContain("/hr/appraisals");
   });
 
   it("shows HR's Onboarding under People to each onboarding code (IMP-122)", () => {

@@ -2510,3 +2510,24 @@ Evidence: `.project/implementation/evidence/saved-reports/` (screenshots from th
 | Mock e2e + axe | `statutory-filings`, `payroll-pages`, `payroll-setup-pages`, `employees-pages`, `settlements-pages`, `shell`, `--workers=2` | The first run was stopped by the host for low memory. Retried once after 5 minutes: 174 passed, 12 skipped (viewport-specific shell checks). |
 | Real API | `real-api/payroll.spec.ts`, `statutory-filings.spec.ts`, `settlements.spec.ts` in one run | 6 passed |
 | Codex | `codex exec -s read-only` | **Unavailable.** The run stopped with "You've hit your usage limit ... try again at Jan 11th, 2027" before giving any finding. There was no review and no re-review. |
+
+## IMP-182 and IMP-183: Simple appraisals (2026-12-17)
+
+**Test-first:**
+- **Database:** `112_appraisals.sql` and the changed expectations in `10_platform_catalog.sql`, `16_audit_events.sql`, `25_tenant_creation.sql` and `95_policy_settings.sql` were written before 00088. With the migrations at 87 (`ACUBE_MIGRATE_TO=87 db/scripts/test.sh`), all five failed.
+- **Go and web:** the Go integration tests, the component tests and both e2e specs were written beside the code while it was staged outside the tree. No red run of them is kept in this record. The later additions came from the review: `TestAppraisalLockBranchAndRefusals` and test 112's lock on an open cycle. They were run against the fixed code only.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | All files passed, with Down migrations; again after the review fixes. The Down section first failed (the cycle-open function was dropped before its trigger), and test 112 first failed (unquoted `\gset` names); both fixed. Fingerprint `507 2e1e83b987777afe1605d3678c713991`. |
+| Go template | `go-test-template.sh` | ready, version 88 |
+| Data dictionary | generate, `--check` | written; current |
+| Audit actions | `node db/scripts/check-audit-actions.mjs` | PASS (232 application names) |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | all contract checks passed, 436 operations |
+| Go | `go test -tags integration -p 1 -count=1` per package; `gofmt -l`; `go vet -tags integration ./...` | The first sweep was stopped by the host for low memory after `attendance`; it was resumed after 5 minutes. `serve` `TestSeedDemo` failed on the directory count (36, now 38 with the browser seed's Manu M and Esha E); the count was updated. `authn` hit the default 10-minute timeout; run alone with `-timeout 20m`, it passed in 584 s. After the review fixes, `appraisals`, `serve` and `authn` passed again; every other package passed in the sweep. gofmt found `serve.go` unaligned, and it was formatted; vet is clean. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | The appraisals, shell and notifications tests first failed 6 times (accessible names built from `sr-only` text, now `aria-label`; HR's menu icon duplicated Award, now Star), then passed: 11 files, 111 tests. In the full run, 146 files and 1464 tests ran, and 21 failed in 15 files outside this unit: 19 were 5-second timeouts, one was an overlapping axe run, and one followed a timeout. Run alone, those files with the appraisals tests passed: 14 files, 114 tests. The full suite was not rerun in one go. tsc first found a readonly array passed as mutable (fixed); tsc and lint are clean; the build passed and lists the 5 new routes. |
+| Mock e2e + axe | `appraisals`, `shell`, `--workers=2` | The first run had 8 failures, all in `appraisals.spec.ts` locators: "Provisional" also matched the source line, and `/appraisals` also matched the "My appraisal" tab. Both locators were made exact. Shell had 36 passed and 12 skipped (viewport-specific). Rerun of appraisals: 24 passed. |
+| Real API | `real-api/activity`, `appraisals`, `notifications`, `profile-changes` in one run, the appraisal journey before the notification counts | 8 passed. Opening a cycle notifies the whole company, and the notification-counting specs still pass after it. |
+| Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent was used instead; this is not an independent review. Its verdict was APPROVE: no Critical or High, 2 Medium (fixed: the close race, with `FOR SHARE`; the test gaps) and 6 Low (L2 and L4 fixed; L1, L3 and L5 are KL-167 and KL-169; L6 accepted). There was no re-review. See IMP-182/183 as built. |
+
+Evidence: `.project/implementation/evidence/appraisals/` (screenshots from the mock e2e, not committed by this unit).

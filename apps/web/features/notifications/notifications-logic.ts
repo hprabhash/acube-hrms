@@ -100,6 +100,8 @@ const CTA: Record<string, string> = {
   "/holidays": "See holidays",
   "/announcements": "Read announcement",
   "/policies": "Read policy",
+  "/appraisals": "Open appraisal",
+  "/appraisals/team": "Rate",
   "/helpdesk": "View ticket",
   "/helpdesk/queue": "Open queue",
   "/me/profile/security": "Open security",

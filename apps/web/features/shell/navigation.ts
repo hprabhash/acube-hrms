@@ -63,7 +63,9 @@ export type IconName =
   | "SquareCheck"
   | "ChartNoAxesCombined"
   | "FileSliders"
-  | "FileCheck";
+  | "FileCheck"
+  | "Award"
+  | "Star";
 
 export interface MenuItem {
   id: string;
@@ -225,6 +227,14 @@ export const MENU: MenuSection[] = [
         icon: "SlidersHorizontal",
         anyOf: ["organization.settings.manage"],
       },
+      {
+        // Everyone's appraisal (Appraisals.dc.html; IMP-183; owner decision 2026-12-16 item 23): their own
+        // self-review and rating, and the ratings they give as an appraiser.
+        id: "appraisals",
+        label: "Appraisals",
+        href: "/appraisals",
+        icon: "Award",
+      },
     ],
   },
   {
@@ -320,6 +330,16 @@ export const MENU: MenuSection[] = [
         href: "/hr/exits",
         icon: "LogOut",
         anyOf: ["exits.manage", "exits.clear.it", "exits.clear.finance"],
+      },
+      {
+        // HR's appraisals (Appraisals.dc.html, HR view; IMP-183): the cycles, their progress and the
+        // sign-off. Branch HR signs off the people they cover; opening a cycle needs all branches (the
+        // API checks again).
+        id: "hr-appraisals",
+        label: "Appraisals",
+        href: "/hr/appraisals",
+        icon: "Star",
+        anyOf: ["appraisals.manage"],
       },
       {
         id: "leave-policy",
@@ -553,6 +573,7 @@ export const MENU: MenuSection[] = [
           "projects.master.manage",
           "assets.manage",
           "policies.manage",
+          "appraisals.manage",
         ],
         allBranches: true,
       },
@@ -642,6 +663,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/helpdesk",
   "/helpdesk/queue",
   "/helpdesk/settings",
+  "/appraisals",
+  "/hr/appraisals",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

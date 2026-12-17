@@ -1,0 +1,35 @@
+"use client";
+// The Appraisals screens with the browser's API client (IMP-183): the employee's own, the
+// appraiser's, HR's cycles and one cycle, and the settings.
+import { useMemo } from "react";
+import { createApiClient } from "@acube/api-client";
+import { todayIn } from "@/features/notifications/notifications-logic";
+import { AppraisalSettingsPage } from "./appraisal-settings";
+import { HrAppraisalCycle, HrAppraisalCycles } from "./hr-appraisals";
+import { MyAppraisals } from "./my-appraisals";
+import { TeamAppraisals } from "./team-appraisals";
+
+function useApi(csrfToken: string) {
+  return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+}
+
+export function MyAppraisalsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+  return <MyAppraisals api={useApi(csrfToken)} timeZone={timeZone} />;
+}
+
+export function TeamAppraisalsScreen({ csrfToken }: { csrfToken: string }) {
+  return <TeamAppraisals api={useApi(csrfToken)} />;
+}
+
+export function HrAppraisalCyclesScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+  const today = useMemo(() => todayIn(timeZone), [timeZone]);
+  return <HrAppraisalCycles api={useApi(csrfToken)} today={today} />;
+}
+
+export function HrAppraisalCycleScreen({ csrfToken, cycleId, manage }: { csrfToken: string; cycleId: string; manage: boolean }) {
+  return <HrAppraisalCycle api={useApi(csrfToken)} cycleId={cycleId} manage={manage} />;
+}
+
+export function AppraisalSettingsScreen({ csrfToken }: { csrfToken: string }) {
+  return <AppraisalSettingsPage api={useApi(csrfToken)} />;
+}

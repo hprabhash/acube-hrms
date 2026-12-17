@@ -5982,3 +5982,53 @@ The research of 2026-12-17 (`.project/research/STATUTORY_OUTPUT_FORMATS_2026-12-
   - S3, S4, S5, P2, F3, F4 and F5 stay as KLs (KL-153, KL-155, KL-156).
   - Past months are not corrected (KL-162). Membership is not derived, and deferred pension is not offered (KL-163).
 - **Codex review:** unavailable (usage limit until 11 Jan 2027). Neither the review nor the re-review ran, and no findings were assessed.
+
+## IMP-182 and IMP-183 as built: Simple appraisals (2026-12-17)
+
+- **As the spec says, with these details.** Migration 00088 and db test 112 follow the statutory corrections (00087, 111). No goals, OKRs or pay linkage: test 112 checks that no other database function reads an appraisal and that no other table references one.
+- **Database (00088).**
+  - `appraisal_settings` is the store of area `appraisals` (IMP-152; versioned, audited, lockable; screen `/hr/appraisals/settings`). The defaults are a 5-point scale (Not met, Partly met, Met, Exceeded, Far exceeded), self-review on, and 14 days each for self-reviews and ratings. Labels must be trimmed, 1 to 40 characters, with no control characters, and distinct whatever the case; a scale has 3 to 10 points.
+  - `appraisal_cycles`: one per year, one open at a time (a partial unique index). A cycle copies the scale and the self-review switch when it opens, so a later settings change never alters an open or closed cycle. A closed cycle is never changed or reopened. The lock covers this table too (`lock_tables`), so a locked area stops opening, dating and closing cycles.
+  - `appraisals`: one per employee per cycle, added when the cycle opens for every employee in post (not onboarding, not exited), with the reporting manager in post that day as the appraiser. The guard moves the stages in order. The employee submits the self-review once. HR covering the employee changes the appraiser before the rating. The appraiser's rating moves the appraisal to HR. HR covering the employee signs off, never their own appraisal nor one they rated.
+  - `appraisal_ratings`: rating and comments. Only the appraiser writes them. A rating is a point of the cycle's scale. It is not accepted while the appraisal waits for the self-review and its due date has not passed. It never changes after the sign-off.
+  - **Confidentiality in the database:**
+    - An appraisal is visible to the employee, the appraiser and HR covering the employee (RLS).
+    - A rating is visible to the appraiser, to the employee only once signed off, and to HR covering the employee when it is not their own (`app.bound_user_reads_appraisal_rating`).
+    - Nothing is deleted.
+  - The guards read the cycle `FOR SHARE`, so a change waits for a close in progress and then sees it (the reviewer's M1).
+  - Permission `appraisals.manage` is sensitive and given to the hr role. The 9 audit actions carry no appraisal content. The 3 notification types (`appraisal.cycle_opened`, `appraisal.rating_due`, `appraisal.signed_off`) carry only the year. They are in-app, and sent by email only when the company sends email (IMP-172).
+- **API (11 operations).**
+  - `/me/appraisals` and the self-review; `/team/appraisals` and the rating.
+  - `/hr/appraisal-cycles` (open with Idempotency-Key; dates and close with If-Match). Opening, dating and closing need all branches.
+  - `/hr/appraisals/{id}`: an audited read, the sign-off and the appraiser. Covering is enough for these.
+  - `/appraisal-settings`: all branches, If-Match.
+  - The API hides the rating from the employee before the sign-off as well (a second layer).
+  - Refusals: `year_taken`, `cycle_open`, `cycle_closed`, `self_review_pending`, `self_review_closed`, `already_rated`, `already_signed_off`, `not_rated`, `own_appraisal`, `own_rating`, and `setting_locked`.
+- **Screens (IMP-183).**
+  - Support & growth › Appraisals (`/appraisals`, everyone): tabs "My appraisal" (the stage strip, the self-review form, the rating after the sign-off) and "Team reviews" (`/appraisals/team`: the rating dialog).
+  - People › Appraisals (`/hr/appraisals`, `appraisals.manage`): the cycles, opening a cycle with dates suggested by the settings; one cycle's progress, the appraisals table, the sign-off and appraiser dialog, dates and close.
+  - `/hr/appraisals/settings` (all branches): the scale, the stages and the day counts, with the source, a Provisional badge and the lock.
+  - Each screen has loading, empty, error, success, disabled and locked states, and is checked with axe in the component tests.
+- **IMP-074, conflicts with the design (`Appraisals.dc.html`):** goals, competencies, calibration, increments, budgets and "Managers to nudge" are not built. The owner dropped goals, OKRs and pay linkage (item 23); reminders are KL-166. The menu places the employee's item in Support & growth (navigation-flows.md §4) and HR's under People, beside onboarding and exits.
+- **Agent defaults** (recorded, not owner decisions):
+  - the scale's labels and the day counts;
+  - 3 to 10 points;
+  - rating allowed without a self-review once its due date has passed;
+  - the appraiser fixed after the rating;
+  - branch HR may sign off and name appraisers for the people they cover, but not open, date or close cycles;
+  - a cycle's period of at most two years.
+- **Also found while building:**
+  - the Down section dropped the cycle-open function before its trigger;
+  - test 112's `\gset` names needed quoting;
+  - `TestSeedDemo` counts the browser seed's new people (38);
+  - `authn`'s integration tests need more than the default 10 minutes on this machine (passed in 584 s with `-timeout 20m`).
+- **Review:** Codex was unavailable (usage limit until 11 Jan 2027). A Claude reviewer subagent (`ecc:code-reviewer`, read-only) reviewed instead. This is not an independent review. No Critical or High. The two Mediums are fixed:
+  - **M1:** the cycle close could race a rating or sign-off. Fixed with `FOR SHARE` in both guards.
+  - **M2:** test gaps. Fixed with `TestAppraisalLockBranchAndRefusals` (lock on open, dates, close and settings; branch HR; stale versions; an appraiser not assigned; `own_rating`) and the lock on an open cycle in test 112.
+  - The Lows:
+    - **L1** (appraiser without an account) and **L5** (the HR picker lists only covered people) are KL-167.
+    - **L2** (tabs refused) is fixed.
+    - **L3** (the HR list reads full appraisals) is KL-169.
+    - **L4** (a lost race reports `cycle_open`): the year's constraint now gives `year_taken`. The settings are not read `FOR SHARE`, accepted as very unlikely.
+    - **L6** (a no-op update bumps the version) is accepted: nothing reads the appraisal version.
+  - There was no re-review after the fixes.

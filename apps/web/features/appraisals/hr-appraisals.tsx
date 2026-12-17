@@ -1,0 +1,539 @@
+"use client";
+// Appraisals, HR's view (IMP-183; owner decision 2026-12-16 item 23; PERF-001; Appraisals.dc.html's
+// HR "Cycle progress" with the count at each stage, without its calibration, increments and budgets,
+// which the owner dropped). HR with appraisals.manage for all branches opens a cycle (prefilled from
+// the settings), changes an open cycle's dates and closes it; HR covering the employees sees each
+// cycle's appraisals, reads one (audited), changes the appraiser before the rating and signs rated
+// ones off. A cycle keeps the scale it opened with. No pay effect.
+import { useState } from "react";
+import Link from "next/link";
+import type { ApiClient } from "@acube/api-client";
+import { CalendarPlus, Lock, Settings } from "lucide-react";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  PageHeader,
+  SelectField,
+  StatusPill,
+  TextField,
+  buttonClass,
+  cardClass,
+  primaryClass,
+} from "@/components/app/kit";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage, type Result } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import {
+  addDays,
+  changeAppraiser,
+  closeCycle,
+  cycleDateErrors,
+  getCycle,
+  getHrAppraisal,
+  getSettings,
+  listCycles,
+  openCycle,
+  signOff,
+  stagePill,
+  updateCycle,
+  type AppraisalCycle,
+  type AppraisalRow,
+  type AppraisalSettings,
+  type AppraisalStageCounts,
+  type CycleDates,
+} from "./appraisals-client";
+import { AppraisalContent, Problem, StageStrip, refusal } from "./appraisal-parts";
+
+/** The org admin's lock on the appraisals area, as one line, or undefined. */
+function useAppraisalsLock(api: ApiClient) {
+  const [area] = useLoad(() => listPolicySettings(api), [api]);
+  const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "appraisals")?.lock : undefined;
+  return lock ? lockLine(lock) : undefined;
+}
+
+function LockNote({ line }: { line: string }) {
+  return (
+    <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
+      <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      {line}. Cycles cannot be opened, changed or closed until an org admin unlocks the appraisals in Admin › Policy settings.
+    </p>
+  );
+}
+
+/** The cycle progress tiles: the count at each stage. */
+function Progress({ counts, selfReview }: { counts: AppraisalStageCounts; selfReview: boolean }) {
+  const tiles = [
+    ...(selfReview ? [{ label: "Self-review", n: counts.selfReview }] : []),
+    { label: "Manager rating", n: counts.managerReview },
+    { label: "HR sign-off", n: counts.hrReview },
+    { label: "Complete", n: counts.signedOff },
+  ];
+  return (
+    <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="grid gap-0.5 rounded-lg border border-ac-border px-3 py-2">
+          <dt className="text-[12px] text-ac-muted">{t.label}</dt>
+          <dd className="text-[20px] font-semibold text-ac-fg">{t.n}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type DateForm = CycleDates & { year: string };
+
+/** Open a cycle, or change an open one's dates. */
+function CycleDialog({
+  api,
+  existing,
+  start,
+  selfReview,
+  onOpenChange,
+  onSaved,
+}: {
+  api: ApiClient;
+  existing?: AppraisalCycle;
+  start: DateForm;
+  selfReview: boolean;
+  onOpenChange: (o: boolean) => void;
+  onSaved: () => void;
+}) {
+  const [f, setF] = useState<DateForm>(start);
+  const [errors, setErrors] = useState<Partial<Record<keyof DateForm, string>>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const e: Partial<Record<keyof DateForm, string>> = cycleDateErrors(f, selfReview);
+    if (!existing && !/^\d{4}$/.test(f.year)) e.year = "Enter a year such as 2026.";
+    else if (!existing && (Number(f.year) < 2000 || Number(f.year) > 2100)) e.year = "Choose a year from 2000 to 2100.";
+    setErrors(e);
+    setProblem(null);
+    if (Object.values(e).some(Boolean)) return;
+    setBusy(true);
+    const dates = { periodStart: f.periodStart, periodEnd: f.periodEnd, selfReviewDue: selfReview ? f.selfReviewDue : null, managerReviewDue: f.managerReviewDue };
+    const r = existing ? await updateCycle(api, existing.id, existing.version, dates) : await openCycle(api, { year: Number(f.year), ...dates });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onSaved();
+    if (r.kind === "conflict" && r.code === "year_taken") return setErrors({ year: "This year already has an appraisal cycle." });
+    if (r.kind === "invalid")
+      return setErrors({
+        periodEnd: r.fields.periodEnd ? "End the period on or after its start, within two years." : undefined,
+        selfReviewDue: r.fields.selfReviewDue ? "Choose when self-reviews are due." : undefined,
+        managerReviewDue: r.fields.managerReviewDue ? "Make ratings due on or after the self-reviews." : undefined,
+        year: r.fields.year ? "Choose a year from 2000 to 2100." : undefined,
+      });
+    setProblem(r.kind === "stale" ? "Someone else changed this cycle. Close and open it again." : refusal(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={onOpenChange}
+      title={existing ? `Change the dates of ${existing.year}` : "Open an appraisal cycle"}
+      description={
+        existing
+          ? "The scale and whether it asks for self-reviews stay as the cycle opened."
+          : `Everyone in post gets an appraisal with their manager as the appraiser, and is told in the app. ${selfReview ? "Each writes a self-review first." : "The settings ask for no self-review."}`
+      }
+      submitLabel={existing ? "Save dates" : "Open cycle"}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      {!existing && <TextField label="Year" inputMode="numeric" maxLength={4} value={f.year} disabled={busy} error={errors.year} onChange={(e) => setF({ ...f, year: e.target.value })} />}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Period from" type="date" value={f.periodStart} disabled={busy} error={errors.periodStart} onChange={(e) => setF({ ...f, periodStart: e.target.value })} />
+        <TextField label="Period to" type="date" value={f.periodEnd} disabled={busy} error={errors.periodEnd} onChange={(e) => setF({ ...f, periodEnd: e.target.value })} />
+        {selfReview && (
+          <TextField label="Self-reviews due" type="date" value={f.selfReviewDue} disabled={busy} error={errors.selfReviewDue} onChange={(e) => setF({ ...f, selfReviewDue: e.target.value })} />
+        )}
+        <TextField label="Ratings due" type="date" value={f.managerReviewDue} disabled={busy} error={errors.managerReviewDue} onChange={(e) => setF({ ...f, managerReviewDue: e.target.value })} />
+      </div>
+    </FormDialog>
+  );
+}
+
+/** HR's list of cycles. */
+export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: string }) {
+  const [state, reload] = useLoad(() => listCycles(api), [api]);
+  const manage = state.kind === "ok" && state.data.manageCycles;
+  // Only all-branch HR opens cycles, so only they read the settings that prefill the form.
+  const [settings] = useLoad((): Promise<Result<AppraisalSettings>> => (manage ? getSettings(api) : Promise.resolve({ kind: "not_found" })), [api, manage]);
+  const lock = useAppraisalsLock(api);
+  const [opening, setOpening] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const s = settings.kind === "ok" ? settings.data : null;
+  const open = state.kind === "ok" ? state.data.data.find((o) => o.cycle.status === "open") : undefined;
+  const header = (
+    <PageHeader
+      title="Appraisals"
+      description="A simple yearly appraisal: a self-review, the manager's rating with comments, and HR's sign-off. No goals and no effect on pay."
+      actions={
+        manage && (
+          <>
+            <Link href="/hr/appraisals/settings" className={buttonClass}>
+              <Settings aria-hidden="true" className="size-4" />
+              Settings
+            </Link>
+            <button type="button" className={primaryClass} disabled={!s || !!open || !!lock} onClick={() => setOpening(true)}>
+              <CalendarPlus aria-hidden="true" className="size-4" />
+              Open cycle
+            </button>
+          </>
+        )
+      }
+    />
+  );
+  if (state.kind === "loading")
+    return (
+      <>
+        {header}
+        <LoadingRows rows={2} label="Loading appraisal cycles" />
+      </>
+    );
+  if (state.kind !== "ok")
+    return (
+      <>
+        {header}
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      </>
+    );
+  const cycles = state.data.data;
+  const year = today.slice(0, 4);
+  const selfDue = s ? addDays(today, s.selfReviewDays) : today;
+  return (
+    <>
+      {header}
+      {manage && lock && <LockNote line={lock} />}
+      {manage && open && !lock && <p className="text-[13px] text-ac-fg-2">Close the {open.cycle.year} cycle before opening another.</p>}
+      {message && (
+        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+          {message}
+        </p>
+      )}
+      {cycles.length === 0 ? (
+        <EmptyState title="No appraisal cycle yet">{manage ? "Open this year's cycle to start the appraisals." : "When HR opens a cycle, it appears here."}</EmptyState>
+      ) : (
+        <ul className="grid gap-3" aria-label="Appraisal cycles">
+          {cycles.map(({ cycle: c, counts }) => (
+            <li key={c.id}>
+              <Link
+                href={`/hr/appraisals/${c.id}`}
+                className={cn(cardClass, "grid gap-3 px-5 py-4 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50")}
+              >
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[15px] font-semibold text-ac-fg">Appraisal {c.year}</span>
+                  <StatusPill status={c.status === "open" ? "active" : "closed"} label={c.status === "open" ? "Open" : "Closed"} />
+                </span>
+                <span className="text-[12px] text-ac-muted">
+                  {dayLabel(c.periodStart)} to {dayLabel(c.periodEnd)}
+                  {c.selfReviewDue ? ` · Self-reviews due ${dayLabel(c.selfReviewDue)}` : " · No self-review"} · Ratings due {dayLabel(c.managerReviewDue)} ·{" "}
+                  {counts.signedOff} of {counts.total} complete
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {opening && s && (
+        <CycleDialog
+          api={api}
+          selfReview={s.selfReviewEnabled}
+          start={{
+            year,
+            periodStart: `${year}-01-01`,
+            periodEnd: `${year}-12-31`,
+            selfReviewDue: selfDue,
+            managerReviewDue: addDays(s.selfReviewEnabled ? selfDue : today, s.managerReviewDays),
+          }}
+          onOpenChange={setOpening}
+          onSaved={() => {
+            setOpening(false);
+            setMessage("The cycle is open. Everyone in post has an appraisal and is told in the app.");
+            reload();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** One appraisal for HR: the content (every reading is audited), the appraiser and the sign-off. */
+function AppraisalDialog({
+  api,
+  row,
+  others,
+  onClose,
+  onChanged,
+}: {
+  api: ApiClient;
+  row: AppraisalRow;
+  others: readonly AppraisalRow[];
+  onClose: () => void;
+  onChanged: (message: string) => void;
+}) {
+  const [state, reload] = useLoad(() => getHrAppraisal(api, row.id), [api, row.id]);
+  const [appraiser, setAppraiser] = useState(row.appraiser?.employeeId ?? "");
+  const [busy, setBusy] = useState<"sign" | "appraiser" | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [appraiserError, setAppraiserError] = useState<string | undefined>();
+  const candidates = others.filter((o) => o.employee.employeeId !== row.employee.employeeId).map((o) => ({ value: o.employee.employeeId, label: `${o.employee.name} (${o.employee.employeeCode})` }));
+
+  async function sign() {
+    setProblem(null);
+    setBusy("sign");
+    const r = await signOff(api, row.id);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(refusal(r));
+    onChanged(`${row.employee.name}'s appraisal is signed off. They can now see the rating.`);
+  }
+
+  async function saveAppraiser() {
+    setProblem(null);
+    if (!appraiser) return setAppraiserError("Choose the appraiser.");
+    setAppraiserError(undefined);
+    setBusy("appraiser");
+    const r = await changeAppraiser(api, row.id, appraiser);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") return setAppraiserError("Choose someone in post other than the employee.");
+    if (r.kind !== "ok") return setProblem(refusal(r));
+    onChanged(`${r.data.appraiser?.name ?? "The new appraiser"} now appraises ${row.employee.name}.`);
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+      <DialogContent>
+        <DialogTitle>{row.employee.name}</DialogTitle>
+        <DialogDescription>
+          {row.employee.employeeCode}
+          {row.employee.department ? ` · ${row.employee.department}` : ""}. Confidential: your reading is recorded in the audit log.
+        </DialogDescription>
+        {state.kind === "loading" ? (
+          <LoadingRows rows={2} label="Loading the appraisal" />
+        ) : state.kind !== "ok" ? (
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        ) : (
+          <div className="grid gap-4">
+            <StageStrip stage={state.data.stage} selfReview={state.data.cycle.selfReviewEnabled} />
+            <AppraisalContent a={state.data} ratingHidden={state.data.stage === "hr_review" || state.data.stage === "signed_off" ? "Another HR person reads your own rating." : "Not rated yet."} />
+            {problem && <Problem>{problem}</Problem>}
+            {state.data.canChangeAppraiser && (
+              <div className="grid gap-2 rounded-lg border border-ac-border px-3 py-3">
+                <SelectField
+                  label="Appraiser"
+                  value={appraiser}
+                  error={appraiserError}
+                  disabled={busy !== null}
+                  options={[{ value: "", label: "Choose the appraiser" }, ...candidates]}
+                  onChange={(e) => setAppraiser(e.target.value)}
+                  hint="Someone else in this cycle. They are told when the appraisal waits for them."
+                />
+                <div>
+                  <button type="button" className={buttonClass} disabled={busy !== null || appraiser === (row.appraiser?.employeeId ?? "")} onClick={() => void saveAppraiser()}>
+                    <Busy busy={busy === "appraiser"} label="Saving…">
+                      Save appraiser
+                    </Busy>
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className={buttonClass} disabled={busy !== null} onClick={onClose}>
+                Close
+              </button>
+              {state.data.canSignOff && (
+                <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => void sign()}>
+                  <Busy busy={busy === "sign"} label="Signing off…">
+                    Sign off
+                  </Busy>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One cycle for HR: progress, the appraisals of the employees covered, and the cycle's actions. */
+export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cycleId: string; manage: boolean }) {
+  const [state, reload] = useLoad(() => getCycle(api, cycleId), [api, cycleId]);
+  const lock = useAppraisalsLock(api);
+  const [dialog, setDialog] = useState<"dates" | "close" | null>(null);
+  const [viewing, setViewing] = useState<AppraisalRow | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [closing, setClosing] = useState(false);
+  if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the appraisal cycle" />;
+  if (state.kind !== "ok")
+    return (
+      <>
+        <PageHeader title="Appraisal cycle" />
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      </>
+    );
+  const { cycle: c, counts, appraisals } = state.data;
+  const isOpen = c.status === "open";
+  const unsigned = counts.total - counts.signedOff;
+
+  async function close() {
+    setProblem(null);
+    setClosing(true);
+    const r = await closeCycle(api, c.id, c.version);
+    setClosing(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    setDialog(null);
+    if (r.kind !== "ok") return setProblem(r.kind === "stale" ? "Someone else changed this cycle. It is shown again." : refusal(r));
+    setMessage(`The ${c.year} cycle is closed. Nothing in it changes again.`);
+    reload();
+  }
+
+  return (
+    <>
+      <PageHeader
+        title={`Appraisal ${c.year}`}
+        description={`${dayLabel(c.periodStart)} to ${dayLabel(c.periodEnd)}${c.selfReviewDue ? ` · Self-reviews due ${dayLabel(c.selfReviewDue)}` : " · No self-review"} · Ratings due ${dayLabel(c.managerReviewDue)} · Scale: ${c.ratingLabels.map((l, i) => `${i + 1} ${l}`).join(", ")}`}
+        actions={
+          <>
+            <Link href="/hr/appraisals" className={buttonClass}>
+              All cycles
+            </Link>
+            {manage && isOpen && (
+              <>
+                <button type="button" className={buttonClass} disabled={!!lock} onClick={() => setDialog("dates")}>
+                  Change dates
+                </button>
+                <button type="button" className={buttonClass} disabled={!!lock} onClick={() => setDialog("close")}>
+                  Close cycle
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
+      {manage && lock && isOpen && <LockNote line={lock} />}
+      {message && (
+        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+          {message}
+        </p>
+      )}
+      {problem && <Problem>{problem}</Problem>}
+      <section aria-labelledby="cycle-progress-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+        <h2 id="cycle-progress-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
+          Cycle progress
+          <StatusPill status={isOpen ? "active" : "closed"} label={isOpen ? "Open" : "Closed"} />
+        </h2>
+        <p className="text-[13px] text-ac-fg-2">
+          {counts.signedOff} of {counts.total} appraisals complete.
+        </p>
+        <Progress counts={counts} selfReview={c.selfReviewEnabled} />
+      </section>
+      <section aria-labelledby="cycle-people-h" className={cn(cardClass, "grid min-w-0 gap-3 px-5 py-4")}>
+        <h2 id="cycle-people-h" className="text-[15px] font-semibold text-ac-fg">
+          Appraisals
+        </h2>
+        {appraisals.length === 0 ? (
+          <p className="text-[13px] text-ac-fg-2">Nobody you cover is in this cycle.</p>
+        ) : (
+          <div role="region" aria-label="Appraisals table" tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+            <table className="w-full min-w-[620px] text-left text-[13px]">
+              <thead className="text-[12px] text-ac-muted">
+                <tr className="border-b border-ac-border">
+                  <th scope="col" className="py-2 pr-3 font-medium">Employee</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Appraiser</th>
+                  <th scope="col" className="py-2 pr-3 font-medium">Stage</th>
+                  <th scope="col" className="py-2 font-medium">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {appraisals.map((a) => {
+                  const pill = stagePill(a.stage);
+                  return (
+                    <tr key={a.id} className="border-b border-ac-border last:border-0">
+                      <td className="py-2 pr-3">
+                        <span className="font-medium text-ac-fg">{a.employee.name}</span> <span className="text-ac-muted">{a.employee.employeeCode}</span>
+                        {a.employee.department && <span className="block text-[12px] text-ac-muted">{a.employee.department}</span>}
+                      </td>
+                      <td className="py-2 pr-3 text-ac-fg-2">{a.appraiser ? a.appraiser.name : <span className="text-ac-warning">None yet</span>}</td>
+                      <td className="py-2 pr-3">
+                        <StatusPill status={pill.status} label={pill.label} />
+                      </td>
+                      <td className="py-2 text-right">
+                        <button
+                          type="button"
+                          className={buttonClass}
+                          aria-label={`${a.canSignOff ? "Review and sign off" : a.canChangeAppraiser && !a.appraiser ? "Name appraiser" : "Open"} ${a.employee.name}`}
+                          onClick={() => setViewing(a)}
+                        >
+                          {a.canSignOff ? "Review and sign off" : a.canChangeAppraiser && !a.appraiser ? "Name appraiser" : "Open"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      {viewing && (
+        <AppraisalDialog
+          api={api}
+          row={viewing}
+          others={appraisals}
+          onClose={() => setViewing(null)}
+          onChanged={(m) => {
+            setViewing(null);
+            setMessage(m);
+            reload();
+          }}
+        />
+      )}
+      {dialog === "dates" && (
+        <CycleDialog
+          api={api}
+          existing={c}
+          selfReview={c.selfReviewEnabled}
+          start={{ year: String(c.year), periodStart: c.periodStart, periodEnd: c.periodEnd, selfReviewDue: c.selfReviewDue ?? "", managerReviewDue: c.managerReviewDue }}
+          onOpenChange={(o) => !o && setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            setMessage("The dates are saved.");
+            reload();
+          }}
+        />
+      )}
+      {dialog === "close" && (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setDialog(null)}
+          title={`Close the ${c.year} cycle?`}
+          description={
+            unsigned > 0
+              ? `${unsigned} ${unsigned === 1 ? "appraisal is" : "appraisals are"} not signed off. They stay as they are, and their ratings are never shown to the employees.`
+              : "Every appraisal is signed off."
+          }
+          submitLabel="Close cycle"
+          tone="danger"
+          busy={closing}
+          onSubmit={() => void close()}
+        >
+          <p className="text-[13px] text-ac-fg-2">Nothing in a closed cycle changes again, and it cannot be reopened.</p>
+        </FormDialog>
+      )}
+    </>
+  );
+}

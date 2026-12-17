@@ -78,8 +78,8 @@ describe("AppSidebar", () => {
     const seen: string[] = [];
     // One tab per item: My records gained Payroll (IMP-081), Loans & gratuity (IMP-109),
     // Reimbursements (IMP-113), Announcements (IMP-116) and Policies (IMP-177), and Support & growth's
-    // Help desk (IMP-118) comes before Team, so Approvals is the 16th stop.
-    for (let i = 0; i < 16; i++) {
+    // Help desk (IMP-118) and Appraisals (IMP-183) come before Team, so Approvals is the 17th stop.
+    for (let i = 0; i < 17; i++) {
       await u.tab();
       seen.push(document.activeElement?.textContent ?? "");
     }
@@ -92,6 +92,7 @@ describe("AppSidebar", () => {
       "My assets",
       "Policies",
       "Help desk",
+      "Appraisals",
       "Approvals",
     ])
       expect(
