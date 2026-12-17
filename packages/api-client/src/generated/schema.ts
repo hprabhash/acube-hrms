@@ -6603,6 +6603,152 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/saved": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Saved reports
+         * @description The caller's saved reports, then those shared with a role they hold, each with its schedule; the company's roles to share with; and whether the company sends email (schedules wait until it does).
+         */
+        readonly get: operations["listSavedReports"];
+        readonly put?: never;
+        /**
+         * Save a report view
+         * @description A name of 1 to 100 characters, unique among the caller's saved reports whatever the case (422 /name, 409 name_taken), a report the caller may run now (403 otherwise), a period (fixed dates of at most 366 days: 422 /to), optional branch and department of the company (422 /branchId, /departmentId) and roles to share with (422 /sharedRoleIds).
+         */
+        readonly post: operations["createSavedReport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/saved/{savedReportId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A saved report
+         * @description Its definition, sharing and schedule (recipients for the owner only), for its owner or a holder of a role it is shared with. 404 for anyone else.
+         */
+        readonly get: operations["getSavedReport"];
+        /**
+         * Change a saved report
+         * @description Its name, period, filters and the roles it is shared with; the report itself never changes. The owner only.
+         */
+        readonly put: operations["updateSavedReport"];
+        readonly post?: never;
+        /**
+         * Delete a saved report
+         * @description With its shares and schedule. The owner only. Nothing else is deleted.
+         */
+        readonly delete: operations["deleteSavedReport"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/saved/{savedReportId}/audience": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Who may receive a saved report's schedule
+         * @description Active users of the company who can open it (reports.view, and the owner or a holder of a role it is shared with). The owner only.
+         */
+        readonly get: operations["getSavedReportAudience"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/saved/{savedReportId}/export": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export a saved report as CSV
+         * @description Runs the report as runSavedReport does and returns its table as CSV (formula-like text is prefixed with an apostrophe). Every export is audited with the report, period and row count, never the figures.
+         */
+        readonly post: operations["exportSavedReport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/saved/{savedReportId}/run": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Run a saved report
+         * @description The report run now with its period resolved on the company's today, under the caller's own permissions: the report's module codes (403 without them) and only the people the caller's grants cover, whatever branch was saved.
+         */
+        readonly get: operations["runSavedReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/saved/{savedReportId}/schedule": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Schedule a saved report
+         * @description Weekly on a weekday (422 /weekday), monthly or quarterly on a day 1 to 28 (422 /dayOfMonth), at a time in the company's time zone, to people who can open it (422 /recipientIds). Replaces any schedule; the next day is the first matching day from today. Sent only once the company sends email; the email carries a link, never the figures. The owner only.
+         */
+        readonly put: operations["setReportSchedule"];
+        readonly post?: never;
+        /**
+         * Stop a saved report's schedule
+         * @description The owner only. 404 when it has none.
+         */
+        readonly delete: operations["removeReportSchedule"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/timesheet-hours": {
         readonly parameters: {
             readonly query?: never;
@@ -11728,6 +11874,11 @@ export type components = {
             readonly id: string;
             readonly name: string;
         };
+        /**
+         * @description Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
+         * @enum {string}
+         */
+        readonly ReportCadence: "weekly" | "monthly" | "quarterly";
         readonly ReportDepartment: {
             /** Format: uuid */
             readonly id: string;
@@ -11739,6 +11890,32 @@ export type components = {
             readonly kind: "earning" | "deduction";
             readonly name: string;
             readonly value: components["schemas"]["Rupees"];
+        };
+        readonly ReportSchedule: {
+            readonly cadence: components["schemas"]["ReportCadence"];
+            /** @description The day of a monthly or quarterly schedule; null for a weekly one. */
+            readonly dayOfMonth: number | null;
+            /** Format: date-time */
+            readonly lastSentAt: string | null;
+            /**
+             * Format: date
+             * @description The next day it is due. Until the company sends email, a due schedule waits.
+             */
+            readonly nextRunOn: string;
+            /** @description Who it tells (the owner's view only; null for anyone else). */
+            readonly recipients: readonly components["schemas"]["UserRef"][] | null;
+            /** @description The time of day in the company's time zone. */
+            readonly sendTime: string;
+            /** @description ISO weekday (1 Monday) of a weekly schedule; null otherwise. */
+            readonly weekday: number | null;
+        };
+        readonly ReportScheduleInput: {
+            readonly cadence: components["schemas"]["ReportCadence"];
+            readonly dayOfMonth?: number | null;
+            /** @description Users of the company who can open the saved report (getSavedReportAudience); 422 /recipientIds otherwise. */
+            readonly recipientIds: readonly string[];
+            readonly sendTime: string;
+            readonly weekday?: number | null;
         };
         /** @description Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate. */
         readonly ResourcePlanner: {
@@ -12017,6 +12194,113 @@ export type components = {
             readonly breakdown?: components["schemas"]["SalaryTemplateBreakdown"];
             readonly structure: components["schemas"]["SalaryStructure"];
             readonly template: components["schemas"]["SalaryTemplate"];
+        };
+        readonly SavedReport: {
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly department: components["schemas"]["Ref"] | null;
+            /** Format: date */
+            readonly from: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Whether the caller owns it (only the owner changes, shares, schedules or deletes it). */
+            readonly mine: boolean;
+            readonly name: string;
+            readonly owner: components["schemas"]["UserRef"];
+            readonly period: components["schemas"]["SavedReportPeriod"];
+            readonly reportKey: components["schemas"]["SavedReportKey"];
+            readonly schedule: components["schemas"]["ReportSchedule"] | null;
+            /** @description The roles it is shared with. */
+            readonly sharedWith: readonly components["schemas"]["Ref"][];
+            /** Format: date */
+            readonly to: string | null;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly SavedReportAudience: {
+            /** @description Active users of the company who can open the saved report, by name. */
+            readonly data: readonly components["schemas"]["UserRef"][];
+        };
+        /** @description The saved report's table as CSV, run under the caller's permissions; every export is audited. */
+        readonly SavedReportExport: {
+            /** @description The CSV file (UTF-8 with a byte order mark), base64-encoded. */
+            readonly content: string;
+            readonly fileName: string;
+            /** @enum {string} */
+            readonly mediaType: "text/csv";
+            readonly rows: number;
+        };
+        readonly SavedReportInput: {
+            /** Format: uuid */
+            readonly branchId?: string | null;
+            /** Format: uuid */
+            readonly departmentId?: string | null;
+            /**
+             * Format: date
+             * @description The first day, for a fixed period only.
+             */
+            readonly from?: string | null;
+            /** @description 1 to 100 characters, unique among the caller's saved reports whatever the case (409 name_taken). */
+            readonly name: string;
+            readonly period: components["schemas"]["SavedReportPeriod"];
+            readonly reportKey: components["schemas"]["SavedReportKey"];
+            /** @description Roles of the company whose holders (with reports.view) may open it. None by default. */
+            readonly sharedRoleIds?: readonly string[];
+            /**
+             * Format: date
+             * @description The last day, for a fixed period only.
+             */
+            readonly to?: string | null;
+        };
+        /**
+         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+         * @enum {string}
+         */
+        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets";
+        /**
+         * @description A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
+         * @enum {string}
+         */
+        readonly SavedReportPeriod: "this_month" | "last_month" | "this_quarter" | "last_quarter" | "this_financial_year" | "last_financial_year" | "fixed_dates";
+        /** @description The saved report run now under the caller's own permissions; only its report's field is set. */
+        readonly SavedReportRun: {
+            readonly attendance: components["schemas"]["AttendanceReport"] | null;
+            /** Format: date */
+            readonly from: string;
+            readonly headcount: components["schemas"]["HeadcountReport"] | null;
+            readonly leave: components["schemas"]["LeaveReport"] | null;
+            readonly movement: components["schemas"]["MovementReport"] | null;
+            readonly savedReport: components["schemas"]["SavedReport"];
+            readonly timesheets: components["schemas"]["TimesheetReport"] | null;
+            /**
+             * Format: date
+             * @description The period's last day (headcount counts on it).
+             */
+            readonly to: string;
+        };
+        readonly SavedReports: {
+            /** @description The caller's saved reports, then those shared with a role they hold. */
+            readonly data: readonly components["schemas"]["SavedReport"][];
+            /** @description Whether the company sends email now (IMP-172); schedules wait until it does. */
+            readonly emailReady: boolean;
+            /** @description The company's roles, to share with. */
+            readonly roles: readonly components["schemas"]["Ref"][];
+        };
+        /** @description Everything but the report, which never changes. */
+        readonly SavedReportUpdate: {
+            /** Format: uuid */
+            readonly branchId?: string | null;
+            /** Format: uuid */
+            readonly departmentId?: string | null;
+            /** Format: date */
+            readonly from?: string | null;
+            readonly name: string;
+            readonly period: components["schemas"]["SavedReportPeriod"];
+            readonly sharedRoleIds: readonly string[];
+            /** Format: date */
+            readonly to?: string | null;
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
@@ -37933,6 +38217,619 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listSavedReports: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The saved reports. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e180",
+                     *           "name": "Headcount last month",
+                     *           "reportKey": "headcount",
+                     *           "period": "last_month",
+                     *           "from": null,
+                     *           "to": null,
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "department": null,
+                     *           "owner": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Hema HR"
+                     *           },
+                     *           "mine": true,
+                     *           "sharedWith": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000e181",
+                     *               "name": "HR"
+                     *             }
+                     *           ],
+                     *           "schedule": {
+                     *             "cadence": "monthly",
+                     *             "weekday": null,
+                     *             "dayOfMonth": 1,
+                     *             "sendTime": "09:00",
+                     *             "nextRunOn": "2027-01-01",
+                     *             "lastSentAt": null,
+                     *             "recipients": [
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a1",
+                     *                 "displayName": "Hema HR"
+                     *               }
+                     *             ]
+                     *           },
+                     *           "createdAt": "2026-12-17T09:00:00Z",
+                     *           "updatedAt": "2026-12-17T09:00:00Z",
+                     *           "version": "\"1\""
+                     *         }
+                     *       ],
+                     *       "roles": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e181",
+                     *           "name": "HR"
+                     *         }
+                     *       ],
+                     *       "emailReady": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReports"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createSavedReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Headcount last month",
+                 *       "reportKey": "headcount",
+                 *       "period": "last_month",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "departmentId": null,
+                 *       "sharedRoleIds": [
+                 *         "00000000-0000-7000-8000-00000000e181"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SavedReportInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e180",
+                     *       "name": "Headcount last month",
+                     *       "reportKey": "headcount",
+                     *       "period": "last_month",
+                     *       "from": null,
+                     *       "to": null,
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": null,
+                     *       "owner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Hema HR"
+                     *       },
+                     *       "mine": true,
+                     *       "sharedWith": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e181",
+                     *           "name": "HR"
+                     *         }
+                     *       ],
+                     *       "schedule": null,
+                     *       "createdAt": "2026-12-17T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:00:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getSavedReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The saved report. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e180",
+                     *       "name": "Headcount last month",
+                     *       "reportKey": "headcount",
+                     *       "period": "last_month",
+                     *       "from": null,
+                     *       "to": null,
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": null,
+                     *       "owner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Hema HR"
+                     *       },
+                     *       "mine": true,
+                     *       "sharedWith": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e181",
+                     *           "name": "HR"
+                     *         }
+                     *       ],
+                     *       "schedule": {
+                     *         "cadence": "monthly",
+                     *         "weekday": null,
+                     *         "dayOfMonth": 1,
+                     *         "sendTime": "09:00",
+                     *         "nextRunOn": "2027-01-01",
+                     *         "lastSentAt": null,
+                     *         "recipients": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Hema HR"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "createdAt": "2026-12-17T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:00:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateSavedReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Headcount last month",
+                 *       "period": "last_month",
+                 *       "branchId": null,
+                 *       "departmentId": null,
+                 *       "sharedRoleIds": []
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SavedReportUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e180",
+                     *       "name": "Headcount last month",
+                     *       "reportKey": "headcount",
+                     *       "period": "last_month",
+                     *       "from": null,
+                     *       "to": null,
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": null,
+                     *       "owner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Hema HR"
+                     *       },
+                     *       "mine": true,
+                     *       "sharedWith": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e181",
+                     *           "name": "HR"
+                     *         }
+                     *       ],
+                     *       "schedule": {
+                     *         "cadence": "monthly",
+                     *         "weekday": null,
+                     *         "dayOfMonth": 1,
+                     *         "sendTime": "09:00",
+                     *         "nextRunOn": "2027-01-01",
+                     *         "lastSentAt": null,
+                     *         "recipients": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Hema HR"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "createdAt": "2026-12-17T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:00:00Z",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly deleteSavedReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getSavedReportAudience: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The people. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a1",
+                     *           "displayName": "Hema HR"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportAudience"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportSavedReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The CSV. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "fileName": "headcount-2026-11-30.csv",
+                     *       "mediaType": "text/csv",
+                     *       "content": "77u/QnJhbmNoLERlcGFydG1lbnQsUGVvcGxlDQo=",
+                     *       "rows": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly runSavedReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "savedReport": {
+                     *         "id": "00000000-0000-7000-8000-00000000e180",
+                     *         "name": "Headcount last month",
+                     *         "reportKey": "headcount",
+                     *         "period": "last_month",
+                     *         "from": null,
+                     *         "to": null,
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office A"
+                     *         },
+                     *         "department": null,
+                     *         "owner": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a1",
+                     *           "displayName": "Hema HR"
+                     *         },
+                     *         "mine": true,
+                     *         "sharedWith": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000e181",
+                     *             "name": "HR"
+                     *           }
+                     *         ],
+                     *         "schedule": {
+                     *           "cadence": "monthly",
+                     *           "weekday": null,
+                     *           "dayOfMonth": 1,
+                     *           "sendTime": "09:00",
+                     *           "nextRunOn": "2027-01-01",
+                     *           "lastSentAt": null,
+                     *           "recipients": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-0000000000a1",
+                     *               "displayName": "Hema HR"
+                     *             }
+                     *           ]
+                     *         },
+                     *         "createdAt": "2026-12-17T09:00:00Z",
+                     *         "updatedAt": "2026-12-17T09:00:00Z",
+                     *         "version": "\"1\""
+                     *       },
+                     *       "from": "2026-11-01",
+                     *       "to": "2026-11-30",
+                     *       "headcount": {
+                     *         "on": "2026-11-30",
+                     *         "total": 12,
+                     *         "rows": [
+                     *           {
+                     *             "branch": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a2",
+                     *               "name": "Head office A"
+                     *             },
+                     *             "department": null,
+                     *             "total": 12
+                     *           }
+                     *         ]
+                     *       },
+                     *       "movement": null,
+                     *       "leave": null,
+                     *       "attendance": null,
+                     *       "timesheets": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportRun"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setReportSchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "cadence": "monthly",
+                 *       "dayOfMonth": 1,
+                 *       "sendTime": "09:00",
+                 *       "recipientIds": [
+                 *         "00000000-0000-7000-8000-0000000000a1"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReportScheduleInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Scheduled. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e180",
+                     *       "name": "Headcount last month",
+                     *       "reportKey": "headcount",
+                     *       "period": "last_month",
+                     *       "from": null,
+                     *       "to": null,
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": null,
+                     *       "owner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Hema HR"
+                     *       },
+                     *       "mine": true,
+                     *       "sharedWith": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e181",
+                     *           "name": "HR"
+                     *         }
+                     *       ],
+                     *       "schedule": {
+                     *         "cadence": "monthly",
+                     *         "weekday": null,
+                     *         "dayOfMonth": 1,
+                     *         "sendTime": "09:00",
+                     *         "nextRunOn": "2027-01-01",
+                     *         "lastSentAt": null,
+                     *         "recipients": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Hema HR"
+                     *           }
+                     *         ]
+                     *       },
+                     *       "createdAt": "2026-12-17T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:00:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeReportSchedule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly savedReportId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

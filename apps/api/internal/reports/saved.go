@@ -1,0 +1,905 @@
+package reports
+
+// Saved reports (IMP-180; owner decision 2026-12-16 item 23; RPT-002). A reports.view holder saves a
+// report with its period and filters, names it and may share it with roles of the company. A saved
+// report keeps no figures: whoever opens it runs the report again here, under their own binding, so
+// the report's module codes, the branch scope of their reports.view grant and the module tables'
+// policies all apply to them, whatever was saved; sharing never widens what a viewer sees (migration
+// 00086 lets holders of a shared role read the saved definition only). Only the owner changes, shares,
+// schedules or deletes it. A schedule tells chosen people of the company, by email with a link and
+// never the figures, once the company sends email (IMP-172; the worker's job, app.report_schedules_run).
+// Exports are built here from the same run and audited (report.saved_exported) with the report,
+// period and row count only.
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+func (x problem) VisitListSavedReportsResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitCreateSavedReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetSavedReportResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitUpdateSavedReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitDeleteSavedReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitRunSavedReportResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitExportSavedReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetSavedReportAudienceResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSetReportScheduleResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitRemoveReportScheduleResponse(w http.ResponseWriter) error   { return x.Write(w) }
+
+func savedAudit(ctx context.Context, tx db.Tx, b db.Binding, action string, id openapi_types.UUID, details map[string]string) error {
+	return db.RecordAuditDetails(ctx, tx, b, action, "saved_report", id.String(), httpx.RequestIDFrom(ctx), details)
+}
+
+// ---- Periods ----
+
+// The saved periods (the generated names of enum values that no other enum shares carry no prefix,
+// so they are named here).
+const (
+	periodThisMonth         = api.SavedReportPeriod("this_month")
+	periodLastMonth         = api.SavedReportPeriod("last_month")
+	periodThisQuarter       = api.SavedReportPeriod("this_quarter")
+	periodLastQuarter       = api.SavedReportPeriod("last_quarter")
+	periodThisFinancialYear = api.SavedReportPeriod("this_financial_year")
+	periodLastFinancialYear = api.SavedReportPeriod("last_financial_year")
+	periodFixedDates        = api.SavedReportPeriod("fixed_dates")
+)
+
+// Resolve gives a saved period's first and last day on the company's today: this month, quarter or
+// financial year end today; last ones are whole; quarters are those of the financial year (from 1
+// April, so they start in January, April, July and October); fixed dates are as saved.
+func Resolve(p api.SavedReportPeriod, from, to *openapi_types.Date, today time.Time) (time.Time, time.Time, error) {
+	d := func(y int, m time.Month, day int) time.Time { return time.Date(y, m, day, 0, 0, 0, 0, time.UTC) }
+	t := d(today.Year(), today.Month(), today.Day())
+	month := d(t.Year(), t.Month(), 1)
+	quarter := d(t.Year(), time.Month((int(t.Month())-1)/3*3+1), 1)
+	fy := d(t.Year(), time.April, 1)
+	if t.Month() < time.April {
+		fy = d(t.Year()-1, time.April, 1)
+	}
+	switch p {
+	case periodThisMonth:
+		return month, t, nil
+	case periodLastMonth:
+		return month.AddDate(0, -1, 0), month.AddDate(0, 0, -1), nil
+	case periodThisQuarter:
+		return quarter, t, nil
+	case periodLastQuarter:
+		return quarter.AddDate(0, -3, 0), quarter.AddDate(0, 0, -1), nil
+	case periodThisFinancialYear:
+		return fy, t, nil
+	case periodLastFinancialYear:
+		return fy.AddDate(-1, 0, 0), fy.AddDate(0, 0, -1), nil
+	case periodFixedDates:
+		if from == nil || to == nil {
+			return time.Time{}, time.Time{}, module.Invalid("/from", "required", "Choose the first and last day.")
+		}
+		return from.Time, to.Time, nil
+	}
+	return time.Time{}, time.Time{}, module.Invalid("/period", "invalid", "Choose a period.")
+}
+
+// ---- Checking input ----
+
+func checkName(name string) (string, error) {
+	n := strings.TrimSpace(name)
+	if c := utf8.RuneCountInString(n); c < 1 || c > 100 || !plain(n) {
+		return "", module.Invalid("/name", "invalid", "Give the saved report a name of 1 to 100 characters.")
+	}
+	return n, nil
+}
+
+// plain reports whether s holds no control or bidirectional characters.
+func plain(s string) bool {
+	if !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) {
+			return false
+		}
+	}
+	return true
+}
+
+// definition is a saved report's period and filters, checked.
+type definition struct {
+	period             api.SavedReportPeriod
+	from, to           *openapi_types.Date
+	branch, department *openapi_types.UUID
+	roles              []openapi_types.UUID
+}
+
+func checkDefinition(ctx context.Context, tx db.Tx, d definition) (definition, error) {
+	if _, _, err := Resolve(d.period, d.from, d.to, time.Now()); err != nil {
+		return d, err
+	}
+	if d.period == periodFixedDates {
+		if err := period(*d.from, *d.to); err != nil {
+			return d, err
+		}
+	} else {
+		d.from, d.to = nil, nil
+	}
+	for _, c := range []struct {
+		id      *openapi_types.UUID
+		table   string
+		pointer string
+		message string
+	}{{d.branch, "branches", "/branchId", "Choose a branch of the company."}, {d.department, "departments", "/departmentId", "Choose a department of the company."}} {
+		if c.id == nil {
+			continue
+		}
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM `+c.table+` WHERE tenant_id = app.current_tenant_id() AND id = $1)`, *c.id).Scan(&ok); err != nil {
+			return d, err
+		}
+		if !ok {
+			return d, module.Invalid(c.pointer, "not_found", c.message)
+		}
+	}
+	seen := map[openapi_types.UUID]bool{}
+	roles := []openapi_types.UUID{}
+	for _, r := range d.roles {
+		if !seen[r] {
+			seen[r] = true
+			roles = append(roles, r)
+		}
+	}
+	if len(roles) > 20 {
+		return d, module.Invalid("/sharedRoleIds", "too_many", "Share with at most 20 roles.")
+	}
+	var n int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM roles WHERE tenant_id = app.current_tenant_id() AND id = ANY($1)`, roles).Scan(&n); err != nil {
+		return d, err
+	}
+	if n != len(roles) {
+		return d, module.Invalid("/sharedRoleIds", "not_found", "Share with roles of the company only.")
+	}
+	d.roles = roles
+	return d, nil
+}
+
+func nameTaken(err error) error {
+	if db.SQLState(err) == db.StateUnique {
+		return module.Conflict("name_taken", "You already have a saved report with this name")
+	}
+	return err
+}
+
+// ---- Reading ----
+
+const savedSelect = `SELECT r.id, r.name, r.report_key, r.period, r.from_date, r.to_date,
+	r.branch_id, br.name, r.department_id, dp.name, r.owner_user_id, ou.display_name, r.owner_user_id = $1,
+	r.created_at, r.updated_at, r.version,
+	s.id, s.cadence, s.weekday, s.day_of_month, to_char(s.send_time, 'HH24:MI'), s.next_run_on, s.last_sent_at
+	FROM saved_reports r
+	LEFT JOIN branches br ON br.tenant_id = r.tenant_id AND br.id = r.branch_id
+	LEFT JOIN departments dp ON dp.tenant_id = r.tenant_id AND dp.id = r.department_id
+	LEFT JOIN users ou ON ou.tenant_id = r.tenant_id AND ou.id = r.owner_user_id
+	LEFT JOIN report_schedules s ON s.tenant_id = r.tenant_id AND s.saved_report_id = r.id
+	WHERE r.tenant_id = app.current_tenant_id() `
+
+// readSaved reads the saved reports the caller may open (the table's policies), narrowed by where:
+// the caller's own first, then by name, each with its roles, schedule and (the owner's only) recipients.
+func readSaved(ctx context.Context, tx db.Tx, b db.Binding, where string, args ...any) ([]api.SavedReport, error) {
+	rows, err := tx.Query(ctx, savedSelect+where+` ORDER BY 13 DESC, lower(r.name), r.id`, append([]any{b.UserID}, args...)...)
+	if err != nil {
+		return nil, err
+	}
+	out := []api.SavedReport{}
+	schedules := map[openapi_types.UUID]int{}
+	for rows.Next() {
+		var s api.SavedReport
+		var key, per string
+		var from, to *time.Time
+		var bid, did *openapi_types.UUID
+		var bname, dname, oname *string
+		var version int
+		var sid *openapi_types.UUID
+		var cadence, sendTime *string
+		var weekday, dom *int
+		var next *time.Time
+		var last *time.Time
+		if err := rows.Scan(&s.Id, &s.Name, &key, &per, &from, &to, &bid, &bname, &did, &dname, &s.Owner.Id, &oname, &s.Mine,
+			&s.CreatedAt, &s.UpdatedAt, &version, &sid, &cadence, &weekday, &dom, &sendTime, &next, &last); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		s.ReportKey, s.Period, s.Version = api.SavedReportKey(key), api.SavedReportPeriod(per), etag(version)
+		if from != nil {
+			s.From = &openapi_types.Date{Time: *from}
+		}
+		if to != nil {
+			s.To = &openapi_types.Date{Time: *to}
+		}
+		if bid != nil && bname != nil {
+			s.Branch = &api.Ref{Id: *bid, Name: *bname}
+		}
+		if did != nil && dname != nil {
+			s.Department = &api.Ref{Id: *did, Name: *dname}
+		}
+		if oname != nil {
+			s.Owner.DisplayName = *oname
+		}
+		s.SharedWith = []api.Ref{}
+		if sid != nil {
+			s.Schedule = &api.ReportSchedule{Cadence: api.ReportCadence(*cadence), Weekday: weekday, DayOfMonth: dom, SendTime: *sendTime,
+				NextRunOn: openapi_types.Date{Time: *next}, LastSentAt: last}
+			if s.Mine {
+				schedules[*sid] = len(out)
+				s.Schedule.Recipients = &[]api.UserRef{}
+			}
+		}
+		out = append(out, s)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) == 0 {
+		return out, nil
+	}
+	at := map[openapi_types.UUID]int{}
+	ids := make([]openapi_types.UUID, 0, len(out))
+	for i, s := range out {
+		at[s.Id] = i
+		ids = append(ids, s.Id)
+	}
+	shares, err := tx.Query(ctx, `SELECT s.saved_report_id, ro.id, ro.name FROM saved_report_shares s
+		JOIN roles ro ON ro.tenant_id = s.tenant_id AND ro.id = s.role_id
+		WHERE s.tenant_id = app.current_tenant_id() AND s.saved_report_id = ANY($1) ORDER BY lower(ro.name), ro.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	for shares.Next() {
+		var rid openapi_types.UUID
+		var r api.Ref
+		if err := shares.Scan(&rid, &r.Id, &r.Name); err != nil {
+			shares.Close()
+			return nil, err
+		}
+		out[at[rid]].SharedWith = append(out[at[rid]].SharedWith, r)
+	}
+	shares.Close()
+	if err := shares.Err(); err != nil {
+		return nil, err
+	}
+	if len(schedules) == 0 {
+		return out, nil
+	}
+	sids := make([]openapi_types.UUID, 0, len(schedules))
+	for id := range schedules {
+		sids = append(sids, id)
+	}
+	// The policies show the recipients to the report's owner only.
+	recipients, err := tx.Query(ctx, `SELECT x.schedule_id, u.id, u.display_name FROM report_schedule_recipients x
+		JOIN users u ON u.tenant_id = x.tenant_id AND u.id = x.user_id
+		WHERE x.tenant_id = app.current_tenant_id() AND x.schedule_id = ANY($1) ORDER BY lower(u.display_name), u.id`, sids)
+	if err != nil {
+		return nil, err
+	}
+	defer recipients.Close()
+	for recipients.Next() {
+		var sid openapi_types.UUID
+		var u api.UserRef
+		if err := recipients.Scan(&sid, &u.Id, &u.DisplayName); err != nil {
+			return nil, err
+		}
+		list := out[schedules[sid]].Schedule.Recipients
+		*list = append(*list, u)
+	}
+	return out, recipients.Err()
+}
+
+func readOne(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (api.SavedReport, error) {
+	list, err := readSaved(ctx, tx, b, `AND r.id = $2`, id)
+	if err != nil {
+		return api.SavedReport{}, err
+	}
+	if len(list) == 0 {
+		return api.SavedReport{}, module.NotFound()
+	}
+	return list[0], nil
+}
+
+// owned answers 404 for a saved report the caller may not open and 403 for one they may open but
+// do not own.
+func owned(ctx context.Context, tx db.Tx, id openapi_types.UUID) error {
+	var sees, owns bool
+	if err := tx.QueryRow(ctx, `SELECT app.bound_user_sees_saved_report($1), app.bound_user_owns_saved_report($1)`, id).Scan(&sees, &owns); err != nil {
+		return err
+	}
+	if !sees {
+		return module.NotFound()
+	}
+	if !owns {
+		return module.Refuse(httpx.Forbidden())
+	}
+	return nil
+}
+
+// etag is a saved report's row version as an ETag.
+func etag(version int) string { return `"` + strconv.Itoa(version) + `"` }
+
+// parseVersion reads an If-Match value written by etag: a strong tag only (412 otherwise).
+func parseVersion(ifMatch string) (int, error) {
+	s := strings.TrimSpace(ifMatch)
+	if len(s) < 3 || s[0] != '"' || s[len(s)-1] != '"' {
+		return 0, module.Refuse(httpx.StaleVersion())
+	}
+	n, err := strconv.Atoi(s[1 : len(s)-1])
+	if err != nil || n < 1 {
+		return 0, module.Refuse(httpx.StaleVersion())
+	}
+	return n, nil
+}
+
+// companyToday is the bound company's date today (as app.company_today, which acube_app cannot run).
+func companyToday(ctx context.Context, tx db.Tx) (time.Time, error) {
+	var day time.Time
+	err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t WHERE t.id = app.current_tenant_id()`).Scan(&day)
+	return day, err
+}
+
+func replaceShares(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID, roles []openapi_types.UUID) error {
+	if _, err := tx.Exec(ctx, `DELETE FROM saved_report_shares WHERE tenant_id = app.current_tenant_id() AND saved_report_id = $1`, id); err != nil {
+		return err
+	}
+	if len(roles) == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO saved_report_shares (tenant_id, saved_report_id, role_id) SELECT $1, $2, unnest($3::uuid[])`, b.TenantID, id, roles)
+	return err
+}
+
+// ---- Handlers ----
+
+func (h *Handlers) ListSavedReports(ctx context.Context, _ api.ListSavedReportsRequestObject) (api.ListSavedReportsResponseObject, error) {
+	out := api.SavedReports{Data: []api.SavedReport{}, Roles: []api.Ref{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, "reports.view"); err != nil {
+			return err
+		}
+		var err error
+		if out.Data, err = readSaved(ctx, tx, b, ``); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id, name FROM roles WHERE tenant_id = app.current_tenant_id() ORDER BY lower(name), id`)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var r api.Ref
+			if err := rows.Scan(&r.Id, &r.Name); err != nil {
+				rows.Close()
+				return err
+			}
+			out.Roles = append(out.Roles, r)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT app.report_email_ready()`).Scan(&out.EmailReady)
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListSavedReports200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) CreateSavedReport(ctx context.Context, req api.CreateSavedReportRequestObject) (api.CreateSavedReportResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reports: no body")
+	}
+	in := *req.Body
+	var out api.SavedReport
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		codes, known := moduleCodes[in.ReportKey]
+		if !known {
+			return module.Invalid("/reportKey", "invalid", "Choose a report.")
+		}
+		// The owner must be able to run it now.
+		if err := need(ctx, tx, codes...); err != nil {
+			return err
+		}
+		name, err := checkName(in.Name)
+		if err != nil {
+			return err
+		}
+		var roles []openapi_types.UUID
+		if in.SharedRoleIds != nil {
+			roles = *in.SharedRoleIds
+		}
+		d, err := checkDefinition(ctx, tx, definition{period: in.Period, from: in.From, to: in.To, branch: in.BranchId, department: in.DepartmentId, roles: roles})
+		if err != nil {
+			return err
+		}
+		var id openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO saved_reports (tenant_id, report_key, name, period, from_date, to_date, branch_id, department_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`, b.TenantID, string(in.ReportKey), name, string(d.period),
+			dateOf(d.from), dateOf(d.to), d.branch, d.department).Scan(&id); err != nil {
+			return nameTaken(err)
+		}
+		if err := replaceShares(ctx, tx, b, id, d.roles); err != nil {
+			return err
+		}
+		if out, err = readOne(ctx, tx, b, id); err != nil {
+			return err
+		}
+		return savedAudit(ctx, tx, b, "report.saved_created", id, map[string]string{"reportKey": string(in.ReportKey), "period": string(d.period),
+			"sharedRoles": strconv.Itoa(len(d.roles))})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.CreateSavedReport201JSONResponse{Body: out, Headers: api.CreateSavedReport201ResponseHeaders{
+		ETag: module.Ptr(out.Version), Location: module.Location("/reports/saved/%s", out.Id)}}, nil
+}
+
+func dateOf(d *openapi_types.Date) *time.Time {
+	if d == nil {
+		return nil
+	}
+	return &d.Time
+}
+
+func (h *Handlers) GetSavedReport(ctx context.Context, req api.GetSavedReportRequestObject) (api.GetSavedReportResponseObject, error) {
+	var out api.SavedReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, "reports.view"); err != nil {
+			return err
+		}
+		var err error
+		out, err = readOne(ctx, tx, b, req.SavedReportId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetSavedReport200JSONResponse{Body: out, Headers: api.GetSavedReport200ResponseHeaders{ETag: module.Ptr(out.Version)}}, nil
+}
+
+func sameRoles(a []api.Ref, b []openapi_types.UUID) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	set := map[openapi_types.UUID]bool{}
+	for _, r := range a {
+		set[r.Id] = true
+	}
+	for _, id := range b {
+		if !set[id] {
+			return false
+		}
+	}
+	return true
+}
+
+func sameDate(a, b *openapi_types.Date) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && a.Time.Equal(b.Time))
+}
+
+func sameRef(a *api.Ref, b *openapi_types.UUID) bool {
+	return (a == nil && b == nil) || (a != nil && b != nil && a.Id == *b)
+}
+
+func (h *Handlers) UpdateSavedReport(ctx context.Context, req api.UpdateSavedReportRequestObject) (api.UpdateSavedReportResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reports: no body")
+	}
+	in := *req.Body
+	var out api.SavedReport
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := owned(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		version, err := parseVersion(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		name, err := checkName(in.Name)
+		if err != nil {
+			return err
+		}
+		d, err := checkDefinition(ctx, tx, definition{period: in.Period, from: in.From, to: in.To, branch: in.BranchId, department: in.DepartmentId, roles: in.SharedRoleIds})
+		if err != nil {
+			return err
+		}
+		current, err := readOne(ctx, tx, b, req.SavedReportId)
+		if err != nil {
+			return err
+		}
+		if current.Version != etag(version) {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		if current.Name == name && current.Period == d.period && sameDate(current.From, d.from) && sameDate(current.To, d.to) &&
+			sameRef(current.Branch, d.branch) && sameRef(current.Department, d.department) && sameRoles(current.SharedWith, d.roles) {
+			out = current // nothing changed: nothing to record
+			return nil
+		}
+		tag, err := tx.Exec(ctx, `UPDATE saved_reports SET name = $3, period = $4, from_date = $5, to_date = $6, branch_id = $7, department_id = $8
+			WHERE tenant_id = app.current_tenant_id() AND id = $1 AND version = $2`,
+			req.SavedReportId, version, name, string(d.period), dateOf(d.from), dateOf(d.to), d.branch, d.department)
+		if err != nil {
+			return nameTaken(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		if err := replaceShares(ctx, tx, b, req.SavedReportId, d.roles); err != nil {
+			return err
+		}
+		// People who can no longer open it stop receiving its schedule.
+		if _, err := tx.Exec(ctx, `DELETE FROM report_schedule_recipients x USING report_schedules s
+			WHERE s.tenant_id = x.tenant_id AND s.id = x.schedule_id AND s.saved_report_id = $1
+			  AND x.user_id NOT IN (SELECT a.user_id FROM app.saved_report_audience($1) a)`, req.SavedReportId); err != nil {
+			return err
+		}
+		if out, err = readOne(ctx, tx, b, req.SavedReportId); err != nil {
+			return err
+		}
+		return savedAudit(ctx, tx, b, "report.saved_updated", req.SavedReportId, map[string]string{"period": string(d.period),
+			"sharedRoles": strconv.Itoa(len(d.roles))})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UpdateSavedReport200JSONResponse{Body: out, Headers: api.UpdateSavedReport200ResponseHeaders{ETag: module.Ptr(out.Version)}}, nil
+}
+
+func (h *Handlers) DeleteSavedReport(ctx context.Context, req api.DeleteSavedReportRequestObject) (api.DeleteSavedReportResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := owned(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		var key string
+		err := tx.QueryRow(ctx, `DELETE FROM saved_reports WHERE tenant_id = app.current_tenant_id() AND id = $1 RETURNING report_key`, req.SavedReportId).Scan(&key)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		} else if err != nil {
+			return err
+		}
+		return savedAudit(ctx, tx, b, "report.saved_deleted", req.SavedReportId, map[string]string{"reportKey": key})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.DeleteSavedReport204Response{}, nil
+}
+
+// run runs the saved report now, under the caller's binding: 404 when they may not open it, 403
+// without the report's codes.
+func run(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (api.SavedReportRun, error) {
+	var out api.SavedReportRun
+	if err := module.Need(ctx, tx, "reports.view"); err != nil {
+		return out, err
+	}
+	s, err := readOne(ctx, tx, b, id)
+	if err != nil {
+		return out, err
+	}
+	if err := need(ctx, tx, moduleCodes[s.ReportKey]...); err != nil {
+		return out, err
+	}
+	today, err := companyToday(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	f, t, err := Resolve(s.Period, s.From, s.To, today)
+	if err != nil {
+		return out, err
+	}
+	from, to := openapi_types.Date{Time: f}, openapi_types.Date{Time: t}
+	out.SavedReport, out.From, out.To = s, from, to
+	sc := scope{}
+	if s.Branch != nil {
+		sc.Branch = &s.Branch.Id
+	}
+	if s.Department != nil {
+		sc.Department = &s.Department.Id
+	}
+	switch s.ReportKey {
+	case api.SavedReportKeyHeadcount:
+		r, err := headcountOf(ctx, tx, to, sc)
+		out.Headcount = &r
+		return out, err
+	case api.SavedReportKeyMovement:
+		r, err := movementOf(ctx, tx, from, to, sc)
+		out.Movement = &r
+		return out, err
+	case api.SavedReportKeyLeave:
+		r, err := leaveOf(ctx, tx, from, to, sc)
+		out.Leave = &r
+		return out, err
+	case api.SavedReportKeyAttendance:
+		r, err := attendanceOf(ctx, tx, from, to, sc)
+		out.Attendance = &r
+		return out, err
+	case api.SavedReportKeyTimesheets:
+		r, err := timesheetsOf(ctx, tx, from, to, sc)
+		out.Timesheets = &r
+		return out, err
+	}
+	return out, fmt.Errorf("reports: unknown saved report %q", s.ReportKey)
+}
+
+func (h *Handlers) RunSavedReport(ctx context.Context, req api.RunSavedReportRequestObject) (api.RunSavedReportResponseObject, error) {
+	var out api.SavedReportRun
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		out, err = run(ctx, tx, b, req.SavedReportId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RunSavedReport200JSONResponse{Body: out}, nil
+}
+
+// ---- Export ----
+
+// CSVField is one CSV field: quoted when it holds a comma, quote or line break; text that a
+// spreadsheet would run as a formula is prefixed with an apostrophe (as the browser export does),
+// also when blanks or line breaks come before the formula character.
+func CSVField(s string) string {
+	lead := strings.TrimLeft(s, " \t\r\n")
+	if s != "" && (strings.ContainsRune("\t\r", rune(s[0])) || (lead != "" && strings.ContainsRune("=+-@", rune(lead[0])))) {
+		s = "'" + s
+	}
+	if strings.ContainsAny(s, "\",\r\n") {
+		return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
+	}
+	return s
+}
+
+// num writes a day or hour count as the API carries it (float32), shortest form.
+func num(f float32) string { return strconv.FormatFloat(float64(f), 'f', -1, 32) }
+
+func group(r *api.Ref) string {
+	if r == nil {
+		return "Not recorded"
+	}
+	return r.Name
+}
+
+// Table is a run's table as the browser export lays it out: a header and its rows.
+func Table(r api.SavedReportRun) ([]string, [][]string) {
+	rows := [][]string{}
+	switch {
+	case r.Headcount != nil:
+		for _, x := range r.Headcount.Rows {
+			rows = append(rows, []string{group(x.Branch), group(x.Department), strconv.Itoa(x.Total)})
+		}
+		return []string{"Branch", "Department", "People"}, rows
+	case r.Movement != nil:
+		for _, m := range r.Movement.Months {
+			rows = append(rows, []string{m.Month, strconv.Itoa(m.Joiners), strconv.Itoa(m.Leavers)})
+		}
+		rows = append(rows, []string{"Total", strconv.Itoa(r.Movement.Joiners), strconv.Itoa(r.Movement.Leavers)})
+		return []string{"Month", "Joiners", "Leavers"}, rows
+	case r.Leave != nil:
+		for _, x := range r.Leave.Rows {
+			rows = append(rows, []string{x.LeaveType.Name, num(x.ApprovedDays), strconv.Itoa(x.ApprovedRequests), strconv.Itoa(x.PendingRequests), strconv.Itoa(x.People)})
+		}
+		return []string{"Leave type", "Approved days", "Approved requests", "Waiting requests", "People"}, rows
+	case r.Attendance != nil:
+		for _, x := range r.Attendance.Rows {
+			rows = append(rows, []string{group(x.Branch), group(x.Department), strconv.Itoa(x.People), strconv.Itoa(x.DaysPresent)})
+		}
+		return []string{"Branch", "Department", "People who checked in", "Days present"}, rows
+	case r.Timesheets != nil:
+		for _, x := range r.Timesheets.Rows {
+			rows = append(rows, []string{x.Client.Name, x.Project.Name, num(x.ApprovedHours), num(x.AwaitingHours), strconv.Itoa(x.People)})
+		}
+		return []string{"Client", "Project", "Approved hours", "Waiting hours", "People"}, rows
+	}
+	return []string{}, rows
+}
+
+// CSV writes the header and rows with CRLF line ends after a UTF-8 byte order mark.
+func CSV(header []string, rows [][]string) []byte {
+	var buf bytes.Buffer
+	buf.WriteString("\ufeff")
+	for _, line := range append([][]string{header}, rows...) {
+		for i, f := range line {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			buf.WriteString(CSVField(f))
+		}
+		buf.WriteString("\r\n")
+	}
+	return buf.Bytes()
+}
+
+// exportName is the file's name: the report and its period.
+func exportName(r api.SavedReportRun) string {
+	if r.Headcount != nil {
+		return "headcount-" + r.To.Format("2006-01-02") + ".csv"
+	}
+	names := map[api.SavedReportKey]string{api.SavedReportKeyMovement: "joiners-leavers", api.SavedReportKeyLeave: "leave",
+		api.SavedReportKeyAttendance: "attendance", api.SavedReportKeyTimesheets: "timesheet-hours"}
+	return names[r.SavedReport.ReportKey] + "-" + r.From.Format("2006-01-02") + "-to-" + r.To.Format("2006-01-02") + ".csv"
+}
+
+func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedReportRequestObject) (api.ExportSavedReportResponseObject, error) {
+	var out api.SavedReportExport
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		r, err := run(ctx, tx, b, req.SavedReportId)
+		if err != nil {
+			return err
+		}
+		header, rows := Table(r)
+		out = api.SavedReportExport{FileName: exportName(r), MediaType: api.SavedReportExportMediaType("text/csv"), Content: CSV(header, rows), Rows: len(rows)}
+		// Who exported what and when, never the figures.
+		return savedAudit(ctx, tx, b, "report.saved_exported", req.SavedReportId, map[string]string{"reportKey": string(r.SavedReport.ReportKey),
+			"from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows))})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportSavedReport200JSONResponse{Body: out}, nil
+}
+
+// ---- Schedules ----
+
+func (h *Handlers) GetSavedReportAudience(ctx context.Context, req api.GetSavedReportAudienceRequestObject) (api.GetSavedReportAudienceResponseObject, error) {
+	out := api.SavedReportAudience{Data: []api.UserRef{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := owned(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		var err error
+		out.Data, err = audience(ctx, tx, req.SavedReportId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetSavedReportAudience200JSONResponse{Body: out}, nil
+}
+
+func audience(ctx context.Context, tx db.Tx, id openapi_types.UUID) ([]api.UserRef, error) {
+	rows, err := tx.Query(ctx, `SELECT user_id, display_name FROM app.saved_report_audience($1)`, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.UserRef{}
+	for rows.Next() {
+		var u api.UserRef
+		if err := rows.Scan(&u.Id, &u.DisplayName); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// touch gives the saved report a new version: its schedule is part of it, so a schedule set, changed
+// or removed changes its ETag (the table's guard counts every update).
+func touch(ctx context.Context, tx db.Tx, id openapi_types.UUID) error {
+	_, err := tx.Exec(ctx, `UPDATE saved_reports SET name = name WHERE tenant_id = app.current_tenant_id() AND id = $1`, id)
+	return err
+}
+
+func (h *Handlers) SetReportSchedule(ctx context.Context, req api.SetReportScheduleRequestObject) (api.SetReportScheduleResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reports: no body")
+	}
+	in := *req.Body
+	var out api.SavedReport
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := owned(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		weekday, day := in.Weekday, in.DayOfMonth
+		switch in.Cadence {
+		case api.ReportCadenceWeekly:
+			if weekday == nil || *weekday < 1 || *weekday > 7 {
+				return module.Invalid("/weekday", "required", "Choose the day of the week.")
+			}
+			day = nil
+		case api.ReportCadenceMonthly, api.ReportCadenceQuarterly:
+			if day == nil || *day < 1 || *day > 28 {
+				return module.Invalid("/dayOfMonth", "required", "Choose a day from 1 to 28.")
+			}
+			weekday = nil
+		default:
+			return module.Invalid("/cadence", "invalid", "Choose how often.")
+		}
+		if _, err := time.Parse("15:04", in.SendTime); err != nil {
+			return module.Invalid("/sendTime", "invalid", "Choose a time of day.")
+		}
+		people, err := audience(ctx, tx, req.SavedReportId)
+		if err != nil {
+			return err
+		}
+		allowed := map[openapi_types.UUID]bool{}
+		for _, u := range people {
+			allowed[u.Id] = true
+		}
+		recipients := []openapi_types.UUID{}
+		seen := map[openapi_types.UUID]bool{}
+		for _, id := range in.RecipientIds {
+			if !allowed[id] {
+				return module.Invalid("/recipientIds", "not_allowed", "Choose people who can open this report.")
+			}
+			if !seen[id] {
+				seen[id] = true
+				recipients = append(recipients, id)
+			}
+		}
+		if len(recipients) == 0 || len(recipients) > 50 {
+			return module.Invalid("/recipientIds", "required", "Choose 1 to 50 people.")
+		}
+		var sid openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO report_schedules (tenant_id, saved_report_id, cadence, weekday, day_of_month, send_time)
+			VALUES ($1, $2, $3, $4, $5, $6::time)
+			ON CONFLICT (tenant_id, saved_report_id) DO UPDATE SET cadence = EXCLUDED.cadence, weekday = EXCLUDED.weekday,
+			  day_of_month = EXCLUDED.day_of_month, send_time = EXCLUDED.send_time
+			RETURNING id`, b.TenantID, req.SavedReportId, string(in.Cadence), weekday, day, in.SendTime).Scan(&sid); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM report_schedule_recipients WHERE tenant_id = app.current_tenant_id() AND schedule_id = $1`, sid); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO report_schedule_recipients (tenant_id, schedule_id, user_id) SELECT $1, $2, unnest($3::uuid[])`,
+			b.TenantID, sid, recipients); err != nil {
+			return err
+		}
+		if err := touch(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		if out, err = readOne(ctx, tx, b, req.SavedReportId); err != nil {
+			return err
+		}
+		return savedAudit(ctx, tx, b, "report.schedule_set", req.SavedReportId, map[string]string{"cadence": string(in.Cadence),
+			"recipients": strconv.Itoa(len(recipients))})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.SetReportSchedule200JSONResponse{Body: out, Headers: api.SetReportSchedule200ResponseHeaders{ETag: module.Ptr(out.Version)}}, nil
+}
+
+func (h *Handlers) RemoveReportSchedule(ctx context.Context, req api.RemoveReportScheduleRequestObject) (api.RemoveReportScheduleResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := owned(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM report_schedules WHERE tenant_id = app.current_tenant_id() AND saved_report_id = $1`, req.SavedReportId)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return module.NotFound()
+		}
+		if err := touch(ctx, tx, req.SavedReportId); err != nil {
+			return err
+		}
+		return savedAudit(ctx, tx, b, "report.schedule_removed", req.SavedReportId, map[string]string{})
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RemoveReportSchedule204Response{}, nil
+}

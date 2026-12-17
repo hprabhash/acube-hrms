@@ -100,5 +100,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000d7a1` | Tenant A's policy document Employee handbook (IMP-176) | category handbook, acknowledgement required |
 | `00000000-0000-7000-8000-00000000d7a2` | Version 2 of that document (IMP-176) | effective 2027-01-01, published by HR |
 | `00000000-0000-7000-8000-00000000d7a3` | That version's PDF Employee-handbook-v2.pdf (IMP-176) | purpose policy_document, ready |
+| `00000000-0000-7000-8000-00000000e180` | Tenant A's saved report Monthly headcount (IMP-180) | headcount, last month, head office, shared with one role, scheduled monthly |
+| `00000000-0000-7000-8000-00000000e181` | The role it is shared with, HR (IMP-180) | a role of tenant A |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

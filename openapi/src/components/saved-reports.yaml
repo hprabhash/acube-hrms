@@ -1,0 +1,279 @@
+# Saved reports (IMP-180; owner decision 2026-12-16 item 23; RPT-002): a report of RPT-001 with its period
+# and filters, named by its owner and optionally shared with roles. It keeps no figures: whoever opens it
+# runs the report again under their own permissions and branch scope. A schedule tells chosen people of the
+# company, by email with a link and never the figures, once the company sends email (IMP-172).
+SavedReportKey:
+  type: string
+  enum: [headcount, movement, leave, attendance, timesheets]
+  description: >-
+    The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours.
+    Each also needs its module's read codes when it is run (RPT-001).
+SavedReportPeriod:
+  type: string
+  enum: [this_month, last_month, this_quarter, last_quarter, this_financial_year, last_financial_year, fixed_dates]
+  description: >-
+    A rolling period resolved on the company's today when the report is run (quarters and financial
+    years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days).
+    Headcount counts on the period's last day.
+SavedReportInput:
+  type: object
+  additionalProperties: false
+  required: [name, reportKey, period]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: 1 to 100 characters, unique among the caller's saved reports whatever the case (409 name_taken).
+    reportKey:
+      $ref: "#/SavedReportKey"
+    period:
+      $ref: "#/SavedReportPeriod"
+    from:
+      type: [string, "null"]
+      format: date
+      description: The first day, for a fixed period only.
+    to:
+      type: [string, "null"]
+      format: date
+      description: The last day, for a fixed period only.
+    branchId:
+      type: [string, "null"]
+      format: uuid
+    departmentId:
+      type: [string, "null"]
+      format: uuid
+    sharedRoleIds:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      description: Roles of the company whose holders (with reports.view) may open it. None by default.
+      items:
+        type: string
+        format: uuid
+SavedReportUpdate:
+  type: object
+  additionalProperties: false
+  required: [name, period, sharedRoleIds]
+  description: Everything but the report, which never changes.
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    period:
+      $ref: "#/SavedReportPeriod"
+    from:
+      type: [string, "null"]
+      format: date
+    to:
+      type: [string, "null"]
+      format: date
+    branchId:
+      type: [string, "null"]
+      format: uuid
+    departmentId:
+      type: [string, "null"]
+      format: uuid
+    sharedRoleIds:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items:
+        type: string
+        format: uuid
+ReportCadence:
+  type: string
+  enum: [weekly, monthly, quarterly]
+  description: Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
+ReportSchedule:
+  type: object
+  additionalProperties: false
+  required: [cadence, weekday, dayOfMonth, sendTime, nextRunOn, lastSentAt, recipients]
+  properties:
+    cadence:
+      $ref: "#/ReportCadence"
+    weekday:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 7
+      description: ISO weekday (1 Monday) of a weekly schedule; null otherwise.
+    dayOfMonth:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 28
+      description: The day of a monthly or quarterly schedule; null for a weekly one.
+    sendTime:
+      type: string
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+      description: The time of day in the company's time zone.
+    nextRunOn:
+      type: string
+      format: date
+      description: The next day it is due. Until the company sends email, a due schedule waits.
+    lastSentAt:
+      type: [string, "null"]
+      format: date-time
+    recipients:
+      type: [array, "null"]
+      description: Who it tells (the owner's view only; null for anyone else).
+      items:
+        $ref: "./common.yaml#/schemas/UserRef"
+ReportScheduleInput:
+  type: object
+  additionalProperties: false
+  required: [cadence, sendTime, recipientIds]
+  properties:
+    cadence:
+      $ref: "#/ReportCadence"
+    weekday:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 7
+    dayOfMonth:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 28
+    sendTime:
+      type: string
+      pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    recipientIds:
+      type: array
+      minItems: 1
+      maxItems: 50
+      uniqueItems: true
+      description: Users of the company who can open the saved report (getSavedReportAudience); 422 /recipientIds otherwise.
+      items:
+        type: string
+        format: uuid
+SavedReport:
+  type: object
+  additionalProperties: false
+  required: [id, name, reportKey, period, from, to, branch, department, owner, mine, sharedWith, schedule, createdAt, updatedAt, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    reportKey:
+      $ref: "#/SavedReportKey"
+    period:
+      $ref: "#/SavedReportPeriod"
+    from:
+      type: [string, "null"]
+      format: date
+    to:
+      type: [string, "null"]
+      format: date
+    branch:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    department:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    owner:
+      $ref: "./common.yaml#/schemas/UserRef"
+    mine:
+      type: boolean
+      description: Whether the caller owns it (only the owner changes, shares, schedules or deletes it).
+    sharedWith:
+      type: array
+      description: The roles it is shared with.
+      items:
+        $ref: "./common.yaml#/schemas/Ref"
+    schedule:
+      oneOf:
+        - $ref: "#/ReportSchedule"
+        - type: "null"
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    version:
+      $ref: "./common.yaml#/schemas/Version"
+SavedReports:
+  type: object
+  additionalProperties: false
+  required: [data, roles, emailReady]
+  properties:
+    data:
+      type: array
+      description: The caller's saved reports, then those shared with a role they hold.
+      items:
+        $ref: "#/SavedReport"
+    roles:
+      type: array
+      description: The company's roles, to share with.
+      items:
+        $ref: "./common.yaml#/schemas/Ref"
+    emailReady:
+      type: boolean
+      description: Whether the company sends email now (IMP-172); schedules wait until it does.
+SavedReportRun:
+  type: object
+  additionalProperties: false
+  required: [savedReport, from, to, headcount, movement, leave, attendance, timesheets]
+  description: The saved report run now under the caller's own permissions; only its report's field is set.
+  properties:
+    savedReport:
+      $ref: "#/SavedReport"
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+      description: The period's last day (headcount counts on it).
+    headcount:
+      oneOf:
+        - $ref: "./reports.yaml#/HeadcountReport"
+        - type: "null"
+    movement:
+      oneOf:
+        - $ref: "./reports.yaml#/MovementReport"
+        - type: "null"
+    leave:
+      oneOf:
+        - $ref: "./reports.yaml#/LeaveReport"
+        - type: "null"
+    attendance:
+      oneOf:
+        - $ref: "./reports.yaml#/AttendanceReport"
+        - type: "null"
+    timesheets:
+      oneOf:
+        - $ref: "./reports.yaml#/TimesheetReport"
+        - type: "null"
+SavedReportExport:
+  type: object
+  additionalProperties: false
+  required: [fileName, mediaType, content, rows]
+  description: The saved report's table as CSV, run under the caller's permissions; every export is audited.
+  properties:
+    fileName:
+      type: string
+    mediaType:
+      type: string
+      enum: [text/csv]
+    content:
+      type: string
+      contentEncoding: base64
+      description: The CSV file (UTF-8 with a byte order mark), base64-encoded.
+    rows:
+      type: integer
+      minimum: 0
+SavedReportAudience:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      description: Active users of the company who can open the saved report, by name.
+      items:
+        $ref: "./common.yaml#/schemas/UserRef"

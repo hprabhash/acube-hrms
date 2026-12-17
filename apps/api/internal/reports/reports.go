@@ -4,7 +4,8 @@
 // to employees the caller's reports.view grant covers. Counts and sums only: no names of people.
 // Provisional rules: a person is grouped and filtered by their position on the last day of the
 // period; leave counts requests that start in the period; attrition is leavers over the
-// average of opening and closing headcount.
+// average of opening and closing headcount. Saved reports (IMP-180, saved.go) run the same
+// functions under the viewer's own binding.
 package reports
 
 import (
@@ -41,6 +42,15 @@ func need(ctx context.Context, tx db.Tx, codes ...string) error {
 		}
 	}
 	return nil
+}
+
+// moduleCodes are the read codes each report needs beyond reports.view and the directory.
+var moduleCodes = map[api.SavedReportKey][]string{
+	api.SavedReportKeyHeadcount:  nil,
+	api.SavedReportKeyMovement:   nil,
+	api.SavedReportKeyLeave:      {"leave.view"},
+	api.SavedReportKeyAttendance: {"attendance.view"},
+	api.SavedReportKeyTimesheets: {"timesheets.view", "projects.master.view"},
 }
 
 // period checks from and to: to on or after from, at most MaxDays days counting both ends.
@@ -90,35 +100,46 @@ const groups = `LEFT JOIN branches b ON b.id = pp.branch_id
 
 const groupOrder = `GROUP BY b.id, b.name, d.id, d.name ORDER BY b.name NULLS LAST, d.name NULLS LAST`
 
+// scope is a report's branch and department filters.
+type scope struct{ Branch, Department *openapi_types.UUID }
+
+// headcountOf is the headcount on a day, under the caller's binding.
+func headcountOf(ctx context.Context, tx db.Tx, on openapi_types.Date, s scope) (api.HeadcountReport, error) {
+	out := api.HeadcountReport{On: on, Rows: []api.HeadcountRow{}}
+	args := []any{on.Time}
+	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	  SELECT b.id, b.name, d.id, d.name, count(*)::int
+	    FROM people pp `+groups+`
+	   WHERE pp.joining_date <= $1 AND (pp.exit_date IS NULL OR pp.exit_date >= $1)
+	  `+groupOrder, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var bid, did *uuid.UUID
+		var bname, dname *string
+		var r api.HeadcountRow
+		if err := rows.Scan(&bid, &bname, &did, &dname, &r.Total); err != nil {
+			return out, err
+		}
+		r.Branch, r.Department = ref(bid, bname), ref(did, dname)
+		out.Total += r.Total
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
 func (h *Handlers) GetHeadcountReport(ctx context.Context, req api.GetHeadcountReportRequestObject) (api.GetHeadcountReportResponseObject, error) {
 	p := req.Params
-	out := api.HeadcountReport{On: p.On, Rows: []api.HeadcountRow{}}
+	var out api.HeadcountReport
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
 		if err := need(ctx, tx); err != nil {
 			return err
 		}
-		args := []any{p.On.Time}
-		rows, err := tx.Query(ctx, `WITH `+people(p.BranchId, p.DepartmentId, &args)+`
-		  SELECT b.id, b.name, d.id, d.name, count(*)::int
-		    FROM people pp `+groups+`
-		   WHERE pp.joining_date <= $1 AND (pp.exit_date IS NULL OR pp.exit_date >= $1)
-		  `+groupOrder, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var bid, did *uuid.UUID
-			var bname, dname *string
-			var r api.HeadcountRow
-			if err := rows.Scan(&bid, &bname, &did, &dname, &r.Total); err != nil {
-				return err
-			}
-			r.Branch, r.Department = ref(bid, bname), ref(did, dname)
-			out.Total += r.Total
-			out.Rows = append(out.Rows, r)
-		}
-		return rows.Err()
+		var err error
+		out, err = headcountOf(ctx, tx, p.On, scope{p.BranchId, p.DepartmentId})
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
@@ -126,9 +147,46 @@ func (h *Handlers) GetHeadcountReport(ctx context.Context, req api.GetHeadcountR
 	return api.GetHeadcountReport200JSONResponse{Body: out}, nil
 }
 
+// movementOf is joiners and leavers over a checked period, under the caller's binding.
+func movementOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.MovementReport, error) {
+	out := api.MovementReport{From: from, To: to, Months: []api.MovementMonth{}}
+	args := []any{to.Time, from.Time}
+	cte := `WITH ` + people(s.Branch, s.Department, &args)
+	if err := tx.QueryRow(ctx, cte+`
+	  SELECT count(*) FILTER (WHERE joining_date <= $2 AND (exit_date IS NULL OR exit_date >= $2))::int,
+	         count(*) FILTER (WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $1))::int,
+	         count(*) FILTER (WHERE joining_date BETWEEN $2 AND $1)::int,
+	         count(*) FILTER (WHERE exit_date BETWEEN $2 AND $1)::int
+	    FROM people`, args...).Scan(&out.Opening, &out.Closing, &out.Joiners, &out.Leavers); err != nil {
+		return out, err
+	}
+	rows, err := tx.Query(ctx, cte+`
+	  SELECT to_char(m, 'YYYY-MM'),
+	         (SELECT count(*) FROM people WHERE joining_date BETWEEN greatest(m::date, $2) AND least((m + interval '1 month')::date - 1, $1))::int,
+	         (SELECT count(*) FROM people WHERE exit_date BETWEEN greatest(m::date, $2) AND least((m + interval '1 month')::date - 1, $1))::int
+	    FROM generate_series(date_trunc('month', $2::date)::date, $1::date, interval '1 month') g(m)
+	   ORDER BY m`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var m api.MovementMonth
+		if err := rows.Scan(&m.Month, &m.Joiners, &m.Leavers); err != nil {
+			return out, err
+		}
+		out.Months = append(out.Months, m)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.AttritionPercent = Attrition(out.Leavers, out.Opening, out.Closing)
+	return out, nil
+}
+
 func (h *Handlers) GetMovementReport(ctx context.Context, req api.GetMovementReportRequestObject) (api.GetMovementReportResponseObject, error) {
 	p := req.Params
-	out := api.MovementReport{From: p.From, To: p.To, Months: []api.MovementMonth{}}
+	var out api.MovementReport
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
 		if err := need(ctx, tx); err != nil {
 			return err
@@ -136,39 +194,13 @@ func (h *Handlers) GetMovementReport(ctx context.Context, req api.GetMovementRep
 		if err := period(p.From, p.To); err != nil {
 			return err
 		}
-		args := []any{p.To.Time, p.From.Time}
-		cte := `WITH ` + people(p.BranchId, p.DepartmentId, &args)
-		if err := tx.QueryRow(ctx, cte+`
-		  SELECT count(*) FILTER (WHERE joining_date <= $2 AND (exit_date IS NULL OR exit_date >= $2))::int,
-		         count(*) FILTER (WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $1))::int,
-		         count(*) FILTER (WHERE joining_date BETWEEN $2 AND $1)::int,
-		         count(*) FILTER (WHERE exit_date BETWEEN $2 AND $1)::int
-		    FROM people`, args...).Scan(&out.Opening, &out.Closing, &out.Joiners, &out.Leavers); err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, cte+`
-		  SELECT to_char(m, 'YYYY-MM'),
-		         (SELECT count(*) FROM people WHERE joining_date BETWEEN greatest(m::date, $2) AND least((m + interval '1 month')::date - 1, $1))::int,
-		         (SELECT count(*) FROM people WHERE exit_date BETWEEN greatest(m::date, $2) AND least((m + interval '1 month')::date - 1, $1))::int
-		    FROM generate_series(date_trunc('month', $2::date)::date, $1::date, interval '1 month') g(m)
-		   ORDER BY m`, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var m api.MovementMonth
-			if err := rows.Scan(&m.Month, &m.Joiners, &m.Leavers); err != nil {
-				return err
-			}
-			out.Months = append(out.Months, m)
-		}
-		return rows.Err()
+		var err error
+		out, err = movementOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
-	out.AttritionPercent = Attrition(out.Leavers, out.Opening, out.Closing)
 	return api.GetMovementReport200JSONResponse{Body: out}, nil
 }
 
@@ -184,42 +216,50 @@ func Attrition(leavers, opening, closing int) *string {
 	return &s
 }
 
+// leaveOf is leave by type over a checked period, under the caller's binding.
+func leaveOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.LeaveReport, error) {
+	out := api.LeaveReport{From: from, To: to, Rows: []api.LeaveReportRow{}}
+	args := []any{to.Time, from.Time}
+	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	  SELECT t.id, t.code, t.name, t.paid,
+	         coalesce(sum(r.days) FILTER (WHERE r.status = 'approved'), 0)::float8,
+	         count(*) FILTER (WHERE r.status = 'approved')::int,
+	         count(*) FILTER (WHERE r.status = 'pending')::int,
+	         count(DISTINCT r.employee_id) FILTER (WHERE r.status = 'approved')::int
+	    FROM leave_requests r
+	    JOIN people pp ON pp.id = r.employee_id
+	    JOIN leave_types t ON t.id = r.leave_type_id
+	   WHERE r.start_date BETWEEN $2 AND $1 AND r.status IN ('approved', 'pending')
+	   GROUP BY t.id, t.code, t.name, t.paid
+	   ORDER BY t.code`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.LeaveReportRow
+		if err := rows.Scan(&r.LeaveType.Id, &r.LeaveType.Code, &r.LeaveType.Name, &r.LeaveType.Paid,
+			&r.ApprovedDays, &r.ApprovedRequests, &r.PendingRequests, &r.People); err != nil {
+			return out, err
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
 func (h *Handlers) GetLeaveReport(ctx context.Context, req api.GetLeaveReportRequestObject) (api.GetLeaveReportResponseObject, error) {
 	p := req.Params
-	out := api.LeaveReport{From: p.From, To: p.To, Rows: []api.LeaveReportRow{}}
+	var out api.LeaveReport
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := need(ctx, tx, "leave.view"); err != nil {
+		if err := need(ctx, tx, moduleCodes[api.SavedReportKeyLeave]...); err != nil {
 			return err
 		}
 		if err := period(p.From, p.To); err != nil {
 			return err
 		}
-		args := []any{p.To.Time, p.From.Time}
-		rows, err := tx.Query(ctx, `WITH `+people(p.BranchId, p.DepartmentId, &args)+`
-		  SELECT t.id, t.code, t.name, t.paid,
-		         coalesce(sum(r.days) FILTER (WHERE r.status = 'approved'), 0)::float8,
-		         count(*) FILTER (WHERE r.status = 'approved')::int,
-		         count(*) FILTER (WHERE r.status = 'pending')::int,
-		         count(DISTINCT r.employee_id) FILTER (WHERE r.status = 'approved')::int
-		    FROM leave_requests r
-		    JOIN people pp ON pp.id = r.employee_id
-		    JOIN leave_types t ON t.id = r.leave_type_id
-		   WHERE r.start_date BETWEEN $2 AND $1 AND r.status IN ('approved', 'pending')
-		   GROUP BY t.id, t.code, t.name, t.paid
-		   ORDER BY t.code`, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var r api.LeaveReportRow
-			if err := rows.Scan(&r.LeaveType.Id, &r.LeaveType.Code, &r.LeaveType.Name, &r.LeaveType.Paid,
-				&r.ApprovedDays, &r.ApprovedRequests, &r.PendingRequests, &r.People); err != nil {
-				return err
-			}
-			out.Rows = append(out.Rows, r)
-		}
-		return rows.Err()
+		var err error
+		out, err = leaveOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
@@ -227,38 +267,46 @@ func (h *Handlers) GetLeaveReport(ctx context.Context, req api.GetLeaveReportReq
 	return api.GetLeaveReport200JSONResponse{Body: out}, nil
 }
 
+// attendanceOf is attendance by branch and department over a checked period, under the caller's binding.
+func attendanceOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.AttendanceReport, error) {
+	out := api.AttendanceReport{From: from, To: to, Rows: []api.AttendanceReportRow{}}
+	args := []any{to.Time, from.Time}
+	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`,
+	  days AS (SELECT DISTINCT a.employee_id, a.work_date FROM attendance_punches a
+	            WHERE a.direction = 'in' AND a.work_date BETWEEN $2 AND $1)
+	  SELECT b.id, b.name, d.id, d.name, count(DISTINCT pp.id)::int, count(*)::int
+	    FROM days JOIN people pp ON pp.id = days.employee_id `+groups+`
+	  `+groupOrder, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var bid, did *uuid.UUID
+		var bname, dname *string
+		var r api.AttendanceReportRow
+		if err := rows.Scan(&bid, &bname, &did, &dname, &r.People, &r.DaysPresent); err != nil {
+			return out, err
+		}
+		r.Branch, r.Department = ref(bid, bname), ref(did, dname)
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
 func (h *Handlers) GetAttendanceReport(ctx context.Context, req api.GetAttendanceReportRequestObject) (api.GetAttendanceReportResponseObject, error) {
 	p := req.Params
-	out := api.AttendanceReport{From: p.From, To: p.To, Rows: []api.AttendanceReportRow{}}
+	var out api.AttendanceReport
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := need(ctx, tx, "attendance.view"); err != nil {
+		if err := need(ctx, tx, moduleCodes[api.SavedReportKeyAttendance]...); err != nil {
 			return err
 		}
 		if err := period(p.From, p.To); err != nil {
 			return err
 		}
-		args := []any{p.To.Time, p.From.Time}
-		rows, err := tx.Query(ctx, `WITH `+people(p.BranchId, p.DepartmentId, &args)+`,
-		  days AS (SELECT DISTINCT a.employee_id, a.work_date FROM attendance_punches a
-		            WHERE a.direction = 'in' AND a.work_date BETWEEN $2 AND $1)
-		  SELECT b.id, b.name, d.id, d.name, count(DISTINCT pp.id)::int, count(*)::int
-		    FROM days JOIN people pp ON pp.id = days.employee_id `+groups+`
-		  `+groupOrder, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var bid, did *uuid.UUID
-			var bname, dname *string
-			var r api.AttendanceReportRow
-			if err := rows.Scan(&bid, &bname, &did, &dname, &r.People, &r.DaysPresent); err != nil {
-				return err
-			}
-			r.Branch, r.Department = ref(bid, bname), ref(did, dname)
-			out.Rows = append(out.Rows, r)
-		}
-		return rows.Err()
+		var err error
+		out, err = attendanceOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
@@ -266,43 +314,51 @@ func (h *Handlers) GetAttendanceReport(ctx context.Context, req api.GetAttendanc
 	return api.GetAttendanceReport200JSONResponse{Body: out}, nil
 }
 
+// timesheetsOf is timesheet hours by project over a checked period, under the caller's binding.
+func timesheetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.TimesheetReport, error) {
+	out := api.TimesheetReport{From: from, To: to, Rows: []api.TimesheetReportRow{}}
+	args := []any{to.Time, from.Time}
+	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
+	         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'approved'), 0)::float8,
+	         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'submitted'), 0)::float8,
+	         count(DISTINCT te.employee_id)::int
+	    FROM timesheet_entries te
+	    JOIN timesheet_weeks w ON w.id = te.week_id
+	    JOIN people pp ON pp.id = te.employee_id
+	    JOIN projects pr ON pr.id = te.project_id
+	    JOIN clients c ON c.id = pr.client_id
+	   WHERE te.work_date BETWEEN $2 AND $1 AND w.status IN ('approved', 'submitted')
+	   GROUP BY c.id, c.code, c.name, pr.id, pr.code, pr.name
+	   ORDER BY c.name, pr.name`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.TimesheetReportRow
+		if err := rows.Scan(&r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name,
+			&r.ApprovedHours, &r.AwaitingHours, &r.People); err != nil {
+			return out, err
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
 func (h *Handlers) GetTimesheetReport(ctx context.Context, req api.GetTimesheetReportRequestObject) (api.GetTimesheetReportResponseObject, error) {
 	p := req.Params
-	out := api.TimesheetReport{From: p.From, To: p.To, Rows: []api.TimesheetReportRow{}}
+	var out api.TimesheetReport
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := need(ctx, tx, "timesheets.view", "projects.master.view"); err != nil {
+		if err := need(ctx, tx, moduleCodes[api.SavedReportKeyTimesheets]...); err != nil {
 			return err
 		}
 		if err := period(p.From, p.To); err != nil {
 			return err
 		}
-		args := []any{p.To.Time, p.From.Time}
-		rows, err := tx.Query(ctx, `WITH `+people(p.BranchId, p.DepartmentId, &args)+`
-		  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
-		         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'approved'), 0)::float8,
-		         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'submitted'), 0)::float8,
-		         count(DISTINCT te.employee_id)::int
-		    FROM timesheet_entries te
-		    JOIN timesheet_weeks w ON w.id = te.week_id
-		    JOIN people pp ON pp.id = te.employee_id
-		    JOIN projects pr ON pr.id = te.project_id
-		    JOIN clients c ON c.id = pr.client_id
-		   WHERE te.work_date BETWEEN $2 AND $1 AND w.status IN ('approved', 'submitted')
-		   GROUP BY c.id, c.code, c.name, pr.id, pr.code, pr.name
-		   ORDER BY c.name, pr.name`, args...)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var r api.TimesheetReportRow
-			if err := rows.Scan(&r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name,
-				&r.ApprovedHours, &r.AwaitingHours, &r.People); err != nil {
-				return err
-			}
-			out.Rows = append(out.Rows, r)
-		}
-		return rows.Err()
+		var err error
+		out, err = timesheetsOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

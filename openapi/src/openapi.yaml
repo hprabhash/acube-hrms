@@ -311,6 +311,18 @@ paths:
     $ref: paths/reports.yaml#/attendance
   /reports/timesheet-hours:
     $ref: paths/reports.yaml#/timesheet-hours
+  /reports/saved:
+    $ref: paths/saved-reports.yaml#/saved-reports
+  /reports/saved/{savedReportId}:
+    $ref: paths/saved-reports.yaml#/saved-report
+  /reports/saved/{savedReportId}/run:
+    $ref: paths/saved-reports.yaml#/saved-report-run
+  /reports/saved/{savedReportId}/export:
+    $ref: paths/saved-reports.yaml#/saved-report-export
+  /reports/saved/{savedReportId}/audience:
+    $ref: paths/saved-reports.yaml#/saved-report-audience
+  /reports/saved/{savedReportId}/schedule:
+    $ref: paths/saved-reports.yaml#/saved-report-schedule
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
   /payroll/settings:

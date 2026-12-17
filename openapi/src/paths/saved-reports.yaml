@@ -1,0 +1,377 @@
+# Saved reports (IMP-180; owner decision 2026-12-16 item 23; RPT-002): a report of RPT-001 saved with its
+# period and filters by a reports.view holder, optionally shared with roles of the company. It keeps no
+# figures: whoever opens it runs the report again under their own permissions, branch scope and module
+# codes, so sharing never widens what a viewer sees. Only the owner changes, shares, schedules or deletes
+# it. A schedule tells chosen people of the company by email, with a link and never the figures, once the
+# company sends email (IMP-172). Exports are audited.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  savedReportId: &savedReportId
+    name: savedReportId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_viewer: &viewer
+  permission: reports.view
+  scopes: [branch, all]
+  resourceCheck: The caller's own saved reports and those shared with a role they hold; another's answers 404. Running it also needs the report's module codes, and counts only people the caller's grants cover.
+_owner: &owner
+  permission: reports.view
+  scopes: [branch, all]
+  resourceCheck: The saved report's owner only; a viewer answers 403, anyone else 404.
+
+_owner_ref: &ownerRef { id: 00000000-0000-7000-8000-0000000000a1, displayName: Hema HR }
+_schedule: &schedule
+  cadence: monthly
+  weekday: null
+  dayOfMonth: 1
+  sendTime: "09:00"
+  nextRunOn: "2027-01-01"
+  lastSentAt: null
+  recipients: [*ownerRef]
+_saved: &saved
+  id: 00000000-0000-7000-8000-00000000e180
+  name: Headcount last month
+  reportKey: headcount
+  period: last_month
+  from: null
+  to: null
+  branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office A }
+  department: null
+  owner: *ownerRef
+  mine: true
+  sharedWith: [{ id: 00000000-0000-7000-8000-00000000e181, name: HR }]
+  schedule: *schedule
+  createdAt: "2026-12-17T09:00:00Z"
+  updatedAt: "2026-12-17T09:00:00Z"
+  version: '"1"'
+_input: &input
+  name: Headcount last month
+  reportKey: headcount
+  period: last_month
+  branchId: 00000000-0000-7000-8000-0000000000a2
+  departmentId: null
+  sharedRoleIds: [00000000-0000-7000-8000-00000000e181]
+
+saved-reports:
+  get:
+    operationId: listSavedReports
+    tags: [Reports]
+    summary: Saved reports
+    description: >-
+      The caller's saved reports, then those shared with a role they hold, each with its schedule; the
+      company's roles to share with; and whether the company sends email (schedules wait until it does).
+    x-acube-authorization:
+      permission: reports.view
+      scopes: [branch, all]
+      resourceCheck: The caller's own and those shared with a role they hold.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The saved reports.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReports"
+            example: { data: [*saved], roles: [{ id: 00000000-0000-7000-8000-00000000e181, name: HR }], emailReady: false }
+  post:
+    operationId: createSavedReport
+    tags: [Reports]
+    summary: Save a report view
+    description: >-
+      A name of 1 to 100 characters, unique among the caller's saved reports whatever the case (422
+      /name, 409 name_taken), a report the caller may run now (403 otherwise), a period (fixed dates of at
+      most 366 days: 422 /to), optional branch and department of the company (422 /branchId,
+      /departmentId) and roles to share with (422 /sharedRoleIds).
+    security: *unsafe
+    x-acube-authorization:
+      permission: reports.view
+      scopes: [branch, all]
+      resourceCheck: Also the report's module codes; the caller becomes its owner.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: report.saved_created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/saved-reports.yaml#/SavedReportInput"
+          example: *input
+    responses:
+      <<: *guarded
+      "201":
+        description: Saved.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReport"
+            example: { <<: *saved, schedule: null }
+      "409": *r409
+      "422": *r422
+
+saved-report:
+  parameters:
+    - *savedReportId
+  get:
+    operationId: getSavedReport
+    tags: [Reports]
+    summary: A saved report
+    description: Its definition, sharing and schedule (recipients for the owner only), for its owner or a holder of a role it is shared with. 404 for anyone else.
+    x-acube-authorization: *viewer
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The saved report.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReport"
+            example: *saved
+      "404": *r404
+  put:
+    operationId: updateSavedReport
+    tags: [Reports]
+    summary: Change a saved report
+    description: Its name, period, filters and the roles it is shared with; the report itself never changes. The owner only.
+    security: *unsafe
+    x-acube-authorization: *owner
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: report.saved_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/saved-reports.yaml#/SavedReportUpdate"
+          example: { name: Headcount last month, period: last_month, branchId: null, departmentId: null, sharedRoleIds: [] }
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReport"
+            example: { <<: *saved, version: '"2"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+  delete:
+    operationId: deleteSavedReport
+    tags: [Reports]
+    summary: Delete a saved report
+    description: With its shares and schedule. The owner only. Nothing else is deleted.
+    security: *unsafe
+    x-acube-authorization: *owner
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: report.saved_deleted
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+
+saved-report-run:
+  parameters:
+    - *savedReportId
+  get:
+    operationId: runSavedReport
+    tags: [Reports]
+    summary: Run a saved report
+    description: >-
+      The report run now with its period resolved on the company's today, under the caller's own
+      permissions: the report's module codes (403 without them) and only the people the caller's
+      grants cover, whatever branch was saved.
+    x-acube-authorization: *viewer
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportRun"
+            example:
+              savedReport: *saved
+              from: "2026-11-01"
+              to: "2026-11-30"
+              headcount: { on: "2026-11-30", total: 12, rows: [{ branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office A }, department: null, total: 12 }] }
+              movement: null
+              leave: null
+              attendance: null
+              timesheets: null
+      "404": *r404
+
+saved-report-export:
+  parameters:
+    - *savedReportId
+  post:
+    operationId: exportSavedReport
+    tags: [Reports]
+    summary: Export a saved report as CSV
+    description: >-
+      Runs the report as runSavedReport does and returns its table as CSV (formula-like text is
+      prefixed with an apostrophe). Every export is audited with the report, period and row count, never
+      the figures.
+    security: *unsafe
+    x-acube-authorization: *viewer
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: report.saved_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The CSV.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportExport"
+            example: { fileName: headcount-2026-11-30.csv, mediaType: text/csv, content: "77u/QnJhbmNoLERlcGFydG1lbnQsUGVvcGxlDQo=", rows: 0 }
+      "404": *r404
+
+saved-report-audience:
+  parameters:
+    - *savedReportId
+  get:
+    operationId: getSavedReportAudience
+    tags: [Reports]
+    summary: Who may receive a saved report's schedule
+    description: Active users of the company who can open it (reports.view, and the owner or a holder of a role it is shared with). The owner only.
+    x-acube-authorization: *owner
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The people.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportAudience"
+            example: { data: [*ownerRef] }
+      "404": *r404
+
+saved-report-schedule:
+  parameters:
+    - *savedReportId
+  put:
+    operationId: setReportSchedule
+    tags: [Reports]
+    summary: Schedule a saved report
+    description: >-
+      Weekly on a weekday (422 /weekday), monthly or quarterly on a day 1 to 28 (422 /dayOfMonth), at a
+      time in the company's time zone, to people who can open it (422 /recipientIds). Replaces any
+      schedule; the next day is the first matching day from today. Sent only once the company sends
+      email; the email carries a link, never the figures. The owner only.
+    security: *unsafe
+    x-acube-authorization: *owner
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: report.schedule_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/saved-reports.yaml#/ReportScheduleInput"
+          example: { cadence: monthly, dayOfMonth: 1, sendTime: "09:00", recipientIds: [00000000-0000-7000-8000-0000000000a1] }
+    responses:
+      <<: *guarded
+      "200":
+        description: Scheduled.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReport"
+            example: *saved
+      "404": *r404
+      "422": *r422
+  delete:
+    operationId: removeReportSchedule
+    tags: [Reports]
+    summary: Stop a saved report's schedule
+    description: The owner only. 404 when it has none.
+    security: *unsafe
+    x-acube-authorization: *owner
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: report.schedule_removed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404

@@ -1540,6 +1540,46 @@ func (Unserved) GetMovementReport(context.Context, GetMovementReportRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListSavedReports(context.Context, ListSavedReportsRequestObject) (ListSavedReportsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateSavedReport(context.Context, CreateSavedReportRequestObject) (CreateSavedReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DeleteSavedReport(context.Context, DeleteSavedReportRequestObject) (DeleteSavedReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetSavedReport(context.Context, GetSavedReportRequestObject) (GetSavedReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateSavedReport(context.Context, UpdateSavedReportRequestObject) (UpdateSavedReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetSavedReportAudience(context.Context, GetSavedReportAudienceRequestObject) (GetSavedReportAudienceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportSavedReport(context.Context, ExportSavedReportRequestObject) (ExportSavedReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RunSavedReport(context.Context, RunSavedReportRequestObject) (RunSavedReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveReportSchedule(context.Context, RemoveReportScheduleRequestObject) (RemoveReportScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetReportSchedule(context.Context, SetReportScheduleRequestObject) (SetReportScheduleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetTimesheetReport(context.Context, GetTimesheetReportRequestObject) (GetTimesheetReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }

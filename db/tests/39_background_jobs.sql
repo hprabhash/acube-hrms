@@ -86,7 +86,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) F
    WHERE n.nspname = 'app' AND has_function_privilege('acube_worker', p.oid, 'EXECUTE')),
   -- 00074 (IMP-158): approval_reminders_run, the hourly approval reminder and escalation job.
   -- 00075 (IMP-160): timesheet_reminders_run, the timesheet reminder job.
-  'approval_reminders_run,assertion_purge,bind_job,job_token_purge,rate_limit_purge,timesheet_reminders_run', 'J5 J6 acube_worker executes only its own functions');
+  -- 00086 (IMP-180): report_schedules_run, the scheduled report job.
+  'approval_reminders_run,assertion_purge,bind_job,job_token_purge,rate_limit_purge,report_schedules_run,timesheet_reminders_run', 'J5 J6 acube_worker executes only its own functions');
 SELECT pg_temp.assert_eq((SELECT string_agg(polname || ':' || r::regrole::text, ',') FROM pg_policy, unnest(polroles) r
    WHERE r IN ('acube_worker'::regrole, 'acube_mailer'::regrole)), NULL::text, 'no row-level policy names acube_worker or acube_mailer');
 SET ROLE acube_worker;
