@@ -1,0 +1,151 @@
+// The company's legal details (IMP-175 on the IMP-174 API; owner decision 2026-12-16 item 28,
+// BR-ORG-002): the format rules as the API applies them, the form with its version and source, a save
+// with If-Match and normalised values, a refusal on its field, and read-only under a lock or for a
+// viewer, against the fake API. Fictional values only.
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { LegalDetailsForm } from "./legal-details";
+import { LEGAL_FIELDS, fieldError, normalize, shown, toBody } from "./legal-details-client";
+
+const f = (key: string) => LEGAL_FIELDS.find((x) => x.key === key)!;
+const empty = {
+  legalName: null,
+  registeredAddress: null,
+  pan: null,
+  tan: null,
+  gstin: null,
+  epfEstablishmentCode: null,
+  esiEmployerCode: null,
+  ptRegistration: null,
+  lwfRegistration: null,
+  shopsActRegistration: null,
+  signatoryName: null,
+  signatoryDesignation: null,
+};
+const details = (over: Record<string, unknown> = {}) => ({
+  ...empty,
+  detailsVersion: 1,
+  source: "Owner decision 2026-12-16 (item 28): entered by the org admin; formats checked only, not verified (BR-ORG-002)",
+  effectiveFrom: null,
+  canChange: true,
+  version: '"1"',
+  ...over,
+});
+const area = (lock: unknown = null) => ({ data: [{ area: "legal_details", label: "Company legal details", lock }] });
+
+describe("legal details rules", () => {
+  it("normalises identifiers and checks only their format, never shortening", () => {
+    expect(normalize(f("pan"), " aaaca 1234 f ")).toBe("AAACA1234F");
+    expect(normalize(f("epfEstablishmentCode"), "kn/bng/0012345/000")).toBe("KNBNG0012345000");
+    expect(normalize(f("ptRegistration"), "ptec/blr/000123")).toBe("PTEC/BLR/000123");
+    expect(normalize(f("registeredAddress"), " No. 1, Example Road \r\n Bengaluru 560038 ")).toBe("No. 1, Example Road\nBengaluru 560038");
+    expect(normalize(f("legalName"), "   ")).toBeNull();
+    expect(fieldError(f("pan"), "AAACA1234F")).toBeUndefined();
+    expect(fieldError(f("pan"), "AAACA1234FX")).toBe("Enter the PAN as 10 characters, like AAACA1234F.");
+    expect(fieldError(f("tan"), "BLR123456B")).toBe("Enter the TAN as 10 characters, like BLRA12345B.");
+    expect(fieldError(f("gstin"), "29AAACA1234F1X5")).toBe("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5.");
+    expect(fieldError(f("gstin"), "29AAACA1234F1Z5")).toBeUndefined();
+    expect(fieldError(f("esiEmployerCode"), "5300012345000100")).toBe("Enter the ESI employer code as 17 digits.");
+    expect(fieldError(f("esiEmployerCode"), "53 000 123 450 001 001")).toBeUndefined();
+    expect(fieldError(f("lwfRegistration"), "LWF NO. 1")).toBe("Use 3 to 30 letters, digits, / or -.");
+    expect(fieldError(f("legalName"), "x".repeat(301))).toBe("Enter the registered name in up to 300 characters, on one line.");
+    expect(fieldError(f("legalName"), "")).toBeUndefined();
+    expect(shown(null)).toBe("Not set");
+    expect(shown("AAACA1234F")).toBe("AAACA1234F");
+  });
+
+  it("sends every field, blanks as null", () => {
+    const body = toBody({ ...Object.fromEntries(LEGAL_FIELDS.map((x) => [x.key, ""])), pan: "aaaca1234f" } as never);
+    expect(body.pan).toBe("AAACA1234F");
+    expect(Object.keys(body)).toHaveLength(12);
+    expect(body.legalName).toBeNull();
+  });
+});
+
+describe("LegalDetailsForm", () => {
+  it("shows the details with their source and version, and saves with If-Match", async () => {
+    let saved = false;
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/organization/legal-details" && c.method === "PUT") {
+        saved = true;
+        return [200, details({ pan: "AAACF1234E", detailsVersion: 2, source: "Company setting", effectiveFrom: "2026-12-17" }), { etag: '"2"' }];
+      }
+      if (c.url === "/organization/legal-details") return [200, saved ? details({ pan: "AAACF1234E", detailsVersion: 2 }) : details(), { etag: '"1"' }];
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<LegalDetailsForm api={api} />);
+    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 28\)/)).toBeTruthy();
+    expect(screen.getByText(/Version 1 is in force from the start/)).toBeTruthy();
+    expect(screen.getByText(/not verified with any department/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.type(screen.getByLabelText("PAN"), "aaacf 1234 e");
+    await user.type(screen.getByLabelText("Registered name"), "Fictional Example Technologies Private Limited");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Saved as version 2, from 17 Dec 2026");
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.headers.get("If-Match")).toBe('"1"');
+    expect(put?.body).toMatchObject({ pan: "AAACF1234E", legalName: "Fictional Example Technologies Private Limited", tan: null });
+  });
+
+  it("refuses a wrong format on its field and sends nothing", async () => {
+    const { api, calls } = routedApi((c) => (c.url === "/organization/legal-details" ? [200, details(), { etag: '"1"' }] : c.url === "/policy-settings" ? [200, area()] : [500]));
+    const user = userEvent.setup();
+    render(<LegalDetailsForm api={api} />);
+    await user.type(await screen.findByLabelText("TAN"), "BLR123456B");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    expect(screen.getByText("Enter the TAN as 10 characters, like BLRA12345B.")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("1 field needs attention");
+    expect(screen.getByLabelText("TAN").getAttribute("aria-invalid")).toBe("true");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("shows the API's refusal on its field", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/organization/legal-details" && c.method === "PUT"
+        ? [422, { code: "invalid", errors: [{ pointer: "/gstin", code: "format" }] }]
+        : c.url === "/organization/legal-details"
+          ? [200, details(), { etag: '"1"' }]
+          : c.url === "/policy-settings"
+            ? [200, area()]
+            : [500],
+    );
+    const user = userEvent.setup();
+    render(<LegalDetailsForm api={api} />);
+    await user.type(await screen.findByLabelText("Signatory's designation"), "Director");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    expect(await screen.findByText("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5.")).toBeTruthy();
+  });
+
+  it("is read-only under an org admin's lock", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/organization/legal-details"
+        ? [200, details({ pan: "AAACF1234E" }), { etag: '"1"' }]
+        : c.url === "/policy-settings"
+          ? [200, area({ lockedBy: "Admin A", reason: "Auditor checking", lockedAt: "2026-12-17T05:00:00Z" })]
+          : [500],
+    );
+    render(<LegalDetailsForm api={api} />);
+    expect((await screen.findByRole("note")).textContent).toContain("Locked by Admin A: Auditor checking");
+    expect(screen.queryByRole("button", { name: "Save legal details" })).toBeNull();
+    expect((screen.getByLabelText("PAN") as HTMLInputElement).readOnly).toBe(true);
+  });
+
+  it("is read-only for a viewer", async () => {
+    const { api } = routedApi((c) => (c.url === "/organization/legal-details" ? [200, details({ canChange: false }), { etag: '"1"' }] : c.url === "/policy-settings" ? [403] : [500]));
+    render(<LegalDetailsForm api={api} />);
+    expect(await screen.findByText("Only an organisation administrator for all branches changes these.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save legal details" })).toBeNull();
+    expect((screen.getByLabelText("Registered address") as HTMLTextAreaElement).readOnly).toBe(true);
+  });
+
+  it("says when the details cannot be loaded", async () => {
+    const { api } = routedApi(() => [500]);
+    render(<LegalDetailsForm api={api} />);
+    expect(await screen.findByRole("button", { name: /Try again/ })).toBeTruthy();
+  });
+});

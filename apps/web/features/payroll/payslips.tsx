@@ -16,6 +16,7 @@ import { saveFile } from "@/lib/save-file";
 import { myPayslip, myPayslipPdf, myPayslips, runRefusal } from "./payroll-client";
 import { days, fileStem, money, monthName, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
 import { PayBreakdown } from "./run";
+import { shown } from "@/features/organization/legal-details-client";
 
 const sumPaise = (xs: string[]) => xs.reduce((a, x) => a + Math.round(Number(x) * 100), 0);
 const fromPaise = (p: number) => `${p < 0 ? "-" : ""}${Math.floor(Math.abs(p) / 100)}.${String(Math.abs(p) % 100).padStart(2, "0")}`;
@@ -220,6 +221,33 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
           taxable={p.taxable}
           projected={p.projectedTaxable}
         />
+        {/* IMP-175: the company's legal details as of the run's approval; "Not set" until entered. */}
+        <section aria-labelledby="slip-employer-h" className="grid gap-3 border-t border-ac-border pt-4">
+          <h2 id="slip-employer-h" className="text-[13px] font-semibold text-ac-fg">
+            Employer details
+          </h2>
+          <dl className="grid grid-cols-3 gap-4 text-[13px] max-md:grid-cols-1">
+            {(
+              [
+                ["Registered name", p.issuer.legalName],
+                ["Registered office", p.issuer.registeredAddress],
+                ["PAN", p.issuer.pan],
+                ["TAN", p.issuer.tan],
+                ["GSTIN", p.issuer.gstin],
+                ["EPF establishment code", p.issuer.epfEstablishmentCode],
+                ["ESI employer code", p.issuer.esiEmployerCode],
+                ["Professional tax registration", p.issuer.ptRegistration],
+                ["Labour welfare fund registration", p.issuer.lwfRegistration],
+                ["Shops and establishments registration", p.issuer.shopsActRegistration],
+              ] as const
+            ).map(([k, v]) => (
+              <div key={k} className="grid min-w-0 gap-0.5">
+                <dt className="text-[12px] text-ac-muted">{k}</dt>
+                <dd className={cn("font-medium break-words whitespace-pre-line", v ? "text-ac-fg" : "text-ac-muted")}>{shown(v)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       </article>
     </div>
   );

@@ -436,6 +436,7 @@ describe("MyPayslip", () => {
           { componentId: null, code: "PT", name: "Professional tax", kind: "deduction", value: "200.00" },
         ],
         employer: { epf: "917.00", eps: "2083.00", edli: "125.00", esi: "0.00", lwf: "0.00" },
+        issuer: { legalName: "Fictional Example Technologies Private Limited", registeredAddress: "No. 1, Example Road\nBengaluru 560038", pan: "AAACF1234E", tan: null, gstin: null, epfEstablishmentCode: null, esiEmployerCode: null, ptRegistration: null, lwfRegistration: null, shopsActRegistration: null },
       },
     ]);
     const { container } = render(<MyPayslip api={client} lineId="p1" organization="Acube Technologies" />);
@@ -444,6 +445,10 @@ describe("MyPayslip", () => {
     expect(screen.getByText("•••••3412K")).toBeTruthy();
     expect(screen.getByRole("rowheader", { name: "Professional tax" })).toBeTruthy();
     expect(screen.getByText("₹95,133")).toBeTruthy();
+    // IMP-175: the employer details as issued, "Not set" for what is not entered.
+    const employer = screen.getByRole("region", { name: "Employer details" });
+    expect(within(employer).getByText("Fictional Example Technologies Private Limited")).toBeTruthy();
+    expect(within(employer).getAllByText("Not set")).toHaveLength(7);
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.click(screen.getByRole("button", { name: "Print" }));
     expect(print).toHaveBeenCalled();
@@ -461,6 +466,7 @@ describe("MyPayslip", () => {
       lineId: "p1", period: "2026-11", payDate: "2026-11-30", employee: asha, pan: null, branch: null, periodDays: 30, paidDays: 30, lopDays: 0,
       gross: "1000.00", deductions: "0.00", net: "1000.00", tds: "0.00", held: false, taxable: "1000.00", projectedTaxable: "12000.00",
       items: [], employer: { epf: "0.00", eps: "0.00", edli: "0.00", esi: "0.00", lwf: "0.00" }, kind: "regular", label: null,
+      issuer: { legalName: null, registeredAddress: null, pan: null, tan: null, gstin: null, epfEstablishmentCode: null, esiEmployerCode: null, ptRegistration: null, lwfRegistration: null, shopsActRegistration: null },
     };
     let fail = false;
     const { api: client, calls } = routedApi((c) => (c.url.endsWith("/pdf") ? (fail ? [500] : [200, "%PDF-1.4"]) : [200, slip]));

@@ -1,0 +1,116 @@
+// Browser calls and form rules for the company's legal details (IMP-175 on the IMP-174 API; owner
+// decision 2026-12-16 item 28, BR-ORG-002). The rules mirror the API's: values are trimmed, identifiers
+// upper-cased without spaces (and the EPF code without / or -), and only formats are checked; a value of
+// the wrong shape is refused with its own message, never shortened. Nothing is verified with a
+// department. Every answer goes through the shared result mapping.
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { call } from "@/lib/api-result";
+
+export type LegalDetails = Schemas["LegalDetails"];
+export type LegalDetailsPut = Schemas["LegalDetailsPut"];
+export type LegalOnDocument = Schemas["LegalDetailsOnDocument"];
+export type LegalKey = keyof LegalDetailsPut;
+
+export const getLegalDetails = (api: ApiClient) => call<LegalDetails>(() => api.GET("/organization/legal-details"));
+export const saveLegalDetails = (api: ApiClient, body: LegalDetailsPut, etag: string) =>
+  call<LegalDetails>(() => api.PUT("/organization/legal-details", { params: { header: { "If-Match": etag } }, body }));
+
+/** What a document prints for a field not yet entered. */
+export const NOT_SET = "Not set";
+export const shown = (v: string | null | undefined) => (v && v.trim() ? v : NOT_SET);
+
+type Kind = "text" | "address" | "identifier" | "registration";
+export type LegalField = { key: LegalKey; label: string; kind: Kind; hint?: string; example?: string; max?: number; pattern?: RegExp; message: string };
+export type LegalGroup = { title: string; description: string; fields: LegalField[] };
+
+const REGISTRATION = /^[A-Z0-9][A-Z0-9/-]{2,29}$/;
+const registrationMessage = "Use 3 to 30 letters, digits, / or -.";
+
+export const LEGAL_GROUPS: LegalGroup[] = [
+  {
+    title: "Legal details",
+    description: "As on the certificate of incorporation",
+    fields: [
+      { key: "legalName", label: "Registered name", kind: "text", max: 300, message: "Enter the registered name in up to 300 characters, on one line." },
+      { key: "registeredAddress", label: "Registered address", kind: "address", max: 1000, hint: "One line per address line.", message: "Enter the registered address in up to 1000 characters." },
+    ],
+  },
+  {
+    title: "Tax registrations",
+    description: "Printed on payslips and tax documents",
+    fields: [
+      { key: "pan", label: "PAN", kind: "identifier", example: "AAACA1234F", pattern: /^[A-Z]{5}[0-9]{4}[A-Z]$/, message: "Enter the PAN as 10 characters, like AAACA1234F." },
+      { key: "tan", label: "TAN", kind: "identifier", example: "BLRA12345B", pattern: /^[A-Z]{4}[0-9]{5}[A-Z]$/, message: "Enter the TAN as 10 characters, like BLRA12345B." },
+      {
+        key: "gstin",
+        label: "GSTIN",
+        kind: "identifier",
+        example: "29AAACA1234F1Z5",
+        pattern: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
+        message: "Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5.",
+      },
+    ],
+  },
+  {
+    title: "Statutory registrations",
+    description: "Printed on payslips and the statutory outputs",
+    fields: [
+      {
+        key: "epfEstablishmentCode",
+        label: "EPF establishment code",
+        kind: "identifier",
+        example: "KNBNG0012345000",
+        pattern: /^[A-Z]{5}[0-9]{10}$/,
+        message: "Enter the EPF establishment code as 5 letters and 10 digits, like KNBNG0012345000.",
+      },
+      { key: "esiEmployerCode", label: "ESI employer code", kind: "identifier", example: "17 digits", pattern: /^[0-9]{17}$/, message: "Enter the ESI employer code as 17 digits." },
+      { key: "ptRegistration", label: "Professional tax registration (Karnataka)", kind: "registration", pattern: REGISTRATION, message: registrationMessage },
+      { key: "lwfRegistration", label: "Labour welfare fund registration", kind: "registration", pattern: REGISTRATION, message: registrationMessage },
+      { key: "shopsActRegistration", label: "Shops and establishments registration", kind: "registration", pattern: REGISTRATION, message: registrationMessage },
+    ],
+  },
+  {
+    title: "Signing",
+    description: "Printed on letters",
+    fields: [
+      { key: "signatoryName", label: "Authorised signatory", kind: "text", max: 120, message: "Enter the signatory's name in up to 120 characters, on one line." },
+      { key: "signatoryDesignation", label: "Signatory's designation", kind: "text", max: 120, message: "Enter the designation in up to 120 characters, on one line." },
+    ],
+  },
+];
+export const LEGAL_FIELDS = LEGAL_GROUPS.flatMap((g) => g.fields);
+
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+/** The value as the API stores it: trimmed, blank as null, identifiers upper-cased without spaces. */
+export function normalize(f: LegalField, typed: string): string | null {
+  let s = typed.trim();
+  if (f.kind === "identifier") s = s.replace(/[\s/-]/g, "").toUpperCase();
+  if (f.kind === "registration") s = s.replace(/\s/g, "").toUpperCase();
+  if (f.kind === "address")
+    s = s
+      .replace(/\r\n/g, "\n")
+      .split("\n")
+      .map((l) => l.trim())
+      .join("\n")
+      .trim();
+  return s === "" ? null : s;
+}
+
+/** Why the typed value is refused, or undefined when it has its format (or is blank). */
+export function fieldError(f: LegalField, typed: string): string | undefined {
+  const v = normalize(f, typed);
+  if (v === null) return undefined;
+  if (f.pattern) return f.pattern.test(v) ? undefined : f.message;
+  const flat = f.kind === "address" ? v.replace(/\n/g, "") : v;
+  if (Array.from(v).length > (f.max ?? Infinity) || CONTROL.test(flat)) return f.message;
+  return undefined;
+}
+
+/** The body the API takes: every field, normalised. */
+export function toBody(text: Record<LegalKey, string>): LegalDetailsPut {
+  return Object.fromEntries(LEGAL_FIELDS.map((f) => [f.key, normalize(f, text[f.key] ?? "")])) as LegalDetailsPut;
+}
+
+export const asText = (d: LegalDetails): Record<LegalKey, string> => Object.fromEntries(LEGAL_FIELDS.map((f) => [f.key, d[f.key] ?? ""])) as Record<LegalKey, string>;

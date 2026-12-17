@@ -3,6 +3,8 @@
 // IMP-151 (Integrations.dc.html "Email templates"); the tab links there.
 export const SETTINGS_TABS = [
   { id: "security", label: "Security", href: "/admin/settings" },
+  // IMP-175: the company's legal details (Settings.dc.html "Company profile").
+  { id: "organisation", label: "Organisation", href: "/admin/settings/organisation" },
   { id: "notifications", label: "Notifications", href: "/admin/settings/notifications" },
   { id: "email-templates", label: "Email templates", href: "/admin/integrations/email-templates" },
 ];
