@@ -64,6 +64,20 @@ export const getEmployeePtExemption = (api: ApiClient, employeeId: string) =>
 export const setEmployeePtExemption = (api: ApiClient, employeeId: string, cls: PtExemptionClass | null) =>
   call<EmployeePtExemption>(() => api.PUT("/employees/{employeeId}/pt-exemption", { params: { path: { employeeId } }, body: { class: cls } }));
 
+// The UAN and ESI insurance number (IMP-178): the identifiers of the ECR and the ESI register.
+export type EmployeeStatutoryNumbers = Schemas["EmployeeStatutoryNumbers"];
+export const getEmployeeStatutoryNumbers = (api: ApiClient, employeeId: string) =>
+  call<EmployeeStatutoryNumbers>(() => api.GET("/employees/{employeeId}/statutory-numbers", { params: { path: { employeeId } } }));
+export const setEmployeeStatutoryNumbers = (api: ApiClient, employeeId: string, body: Schemas["EmployeeStatutoryNumbersWrite"]) =>
+  call<EmployeeStatutoryNumbers>(() => api.PUT("/employees/{employeeId}/statutory-numbers", { params: { path: { employeeId } }, body }));
+
+/** A typed number without spaces, or null when blank; "bad" when it is not the right number of digits. */
+export function statutoryNumber(typed: string, digits: number): string | null | "bad" {
+  const s = typed.replace(/\s+/g, "");
+  if (!s) return null;
+  return new RegExp(`^[0-9]{${digits}}$`).test(s) ? s : "bad";
+}
+
 /** The full PAN, for a reason the audit log keeps. */
 export const revealEmployeePan = (api: ApiClient, employeeId: string, reason: string) =>
   call<{ pan: string }>(() => api.POST("/employees/{employeeId}/pan/reveal", { params: { path: { employeeId } }, body: { reason } }));

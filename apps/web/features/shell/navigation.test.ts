@@ -137,7 +137,9 @@ describe("buildMenu", () => {
       expect(shape([code])).toContainEqual(["payroll", ["payroll-runs", "payroll-reports"]]);
     // Tax declarations (IMP-106): salary readers, and run managers, whose computing reads them.
     // Reimbursements (IMP-113): salary readers and run managers, the API's rule for the list.
-    expect(shape(["payroll.runs.manage"])).toContainEqual(["payroll", ["payroll-runs", "tax-declarations", "payroll-reimbursements", "payroll-reports"]]);
+    expect(shape(["payroll.runs.manage"])).toContainEqual(["payroll", ["payroll-runs", "tax-declarations", "payroll-reimbursements", "payroll-reports", "statutory-filings"]]);
+    // Statutory filings (IMP-179; Statutory.dc.html): all-branch run managers only, the API's rule.
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "statutory-filings")).toMatchObject({ label: "Statutory filings", href: "/payroll/statutory", allBranches: true });
     // Loans and advances (IMP-109): salary readers, the API's rule.
     for (const code of ["payroll.salary.view", "payroll.salary.manage"])
       expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "proof-verification", "payroll-loans", "payroll-reimbursements", "payroll-reports", "payroll-settings"]]);

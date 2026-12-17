@@ -1,0 +1,238 @@
+// Payroll › Statutory filings (IMP-179; IMP-178 API; owner decision 2026-12-16 item 25 and F5;
+// PAY-009; Statutory.dc.html): the ECR, ESI and PT registers of approved runs and a Form 130 Part B/C
+// draft, every one marked "Verify before filing", with the format's source and what is not verified;
+// and the statutory output settings (NCP rounding) with their source and the org admin's lock.
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+
+const saved = vi.hoisted(() => ({ files: [] as { name: string; type: string; bytes: Uint8Array }[] }));
+vi.mock("./statutory-files", () => ({
+  saveBytes: (name: string, bytes: Uint8Array, type: string) => saved.files.push({ name, type, bytes }),
+}));
+
+import { contentBytes, outputRefusal, savedLine } from "./statutory-outputs-client";
+import { StatutoryFilings, StatutoryOutputSettingsForm } from "./statutory-outputs";
+
+const NOTICE =
+  "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.";
+const ecrFormat = {
+  key: "epfo_ecr_2_0",
+  name: "EPFO ECR 2.0, regular return, member lines",
+  source: "EPFO, Introduction: Electronic Challan cum Return Version II",
+  tag: "C",
+  provisional: true,
+  unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)"],
+};
+const b64 = (s: string) => btoa(s);
+const file = (over: Record<string, unknown> = {}) => ({
+  kind: "ecr",
+  fileName: "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
+  mediaType: "text/plain",
+  content: b64("100100100101#~#Asha Rao#~#60000#~#25000#~#25000#~#25000#~#3000#~#2083#~#917#~#2#~#0\n"),
+  notice: NOTICE,
+  format: ecrFormat,
+  rows: 1,
+  warnings: [{ code: "uan_missing", employeeCode: "ATS-000077", message: "Pavithra Payroll has no UAN recorded, so they are not in the file. Record it on their profile and export again." }],
+  totals: { gross: "60000.00" },
+  issuer: { legalName: "Fictional Example Technologies Private Limited" },
+  settingsVersion: 1,
+  ...over,
+});
+const run = (id: string, period: string, status: string, over: Record<string, unknown> = {}) => ({
+  id,
+  period,
+  payDate: `${period}-28`,
+  status,
+  kind: "regular",
+  label: null,
+  totals: { employees: 2, gross: "150000.00", net: "141387.00" },
+  ...over,
+});
+const runs = [
+  run("r-dec", "2026-12", "computed"),
+  run("r-nov", "2026-11", "disbursed"),
+  run("r-oct", "2026-10", "approved"),
+  run("r-bonus", "2026-11", "approved", { kind: "off_cycle", label: "Diwali bonus" }),
+];
+const people = [
+  { id: "e1", code: "ATS-000001", name: "Asha A" },
+  { id: "e2", code: "ATS-000077", name: "Pavithra Payroll" },
+];
+
+function server(on?: (c: Call) => Reply | undefined) {
+  return routedApi((c) => {
+    const special = on?.(c);
+    if (special) return special;
+    if (c.url === "/payroll/runs" && c.method === "GET") return [200, { data: runs }];
+    if (c.url === "/payroll/reports/year-to-date/employees") return [200, { data: people }];
+    return [500];
+  });
+}
+
+describe("statutory output rules", () => {
+  it("decodes a file's content to its bytes", () => {
+    expect(new TextDecoder().decode(contentBytes(b64("a#~#b\n")))).toBe("a#~#b\n");
+  });
+
+  it("names the refusals in plain words", () => {
+    expect(outputRefusal("not_approved")).toMatch(/approved payroll runs only/);
+    expect(outputRefusal("no_pay")).toMatch(/no approved pay in this tax year/);
+    expect(outputRefusal("something_else")).toBe("");
+  });
+
+  it("says what was saved", () => {
+    expect(savedLine(file() as never)).toBe("ECR saved as ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
+    expect(savedLine(file({ kind: "esi_register", fileName: "ESI.csv", rows: 3 }) as never)).toBe("ESI register saved as ESI.csv: 3 employees.");
+    expect(savedLine(file({ kind: "form130_draft", fileName: "F.pdf" }) as never)).toBe("Form 130 Part B/C draft saved as F.pdf.");
+  });
+});
+
+describe("StatutoryFilings", () => {
+  beforeEach(() => {
+    saved.files = [];
+  });
+
+  it("says verify before filing, lists approved runs only, and saves an ECR with its warnings and format", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server((c) => (c.url === "/payroll/runs/r-nov/ecr" && c.method === "POST" ? [200, file()] : undefined));
+    const { container } = render(<StatutoryFilings api={api} today="2026-12-17" />);
+    const note = await screen.findByRole("note", { name: "Verify before filing" });
+    expect(note.textContent).toMatch(/check every figure and the format with your CA/);
+    expect(note.textContent).toMatch(/not a compliance claim/i);
+    const table = await screen.findByRole("table", { name: "Approved payroll runs" });
+    expect(within(table).queryByText("December 2026")).toBeNull();
+    expect(within(table).getByText("November 2026")).toBeTruthy();
+    expect(within(table).getByText("Diwali bonus · November 2026")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(within(table).getByRole("button", { name: "ECR for November 2026 (download)" }));
+    expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/ecr")).toHaveLength(1);
+    expect(saved.files).toHaveLength(1);
+    expect(saved.files[0]?.name).toBe("ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt");
+    expect(saved.files[0]?.type).toBe("text/plain");
+    expect(new TextDecoder().decode(saved.files[0]?.bytes)).toMatch(/^100100100101#~#Asha Rao/);
+    const result = await screen.findByRole("region", { name: "Last file" });
+    expect(result.textContent).toContain("ECR saved as ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
+    expect(within(result).getByRole("heading", { name: "To check before filing (1)" })).toBeTruthy();
+    expect(result.textContent).toContain("Pavithra Payroll has no UAN recorded");
+    expect(result.textContent).toContain("Source: EPFO, Introduction: Electronic Challan cum Return Version II");
+    expect(result.textContent).toContain("Provisional");
+    expect(result.textContent).toContain("the #~# separator and no header line");
+    expect(result.textContent).toContain(NOTICE);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says why nothing was saved", async () => {
+    const user = userEvent.setup();
+    const { api } = server((c) =>
+      c.url === "/payroll/runs/r-oct/pt-register" ? [409, { type: "about:blank", title: "Not approved", status: 409, code: "not_approved" }] : undefined,
+    );
+    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    await user.click(await screen.findByRole("button", { name: "PT register for October 2026 (download)" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Nothing was saved\. Statutory files are made from approved payroll runs only/);
+    expect(saved.files).toHaveLength(0);
+  });
+
+  it("drafts Form 130 Part B/C for an employee and tax year", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server((c) =>
+      c.url === "/payroll/form130-draft/2026" && c.method === "POST"
+        ? [200, file({ kind: "form130_draft", fileName: "Form130_PartBC_DRAFT_2026-27_ATS-000077_VERIFY-BEFORE-FILING.pdf", mediaType: "application/pdf", content: b64("%PDF-1.4"), warnings: [], format: { ...ecrFormat, key: "form130_bc_draft_v1", name: "Form No. 130 Parts B and C, draft computation" } })]
+        : undefined,
+    );
+    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    const form = await screen.findByRole("region", { name: "Form 130 Part B/C draft" });
+    expect(form.textContent).toMatch(/not the certificate/);
+    expect((within(form).getByLabelText("Tax year") as HTMLSelectElement).value).toBe("2026");
+    await user.selectOptions(await within(form).findByLabelText("Employee"), "e2");
+    await user.click(within(form).getByRole("button", { name: "Draft Form 130" }));
+    await waitFor(() => expect(saved.files).toHaveLength(1));
+    expect(calls.find((c) => c.url === "/payroll/form130-draft/2026")?.body).toEqual({ employeeId: "e2" });
+    expect(saved.files[0]?.type).toBe("application/pdf");
+    expect((await screen.findByRole("region", { name: "Last file" })).textContent).toContain(
+      "Form 130 Part B/C draft saved as Form130_PartBC_DRAFT_2026-27_ATS-000077_VERIFY-BEFORE-FILING.pdf.",
+    );
+  });
+
+  it("says when there are no approved runs yet", async () => {
+    const { api } = server((c) => (c.url === "/payroll/runs" ? [200, { data: [run("r-dec", "2026-12", "draft")] }] : undefined));
+    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    expect(await screen.findByText("No approved payroll runs yet")).toBeTruthy();
+  });
+});
+
+const settings = (over: Record<string, unknown> = {}) => ({
+  ecrNcpRounding: "up",
+  formats: [ecrFormat, { key: "ka_pt_monthly_v1", name: "Professional tax monthly register", source: "Karnataka Tax on Professions Act, s.6A", tag: "S", provisional: true, unverified: [] }],
+  source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm",
+  provisional: true,
+  version: '"1"',
+  ...over,
+});
+const area = (lock: unknown = null) => ({ data: [{ area: "statutory_outputs", label: "Statutory outputs", lock }] });
+
+describe("StatutoryOutputSettingsForm", () => {
+  it("shows the rounding and formats with their sources, and saves rounding down", async () => {
+    let put: Call | undefined;
+    const { api } = routedApi((c) => {
+      if (c.url === "/payroll/statutory-output-settings" && c.method === "PUT") {
+        put = c;
+        return [200, settings({ ecrNcpRounding: "down", source: "Company setting", version: '"2"' })];
+      }
+      if (c.url === "/payroll/statutory-output-settings") return [200, settings(put ? { ecrNcpRounding: "down", source: "Company setting" } : {})];
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<StatutoryOutputSettingsForm api={api} canManage />);
+    expect(await screen.findByText(/Source: Owner decision 2026-12-16 \(item 25, F5\)/)).toBeTruthy();
+    expect((screen.getByLabelText(/Round half days up/) as HTMLInputElement).checked).toBe(true);
+    const formats = screen.getByRole("list", { name: "Formats" });
+    expect(formats.textContent).toContain("EPFO ECR 2.0, regular return, member lines");
+    expect(formats.textContent).toContain("Not verified: the #~# separator and no header line");
+    expect(formats.textContent).toContain("Karnataka Tax on Professions Act, s.6A");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByLabelText(/Round half days down/));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect(put?.headers.get("If-Match")).toBe('"1"');
+    expect(put?.body).toEqual({ ecrNcpRounding: "down" });
+  });
+
+  it("is read-only while an org admin's lock holds, and for run readers", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/payroll/statutory-output-settings"
+        ? [200, settings()]
+        : c.url === "/policy-settings"
+          ? [200, area({ lockedBy: "Riya Admin", lockedAt: "2026-12-15T05:00:00Z", reason: "Agreed with the CA" })]
+          : [500],
+    );
+    const { unmount } = render(<StatutoryOutputSettingsForm api={api} canManage />);
+    expect((await screen.findByRole("note")).textContent).toContain("Locked by Riya Admin: Agreed with the CA");
+    expect((screen.getByLabelText(/Round half days down/) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+    unmount();
+    const reader = routedApi((c) => (c.url === "/payroll/statutory-output-settings" ? [200, settings()] : [403]));
+    render(<StatutoryOutputSettingsForm api={reader.api} canManage={false} />);
+    expect(((await screen.findByLabelText(/Round half days up/)) as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("says when an org admin locked them while saving", async () => {
+    const { api } = routedApi((c) => {
+      if (c.url === "/payroll/statutory-output-settings" && c.method === "PUT")
+        return [409, { type: "about:blank", title: "Locked", status: 409, code: "setting_locked" }];
+      if (c.url === "/payroll/statutory-output-settings") return [200, settings()];
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<StatutoryOutputSettingsForm api={api} canManage />);
+    await user.click(await screen.findByLabelText(/Round half days down/));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("An org admin has locked these settings.");
+  });
+});

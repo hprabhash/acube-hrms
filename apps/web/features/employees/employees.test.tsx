@@ -646,6 +646,79 @@ describe("EmployeeProfile", () => {
     expect(within(read).queryByRole("button", { name: "Edit professional-tax exemption" })).toBeNull();
   });
 
+  it("records the UAN and ESI insurance number, checks their format, and shows them to a viewer without an edit button (IMP-178)", async () => {
+    const user = userEvent.setup();
+    let put: unknown;
+    const { api, calls } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, { uan: null, esiIpNumber: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "PUT") {
+        put = c.body;
+        return [200, { uan: "100100100101", esiIpNumber: "3100000003", updatedAt: "2026-12-17T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    const { container, unmount } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(card).findByText("No UAN recorded")).toBeTruthy();
+    expect(within(card).getByText("No ESI number recorded")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(within(card).getByRole("button", { name: "Edit UAN and ESI number" }));
+    const dialog = screen.getByRole("dialog", { name: "UAN and ESI number" });
+    expect(dialog.textContent).toMatch(/not checked with EPFO or ESIC/);
+    await user.type(within(dialog).getByLabelText(/UAN/), "10010010010");
+    await user.type(within(dialog).getByLabelText(/ESI insurance number/), "31000000");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("A UAN is 12 digits.")).toBeTruthy();
+    expect(within(dialog).getByText("An ESI insurance number is 10 digits.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await user.clear(within(dialog).getByLabelText(/UAN/));
+    await user.type(within(dialog).getByLabelText(/UAN/), "1001 0010 0101");
+    await user.clear(within(dialog).getByLabelText(/ESI insurance number/));
+    await user.type(within(dialog).getByLabelText(/ESI insurance number/), "3100000003");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/UAN and ESI number saved/);
+    expect(put).toEqual({ uan: "100100100101", esiIpNumber: "3100000003" });
+    expect(await within(card).findByText("100100100101")).toBeTruthy();
+    expect(within(card).getByText("3100000003")).toBeTruthy();
+    unmount();
+
+    const viewer = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers") return [200, { uan: "100100100101", esiIpNumber: null, updatedAt: null }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={viewer.api} employeeId="e-d" canManage={false} canViewBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const read = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(read).findByText("100100100101")).toBeTruthy();
+    expect(within(read).queryByRole("button", { name: "Edit UAN and ESI number" })).toBeNull();
+  });
+
+  it("says when another employee already has the number", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, { uan: null, esiIpNumber: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "PUT")
+        return [409, { type: "about:blank", title: "In use", status: 409, code: "number_in_use" }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    await user.click(await within(card).findByRole("button", { name: "Edit UAN and ESI number" }));
+    const dialog = screen.getByRole("dialog", { name: "UAN and ESI number" });
+    await user.type(within(dialog).getByLabelText(/UAN/), "100100100101");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Another employee in this company already has this UAN or ESI insurance number/);
+  });
+
   it("forgets a revealed PAN when the profile moves to another person", async () => {
     const user = userEvent.setup();
     const { api } = profileServer((c) => {

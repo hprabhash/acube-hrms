@@ -1,0 +1,467 @@
+"use client";
+// Payroll › Statutory filings (IMP-179; IMP-178 API; owner decision 2026-12-16 item 25 and F5;
+// PAY-009; Statutory.dc.html, "Statutory filings"): the EPF ECR, the ESI and professional tax
+// registers of each approved run, and a Form 130 Part B/C draft per employee and tax year. Every file
+// is a provisional draft the API marks "Verify before filing"; the screen says so before anything is
+// downloaded and shows each file's format source and what is not verified. The design's filing
+// tracker (due dates, challans, "mark filed", the compliance calendar) is not built (KL-157).
+// Exporting is for all-branch run managers; the API checks again and audits every file.
+//
+// Payroll › Settings › Statutory outputs: the ECR's NCP-day rounding (up by default, F5) and each
+// format with its source, a payroll setting versioned and lockable by an org admin (IMP-152); an
+// approved run's files keep the settings in force at its approval.
+import { useMemo, useState } from "react";
+import { createApiClient, type ApiClient } from "@acube/api-client";
+import { CircleAlert, Download, FileText, Lock, TriangleAlert } from "lucide-react";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+  SelectField,
+  buttonClass,
+  cardClass,
+  primaryClass,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage, type Fail } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
+import { lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { listRuns, yearToDatePeople, type PayrollRun } from "./payroll-client";
+import { runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
+import { taxYearName } from "./report-logic";
+import { saveBytes } from "./statutory-files";
+import {
+  contentBytes,
+  exportForm130Draft,
+  exportRunOutput,
+  getStatutoryOutputSettings,
+  outputRefusal,
+  saveStatutoryOutputSettings,
+  savedLine,
+  type RunOutput,
+  type StatutoryFile,
+} from "./statutory-outputs-client";
+
+const refusal = (r: Fail) => (r.kind === "conflict" ? outputRefusal(r.code) : "") || failMessage(r);
+
+const KIND_WORDS: Record<PayrollRun["kind"], string> = { regular: "Monthly", off_cycle: "Off-cycle", settlement: "Settlement" };
+
+const RUN_OUTPUTS: [RunOutput, string][] = [
+  ["ecr", "ECR"],
+  ["esi-register", "ESI register"],
+  ["pt-register", "PT register"],
+];
+
+function VerifyNote() {
+  return (
+    <section
+      role="note"
+      aria-labelledby="verify-h"
+      className="flex items-start gap-3 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-4 py-3 text-[13px] text-ac-fg"
+    >
+      <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-warning" />
+      <div className="grid gap-1">
+        <h2 id="verify-h" className="font-semibold">
+          Verify before filing
+        </h2>
+        <p>
+          Every file here is a provisional draft prepared from an approved payroll run: check every figure and the format
+          with your CA before you file or upload it. The formats are taken from EPFO, ESIC and state sources where they
+          could be read, and the parts not verified are listed with each file. This is not a compliance claim.
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** What the last file holds: the words, its warnings, its format and source. */
+function LastFile({ file }: { file: StatutoryFile }) {
+  return (
+    <section aria-labelledby="last-file-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+      <h2 id="last-file-h" className="text-[15px] font-semibold text-ac-fg">
+        Last file
+      </h2>
+      <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+        {savedLine(file)}
+      </p>
+      <p className="text-[12.5px] text-ac-fg">{file.notice}</p>
+      {file.warnings.length > 0 && (
+        <div className="grid gap-1">
+          <h3 className="text-[13px] font-semibold text-ac-fg">
+            To check before filing ({file.warnings.length})
+          </h3>
+          <ul className="grid list-disc gap-1 pl-5 text-[12.5px] text-ac-fg">
+            {file.warnings.map((w) => (
+              <li key={`${w.code}-${w.employeeCode}`}>{w.message}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <FormatFacts format={file.format} />
+    </section>
+  );
+}
+
+function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
+  return (
+    <div className="grid gap-1 text-[12.5px] text-ac-muted">
+      <p className="flex flex-wrap items-center gap-2 text-ac-fg">
+        <span className="font-medium">{format.name}</span>
+        {format.provisional && (
+          <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
+        )}
+      </p>
+      <p>Source: {format.source}</p>
+      {format.unverified.length > 0 && <p>Not verified: {format.unverified.join("; ")}.</p>}
+    </div>
+  );
+}
+
+export function StatutoryFilings({ api, today }: { api: ApiClient; today: string }) {
+  const [state, reload] = useLoad(() => listRuns(api), [api]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [last, setLast] = useState<StatutoryFile | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  function keep(r: Awaited<ReturnType<typeof exportRunOutput>>, what: string) {
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") {
+      setProblem(`Nothing was saved. ${refusal(r)} You can try ${what} again.`);
+      return;
+    }
+    saveBytes(r.data.fileName, contentBytes(r.data.content), r.data.mediaType);
+    setLast(r.data);
+  }
+
+  async function runOutput(run: PayrollRun, what: RunOutput, word: string) {
+    setBusy(`${run.id}:${what}`);
+    setProblem(null);
+    const r = await exportRunOutput(api, run.id, what);
+    setBusy(null);
+    keep(r, word);
+  }
+
+  async function form130(year: number, employeeId: string) {
+    setBusy("form130");
+    setProblem(null);
+    const r = await exportForm130Draft(api, year, employeeId);
+    setBusy(null);
+    keep(r, "the draft");
+  }
+
+  return (
+    <div className="grid min-w-0 gap-5">
+      <VerifyNote />
+      {problem && (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
+      {last && <LastFile file={last} />}
+      {state.kind === "loading" ? (
+        <LoadingRows rows={4} label="Loading the approved payroll runs" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : (
+        <ApprovedRuns runs={state.data} busy={busy} onExport={runOutput} />
+      )}
+      <Form130Draft api={api} today={today} busy={busy === "form130"} disabled={busy !== null} onDraft={form130} />
+    </div>
+  );
+}
+
+function ApprovedRuns({
+  runs,
+  busy,
+  onExport,
+}: {
+  runs: PayrollRun[];
+  busy: string | null;
+  onExport: (run: PayrollRun, what: RunOutput, word: string) => void;
+}) {
+  const approved = runs
+    .filter((r) => r.status === "approved" || r.status === "disbursed")
+    .sort((a, b) => b.period.localeCompare(a.period));
+  if (approved.length === 0)
+    return (
+      <EmptyState title="No approved payroll runs yet">
+        The ECR and the ESI and PT registers are made from a run once it is approved.
+      </EmptyState>
+    );
+  return (
+    <section className={cn(cardClass, "overflow-hidden")} aria-labelledby="runs-h">
+      <div className="border-b border-ac-border px-5 py-4">
+        <h2 id="runs-h" className="text-[15px] font-semibold text-ac-fg">
+          Monthly returns
+        </h2>
+        <p className="text-[12.5px] text-ac-muted">
+          One file for each approved run: an off-cycle or settlement run of the same month has its own files, to be
+          combined with the month&apos;s before filing.
+        </p>
+      </div>
+      <ScrollRegion label="Approved payroll runs table">
+        <table aria-label="Approved payroll runs" className="w-full min-w-[640px] border-collapse text-[13px]">
+          <thead>
+            <tr>
+              <th scope="col" className={thClass}>
+                Run
+              </th>
+              <th scope="col" className={thClass}>
+                Kind
+              </th>
+              <th scope="col" className={thClass}>
+                Status
+              </th>
+              <th scope="col" className={cn(thClass, "text-right")}>
+                Files
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {approved.map((r) => (
+              <tr key={r.id}>
+                <td className={cn(tdClass, "font-medium")}>{runName(r)}</td>
+                <td className={tdClass}>{KIND_WORDS[r.kind]}</td>
+                <td className={tdClass}>{STATUS_WORDS[r.status]}</td>
+                <td className={cn(tdClass, "text-right")}>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {RUN_OUTPUTS.map(([what, word]) => (
+                      <button
+                        key={what}
+                        type="button"
+                        className={buttonClass}
+                        disabled={busy !== null}
+                        aria-busy={busy === `${r.id}:${what}`}
+                        aria-label={`${word} for ${runName(r)} (download)`}
+                        onClick={() => onExport(r, what, word)}
+                      >
+                        <Download aria-hidden="true" className="size-4" />
+                        {word}
+                      </button>
+                    ))}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
+    </section>
+  );
+}
+
+function Form130Draft({
+  api,
+  today,
+  busy,
+  disabled,
+  onDraft,
+}: {
+  api: ApiClient;
+  today: string;
+  busy: boolean;
+  disabled: boolean;
+  onDraft: (year: number, employeeId: string) => void;
+}) {
+  const current = taxYearOf(today.slice(0, 7));
+  const [year, setYear] = useState(current);
+  const [people] = useLoad(() => yearToDatePeople(api, year), [api, year]);
+  const [chosen, setChosen] = useState<string>("");
+  const list = people.kind === "ok" ? people.data : [];
+  const employeeId = list.some((p) => p.id === chosen) ? chosen : (list[0]?.id ?? "");
+  return (
+    <section aria-labelledby="form130-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+      <div className="grid gap-1">
+        <h2 id="form130-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
+          <FileText aria-hidden="true" className="size-4" />
+          Form 130 Part B/C draft
+        </h2>
+        <p className="text-[12.5px] text-ac-muted">
+          The quarterly salary and tax deducted (Part B) and the computation of income and tax (Part C) from the
+          employee&apos;s approved runs, marked DRAFT, for your CA to reconcile with Form No. 130 from the income-tax
+          portal. It is not the certificate. Form 24Q is prepared in the CA&apos;s utility.
+        </p>
+      </div>
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!disabled && employeeId) onDraft(year, employeeId);
+        }}
+      >
+        <SelectField
+          label="Tax year"
+          value={String(year)}
+          onChange={(e) => setYear(Number(e.target.value))}
+          options={[current, current - 1, current - 2].map((y) => ({ value: String(y), label: taxYearName(y) }))}
+        />
+        {people.kind === "loading" ? (
+          <LoadingRows rows={1} label="Loading the employees paid in the tax year" />
+        ) : people.kind !== "ok" ? (
+          <p className="text-[12.5px] text-ac-muted">{failMessage(people)}</p>
+        ) : list.length === 0 ? (
+          <p className="text-[12.5px] text-ac-muted">No approved pay in this tax year yet.</p>
+        ) : (
+          <SelectField
+            label="Employee"
+            value={employeeId}
+            onChange={(e) => setChosen(e.target.value)}
+            options={list.map((p) => ({ value: p.id, label: `${p.name} (${p.code})` }))}
+          />
+        )}
+        <button type="submit" className={primaryClass} disabled={disabled || !employeeId}>
+          <Busy busy={busy} label="Drafting…">
+            Draft Form 130
+          </Busy>
+        </button>
+      </form>
+    </section>
+  );
+}
+
+export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [state, reload] = useLoad(() => getStatutoryOutputSettings(api), [api]);
+  const [area] = useLoad(() => listPolicySettings(api), [api]);
+  const [draft, setDraft] = useState<"up" | "down" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (state.kind === "loading") return <LoadingRows rows={3} label="Loading the statutory output settings" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const s = state.data;
+  const etag = state.etag ?? s.version;
+  const setting = area.kind === "ok" ? area.data.data.find((a) => a.area === "statutory_outputs") : undefined;
+  const locked = !!setting?.lock;
+  const editable = canManage && !locked;
+  const rounding = draft ?? s.ecrNcpRounding;
+
+  async function save() {
+    setMessage(null);
+    setProblem(null);
+    setBusy(true);
+    const r = await saveStatutoryOutputSettings(api, { ecrNcpRounding: rounding }, etag);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      setDraft(null);
+      setMessage("Statutory output settings saved. They apply to runs approved from now on; files of runs already approved keep their settings.");
+      return reload();
+    }
+    setProblem(r.kind === "conflict" && r.code === "setting_locked" ? "An org admin has locked these settings." : failMessage(r));
+    if (r.kind === "stale" || r.kind === "conflict") {
+      setDraft(null);
+      reload();
+    }
+  }
+
+  return (
+    <section aria-labelledby="output-settings-h" className={cn(cardClass, "grid min-w-0 gap-4 px-5 py-4")}>
+      <div className="grid gap-1">
+        <h2 id="output-settings-h" className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ac-fg">
+          Statutory outputs
+          <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
+        </h2>
+        <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
+        <p className="text-[12px] text-ac-muted">
+          How the ECR counts half days of loss of pay, and the format each file follows. Files of an approved run keep the
+          settings in force when it was approved. Verify every file before filing.
+        </p>
+      </div>
+      {locked && setting?.lock && (
+        <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
+          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {lockLine(setting.lock)}. An org admin unlocks it in Admin › Policy settings.
+        </p>
+      )}
+      {message && (
+        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+          {message}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
+      <form
+        noValidate
+        className="grid gap-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy) void save();
+        }}
+      >
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-[13px] font-semibold text-ac-fg">ECR: non-contributing (NCP) days</legend>
+          {(
+            [
+              ["up", "Round half days up", "1.5 days of loss of pay is 2 NCP days (the owner's default, F5)."],
+              ["down", "Round half days down", "1.5 days of loss of pay is 1 NCP day."],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label key={value} className="flex items-start gap-2 text-[13px] text-ac-fg">
+              <input
+                type="radio"
+                name="ncp-rounding"
+                className="mt-0.5 size-4 accent-ac-primary"
+                value={value}
+                checked={rounding === value}
+                disabled={!editable || busy}
+                onChange={() => setDraft(value)}
+              />
+              <span>
+                {label}
+                <span className="block text-[12px] text-ac-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
+          <p className="text-[12px] text-ac-muted">Amounts are never rounded beyond what the ECR&apos;s whole rupees need.</p>
+        </fieldset>
+        <div className="grid gap-2">
+          <h3 id="formats-h" className="text-[13px] font-semibold text-ac-fg">
+            Formats
+          </h3>
+          <ul aria-labelledby="formats-h" className="grid gap-3">
+            {s.formats.map((f) => (
+              <li key={f.key} className="rounded-lg border border-ac-border px-4 py-3">
+                <FormatFacts format={f} />
+              </li>
+            ))}
+          </ul>
+        </div>
+        {editable && (
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryClass} disabled={busy}>
+              <Busy busy={busy} label="Saving…">
+                Save
+              </Busy>
+            </button>
+            {draft && (
+              <button type="button" className={buttonClass} disabled={busy} onClick={() => setDraft(null)}>
+                Undo changes
+              </button>
+            )}
+          </div>
+        )}
+      </form>
+    </section>
+  );
+}
+
+export function StatutoryFilingsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+  return <StatutoryFilings api={api} today={today} />;
+}
+
+export function StatutoryOutputSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
+  const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+  return <StatutoryOutputSettingsForm api={api} canManage={canManage} />;
+}

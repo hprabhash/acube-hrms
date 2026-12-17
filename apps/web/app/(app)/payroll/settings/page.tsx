@@ -25,7 +25,11 @@ export default async function PayrollSettingsPage() {
                 </Link>
                 <Link className={buttonClass} href="/payroll/settings/reimbursements">
                   Reimbursements
-                </Link>
+                </Link>                {can("payroll.settings.manage") && (
+                  <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
+                    Statutory outputs
+                  </Link>
+                )}
               </>
             ) : undefined
           }

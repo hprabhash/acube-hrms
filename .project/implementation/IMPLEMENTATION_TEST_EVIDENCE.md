@@ -2444,3 +2444,26 @@ Evidence: `.project/implementation/evidence/legal-details/` (screenshots from th
 Not run: `db/scripts/check-audit-actions.mjs` fails on `employee.aadhaar_purged` (reserved by 00081, IMP-170; this unit does not touch it); not among this unit's gates, reported to the coordinator.
 
 Evidence: `.project/implementation/evidence/policies/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-178 and IMP-179: Statutory outputs (2026-12-17)
+
+**Test-first:**
+- **Database:** `109_statutory_outputs.sql` was written before 00085 and failed with the migrations at 84 (the tables, functions and area do not exist); after the change to record the settings version on the run at approval, section 3 was rewritten and passed. Count files moved: `10_platform_catalog.sql` (fingerprint 482 to `486 6fa1a85870da04f4779cecdb1f28a92a`), `16_audit_events.sql` (six names), `95_policy_settings.sql` (area `statutory_outputs`).
+- **Go:** the `filings` unit tests (goldens for the ECR, ESI and PT registers, February's ₹300, the F4 ceiling, NCP rounding, the Form 130 computation, "Verify before filing" on every output) were written with the writers; this unit's record does not show a red run for them, so they count as **not red first**. `statutory_outputs_integration_test.go` and `statutorynumbers_integration_test.go` were written after the handlers (**not red first**). The Codex fixes: `TestESIRegisterListsRegisteredPeopleWithoutContribution` and `TestNoSalaryLines` were red first (missing row; PT listed a line without salary); the integration assertions for Gopal (no salary) were added with the loader fix and their first run found a second fault (a no-salary line printed the run's 30 paid days in the ESI register; fixed to 0) and a test expectation (PT rows). `TestForm130DraftOldRegime` was written after the code; it passes with or without the HRA-code change (checked by reverting it), so that change is not proven by a test.
+- **Web:** `statutory-outputs.test.tsx` (10 tests), the two new `employees.test.tsx` tests and the `navigation.test.ts` expectation were red before the screens; the warnings heading "To check before filing (N)" was red first.
+- **Count tests moved:** `policy_settings_integration_test.go` (area `statutory_outputs`).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | All 109 files passed, with Down migrations, the two-connection checks and concurrency. Fingerprint `486 6fa1a85870da04f4779cecdb1f28a92a`. |
+| Go template | `go-test-template.sh` | ready, version 85 |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | written (`employee_statutory_numbers` Sensitive, People; `statutory_output_settings` Internal, Payroll); current; 10 tests OK |
+| Audit actions | `node db/scripts/check-audit-actions.mjs` | PASS: 215 application names and 70 reserved database names match the contract's 245 |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | First run: 1 breach (an example employee ID not registered); the example now uses Asha's fixture ID; all contract checks passed, 411 operations |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 73 packages one at a time: 58 passed, 14 without tests, 1 failed (`payroll`: the Gopal test faults above and the old-regime test's missing bank account and PDF escaping); after the fixes `payroll` (all subpackages), `contract` and `serve` passed. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 144 files, 1439 tests passed; tsc and lint clean; build passed (`/payroll/statutory`, `/payroll/settings/statutory-outputs`) |
+| Mock e2e + axe | `payroll-pages`, `payroll-setup-pages`, `loan-settings`, `reports-pages`, `shell`, `employees-pages` and `statutory-filings` (new) specs, `--workers=2`, six projects | 174 passed, 12 skipped (viewport-specific shell checks); `statutory-filings.spec.ts` again after the heading change: 18 passed |
+| Real API | `real-api/payroll.spec.ts` with `real-api/statutory-filings.spec.ts` (new) | First run: 2 passed, 2 failed (the new spec pressed the off-cycle run's ECR, which has no PF); the spec now picks the month's regular run: 4 passed |
+| Codex | `codex exec -s read-only` | No High; 2 Medium (ECR without no-salary PF members; ESI register without registered zero-contribution people), both fixed, unit tests red first. Not re-reviewed after the fixes. See IMP-178/179 as built. |
+
+Evidence: `.project/implementation/evidence/statutory-filings/` (screenshots from the mock e2e, not committed by this unit).

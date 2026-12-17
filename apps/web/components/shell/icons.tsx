@@ -62,6 +62,7 @@ import {
   SquareCheck,
   ChartNoAxesCombined,
   FileSliders,
+  FileCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
@@ -121,6 +122,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   SquareCheck,
   ChartNoAxesCombined,
   FileSliders,
+  FileCheck,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {

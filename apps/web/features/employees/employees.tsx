@@ -33,6 +33,9 @@ import {
   revealEmployeePan,
   setEmployeePan,
   setEmployeePtExemption,
+  getEmployeeStatutoryNumbers,
+  setEmployeeStatutoryNumbers,
+  statutoryNumber,
   createEmployee,
   inviteEmployee,
   listBankAccounts,
@@ -46,6 +49,7 @@ import {
   type EmployeeCreate,
   type EmployeePan,
   type EmployeePtExemption,
+  type EmployeeStatutoryNumbers,
   type PtExemptionClass,
   type Gender,
   type EmployeePatch,
@@ -1143,6 +1147,7 @@ function StatutoryIds({ api, employee, canManage, onSaved }: { api: ApiClient; e
             </dd>
           </div>
           <PtExemptionRow api={api} employee={employee} canManage={canManage} onSaved={onSaved} />
+          <StatutoryNumbersRows api={api} employee={employee} canManage={canManage} onSaved={onSaved} />
         </dl>
       )}
       {dialog === "reveal" && (
@@ -1260,6 +1265,113 @@ function PtExemptionDialog({ api, employee, current, onClose, onDone }: { api: A
       onSubmit={submit}
     >
       <SelectField label="Exemption" value={value} onChange={(e) => setValue(e.target.value)} options={[{ value: "", label: "None" }, ...PT_CLASSES]} />
+    </FormDialog>
+  );
+}
+
+/** The UAN and ESI insurance number (IMP-178), in the Statutory IDs card: what the ECR and the ESI register identify the person by. Formats only; never checked with EPFO or ESIC. */
+function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiClient; employee: Employee; canManage: boolean; onSaved: (text: string) => void }) {
+  const [state, reload] = useLoad(() => getEmployeeStatutoryNumbers(api, employee.id), [api, employee.id]);
+  const [saved, setSaved] = useState<EmployeeStatutoryNumbers | null>(null);
+  const [editing, setEditing] = useState(false);
+  const current = saved ?? (state.kind === "ok" ? state.data : null);
+  const edit = canManage && current && (
+    <button
+      type="button"
+      aria-label="Edit UAN and ESI number"
+      className="h-[22px] rounded-[4px] bg-ac-surface-2 px-2 text-[11px] font-semibold text-ac-link hover:bg-ac-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac-focus"
+      onClick={() => setEditing(true)}
+    >
+      Edit
+    </button>
+  );
+  const value = (v: string | null | undefined, none: string) =>
+    state.kind === "loading" && !current ? (
+      <LoadingRows rows={1} label="Loading the UAN and ESI number" />
+    ) : !current ? (
+      <span className="flex flex-wrap items-center gap-2 font-normal text-ac-muted">
+        Couldn&apos;t load.
+        <button type="button" className="text-ac-link underline-offset-2 hover:underline" onClick={reload}>
+          Try again
+        </button>
+      </span>
+    ) : v ? (
+      <span className="font-mono">{v}</span>
+    ) : (
+      <span className="font-normal text-ac-muted">{none}</span>
+    );
+  return (
+    <>
+      <div className="border-b border-ac-border px-5 py-3">
+        <dt className="text-[12px] text-ac-muted">UAN (EPF)</dt>
+        <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
+          {value(current?.uan, "No UAN recorded")}
+          {edit}
+        </dd>
+      </div>
+      <div className="border-b border-ac-border px-5 py-3">
+        <dt className="text-[12px] text-ac-muted">ESI insurance number</dt>
+        <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
+          {value(current?.esiIpNumber, "No ESI number recorded")}
+          <span className="basis-full text-[12px] font-normal text-ac-muted">Used on the ECR and the ESI register.</span>
+        </dd>
+      </div>
+      {editing && current && (
+        <StatutoryNumbersDialog
+          api={api}
+          employee={employee}
+          current={current}
+          onClose={() => setEditing(false)}
+          onDone={(next) => {
+            setEditing(false);
+            setSaved(next);
+            onSaved("UAN and ESI number saved.");
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { api: ApiClient; employee: Employee; current: EmployeeStatutoryNumbers; onClose: () => void; onDone: (next: EmployeeStatutoryNumbers) => void }) {
+  const [uan, setUan] = useState(current.uan ?? "");
+  const [ip, setIp] = useState(current.esiIpNumber ?? "");
+  const [errors, setErrors] = useState<{ uan?: string; ip?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    const u = statutoryNumber(uan, 12);
+    const i = statutoryNumber(ip, 10);
+    const e = { uan: u === "bad" ? "A UAN is 12 digits." : undefined, ip: i === "bad" ? "An ESI insurance number is 10 digits." : undefined };
+    setErrors(e);
+    if (u === "bad" || i === "bad") return;
+    setBusy(true);
+    setProblem(null);
+    const r = await setEmployeeStatutoryNumbers(api, employee.id, { uan: u, esiIpNumber: i });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    setProblem(
+      r.kind === "not_found"
+        ? "This employee can't be found, or is outside your branches."
+        : r.kind === "conflict" && r.code === "number_in_use"
+          ? "Another employee in this company already has this UAN or ESI insurance number. Check the number."
+          : failMessage(r),
+    );
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="UAN and ESI number"
+      description={`For ${employee.displayName}. Copy them from the EPFO and ESIC records. Only the number of digits is checked here; the numbers are not checked with EPFO or ESIC. Leave one blank to clear it.`}
+      submitLabel="Save"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField label="UAN (12 digits)" inputMode="numeric" autoComplete="off" value={uan} error={errors.uan} onChange={(e) => setUan(e.target.value)} />
+      <TextField label="ESI insurance number (10 digits)" inputMode="numeric" autoComplete="off" value={ip} error={errors.ip} onChange={(e) => setIp(e.target.value)} />
     </FormDialog>
   );
 }

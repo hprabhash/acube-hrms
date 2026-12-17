@@ -1853,6 +1853,8 @@ Object.assign(LISTS, {
   [`/api/v1/employees/${id(802)}/documents`]: { data: documents(true) },
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
+  // IMP-179: the UAN recorded, no ESI number (fictional).
+  [`/api/v1/employees/${id(802)}/statutory-numbers`]: { uan: "100100100101", esiIpNumber: null, updatedAt: "2026-12-17T05:00:00Z" },
   // IMP-171: the Aadhaar last 4 digits (e2e/aadhaar.spec.ts). HR's view of the long-named person is on
   // file and masked; the caller's own is not on file yet. The notice is the owner's default (F6).
   [`/api/v1/employees/${id(802)}/aadhaar`]: {
@@ -2715,7 +2717,24 @@ Object.assign(LISTS, {
     changesApplyFrom: "2026-12-17",
     version: '"1"',
   },
-  "/api/v1/loan-settings": {
+  // IMP-179: Payroll › Settings › Statutory outputs (e2e/statutory-filings.spec.ts), the owner's default
+  // (NCP half days rounded up) and every format with its source and what is not verified.
+  "/api/v1/payroll/statutory-output-settings": {
+    ecrNcpRounding: "up",
+    formats: [
+      { key: "epfo_ecr_2_0", name: "EPFO ECR 2.0, regular return, member lines", source: "EPFO, Introduction: Electronic Challan cum Return Version II (epfindia.gov.in)", tag: "C", provisional: true,
+        unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)", "how a member with no EPF wages in the month is shown"] },
+      { key: "esic_monthly_v1", name: "ESI monthly register in the ESIC upload's column order", source: "Secondary sources describing the ESIC monthly contribution upload template", tag: "S", provisional: true,
+        unverified: ["the column order and the reason codes against the template downloaded from the ESIC portal"] },
+      { key: "ka_pt_monthly_v1", name: "Professional tax monthly register with the statement's totals", source: "Karnataka Tax on Professions, Trades, Callings and Employments Act 1976, s.6A (secondary text)", tag: "S", provisional: true,
+        unverified: ["the prescribed statement form (Karnataka PT Rules not reachable)"] },
+      { key: "form130_bc_draft_v1", name: "Form No. 130 Parts B and C, draft computation", source: "Income-tax Rules 2026, rule 215; owner decision 2026-12-16 F5", tag: "S", provisional: true,
+        unverified: ["the layout of Form No. 130 as the portal generates it"] },
+    ],
+    source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; formats from EPFO's ECR 2.0 and secondary sources; provisional, CA to confirm",
+    provisional: true,
+    version: '"1"',
+  },  "/api/v1/loan-settings": {
     advancesEnabled: true,
     advanceNetPercent: 100,
     advanceMonths: { min: 2, max: 6 },

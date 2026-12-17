@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+import { expectClean, signInAs } from "./checks";
+
+// Payroll › Statutory filings and Payroll › Settings › Statutory outputs (IMP-179) at every size and
+// theme: the "Verify before filing" note, the approved runs with their ECR, ESI and PT buttons, the
+// Form 130 Part B/C draft, and the settings with every format's source; the refusal for people
+// without access. Layout and accessibility over e2e/mock-api.mjs data (which answers GET only);
+// the files themselves are covered by the component tests and the API's integration tests.
+const EVIDENCE = "../../.project/implementation/evidence/statutory-filings";
+
+test("Payroll › Statutory filings", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/statutory");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("note", { name: "Verify before filing" })).toBeVisible({ timeout: 15_000 });
+  const runs = main.getByRole("table", { name: "Approved payroll runs" });
+  await expect(runs).toContainText("October 2026");
+  await expect(runs).toContainText("Diwali bonus · November 2026");
+  await expect(runs.getByRole("button", { name: "ECR for October 2026 (download)" })).toBeEnabled();
+  await expect(main.getByRole("region", { name: "Form 130 Part B/C draft" }).getByLabel("Employee")).toBeVisible();
+  if (info.project.name.startsWith("desktop"))
+    await expect(page.getByRole("navigation").locator('a[href="/payroll/statutory"]')).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-filings.png`, fullPage: true });
+});
+
+test("Payroll › Settings › Statutory outputs", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/settings/statutory-outputs");
+  const main = page.getByRole("main");
+  await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 25, F5\)/)).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByLabel(/Round half days up/)).toBeChecked();
+  await expect(main.getByRole("list", { name: "Formats" })).toContainText("Not verified: the #~# separator");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
+});
+
+test("Statutory filings refuse people without access", async ({ page }) => {
+  await signInAs(page, "e2e-employee");
+  await page.goto("/payroll/statutory");
+  await expect(page.getByRole("main")).toContainText("You don't have access to statutory filings");
+  await page.goto("/payroll/settings/statutory-outputs");
+  await expect(page.getByRole("main")).toContainText("You don't have access to statutory output settings");
+});

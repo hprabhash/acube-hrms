@@ -48,6 +48,8 @@ test("bank accounts and the add dialog", async ({ page }, info) => {
   await main.getByRole("tab", { name: "Bank & IDs" }).click({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Bank accounts" })).toContainText("6789");
   await expect(main.getByRole("region", { name: "Statutory IDs" })).toContainText("•••••3412K");
+  // IMP-179: the UAN beside the PAN.
+  await expect(main.getByRole("region", { name: "Statutory IDs" })).toContainText("100100100101");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-bank-accounts.png`, fullPage: true });
   await main.getByRole("button", { name: "Add bank account" }).click();

@@ -62,7 +62,8 @@ export type IconName =
   | "LogOut"
   | "SquareCheck"
   | "ChartNoAxesCombined"
-  | "FileSliders";
+  | "FileSliders"
+  | "FileCheck";
 
 export interface MenuItem {
   id: string;
@@ -441,7 +442,18 @@ export const MENU: MenuSection[] = [
         href: "/payroll/reports",
         icon: "TrendingUp",
         anyOf: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view", "payroll.salary.manage"],
-      },      {
+      },
+      {
+        // Statutory.dc.html ("Statutory filings"; IMP-179): the ECR, ESI and PT registers and the Form
+        // 130 draft. All-branch run managers only, the API's rule (IMP-178).
+        id: "statutory-filings",
+        label: "Statutory filings",
+        href: "/payroll/statutory",
+        icon: "FileCheck",
+        anyOf: ["payroll.runs.manage"],
+        allBranches: true,
+      },
+      {
         id: "payroll-settings",
         label: "Payroll settings",
         href: "/payroll/settings",
@@ -618,6 +630,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/payroll/loans",
   "/payroll/reimbursements",
   "/payroll/reports",
+  "/payroll/statutory",
   "/payroll/settings",
   "/announcements",
   "/hr/announcements",
