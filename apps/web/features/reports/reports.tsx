@@ -3,9 +3,11 @@
 // attendance and timesheet hours, each with branch and department filters, a period, a table
 // with bars and a CSV export. Provisional rules (IMP-070): a report shows only what the
 // viewer's module access also shows; people are grouped by their position on the last day.
+// The report on screen can be saved with its period and filters (IMP-181; RPT-002).
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { Download } from "lucide-react";
+import { Bookmark, Download } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -33,13 +35,19 @@ import {
   periodProblem,
   timesheetHours,
   toCsv,
+  type AttendanceReport,
+  type HeadcountReport,
+  type LeaveReport,
+  type MovementReport,
   type Period,
   type Scope,
+  type TimesheetReport,
 } from "./reports-client";
+import { SaveReportDialog } from "./save-report-dialog";
 
 export type ReportId =
   "headcount" | "movement" | "leave" | "attendance" | "timesheets";
-const TITLES: Record<ReportId, string> = {
+export const TITLES: Record<ReportId, string> = {
   headcount: "Headcount",
   movement: "Joiners and leavers",
   leave: "Leave",
@@ -101,6 +109,8 @@ export function Reports({
   const [from, setFrom] = useState(`${today.slice(0, 4)}-01-01`);
   const [to, setTo] = useState(today);
   const [on, setOn] = useState(today);
+  const [saving, setSaving] = useState(false);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const [branches, setBranches] = useState<
     { value: string; label: string }[] | null
   >(null);
@@ -150,28 +160,56 @@ export function Reports({
 
   return (
     <div className="grid gap-4">
-      <div
-        role="group"
-        aria-label="Report"
-        className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
-      >
-        {available.map((id) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={tab === id}
-            onClick={() => setTab(id)}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-[13px] font-medium",
-              tab === id
-                ? "bg-ac-primary-soft text-ac-fg"
-                : "text-ac-muted hover:text-ac-fg",
-            )}
-          >
-            {TITLES[id]}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="group"
+          aria-label="Report"
+          className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
+        >
+          {available.map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={tab === id}
+              onClick={() => setTab(id)}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-[13px] font-medium",
+                tab === id
+                  ? "bg-ac-primary-soft text-ac-fg"
+                  : "text-ac-muted hover:text-ac-fg",
+              )}
+            >
+              {TITLES[id]}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={problem !== null}
+          onClick={() => {
+            setSavedNote(null);
+            setSaving(true);
+          }}
+        >
+          <Bookmark aria-hidden="true" className="size-4" />
+          Save this report
+        </button>
       </div>
+      {savedNote && (
+        <p
+          role="status"
+          className="rounded-lg border border-ac-border bg-ac-hover px-4 py-3 text-[13px] text-ac-fg"
+        >
+          {savedNote}{" "}
+          <Link
+            href="/reports/saved"
+            className="font-medium text-ac-primary underline"
+          >
+            Open saved reports
+          </Link>
+        </p>
+      )}
       <section
         aria-label="Filters"
         className={cn(
@@ -252,6 +290,20 @@ export function Reports({
         <AttendanceView api={api} period={period} />
       ) : (
         <TimesheetView api={api} period={period} />
+      )}
+      {saving && (
+        <SaveReportDialog
+          api={api}
+          reportKey={tab}
+          from={tab === "headcount" ? on : from}
+          to={tab === "headcount" ? on : to}
+          scope={scope}
+          onClose={() => setSaving(false)}
+          onSaved={(name) => {
+            setSaving(false);
+            setSavedNote(`Saved as “${name}”.`);
+          }}
+        />
       )}
     </div>
   );
@@ -345,6 +397,10 @@ function GroupTable<T>({
   );
 }
 
+// Each report's result, given its data and an export button: the live tab exports in the browser,
+// a saved report through the API, which records the export (IMP-181).
+type Shown<T> = { r: T; exportButton?: React.ReactNode };
+
 function HeadcountView({
   api,
   on,
@@ -365,9 +421,8 @@ function HeadcountView({
   const r = state.data;
   const rows = Array.from(r.rows);
   return (
-    <ReportCard
-      title={`Headcount: ${num(r.total)}`}
-      note={`People employed on ${longDate(on)}, by their branch and department.`}
+    <HeadcountResult
+      r={r}
       exportButton={
         rows.length > 0 && (
           <ExportButton
@@ -385,6 +440,17 @@ function HeadcountView({
           />
         )
       }
+    />
+  );
+}
+
+export function HeadcountResult({ r, exportButton }: Shown<HeadcountReport>) {
+  const rows = Array.from(r.rows);
+  return (
+    <ReportCard
+      title={`Headcount: ${num(r.total)}`}
+      note={`People employed on ${longDate(r.on)}, by their branch and department.`}
+      exportButton={exportButton}
     >
       {rows.length === 0 ? (
         <div className="border-t border-ac-border">
@@ -419,17 +485,9 @@ function MovementView({ api, period }: { api: ApiClient; period: Period }) {
     return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const r = state.data;
   const months = Array.from(r.months);
-  const tiles: [string, string][] = [
-    ["Opening headcount", num(r.opening)],
-    ["Closing headcount", num(r.closing)],
-    ["Joiners", num(r.joiners)],
-    ["Leavers", num(r.leavers)],
-    ["Attrition", r.attritionPercent == null ? "—" : `${r.attritionPercent}%`],
-  ];
   return (
-    <ReportCard
-      title="Joiners and leavers"
-      note="Attrition is leavers divided by the average of opening and closing headcount (a provisional formula). People count in the headcount on their last day, so someone leaving on the first or last day of the period appears in both."
+    <MovementResult
+      r={r}
       exportButton={
         <ExportButton
           name={`joiners-leavers-${r.from}-to-${r.to}.csv`}
@@ -444,6 +502,24 @@ function MovementView({ api, period }: { api: ApiClient; period: Period }) {
           }
         />
       }
+    />
+  );
+}
+
+export function MovementResult({ r, exportButton }: Shown<MovementReport>) {
+  const months = Array.from(r.months);
+  const tiles: [string, string][] = [
+    ["Opening headcount", num(r.opening)],
+    ["Closing headcount", num(r.closing)],
+    ["Joiners", num(r.joiners)],
+    ["Leavers", num(r.leavers)],
+    ["Attrition", r.attritionPercent == null ? "—" : `${r.attritionPercent}%`],
+  ];
+  return (
+    <ReportCard
+      title="Joiners and leavers"
+      note="Attrition is leavers divided by the average of opening and closing headcount (a provisional formula). People count in the headcount on their last day, so someone leaving on the first or last day of the period appears in both."
+      exportButton={exportButton}
     >
       <dl className="grid grid-cols-2 gap-3 border-t border-ac-border px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
         {tiles.map(([k, v]) => (
@@ -491,9 +567,8 @@ function LeaveView({ api, period }: { api: ApiClient; period: Period }) {
     return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const rows = Array.from(state.data.rows);
   return (
-    <ReportCard
-      title="Leave by type"
-      note="Requests that start in the period. Waiting requests are counted but their days are not."
+    <LeaveResult
+      r={state.data}
       exportButton={
         rows.length > 0 && (
           <ExportButton
@@ -519,6 +594,17 @@ function LeaveView({ api, period }: { api: ApiClient; period: Period }) {
           />
         )
       }
+    />
+  );
+}
+
+export function LeaveResult({ r, exportButton }: Shown<LeaveReport>) {
+  const rows = Array.from(r.rows);
+  return (
+    <ReportCard
+      title="Leave by type"
+      note="Requests that start in the period. Waiting requests are counted but their days are not."
+      exportButton={exportButton}
     >
       {rows.length === 0 ? (
         <div className="border-t border-ac-border">
@@ -567,9 +653,8 @@ function AttendanceView({ api, period }: { api: ApiClient; period: Period }) {
     return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const rows = Array.from(state.data.rows);
   return (
-    <ReportCard
-      title="Attendance"
-      note="Days with a web check-in, by branch and department."
+    <AttendanceResult
+      r={state.data}
       exportButton={
         rows.length > 0 && (
           <ExportButton
@@ -593,6 +678,20 @@ function AttendanceView({ api, period }: { api: ApiClient; period: Period }) {
           />
         )
       }
+    />
+  );
+}
+
+export function AttendanceResult({
+  r,
+  exportButton,
+}: Shown<AttendanceReport>) {
+  const rows = Array.from(r.rows);
+  return (
+    <ReportCard
+      title="Attendance"
+      note="Days with a web check-in, by branch and department."
+      exportButton={exportButton}
     >
       {rows.length === 0 ? (
         <div className="border-t border-ac-border">
@@ -631,11 +730,9 @@ function TimesheetView({ api, period }: { api: ApiClient; period: Period }) {
   if (state.kind !== "ok")
     return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const rows = Array.from(state.data.rows);
-  const approved = rows.reduce((n, x) => n + x.approvedHours, 0);
   return (
-    <ReportCard
-      title={`Timesheet hours: ${num(approved)} h approved`}
-      note="Actual hours on days in the period, from approved weeks and weeks waiting for approval. Nothing is billed from them."
+    <TimesheetResult
+      r={state.data}
       exportButton={
         rows.length > 0 && (
           <ExportButton
@@ -661,6 +758,18 @@ function TimesheetView({ api, period }: { api: ApiClient; period: Period }) {
           />
         )
       }
+    />
+  );
+}
+
+export function TimesheetResult({ r, exportButton }: Shown<TimesheetReport>) {
+  const rows = Array.from(r.rows);
+  const approved = rows.reduce((n, x) => n + x.approvedHours, 0);
+  return (
+    <ReportCard
+      title={`Timesheet hours: ${num(approved)} h approved`}
+      note="Actual hours on days in the period, from approved weeks and weeks waiting for approval. Nothing is billed from them."
+      exportButton={exportButton}
     >
       {rows.length === 0 ? (
         <div className="border-t border-ac-border">

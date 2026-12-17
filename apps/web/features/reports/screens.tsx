@@ -1,9 +1,18 @@
 "use client";
-// Client entry point for reports; it gets the session's CSRF token.
+// Client entry points for reports and saved reports; they get the session's CSRF token.
 import { useMemo } from "react";
+import { useRouter } from "next/navigation";
 import { createApiClient } from "@acube/api-client";
 import { PeopleOverview, type OverviewAccess } from "./overview";
 import { Reports, type ReportId } from "./reports";
+import { SavedReportView, SavedReportsList } from "./saved-reports";
+
+function useApi(csrfToken: string) {
+  return useMemo(
+    () => createApiClient({ getCsrfToken: () => csrfToken }),
+    [csrfToken],
+  );
+}
 
 export function ReportsScreen({
   csrfToken,
@@ -14,11 +23,31 @@ export function ReportsScreen({
   today: string;
   available: ReportId[];
 }) {
-  const api = useMemo(
-    () => createApiClient({ getCsrfToken: () => csrfToken }),
-    [csrfToken],
-  );
+  const api = useApi(csrfToken);
   return <Reports api={api} today={today} available={available} />;
+}
+
+export function SavedReportsScreen({ csrfToken }: { csrfToken: string }) {
+  const api = useApi(csrfToken);
+  return <SavedReportsList api={api} />;
+}
+
+export function SavedReportScreen({
+  csrfToken,
+  id,
+}: {
+  csrfToken: string;
+  id: string;
+}) {
+  const api = useApi(csrfToken);
+  const router = useRouter();
+  return (
+    <SavedReportView
+      api={api}
+      id={id}
+      onDeleted={() => router.push("/reports/saved")}
+    />
+  );
 }
 
 export function PeopleOverviewScreen({
@@ -30,9 +59,6 @@ export function PeopleOverviewScreen({
   today: string;
   can: OverviewAccess;
 }) {
-  const api = useMemo(
-    () => createApiClient({ getCsrfToken: () => csrfToken }),
-    [csrfToken],
-  );
+  const api = useApi(csrfToken);
   return <PeopleOverview api={api} today={today} can={can} />;
 }

@@ -104,6 +104,7 @@ const CTA: Record<string, string> = {
   "/helpdesk/queue": "Open queue",
   "/me/profile/security": "Open security",
   "/admin/users": "Open users",
+  "/reports/saved": "Open saved reports",
 };
 export const ctaLabel = (path: string) => CTA[path.split(/[?#]/)[0]!] ?? "Open";
 

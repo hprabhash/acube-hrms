@@ -242,7 +242,20 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
-// ---- Notifications (IMP-136) ----
+// Saved reports (IMP-181): one owned and scheduled, one shared with a long name.
+const SAVED_HEADCOUNT_ROWS = [
+  { branch: { id: id(2), name: "Chennai head office" }, department: { id: id(101), name: "Engineering" }, total: 6 },
+  { branch: { id: id(3), name: "Coimbatore Technology Park, Saravanampatti, Phase II" }, department: { id: id(103), name: "Quality Assurance" }, total: 4 },
+  { branch: { id: id(4), name: "Pune" }, department: null, total: 1 },
+];
+const SAVED_REPORT = {
+  id: id(1801), name: "Monthly headcount", reportKey: "headcount", period: "last_month", from: null, to: null,
+  branch: null, department: null, owner: { id: id(1), displayName: "Karthik Raman" }, mine: true,
+  sharedWith: [{ id: id(1802), name: "Regional reporting leads, South and West" }],
+  schedule: { cadence: "monthly", weekday: null, dayOfMonth: 1, sendTime: "09:00", nextRunOn: "2027-01-01", lastSentAt: null,
+    recipients: [{ id: id(1), displayName: "Karthik Raman" }, { id: id(1803), displayName: "Divya Natarajan" }] },
+  createdAt: "2026-12-16T05:00:00Z", updatedAt: "2026-12-16T05:00:00Z", version: '"1"',
+};// ---- Notifications (IMP-136) ----
 const LONGEST = "Meenakshi Sundaram Ramachandran Venkataraghavan";
 const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
 const note = (n, category, type, title, linkPath, minutes, read, body = null) => ({
@@ -2129,7 +2142,24 @@ Object.assign(LISTS, {
       },
     ],
   },
-  "/api/v1/reports/timesheet-hours": {
+  "/api/v1/reports/saved": {
+    data: [
+      SAVED_REPORT,
+      { ...SAVED_REPORT, id: id(1804), name: "Leave by type for the financial year, all branches and departments", reportKey: "leave",
+        period: "this_financial_year", mine: false, owner: { id: id(1803), displayName: "Divya Natarajan" }, schedule: null },
+    ],
+    roles: [{ id: id(1802), name: "Regional reporting leads, South and West" }],
+    emailReady: false,
+  },
+  [`/api/v1/reports/saved/${id(1801)}`]: SAVED_REPORT,
+  [`/api/v1/reports/saved/${id(1801)}/run`]: {
+    savedReport: SAVED_REPORT, from: "2026-11-01", to: "2026-11-30",
+    headcount: { on: "2026-11-30", total: 11, rows: SAVED_HEADCOUNT_ROWS },
+    movement: null, leave: null, attendance: null, timesheets: null,
+  },
+  [`/api/v1/reports/saved/${id(1801)}/audience`]: {
+    data: [{ id: id(1803), displayName: "Divya Natarajan" }, { id: id(1), displayName: "Karthik Raman" }],
+  },  "/api/v1/reports/timesheet-hours": {
     from: "2026-01-01",
     to: "2026-12-12",
     rows: [

@@ -2467,3 +2467,26 @@ Evidence: `.project/implementation/evidence/policies/` (screenshots from the moc
 | Codex | `codex exec -s read-only` | No High; 2 Medium (ECR without no-salary PF members; ESI register without registered zero-contribution people), both fixed, unit tests red first. Not re-reviewed after the fixes. See IMP-178/179 as built. |
 
 Evidence: `.project/implementation/evidence/statutory-filings/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-180 and IMP-181: Saved reports (2026-12-17)
+
+**Test-first:**
+- **Database:** `110_saved_reports.sql` was written before 00086 and the run with the migrations at 85 (`ACUBE_MIGRATE_TO=85 db/scripts/test.sh`) failed; only the tail of that run was kept, so the failing assertion is not recorded. While making it pass, four expectations of the test itself were corrected (booleans print `t`/`f` in `concat_ws`; a recipient of another company is refused by the guard, 23514, before its key; the company email switch needs an upserted `notification_settings` row; `report.schedule_sent` is a database action). The Codex fix's version assertion was added with the fix and not run red. Count files moved: `10_platform_catalog.sql` (fingerprint 486 to `497 53263f8821bc8cc7784279a9dac5c1a5`, six acube_app functions, one invoker), `14_employee_changes.sql` and `16_audit_events.sql` (`report.*`), `39_background_jobs.sql` (`report_schedules_run`).
+- **Go:** `saved_test.go` and `saved_integration_test.go` were written with or after the handlers (**not red first**). The Codex fixes: the new `TestSavedReportCSV` cases (blanks or a line break before a formula character) and the `TestSavedReportSchedule` assertion that setting a schedule changes the version were red first; the send and removal version assertions were added with the fix.
+- **Web:** `saved-reports.test.tsx` (7 tests) was written before the screens. During the gates the "Saved as “HQ today”" test failed on mojibake that a shell edit had written into `reports.tsx` (four strings: `…`, `“”`, `—`); the file was repaired, nothing in the test changed.
+- **Count tests moved:** `contract_test.go` (Idempotency-Key operations 53 to 54: `createSavedReport`).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | All 110 files passed, with Down migrations, the two-connection checks and concurrency; again after the Codex fixes: passed. Fingerprint `497 53263f8821bc8cc7784279a9dac5c1a5`. |
+| Go template | `go-test-template.sh` | ready, version 86 (rebuilt after the Codex fix) |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | written (the four tables in a Reports group); current; 10 tests OK |
+| Audit actions | `node db/scripts/check-audit-actions.mjs` | PASS: 221 application names and 71 reserved database names match the contract's 251 (47 database-only) |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | First run: lint (an operation without a description) and unregistered example IDs; after the fixes all contract checks passed |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 73 packages one at a time: 58 passed, 14 without tests, 1 failed (`contract`: 54 Idempotency-Key operations, want 53, the new `createSavedReport`); after the count update `contract` passed. After the Codex fixes `reports` and `platform/jobs` passed again. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | First run: 1 failed (the mojibake above); tsc: 7 possibly-undefined indexes in `saved-reports.test.tsx` (non-null assertions added). Then 145 files, 1446 tests passed; tsc and lint clean; build passed (`/reports/saved`, `/reports/saved/[savedReportId]`) |
+| Mock e2e + axe | `reports-pages`, `saved-reports-pages` (new) and `shell` specs, `--workers=2`, six projects | First run: 42 passed, 12 skipped (viewport-specific shell checks), 6 failed (the new spec's "Schedule" button name also matched "Stop schedule"; now `exact: true`); `saved-reports-pages.spec.ts` again: 6 passed |
+| Real API | `real-api/reports.spec.ts` with `real-api/saved-reports.spec.ts` (new) | 4 passed; again after the Codex fixes: 4 passed |
+| Codex | `codex exec -s read-only` | No High; 2 Medium (CSV formula guard with leading blanks; schedule changes and sends kept the saved report's version and ETag), both fixed. Not re-reviewed after the fixes. See IMP-180/181 as built. |
+
+Evidence: `.project/implementation/evidence/saved-reports/` (screenshots from the mock e2e, not committed by this unit).

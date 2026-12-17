@@ -2,7 +2,13 @@
 // when the viewer also holds its module's read code (IMP-070).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
+import Link from "next/link";
+import {
+  NoAccess,
+  PageHeader,
+  PageMain,
+  buttonClass,
+} from "@/components/app/kit";
 import type { ReportId } from "@/features/reports/reports";
 import { ReportsScreen } from "@/features/reports/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
@@ -29,7 +35,14 @@ export default async function ReportsPage() {
       <PageMain>
         <PageHeader
           title="Reports"
-          description="Headcount, joiners and leavers, leave, attendance and timesheet hours, with a CSV export. Payroll, asset and help desk reports, saved reports and scheduled delivery are not built yet."
+          description="Headcount, joiners and leavers, leave, attendance and timesheet hours, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it. Payroll, asset and help desk reports are not built yet."
+          actions={
+            can("reports.view") ? (
+              <Link href="/reports/saved" className={buttonClass}>
+                Saved reports
+              </Link>
+            ) : undefined
+          }
         />
         {can("reports.view") ? (
           <ReportsScreen
