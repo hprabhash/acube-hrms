@@ -30,6 +30,8 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 
 ## What you can try
 
+For manual acceptance testing, [the demo guide](../demo/DEMO_GUIDE.md) lists every demo person's sign-in and, module by module, what to try and what to expect, including the modules added since this list (leave policy and work from home, attendance flags, delegation, timesheet rules, pay cycle, the September 2026 EPF ceiling split, statutory outputs, accessories, Aadhaar, policies, saved reports, appraisals and erasure).
+
 - **Dashboard** (everyone lands here): a greeting with your role, the leave balance and this week's timesheet hours, Today with Check in or Check out, the next holiday, recent requests, leave by type, current projects, upcoming holidays and recent notifications. Each card loads on its own; an account without an employee record sees only the greeting and notifications (IMP-071).
 - **Sign in, sign out:** by email or employee ID, with "Keep me signed in". Wrong passwords get one generic message; repeated failures hit the approved limits and lockout.
 - **Accept an invitation:** at start-up the terminal prints `>>> [demo email] invitation for chitra@tenant-a.example: …/invitation#token=…`. Open it (a private window keeps your own session), set a first password, and you are signed in as Chitra C. The link works once.
@@ -87,10 +89,10 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 - **People overview** (Asha; People): headcount, joiners and leavers this month, attrition over 12 months, today's attendance rate, departments, this month's leave, who is on approved leave today, her inbox by kind and branch statistics, for all branches or one (IMP-072).
 - **Reports** (provisional rules, IMP-070): Reports (Asha; Insights). Headcount today by branch and department; Joiners and leavers this year with attrition; Leave, Attendance and Timesheet hours for a period. Change the branch, department or dates; Export CSV downloads the table.
 - **Payroll** (provisional statutory defaults, IMP-104; nothing here is a compliance claim, and every amount is fictional):
-  - Payroll runs (Asha; Payroll): October and November 2026 are paid; December is computed and waits for approval. Open a run for its lines, register, variance, statutory dues and bank advice. Nithya Raman, the intern, has no PAN and is flagged.
+  - Payroll runs (Asha; Payroll): September (the EPF wage ceiling's split month, IMP-194), October and November 2026 are paid; December is computed and waits for approval. Open a run for its lines, register, variance, statutory dues and bank advice. Nithya Raman, the intern, has no PAN and is flagged.
   - Approve December as Lakshmi Sundaram (`lakshmi.sundaram@acubetech.example`, the demo password), the accountant: maker-checker means Asha, who computed it, cannot.
   - Payroll setup (Asha): settings (Chennai professional tax, Tamil Nadu labour welfare fund, PF and ESI on), the Basic, HRA and Special allowance components and the Standard structure; salaries on each person's profile (Asha's own salary was recorded by Priya: nobody records their own).
-  - Payslips (Asha, Priya, Lakshmi, Arjun, Meena or Farhan): October and November, with Download PDF.
+  - Payslips (Asha, Priya, Lakshmi, Arjun, Meena or Farhan): September, October and November, with Download PDF.
   - Payroll reports (Asha): the salary register, cost by department, salary structure, year to date and gratuity liability (provisional, not an actuarial valuation).
   - Bank accounts use the IFSC `DEMO0000001`, which no bank uses; the account numbers and PANs are made up.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.

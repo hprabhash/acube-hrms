@@ -352,3 +352,18 @@
   - The payroll order is enforced with Playwright project dependencies.
   - The test API outlives a whole run, and long journeys have explicit budgets.
   - Three full runs gave 110, 111 and 111 of 112 passing. Each failure was a desktop timing budget; each was fixed and passed afterwards. One fully green run is still to be seen (KL-115 partly resolved; KL-113 resolved).
+- IMP-194: demo data refresh for manual acceptance testing (completion plan item 19). Every module built since IMP-137 now has fictional demo data, made through the API where the API exists:
+  - leave policy: a work-from-home cap of 4 a month, an approved and a pending request; 2025 left open for the year close;
+  - attendance: a general shift for three people, with a half-day and an "Absent?" flag;
+  - approvals: Priya's delegation to Asha;
+  - timesheet rules: a note above 10 hours, from next week;
+  - pay cycle: a structure made from the template (costed with employer costs);
+  - payroll: a September 2026 run, the EPF ceiling's split month, paid before October; fictional UANs and an ESI number;
+  - accessories: stock, issues and a damaged return;
+  - Aadhaar: last four digits with consent;
+  - policies: three, with acknowledgements and a second edition;
+  - saved reports: three, one scheduled (it waits, as email sending is off);
+  - appraisals: the 2026 cycle at self-review, HR review and signed off;
+  - erasure: a pending request for a retired employee.
+  - Email sending and retention stay off; legal details, loans and claims settings were already seeded or are defaults.
+  - New `docs/demo/DEMO_GUIDE.md`: sign-ins, journeys per module, expectations.

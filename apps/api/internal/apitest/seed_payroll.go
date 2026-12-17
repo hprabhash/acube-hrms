@@ -37,8 +37,9 @@ var demoSalaries = []struct {
 // figure comes from the engine (IMP-104): Asha runs payroll and Lakshmi approves; settings on
 // the provisional defaults (Chennai professional tax, Tamil Nadu LWF); the Standard structure;
 // a salary, a fictional bank account (IFSC DEMO0000001, used by no bank) and, but for Nithya, a
-// fictional PAN for everyone; October and November 2026 paid and December computed, waiting for
-// approval. Synthetic data only.
+// fictional PAN for everyone; fictional UANs (and an ESI number for the intern); September (the EPF
+// ceiling's split month, IMP-194), October and November 2026 paid and December computed, waiting
+// for approval. Synthetic data only.
 func seedDemoPayroll(e *Env) {
 	e.T.Helper()
 	e.Grant(UserA1, "payroll.settings.manage", "payroll.salary.manage", "payroll.runs.view", "payroll.runs.manage")
@@ -115,9 +116,18 @@ func seedDemoPayroll(e *Env) {
 		ok(http.MethodPost, "/employees/"+s.employee+"/salaries", map[string]any{"effectiveFrom": s.from, "annualCtc": s.ctc, "structureId": structure, "reason": "Annual revision"}, 201)
 	}
 
+	// IMP-194: a structure made from the salary template (Payroll settings, Pay cycle), costed on the
+	// CTC with the employer's costs, beside the hand-built Standard one; nobody is paid on it yet.
+	ok(http.MethodPost, "/payroll/salary-structures/from-template", map[string]any{"name": "Template for new joiners",
+		"monthlyGross": "50000.00", "description": "Made from the pay cycle template: Basic, HRA on Basic, Special the balance"}, 201)
+	seedDemoStatutoryNumbers(e, asha, priya, people)
+
 	approver := e.SignIn(demoApproverEmail)
 	seedDemoDeclarations(e, asha, priya, approver)
-	for _, m := range []struct{ period, payDate string }{{"2026-10", "2026-10-30"}, {"2026-11", "2026-11-30"}, {"2026-12", "2026-12-30"}} {
+	// IMP-194: September 2026 first, the month the EPF wage ceiling rises (₹15,000 to ₹25,000 from 17
+	// September, a provisional default), so its run splits PF wages by calendar days; earlier months
+	// come before later ones, so each month's year-to-date tax reads the months before it.
+	for _, m := range []struct{ period, payDate string }{{"2026-09", "2026-09-30"}, {"2026-10", "2026-10-30"}, {"2026-11", "2026-11-30"}, {"2026-12", "2026-12-30"}} {
 		if m.period == "2026-11" {
 			seedDemoPaidClaim(e, asha, priya) // before November is computed, so that run pays it
 		}
@@ -132,6 +142,33 @@ func seedDemoPayroll(e *Env) {
 		}
 		Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+r.ID+"/approve", approver, nil), 200, "demo payroll: approve "+m.period)
 		ok(http.MethodPost, "/payroll/runs/"+r.ID+"/disburse", nil, 200)
+	}
+}
+
+// demoPerson is a demo employee paid by the demo's payroll.
+type demoPerson = struct {
+	employee, ctc, from string
+	pan                 bool
+}
+
+// seedDemoStatutoryNumbers (IMP-194) records fictional statutory numbers before any run is computed,
+// so the runs' ECR and ESI files list them: a UAN for everyone paid, in the pattern the tests use
+// (1001001001NN, never checked with the EPFO), and an ESI IP number (31000000NN) for Nithya, the
+// intern, the only person under the ESI wage limit. Priya, who holds the bank codes, records them
+// (Asha's session has payroll's writes to make within the per-session limit); her own is recorded by
+// Asha, since nobody records their own.
+func seedDemoStatutoryNumbers(e *Env, asha, priya Session, people []demoPerson) {
+	e.T.Helper()
+	for i, p := range people {
+		body := map[string]any{"uan": fmt.Sprintf("1001001001%02d", i+1), "esiIpNumber": nil}
+		if p.employee == "00000000-0000-7000-8000-0000000d0111" {
+			body["esiIpNumber"] = "3100000011"
+		}
+		who := priya
+		if p.employee == "00000000-0000-7000-8000-0000000d0107" {
+			who = asha
+		}
+		Status(e.T, e.Do(http.MethodPut, "/api/v1/employees/"+p.employee+"/statutory-numbers", who, body), 200, "demo statutory numbers for "+p.employee)
 	}
 }
 

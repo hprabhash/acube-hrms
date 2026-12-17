@@ -73,12 +73,17 @@ func SeedDemo(e *Env) {
 	// Exits before payroll too (IMP-124): confirming sets an exit date, which a computed run's
 	// inputs include, so December is computed on them and not stale.
 	seedDemoExits(e)
+	// Work from home before payroll too (IMP-194): an approved request is a December input.
+	seedDemoWorkFromHome(e)
 	seedDemoPayroll(e)
 	seedDemoAnnouncements(e)
 	// After payroll, whose seed gives Lakshmi her sign-in (IMP-117).
 	seedDemoHelpdesk(e)
 	seedDemoDocuments(e)
 	seedDemoTaxProofs(e)
+	// The modules built since (IMP-194): settings, delegation, accessories, Aadhaar, policies, saved
+	// reports, appraisals and an erasure request.
+	seedDemoRecentModules(e)
 	// Last, so every demo person with a sign-in exists (IMP-135).
 	seedDemoNotificationSpread(e)
 }
@@ -201,13 +206,30 @@ func seedDemoAttendance(e *Env) {
 	            WHERE extract(isodow FROM d) < 6
 	              AND NOT EXISTS (SELECT 1 FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
 	                               WHERE c.tenant_id = $1 AND c.status = 'published' AND c.branch_id IS NULL AND h.holiday_date = d::date)),
-	  missing AS (SELECT max(d) AS d FROM days, tz WHERE d <= tz.today - 2)
+	  recent AS (SELECT d, row_number() OVER (ORDER BY d DESC) AS n FROM days, tz WHERE d <= tz.today - 2),
+	  missing AS (SELECT d FROM recent WHERE n = 1),
+	  -- IMP-194: Farhan leaves at 1 pm one day (a half day for HR) and Meena has no punches one day (Absent?).
+	  short AS (SELECT d FROM recent WHERE n = 2),
+	  absent AS (SELECT d FROM recent WHERE n = 3)
 	  INSERT INTO attendance_punches (tenant_id, employee_id, direction, punched_at)
-	  SELECT $1, p.emp, x.dir, (days.d + x.t + make_interval(mins => (extract(doy FROM days.d)::int * p.k) % 35)) AT TIME ZONE tz.timezone
+	  SELECT $1, p.emp, x.dir, (days.d + CASE WHEN x.dir = 'out' AND p.emp = '00000000-0000-7000-8000-0000000d0109' AND days.d = (SELECT d FROM short)
+	                                          THEN time '13:00' ELSE x.t END
+	                            + make_interval(mins => (extract(doy FROM days.d)::int * p.k) % 35)) AT TIME ZONE tz.timezone
 	    FROM tz, people p, days, (VALUES ('in', time '09:00'), ('out', time '18:00')) x (dir, t)
 	   WHERE NOT EXISTS (SELECT 1 FROM leave_requests l WHERE l.employee_id = p.emp AND l.status = 'approved' AND days.d BETWEEN l.start_date AND l.end_date)
 	     AND NOT (p.emp = '00000000-0000-7000-8000-0000000000a5' AND days.d = (SELECT d FROM missing))
+	     AND NOT (p.emp = '00000000-0000-7000-8000-0000000d0104' AND days.d = (SELECT d FROM absent))
 	   ORDER BY p.emp, days.d, x.dir`, TenantA)
+	// IMP-194: a general shift, Monday to Friday, for Arjun, Meena and Farhan from the first punched day,
+	// so their days have a shift and HR's flags (IMP-157) show Farhan's half day and Meena's "Absent?"
+	// day; the others keep no shift (no late marks, no flags). Recorded as company history by the owner
+	// (no bound user), as the browser seed's shifts are.
+	e.Exec(`WITH tz AS (SELECT (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
+	  s AS (INSERT INTO shifts (tenant_id, name, kind, start_time, end_time, break_minutes, weekdays)
+	    VALUES ($1, 'General (9 to 6)', 'fixed', '09:00', '18:00', 60, '{1,2,3,4,5}') RETURNING id)
+	  INSERT INTO employee_shift_assignments (tenant_id, employee_id, shift_id, effective_from)
+	  SELECT $1, x.emp, s.id, tz.today - 21 FROM s, tz, (VALUES ('00000000-0000-7000-8000-0000000d0103'::uuid),
+	    ('00000000-0000-7000-8000-0000000d0104'::uuid), ('00000000-0000-7000-8000-0000000d0109'::uuid)) x (emp)`, TenantA)
 	// Corrections: Asha's missing day (to Priya) and a late evening for Arjun (to Asha).
 	e.Exec(`WITH tz AS (SELECT (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
 	  missing AS (SELECT max(d::date) AS d FROM tz, generate_series(tz.today - 21, tz.today - 2, interval '1 day') d

@@ -5,6 +5,7 @@ package serve_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"io"
 	"log/slog"
 	"net/http"
@@ -133,7 +134,9 @@ func TestSeedDemo(t *testing.T) {
 	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", s, nil), 200, "Asha's inbox"); strings.Count(got, `"requestType":"leave.request"`) != 2 {
 		t.Fatal(got)
 	}
-	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", e.SignIn("priya.venkatesh@acubetech.example"), nil), 200, "Priya's inbox"); strings.Count(got, `"requestType":"leave.request"`) != 1 {
+	// Priya signs in once here: the demo seed's own sign-ins use most of her limit (10 in 15 minutes).
+	priya := e.SignIn("priya.venkatesh@acubetech.example")
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", priya, nil), 200, "Priya's inbox"); strings.Count(got, `"requestType":"leave.request"`) != 1 {
 		t.Fatal(got)
 	}
 	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/leave/balances?year=2026", s, nil), 200, "balances"); !strings.Contains(got, `"taken":"2"`) {
@@ -146,7 +149,7 @@ func TestSeedDemo(t *testing.T) {
 
 	// Demo attendance: Arjun's correction waits for Asha and Asha's for Priya; Asha's month
 	// shows worked days and the day her correction is for; she can check in now.
-	for who, sess := range map[string]apitest.Session{"Asha": s, "Priya": e.SignIn("priya.venkatesh@acubetech.example")} {
+	for who, sess := range map[string]apitest.Session{"Asha": s, "Priya": priya} {
 		if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", sess, nil), 200, who); strings.Count(got, `"requestType":"attendance.correction"`) != 1 {
 			t.Fatal(who, got)
 		}
@@ -189,6 +192,7 @@ func TestSeedDemo(t *testing.T) {
 	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/asset-requests", s, nil), 200, "requests"); strings.Count(got, `"kind"`) != 4 {
 		t.Fatal(got)
 	}
+	recentModules(t, e, s, arjun)
 	// Demo announcements (IMP-115): Priya's list shows two pinned posts to everyone, one to
 	// Coimbatore, one scheduled and one draft (the archived one under its own filter), with a read
 	// rate; Asha's feed has the two pinned posts first, one of them read.
@@ -203,7 +207,6 @@ func TestSeedDemo(t *testing.T) {
 			Reads         int
 		}
 	}
-	priya := e.SignIn("priya.venkatesh@acubetech.example")
 	list := apitest.JSON[ann](t, e.Do(http.MethodGet, "/api/v1/hr/announcements", priya, nil), 200)
 	if len(list.Data) != 5 || !list.Data[0].Pinned || !list.Data[1].Pinned || list.Kpis.PublishedLast30Days != 3 || list.Kpis.Scheduled != 1 ||
 		list.Kpis.Drafts != 1 || list.Kpis.ReadRate == nil {
@@ -325,7 +328,11 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatalf("Suresh's queue: %+v", sq)
 	}
 	for who, want := range map[string]string{"priya.venkatesh@acubetech.example": "hr", "lakshmi.sundaram@acubetech.example": "payroll"} {
-		q := apitest.JSON[tq](t, e.Do(http.MethodGet, "/api/v1/helpdesk/queue", e.SignIn(who), nil), 200)
+		sess := priya
+		if who != "priya.venkatesh@acubetech.example" {
+			sess = e.SignIn(who)
+		}
+		q := apitest.JSON[tq](t, e.Do(http.MethodGet, "/api/v1/helpdesk/queue", sess, nil), 200)
 		if len(q.Data) != 2+map[string]int{"hr": 0, "payroll": 1}[want] {
 			t.Fatalf("%s's queue: %+v", who, q)
 		}
@@ -411,6 +418,102 @@ func TestSeedDemo(t *testing.T) {
 	}
 }
 
+// recentModules checks the demo data of the modules built after the seed was last extended (IMP-194),
+// as Asha (the administrator) and Arjun (an employee) see it.
+func recentModules(t *testing.T, e *apitest.Env, asha, arjun apitest.Session) {
+	t.Helper()
+	// Flags for HR (IMP-157): Farhan's short day and Meena's day without punches, open.
+	flags := apitest.JSON[struct {
+		Data []struct {
+			Kind, Status string
+			Employee     struct{ ID string }
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/attendance/flags", asha, nil), 200).Data
+	// The browser seed's Farah F (seedBrowserShifts) has flags of her own; the demo people's are two.
+	kinds := map[string]bool{}
+	for _, f := range flags {
+		if strings.HasPrefix(f.Employee.ID, "00000000-0000-7000-8000-0000000") {
+			kinds[f.Employee.ID+":"+f.Kind+":"+f.Status] = true
+		}
+	}
+	if len(kinds) != 2 || !kinds["00000000-0000-7000-8000-0000000d0109:half_day:open"] || !kinds["00000000-0000-7000-8000-0000000d0104:absent:open"] {
+		t.Fatalf("demo flags: %+v", flags)
+	}
+	// Work from home (IMP-154): Meena's request waits for Asha; Farhan's was approved.
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", asha, nil), 200, "Asha's inbox"); strings.Count(got, `"requestType":"wfh.request"`) != 1 {
+		t.Fatal(got)
+	}
+	if n := e.Count(`SELECT count(*) FROM work_from_home_requests WHERE tenant_id = $1 AND status = 'approved'`, apitest.TenantA); n != 1 {
+		t.Fatalf("%d approved work-from-home requests", n)
+	}
+	// Accessories (IMP-168): three items, the headset low; Arjun holds the mouse.
+	acc := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/accessories", asha, nil), 200, "accessories")
+	if strings.Count(acc, `"lowStock":true`) != 1 || !strings.Contains(acc, "Jabra Evolve2 30 headset") {
+		t.Fatal(acc)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/accessories", arjun, nil), 200, "Arjun's accessories"); !strings.Contains(got, "Logitech M185 wireless mouse") {
+		t.Fatal(got)
+	}
+	// Aadhaar (IMP-170): three people's last four digits, with consent; Arjun reads his masked.
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/aadhaar", arjun, nil), 200, "Arjun's Aadhaar"); !strings.Contains(got, "XXXX XXXX 2468") {
+		t.Fatal(got)
+	}
+	if n := e.Count(`SELECT count(*) FROM employee_aadhaar WHERE tenant_id = $1`, apitest.TenantA); n != 3 {
+		t.Fatalf("%d Aadhaar records", n)
+	}
+	// Policies (IMP-176): three published; the revised handbook waits for Arjun again.
+	pol := apitest.JSON[struct {
+		Pending int
+		Data    []struct{ ID string }
+	}](t, e.Do(http.MethodGet, "/api/v1/policies", arjun, nil), 200)
+	if len(pol.Data) != 3 || pol.Pending != 2 {
+		t.Fatalf("Arjun's policies: %+v", pol)
+	}
+	// Saved reports (IMP-180): Asha's three, one scheduled.
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/reports/saved", asha, nil), 200, "saved reports"); strings.Count(got, `"reportKey"`) != 3 || !strings.Contains(got, `"cadence":"monthly"`) {
+		t.Fatal(got)
+	}
+	// Appraisals (IMP-182): the 2026 cycle with one signed off and Asha's own waiting for HR.
+	cycles := apitest.JSON[struct {
+		Data []struct {
+			Cycle struct {
+				Status string
+				Year   int
+			}
+			Counts struct{ Total, SelfReview, HrReview, SignedOff int }
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/hr/appraisal-cycles", asha, nil), 200).Data
+	if len(cycles) != 1 || cycles[0].Cycle.Year != 2026 || cycles[0].Cycle.Status != "open" {
+		t.Fatalf("appraisal cycles: %+v", cycles)
+	}
+	if c := cycles[0].Counts; c.SignedOff != 1 || c.HrReview != 1 || c.SelfReview != c.Total-2 {
+		t.Fatalf("appraisal counts: %+v", c)
+	}
+	// Erasure (IMP-185): one pending request; retention and email sending stay off.
+	if n := e.Count(`SELECT count(*) FROM erasure_requests WHERE tenant_id = $1 AND status = 'pending'`, apitest.TenantA); n != 1 {
+		t.Fatalf("%d pending erasure requests", n)
+	}
+	if n := e.Count(`SELECT count(*) FILTER (WHERE NOT sending_enabled) * 10 + count(*) FROM email_sender_settings WHERE tenant_id = $1`, apitest.TenantA); n != 11 {
+		t.Fatalf("email sending: %d (off * 10 + rows), want one row, off", n)
+	}
+	if n := e.Count(`SELECT count(*) FILTER (WHERE num_nonnulls(attendance_months, leave_months, timesheets_months, helpdesk_months,
+		notifications_months, documents_months, former_employee_details_months) = 0) * 10 + count(*) FROM retention_settings WHERE tenant_id = $1`, apitest.TenantA); n != 11 {
+		t.Fatalf("retention: %d (all kept * 10 + rows), want one row, every period unset", n)
+	}
+	// No notification is on its way by email: each email delivery the seed made is suppressed.
+	if n := e.Count(`SELECT count(*) FROM notification_deliveries WHERE tenant_id = $1 AND status <> 'suppressed'`, apitest.TenantA); n != 0 {
+		t.Fatalf("%d email deliveries not suppressed", n)
+	}
+	// Statutory numbers (IMP-178): a UAN for everyone paid (the thirteen and the joined joiner) and one
+	// ESI number; and the approval delegation (IMP-158).
+	if n := e.Count(`SELECT count(uan) * 10 + count(esi_ip_number) FROM employee_statutory_numbers WHERE tenant_id = $1`, apitest.TenantA); n != 141 {
+		t.Fatalf("statutory numbers: %d (UANs * 10 + ESI numbers)", n)
+	}
+	if n := e.Count(`SELECT count(*) FROM approval_delegations WHERE tenant_id = $1`, apitest.TenantA); n != 1 {
+		t.Fatalf("%d delegations", n)
+	}
+}
+
 // IMP-104: the demo company's payroll, made through the API. October and November 2026 are
 // paid, December waits for Lakshmi's approval; every demo person has a salary, and Nithya,
 // with no PAN, is flagged.
@@ -426,8 +529,33 @@ func TestSeedDemoPayroll(t *testing.T) {
 		got = append(got, r.Period+":"+r.Status)
 		byPeriod[r.Period] = r.ID
 	}
-	if strings.Join(got, ",") != "2026-12:computed,2026-11:disbursed,2026-10:disbursed" {
+	if strings.Join(got, ",") != "2026-12:computed,2026-11:disbursed,2026-10:disbursed,2026-09:disbursed" {
 		t.Fatalf("runs: %v", got)
+	}
+	// IMP-194: September is the EPF ceiling's split month (₹15,000 to the 16th, ₹25,000 from the 17th,
+	// provisional): Asha's PF wages are in two parts, and the ECR lists her fictional UAN.
+	type pfLine struct {
+		ID       string
+		Employee struct{ Code string }
+	}
+	var ashaSep string
+	for _, l := range apitest.JSON[struct{ Data []pfLine }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-09"]+"/lines", asha, nil), 200).Data {
+		if l.Employee.Code == "ATS-000001" {
+			ashaSep = l.ID
+		}
+	}
+	sep := apitest.JSON[struct {
+		PfWages struct {
+			Epf   string
+			Parts []struct{ From, To, Ceiling, Wages string }
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-09"]+"/lines/"+ashaSep, asha, nil), 200)
+	if sep.PfWages.Epf != "19666.67" || len(sep.PfWages.Parts) != 2 || sep.PfWages.Parts[0].Ceiling != "15000.00" || sep.PfWages.Parts[1].Ceiling != "25000.00" || sep.PfWages.Parts[1].From != "2026-09-17" {
+		t.Fatalf("Asha's September PF wages: %+v", sep.PfWages)
+	}
+	ecr := apitest.JSON[struct{ Content string }](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-09"]+"/ecr", asha, nil), 200)
+	if text, err := base64.StdEncoding.DecodeString(ecr.Content); err != nil || !strings.HasPrefix(string(text), "100100100101#~#Asha A#~#") {
+		t.Fatalf("September ECR: %q %v", text, err)
 	}
 	type totals struct {
 		Employees int
@@ -441,7 +569,7 @@ func TestSeedDemoPayroll(t *testing.T) {
 	if cost.Totals.Gross != nov.Totals.Gross {
 		t.Fatalf("department costs %s, run %s", cost.Totals.Gross, nov.Totals.Gross)
 	}
-	if slips := apitest.JSON[struct{ Data []struct{ Period string } }](t, e.Do(http.MethodGet, "/api/v1/me/payslips", asha, nil), 200).Data; len(slips) != 2 {
+	if slips := apitest.JSON[struct{ Data []struct{ Period string } }](t, e.Do(http.MethodGet, "/api/v1/me/payslips", asha, nil), 200).Data; len(slips) != 3 { // September (IMP-194), October, November
 		t.Fatalf("Asha's payslips: %+v", slips)
 	}
 	// Only Nithya's line is flagged for no PAN (Codex review: tie the flag to her row).

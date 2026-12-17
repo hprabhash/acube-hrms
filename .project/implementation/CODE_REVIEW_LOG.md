@@ -687,3 +687,19 @@ Fallback review findings (independent Claude review, read-only), all assessed as
 | R-187-3 | Low | "Closed" for the ceiling setting counts the last approved regular month only | Accepted for now | KL-178 |
 | R-187-4 | Low | The ECR prints whole-rupee wages while EPS is worked on paise | Accepted: the CA confirms the rounding | KL-177 |
 | R-187-5 | Low | The government EPS base fallback for lines stored before 00090 is per month, so a month mixing old and new lines may differ | Accepted: affects only lines from before the migration | KL-178 |
+
+## IMP-194 demo data refresh and demo guide, 2026-12-17
+
+- **Codex: unavailable** (usage limit until 11 Jan 2027). A read-only Claude reviewer subagent (`ecc:code-reviewer`) stood in. It is not an independent review. Its shell was refused, so it read the files but ran no `git diff` and no tests.
+- **Result:** no Critical or High; three Mediums, all fixed; five Lows, two fixed and three accepted.
+
+| ID | Severity | Finding | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| R-194-1 | Medium | The email-off and retention-off checks could pass with no settings row, and did not show that no mail was queued | They now require one row, off or with every period unset, and no email delivery that is not suppressed | `go test ./internal/serve` ok |
+| R-194-2 | Medium | The guide said Nithya's first salary month is December; it is November (she joined on 30 November) | Guide corrected | `docs/demo/DEMO_GUIDE.md` |
+| R-194-3 | Medium | Fixed work-from-home dates go stale when the demo is started later | Wednesday and Thursday pairs counted from the demo's today; the guide states the demo calendar (payroll, leave and the appraisal cycle stay in 2026) | `go test ./internal/serve` ok |
+| R-194-4 | Low | The guide's September EPF figure was not asserted | Asserted: `19666.67` | `TestSeedDemoPayroll` ok |
+| R-194-5 | Low | The delegation lasted 8 days, not a week | Now 7 days | seed |
+| R-194-6 | Low | Asha's sign-in headroom is 9 of 10 in TestSeedDemo | Accepted; the guide warns the tester about the limit after start-up | None |
+| R-194-7 | Low | The payroll seed's Asha session is near the 60 writes a minute limit | Accepted: the statutory numbers were moved to Priya's session to keep the margin; the tests pass | None |
+| R-194-8 | Low | `9000000096` looks like a mobile number | Accepted: it is the browser seed's pattern (`90000000NN`) | None |

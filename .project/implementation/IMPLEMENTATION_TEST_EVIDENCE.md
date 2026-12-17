@@ -2621,3 +2621,52 @@ Evidence: `.project/implementation/evidence/appraisals/` (screenshots from the m
 | Go | `go test -tags integration -count=1 -p 1 ./internal/serve` (TestSeedDemo, TestBrowserSeedAdministersAccess and the rest) | ok (28.8 s) |
 | Web | `npx tsc --noEmit -p .`; `pnpm lint` | clean; clean (ESLint's config does not cover `e2e/`; Prettier reports all 45 files in `e2e/real-api`, untouched ones included, so that is not a gate of this unit) |
 | Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent stood in; this is not an independent review. No Critical or High; one Medium (sign-in headroom 8 of 10, accepted) and one Low (accepted); see the decisions. |
+
+### IMP-194: demo data refresh and the demo guide (2026-12-17)
+
+The seed and the extended TestSeedDemo and TestSeedDemoPayroll were written together; this is test data, not critical logic, so it was not test-first. The first runs failed on:
+
+- a statutory-numbers body without the required `esiIpNumber` key;
+- two of the new checks: the browser seed's own flags (Farah F), and the ECR content, which is base64;
+- the appraisal list's shape;
+- the payslip count, two before September was added.
+
+Two more came from the request limits:
+
+- A shared demo session cache tripped the per-session write limit (60 a minute, 429 on a claim decision). It was dropped: each seed function signs in once, as before.
+- TestSeedDemo now signs Priya in once, so that her seed sign-ins (7) plus the test's stay within 10 in 15 minutes.
+
+What the tests assert:
+
+- **TestSeedDemo, recent modules:**
+  - exactly Farhan's half-day flag and Meena's absent flag (open);
+  - Meena's work-from-home request in Asha's inbox and one approved request;
+  - three accessories, one low on stock, and Arjun's mouse;
+  - three Aadhaar records, with Arjun's masked `XXXX XXXX 2468`;
+  - three policies, two pending for Arjun;
+  - three saved reports, one monthly schedule;
+  - the open 2026 appraisal cycle with one signed off, one at HR review and the rest at self-review;
+  - one pending erasure request;
+  - 14 UANs and 1 ESI number;
+  - one delegation.
+- **Email and retention stay off:**
+  - one email sending row, off;
+  - one retention row, with every period unset;
+  - no email delivery that is not suppressed.
+- **TestSeedDemoPayroll:**
+  - runs 2026-12 computed, 2026-11, 2026-10 and 2026-09 disbursed;
+  - Asha's September EPF wages are 19666.67, in two parts (ceiling 15000.00, then 25000.00 from 2026-09-17);
+  - the September ECR begins with her fictional UAN `100100100101`;
+  - three payslips;
+  - the existing checks: December not stale, approved by Lakshmi.
+
+The directory counts are unchanged (39, 7 without a position): no employee was added.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `gofmt -l internal/apitest internal/serve`; `go vet -tags integration ./internal/apitest ./internal/serve ./internal/reports` | clean |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/serve` | ok (26.8 s) |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/apitest` | ok (6.0 s) |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/reports` (uses `SeedDemo`) | ok (23.2 s) |
+| Not run | Other Go packages, Playwright, `pnpm demo` by hand | No shared code changed; only the demo seed (used by `serve`, `apitest` and `reports`) and its test. The demo server was not started by hand. |
+| Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent stood in; this is not an independent review. No Critical or High. Three Mediums, all fixed: (1) the email and retention checks could pass with no row, and now also check that no email delivery is outstanding; (2) the guide's first salary month for Nithya was wrong (it is November); (3) fixed future dates, so the work-from-home dates now follow the demo's today and the guide states the demo calendar. Lows: the September EPF figure is now asserted and the delegation is now 7 days (both fixed); Asha's sign-in headroom (9 of 10 in the test) and the payroll session's write margin were accepted, as the tests pass; the phone number pattern `90000000NN` was kept from the browser seed. |
