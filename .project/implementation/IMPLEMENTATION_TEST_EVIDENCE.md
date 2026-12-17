@@ -2490,3 +2490,23 @@ Evidence: `.project/implementation/evidence/statutory-filings/` (screenshots fro
 | Codex | `codex exec -s read-only` | No High; 2 Medium (CSV formula guard with leading blanks; schedule changes and sends kept the saved report's version and ETag), both fixed. Not re-reviewed after the fixes. See IMP-180/181 as built. |
 
 Evidence: `.project/implementation/evidence/saved-reports/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-191 and IMP-192: Statutory corrections (2026-12-17)
+
+**Test-first:**
+- **Database:** `111_statutory_corrections.sql` was written before 00087. The run with the migrations at 86 (`ACUBE_MIGRATE_TO=86 db/scripts/test.sh`) failed on it (`column "eps_age_limit" does not exist`), and on `10_platform_catalog.sql` and `16_audit_events.sql`, whose expectations had already moved. While making it pass, two faults were found. (1) The area's new source was longer than 00071's 300-character check, so 00087 failed; it was shortened. (2) The test built its marks table with `CREATE TABLE AS`, a security-restricted operation where `as_app` cannot `SET ROLE`; it now inserts into a temporary table. Its next run found a real fault in 00087: the EPS age limit was hashed inside the payroll settings row, so it did not count for a company without one. It is now hashed on its own. Count files moved: `10_platform_catalog.sql` (fingerprint 497 to `499 9da0673dc6768a7017f10b94e15513f1`, two acube_app functions) and `16_audit_events.sql` (two names).
+- **Go:** the unit tests (`statutory` `eps_test.go`, `ptdeduction_test.go`; `payrun` `eps_pt_test.go`; `filings` `imp191_test.go` and the changed `filings_test.go`, goldens) were written before the engine changes, while the work was staged outside the tree. No red run of them is kept in this record, so they count as **not proven red first**. The integration tests (`eps_integration_test.go`, the changes to `statutory_outputs_integration_test.go`) were written with the handlers (**not red first**). Two existing tests moved with F1, because the rule changed and not to get a pass: in `TestTaxDeclarations` and `TestTaxProofsInTDS` the old-regime TDS now deducts the year's professional tax (₹1,100: November to March at ₹200, with ₹300 in February). This was checked against the run line's ₹200 and the ₹69 a month drop (₹1,100 at 31.2%, over five months). `TestTaxDeclarations` now also asserts the line's PT.
+- **Web:** run against HEAD's `statutory-outputs.tsx`, `statutory-outputs-client.ts` and `employees.tsx` (the new tests with the old screens), `statutory-outputs.test.tsx` failed 8 of 14 and `employees.test.tsx` failed 3 of 32. With the new screens all passed.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | All 111 files passed, with Down migrations, the two-connection checks and concurrency. Fingerprint `499 9da0673dc6768a7017f10b94e15513f1`. |
+| Go template | `go-test-template.sh` | ready, version 87 |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | written; current; OK |
+| Audit actions | `node db/scripts/check-audit-actions.mjs` | PASS: 223 application names and 71 reserved database names match the contract's 253 |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | all contract checks passed, 422 operations; no breaking changes |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 75 packages one at a time: first `payroll` failed 2 tests (the F1 expectations above); after the change, 61 passed and 14 have no tests. The first sweep was stopped by the host for low memory after 4 packages; it was resumed from there in chunks. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 145 files, 1451 tests passed. tsc first found `years[0]` possibly undefined (fixed with the first-year fallback). tsc and lint clean; build passed. |
+| Mock e2e + axe | `statutory-filings`, `payroll-pages`, `payroll-setup-pages`, `employees-pages`, `settlements-pages`, `shell`, `--workers=2` | The first run was stopped by the host for low memory. Retried once after 5 minutes: 174 passed, 12 skipped (viewport-specific shell checks). |
+| Real API | `real-api/payroll.spec.ts`, `statutory-filings.spec.ts`, `settlements.spec.ts` in one run | 6 passed |
+| Codex | `codex exec -s read-only` | **Unavailable.** The run stopped with "You've hit your usage limit ... try again at Jan 11th, 2027" before giving any finding. There was no review and no re-review. |

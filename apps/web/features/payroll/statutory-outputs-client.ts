@@ -1,16 +1,17 @@
 // Browser calls and words for the statutory outputs (IMP-179; IMP-178 API; owner decision 2026-12-16
 // item 25 and F5; PAY-009). The API makes every file from an approved run and marks it "Verify
-// before filing"; this side only asks for it, saves its bytes and says what it holds. Every answer
+// before filing" (IMP-191 adds the ESI upload and the EPS and PT statement settings); this side only asks for it, saves its bytes and says what it holds. Every answer
 // goes through the shared result mapping (lib/api-result.ts).
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call } from "@/lib/api-result";
 
 export type StatutoryFile = Schemas["StatutoryFile"];
 export type StatutoryOutputSettings = Schemas["StatutoryOutputSettings"];
-export type RunOutput = "ecr" | "esi-register" | "pt-register";
+export type RunOutput = "ecr" | "esi-upload" | "esi-register" | "pt-register";
 
 const runPath = {
   ecr: "/payroll/runs/{runId}/ecr",
+  "esi-upload": "/payroll/runs/{runId}/esi-upload",
   "esi-register": "/payroll/runs/{runId}/esi-register",
   "pt-register": "/payroll/runs/{runId}/pt-register",
 } as const;
@@ -36,13 +37,15 @@ export function contentBytes(base64: string): Uint8Array {
 
 export const OUTPUT_WORDS: Record<StatutoryFile["kind"], string> = {
   ecr: "ECR",
-  esi_register: "ESI register",
+  esi_upload: "ESI upload",
+  esi_register: "ESI contribution register",
   pt_register: "PT register",
   form130_draft: "Form 130 Part B/C draft",
 };
 
 const ROW_WORDS: Record<StatutoryFile["kind"], [string, string]> = {
   ecr: ["member", "members"],
+  esi_upload: ["insured person", "insured people"],
   esi_register: ["employee", "employees"],
   pt_register: ["employee", "employees"],
   form130_draft: ["employee", "employees"],
@@ -62,7 +65,23 @@ export function outputRefusal(code: string | undefined): string {
       return "Statutory files are made from approved payroll runs only. Approve the run first.";
     case "no_pay":
       return "This person has no approved pay in this tax year, so there is nothing to draft.";
+    case "form130_from_2026":
+      return "Form No. 130 applies from tax year 2026-27. For an earlier year the certificate is Form 16 under the Income-tax Act 1961, which is not drafted here.";
     default:
       return "";
   }
 }
+
+/** The tax years Form No. 130 can be drafted for: from 2026-27 (IMP-191, F2) to the current one, newest first. */
+export const FORM130_FIRST_YEAR = 2026;
+export function form130Years(current: number): number[] {
+  const out: number[] = [];
+  for (let y = Math.max(current, FORM130_FIRST_YEAR); y >= FORM130_FIRST_YEAR && out.length < 3; y--) out.push(y);
+  return out;
+}
+
+export const PT_FREQUENCY_WORDS: Record<StatutoryOutputSettings["ptStatementFrequency"], string> = {
+  by_amount: "By the month's tax: quarterly at or below the amount below, else monthly",
+  monthly: "Monthly",
+  quarterly: "Quarterly",
+};

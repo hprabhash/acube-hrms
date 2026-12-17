@@ -1269,7 +1269,7 @@ function PtExemptionDialog({ api, employee, current, onClose, onDone }: { api: A
   );
 }
 
-/** The UAN and ESI insurance number (IMP-178), in the Statutory IDs card: what the ECR and the ESI register identify the person by. Formats only; never checked with EPFO or ESIC. */
+/** The UAN and ESI insurance number (IMP-178), in the Statutory IDs card: what the ECR and the ESI register identify the person by. Formats only; never checked with EPFO or ESIC. With them, whether the person is in the pension scheme (EPS, IMP-191). */
 function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiClient; employee: Employee; canManage: boolean; onSaved: (text: string) => void }) {
   const [state, reload] = useLoad(() => getEmployeeStatutoryNumbers(api, employee.id), [api, employee.id]);
   const [saved, setSaved] = useState<EmployeeStatutoryNumbers | null>(null);
@@ -1278,7 +1278,7 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
   const edit = canManage && current && (
     <button
       type="button"
-      aria-label="Edit UAN and ESI number"
+      aria-label="Edit UAN, ESI number and pension scheme"
       className="h-[22px] rounded-[4px] bg-ac-surface-2 px-2 text-[11px] font-semibold text-ac-link hover:bg-ac-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac-focus"
       onClick={() => setEditing(true)}
     >
@@ -1316,6 +1316,15 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
           <span className="basis-full text-[12px] font-normal text-ac-muted">Used on the ECR and the ESI register.</span>
         </dd>
       </div>
+      <div className="border-b border-ac-border px-5 py-3">
+        <dt className="text-[12px] text-ac-muted">Pension scheme (EPS)</dt>
+        <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
+          {current ? epsLine(current) : value(null, "")}
+          <span className="basis-full text-[12px] font-normal text-ac-muted">
+            Outside EPS, or from the month the person is 58, the whole employer PF share goes to EPF.
+          </span>
+        </dd>
+      </div>
       {editing && current && (
         <StatutoryNumbersDialog
           api={api}
@@ -1325,7 +1334,7 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
           onDone={(next) => {
             setEditing(false);
             setSaved(next);
-            onSaved("UAN and ESI number saved.");
+            onSaved("UAN, ESI number and pension scheme saved.");
           }}
         />
       )}
@@ -1336,21 +1345,37 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
 function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { api: ApiClient; employee: Employee; current: EmployeeStatutoryNumbers; onClose: () => void; onDone: (next: EmployeeStatutoryNumbers) => void }) {
   const [uan, setUan] = useState(current.uan ?? "");
   const [ip, setIp] = useState(current.esiIpNumber ?? "");
-  const [errors, setErrors] = useState<{ uan?: string; ip?: string }>({});
+  const [eps, setEps] = useState<EpsChoice>(current.epsMember ? "member" : (current.epsExclusion ?? "other"));
+  const [joined, setJoined] = useState(current.epfFirstJoinedOn ?? "");
+  const [errors, setErrors] = useState<{ uan?: string; ip?: string; joined?: string }>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function submit() {
     const u = statutoryNumber(uan, 12);
     const i = statutoryNumber(ip, 10);
-    const e = { uan: u === "bad" ? "A UAN is 12 digits." : undefined, ip: i === "bad" ? "An ESI insurance number is 10 digits." : undefined };
+    const e = {
+      uan: u === "bad" ? "A UAN is 12 digits." : undefined,
+      ip: i === "bad" ? "An ESI insurance number is 10 digits." : undefined,
+      joined: eps === "joined_above_ceiling" && !joined ? "Enter the date the person first joined EPF." : undefined,
+    };
     setErrors(e);
-    if (u === "bad" || i === "bad") return;
+    if (u === "bad" || i === "bad" || e.joined) return;
     setBusy(true);
     setProblem(null);
-    const r = await setEmployeeStatutoryNumbers(api, employee.id, { uan: u, esiIpNumber: i });
+    const r = await setEmployeeStatutoryNumbers(api, employee.id, {
+      uan: u,
+      esiIpNumber: i,
+      epsMember: eps === "member",
+      epsExclusion: eps === "member" ? null : eps,
+      epfFirstJoinedOn: eps === "member" || !joined ? null : joined,
+    });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid" && r.fields.epfFirstJoinedOn) {
+      setErrors({ joined: EPS_DATE_WORDS[r.fields.epfFirstJoinedOn] ?? "Check the date of first joining EPF." });
+      return;
+    }
     setProblem(
       r.kind === "not_found"
         ? "This employee can't be found, or is outside your branches."
@@ -1363,7 +1388,7 @@ function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { a
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title="UAN and ESI number"
+      title="UAN, ESI number and pension scheme"
       description={`For ${employee.displayName}. Copy them from the EPFO and ESIC records. Only the number of digits is checked here; the numbers are not checked with EPFO or ESIC. Leave one blank to clear it.`}
       submitLabel="Save"
       busy={busy}
@@ -1372,8 +1397,46 @@ function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { a
     >
       <TextField label="UAN (12 digits)" inputMode="numeric" autoComplete="off" value={uan} error={errors.uan} onChange={(e) => setUan(e.target.value)} />
       <TextField label="ESI insurance number (10 digits)" inputMode="numeric" autoComplete="off" value={ip} error={errors.ip} onChange={(e) => setIp(e.target.value)} />
+      <SelectField
+        label="Pension scheme (EPS)"
+        value={eps}
+        onChange={(e) => setEps(e.target.value as EpsChoice)}
+        options={EPS_CHOICES}
+        hint="A PF member is in EPS unless a reason applies. Someone outside EPS whose wages on 17 Sep 2026 were ₹25,000 or less joined EPS that day (G.S.R. 847(E)). Provisional; check with your CA."
+      />
+      {eps !== "member" && (
+        <TextField
+          label={eps === "joined_above_ceiling" ? "First joined EPF on" : "First joined EPF on (optional)"}
+          type="date"
+          value={joined}
+          error={errors.joined}
+          onChange={(e) => setJoined(e.target.value)}
+        />
+      )}
     </FormDialog>
   );
+}
+
+type EpsChoice = "member" | "joined_above_ceiling" | "other";
+
+const EPS_CHOICES: { value: EpsChoice; label: string }[] = [
+  { value: "member", label: "In EPS" },
+  { value: "joined_above_ceiling", label: "Not in EPS: first joined EPF from 1 Sep 2014 with pay above the ceiling" },
+  { value: "other", label: "Not in EPS: another reason" },
+];
+
+const EPS_DATE_WORDS: Record<string, string> = {
+  before_cutoff: "A member who first joined EPF before the cutoff date in the payroll settings stays in EPS on this ground.",
+  future: "The date of first joining EPF cannot be in the future.",
+  required: "Enter the date the person first joined EPF.",
+};
+
+/** "In EPS", or why not. */
+export function epsLine(n: EmployeeStatutoryNumbers): string {
+  if (n.epsMember) return "In EPS";
+  if (n.epsExclusion === "joined_above_ceiling")
+    return `Not in EPS: first joined EPF on ${n.epfFirstJoinedOn ? formatDate(n.epfFirstJoinedOn) : "a date not recorded"} with pay above the ceiling`;
+  return "Not in EPS (another reason)";
 }
 
 function RevealPanDialog({ api, employee, onClose, onDone }: { api: ApiClient; employee: Employee; onClose: () => void; onDone: (pan: string) => void }) {

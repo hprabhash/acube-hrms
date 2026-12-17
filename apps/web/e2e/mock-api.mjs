@@ -1867,7 +1867,7 @@ Object.assign(LISTS, {
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
   // IMP-179: the UAN recorded, no ESI number (fictional).
-  [`/api/v1/employees/${id(802)}/statutory-numbers`]: { uan: "100100100101", esiIpNumber: null, updatedAt: "2026-12-17T05:00:00Z" },
+  [`/api/v1/employees/${id(802)}/statutory-numbers`]: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: "2026-12-17T05:00:00Z" },
   // IMP-171: the Aadhaar last 4 digits (e2e/aadhaar.spec.ts). HR's view of the long-named person is on
   // file and masked; the caller's own is not on file yet. The notice is the owner's default (F6).
   [`/api/v1/employees/${id(802)}/aadhaar`]: {
@@ -2748,14 +2748,21 @@ Object.assign(LISTS, {
     version: '"1"',
   },
   // IMP-179: Payroll › Settings › Statutory outputs (e2e/statutory-filings.spec.ts), the owner's default
-  // (NCP half days rounded up) and every format with its source and what is not verified.
+  // (NCP half days rounded up) and every format with its source and what is not verified; IMP-191 adds the
+  // EPS age limit and new-member cutoff and the PT statement period (provisional defaults).
   "/api/v1/payroll/statutory-output-settings": {
     ecrNcpRounding: "up",
+    epsAgeLimit: 58,
+    epsNewMemberCutoff: "2014-09-01",
+    ptStatementFrequency: "by_amount",
+    ptQuarterlyThreshold: "5000.00",
     formats: [
       { key: "epfo_ecr_2_0", name: "EPFO ECR 2.0, regular return, member lines", source: "EPFO, Introduction: Electronic Challan cum Return Version II (epfindia.gov.in)", tag: "C", provisional: true,
         unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)", "how a member with no EPF wages in the month is shown"] },
-      { key: "esic_monthly_v1", name: "ESI monthly register in the ESIC upload's column order", source: "Secondary sources describing the ESIC monthly contribution upload template", tag: "S", provisional: true,
-        unverified: ["the column order and the reason codes against the template downloaded from the ESIC portal"] },
+      { key: "esic_mc_upload_v1", name: "ESIC monthly contribution upload: the template's six columns", source: "The six columns of the ESIC monthly contribution template as given by secondary sources", tag: "S", provisional: true,
+        unverified: ["the template itself and its guidance sheet (no official copy read)", "the portal takes an Excel (.xls) file: copy the rows into its template"] },
+      { key: "esic_monthly_v1", name: "ESI contribution register (not an upload file)", source: "This product's register for checking: the upload's columns with the employee code and each contribution added", tag: "S", provisional: true,
+        unverified: ["the contributions are the run's, rounded up to the rupee; the portal's own may differ"] },
       { key: "ka_pt_monthly_v1", name: "Professional tax monthly register with the statement's totals", source: "Karnataka Tax on Professions, Trades, Callings and Employments Act 1976, s.6A (secondary text)", tag: "S", provisional: true,
         unverified: ["the prescribed statement form (Karnataka PT Rules not reachable)"] },
       { key: "form130_bc_draft_v1", name: "Form No. 130 Parts B and C, draft computation", source: "Income-tax Rules 2026, rule 215; owner decision 2026-12-16 F5", tag: "S", provisional: true,

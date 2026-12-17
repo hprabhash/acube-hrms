@@ -13,7 +13,8 @@ vi.mock("./statutory-files", () => ({
   saveBytes: (name: string, bytes: Uint8Array, type: string) => saved.files.push({ name, type, bytes }),
 }));
 
-import { contentBytes, outputRefusal, savedLine } from "./statutory-outputs-client";
+import { contentBytes, form130Years, outputRefusal, savedLine } from "./statutory-outputs-client";
+import { checkValues } from "./statutory-outputs";
 import { StatutoryFilings, StatutoryOutputSettingsForm } from "./statutory-outputs";
 
 const NOTICE =
@@ -80,12 +81,32 @@ describe("statutory output rules", () => {
   it("names the refusals in plain words", () => {
     expect(outputRefusal("not_approved")).toMatch(/approved payroll runs only/);
     expect(outputRefusal("no_pay")).toMatch(/no approved pay in this tax year/);
+    expect(outputRefusal("form130_from_2026")).toMatch(/Form No\. 130 applies from tax year 2026-27\. For an earlier year the certificate is Form 16/);
     expect(outputRefusal("something_else")).toBe("");
   });
 
   it("says what was saved", () => {
     expect(savedLine(file() as never)).toBe("ECR saved as ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
-    expect(savedLine(file({ kind: "esi_register", fileName: "ESI.csv", rows: 3 }) as never)).toBe("ESI register saved as ESI.csv: 3 employees.");
+    expect(savedLine(file({ kind: "esi_register", fileName: "ESI.csv", rows: 3 }) as never)).toBe("ESI contribution register saved as ESI.csv: 3 employees.");
+    expect(savedLine(file({ kind: "esi_upload", fileName: "ESI_upload.csv", rows: 1 }) as never)).toBe("ESI upload saved as ESI_upload.csv: 1 insured person.");
+  });
+
+  // IMP-191 (F2): Form No. 130 is drafted from tax year 2026-27 only.
+  it("offers Form 130 tax years from 2026-27", () => {
+    expect(form130Years(2026)).toEqual([2026]);
+    expect(form130Years(2028)).toEqual([2028, 2027, 2026]);
+    expect(form130Years(2030)).toEqual([2030, 2029, 2028]);
+    expect(form130Years(2025)).toEqual([2026]);
+  });
+
+  it("checks the EPS and professional tax statement settings as the API does", () => {
+    const ok = { rounding: "up", age: "58", cutoff: "2014-09-01", frequency: "by_amount", threshold: "5000.00" } as const;
+    expect(checkValues(ok)).toEqual({});
+    expect(checkValues({ ...ok, age: "49" }).age).toBe("Enter an age from 50 to 70.");
+    expect(checkValues({ ...ok, age: "58.5" }).age).toBe("Enter an age from 50 to 70.");
+    expect(checkValues({ ...ok, cutoff: "" }).cutoff).toBe("Enter a date.");
+    expect(checkValues({ ...ok, threshold: "-1" }).threshold).toMatch(/from ₹0 to ₹10,00,000/);
+    expect(checkValues({ ...ok, threshold: "5000.555" }).threshold).toMatch(/from ₹0/);
     expect(savedLine(file({ kind: "form130_draft", fileName: "F.pdf" }) as never)).toBe("Form 130 Part B/C draft saved as F.pdf.");
   });
 });
@@ -136,6 +157,29 @@ describe("StatutoryFilings", () => {
     expect(saved.files).toHaveLength(0);
   });
 
+  // IMP-191 (S1): the ESI upload, in the ESIC template's six columns, beside the contribution register.
+  it("saves the ESI upload for a run", async () => {
+    const user = userEvent.setup();
+    const upload = file({
+      kind: "esi_upload",
+      fileName: "ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv",
+      mediaType: "text/csv",
+      content: b64("IP Number,IP Name,No of Days for which wages paid/payable during the month,Total Monthly Wages,Reason Code for Zero workings days,Last Working Day\r\n3100000003,Esha Iyer,30,18000.00,0,\r\n"),
+      warnings: [],
+      format: { ...ecrFormat, key: "esic_mc_upload_v1", name: "ESIC monthly contribution upload: the template's six columns", tag: "S" },
+    });
+    const { api, calls } = server((c) => (c.url === "/payroll/runs/r-nov/esi-upload" && c.method === "POST" ? [200, upload] : undefined));
+    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    const table = await screen.findByRole("table", { name: "Approved payroll runs" });
+    expect(within(table).getByRole("button", { name: "ESI contribution register for November 2026 (download)" })).toBeTruthy();
+    await user.click(within(table).getByRole("button", { name: "ESI upload for November 2026 (download)" }));
+    expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/esi-upload")).toHaveLength(1);
+    expect(saved.files[0]?.name).toBe("ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv");
+    expect(new TextDecoder().decode(saved.files[0]?.bytes)).toMatch(/^IP Number,IP Name,No of Days/);
+    expect((await screen.findByRole("region", { name: "Last file" })).textContent).toContain(
+      "ESI upload saved as ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv: 1 insured person.",
+    );
+  });
   it("drafts Form 130 Part B/C for an employee and tax year", async () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) =>
@@ -146,7 +190,10 @@ describe("StatutoryFilings", () => {
     render(<StatutoryFilings api={api} today="2026-12-17" />);
     const form = await screen.findByRole("region", { name: "Form 130 Part B/C draft" });
     expect(form.textContent).toMatch(/not the certificate/);
-    expect((within(form).getByLabelText("Tax year") as HTMLSelectElement).value).toBe("2026");
+    const years = within(form).getByLabelText("Tax year") as HTMLSelectElement;
+    expect(years.value).toBe("2026");
+    // IMP-191 (F2): no year before 2026-27.
+    expect(Array.from(years.options).map((o) => o.value)).toEqual(["2026"]);
     await user.selectOptions(await within(form).findByLabelText("Employee"), "e2");
     await user.click(within(form).getByRole("button", { name: "Draft Form 130" }));
     await waitFor(() => expect(saved.files).toHaveLength(1));
@@ -166,6 +213,10 @@ describe("StatutoryFilings", () => {
 
 const settings = (over: Record<string, unknown> = {}) => ({
   ecrNcpRounding: "up",
+  epsAgeLimit: 58,
+  epsNewMemberCutoff: "2014-09-01",
+  ptStatementFrequency: "by_amount",
+  ptQuarterlyThreshold: "5000.00",
   formats: [ecrFormat, { key: "ka_pt_monthly_v1", name: "Professional tax monthly register", source: "Karnataka Tax on Professions Act, s.6A", tag: "S", provisional: true, unverified: [] }],
   source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm",
   provisional: true,
@@ -199,7 +250,13 @@ describe("StatutoryOutputSettingsForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
     expect(put?.headers.get("If-Match")).toBe('"1"');
-    expect(put?.body).toEqual({ ecrNcpRounding: "down" });
+    expect(put?.body).toEqual({
+      ecrNcpRounding: "down",
+      epsAgeLimit: 58,
+      epsNewMemberCutoff: "2014-09-01",
+      ptStatementFrequency: "by_amount",
+      ptQuarterlyThreshold: "5000.00",
+    });
   });
 
   it("is read-only while an org admin's lock holds, and for run readers", async () => {
@@ -234,5 +291,45 @@ describe("StatutoryOutputSettingsForm", () => {
     await user.click(await screen.findByLabelText(/Round half days down/));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("alert")).textContent).toContain("An org admin has locked these settings.");
+  });
+
+  // IMP-191 (E1, P1): the EPS age limit and the professional tax statement period, checked before saving.
+  it("changes the EPS age limit and the statement period, and checks them first", async () => {
+    let put: Call | undefined;
+    const { api } = routedApi((c) => {
+      if (c.url === "/payroll/statutory-output-settings" && c.method === "PUT") {
+        put = c;
+        return [200, settings({ epsAgeLimit: 60, ptStatementFrequency: "quarterly", source: "Company setting", version: '"2"' })];
+      }
+      if (c.url === "/payroll/statutory-output-settings") return [200, settings()];
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<StatutoryOutputSettingsForm api={api} canManage />);
+    const age = (await screen.findByLabelText("EPS stops at age")) as HTMLInputElement;
+    expect(age.value).toBe("58");
+    expect((screen.getByLabelText("New members outside EPS from") as HTMLInputElement).value).toBe("2014-09-01");
+    expect((screen.getByLabelText("Statement period") as HTMLSelectElement).value).toBe("by_amount");
+    expect((screen.getByLabelText(/Quarterly at or below/) as HTMLInputElement).value).toBe("5000.00");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.clear(age);
+    await user.type(age, "45");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Enter an age from 50 to 70.")).toBeTruthy();
+    expect(put).toBeUndefined();
+    await user.clear(age);
+    await user.type(age, "60");
+    await user.selectOptions(screen.getByLabelText("Statement period"), "quarterly");
+    expect((screen.getByLabelText(/Quarterly at or below/) as HTMLInputElement).disabled).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect(put?.body).toEqual({
+      ecrNcpRounding: "up",
+      epsAgeLimit: 60,
+      epsNewMemberCutoff: "2014-09-01",
+      ptStatementFrequency: "quarterly",
+      ptQuarterlyThreshold: "5000.00",
+    });
   });
 });

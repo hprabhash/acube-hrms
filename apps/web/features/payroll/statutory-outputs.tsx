@@ -1,14 +1,14 @@
 "use client";
 // Payroll › Statutory filings (IMP-179; IMP-178 API; owner decision 2026-12-16 item 25 and F5;
-// PAY-009; Statutory.dc.html, "Statutory filings"): the EPF ECR, the ESI and professional tax
-// registers of each approved run, and a Form 130 Part B/C draft per employee and tax year. Every file
+// PAY-009; Statutory.dc.html, "Statutory filings"): the EPF ECR, the ESI upload (IMP-191: the ESIC
+// template's six columns), the ESI contribution and professional tax registers of each approved run, and a Form 130 Part B/C draft per employee and tax year. Every file
 // is a provisional draft the API marks "Verify before filing"; the screen says so before anything is
 // downloaded and shows each file's format source and what is not verified. The design's filing
 // tracker (due dates, challans, "mark filed", the compliance calendar) is not built (KL-157).
 // Exporting is for all-branch run managers; the API checks again and audits every file.
 //
-// Payroll › Settings › Statutory outputs: the ECR's NCP-day rounding (up by default, F5) and each
-// format with its source, a payroll setting versioned and lockable by an org admin (IMP-152); an
+// Payroll › Settings › Statutory outputs: the ECR's NCP-day rounding (up by default, F5), the EPS age
+// limit and new-member cutoff and the PT statement's period (IMP-191, provisional), and each format with its source, a payroll setting versioned and lockable by an org admin (IMP-152); an
 // approved run's files keep the settings in force at its approval.
 import { useMemo, useState } from "react";
 import { createApiClient, type ApiClient } from "@acube/api-client";
@@ -19,6 +19,7 @@ import {
   ErrorState,
   LoadingRows,
   SelectField,
+  TextField,
   buttonClass,
   cardClass,
   primaryClass,
@@ -38,20 +39,26 @@ import {
   exportForm130Draft,
   exportRunOutput,
   getStatutoryOutputSettings,
+  FORM130_FIRST_YEAR,
+  form130Years,
   outputRefusal,
+  PT_FREQUENCY_WORDS,
   saveStatutoryOutputSettings,
   savedLine,
   type RunOutput,
   type StatutoryFile,
+  type StatutoryOutputSettings,
 } from "./statutory-outputs-client";
 
-const refusal = (r: Fail) => (r.kind === "conflict" ? outputRefusal(r.code) : "") || failMessage(r);
+const refusal = (r: Fail) =>
+  (r.kind === "conflict" ? outputRefusal(r.code) : r.kind === "invalid" ? outputRefusal(r.fields.taxYear) : "") || failMessage(r);
 
 const KIND_WORDS: Record<PayrollRun["kind"], string> = { regular: "Monthly", off_cycle: "Off-cycle", settlement: "Settlement" };
 
 const RUN_OUTPUTS: [RunOutput, string][] = [
   ["ecr", "ECR"],
-  ["esi-register", "ESI register"],
+  ["esi-upload", "ESI upload"],
+  ["esi-register", "ESI contribution register"],
   ["pt-register", "PT register"],
 ];
 
@@ -270,8 +277,9 @@ function Form130Draft({
   disabled: boolean;
   onDraft: (year: number, employeeId: string) => void;
 }) {
-  const current = taxYearOf(today.slice(0, 7));
-  const [year, setYear] = useState(current);
+  // IMP-191 (F2): Form No. 130 is from tax year 2026-27; earlier years are not offered.
+  const years = form130Years(taxYearOf(today.slice(0, 7)));
+  const [year, setYear] = useState(years[0] ?? FORM130_FIRST_YEAR);
   const [people] = useLoad(() => yearToDatePeople(api, year), [api, year]);
   const [chosen, setChosen] = useState<string>("");
   const list = people.kind === "ok" ? people.data : [];
@@ -286,7 +294,8 @@ function Form130Draft({
         <p className="text-[12.5px] text-ac-muted">
           The quarterly salary and tax deducted (Part B) and the computation of income and tax (Part C) from the
           employee&apos;s approved runs, marked DRAFT, for your CA to reconcile with Form No. 130 from the income-tax
-          portal. It is not the certificate. Form 24Q is prepared in the CA&apos;s utility.
+          portal. It is not the certificate. Form 24Q is prepared in the CA&apos;s utility. Form No. 130 applies from tax year
+          2026-27; under the old regime the professional tax deducted is taken off salary income.
         </p>
       </div>
       <form
@@ -300,7 +309,7 @@ function Form130Draft({
           label="Tax year"
           value={String(year)}
           onChange={(e) => setYear(Number(e.target.value))}
-          options={[current, current - 1, current - 2].map((y) => ({ value: String(y), label: taxYearName(y) }))}
+          options={years.map((y) => ({ value: String(y), label: taxYearName(y) }))}
         />
         {people.kind === "loading" ? (
           <LoadingRows rows={1} label="Loading the employees paid in the tax year" />
@@ -326,10 +335,40 @@ function Form130Draft({
   );
 }
 
+type Values = {
+  rounding: StatutoryOutputSettings["ecrNcpRounding"];
+  age: string;
+  cutoff: string;
+  frequency: StatutoryOutputSettings["ptStatementFrequency"];
+  threshold: string;
+};
+
+function valuesOf(s: StatutoryOutputSettings): Values {
+  return {
+    rounding: s.ecrNcpRounding,
+    age: String(s.epsAgeLimit),
+    cutoff: s.epsNewMemberCutoff,
+    frequency: s.ptStatementFrequency,
+    threshold: s.ptQuarterlyThreshold,
+  };
+}
+
+/** The form's own checks, as the API makes them (IMP-191). */
+export function checkValues(v: Values): Partial<Record<keyof Values, string>> {
+  const out: Partial<Record<keyof Values, string>> = {};
+  const age = Number(v.age);
+  if (!/^\d+$/.test(v.age.trim()) || age < 50 || age > 70) out.age = "Enter an age from 50 to 70.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v.cutoff)) out.cutoff = "Enter a date.";
+  const amount = Number(v.threshold);
+  if (!/^\d+(\.\d{1,2})?$/.test(v.threshold.trim()) || amount > 1000000) out.threshold = "Enter an amount from ₹0 to ₹10,00,000.";
+  return out;
+}
+
 export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => getStatutoryOutputSettings(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
-  const [draft, setDraft] = useState<"up" | "down" | null>(null);
+  const [draft, setDraft] = useState<Partial<Values> | null>(null);
+  const [errors, setErrors] = useState<Partial<Record<keyof Values, string>>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -340,13 +379,27 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
   const setting = area.kind === "ok" ? area.data.data.find((a) => a.area === "statutory_outputs") : undefined;
   const locked = !!setting?.lock;
   const editable = canManage && !locked;
-  const rounding = draft ?? s.ecrNcpRounding;
+  const v: Values = { ...valuesOf(s), ...draft };
+  const change = (k: keyof Values, value: string) => setDraft((d) => ({ ...d, [k]: value }));
 
   async function save() {
     setMessage(null);
     setProblem(null);
+    const bad = checkValues(v);
+    setErrors(bad);
+    if (Object.keys(bad).length > 0) return;
     setBusy(true);
-    const r = await saveStatutoryOutputSettings(api, { ecrNcpRounding: rounding }, etag);
+    const r = await saveStatutoryOutputSettings(
+      api,
+      {
+        ecrNcpRounding: v.rounding,
+        epsAgeLimit: Number(v.age),
+        epsNewMemberCutoff: v.cutoff,
+        ptStatementFrequency: v.frequency,
+        ptQuarterlyThreshold: Number(v.threshold).toFixed(2),
+      },
+      etag,
+    );
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
@@ -370,7 +423,8 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
         </h2>
         <p className="text-[12px] text-ac-muted">Source: {s.source}.</p>
         <p className="text-[12px] text-ac-muted">
-          How the ECR counts half days of loss of pay, and the format each file follows. Files of an approved run keep the
+          How the ECR counts half days of loss of pay, when EPS stops, how the professional tax statement is dated, and the
+          format each file follows. Files of an approved run keep the
           settings in force when it was approved. Verify every file before filing.
         </p>
       </div>
@@ -413,9 +467,9 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
                 name="ncp-rounding"
                 className="mt-0.5 size-4 accent-ac-primary"
                 value={value}
-                checked={rounding === value}
+                checked={v.rounding === value}
                 disabled={!editable || busy}
-                onChange={() => setDraft(value)}
+                onChange={() => change("rounding", value)}
               />
               <span>
                 {label}
@@ -423,7 +477,62 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
               </span>
             </label>
           ))}
-          <p className="text-[12px] text-ac-muted">Amounts are never rounded beyond what the ECR&apos;s whole rupees need.</p>
+          <p className="text-[12px] text-ac-muted">
+            Days before joining and after leaving count as NCP days too. Amounts are never rounded beyond what the ECR&apos;s
+            whole rupees need.
+          </p>
+        </fieldset>
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-[13px] font-semibold text-ac-fg">Pension scheme (EPS)</legend>
+          <p className="text-[12px] text-ac-muted">
+            From the wage month a member is this age on its first day, no EPS is paid and the whole employer share goes to
+            EPF. Deferred pension is not offered. A member who first joined EPF on or after the date below with pay above the
+            ceiling may be recorded as outside EPS on their profile.
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextField
+              label="EPS stops at age"
+              type="number"
+              inputMode="numeric"
+              min={50}
+              max={70}
+              value={v.age}
+              disabled={!editable || busy}
+              error={errors.age}
+              onChange={(e) => change("age", e.target.value)}
+            />
+            <TextField
+              label="New members outside EPS from"
+              type="date"
+              value={v.cutoff}
+              disabled={!editable || busy}
+              error={errors.cutoff}
+              onChange={(e) => change("cutoff", e.target.value)}
+            />
+          </div>
+        </fieldset>
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 text-[13px] font-semibold text-ac-fg">Professional tax statement</legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SelectField
+              label="Statement period"
+              value={v.frequency}
+              disabled={!editable || busy}
+              onChange={(e) => change("frequency", e.target.value)}
+              options={(Object.keys(PT_FREQUENCY_WORDS) as Values["frequency"][]).map((k) => ({ value: k, label: PT_FREQUENCY_WORDS[k] }))}
+            />
+            <TextField
+              label="Quarterly at or below (₹ of tax a month)"
+              inputMode="decimal"
+              value={v.threshold}
+              disabled={!editable || busy || v.frequency !== "by_amount"}
+              error={errors.threshold}
+              onChange={(e) => change("threshold", e.target.value)}
+            />
+          </div>
+          <p className="text-[12px] text-ac-muted">
+            A quarterly statement is due 20 days after the quarter ends, a monthly one 20 days after the month (Karnataka s.6A).
+          </p>
         </fieldset>
         <div className="grid gap-2">
           <h3 id="formats-h" className="text-[13px] font-semibold text-ac-fg">
@@ -445,7 +554,15 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
               </Busy>
             </button>
             {draft && (
-              <button type="button" className={buttonClass} disabled={busy} onClick={() => setDraft(null)}>
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy}
+                onClick={() => {
+                  setDraft(null);
+                  setErrors({});
+                }}
+              >
                 Undo changes
               </button>
             )}

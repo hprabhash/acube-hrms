@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectClean, signInAs } from "./checks";
 
 // Payroll › Statutory filings and Payroll › Settings › Statutory outputs (IMP-179) at every size and
-// theme: the "Verify before filing" note, the approved runs with their ECR, ESI and PT buttons, the
+// theme: the "Verify before filing" note, the approved runs with their ECR, ESI upload, ESI register and PT buttons, the
 // Form 130 Part B/C draft, and the settings with every format's source; the refusal for people
 // without access. Layout and accessibility over e2e/mock-api.mjs data (which answers GET only);
 // the files themselves are covered by the component tests and the API's integration tests.
@@ -18,6 +18,9 @@ test("Payroll › Statutory filings", async ({ page }, info) => {
   await expect(runs).toContainText("October 2026");
   await expect(runs).toContainText("Diwali bonus · November 2026");
   await expect(runs.getByRole("button", { name: "ECR for October 2026 (download)" })).toBeEnabled();
+  // IMP-191: the ESI upload beside the contribution register.
+  await expect(runs.getByRole("button", { name: "ESI upload for October 2026 (download)" })).toBeEnabled();
+  await expect(runs.getByRole("button", { name: "ESI contribution register for October 2026 (download)" })).toBeEnabled();
   await expect(main.getByRole("region", { name: "Form 130 Part B/C draft" }).getByLabel("Employee")).toBeVisible();
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").locator('a[href="/payroll/statutory"]')).toBeVisible();
@@ -32,6 +35,9 @@ test("Payroll › Settings › Statutory outputs", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByText(/Source: Owner decision 2026-12-16 \(item 25, F5\)/)).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel(/Round half days up/)).toBeChecked();
+  // IMP-191: the EPS age limit and the professional tax statement period.
+  await expect(main.getByLabel("EPS stops at age")).toHaveValue("58");
+  await expect(main.getByLabel("Statement period")).toHaveValue("by_amount");
   await expect(main.getByRole("list", { name: "Formats" })).toContainText("Not verified: the #~# separator");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });

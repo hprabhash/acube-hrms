@@ -652,10 +652,10 @@ describe("EmployeeProfile", () => {
     const { api, calls } = profileServer((c) => {
       if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
       if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
-      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, { uan: null, esiIpNumber: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, { uan: null, esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: null }];
       if (c.url === "/employees/e-d/statutory-numbers" && c.method === "PUT") {
         put = c.body;
-        return [200, { uan: "100100100101", esiIpNumber: "3100000003", updatedAt: "2026-12-17T10:00:00Z" }];
+        return [200, { uan: "100100100101", esiIpNumber: "3100000003", epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: "2026-12-17T10:00:00Z" }];
       }
       return undefined;
     });
@@ -664,10 +664,11 @@ describe("EmployeeProfile", () => {
     const card = await screen.findByRole("region", { name: "Statutory IDs" });
     expect(await within(card).findByText("No UAN recorded")).toBeTruthy();
     expect(within(card).getByText("No ESI number recorded")).toBeTruthy();
+    expect(within(card).getByText("In EPS")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
 
-    await user.click(within(card).getByRole("button", { name: "Edit UAN and ESI number" }));
-    const dialog = screen.getByRole("dialog", { name: "UAN and ESI number" });
+    await user.click(within(card).getByRole("button", { name: "Edit UAN, ESI number and pension scheme" }));
+    const dialog = screen.getByRole("dialog", { name: "UAN, ESI number and pension scheme" });
     expect(dialog.textContent).toMatch(/not checked with EPFO or ESIC/);
     await user.type(within(dialog).getByLabelText(/UAN/), "10010010010");
     await user.type(within(dialog).getByLabelText(/ESI insurance number/), "31000000");
@@ -680,8 +681,8 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText(/ESI insurance number/));
     await user.type(within(dialog).getByLabelText(/ESI insurance number/), "3100000003");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
-    expect((await screen.findByRole("status")).textContent).toMatch(/UAN and ESI number saved/);
-    expect(put).toEqual({ uan: "100100100101", esiIpNumber: "3100000003" });
+    expect((await screen.findByRole("status")).textContent).toMatch(/UAN, ESI number and pension scheme saved/);
+    expect(put).toEqual({ uan: "100100100101", esiIpNumber: "3100000003", epsMember: true, epsExclusion: null, epfFirstJoinedOn: null });
     expect(await within(card).findByText("100100100101")).toBeTruthy();
     expect(within(card).getByText("3100000003")).toBeTruthy();
     unmount();
@@ -689,22 +690,60 @@ describe("EmployeeProfile", () => {
     const viewer = profileServer((c) => {
       if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
       if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
-      if (c.url === "/employees/e-d/statutory-numbers") return [200, { uan: "100100100101", esiIpNumber: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers") return [200, { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: null }];
       return undefined;
     });
     render(<EmployeeProfile api={viewer.api} employeeId="e-d" canManage={false} canViewBank />);
     await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
     const read = await screen.findByRole("region", { name: "Statutory IDs" });
     expect(await within(read).findByText("100100100101")).toBeTruthy();
-    expect(within(read).queryByRole("button", { name: "Edit UAN and ESI number" })).toBeNull();
+    expect(within(read).queryByRole("button", { name: "Edit UAN, ESI number and pension scheme" })).toBeNull();
   });
 
-  it("says when another employee already has the number", async () => {
+  // IMP-191 (E1): a member who first joined EPF from 1 Sep 2014 with pay above the ceiling is recorded outside EPS, with the date.
+  it("records the employee outside the pension scheme with the date of first joining EPF", async () => {
     const user = userEvent.setup();
+    const puts: unknown[] = [];
     const { api } = profileServer((c) => {
       if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
       if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
-      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, { uan: null, esiIpNumber: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET")
+        return [200, { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "PUT") {
+        puts.push(c.body);
+        if (puts.length === 1)
+          return [422, { type: "about:blank", title: "Invalid", status: 422, errors: [{ pointer: "/epfFirstJoinedOn", code: "before_cutoff", message: "x" }] }];
+        return [200, { uan: "100100100101", esiIpNumber: null, epsMember: false, epsExclusion: "joined_above_ceiling", epfFirstJoinedOn: "2024-07-01", updatedAt: "2026-12-17T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    await user.click(await within(card).findByRole("button", { name: "Edit UAN, ESI number and pension scheme" }));
+    const dialog = screen.getByRole("dialog", { name: "UAN, ESI number and pension scheme" });
+    expect(within(dialog).queryByLabelText(/First joined EPF on/)).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText("Pension scheme (EPS)"), "joined_above_ceiling");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Enter the date the person first joined EPF.")).toBeTruthy();
+    expect(puts).toHaveLength(0);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.type(within(dialog).getByLabelText("First joined EPF on"), "2010-07-01");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await within(dialog).findByText(/stays in EPS on this ground/)).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText("First joined EPF on"));
+    await user.type(within(dialog).getByLabelText("First joined EPF on"), "2024-07-01");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
+    expect(puts[1]).toEqual({ uan: "100100100101", esiIpNumber: null, epsMember: false, epsExclusion: "joined_above_ceiling", epfFirstJoinedOn: "2024-07-01" });
+    expect(await within(card).findByText("Not in EPS: first joined EPF on 1 Jul 2024 with pay above the ceiling")).toBeTruthy();
+  });
+
+  it("says when another employee already has the number", async () => {    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, { uan: null, esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: null }];
       if (c.url === "/employees/e-d/statutory-numbers" && c.method === "PUT")
         return [409, { type: "about:blank", title: "In use", status: 409, code: "number_in_use" }];
       return undefined;
@@ -712,8 +751,8 @@ describe("EmployeeProfile", () => {
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
     await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
     const card = await screen.findByRole("region", { name: "Statutory IDs" });
-    await user.click(await within(card).findByRole("button", { name: "Edit UAN and ESI number" }));
-    const dialog = screen.getByRole("dialog", { name: "UAN and ESI number" });
+    await user.click(await within(card).findByRole("button", { name: "Edit UAN, ESI number and pension scheme" }));
+    const dialog = screen.getByRole("dialog", { name: "UAN, ESI number and pension scheme" });
     await user.type(within(dialog).getByLabelText(/UAN/), "100100100101");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Another employee in this company already has this UAN or ESI insurance number/);
