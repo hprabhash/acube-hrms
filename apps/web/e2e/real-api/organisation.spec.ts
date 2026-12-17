@@ -4,13 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
 // ORG-006, HR-015, PORT-003): an organisation admin adds and edits branches, departments
 // and designations, changes a security setting, builds and publishes a holiday calendar,
 // and sees it as an employee would. Each project signs in to its own company, so each
-// company's records stay out of the other's lists. Synthetic data only.
+// company's records stay out of the other's lists. The organisation admin is Omar Structure
+// (structure@), an account of his own (IMP-184, KL-115). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
   project.startsWith("desktop")
-    ? { admin: "orgadmin@tenant-a.example", code: "MDU", branch: "Madurai", other: "Tiruchirappalli" }
-    : { admin: "orgadmin@tenant-b.example", code: "TRY", branch: "Tiruchirappalli", other: "Madurai" };
+    ? { admin: "structure@tenant-a.example", code: "MDU", branch: "Madurai", other: "Tiruchirappalli" }
+    : { admin: "structure@tenant-b.example", code: "TRY", branch: "Tiruchirappalli", other: "Madurai" };
 
 async function signIn(page: Page, identifier: string) {
   await page.goto("/sign-in");
@@ -21,6 +22,9 @@ async function signIn(page: Page, identifier: string) {
 }
 
 test("an organisation admin manages branches, departments and designations", async ({ page }, info) => {
+  // About 25 steps: the same budget as the other long journeys, not the 30-second default, which a
+  // whole-suite run on a loaded machine exceeded (IMP-184).
+  test.setTimeout(120_000);
   const c = company(info.project.name);
   await signIn(page, c.admin);
   await page.goto("/organisation/structure?tab=branches");
@@ -102,6 +106,8 @@ test("an organisation admin changes a security setting", async ({ page }, info) 
 });
 
 test("an organisation admin publishes a holiday calendar that employees then see", async ({ page }, info) => {
+  // The budget of the other long journeys, not the 30-second default (IMP-184).
+  test.setTimeout(120_000);
   await signIn(page, company(info.project.name).admin);
   await page.goto("/organisation/holidays?year=2030");
   const main = page.getByRole("main");

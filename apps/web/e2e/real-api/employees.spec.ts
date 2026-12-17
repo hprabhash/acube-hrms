@@ -4,14 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
 // adds a person and gets the next employee ID, finds them in the directory (and nobody from
 // the other company), edits their details with the record's version, and schedules a new
 // position, adds a bank account (masked) and sends a sign-in invitation once a work email is
-// set. Each project works in its own company (seeded by apitest.SeedBrowser). Synthetic
+// set. Each project works in its own company (seeded by apitest.SeedBrowser). The records
+// manager is Rekha Records (records@), an account of her own (IMP-184, KL-115). Synthetic
 // data only; names carry the project so reruns stay distinct.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
   project.startsWith("desktop")
-    ? { admin: "orgadmin@tenant-a.example", branch: "Head office A", prefix: "ATS-", otherPerson: "Bala" }
-    : { admin: "orgadmin@tenant-b.example", branch: "Head office B", prefix: "TBX-", otherPerson: "Asha" };
+    ? { admin: "records@tenant-a.example", branch: "Head office A", prefix: "ATS-", otherPerson: "Bala" }
+    : { admin: "records@tenant-b.example", branch: "Head office B", prefix: "TBX-", otherPerson: "Asha" };
 
 async function signIn(page: Page, identifier: string) {
   await page.goto("/sign-in");

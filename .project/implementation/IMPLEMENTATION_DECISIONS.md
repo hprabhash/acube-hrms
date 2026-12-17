@@ -6096,3 +6096,51 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
   - **L3, L4, L5 (accepted):** KL-178, KL-177, KL-178.
   - There was no re-review after the fixes.
 - Gates: see the test evidence.
+
+### IMP-184 as built: the real-API suite in one run (KL-115, KL-113) (2026-12-17)
+
+**Causes found:**
+- **Sign-in limit.** The API allows 10 sign-ins per identifier in 15 minutes (`ratelimit.SignInPerIdentifier`). Each browser project works in one company, and one run signed in per company as:
+  - the shared administrator (`orgadmin@`) 18 times;
+  - Hema HR (`hr@`) 10 times, plus the seed's own sign-in;
+  - Asha/Bala 12 times, 5 of them in the security journey.
+- **Session count.** `security.spec.ts` counted the sessions that other journeys left for Asha/Bala.
+- **Payroll order (KL-113).** `salary-template`, `settlements` and `statutory-filings` need what `payroll.spec.ts` saves. `payroll.spec.ts` checks first that nothing is saved.
+- **Server time limit.** The test API stops after 30 minutes by default (`apitest.ServeConfig`), and a whole run takes 20 to 24 minutes on this machine.
+- **Test budgets.** Long journeys still on Playwright's 30-second test budget timed out on the slower desktop project. Every step took about 2.5 seconds under whole-suite load, with nothing stalled.
+- **A race.** `salary-template.spec.ts` counted the components table before it had loaded, so it added a second BASIC.
+
+**Changes:**
+- **Seed.** `apitest.seedBrowserOwnAccounts` gives the older journeys accounts of their own in each company. Each holds only its journeys' codes:
+
+  | Account | Codes | Journeys |
+  | --- | --- | --- |
+  | `structure@` "Omar Structure" | `OrgAdminCodes` | organisation |
+  | `settings@` "Sita Settings" | `OrgAdminCodes` | email sending, integrations, policy settings, approval settings |
+  | `projects@` "Pranav Projects" | project, audit and directory | projects, audit log |
+  | `records@` "Rekha Records" | employee admin and structure view | employees |
+  | `docs@` "Dina Documents" | directory, records view, documents | documents, Aadhaar |
+  | `news@` "Nisha News" | announcements, directory, structure view | announcements |
+  | `sec@` "Sami Security" | the Employee role, no employee record | security |
+
+  None of them holds `leave.manage` or `approvals.decide`. Each is created after the administrator, so the "first holder by user ID" approver rules still pick the administrator.
+- **Sign-ins per identifier and company, by count:** administrator 8, Hema 7 plus the seed's 1, Asha/Bala 7, Devi 7, Pooja 6. All are under 10.
+- **Config.** `playwright.real-api.config.ts` has three projects per browser:
+  - `<browser>`: every other journey;
+  - `<browser>-payroll`: `payroll.spec.ts`;
+  - `<browser>-after-payroll`: the three journeys that need payroll, with `dependencies` on the payroll project.
+
+  The order is enforced. A file filter naming `settlements.spec.ts` alone also runs payroll first, as `--list` shows. Project names keep the browser's name first, which the journeys read.
+- **Server time limit.** `ACUBE_E2E_TTL` is passed as `3h` (overridable). The teardown still stops the server.
+- **Budgets and waits.** No assertion was removed or loosened.
+  - `test.setTimeout(120_000)`, as the other long journeys have, on: the organisation structure and holiday journeys, both Google journeys, the invitation journey, the first auth journey and the first security journey.
+  - 15-second waits on the platform journey's three write results.
+  - The salary-template helper waits for the table before counting.
+- **Expected actor.** The activity journey's expected actor is now "Pranav Projects", the account that made the change.
+
+**Deviation from the spec:** the spec asked every journey to sign out at the end. They do not. Only the security journey counts sessions, and it now has a person no other journey uses, so adding sign-outs to about 40 journeys would add steps without fixing anything.
+
+**Review:** Codex was unavailable (usage limit until 11 Jan 2027). A Claude `ecc:code-reviewer` subagent reviewed the change read-only; this is not an independent review. It could not run `git diff`, so it read the current files.
+- No Critical or High.
+- **Medium (accepted):** the sign-in headroom on `orgadmin@` and `hr@`. By count they are at 8 of 10. No full run hit "Too many attempts". If later journeys add sign-ins to these accounts, give them accounts of their own.
+- **Low (accepted):** a payroll failure skips the after-payroll journeys. That is intended by `dependencies`.

@@ -94,6 +94,19 @@ The detailed journey list is in Prompt 18.
 - Retries are 0. Trace, screenshot and video are kept on failure, in `apps/web/test-results` and `apps/web/playwright-report` (both ignored by Git).
 - Selectors use roles and labels; a test ID only when nothing accessible fits. No arbitrary sleeps.
 
+### Journeys against the real API
+
+`apps/web/e2e/real-api` runs the journeys against the real Go API.
+- **Setup.** The API is served by `TestServeForBrowserTests` over a fresh synthetic database seeded by `apitest.SeedBrowser`. It needs the local test PostgreSQL and its Go test template.
+- **Run the whole suite in one invocation,** from `apps/web`: `npx playwright test -c playwright.real-api.config.ts --workers=1`. It is 112 tests and takes about 20 to 25 minutes here. Set `E2E_SKIP_BUILD=1` when the app has not changed since the last `pnpm build`.
+- **If memory is short,** run one browser at a time: `--project='desktop-light*'`, then `--project='mobile-dark*'`. Each run starts its own API and database.
+- **Projects.** Each browser has three: `<browser>` (most journeys), `<browser>-payroll` (`payroll.spec.ts`) and `<browser>-after-payroll` (journeys that need payroll's saved settings and paid run). The last depends on the payroll project, so filtering to one of those journeys still runs payroll first.
+- **Rules for a new journey:**
+  - Sign in with accounts of its own, seeded in `SeedBrowser`. The API allows 10 sign-ins per identifier in 15 minutes, so a shared account must not approach 10 per company in one run.
+  - Never count sessions or notifications that another journey can make.
+  - Name records with the run, so reruns stay distinct.
+  - Give a long journey `test.setTimeout(120_000)`, and give server writes 15-second waits. The desktop project is slower under whole-suite load.
+
 ## Journey coverage
 
 Prompt 18 lists 15 critical journeys. Each is added with the slice that makes it possible.

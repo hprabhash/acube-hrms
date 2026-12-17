@@ -1,17 +1,18 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // Employee documents against the real API (IMP-119, IMP-120): Devi uploads her address proof from
-// My profile › Documents (pending review); Hema HR finds her in the directory, opens Documents and
-// verifies it; Devi sees it verified and downloads it through a short-lived link. The upload goes
-// through the web origin to the local storage adapter, the type check and the fake malware scan.
-// Each browser project works in its own company (apitest.SeedBrowser). The file is a tiny
-// generated PDF labelled as fictional sample data; its name carries the run.
+// My profile › Documents (pending review); HR (Dina Documents, docs@, an account of her own: IMP-184,
+// KL-115) finds her in the directory, opens Documents and verifies it; Devi sees it verified and
+// downloads it through a short-lived link. The upload goes through the web origin to the local
+// storage adapter, the type check and the fake malware scan. Each browser project works in its own
+// company (apitest.SeedBrowser). The file is a tiny generated PDF labelled as fictional sample data;
+// its name carries the run.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
   project.startsWith("desktop")
-    ? { employee: "devi@tenant-a.example", hr: "hr@tenant-a.example" }
-    : { employee: "devi@tenant-b.example", hr: "hr@tenant-b.example" };
+    ? { employee: "devi@tenant-a.example", hr: "docs@tenant-a.example" }
+    : { employee: "devi@tenant-b.example", hr: "docs@tenant-b.example" };
 
 async function as(browser: Browser, identifier: string): Promise<Page> {
   const page = await (await browser.newContext({ acceptDownloads: true })).newPage();
@@ -45,7 +46,7 @@ test("Devi uploads her address proof, HR verifies it and she downloads it", asyn
   const mine = dm.getByRole("table", { name: "Documents" }).getByRole("row").filter({ hasText: name });
   await expect(mine).toContainText("Pending review");
 
-  // Hema HR verifies it from Devi's record.
+  // HR verifies it from Devi's record.
   const hr = await as(browser, c.hr);
   const hm = hr.getByRole("main");
   await hr.goto("/hr/employees");

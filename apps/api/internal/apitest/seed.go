@@ -512,7 +512,38 @@ func SeedBrowser(e *Env) {
 		// branch; Era asks to erase Leena's personal data and Ezra approves it. Accounts of their own
 		// keep the shared ones under the sign-in limit (KL-115).
 		seedBrowserPrivacy(e, t.tenant, t.email, strings.Replace(t.code, "900", "922", 1))
+		// IMP-184 (KL-115): accounts of their own for the journeys that shared the administrator,
+		// Hema HR and Asha, so that the whole real-API suite runs in one invocation.
+		seedBrowserOwnAccounts(e, t.tenant, t.email)
 	}
+}
+
+// seedBrowserOwnAccounts gives the older real-API journeys accounts of their own (IMP-184, KL-115):
+// run in one invocation, the journeys that shared the administrator (orgadmin@...) and Hema HR
+// (hr@...) took them past the sign-in limit (10 in 15 minutes per identifier), and the security
+// journey counted the sessions other journeys left for Asha and Bala. Each account holds only its
+// journeys' codes:
+//   - structure@ "Omar Structure": the organisation journey (structure, the security setting, holidays);
+//   - settings@ "Sita Settings": email sending, integrations, policy settings and the approval settings;
+//   - projects@ "Pranav Projects": the projects and audit log journeys (clients, projects, the audit log);
+//   - records@ "Rekha Records": the employee records journey (records, bank, invitation);
+//   - docs@ "Dina Documents": the documents and Aadhaar journeys (an employee's documents and IDs);
+//   - news@ "Nisha News": the announcements journey;
+//   - sec@ "Sami Security": the security journey's own person (sessions, password, two-step), with the
+//     Employee role and no employee record, whose sessions no other journey makes.
+//
+// None of them holds approvals.decide or leave.manage, and each is added after the administrator, so
+// every "first holder by user ID" approver rule still picks the administrator. Fictional data only.
+func seedBrowserOwnAccounts(e *Env, tenant, adminEmail string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(e.User(tenant, at("structure"), "Omar Structure"), OrgAdminCodes...)
+	e.Grant(e.User(tenant, at("settings"), "Sita Settings"), OrgAdminCodes...)
+	e.Grant(e.User(tenant, at("projects"), "Pranav Projects"), append(append(append([]string{}, ProjectAdminCodes...), AuditCodes...), "employees.directory.view")...)
+	e.Grant(e.User(tenant, at("records"), "Rekha Records"), append(append([]string{}, EmployeeAdminCodes...), "organization.structure.view")...)
+	e.Grant(e.User(tenant, at("docs"), "Dina Documents"), "employees.directory.view", "employees.records.view", "employees.documents.view", "employees.documents.manage")
+	e.Grant(e.User(tenant, at("news"), "Nisha News"), "announcements.manage", "employees.directory.view", "organization.structure.view")
+	e.GrantRoleKey(e.User(tenant, at("sec"), "Sami Security"), "employee")
 }
 
 // seedBrowserPrivacy gives the retention and erasure journey (IMP-186) an org admin for the settings

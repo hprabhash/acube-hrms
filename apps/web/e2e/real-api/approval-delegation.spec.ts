@@ -3,7 +3,8 @@ import { expect, test, type Browser } from "@playwright/test";
 // Approval delegation and settings against the real API (IMP-158/159). Arya, who decides approvals,
 // delegates hers to Bina from tomorrow, sees it scheduled, and cancels it before it starts; the
 // administrator changes the escalation days on Admin › Approvals and sees the source become a
-// company setting. Each browser project works in its own company (apitest.SeedBrowser). Synthetic
+// company setting. Each browser project works in its own company (apitest.SeedBrowser). The
+// administrator is Sita Settings (settings@), an account of her own (IMP-184, KL-115). Synthetic
 // data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 
@@ -48,7 +49,7 @@ test("an approver delegates for a date range and cancels it before it starts", a
 
 test("the administrator changes the escalation days on Admin › Approvals", async ({ browser }, info) => {
   test.setTimeout(120_000);
-  const page = await as(browser, at(info.project.name, "orgadmin"));
+  const page = await as(browser, at(info.project.name, "settings"));
   await page.goto("/admin/approvals");
   const main = page.getByRole("main");
   const escalation = main.getByLabel("Escalate to HR after (working days)");

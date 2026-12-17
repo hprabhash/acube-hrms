@@ -4,13 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
 // administrator with all-branch project and billing access adds a client and a billable
 // project, assigns a colleague (billing must be chosen), sees that the assignment has no rate
 // yet, sets one, and reads it back. Each browser project works in its own company (seeded by
-// apitest.SeedBrowser). Synthetic data only; codes carry the run so reruns stay distinct.
+// apitest.SeedBrowser). The administrator is Pranav Projects (projects@), an account of his own
+// (IMP-184, KL-115). Synthetic data only; codes carry the run so reruns stay distinct.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
   project.startsWith("desktop")
-    ? { admin: "orgadmin@tenant-a.example", person: "Asha A · ATS-000001", name: "Asha A" }
-    : { admin: "orgadmin@tenant-b.example", person: "Bala B · TBX-000001", name: "Bala B" };
+    ? { admin: "projects@tenant-a.example", person: "Asha A · ATS-000001", name: "Asha A" }
+    : { admin: "projects@tenant-b.example", person: "Bala B · TBX-000001", name: "Bala B" };
 
 async function signIn(page: Page, identifier: string) {
   await page.goto("/sign-in");

@@ -5,6 +5,8 @@ import { expect, test } from "@playwright/test";
 const PASSWORD = "Correct-Horse-Battery-9"; // set by the Go test server (newEnv)
 
 test("signs in, reaches the app with an HttpOnly session cookie, and signs out", async ({ page, context }, info) => {
+  // The budget of the other long journeys, not the 30-second default (IMP-184).
+  test.setTimeout(120_000);
   const { identifier, name } = info.project.metadata as { identifier: string; name: string };
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);

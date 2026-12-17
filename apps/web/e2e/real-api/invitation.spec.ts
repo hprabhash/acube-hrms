@@ -15,6 +15,8 @@ async function invite(email: string, displayName: string): Promise<string> {
 }
 
 test("accepts an invitation, signs in, and the link then stops working", async ({ page }, info) => {
+  // The budget of the other long journeys, not the 30-second default (IMP-184).
+  test.setTimeout(120_000);
   const email = `invitee-${info.project.name}@tenant-a.example`;
   const token = await invite(email, "Divya D");
   await page.goto(`/invitation#token=${token}`);

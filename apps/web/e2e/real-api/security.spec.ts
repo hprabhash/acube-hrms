@@ -3,11 +3,19 @@ import { expect, test, type Page } from "@playwright/test";
 
 // My profile · Security against the real API (01-11-c1; AUTH-011, AUTH-014):
 // signing out another session, changing the password, and the whole two-step
-// life cycle with a real authenticator code. Each journey leaves the fixture
-// user as it found it (same password, two-step off), because the other
-// journeys sign in with it. Synthetic fixtures only.
+// life cycle with a real authenticator code. The person is Sami Security
+// (sec@tenant-*.example, apitest.SeedBrowser), whom no other journey signs in as,
+// so the sessions counted are this journey's own and the suite runs in one
+// invocation (IMP-184, KL-115). Each journey still leaves the account as it
+// found it (same password, two-step off), so the spec can run again.
+// Synthetic fixtures only.
 const PASSWORD = "Correct-Horse-Battery-9"; // set by the Go test server (newEnv)
 const NEW_PASSWORD = "Brand-New-Pass-2026!";
+
+/** This journey's own person in each browser project's company. */
+function person(project: string) {
+  return { identifier: `sec@${project.startsWith("desktop") ? "tenant-a" : "tenant-b"}.example`, name: "Sami Security" };
+}
 
 /** RFC 6238 code for a base32 key: SHA-1, 6 digits, 30 seconds (BR-SEC-TOTP). */
 function totp(base32: string, at = Date.now()): string {
@@ -48,7 +56,9 @@ async function changePassword(page: Page, from: string, to: string) {
 }
 
 test("signs out another session, and changes the password", async ({ page, browser }, info) => {
-  const { identifier } = info.project.metadata as { identifier: string };
+  // Three browsers and about 30 steps: the budget of the other long journeys (IMP-184).
+  test.setTimeout(120_000);
+  const { identifier } = person(info.project.name);
   // A second browser signs in as the same person.
   const other = await browser.newContext({ baseURL: info.project.use.baseURL });
   const otherPage = await other.newPage();
@@ -96,7 +106,7 @@ test("turns two-step verification on, regenerates codes, signs in with a code, a
 }, info) => {
   // Signing in with a code waits for a fresh 30-second step (below).
   test.setTimeout(120_000);
-  const { identifier, name } = info.project.metadata as { identifier: string; name: string };
+  const { identifier, name } = person(info.project.name);
   await signIn(page, identifier);
   let main = await openSecurity(page);
   let card = main.getByRole("region", { name: "Two-step verification" });

@@ -2594,3 +2594,30 @@ Evidence: `.project/implementation/evidence/appraisals/` (screenshots from the m
 | Mock e2e | `payroll-pages.spec.ts`, `statutory-filings.spec.ts`, `--workers=2` | 66 passed |
 | Real API | `real-api/payroll.spec.ts`, `statutory-filings.spec.ts`, `settlements.spec.ts` in one run | 6 passed |
 | Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent stood in; this is not an independent review. No Critical or High; one Medium and one Low fixed (above), three Lows recorded (KL-177, KL-178). There was no re-review. |
+
+### IMP-184: the real-API suite in one run (2026-12-17)
+
+**Setup:**
+- Command: `npx playwright test -c playwright.real-api.config.ts --workers=1` in `apps/web`. Run 1 built with `pnpm build`; later runs used `E2E_SKIP_BUILD=1`, because only test files changed.
+- The suite is 112 tests in 44 files, over six projects: desktop-light and mobile-dark, each as the main project, `-payroll` and `-after-payroll`.
+- Run order was as configured: desktop main, desktop payroll, mobile main, mobile payroll, then both after-payroll projects.
+
+| Run | Result | Failures and causes |
+| --- | --- | --- |
+| 1 (baseline, with the new accounts, projects and server time limit) | 110 passed, 2 failed, 21.5 min | **organisation structure (desktop):** the 30-second test budget ran out (about 2.5 s per step, 15 s fixture setup; nothing stalled). **salary-template (mobile):** `count()` ran before the components table loaded, so it added a second BASIC ("Code" invalid). |
+| 2 | Stopped by the low-memory guard after 21 passed (no failures) | Retried once after 5 minutes. No processes from the run were left. |
+| 3 | 111 passed, 1 failed, 20.4 min | **platform (desktop):** "Add company" still showed "Adding…" after the 5-second expect. The organisation and salary-template fixes passed. |
+| 4 | 111 passed, 1 failed, 23.5 min | **google, link journey (desktop):** the 30-second test budget ran out (about 2 s per step; nothing stalled). The platform fix passed. |
+| Targeted, after the last fixes | 28 passed, 2.9 min | `google`, `auth`, `invitation`, `organisation`, `security` (both browsers) |
+
+- **Fixed and checked:** across the four runs, no journey reached the sign-in limit ("Too many attempts"), and the security journeys passed in every run, both browsers.
+- **Not achieved:** the whole suite green in one invocation was not seen within the three full runs allowed. Each full run had at most one failure, each a timing budget on the slower desktop project. Each was fixed by an explicit budget or wait, and the fixes passed in a later run or in the targeted run. KL-115 stays open until one full run is green.
+- **KL-113:** `npx playwright test -c playwright.real-api.config.ts --list e2e/real-api/settlements.spec.ts` lists `payroll.spec.ts` in `desktop-light-payroll` and `mobile-dark-payroll`, then settlements in the after-payroll projects (4 tests).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `gofmt -l internal/apitest`; `go vet -tags integration ./internal/apitest ./internal/serve` | clean |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/apitest` | ok (6.9 s) |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/serve` (TestSeedDemo, TestBrowserSeedAdministersAccess and the rest) | ok (28.8 s) |
+| Web | `npx tsc --noEmit -p .`; `pnpm lint` | clean; clean (ESLint's config does not cover `e2e/`; Prettier reports all 45 files in `e2e/real-api`, untouched ones included, so that is not a gate of this unit) |
+| Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent stood in; this is not an independent review. No Critical or High; one Medium (sign-in headroom 8 of 10, accepted) and one Low (accepted); see the decisions. |

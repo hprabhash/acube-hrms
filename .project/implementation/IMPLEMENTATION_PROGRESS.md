@@ -347,3 +347,8 @@
 - IMP-186: Admin › Settings › Data retention (periods per category, the kept and fixed rules, objects waiting for the sweeper) and People › Data erasure (former employees, preview of erased and kept data, requests with approve, reject and cancel); records.
 - IMP-187: EPF wage ceiling ₹25,000 from 17 Sep 2026 (S.O. 5109(E); BR-PAY-001, PAY-009; provisional, CA to confirm), API, database and engine: the month in which a ceiling version starts split by calendar days (EPS and EDLI follow; EPS 8.33% rounded to the rupee), the Central Government's 1.16% EPS base kept at ₹15,000 for reconciliation only, the `eps_enrol` flag (G.S.R. 847(E)), ECR on the split wages, the ceiling and its date a versioned company setting (area `statutory_outputs`) that never changes an approved month (migration 00090). KL-177 to KL-179 added.
 - IMP-188: the run line's PF wages (parts, EPF wages, the government base), Payroll › Settings › Statutory outputs › PF wage ceiling, the ECR's government base, the new flag words; records.
+- IMP-184: the real-API suite in one invocation (KL-115, KL-113).
+  - The older journeys and the security journey have seeded accounts of their own, which keeps every identifier under the sign-in limit and keeps the session count to the journey's own.
+  - The payroll order is enforced with Playwright project dependencies.
+  - The test API outlives a whole run, and long journeys have explicit budgets.
+  - Three full runs gave 110, 111 and 111 of 112 passing. Each failure was a desktop timing budget; each was fixed and passed afterwards. One fully green run is still to be seen (KL-115 partly resolved; KL-113 resolved).

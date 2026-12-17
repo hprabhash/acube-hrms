@@ -5,10 +5,11 @@ import { expect, test, type Browser } from "@playwright/test";
 // "Not set up", sending stays off and cannot be turned on, and no test email is offered. The
 // administrator saves the sender; the change is a new version of the email area. The SMTP journey
 // itself (test email, turning on, retries) runs in the Go tests against an in-process sink only.
-// Each browser project works in its own company (apitest.SeedBrowser). Synthetic data only.
+// Each browser project works in its own company (apitest.SeedBrowser). The administrator is Sita
+// Settings (settings@), an account of her own (IMP-184, KL-115). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 
-const adminOf = (project: string) => (project.startsWith("desktop") ? "orgadmin@tenant-a.example" : "orgadmin@tenant-b.example");
+const adminOf = (project: string) => (project.startsWith("desktop") ? "settings@tenant-a.example" : "settings@tenant-b.example");
 
 async function as(browser: Browser, identifier: string) {
   const page = await (await browser.newContext()).newPage();

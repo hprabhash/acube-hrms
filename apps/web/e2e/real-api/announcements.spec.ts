@@ -5,15 +5,15 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // HR's read count rises from 0 to 1. Then HR archives it and undoes that. Each browser project
 // works in its own company (apitest.SeedBrowser). Synthetic data only; the tag carries the run.
 //
-// Needs the browser seed to give the report journey's HR account (hr@tenant-*.example) the code
-// announcements.manage (apitest.SeedBrowser); Devi, the asset journey's employee, reads. One
+// HR is Nisha News (news@tenant-*.example, announcements.manage), an account of her own
+// (apitest.SeedBrowser; IMP-184, KL-115); Devi, the asset journey's employee, reads. One
 // sign-in each keeps both identifiers under the sign-in limit across the journeys.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
   project.startsWith("desktop")
-    ? { hr: "hr@tenant-a.example", reader: "devi@tenant-a.example" }
-    : { hr: "hr@tenant-b.example", reader: "devi@tenant-b.example" };
+    ? { hr: "news@tenant-a.example", reader: "devi@tenant-a.example" }
+    : { hr: "news@tenant-b.example", reader: "devi@tenant-b.example" };
 
 async function signIn(page: Page, identifier: string) {
   await page.goto("/sign-in");

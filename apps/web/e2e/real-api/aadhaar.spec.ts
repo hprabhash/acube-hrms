@@ -4,13 +4,14 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // Devi reads the notice on My profile › Bank & IDs, a full number is refused, and she saves her last
 // 4 digits with her consent; HR finds her in the directory and sees them masked on the Overview with
 // her consent; Devi removes them again (consent withdrawn), so the spec can run again. Each browser
-// project works in its own company (apitest.SeedBrowser). Synthetic digits only.
+// project works in its own company (apitest.SeedBrowser). HR is Dina Documents (docs@), an account
+// of her own (IMP-184, KL-115). Synthetic digits only.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
   project.startsWith("desktop")
-    ? { employee: "devi@tenant-a.example", hr: "hr@tenant-a.example" }
-    : { employee: "devi@tenant-b.example", hr: "hr@tenant-b.example" };
+    ? { employee: "devi@tenant-a.example", hr: "docs@tenant-a.example" }
+    : { employee: "devi@tenant-b.example", hr: "docs@tenant-b.example" };
 
 async function as(browser: Browser, identifier: string): Promise<Page> {
   const page = await (await browser.newContext()).newPage();

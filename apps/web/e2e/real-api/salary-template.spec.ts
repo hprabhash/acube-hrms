@@ -25,6 +25,9 @@ async function as(browser: Browser, identifier: string) {
 // The template needs active BASIC, HRA and SPECIAL earnings; payroll.spec.ts adds two of them.
 async function ensureComponent(page: Page, code: string, name: string, pfWages: "wages" | "excluded") {
   const table = page.getByRole("table", { name: "Salary components" });
+  // The table renders once its rows have loaded; count() does not wait, so wait for it first
+  // (IMP-184: under load the count ran before the load and a second BASIC was refused).
+  await expect(table).toBeVisible({ timeout: 15_000 });
   if ((await table.getByRole("cell", { name: code, exact: true }).count()) > 0) return;
   await page.getByRole("button", { name: "Add component" }).click();
   const d = page.getByRole("dialog", { name: "Add a salary component" });

@@ -3,9 +3,10 @@ import { expect, test, type Page } from "@playwright/test";
 // The audit log and notifications against the real API (15-03, 01-05; AUD-001, NOTIF-001,
 // NOTIF-003): an administrator with audit.view for all branches adds a client, finds the
 // client.created event in the audit log and opens it, then sees the bell, the inbox and the
-// mandatory preferences in My profile. Each browser project works in its own company. Synthetic data only.
+// mandatory preferences in My profile. Each browser project works in its own company. The
+// administrator is Pranav Projects (projects@), an account of his own (IMP-184, KL-115). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
-const admin = (project: string) => (project.startsWith("desktop") ? "orgadmin@tenant-a.example" : "orgadmin@tenant-b.example");
+const admin = (project: string) => (project.startsWith("desktop") ? "projects@tenant-a.example" : "projects@tenant-b.example");
 
 async function signIn(page: Page, identifier: string) {
   await page.goto("/sign-in");
@@ -37,7 +38,7 @@ test("an administrator finds a change in the audit log and reads their notificat
   const events = main.getByRole("table", { name: "Audit events" });
   const first = events.getByRole("row").nth(1);
   await expect(first).toContainText("client.created", { timeout: 15_000 });
-  await expect(first).toContainText(/Org Admin [AB]/);
+  await expect(first).toContainText("Pranav Projects");
   await first.getByRole("button", { name: "Details of client.created" }).click();
   const detail = page.getByRole("dialog", { name: "client.created" });
   await expect(detail).toContainText("client ·");

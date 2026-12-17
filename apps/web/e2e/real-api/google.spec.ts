@@ -27,6 +27,8 @@ async function signOutHere(page: Page) {
 }
 
 test("accepts an invitation with Google, then signs in with Google", async ({ page }, info) => {
+  // A long journey: the budget of the other long journeys, not the 30-second default (IMP-184).
+  test.setTimeout(120_000);
   const email = `google-invitee-${info.project.name}@tenant-a.example`;
   const token = await invite(email, "Gauri G");
   await page.goto(`/invitation#token=${token}`);
@@ -54,6 +56,9 @@ test("accepts an invitation with Google, then signs in with Google", async ({ pa
 test("links Google from Profile after the password, and a Google account nobody linked gets the generic error", async ({
   page,
 }, info) => {
+  // A long journey: the budget of the other long journeys, not the 30-second default, which the
+  // whole suite on a loaded machine exceeded (IMP-184).
+  test.setTimeout(120_000);
   const email = `google-linker-${info.project.name}@tenant-a.example`;
   const password = "Hari-First-Password-7";
   const token = await invite(email, "Hari H");
