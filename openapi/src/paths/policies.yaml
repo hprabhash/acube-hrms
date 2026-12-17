@@ -1,0 +1,425 @@
+# Policies (IMP-176; owner decision 2026-12-16 item 27; PORT-004): HR (policies.manage, all branches)
+# keeps policy documents and publishes each new version as a scanned PDF; every employee lists the
+# documents, downloads them through the files API and acknowledges each new version once; HR sees who
+# has not acknowledged and reminds them in the app. Notices are in-app only, never email. Whether a
+# document asks for acknowledgement is HR's setting per document (area policies: versioned, audited,
+# lockable by an org admin).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  documentId: &documentId
+    name: documentId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_reader: &reader
+  permission: self
+  scopes: [own]
+  resourceCheck: Published documents of the caller's company that are not archived; an acknowledgement is the caller's own employee record's.
+_manage: &manage
+  permission: policies.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+
+_file: &file
+  id: 00000000-0000-7000-8000-00000000d7a3
+  purpose: policy_document
+  originalName: Employee-handbook-v2.pdf
+  contentType: application/pdf
+  sizeBytes: 182044
+  status: ready
+  createdAt: "2026-12-17T09:00:00Z"
+_version: &version
+  id: 00000000-0000-7000-8000-00000000d7a2
+  versionNumber: 2
+  effectiveFrom: "2027-01-01"
+  changeSummary: "Leave section rewritten; new travel rules."
+  publishedAt: "2026-12-17T09:05:00Z"
+  publishedBy: Priya HR
+  file: *file
+_feedItem: &feedItem
+  id: 00000000-0000-7000-8000-00000000d7a1
+  title: Employee handbook
+  category: handbook
+  description: How we work, our policies and your benefits.
+  acknowledgementRequired: true
+  current: *version
+  acknowledgedAt: null
+  lastAcknowledgedVersion: 1
+_document: &document
+  id: 00000000-0000-7000-8000-00000000d7a1
+  title: Employee handbook
+  category: handbook
+  description: How we work, our policies and your benefits.
+  acknowledgementRequired: true
+  archived: false
+  current: { <<: *version, acknowledgements: 12 }
+  versions: 2
+  audience: 40
+  acknowledged: 12
+  createdAt: "2026-12-01T09:00:00Z"
+  updatedAt: "2026-12-17T09:05:00Z"
+  version: '"3"'
+_settings: &settings
+  acknowledgementDefault: true
+  source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)"
+  version: '"1765965600000000"'
+
+feed:
+  get:
+    operationId: listMyPolicies
+    tags: [Policies]
+    summary: The company's policies
+    description: >-
+      The company's published documents that are not archived, each with its latest version and the
+      caller's acknowledgement of it; documents waiting for the caller's acknowledgement first. The
+      PDF is downloaded through getDownloadLink.
+    x-acube-authorization: *reader
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The documents.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyFeed"
+            example: { pending: 1, data: [*feedItem] }
+
+feed-acknowledge:
+  parameters:
+    - *documentId
+  post:
+    operationId: acknowledgePolicy
+    tags: [Policies]
+    summary: Acknowledge the latest version
+    description: >-
+      Records that the caller read the version, once: acknowledging it again changes nothing. Only the
+      latest version (409 version_superseded), only of a document that asks for acknowledgement (409
+      acknowledgement_not_required), only for the caller's own employee record (404 without one).
+    security: *unsafe
+    x-acube-authorization: *reader
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.acknowledged
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/policies.yaml#/PolicyAcknowledgementInput"
+          example: { versionId: 00000000-0000-7000-8000-00000000d7a2 }
+    responses:
+      <<: *self
+      "200":
+        description: Acknowledged.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyFeedItem"
+            example: { <<: *feedItem, acknowledgedAt: "2026-12-17T10:00:00Z", lastAcknowledgedVersion: 2 }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+hr-policies:
+  get:
+    operationId: listPolicyDocuments
+    tags: [Policies]
+    summary: Policy documents (HR)
+    description: Every document, archived ones too, with its latest version and how many acknowledged it.
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The documents.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDocuments"
+            example: { data: [*document] }
+  post:
+    operationId: createPolicyDocument
+    tags: [Policies]
+    summary: Add a policy document
+    description: >-
+      A title of 1 to 150 characters, unique in the company whatever the case (422 /title, 409
+      title_taken), a category, an optional description up to 500 (422 /description), and whether it
+      asks for acknowledgement (omitted: the policies setting's default). Versions are published
+      separately. A locked policies area is 409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/policies.yaml#/PolicyDocumentInput"
+          example: { title: Employee handbook, category: handbook, description: "How we work, our policies and your benefits.", acknowledgementRequired: true }
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDocument"
+            example: { <<: *document, current: null, versions: 0, acknowledged: 0, version: '"1"' }
+      "409": *r409
+      "422": *r422
+
+hr-policy:
+  parameters:
+    - *documentId
+  get:
+    operationId: getPolicyDocument
+    tags: [Policies]
+    summary: A policy document with its versions and who acknowledged
+    description: >-
+      The document, every version newest first with its acknowledgements, and each person asked to
+      acknowledge the latest version (employees in post with an active account), not yet acknowledged
+      first, with the last version they did acknowledge.
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The document.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDocumentDetail"
+            example:
+              document: *document
+              history: [{ <<: *version, acknowledgements: 12 }]
+              people: [{ employeeId: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, name: Asha A, department: Engineering, acknowledgedAt: null, lastAcknowledgedVersion: 1 }]
+              lastRemindedAt: null
+      "404": *r404
+  put:
+    operationId: updatePolicyDocument
+    tags: [Policies]
+    summary: Change a policy document
+    description: >-
+      Its title, category, description, whether it asks for acknowledgement, and whether it is
+      archived (an archived document is hidden from employees and asks no acknowledgement). Each change
+      is a new version of the policies area. A locked area is 409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/policies.yaml#/PolicyDocumentUpdate"
+          example: { title: Employee handbook, category: handbook, description: null, acknowledgementRequired: true, archived: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDocument"
+            example: *document
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-policy-versions:
+  parameters:
+    - *documentId
+  post:
+    operationId: publishPolicyVersion
+    tags: [Policies]
+    summary: Publish a new version
+    description: >-
+      Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed;
+      422 /fileId otherwise) as the document's next version, with its effective date (422
+      /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500
+      (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the
+      employees are told in the app; never by email. An archived document is 409 document_archived.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.version_published
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/policies.yaml#/PolicyVersionInput"
+          example: { fileId: 00000000-0000-7000-8000-00000000d7a3, effectiveFrom: "2027-01-01", changeSummary: "Leave section rewritten; new travel rules.", notify: true }
+    responses:
+      <<: *guarded
+      "201":
+        description: Published.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyDocument"
+            example: { <<: *document, acknowledged: 0 }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+hr-policy-remind:
+  parameters:
+    - *documentId
+  post:
+    operationId: remindPolicyAcknowledgements
+    tags: [Policies]
+    summary: Remind the people who have not acknowledged
+    description: >-
+      Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a
+      day per document (409 reminded_recently); a document that asks for no acknowledgement, is
+      archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.reminded
+    responses:
+      <<: *guarded
+      "200":
+        description: Reminded.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicyReminderResult"
+            example: { reminded: 28 }
+      "404": *r404
+      "409": *r409
+
+settings:
+  get:
+    operationId: getPolicySettings
+    tags: [Policies]
+    summary: Policies settings
+    description: Whether a new document asks for acknowledgement by default, with the source (area policies).
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicySettings"
+            example: *settings
+  put:
+    operationId: updatePolicySettings
+    tags: [Policies]
+    summary: Change the policies settings
+    description: A new version of the policies area (IMP-152). A locked area is 409 setting_locked.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: policy.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/policies.yaml#/PolicySettingsPut"
+          example: { acknowledgementDefault: true }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/PolicySettings"
+            example: *settings
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428

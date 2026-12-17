@@ -1,0 +1,257 @@
+# Policies (IMP-176; owner decision 2026-12-16 item 27; PORT-004): HR publishes the handbook and policy
+# PDFs in versions; employees read them and acknowledge each new version; HR sees who has not. Files are
+# private uploads of purpose policy_document (scanned). No HR rule is involved; no compliance is claimed.
+PolicyCategory:
+  type: string
+  enum: [handbook, policy, guideline, other]
+  description: What the document is; for grouping only.
+PolicyVersion:
+  type: object
+  description: A published version of a policy document and its PDF.
+  required: [id, versionNumber, effectiveFrom, changeSummary, publishedAt, publishedBy, file]
+  properties:
+    id:
+      type: string
+      format: uuid
+    versionNumber:
+      type: integer
+      minimum: 1
+      description: 1, 2, ... per document; the highest is the one read and acknowledged.
+    effectiveFrom:
+      type: string
+      format: date
+    changeSummary:
+      type: [string, "null"]
+      description: What changed, in the publisher's words.
+    publishedAt:
+      type: string
+      format: date-time
+    publishedBy:
+      type: [string, "null"]
+      description: The publisher's name.
+    file:
+      $ref: "files.yaml#/FileInfo"
+    acknowledgements:
+      type: integer
+      minimum: 0
+      description: How many people acknowledged this version (HR's views only).
+PolicyFeedItem:
+  type: object
+  description: A policy document as an employee reads it, with its latest version and the caller's acknowledgement.
+  required: [id, title, category, description, acknowledgementRequired, current, acknowledgedAt, lastAcknowledgedVersion]
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type: string
+    category:
+      $ref: "#/PolicyCategory"
+    description:
+      type: [string, "null"]
+    acknowledgementRequired:
+      type: boolean
+    current:
+      $ref: "#/PolicyVersion"
+    acknowledgedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the caller acknowledged the latest version; null when they have not.
+    lastAcknowledgedVersion:
+      type: [integer, "null"]
+      description: The last version the caller acknowledged, if any.
+PolicyFeed:
+  type: object
+  required: [pending, data]
+  properties:
+    pending:
+      type: integer
+      minimum: 0
+      description: How many documents wait for the caller's acknowledgement.
+    data:
+      type: array
+      items:
+        $ref: "#/PolicyFeedItem"
+PolicyAcknowledgementInput:
+  type: object
+  additionalProperties: false
+  required: [versionId]
+  properties:
+    versionId:
+      type: string
+      format: uuid
+      description: The version read; 409 version_superseded when it is no longer the latest.
+PolicyDocument:
+  type: object
+  description: A policy document as HR keeps it, with its latest version and how many acknowledged it.
+  required: [id, title, category, description, acknowledgementRequired, archived, current, versions, audience, acknowledged, createdAt, updatedAt, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    title:
+      type: string
+    category:
+      $ref: "#/PolicyCategory"
+    description:
+      type: [string, "null"]
+    acknowledgementRequired:
+      type: boolean
+      description: Whether employees acknowledge each new version (HR's setting per document).
+    archived:
+      type: boolean
+      description: Retired; hidden from employees and asks no acknowledgement.
+    current:
+      oneOf:
+        - $ref: "#/PolicyVersion"
+        - type: "null"
+      description: The latest version; null before the first is published.
+    versions:
+      type: integer
+      minimum: 0
+      description: How many versions were published.
+    audience:
+      type: integer
+      minimum: 0
+      description: The people asked to acknowledge (employees in post with an active account).
+    acknowledged:
+      type: integer
+      minimum: 0
+      description: Of the audience, how many acknowledged the latest version.
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+    version:
+      type: string
+      description: The ETag value for If-Match.
+PolicyDocuments:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PolicyDocument"
+PolicyPerson:
+  type: object
+  description: One person asked to acknowledge, and whether they acknowledged the latest version.
+  required: [employeeId, employeeCode, name, department, acknowledgedAt, lastAcknowledgedVersion]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    employeeCode:
+      type: string
+    name:
+      type: string
+    department:
+      type: [string, "null"]
+    acknowledgedAt:
+      type: [string, "null"]
+      format: date-time
+    lastAcknowledgedVersion:
+      type: [integer, "null"]
+PolicyDocumentDetail:
+  type: object
+  description: A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first.
+  required: [document, history, people, lastRemindedAt]
+  properties:
+    document:
+      $ref: "#/PolicyDocument"
+    history:
+      type: array
+      items:
+        $ref: "#/PolicyVersion"
+    people:
+      type: array
+      items:
+        $ref: "#/PolicyPerson"
+    lastRemindedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the people not yet acknowledged were last reminded.
+PolicyDocumentInput:
+  type: object
+  additionalProperties: false
+  required: [title, category]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 150
+      description: Unique in the company, whatever the case (409 title_taken).
+    category:
+      $ref: "#/PolicyCategory"
+    description:
+      type: [string, "null"]
+      maxLength: 500
+    acknowledgementRequired:
+      type: boolean
+      description: Omitted, the policies setting's default.
+PolicyDocumentUpdate:
+  type: object
+  additionalProperties: false
+  required: [title, category, description, acknowledgementRequired, archived]
+  properties:
+    title:
+      type: string
+      minLength: 1
+      maxLength: 150
+    category:
+      $ref: "#/PolicyCategory"
+    description:
+      type: [string, "null"]
+      maxLength: 500
+    acknowledgementRequired:
+      type: boolean
+    archived:
+      type: boolean
+PolicyVersionInput:
+  type: object
+  additionalProperties: false
+  required: [fileId, effectiveFrom]
+  properties:
+    fileId:
+      type: string
+      format: uuid
+      description: A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
+    effectiveFrom:
+      type: string
+      format: date
+    changeSummary:
+      type: [string, "null"]
+      maxLength: 500
+    notify:
+      type: boolean
+      description: Tell the employees in the app (default true). Never by email.
+PolicyReminderResult:
+  type: object
+  required: [reminded]
+  properties:
+    reminded:
+      type: integer
+      minimum: 0
+      description: How many people were reminded in the app.
+PolicySettings:
+  type: object
+  description: "The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin."
+  required: [acknowledgementDefault, source, version]
+  properties:
+    acknowledgementDefault:
+      type: boolean
+      description: Whether a new document asks for acknowledgement unless HR chooses otherwise.
+    source:
+      type: string
+    version:
+      type: string
+      description: The ETag value for If-Match.
+PolicySettingsPut:
+  type: object
+  additionalProperties: false
+  required: [acknowledgementDefault]
+  properties:
+    acknowledgementDefault:
+      type: boolean

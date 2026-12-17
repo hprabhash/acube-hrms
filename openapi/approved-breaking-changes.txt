@@ -30,3 +30,9 @@ GET /employees/{employeeId}/documents added the new `claim_bill` enum value to t
 POST /employees/{employeeId}/documents added the new `claim_bill` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `claim_bill` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `claim_bill` enum value to the `purpose` response property for the response status `200`
+
+# IMP-176: FilePurpose gains `policy_document` (a policy document's version as a PDF through the shared upload flow, owner decision 2026-12-16 item 27). Approved as an owner-level default under the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level decisions included), as for IMP-137's tax_proof and IMP-166's claim_bill; no external clients exist.
+GET /employees/{employeeId}/documents added the new `policy_document` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `policy_document` enum value to the `file/purpose` response property for the response status `201`
+POST /files/uploads added the new `policy_document` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `policy_document` enum value to the `purpose` response property for the response status `200`

@@ -86,8 +86,14 @@ func (h *Handlers) log() *slog.Logger {
 // employee record of the caller's own (an employee uploads their own documents). tax_proof: an
 // employee record of the caller's own (only the employee proves their declaration, IMP-137).
 // claim_bill: an employee record of the caller's own (only the claimant attaches bills, IMP-166).
+// policy_document: policies.manage for all branches (HR publishes the company's policies, IMP-176).
 func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) error {
 	switch purpose {
+	case "policy_document":
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('policies.manage')`).Scan(&ok); err != nil || ok {
+			return err
+		}
 	case "employee_document", "tax_proof", "claim_bill":
 		if purpose == "employee_document" {
 			ok, err := db.HasPermission(ctx, tx, documentsManage)

@@ -576,6 +576,30 @@ func (Unserved) WithdrawOnboarding(context.Context, WithdrawOnboardingRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPolicyDocuments(context.Context, ListPolicyDocumentsRequestObject) (ListPolicyDocumentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreatePolicyDocument(context.Context, CreatePolicyDocumentRequestObject) (CreatePolicyDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPolicyDocument(context.Context, GetPolicyDocumentRequestObject) (GetPolicyDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdatePolicyDocument(context.Context, UpdatePolicyDocumentRequestObject) (UpdatePolicyDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemindPolicyAcknowledgements(context.Context, RemindPolicyAcknowledgementsRequestObject) (RemindPolicyAcknowledgementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) PublishPolicyVersion(context.Context, PublishPolicyVersionRequestObject) (PublishPolicyVersionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListIntegrations(context.Context, ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1381,6 +1405,22 @@ func (Unserved) SuspendTenant(context.Context, SuspendTenantRequestObject) (Susp
 }
 
 func (Unserved) GetPmDashboard(context.Context, GetPmDashboardRequestObject) (GetPmDashboardResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyPolicies(context.Context, ListMyPoliciesRequestObject) (ListMyPoliciesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AcknowledgePolicy(context.Context, AcknowledgePolicyRequestObject) (AcknowledgePolicyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPolicySettings(context.Context, GetPolicySettingsRequestObject) (GetPolicySettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdatePolicySettings(context.Context, UpdatePolicySettingsRequestObject) (UpdatePolicySettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

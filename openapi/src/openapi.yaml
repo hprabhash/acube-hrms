@@ -48,6 +48,8 @@ tags:
     description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
   - name: Announcements
     description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
+  - name: Policies
+    description: The employee handbook and company policies as versioned PDFs, each employee's acknowledgement of each new version, and who has not acknowledged (owner decision 2026-12-16 item 27; PORT-004; IMP-176).
   - name: Onboarding
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
   - name: Help desk
@@ -421,6 +423,20 @@ paths:
     $ref: paths/announcements.yaml#/hr-announcement-archive
   /hr/announcements/{announcementId}/restore:
     $ref: paths/announcements.yaml#/hr-announcement-restore
+  /policies:
+    $ref: paths/policies.yaml#/feed
+  /policies/{documentId}/acknowledge:
+    $ref: paths/policies.yaml#/feed-acknowledge
+  /hr/policies:
+    $ref: paths/policies.yaml#/hr-policies
+  /hr/policies/{documentId}:
+    $ref: paths/policies.yaml#/hr-policy
+  /hr/policies/{documentId}/versions:
+    $ref: paths/policies.yaml#/hr-policy-versions
+  /hr/policies/{documentId}/remind:
+    $ref: paths/policies.yaml#/hr-policy-remind
+  /policy-document-settings:
+    $ref: paths/policies.yaml#/settings
   /hr/onboarding:
     $ref: paths/onboarding.yaml#/hr-onboarding
   /hr/onboarding/settings:
@@ -860,6 +876,11 @@ x-acube-permission-catalogue:
     {
       description: "Write, schedule, publish, pin, archive and restore announcements and see read counts, all branches (IMP-115, provisional name).",
       matrix: "Announcements (V C E a for hr; V audience for everyone)",
+    }
+  policies.manage:
+    {
+      description: "Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).",
+      matrix: "Policies (V C E a for hr; V and acknowledge for everyone)",
     }
   onboarding.manage:
     {

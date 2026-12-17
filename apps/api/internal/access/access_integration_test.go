@@ -73,8 +73,9 @@ func TestPermissionsAndRoles(t *testing.T) {
 		byCode[p.Code] = p
 	}
 	// 42 since announcements.manage (IMP-115), not sensitive; 45 since onboarding (IMP-121), whose manage code is;
-	// 49 since the help desk (IMP-117), whose HR and Payroll queue codes are; 52 since exits (IMP-124), whose manage code is.
-	if len(perms) != 52 || !byCode["exits.manage"].Sensitive || byCode["exits.clear.it"].Sensitive || byCode["exits.clear.finance"].Sensitive || !byCode["helpdesk.hr.handle"].Sensitive || !byCode["helpdesk.payroll.handle"].Sensitive || byCode["helpdesk.it.handle"].Sensitive || !byCode["onboarding.manage"].Sensitive || byCode["onboarding.it"].Sensitive || !byCode["employees.bank.view"].Sensitive || !byCode["payroll.salary.view"].Sensitive || !byCode["payroll.runs.approve"].Sensitive || byCode["users.view"].Sensitive || byCode["announcements.manage"].Sensitive {
+	// 49 since the help desk (IMP-117), whose HR and Payroll queue codes are; 52 since exits (IMP-124), whose manage code is;
+	// 53 since policies (IMP-176), whose manage code is not.
+	if len(perms) != 53 || byCode["policies.manage"].Sensitive || !byCode["exits.manage"].Sensitive || byCode["exits.clear.it"].Sensitive || byCode["exits.clear.finance"].Sensitive || !byCode["helpdesk.hr.handle"].Sensitive || !byCode["helpdesk.payroll.handle"].Sensitive || byCode["helpdesk.it.handle"].Sensitive || !byCode["onboarding.manage"].Sensitive || byCode["onboarding.it"].Sensitive || !byCode["employees.bank.view"].Sensitive || !byCode["payroll.salary.view"].Sensitive || !byCode["payroll.runs.approve"].Sensitive || byCode["users.view"].Sensitive || byCode["announcements.manage"].Sensitive {
 		t.Fatalf("catalogue: %d codes, bank.view sensitive %v, users.view sensitive %v", len(perms),
 			byCode["employees.bank.view"].Sensitive, byCode["users.view"].Sensitive)
 	}
@@ -102,7 +103,8 @@ func TestPermissionsAndRoles(t *testing.T) {
 			emp = r
 		}
 	}
-	if len(roles) != 8 || !org.IsSystem || org.Version < 1 || len(org.MayAssign) != 52 || len(emp.MayAssign) != 0 {
+	if len(roles) != 8 || !org.IsSystem || org.Version < 1 || len(org.MayAssign) != 53 || // 53 since policies.manage (IMP-176)
+		len(emp.MayAssign) != 0 {
 		t.Fatalf("roles: %d, org_admin %+v", len(roles), org)
 	}
 	for _, p := range emp.Permissions {

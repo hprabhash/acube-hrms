@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00083
+- **Schema version:** migration 00084
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 150 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 476 functions of schema `app`.
+- **Contents:** 155 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 482 functions of schema `app`.
 
 ## Conventions
 
@@ -94,6 +94,7 @@ Triggers:
 - `tenants_leave_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_leave_settings()`
 - `tenants_loan_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_loan_settings()`
 - `tenants_organization_legal_details`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_organization_legal_details()`
+- `tenants_policy_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_policy_settings()`
 - `tenants_timesheet_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_timesheet_settings()`
 - `tenants_updated_at`: `BEFORE UPDATE ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
@@ -5775,7 +5776,7 @@ Triggers:
 - `project_settings_no_truncate`: `BEFORE TRUNCATE ON public.project_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.project_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('projects')`
 
-## Announcements
+## Announcements and policies
 
 ### `announcements`
 
@@ -5879,6 +5880,207 @@ Triggers:
 
 - `announcement_reads_append_only`: `BEFORE DELETE OR UPDATE ON public.announcement_reads FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `announcement_reads_no_truncate`: `BEFORE TRUNCATE ON public.announcement_reads FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `policy_settings`
+
+Per company: the policies settings (IMP-176; owner decision 2026-12-16 item 27, PORT-004). Area policies, which also versions and locks policy_documents (each document's acknowledgement setting).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (acknowledgement_default); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                    | Type                       | Null | Default | Description                                                                                                                                                                    |
+| ------------------------- | -------------------------- | ---- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tenant_id`               | `uuid`                     | no   |         |                                                                                                                                                                                |
+| `acknowledgement_default` | `boolean`                  | no   | `true`  | Whether a new policy document asks employees to acknowledge each version, unless HR chooses otherwise for it (on: the owner's "employee acknowledgement of each new version"). |
+| `updated_at`              | `timestamp with time zone` | no   | `now()` |                                                                                                                                                                                |
+
+Constraints and indexes:
+
+- Primary key `policy_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `policy_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+
+Row-level security policies:
+
+- `policy_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`; with check `app.bound_user_all_scope('policies.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('policies')`
+- `policy_settings_no_delete`: `BEFORE DELETE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `policy_settings_updated_at`: `BEFORE UPDATE ON public.policy_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+- `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.policy_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('policies')`
+
+### `policy_documents`
+
+A company policy document such as the employee handbook (IMP-176; item 27, PORT-004), published in versions (policy_document_versions). Its settings (acknowledgement required, archived) are versioned with the policies area. Never deleted.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (acknowledgement_required, category, description, tenant_id, title), UPDATE (acknowledgement_required, archived, category, description, title); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                     | Type                       | Null | Default    | Description                                                                                                           |
+| -------------------------- | -------------------------- | ---- | ---------- | --------------------------------------------------------------------------------------------------------------------- |
+| `id`                       | `uuid`                     | no   | `uuidv7()` |                                                                                                                       |
+| `tenant_id`                | `uuid`                     | no   |            |                                                                                                                       |
+| `title`                    | `text`                     | no   |            |                                                                                                                       |
+| `category`                 | `text`                     | no   |            |                                                                                                                       |
+| `description`              | `text`                     | yes  |            |                                                                                                                       |
+| `acknowledgement_required` | `boolean`                  | no   |            | Whether employees acknowledge each new version (HR's setting per document; the policies area's default when created). |
+| `archived`                 | `boolean`                  | no   | `false`    | Retired: hidden from employees, asks no acknowledgement; HR still reads it and its versions.                          |
+| `created_by`               | `uuid`                     | yes  |            |                                                                                                                       |
+| `created_at`               | `timestamp with time zone` | no   | `now()`    |                                                                                                                       |
+| `updated_at`               | `timestamp with time zone` | no   | `now()`    |                                                                                                                       |
+| `version`                  | `integer`                  | no   | `1`        | The row version for If-Match; counts every change.                                                                    |
+
+Constraints and indexes:
+
+- Primary key `policy_documents_pkey`: `PRIMARY KEY (id)`
+- Unique `policy_documents_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `policy_documents_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `policy_documents_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `policy_documents_category_check`: `CHECK ((category = ANY (ARRAY['handbook'::text, 'policy'::text, 'guideline'::text, 'other'::text])))`
+- Check `policy_documents_description_check`: `CHECK (((description IS NULL) OR ((length(btrim(description)) >= 1) AND (length(btrim(description)) <= 500))))`
+- Check `policy_documents_title_check`: `CHECK ((((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 150)) AND (title = btrim(title)) AND (title !~ '[[:cntrl:]]'::text)))`
+- Check `policy_documents_version_check`: `CHECK ((version >= 1))`
+- Index `policy_documents_title`: `btree (tenant_id, lower(title))`
+
+Row-level security policies:
+
+- `policy_documents_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_documents_select` (restrictive, SELECT, to acube_app); using `((NOT archived) OR app.bound_user_all_scope('policies.manage'::text))`
+- `policy_documents_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`; with check `app.bound_user_all_scope('policies.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.policy_documents FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('policies')`
+- `policy_documents_guard`: `BEFORE INSERT OR UPDATE ON public.policy_documents FOR EACH ROW EXECUTE FUNCTION app.policy_document_guard()`
+- `policy_documents_no_delete`: `BEFORE DELETE ON public.policy_documents FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.policy_documents DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('policies')`
+
+### `policy_document_versions`
+
+A published version of a policy document (IMP-176): its scanned PDF (a file of purpose policy_document), number, effective date, summary of changes, publisher and time. Append-only; acknowledgements are per version.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (change_summary, document_id, effective_from, file_id, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column           | Type                       | Null | Default    | Description                                                                                               |
+| ---------------- | -------------------------- | ---- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `id`             | `uuid`                     | no   | `uuidv7()` |                                                                                                           |
+| `tenant_id`      | `uuid`                     | no   |            |                                                                                                           |
+| `document_id`    | `uuid`                     | no   |            |                                                                                                           |
+| `version_number` | `integer`                  | no   |            | 1, 2, ... per document, given by the database; the highest is the version employees read and acknowledge. |
+| `file_id`        | `uuid`                     | no   |            |                                                                                                           |
+| `effective_from` | `date`                     | no   |            |                                                                                                           |
+| `change_summary` | `text`                     | yes  |            |                                                                                                           |
+| `published_by`   | `uuid`                     | yes  |            |                                                                                                           |
+| `published_at`   | `timestamp with time zone` | no   | `now()`    |                                                                                                           |
+
+Constraints and indexes:
+
+- Primary key `policy_document_versions_pkey`: `PRIMARY KEY (id)`
+- Unique `policy_document_versions_tenant_id_document_id_version_numb_key`: `UNIQUE (tenant_id, document_id, version_number)`
+- Unique `policy_document_versions_tenant_id_file_id_key`: `UNIQUE (tenant_id, file_id)`
+- Unique `policy_document_versions_tenant_id_id_document_id_key`: `UNIQUE (tenant_id, id, document_id)`
+- Unique `policy_document_versions_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `policy_document_versions_tenant_id_document_id_fkey`: `FOREIGN KEY (tenant_id, document_id) REFERENCES policy_documents(tenant_id, id)`
+- Foreign key `policy_document_versions_tenant_id_file_id_fkey`: `FOREIGN KEY (tenant_id, file_id) REFERENCES files(tenant_id, id)`
+- Foreign key `policy_document_versions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `policy_document_versions_tenant_id_published_by_fkey`: `FOREIGN KEY (tenant_id, published_by) REFERENCES users(tenant_id, id)`
+- Check `policy_document_versions_change_summary_check`: `CHECK (((change_summary IS NULL) OR ((length(btrim(change_summary)) >= 1) AND (length(btrim(change_summary)) <= 500))))`
+- Check `policy_document_versions_version_number_check`: `CHECK ((version_number >= 1))`
+
+Row-level security policies:
+
+- `policy_document_versions_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_document_versions_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('policies.manage'::text) OR (EXISTS ( SELECT 1 FROM policy_documents d WHERE ((d.tenant_id = policy_document_versions.tenant_id) AND (d.id = policy_document_versions.document_id)))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `policy_document_versions_append_only`: `BEFORE DELETE OR UPDATE ON public.policy_document_versions FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `policy_document_versions_guard`: `BEFORE INSERT ON public.policy_document_versions FOR EACH ROW EXECUTE FUNCTION app.policy_version_guard()`
+- `policy_document_versions_no_truncate`: `BEFORE TRUNCATE ON public.policy_document_versions FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `policy_acknowledgements`
+
+An employee's acknowledgement that they read a version of a policy document (IMP-176; item 27): once per version, of the latest version only, by the employee themselves, timed by the database. Append-only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (document_id, employee_id, tenant_id, version_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default |
+| ----------------- | -------------------------- | ---- | ------- |
+| `tenant_id`       | `uuid`                     | no   |         |
+| `version_id`      | `uuid`                     | no   |         |
+| `document_id`     | `uuid`                     | no   |         |
+| `employee_id`     | `uuid`                     | no   |         |
+| `acknowledged_at` | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `policy_acknowledgements_pkey`: `PRIMARY KEY (tenant_id, version_id, employee_id)`
+- Foreign key `policy_acknowledgements_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `policy_acknowledgements_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `policy_acknowledgements_tenant_id_version_id_document_id_fkey`: `FOREIGN KEY (tenant_id, version_id, document_id) REFERENCES policy_document_versions(tenant_id, id, document_id)`
+- Index `policy_acknowledgements_by_employee`: `btree (tenant_id, employee_id, document_id)`
+
+Row-level security policies:
+
+- `policy_acknowledgements_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
+- `policy_acknowledgements_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('policies.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `policy_acknowledgements_append_only`: `BEFORE DELETE OR UPDATE ON public.policy_acknowledgements FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `policy_acknowledgements_guard`: `BEFORE INSERT ON public.policy_acknowledgements FOR EACH ROW EXECUTE FUNCTION app.policy_acknowledgement_guard()`
+- `policy_acknowledgements_no_truncate`: `BEFORE TRUNCATE ON public.policy_acknowledgements FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `policy_reminders`
+
+HR's reminders to the people who have not acknowledged a policy document's latest version (IMP-176), with the count reminded. Append-only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (document_id, recipients, tenant_id, version_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    |
+| ------------- | -------------------------- | ---- | ---------- |
+| `id`          | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`                     | no   |            |
+| `version_id`  | `uuid`                     | no   |            |
+| `document_id` | `uuid`                     | no   |            |
+| `recipients`  | `integer`                  | no   |            |
+| `sent_by`     | `uuid`                     | yes  |            |
+| `sent_at`     | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `policy_reminders_pkey`: `PRIMARY KEY (id)`
+- Unique `policy_reminders_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `policy_reminders_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `policy_reminders_tenant_id_sent_by_fkey`: `FOREIGN KEY (tenant_id, sent_by) REFERENCES users(tenant_id, id)`
+- Foreign key `policy_reminders_tenant_id_version_id_document_id_fkey`: `FOREIGN KEY (tenant_id, version_id, document_id) REFERENCES policy_document_versions(tenant_id, id, document_id)`
+- Check `policy_reminders_recipients_check`: `CHECK ((recipients >= 1))`
+- Index `policy_reminders_by_document`: `btree (tenant_id, document_id, sent_at DESC)`
+
+Row-level security policies:
+
+- `policy_reminders_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('policies.manage'::text)`
+- `policy_reminders_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('policies.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `policy_reminders_append_only`: `BEFORE DELETE OR UPDATE ON public.policy_reminders FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `policy_reminders_guard`: `BEFORE INSERT ON public.policy_reminders FOR EACH ROW EXECUTE FUNCTION app.policy_reminder_guard()`
+- `policy_reminders_no_truncate`: `BEFORE TRUNCATE ON public.policy_reminders FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
 ## Onboarding
 
@@ -7090,6 +7292,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `add_leave_settings()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `add_loan_settings()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `add_organization_legal_details()`                                                                                                                                                                                                                                                               | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
+| `add_policy_settings()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `add_recovery_restriction(p_tenant uuid, p_actor uuid, p_target uuid, p_request uuid, p_action text)`                                                                                                                                                                                            | `void`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `add_timesheet_settings()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `admin_approve_account_action(p_request_id uuid, p_target_rights_digest bytea)`                                                                                                                                                                                                                  | `app.action_outcome`                                                                                                                                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                    |
@@ -7460,12 +7663,17 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `platform_touch_session(p_token text)`                                                                                                                                                                                                                                                           | `void`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_owner, acube_platform |                                                                                                                                                                                                                                                                                                                                                    |
 | `platform_two_step_context(p_token text)`                                                                                                                                                                                                                                                        | `TABLE(secret_ciphertext bytea, locked_until timestamp with time zone)`                                                                                                                                                                                                                                                                                     | definer  | acube_owner, acube_platform |                                                                                                                                                                                                                                                                                                                                                    |
 | `pm_team_week(p_week date)`                                                                                                                                                                                                                                                                      | `TABLE(employee_id uuid, employee_code text, display_name text, week_status text, logged_hours numeric, leave_days numeric)`                                                                                                                                                                                                                                | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                    |
+| `policy_acknowledgement_guard()`                                                                                                                                                                                                                                                                 | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
+| `policy_acknowledgement_status(p_document uuid)`                                                                                                                                                                                                                                                 | `TABLE(employee_id uuid, employee_code text, full_name text, department text, acknowledged_at timestamp with time zone, last_version integer)`                                                                                                                                                                                                              | definer  | acube_app, acube_owner      | For all-branch policies.manage (IMP-176): each employee in post with an active account, whether they acknowledged the document's latest version and when, and the last version they acknowledged. Not yet acknowledged first.                                                                                                                      |
 | `policy_closed_through(p_area text)`                                                                                                                                                                                                                                                             | `date`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_app, acube_owner      | The last day of an area's closed periods in the bound company (IMP-152): for payroll-month areas, the last day of the latest regular payroll run approved or disbursed; otherwise null.                                                                                                                                                            |
 | `policy_closed_through_of(p_tenant uuid, p_area text)`                                                                                                                                                                                                                                           | `date`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
+| `policy_document_guard()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
+| `policy_reminder_guard()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `policy_setting_lock_guard()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `policy_setting_lock_row_guard()`                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                                                                                                                                                   | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `policy_setting_snapshot(p_tenant uuid, p_area text)`                                                                                                                                                                                                                                            | `jsonb`                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `policy_setting_version_on(p_area text, p_day date)`                                                                                                                                                                                                                                             | `jsonb`                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_app, acube_owner      | The values of a policy settings area in force on a day in the bound company (IMP-152): the highest version dated on or before it, or the baseline.                                                                                                                                                                                                 |
+| `policy_version_guard()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                    |
 | `project_hour_series(p_grain text, p_from date, p_to date)`                                                                                                                                                                                                                                      | `TABLE(project_id uuid, period_start date, approved_hours numeric, pending_hours numeric)`                                                                                                                                                                                                                                                                  | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                    |
 | `project_hour_totals()`                                                                                                                                                                                                                                                                          | `TABLE(project_id uuid, approved_hours numeric, billable_hours numeric, pending_hours numeric)`                                                                                                                                                                                                                                                             | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                    |
 | `project_hours_between(p_from date, p_to date)`                                                                                                                                                                                                                                                  | `TABLE(project_id uuid, approved_hours numeric, billable_hours numeric, pending_hours numeric)`                                                                                                                                                                                                                                                             | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                    |

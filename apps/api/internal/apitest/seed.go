@@ -501,6 +501,9 @@ func SeedBrowser(e *Env) {
 		// The legal details journey (IMP-175): Lalit manages the organisation settings for every branch.
 		// An account of his own keeps the shared ones under the sign-in limit (KL-115).
 		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "legal@", 1), "Lalit Legal"), "organization.settings.view", "organization.settings.manage")
+		// The policies journey (IMP-177): Polly manages policies for every branch; Devi acknowledges them.
+		// An account of her own keeps the shared ones under the sign-in limit (KL-115).
+		e.Grant(e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "polly@", 1), "Polly Policies"), "policies.manage")
 	}
 }
 

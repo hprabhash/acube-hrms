@@ -31,7 +31,7 @@ GROUPS = [
     ("Loans and advances", "loan_settings employee_loans payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
-    ("Announcements", "announcements announcement_reads"),
+    ("Announcements and policies", "announcements announcement_reads policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines"),
@@ -55,13 +55,13 @@ _PERSONAL = (
     "attendance_punches attendance_corrections attendance_flags employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_reminders leave_requests leave_adjustments "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items "
-    "organization_legal_details"
+    "organization_legal_details policy_acknowledgements policy_reminders"
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings accessory_categories accessory_items payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
-    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings master_values master_value_labels grades shifts attendance_settings"
+    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

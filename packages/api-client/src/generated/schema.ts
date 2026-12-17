@@ -2392,6 +2392,100 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/policies": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Policy documents (HR)
+         * @description Every document, archived ones too, with its latest version and how many acknowledged it.
+         */
+        readonly get: operations["listPolicyDocuments"];
+        readonly put?: never;
+        /**
+         * Add a policy document
+         * @description A title of 1 to 150 characters, unique in the company whatever the case (422 /title, 409 title_taken), a category, an optional description up to 500 (422 /description), and whether it asks for acknowledgement (omitted: the policies setting's default). Versions are published separately. A locked policies area is 409 setting_locked.
+         */
+        readonly post: operations["createPolicyDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/policies/{documentId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A policy document with its versions and who acknowledged
+         * @description The document, every version newest first with its acknowledgements, and each person asked to acknowledge the latest version (employees in post with an active account), not yet acknowledged first, with the last version they did acknowledge.
+         */
+        readonly get: operations["getPolicyDocument"];
+        /**
+         * Change a policy document
+         * @description Its title, category, description, whether it asks for acknowledgement, and whether it is archived (an archived document is hidden from employees and asks no acknowledgement). Each change is a new version of the policies area. A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updatePolicyDocument"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/policies/{documentId}/remind": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind the people who have not acknowledged
+         * @description Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.
+         */
+        readonly post: operations["remindPolicyAcknowledgements"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/policies/{documentId}/versions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Publish a new version
+         * @description Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise) as the document's next version, with its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived.
+         */
+        readonly post: operations["publishPolicyVersion"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/integrations": {
         readonly parameters: {
             readonly query?: never;
@@ -5946,6 +6040,72 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/policies": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The company's policies
+         * @description The company's published documents that are not archived, each with its latest version and the caller's acknowledgement of it; documents waiting for the caller's acknowledgement first. The PDF is downloaded through getDownloadLink.
+         */
+        readonly get: operations["listMyPolicies"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policies/{documentId}/acknowledge": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Acknowledge the latest version
+         * @description Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one).
+         */
+        readonly post: operations["acknowledgePolicy"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/policy-document-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Policies settings
+         * @description Whether a new document asks for acknowledgement by default, with the source (area policies).
+         */
+        readonly get: operations["getPolicySettings"];
+        /**
+         * Change the policies settings
+         * @description A new version of the policies area (IMP-152). A locked area is 409 setting_locked.
+         */
+        readonly put: operations["updatePolicySettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/policy-settings": {
         readonly parameters: {
             readonly query?: never;
@@ -8730,10 +8890,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each). A later unit adds `ticket_attachment`.
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`.
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document";
         /**
          * @description Optional; used where a state's professional tax has a women's table (IMP-097).
          * @enum {string}
@@ -10914,6 +11074,110 @@ export type components = {
             readonly usedPercent: number | null;
             readonly warnAtPercent: components["schemas"]["WarnAtPercent"];
         };
+        readonly PolicyAcknowledgementInput: {
+            /**
+             * Format: uuid
+             * @description The version read; 409 version_superseded when it is no longer the latest.
+             */
+            readonly versionId: string;
+        };
+        /**
+         * @description What the document is; for grouping only.
+         * @enum {string}
+         */
+        readonly PolicyCategory: "handbook" | "policy" | "guideline" | "other";
+        /** @description A policy document as HR keeps it, with its latest version and how many acknowledged it. */
+        readonly PolicyDocument: {
+            /** @description Of the audience, how many acknowledged the latest version. */
+            readonly acknowledged: number;
+            /** @description Whether employees acknowledge each new version (HR's setting per document). */
+            readonly acknowledgementRequired: boolean;
+            /** @description Retired; hidden from employees and asks no acknowledgement. */
+            readonly archived: boolean;
+            /** @description The people asked to acknowledge (employees in post with an active account). */
+            readonly audience: number;
+            readonly category: components["schemas"]["PolicyCategory"];
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description The latest version; null before the first is published. */
+            readonly current: components["schemas"]["PolicyVersion"] | null;
+            readonly description: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly title: string;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+            /** @description How many versions were published. */
+            readonly versions: number;
+        };
+        /** @description A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first. */
+        readonly PolicyDocumentDetail: {
+            readonly document: components["schemas"]["PolicyDocument"];
+            readonly history: readonly components["schemas"]["PolicyVersion"][];
+            /**
+             * Format: date-time
+             * @description When the people not yet acknowledged were last reminded.
+             */
+            readonly lastRemindedAt: string | null;
+            readonly people: readonly components["schemas"]["PolicyPerson"][];
+        };
+        readonly PolicyDocumentInput: {
+            /** @description Omitted, the policies setting's default. */
+            readonly acknowledgementRequired?: boolean;
+            readonly category: components["schemas"]["PolicyCategory"];
+            readonly description?: string | null;
+            /** @description Unique in the company, whatever the case (409 title_taken). */
+            readonly title: string;
+        };
+        readonly PolicyDocuments: {
+            readonly data: readonly components["schemas"]["PolicyDocument"][];
+        };
+        readonly PolicyDocumentUpdate: {
+            readonly acknowledgementRequired: boolean;
+            readonly archived: boolean;
+            readonly category: components["schemas"]["PolicyCategory"];
+            readonly description: string | null;
+            readonly title: string;
+        };
+        readonly PolicyFeed: {
+            readonly data: readonly components["schemas"]["PolicyFeedItem"][];
+            /** @description How many documents wait for the caller's acknowledgement. */
+            readonly pending: number;
+        };
+        /** @description A policy document as an employee reads it, with its latest version and the caller's acknowledgement. */
+        readonly PolicyFeedItem: {
+            /**
+             * Format: date-time
+             * @description When the caller acknowledged the latest version; null when they have not.
+             */
+            readonly acknowledgedAt: string | null;
+            readonly acknowledgementRequired: boolean;
+            readonly category: components["schemas"]["PolicyCategory"];
+            readonly current: components["schemas"]["PolicyVersion"];
+            readonly description: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description The last version the caller acknowledged, if any. */
+            readonly lastAcknowledgedVersion: number | null;
+            readonly title: string;
+        };
+        /** @description One person asked to acknowledge, and whether they acknowledged the latest version. */
+        readonly PolicyPerson: {
+            /** Format: date-time */
+            readonly acknowledgedAt: string | null;
+            readonly department: string | null;
+            readonly employeeCode: string;
+            /** Format: uuid */
+            readonly employeeId: string;
+            readonly lastAcknowledgedVersion: number | null;
+            readonly name: string;
+        };
+        readonly PolicyReminderResult: {
+            /** @description How many people were reminded in the app. */
+            readonly reminded: number;
+        };
         readonly PolicySetting: {
             readonly area: components["schemas"]["PolicySettingArea"];
             /** @description Whether the caller holds the owning permission across all branches and the area is not locked. */
@@ -10949,7 +11213,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims" | "assets" | "aadhaar" | "email" | "legal_details" | "policies";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -10962,6 +11226,17 @@ export type components = {
         };
         readonly PolicySettingReason: {
             readonly reason: string;
+        };
+        /** @description The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin. */
+        readonly PolicySettings: {
+            /** @description Whether a new document asks for acknowledgement unless HR chooses otherwise. */
+            readonly acknowledgementDefault: boolean;
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly PolicySettingsPut: {
+            readonly acknowledgementDefault: boolean;
         };
         readonly PolicySettingVersion: {
             /** Format: date-time */
@@ -10978,6 +11253,36 @@ export type components = {
         };
         readonly PolicySettingVersionList: {
             readonly data: readonly components["schemas"]["PolicySettingVersion"][];
+        };
+        /** @description A published version of a policy document and its PDF. */
+        readonly PolicyVersion: {
+            /** @description How many people acknowledged this version (HR's views only). */
+            readonly acknowledgements?: number;
+            /** @description What changed, in the publisher's words. */
+            readonly changeSummary: string | null;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly file: components["schemas"]["FileInfo"];
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly publishedAt: string;
+            /** @description The publisher's name. */
+            readonly publishedBy: string | null;
+            /** @description 1, 2, ... per document; the highest is the one read and acknowledged. */
+            readonly versionNumber: number;
+        };
+        readonly PolicyVersionInput: {
+            readonly changeSummary?: string | null;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            /**
+             * Format: uuid
+             * @description A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
+             */
+            readonly fileId: string;
+            /** @description Tell the employees in the app (default true). Never by email. */
+            readonly notify?: boolean;
         };
         readonly Position: {
             readonly branch: components["schemas"]["Ref"];
@@ -22155,6 +22460,424 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPolicyDocuments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The documents. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *           "title": "Employee handbook",
+                     *           "category": "handbook",
+                     *           "description": "How we work, our policies and your benefits.",
+                     *           "acknowledgementRequired": true,
+                     *           "archived": false,
+                     *           "current": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *             "versionNumber": 2,
+                     *             "effectiveFrom": "2027-01-01",
+                     *             "changeSummary": "Leave section rewritten; new travel rules.",
+                     *             "publishedAt": "2026-12-17T09:05:00Z",
+                     *             "publishedBy": "Priya HR",
+                     *             "file": {
+                     *               "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *               "purpose": "policy_document",
+                     *               "originalName": "Employee-handbook-v2.pdf",
+                     *               "contentType": "application/pdf",
+                     *               "sizeBytes": 182044,
+                     *               "status": "ready",
+                     *               "createdAt": "2026-12-17T09:00:00Z"
+                     *             },
+                     *             "acknowledgements": 12
+                     *           },
+                     *           "versions": 2,
+                     *           "audience": 40,
+                     *           "acknowledged": 12,
+                     *           "createdAt": "2026-12-01T09:00:00Z",
+                     *           "updatedAt": "2026-12-17T09:05:00Z",
+                     *           "version": "\"3\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDocuments"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createPolicyDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "Employee handbook",
+                 *       "category": "handbook",
+                 *       "description": "How we work, our policies and your benefits.",
+                 *       "acknowledgementRequired": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicyDocumentInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "title": "Employee handbook",
+                     *       "category": "handbook",
+                     *       "description": "How we work, our policies and your benefits.",
+                     *       "acknowledgementRequired": true,
+                     *       "archived": false,
+                     *       "current": null,
+                     *       "versions": 0,
+                     *       "audience": 40,
+                     *       "acknowledged": 0,
+                     *       "createdAt": "2026-12-01T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:05:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDocument"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPolicyDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The document. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "document": {
+                     *         "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *         "title": "Employee handbook",
+                     *         "category": "handbook",
+                     *         "description": "How we work, our policies and your benefits.",
+                     *         "acknowledgementRequired": true,
+                     *         "archived": false,
+                     *         "current": {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *           "versionNumber": 2,
+                     *           "effectiveFrom": "2027-01-01",
+                     *           "changeSummary": "Leave section rewritten; new travel rules.",
+                     *           "publishedAt": "2026-12-17T09:05:00Z",
+                     *           "publishedBy": "Priya HR",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *             "purpose": "policy_document",
+                     *             "originalName": "Employee-handbook-v2.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 182044,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-12-17T09:00:00Z"
+                     *           },
+                     *           "acknowledgements": 12
+                     *         },
+                     *         "versions": 2,
+                     *         "audience": 40,
+                     *         "acknowledged": 12,
+                     *         "createdAt": "2026-12-01T09:00:00Z",
+                     *         "updatedAt": "2026-12-17T09:05:00Z",
+                     *         "version": "\"3\""
+                     *       },
+                     *       "history": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *           "versionNumber": 2,
+                     *           "effectiveFrom": "2027-01-01",
+                     *           "changeSummary": "Leave section rewritten; new travel rules.",
+                     *           "publishedAt": "2026-12-17T09:05:00Z",
+                     *           "publishedBy": "Priya HR",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *             "purpose": "policy_document",
+                     *             "originalName": "Employee-handbook-v2.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 182044,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-12-17T09:00:00Z"
+                     *           },
+                     *           "acknowledgements": 12
+                     *         }
+                     *       ],
+                     *       "people": [
+                     *         {
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "employeeCode": "ATS-000001",
+                     *           "name": "Asha A",
+                     *           "department": "Engineering",
+                     *           "acknowledgedAt": null,
+                     *           "lastAcknowledgedVersion": 1
+                     *         }
+                     *       ],
+                     *       "lastRemindedAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDocumentDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updatePolicyDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "Employee handbook",
+                 *       "category": "handbook",
+                 *       "description": null,
+                 *       "acknowledgementRequired": true,
+                 *       "archived": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicyDocumentUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "title": "Employee handbook",
+                     *       "category": "handbook",
+                     *       "description": "How we work, our policies and your benefits.",
+                     *       "acknowledgementRequired": true,
+                     *       "archived": false,
+                     *       "current": {
+                     *         "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *         "versionNumber": 2,
+                     *         "effectiveFrom": "2027-01-01",
+                     *         "changeSummary": "Leave section rewritten; new travel rules.",
+                     *         "publishedAt": "2026-12-17T09:05:00Z",
+                     *         "publishedBy": "Priya HR",
+                     *         "file": {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *           "purpose": "policy_document",
+                     *           "originalName": "Employee-handbook-v2.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 182044,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-17T09:00:00Z"
+                     *         },
+                     *         "acknowledgements": 12
+                     *       },
+                     *       "versions": 2,
+                     *       "audience": 40,
+                     *       "acknowledged": 12,
+                     *       "createdAt": "2026-12-01T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:05:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDocument"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindPolicyAcknowledgements: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reminded": 28
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyReminderResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly publishPolicyVersion: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fileId": "00000000-0000-7000-8000-00000000d7a3",
+                 *       "effectiveFrom": "2027-01-01",
+                 *       "changeSummary": "Leave section rewritten; new travel rules.",
+                 *       "notify": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicyVersionInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Published. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "title": "Employee handbook",
+                     *       "category": "handbook",
+                     *       "description": "How we work, our policies and your benefits.",
+                     *       "acknowledgementRequired": true,
+                     *       "archived": false,
+                     *       "current": {
+                     *         "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *         "versionNumber": 2,
+                     *         "effectiveFrom": "2027-01-01",
+                     *         "changeSummary": "Leave section rewritten; new travel rules.",
+                     *         "publishedAt": "2026-12-17T09:05:00Z",
+                     *         "publishedBy": "Priya HR",
+                     *         "file": {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *           "purpose": "policy_document",
+                     *           "originalName": "Employee-handbook-v2.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 182044,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-17T09:00:00Z"
+                     *         },
+                     *         "acknowledgements": 12
+                     *       },
+                     *       "versions": 2,
+                     *       "audience": 40,
+                     *       "acknowledged": 0,
+                     *       "createdAt": "2026-12-01T09:00:00Z",
+                     *       "updatedAt": "2026-12-17T09:05:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyDocument"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -35097,6 +35820,211 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyPolicies: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The documents. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "pending": 1,
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *           "title": "Employee handbook",
+                     *           "category": "handbook",
+                     *           "description": "How we work, our policies and your benefits.",
+                     *           "acknowledgementRequired": true,
+                     *           "current": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *             "versionNumber": 2,
+                     *             "effectiveFrom": "2027-01-01",
+                     *             "changeSummary": "Leave section rewritten; new travel rules.",
+                     *             "publishedAt": "2026-12-17T09:05:00Z",
+                     *             "publishedBy": "Priya HR",
+                     *             "file": {
+                     *               "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *               "purpose": "policy_document",
+                     *               "originalName": "Employee-handbook-v2.pdf",
+                     *               "contentType": "application/pdf",
+                     *               "sizeBytes": 182044,
+                     *               "status": "ready",
+                     *               "createdAt": "2026-12-17T09:00:00Z"
+                     *             }
+                     *           },
+                     *           "acknowledgedAt": null,
+                     *           "lastAcknowledgedVersion": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyFeed"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly acknowledgePolicy: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "versionId": "00000000-0000-7000-8000-00000000d7a2"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicyAcknowledgementInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Acknowledged. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *       "title": "Employee handbook",
+                     *       "category": "handbook",
+                     *       "description": "How we work, our policies and your benefits.",
+                     *       "acknowledgementRequired": true,
+                     *       "current": {
+                     *         "id": "00000000-0000-7000-8000-00000000d7a2",
+                     *         "versionNumber": 2,
+                     *         "effectiveFrom": "2027-01-01",
+                     *         "changeSummary": "Leave section rewritten; new travel rules.",
+                     *         "publishedAt": "2026-12-17T09:05:00Z",
+                     *         "publishedBy": "Priya HR",
+                     *         "file": {
+                     *           "id": "00000000-0000-7000-8000-00000000d7a3",
+                     *           "purpose": "policy_document",
+                     *           "originalName": "Employee-handbook-v2.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 182044,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-17T09:00:00Z"
+                     *         }
+                     *       },
+                     *       "acknowledgedAt": "2026-12-17T10:00:00Z",
+                     *       "lastAcknowledgedVersion": 2
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicyFeedItem"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPolicySettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "acknowledgementDefault": true,
+                     *       "source": "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicySettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updatePolicySettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "acknowledgementDefault": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PolicySettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "acknowledgementDefault": true,
+                     *       "source": "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PolicySettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

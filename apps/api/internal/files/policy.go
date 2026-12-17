@@ -37,7 +37,8 @@ const MiB = 1 << 20
 
 // Policies, by purpose: employee_document (IMP-119), tax_proof (IMP-137: up to five files per
 // proof, 10 MB each, the A20 types) and claim_bill (IMP-166: a reimbursement claim's bills, up to five
-// a claim, the same limits). ticket_attachment (KL-109) is added by its unit.
+// a claim, the same limits) and policy_document (IMP-176: a policy document's version, one PDF of up to
+// 10 MB). ticket_attachment (KL-109) is added by its unit.
 var Policies = map[string]Policy{
 	"employee_document": {
 		MaxBytes:    10 * MiB,
@@ -62,6 +63,14 @@ var Policies = map[string]Policy{
 		DownloadTTL: 5 * time.Minute,
 		Hint:        "PDF, PNG or JPG, up to 10 MB",
 		PerRecord:   5,
+	},
+	"policy_document": {
+		MaxBytes:    10 * MiB,
+		Types:       map[string][]string{PDF: {".pdf"}},
+		UploadTTL:   15 * time.Minute,
+		DownloadTTL: 5 * time.Minute,
+		Hint:        "PDF, up to 10 MB",
+		PerRecord:   1,
 	},
 }
 

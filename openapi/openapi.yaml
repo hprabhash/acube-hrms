@@ -42,6 +42,8 @@ tags:
     description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
   - name: Announcements
     description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
+  - name: Policies
+    description: The employee handbook and company policies as versioned PDFs, each employee's acknowledgement of each new version, and who has not acknowledged (owner decision 2026-12-16 item 27; PORT-004; IMP-176).
   - name: Onboarding
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
   - name: Help desk
@@ -14574,6 +14576,703 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /policies:
+    get:
+      operationId: listMyPolicies
+      tags:
+        - Policies
+      summary: The company's policies
+      description: The company's published documents that are not archived, each with its latest version and the caller's acknowledgement of it; documents waiting for the caller's acknowledgement first. The PDF is downloaded through getDownloadLink.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Published documents of the caller's company that are not archived; an acknowledgement is the caller's own employee record's.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The documents.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyFeed"
+              example:
+                pending: 1
+                data:
+                  - id: 00000000-0000-7000-8000-00000000d7a1
+                    title: Employee handbook
+                    category: handbook
+                    description: How we work, our policies and your benefits.
+                    acknowledgementRequired: true
+                    current:
+                      id: 00000000-0000-7000-8000-00000000d7a2
+                      versionNumber: 2
+                      effectiveFrom: "2027-01-01"
+                      changeSummary: Leave section rewritten; new travel rules.
+                      publishedAt: "2026-12-17T09:05:00Z"
+                      publishedBy: Priya HR
+                      file:
+                        id: 00000000-0000-7000-8000-00000000d7a3
+                        purpose: policy_document
+                        originalName: Employee-handbook-v2.pdf
+                        contentType: application/pdf
+                        sizeBytes: 182044
+                        status: ready
+                        createdAt: "2026-12-17T09:00:00Z"
+                    acknowledgedAt: null
+                    lastAcknowledgedVersion: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /policies/{documentId}/acknowledge:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: acknowledgePolicy
+      tags:
+        - Policies
+      summary: Acknowledge the latest version
+      description: "Records that the caller read the version, once: acknowledging it again changes nothing. Only the latest version (409 version_superseded), only of a document that asks for acknowledgement (409 acknowledgement_not_required), only for the caller's own employee record (404 without one)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Published documents of the caller's company that are not archived; an acknowledgement is the caller's own employee record's.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: policy.acknowledged
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyAcknowledgementInput"
+            example:
+              versionId: 00000000-0000-7000-8000-00000000d7a2
+      responses:
+        "200":
+          description: Acknowledged.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyFeedItem"
+              example:
+                id: 00000000-0000-7000-8000-00000000d7a1
+                title: Employee handbook
+                category: handbook
+                description: How we work, our policies and your benefits.
+                acknowledgementRequired: true
+                current:
+                  id: 00000000-0000-7000-8000-00000000d7a2
+                  versionNumber: 2
+                  effectiveFrom: "2027-01-01"
+                  changeSummary: Leave section rewritten; new travel rules.
+                  publishedAt: "2026-12-17T09:05:00Z"
+                  publishedBy: Priya HR
+                  file:
+                    id: 00000000-0000-7000-8000-00000000d7a3
+                    purpose: policy_document
+                    originalName: Employee-handbook-v2.pdf
+                    contentType: application/pdf
+                    sizeBytes: 182044
+                    status: ready
+                    createdAt: "2026-12-17T09:00:00Z"
+                acknowledgedAt: "2026-12-17T10:00:00Z"
+                lastAcknowledgedVersion: 2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/policies:
+    get:
+      operationId: listPolicyDocuments
+      tags:
+        - Policies
+      summary: Policy documents (HR)
+      description: Every document, archived ones too, with its latest version and how many acknowledged it.
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The documents.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyDocuments"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-00000000d7a1
+                    title: Employee handbook
+                    category: handbook
+                    description: How we work, our policies and your benefits.
+                    acknowledgementRequired: true
+                    archived: false
+                    current:
+                      id: 00000000-0000-7000-8000-00000000d7a2
+                      versionNumber: 2
+                      effectiveFrom: "2027-01-01"
+                      changeSummary: Leave section rewritten; new travel rules.
+                      publishedAt: "2026-12-17T09:05:00Z"
+                      publishedBy: Priya HR
+                      file:
+                        id: 00000000-0000-7000-8000-00000000d7a3
+                        purpose: policy_document
+                        originalName: Employee-handbook-v2.pdf
+                        contentType: application/pdf
+                        sizeBytes: 182044
+                        status: ready
+                        createdAt: "2026-12-17T09:00:00Z"
+                      acknowledgements: 12
+                    versions: 2
+                    audience: 40
+                    acknowledged: 12
+                    createdAt: "2026-12-01T09:00:00Z"
+                    updatedAt: "2026-12-17T09:05:00Z"
+                    version: '"3"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createPolicyDocument
+      tags:
+        - Policies
+      summary: Add a policy document
+      description: "A title of 1 to 150 characters, unique in the company whatever the case (422 /title, 409 title_taken), a category, an optional description up to 500 (422 /description), and whether it asks for acknowledgement (omitted: the policies setting's default). Versions are published separately. A locked policies area is 409 setting_locked."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: policy.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyDocumentInput"
+            example:
+              title: Employee handbook
+              category: handbook
+              description: How we work, our policies and your benefits.
+              acknowledgementRequired: true
+      responses:
+        "201":
+          description: Added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyDocument"
+              example:
+                id: 00000000-0000-7000-8000-00000000d7a1
+                title: Employee handbook
+                category: handbook
+                description: How we work, our policies and your benefits.
+                acknowledgementRequired: true
+                archived: false
+                current: null
+                versions: 0
+                audience: 40
+                acknowledged: 0
+                createdAt: "2026-12-01T09:00:00Z"
+                updatedAt: "2026-12-17T09:05:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/policies/{documentId}:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPolicyDocument
+      tags:
+        - Policies
+      summary: A policy document with its versions and who acknowledged
+      description: The document, every version newest first with its acknowledgements, and each person asked to acknowledge the latest version (employees in post with an active account), not yet acknowledged first, with the last version they did acknowledge.
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The document.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyDocumentDetail"
+              example:
+                document:
+                  id: 00000000-0000-7000-8000-00000000d7a1
+                  title: Employee handbook
+                  category: handbook
+                  description: How we work, our policies and your benefits.
+                  acknowledgementRequired: true
+                  archived: false
+                  current:
+                    id: 00000000-0000-7000-8000-00000000d7a2
+                    versionNumber: 2
+                    effectiveFrom: "2027-01-01"
+                    changeSummary: Leave section rewritten; new travel rules.
+                    publishedAt: "2026-12-17T09:05:00Z"
+                    publishedBy: Priya HR
+                    file:
+                      id: 00000000-0000-7000-8000-00000000d7a3
+                      purpose: policy_document
+                      originalName: Employee-handbook-v2.pdf
+                      contentType: application/pdf
+                      sizeBytes: 182044
+                      status: ready
+                      createdAt: "2026-12-17T09:00:00Z"
+                    acknowledgements: 12
+                  versions: 2
+                  audience: 40
+                  acknowledged: 12
+                  createdAt: "2026-12-01T09:00:00Z"
+                  updatedAt: "2026-12-17T09:05:00Z"
+                  version: '"3"'
+                history:
+                  - id: 00000000-0000-7000-8000-00000000d7a2
+                    versionNumber: 2
+                    effectiveFrom: "2027-01-01"
+                    changeSummary: Leave section rewritten; new travel rules.
+                    publishedAt: "2026-12-17T09:05:00Z"
+                    publishedBy: Priya HR
+                    file:
+                      id: 00000000-0000-7000-8000-00000000d7a3
+                      purpose: policy_document
+                      originalName: Employee-handbook-v2.pdf
+                      contentType: application/pdf
+                      sizeBytes: 182044
+                      status: ready
+                      createdAt: "2026-12-17T09:00:00Z"
+                    acknowledgements: 12
+                people:
+                  - employeeId: 00000000-0000-7000-8000-0000000000a5
+                    employeeCode: ATS-000001
+                    name: Asha A
+                    department: Engineering
+                    acknowledgedAt: null
+                    lastAcknowledgedVersion: 1
+                lastRemindedAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updatePolicyDocument
+      tags:
+        - Policies
+      summary: Change a policy document
+      description: Its title, category, description, whether it asks for acknowledgement, and whether it is archived (an archived document is hidden from employees and asks no acknowledgement). Each change is a new version of the policies area. A locked area is 409 setting_locked.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: policy.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyDocumentUpdate"
+            example:
+              title: Employee handbook
+              category: handbook
+              description: null
+              acknowledgementRequired: true
+              archived: false
+      responses:
+        "200":
+          description: Changed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyDocument"
+              example:
+                id: 00000000-0000-7000-8000-00000000d7a1
+                title: Employee handbook
+                category: handbook
+                description: How we work, our policies and your benefits.
+                acknowledgementRequired: true
+                archived: false
+                current:
+                  id: 00000000-0000-7000-8000-00000000d7a2
+                  versionNumber: 2
+                  effectiveFrom: "2027-01-01"
+                  changeSummary: Leave section rewritten; new travel rules.
+                  publishedAt: "2026-12-17T09:05:00Z"
+                  publishedBy: Priya HR
+                  file:
+                    id: 00000000-0000-7000-8000-00000000d7a3
+                    purpose: policy_document
+                    originalName: Employee-handbook-v2.pdf
+                    contentType: application/pdf
+                    sizeBytes: 182044
+                    status: ready
+                    createdAt: "2026-12-17T09:00:00Z"
+                  acknowledgements: 12
+                versions: 2
+                audience: 40
+                acknowledged: 12
+                createdAt: "2026-12-01T09:00:00Z"
+                updatedAt: "2026-12-17T09:05:00Z"
+                version: '"3"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/policies/{documentId}/versions:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: publishPolicyVersion
+      tags:
+        - Policies
+      summary: Publish a new version
+      description: "Publishes a ready PDF of purpose policy_document the caller uploaded (the malware scan passed; 422 /fileId otherwise) as the document's next version, with its effective date (422 /effectiveFrom: within a year either side of today) and an optional summary of changes up to 500 (422 /changeSummary). Everyone is asked to acknowledge again. With notify (the default), the employees are told in the app; never by email. An archived document is 409 document_archived."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: policy.version_published
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicyVersionInput"
+            example:
+              fileId: 00000000-0000-7000-8000-00000000d7a3
+              effectiveFrom: "2027-01-01"
+              changeSummary: Leave section rewritten; new travel rules.
+              notify: true
+      responses:
+        "201":
+          description: Published.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyDocument"
+              example:
+                id: 00000000-0000-7000-8000-00000000d7a1
+                title: Employee handbook
+                category: handbook
+                description: How we work, our policies and your benefits.
+                acknowledgementRequired: true
+                archived: false
+                current:
+                  id: 00000000-0000-7000-8000-00000000d7a2
+                  versionNumber: 2
+                  effectiveFrom: "2027-01-01"
+                  changeSummary: Leave section rewritten; new travel rules.
+                  publishedAt: "2026-12-17T09:05:00Z"
+                  publishedBy: Priya HR
+                  file:
+                    id: 00000000-0000-7000-8000-00000000d7a3
+                    purpose: policy_document
+                    originalName: Employee-handbook-v2.pdf
+                    contentType: application/pdf
+                    sizeBytes: 182044
+                    status: ready
+                    createdAt: "2026-12-17T09:00:00Z"
+                  acknowledgements: 12
+                versions: 2
+                audience: 40
+                acknowledged: 0
+                createdAt: "2026-12-01T09:00:00Z"
+                updatedAt: "2026-12-17T09:05:00Z"
+                version: '"3"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/policies/{documentId}/remind:
+    parameters:
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: remindPolicyAcknowledgements
+      tags:
+        - Policies
+      summary: Remind the people who have not acknowledged
+      description: Tells everyone who has not acknowledged the latest version, in the app (never by email). Once a day per document (409 reminded_recently); a document that asks for no acknowledgement, is archived or has no version is 409 nothing_to_acknowledge. Nobody waiting reminds nobody.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: policy.reminded
+      responses:
+        "200":
+          description: Reminded.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicyReminderResult"
+              example:
+                reminded: 28
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /policy-document-settings:
+    get:
+      operationId: getPolicySettings
+      tags:
+        - Policies
+      summary: Policies settings
+      description: Whether a new document asks for acknowledgement by default, with the source (area policies).
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicySettings"
+              example:
+                acknowledgementDefault: true
+                source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)"
+                version: '"1765965600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updatePolicySettings
+      tags:
+        - Policies
+      summary: Change the policies settings
+      description: A new version of the policies area (IMP-152). A locked area is 409 setting_locked.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: policies.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: policy.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PolicySettingsPut"
+            example:
+              acknowledgementDefault: true
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PolicySettings"
+              example:
+                acknowledgementDefault: true
+                source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)"
+                version: '"1765965600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -29943,6 +30642,7 @@ components:
         - aadhaar
         - email
         - legal_details
+        - policies
       description: A policy settings area; each is one existing settings store and the tables its lock covers.
     PolicySettingLock:
       type: object
@@ -31097,7 +31797,8 @@ components:
         - employee_document
         - tax_proof
         - claim_bill
-      description: "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each). A later unit adds `ticket_attachment`."
+        - policy_document
+      description: "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`."
     FileInfo:
       type: object
       required:
@@ -36885,6 +37586,346 @@ components:
             - "null"
           format: date-time
           description: For when = schedule; in the future and at most a year ahead. Ignored otherwise.
+    PolicyCategory:
+      type: string
+      enum:
+        - handbook
+        - policy
+        - guideline
+        - other
+      description: What the document is; for grouping only.
+    PolicyVersion:
+      type: object
+      description: A published version of a policy document and its PDF.
+      required:
+        - id
+        - versionNumber
+        - effectiveFrom
+        - changeSummary
+        - publishedAt
+        - publishedBy
+        - file
+      properties:
+        id:
+          type: string
+          format: uuid
+        versionNumber:
+          type: integer
+          minimum: 1
+          description: 1, 2, ... per document; the highest is the one read and acknowledged.
+        effectiveFrom:
+          type: string
+          format: date
+        changeSummary:
+          type:
+            - string
+            - "null"
+          description: What changed, in the publisher's words.
+        publishedAt:
+          type: string
+          format: date-time
+        publishedBy:
+          type:
+            - string
+            - "null"
+          description: The publisher's name.
+        file:
+          $ref: "#/components/schemas/FileInfo"
+        acknowledgements:
+          type: integer
+          minimum: 0
+          description: How many people acknowledged this version (HR's views only).
+    PolicyFeedItem:
+      type: object
+      description: A policy document as an employee reads it, with its latest version and the caller's acknowledgement.
+      required:
+        - id
+        - title
+        - category
+        - description
+        - acknowledgementRequired
+        - current
+        - acknowledgedAt
+        - lastAcknowledgedVersion
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          $ref: "#/components/schemas/PolicyCategory"
+        description:
+          type:
+            - string
+            - "null"
+        acknowledgementRequired:
+          type: boolean
+        current:
+          $ref: "#/components/schemas/PolicyVersion"
+        acknowledgedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the caller acknowledged the latest version; null when they have not.
+        lastAcknowledgedVersion:
+          type:
+            - integer
+            - "null"
+          description: The last version the caller acknowledged, if any.
+    PolicyFeed:
+      type: object
+      required:
+        - pending
+        - data
+      properties:
+        pending:
+          type: integer
+          minimum: 0
+          description: How many documents wait for the caller's acknowledgement.
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PolicyFeedItem"
+    PolicyAcknowledgementInput:
+      type: object
+      additionalProperties: false
+      required:
+        - versionId
+      properties:
+        versionId:
+          type: string
+          format: uuid
+          description: The version read; 409 version_superseded when it is no longer the latest.
+    PolicyDocument:
+      type: object
+      description: A policy document as HR keeps it, with its latest version and how many acknowledged it.
+      required:
+        - id
+        - title
+        - category
+        - description
+        - acknowledgementRequired
+        - archived
+        - current
+        - versions
+        - audience
+        - acknowledged
+        - createdAt
+        - updatedAt
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        category:
+          $ref: "#/components/schemas/PolicyCategory"
+        description:
+          type:
+            - string
+            - "null"
+        acknowledgementRequired:
+          type: boolean
+          description: Whether employees acknowledge each new version (HR's setting per document).
+        archived:
+          type: boolean
+          description: Retired; hidden from employees and asks no acknowledgement.
+        current:
+          oneOf:
+            - $ref: "#/components/schemas/PolicyVersion"
+            - type: "null"
+          description: The latest version; null before the first is published.
+        versions:
+          type: integer
+          minimum: 0
+          description: How many versions were published.
+        audience:
+          type: integer
+          minimum: 0
+          description: The people asked to acknowledge (employees in post with an active account).
+        acknowledged:
+          type: integer
+          minimum: 0
+          description: Of the audience, how many acknowledged the latest version.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          type: string
+          description: The ETag value for If-Match.
+    PolicyDocuments:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PolicyDocument"
+    PolicyDocumentInput:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - category
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: Unique in the company, whatever the case (409 title_taken).
+        category:
+          $ref: "#/components/schemas/PolicyCategory"
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        acknowledgementRequired:
+          type: boolean
+          description: Omitted, the policies setting's default.
+    PolicyPerson:
+      type: object
+      description: One person asked to acknowledge, and whether they acknowledged the latest version.
+      required:
+        - employeeId
+        - employeeCode
+        - name
+        - department
+        - acknowledgedAt
+        - lastAcknowledgedVersion
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        name:
+          type: string
+        department:
+          type:
+            - string
+            - "null"
+        acknowledgedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        lastAcknowledgedVersion:
+          type:
+            - integer
+            - "null"
+    PolicyDocumentDetail:
+      type: object
+      description: A document with every version, newest first, and the people asked to acknowledge the latest one, not yet acknowledged first.
+      required:
+        - document
+        - history
+        - people
+        - lastRemindedAt
+      properties:
+        document:
+          $ref: "#/components/schemas/PolicyDocument"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/PolicyVersion"
+        people:
+          type: array
+          items:
+            $ref: "#/components/schemas/PolicyPerson"
+        lastRemindedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the people not yet acknowledged were last reminded.
+    PolicyDocumentUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - category
+        - description
+        - acknowledgementRequired
+        - archived
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        category:
+          $ref: "#/components/schemas/PolicyCategory"
+        description:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        acknowledgementRequired:
+          type: boolean
+        archived:
+          type: boolean
+    PolicyVersionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - fileId
+        - effectiveFrom
+      properties:
+        fileId:
+          type: string
+          format: uuid
+          description: A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
+        effectiveFrom:
+          type: string
+          format: date
+        changeSummary:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        notify:
+          type: boolean
+          description: Tell the employees in the app (default true). Never by email.
+    PolicyReminderResult:
+      type: object
+      required:
+        - reminded
+      properties:
+        reminded:
+          type: integer
+          minimum: 0
+          description: How many people were reminded in the app.
+    PolicySettings:
+      type: object
+      description: "The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin."
+      required:
+        - acknowledgementDefault
+        - source
+        - version
+      properties:
+        acknowledgementDefault:
+          type: boolean
+          description: Whether a new document asks for acknowledgement unless HR chooses otherwise.
+        source:
+          type: string
+        version:
+          type: string
+          description: The ETag value for If-Match.
+    PolicySettingsPut:
+      type: object
+      additionalProperties: false
+      required:
+        - acknowledgementDefault
+      properties:
+        acknowledgementDefault:
+          type: boolean
     OnboardingStage:
       type: string
       enum:
@@ -43825,6 +44866,9 @@ x-acube-permission-catalogue:
   announcements.manage:
     description: Write, schedule, publish, pin, archive and restore announcements and see read counts, all branches (IMP-115, provisional name).
     matrix: Announcements (V C E a for hr; V audience for everyone)
+  policies.manage:
+    description: Add policy documents, publish each new version as a PDF, see who has not acknowledged and remind them, and set the acknowledgement default, all branches (IMP-176, provisional name).
+    matrix: Policies (V C E a for hr; V and acknowledge for everyone)
   onboarding.manage:
     description: Add new joiners (their employee record), keep their checklists, remind, verify, move them through the stages or withdraw them, and see the CTC offered, for the branches granted (IMP-121, provisional name). Sensitive.
     matrix: Onboarding pipeline (V C E b for hr)

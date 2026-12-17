@@ -21,7 +21,7 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 	if p.PerRecord != 1 {
 		t.Fatalf("an employee document takes %d files, want 1", p.PerRecord)
 	}
-	if len(Policies) != 3 {
+	if len(Policies) != 4 { // employee_document, tax_proof, claim_bill and policy_document (IMP-176)
 		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
 	}
 }
@@ -31,6 +31,20 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 func TestTheTaxProofAndClaimBillPoliciesAreA20(t *testing.T) {
 	for _, purpose := range []string{"tax_proof", "claim_bill"} {
 		testFivePerRecord(t, purpose)
+	}
+}
+
+// IMP-176: a policy document's version is one PDF of up to 10 MB.
+func TestThePolicyDocumentPolicyIsOnePDF(t *testing.T) {
+	p, ok := Policies["policy_document"]
+	if !ok {
+		t.Fatal("no policy for policy_document")
+	}
+	if p.MaxBytes != 10*1024*1024 || p.UploadTTL.Minutes() != 15 || p.DownloadTTL.Minutes() != 5 || p.PerRecord != 1 {
+		t.Fatalf("limits %+v, want 10 MiB, 15 and 5 minutes, one file", p)
+	}
+	if len(p.Types) != 1 || p.Types[PDF] == nil || !p.ExtensionFits("Handbook.PDF", PDF) || p.ExtensionFits("handbook.png", PNG) {
+		t.Fatalf("types %v, want PDF only", p.Types)
 	}
 }
 
