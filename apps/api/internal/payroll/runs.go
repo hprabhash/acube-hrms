@@ -1222,10 +1222,12 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	}
 
 	// What approved runs in the tax year paid before this month, and approved off-cycle runs of
-	// this month (IMP-092).
+	// this month (IMP-092); IMP-193 (M1): and the PF wages those off-cycle runs charged, so the month
+	// charges only the ceiling's headroom left.
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
 		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
-		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2), sum(l.pt)::text
+		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2), sum(l.pt)::text,
+		coalesce(sum(l.pf_wages) FILTER (WHERE p.period = $2), 0)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1
 		  AND (p.period < $2 OR (p.period = $2 AND p.kind = 'off_cycle'))
@@ -1235,9 +1237,9 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	}
 	for rows.Next() {
 		var emp openapi_types.UUID
-		var taxable, tds, half, epf, pt string
+		var taxable, tds, half, epf, pt, pfWages string
 		var paidMonths int64
-		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths, &pt); err != nil {
+		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths, &pt, &pfWages); err != nil {
 			rows.Close()
 			return err
 		}
@@ -1245,12 +1247,13 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		if e == nil {
 			continue
 		}
-		var errs [5]error
+		var errs [6]error
 		e.YTD.Taxable, errs[0] = paise(taxable)
 		e.YTD.TDS, errs[1] = paise(tds)
 		e.YTD.HalfGross, errs[2] = paise(half)
 		e.YTD.EPF, errs[3] = paise(epf)
 		e.YTD.PT, errs[4] = paise(pt)
+		e.PFWagesCharged, errs[5] = paise(pfWages)
 		e.YTD.Months = paidMonths
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()

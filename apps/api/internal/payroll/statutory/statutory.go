@@ -176,6 +176,31 @@ func (r *Rules) PFFor(wages Paise, on time.Time, eps bool) (PFResult, error) {
 	return res, nil
 }
 
+// PFAfter computes the PF on wages paid in a wage month in which other approved runs already charged PF
+// on prior PF wages (IMP-193, M1). The ceiling is per member per wage month, so only the headroom left
+// under it is charged: each figure is the month's on prior + wages less the month's on prior, never below
+// zero. The month's runs together then charge what one computation on all its wages would (a figure
+// clamped at zero by rounding can leave them a rupee apart). With no prior it is PFFor.
+func (r *Rules) PFAfter(prior, wages Paise, on time.Time, eps bool) (PFResult, error) {
+	if prior <= 0 {
+		return r.PFFor(wages, on, eps)
+	}
+	all, err := r.PFFor(prior+max(wages, 0), on, eps)
+	if err != nil {
+		return PFResult{}, err
+	}
+	before, err := r.PFFor(prior, on, eps)
+	if err != nil {
+		return PFResult{}, err
+	}
+	less := func(a, b Paise) Paise { return max(0, a-b) }
+	return PFResult{
+		Wages: less(all.Wages, before.Wages), EPSWages: less(all.EPSWages, before.EPSWages), EDLIWages: less(all.EDLIWages, before.EDLIWages),
+		Employee: less(all.Employee, before.Employee), EmployerEPF: less(all.EmployerEPF, before.EmployerEPF), EPS: less(all.EPS, before.EPS),
+		EDLI: less(all.EDLI, before.EDLI), Admin: less(all.Admin, before.Admin), Version: all.Version,
+	}, nil
+}
+
 // DefaultEPSAgeLimit is the age at which EPS membership ends (EPS 1995 as known; EPFO circular
 // Compliance/ECR Revamp/2025/12997 of 26 Sep 2025, read in search extracts only: secondary). The
 // company setting starts with it.

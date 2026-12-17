@@ -5,13 +5,17 @@ package payrun
 // defaults please"):
 //   - Gross is the one-time earnings, unprorated; one-time deductions are deducted.
 //   - EPF is charged on the earnings whose component is PF wages, at the monthly rules; the
-//     Code on Wages add-back of excluded pay is not applied to one-time pay.
+//     Code on Wages add-back of excluded pay is not applied to one-time pay. The ceiling is per
+//     member per wage month (IMP-193, M1): only the headroom left by the month's approved runs
+//     (Employee.PFWagesCharged) is charged.
 //   - ESI, professional tax and LWF are not charged. EPS follows the person's EPS membership and
 //     age (IMP-191).
 //   - TDS is the tax on the extra income at the margin: tax on (projection + taxable
 //     earnings) less tax on the projection, never below zero. The projection is the year's
 //     projected taxable income from the employee's latest monthly line, or what approved runs
-//     paid so far when there is none.
+//     paid so far when there is none. Under the old regime the year's professional tax is
+//     deducted on both sides: so far, the month's own while its regular run is not approved
+//     (monthPaid false, IMP-193), and the months after.
 
 import (
 	"fmt"
@@ -22,7 +26,9 @@ import (
 
 // ComputeOffCycle works out one employee's one-time pay in an off-cycle run for the month
 // starting on period. projected is 0 when the employee has no monthly line to project from.
-func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Employee, projected Paise) (Line, error) {
+// monthPaid says the month's regular run is approved, so its salary and professional tax are in
+// e.YTD; otherwise they are projected, as OffCycleProjection does.
+func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Employee, projected Paise, monthPaid bool) (Line, error) {
 	if period.Day() != 1 {
 		return Line{}, fmt.Errorf("%w: the period starts on the first of a month", ErrInput)
 	}
@@ -74,7 +80,7 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 		}
 	}
 	if s.PF && wages > 0 {
-		pf, err := rules.PFFor(wages, lastDay(period), epsApplies(s, e, period))
+		pf, err := rules.PFAfter(e.PFWagesCharged, wages, lastDay(period), epsApplies(s, e, period))
 		if err != nil {
 			return Line{}, err
 		}
@@ -87,9 +93,26 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 	}
 	// The tax on the payment is the difference between two computations on the same declaration
 	// (IMP-105), so the same deductions apply to both, professional tax included under the old regime
-	// (IMP-191, F1: deducted so far and projected for the months after this one).
+	// (IMP-191, F1: deducted so far and projected for the months after this one). While the month's
+	// regular run is not approved, the projection holds its salary, so its tax counts too (IMP-193, L1).
 	future, _ := projection(period, e.Exited)
-	pt, err := yearPT(rules, s, e, period, 0, 0, future)
+	var monthPT, monthGross Paise
+	if !monthPaid && s.PTCode != "" {
+		for _, p := range e.Salary {
+			if p.Kind == Earning {
+				monthGross += p.Amount
+			}
+		}
+		if monthGross > 0 {
+			var err error
+			monthPT, err = professionalTax(rules, s.PTCode, monthGross, e.YTD.HalfGross, period,
+				statutory.PTPerson{Female: e.Female, Age: age(e.Born, lastDay(period)), Class: e.PTClass})
+			if err != nil {
+				return Line{}, err
+			}
+		}
+	}
+	pt, err := yearPT(rules, s, e, period, monthPT, monthGross, future)
 	if err != nil {
 		return Line{}, err
 	}
@@ -120,7 +143,8 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 // OffCycleProjection is the year's projected taxable income that an off-cycle payment is
 // taxed against at the margin: what approved runs paid this tax year (e.YTD.Taxable), plus
 // the regular taxable salary for each month still to be paid to March or the exit, the
-// period's own month included unless its monthly run is already approved (monthPaid).
+// period's own month included unless its monthly run is already approved (monthPaid). Pass the
+// same monthPaid to ComputeOffCycle, so the month's professional tax is projected with its salary.
 func OffCycleProjection(period time.Time, e Employee, monthPaid bool) Paise {
 	var regular Paise
 	for _, p := range e.Salary {

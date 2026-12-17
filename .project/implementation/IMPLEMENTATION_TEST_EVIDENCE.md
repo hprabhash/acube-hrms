@@ -2531,3 +2531,21 @@ Evidence: `.project/implementation/evidence/saved-reports/` (screenshots from th
 | Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent was used instead; this is not an independent review. Its verdict was APPROVE: no Critical or High, 2 Medium (fixed: the close race, with `FOR SHARE`; the test gaps) and 6 Low (L2 and L4 fixed; L1, L3 and L5 are KL-167 and KL-169; L6 accepted). There was no re-review. See IMP-182/183 as built. |
 
 Evidence: `.project/implementation/evidence/appraisals/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-193: Review fixes to IMP-191/192, PF ceiling per month and off-cycle PT (2026-12-17)
+
+**Test-first:**
+- **Unit, red by compile at 8636f03** (run through a Go `-overlay` while the work was staged outside the tree, because another agent's package did not build): `statutory/pfafter_test.go` (`PFAfter` undefined), `payrun/imp193_test.go` (`PFWagesCharged` undefined, `ComputeOffCycle` arity), `settlement/pfmonth_test.go` (`PFCharged` undefined). The settlement's employer-share test `TestSettlementEmployerShareAfterAMembershipChange` also failed on the first staged fix (EPF ₹2,633, want ₹1,800) before the employer total was netted as one.
+- **Guards, not red first** (they pin behaviour that was already right): `TestPFAtTheCeilingAndAPaisaAbove`, `TestSettlementOutsideEPS`, `TestSettlementEPSAgeLimit`, `TestSettlementMonthPaidClampsEPSAndEDLIWages`, and the integration test `TestEPSCutoffDayAndLinesApprovedBefore00087`.
+- **Mutation checks:** removing the month's PT projection fails `TestOffCycleCountsTheMonthsPTWhileTheMonthIsUnpaid` (TDS ₹3,120, want ₹3,110); removing the settlement's EPS/EDLI wage clamp fails `TestSettlementMonthPaidClampsEPSAndEDLIWages`.
+- **Integration, red at HEAD e88653a** (the new test file alone in the tree): `TestPFCeilingPerMemberPerMonth` (Asha charged ₹3,000 EPF again on the off-cycle run and listed in its ECR; Kiran charged on ₹20,000, not the ₹10,000 left; the December monthly run on ₹15,000, not ₹5,000), `TestSettlementPFAfterAnOffCycleRun` (an EPF line of ₹3,000), `TestOffCycleProfessionalTaxProjection` (TDS ₹13,021 for both a woman and another person, want ₹13,208 and nil). The guard passed. With the fix all four pass.
+- **The review's M1:** `TestOffCycleHalfYearlyProfessionalTax` (Chennai, half-yearly) failed first with TDS ₹13,208 (want nil), then passed once the off-cycle loader read the half-year's gross.
+- One existing test changed its call, not its expectation: `TestOldRegimeOffCycleCountsProfessionalTax` passes `monthPaid` false; its comment now counts November's ₹200 PT. The expected TDS is unchanged.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go template | `go-test-template.sh` | ready, version 88 |
+| Go | `gofmt -l`; `go vet ./...` with and without `integration`; `go test -tags integration -p 1 -count=1` per package (`-timeout 20m`/`25m`) | gofmt and vet clean. All 74 packages one at a time: 60 passed, 14 have no tests, none failed (`payroll` 715 s and, after the review fix, 338 s; `authn` 472 s; `serve` 67 s). |
+| Database, contract, web | none | No migration, contract or web change; not run. The fingerprint is unchanged (`507 2e1e83b987777afe1605d3678c713991`). |
+| Real API | `real-api/payroll.spec.ts`, `statutory-filings.spec.ts`, `settlements.spec.ts` in one run | 6 passed |
+| Review | `ecc:code-reviewer` subagent, read-only | **Codex was unavailable** (usage limit until 11 Jan 2027). A Claude reviewer subagent was used instead; this is not an independent review. APPROVE, no Critical or High; one Medium (fixed, above) and two Lows (KL-170; out of scope). There was no re-review. |

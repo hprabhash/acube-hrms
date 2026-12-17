@@ -23,7 +23,7 @@ func annualTax(t *testing.T, gross Paise) Paise {
 
 func offCycle(t *testing.T, e Employee, projection Paise) Line {
 	t.Helper()
-	l, err := ComputeOffCycle(st.Defaults(), nov, base(), e, projection)
+	l, err := ComputeOffCycle(st.Defaults(), nov, base(), e, projection, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,12 +100,12 @@ func TestOffCycleDeductionAndProblems(t *testing.T) {
 
 func TestOffCycleRefusesWhatItDoesNotPay(t *testing.T) {
 	e := bonusOnly()
-	if _, err := ComputeOffCycle(st.Defaults(), nov, base(), e, 0); !errors.Is(err, ErrInput) {
+	if _, err := ComputeOffCycle(st.Defaults(), nov, base(), e, 0, true); !errors.Is(err, ErrInput) {
 		t.Fatalf("nobody with no one-time pay is in an off-cycle run: %v", err)
 	}
 	e = bonusOnly(Pay{bonus, st.Rupees(1)})
 	e.LOPTenths = 10
-	if _, err := ComputeOffCycle(st.Defaults(), nov, base(), e, 0); !errors.Is(err, ErrInput) {
+	if _, err := ComputeOffCycle(st.Defaults(), nov, base(), e, 0, true); !errors.Is(err, ErrInput) {
 		t.Fatalf("loss of pay belongs to the monthly run: %v", err)
 	}
 }

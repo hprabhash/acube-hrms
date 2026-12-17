@@ -294,6 +294,20 @@ type Input struct {
 	// the person (it prorates someone on notice to their exit date). The settlement then pays only
 	// what that line did not (IMP-125, the double-payment rule).
 	MonthPaid *payrun.Line
+	// PFCharged is the PF that the final month's other approved runs (off-cycle runs; not the monthly run
+	// in MonthPaid) charged, each figure summed (IMP-193, M1): the ceiling is per member per wage month, so
+	// the final month charges only what one computation on all the month's PF wages would, less them.
+	PFCharged statutory.PFResult
+}
+
+// codeEPF is the payroll engine's employee provident fund item.
+const codeEPF = "EPF"
+
+// addPF adds two PF results figure by figure (IMP-193).
+func addPF(a, b statutory.PFResult) statutory.PFResult {
+	return statutory.PFResult{Wages: a.Wages + b.Wages, EPSWages: a.EPSWages + b.EPSWages, EDLIWages: a.EDLIWages + b.EDLIWages,
+		Employee: a.Employee + b.Employee, EmployerEPF: a.EmployerEPF + b.EmployerEPF, EPS: a.EPS + b.EPS, EDLI: a.EDLI + b.EDLI,
+		Admin: a.Admin + b.Admin}
 }
 
 // Line is one line of the settlement statement.
@@ -439,10 +453,37 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 
 	// The double-payment rule (IMP-125): what an approved monthly run already paid for this month,
 	// by kind and code, is taken off the same items here, never below zero. Arrears are left out:
-	// the arrears engine already counts what every approved run paid.
+	// the arrears engine already counts what every approved run paid. IMP-193 (M1): the PF ceiling is per
+	// member per wage month, so the month's PF is worked out on its wages together with those the month's
+	// approved off-cycle runs charged (PFCharged), and what they and the monthly run charged is taken off.
 	res.PeriodDays, res.PaidTenths, res.LOPTenths, res.LOPLeaveTenths = month.PeriodDays, month.PaidTenths, month.LOPTenths, month.LOPLeaveTenths
 	res.PF, res.ESIEmployee, res.ESIEmployer, res.PT = month.PF, month.ESIEmployee, month.ESIEmployer, month.PT
 	res.LWFEmployee, res.LWFEmployer, res.ArrearsEarnings = month.LWFEmployee, month.LWFEmployer, month.ArrearsEarnings
+	less := func(a, b Paise) Paise { return max(0, a-b) }
+	charged := in.PFCharged
+	if mp := in.MonthPaid; mp != nil {
+		charged = addPF(charged, mp.PF)
+	}
+	if in.MonthPaid != nil || charged != (statutory.PFResult{}) {
+		whole := month.PF
+		if ps.PF && in.PFCharged.Wages > 0 {
+			eps := statutory.EPSApplies(in.Born, period, ps.EPSAgeLimit, in.EPSNotMember)
+			if whole, err = rules.PFFor(month.PF.Wages+in.PFCharged.Wages, period.AddDate(0, 1, -1), eps); err != nil {
+				return Result{}, err
+			}
+		}
+		res.PF = statutory.PFResult{Wages: less(whole.Wages, charged.Wages), EPSWages: less(whole.EPSWages, charged.EPSWages),
+			EDLIWages: less(whole.EDLIWages, charged.EDLIWages), Employee: less(whole.Employee, charged.Employee),
+			EmployerEPF: less(whole.EmployerEPF, charged.EmployerEPF), EPS: less(whole.EPS, charged.EPS),
+			EDLI: less(whole.EDLI, charged.EDLI), Admin: less(whole.Admin, charged.Admin)}
+		// IMP-191: EPS and EDLI wages never above the PF wages (a membership changed since the month was paid).
+		res.PF.EPSWages, res.PF.EDLIWages = min(res.PF.EPSWages, res.PF.Wages), min(res.PF.EDLIWages, res.PF.Wages)
+		// IMP-193: nor the employer's share over the month above its 12% when the membership changed within
+		// the month: EPS and EPF are netted as one total, EPS first. Unchanged when it did not.
+		employer := less(whole.EPS+whole.EmployerEPF, charged.EPS+charged.EmployerEPF)
+		res.PF.EPS = min(res.PF.EPS, employer)
+		res.PF.EmployerEPF = employer - res.PF.EPS
+	}
 	paid := map[string]Paise{}
 	if mp := in.MonthPaid; mp != nil {
 		for _, it := range mp.Items {
@@ -450,14 +491,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 				paid[it.Kind+"/"+it.Code] += it.Amount
 			}
 		}
-		less := func(a, b Paise) Paise { return max(0, a-b) }
 		res.PaidTenths = 0
-		res.PF = statutory.PFResult{Wages: less(month.PF.Wages, mp.PF.Wages), EPSWages: less(month.PF.EPSWages, mp.PF.EPSWages),
-			EDLIWages: less(month.PF.EDLIWages, mp.PF.EDLIWages), Employee: less(month.PF.Employee, mp.PF.Employee),
-			EmployerEPF: less(month.PF.EmployerEPF, mp.PF.EmployerEPF), EPS: less(month.PF.EPS, mp.PF.EPS),
-			EDLI: less(month.PF.EDLI, mp.PF.EDLI), Admin: less(month.PF.Admin, mp.PF.Admin)}
-		// IMP-191: EPS and EDLI wages never above the PF wages (a membership changed since the month was paid).
-		res.PF.EPSWages, res.PF.EDLIWages = min(res.PF.EPSWages, res.PF.Wages), min(res.PF.EDLIWages, res.PF.Wages)
 		res.ESIEmployee, res.ESIEmployer = less(month.ESIEmployee, mp.ESIEmployee), less(month.ESIEmployer, mp.ESIEmployer)
 		res.PT, res.LWFEmployee, res.LWFEmployer = less(month.PT, mp.PT), less(month.LWFEmployee, mp.LWFEmployee), less(month.LWFEmployer, mp.LWFEmployer)
 	}
@@ -480,7 +514,10 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		if it.Amount <= 0 || it.Code == CodeTDS {
 			continue
 		}
-		if it.Amount = unpaid(it); it.Amount <= 0 {
+		if it.Amount = unpaid(it); it.Kind == payrun.Deduction && it.Code == codeEPF {
+			it.Amount = res.PF.Employee // IMP-193: net of what the month's approved runs charged, as res.PF
+		}
+		if it.Amount <= 0 {
 			continue
 		}
 		if it.Kind == payrun.Deduction {

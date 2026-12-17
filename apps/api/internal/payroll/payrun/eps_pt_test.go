@@ -42,7 +42,7 @@ func TestEPSNotMember(t *testing.T) {
 
 	b := bonusOnly(Pay{arrears, st.Rupees(10000)})
 	b.EPSNotMember = true
-	o, err := ComputeOffCycle(st.Defaults(), nov, base(), b, 0)
+	o, err := ComputeOffCycle(st.Defaults(), nov, base(), b, 0, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,11 +88,11 @@ func TestOldRegimeOffCycleCountsProfessionalTax(t *testing.T) {
 	e.Salary = []Pay{{basic, st.Rupees(60000)}}
 	e.YTD = YTD{Taxable: st.Rupees(420000), PT: st.Rupees(1400)}
 	proj := OffCycleProjection(nov, e, false)
-	l, err := ComputeOffCycle(st.Defaults(), nov, s, e, proj)
+	l, err := ComputeOffCycle(st.Defaults(), nov, s, e, proj, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Projection ₹7,20,000; PT ₹1,400 + ₹900 projected after November = ₹2,300. Before: ₹6,67,700
-	// taxable, ₹46,040; after: ₹6,77,700, ₹48,040: ₹2,000, cess ₹80: ₹2,080.
+	// Projection ₹7,20,000; PT ₹1,400 + ₹200 for November (not yet paid, IMP-193) + ₹900 after =
+	// ₹2,500. Before: ₹6,67,500 taxable, ₹46,000; after: ₹6,77,500, ₹48,000: ₹2,000, cess ₹80: ₹2,080.
 	eq(t, "tds", l.TDS, st.Rupees(2080))
 }

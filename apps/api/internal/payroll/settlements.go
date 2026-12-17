@@ -12,6 +12,9 @@ package payroll
 // (settlement.Input.MonthPaid). A monthly run is not approved while it still pays a leaver whose
 // settlement pays that month (409 settled_leaver here; a trigger backs it), and computing it
 // again leaves them out.
+//
+// IMP-193 (M1): the PF ceiling is per member per wage month. The PF that the month's approved off-cycle
+// runs charged (chargedPF) is taken off too, so the month's runs together charge PF once.
 
 import (
 	"bytes"
@@ -178,6 +181,10 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if monthPaid != nil {
 		w.monthPaid = &monthPaid.run
 	}
+	pfCharged, err := chargedPF(ctx, tx, run, w.period, w.employee)
+	if err != nil {
+		return nil, err
+	}
 
 	s := settlement.DefaultSettings()
 	var tiers [2]int
@@ -273,7 +280,8 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	input := settlement.Input{
 		Type: sepType, Probation: prior != nil && *prior == "probation", Joined: e.Joined, LWD: w.lwd, AcceptedOn: acceptedOn,
 		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, Born: e.Born, Female: e.Female,
-		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
+		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, PFCharged: pfCharged,
+		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
 		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue,
 	}
@@ -303,7 +311,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		x.YTD.PT += first.PT
 		off := ps
 		off.PF = false
-		l, err := payrun.ComputeOffCycle(rules, w.period, off, x, payrun.OffCycleProjection(w.period, x, true))
+		l, err := payrun.ComputeOffCycle(rules, w.period, off, x, payrun.OffCycleProjection(w.period, x, true), true)
 		if err != nil {
 			return nil, err
 		}
@@ -426,6 +434,32 @@ func settlementYTD(ctx context.Context, tx db.Tx, run openapi_types.UUID, period
 	e.YTD.HalfGross, errs[2] = paise(half)
 	e.YTD.PT, errs[3] = paise(pt) // IMP-191 (F1): professional tax so far, deducted from income under the old regime
 	return errors.Join(errs[:]...)
+}
+
+// chargedPF is the PF that the settlement month's other approved runs charged the leaver, each figure
+// summed, the monthly run aside (the double-payment rule nets its line, paidMonth): IMP-193 (M1), the
+// ceiling is per member per wage month. A line approved before 00087 has no EPS or EDLI wages; they were
+// the PF wages, EPS wages only where EPS was charged (IMP-191).
+func chargedPF(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, employee openapi_types.UUID) (statutory.PFResult, error) {
+	var v [8]string
+	err := tx.QueryRow(ctx, `SELECT coalesce(sum(l.pf_wages), 0)::text,
+		coalesce(sum(coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)), 0)::text,
+		coalesce(sum(coalesce(l.pf_edli_wages, l.pf_wages)), 0)::text, coalesce(sum(l.pf_employee), 0)::text,
+		coalesce(sum(l.pf_employer_epf), 0)::text, coalesce(sum(l.pf_eps), 0)::text, coalesce(sum(l.pf_edli), 0)::text,
+		coalesce(sum(l.pf_admin), 0)::text
+		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
+		WHERE p.status IN ('approved', 'disbursed') AND p.period = $1 AND p.kind <> 'regular' AND p.id <> $2 AND l.employee_id = $3`,
+		period, run, employee).Scan(&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6], &v[7])
+	if err != nil {
+		return statutory.PFResult{}, err
+	}
+	var p [8]statutory.Paise
+	var errs [8]error
+	for i := range v {
+		p[i], errs[i] = paise(v[i])
+	}
+	return statutory.PFResult{Wages: p[0], EPSWages: p[1], EDLIWages: p[2], Employee: p[3], EmployerEPF: p[4], EPS: p[5], EDLI: p[6], Admin: p[7]},
+		errors.Join(errs[:]...)
 }
 
 type monthLine struct {

@@ -662,3 +662,15 @@ Fallback review findings (independent Claude review, read-only), all assessed as
 | --- | --- | --- | --- | --- |
 | SR-082-1 | Medium | `GET /payroll/employees` admitted `payroll.settings.manage`, but RLS on `employee_salaries` does not. A settings-only user got 200 with every salary null ("No salary recorded"), the Salary structures page and menu item, and a history button that always failed with 403 | The endpoint, page and menu item need a salary code; Payroll settings stays reachable with settings alone | `TestPayrollEmployees` "settings alone read no salaries" failed with 200, then passes; `navigation.test.ts` asserts settings alone shows only Payroll settings |
 | SR-082-2 | Low | A 422 on a revision with an unmapped pointer or code cleared every field error and showed nothing | Fall back to the general refusal message when no field matches | The `setup.test.tsx` refusal test failed on the old code (checked by restoring it), then passes |
+
+## IMP-191/192 review and IMP-193, 2026-12-17
+
+- **Codex: unavailable** (usage limit until 11 Jan 2027). Claude reviewer subagents (read-only) stood in; these are not independent reviews.
+- **Review of IMP-191/192 (e7fe815, 8636f03):** M1 (the PF ceiling per run, not per member per wage month), L1 (an off-cycle run without the gender or the month's PT), L2 (missing tests), L3 (a branch-scoped `employees.bank.manage` holder sets the EPS membership). M1, L1 and L2 fixed in IMP-193; L3 kept as an agent default with its mitigations. See IMP-193 in `IMPLEMENTATION_DECISIONS.md`.
+- **Review of IMP-193 (`ecc:code-reviewer`):** APPROVE, no Critical or High.
+
+| ID | Severity | Finding | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| R-193-1 | Medium | The off-cycle loader never read the half-year's gross, so a half-yearly state's PT in the off-cycle projection used the month's pay alone | Read it as `computeRegular` does | `TestOffCycleHalfYearlyProfessionalTax` failed first (TDS ₹13,208, want nil), then passes |
+| R-193-2 | Low | `PFAfter` works out the prior's figures with this run's EPS flag | Accepted: the EPS/EPF split is approximate only after a membership change within the month | KL-170 |
+| R-193-3 | Low | `monthPaid` is company-wide, not per employee | Out of scope: unchanged since IMP-092/191 | None |

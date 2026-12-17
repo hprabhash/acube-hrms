@@ -18,6 +18,8 @@
 //     so far, this month's and the projected months') is deducted from salary income (IMP-191, F1).
 //   - EPS is not charged for a person HR recorded as outside the pension scheme, nor once they
 //     have reached the EPS age limit (58 by default) on the month's first day (IMP-191, E1).
+//   - The PF ceiling is per member per wage month (IMP-193, M1): a run charges PF, EPS and EDLI only on
+//     the headroom that the month's other approved runs left (Employee.PFWagesCharged).
 package payrun
 
 import (
@@ -144,10 +146,13 @@ type Employee struct {
 	// EPSNotMember: HR recorded the person as outside the pension scheme (IMP-191, E1), so no EPS is
 	// charged and the employer's whole PF share goes to EPF.
 	EPSNotMember bool
-	Declaration  *Declaration // the latest submitted tax declaration, if any (IMP-105)
-	Loans        []LoanDue    // approved loans and advances due this month, in loan-number order (IMP-108)
-	Claims       []ClaimDue   // verified reimbursement claims paid this month (IMP-112)
-	YTD          YTD
+	// PFWagesCharged is the PF wages other approved runs of the same wage month already charged (IMP-193,
+	// M1): the ceiling is per member per month, so this run charges only the headroom left.
+	PFWagesCharged Paise
+	Declaration    *Declaration // the latest submitted tax declaration, if any (IMP-105)
+	Loans          []LoanDue    // approved loans and advances due this month, in loan-number order (IMP-108)
+	Claims         []ClaimDue   // verified reimbursement claims paid this month (IMP-112)
+	YTD            YTD
 }
 
 // Loan recovery items (IMP-108).
@@ -355,7 +360,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 
 	if s.PF {
-		pf, err := rules.PFFor(statutory.CodeWages(wages, excluded, ExcludedShare), end, epsApplies(s, e, period))
+		pf, err := rules.PFAfter(e.PFWagesCharged, statutory.CodeWages(wages, excluded, ExcludedShare), end, epsApplies(s, e, period))
 		if err != nil {
 			return Line{}, err
 		}
