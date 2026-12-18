@@ -708,7 +708,7 @@ Fallback review findings (independent Claude review, read-only), all assessed as
 
 Codex unavailable (usage limit until 11 Jan 2027). An `ecc:security-reviewer` subagent reviewed the uncommitted change read-only. It is not an independent review. No Critical or High findings.
 
-- **M1 (fixed):** the list showed every company request, with the target's email, to a branch-limited holder of `access.roles.assign`. The user reads are branch-scoped (00018). The list now shows only the requests the viewer made, those about themselves, and those about people their scope covers (`current_user_covers_user`). Test 105 asserts it.
+- **M1 (fixed):** the list showed every company request, with the target's email, to a branch-limited holder of `access.roles.assign`. The user reads are branch-scoped (00018). The list now shows only the requests the viewer made, those about themselves, and those about people their scope covers (`current_user_covers_user`). Test 115 asserts it.
 - **M2 (accepted, deliberate):** the person concerned sees their own pending grant request. Design 04-04 has the state "You are the person concerned", and the rejection already notifies them. KL-21's rule applies to containment (account-action) requests, not grants.
 - **L3 (accepted):** `may_decide` also requires that the viewer is not restricted, which approval checks and rejection does not. A restricted administrator is therefore not offered Reject. This fails safe.
 - **L4 (accepted):** cancelling also needs `access.roles.assign` in the API; a requester who lost it gets 404. This fails safe.

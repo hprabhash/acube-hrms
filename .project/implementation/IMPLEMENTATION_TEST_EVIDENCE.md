@@ -2720,7 +2720,7 @@ RED first: "finds a manager anywhere in the directory by name (KL-81)" in `featu
 ### IMP-198 and IMP-199: Security requests for role grants (KL-75, 2026-12-18)
 
 RED first:
-- the database test `db/tests/105_role_grant_request_list.sql` failed on the missing function;
+- the database test `db/tests/115_role_grant_request_list.sql` failed on the missing function;
 - the Go test `TestRoleGrantRequests` was written before the handlers, and its first runs found that an unknown `status` query was read as pending (fixed: 422);
 - the web tests `features/access/security-requests.test.tsx` failed on the missing module.
 
@@ -2733,7 +2733,7 @@ RED first:
 | Web | `npx vitest run features/access`; `npx tsc --noEmit -p .`; `npm run lint` | 3 files, 30 tests passed; clean; exit 0 |
 | Data dictionary | `generate-data-dictionary.sh`, then `--check` | current |
 | Not run | real-API journey | moved to IMP-200 (a second seeded administrator with an authenticator) |
-- After the review: list branch-scoped (M1) and a nil-body guard (L6). Database tests 105, 10 and 20 passed again on a fresh copy, the Go template was rebuilt at version 91, and `go test ./internal/access/` passed.
+- After the review: list branch-scoped (M1) and a nil-body guard (L6). Database tests 115 (then numbered 105), 10 and 20 passed again on a fresh copy, the Go template was rebuilt at version 91, and `go test ./internal/access/` passed.
 
 ### IMP-200: Security requests in the browser seed, the demo and a real-API journey (2026-12-18)
 
@@ -2785,13 +2785,13 @@ RED first:
 ### IMP-204: trusted browsers named by their user agent (KL-63, 2026-12-18)
 
 - **RED:**
-  - `db/tests/106_trusted_device_user_agent.sql` failed: the `user_agent` column did not exist.
+  - `db/tests/116_trusted_device_user_agent.sql` failed: the `user_agent` column did not exist.
   - `TestTrustedDeviceKeepsItsUserAgent` failed: no `userAgent` in the list.
   - The KL-63 case in `security-settings.test.tsx` failed.
 
 | Gate | Command | Result |
 | --- | --- | --- |
-| Database | tests 106, 09 and 10 on a fresh copy with 00092 applied | PASS |
+| Database | tests 116 (then numbered 106), 09 and 10 on a fresh copy with 00092 applied | PASS |
 | Template | `go-test-template.sh` | version 92 |
 | Go | `go test -tags integration -run TrustedDevice ./internal/authn/` | ok |
 | Web | `npx vitest run features/security`; `tsc`; lint | 114 passed; clean; exit 0 |
@@ -2831,3 +2831,4 @@ RED first:
 | Gate | Command | Result |
 | --- | --- | --- |
 | Web | `npx vitest run features/employees features/projects features/assets`; `tsc`; lint | 167 passed; clean; exit 0 |
+- Database tests renumbered (2026-12-18): 105_role_grant_request_list became 115, and 106_trusted_device_user_agent became 116, because 105 and 106 were already taken. The gate runs every file, so the earlier results stand.
