@@ -34,6 +34,7 @@ The password for every account is `Correct-Horse-Battery-9`.
 | Meena Krishnan | `meena.krishnan@acubetech.example` | Employee (QA, Coimbatore). Her resignation is pending. |
 | Farhan Ahmed | `farhan.ahmed@acubetech.example` | Employee on probation. His resignation has been accepted. |
 | Company owner | `owner@tenant-a.example` | The real Organisation admin role. Needs two-step verification first. |
+| Kavitha Rao | `kavitha.rao@acubetech.example` | A second organisation administrator, with an authenticator: add the key `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ` to any authenticator app. She approves or rejects the pending security request. |
 | Bala B | `bala@tenant-b.example` | Another company. Use it to confirm that no Acubetech data shows. |
 | Ravi Menon, Nila Iyer | `ravi@platform.example`, `nila@platform.example` at `/platform/sign-in` | Platform administration (see LOCAL_DEMO.md for the two-step key and the enrolment code). |
 
@@ -47,6 +48,7 @@ Unless a person is named, sign in as Asha.
 
 - **Dashboard:** your leave balance, this week's hours, Check in or Check out, the next holiday and your notifications.
 - **Notifications:** the bell shows a spread of leave, payroll, asset, announcement and help desk notices. Asha also has security notices.
+- **Security requests** (Kavitha Rao; Users & roles, then Security requests): the company owner has asked for HR for Meena Krishnan. A sensitive grant needs a second organisation administrator, signed in with two-step verification, who neither asked for it nor is the person concerned. Review shows who asked, the branches, why it needs approval and the role version the approval binds. Approve grants it; Reject needs a reason. As Asha you see the request but cannot decide it.
 - **Holidays:** the published 2026 calendar. The 2027 draft can be edited under Organisation › Holiday calendar.
 - **My profile:**
   - Bank & IDs shows a masked PAN and bank account, the UAN and, for Asha, Arjun and Meena, the Aadhaar last four digits (`XXXX XXXX 1357`, `2468`, `5678`).

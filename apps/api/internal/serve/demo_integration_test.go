@@ -193,6 +193,19 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatal(got)
 	}
 	recentModules(t, e, s, arjun)
+	// IMP-200: the owner's request for HR for Meena waits for a second administrator; Asha sees it
+	// and may not decide it (her demo role is not an administrator's).
+	reqs := apitest.JSON[struct {
+		Data []struct {
+			Status    string
+			MayDecide bool
+			Role      struct{ Name string }
+			Target    struct{ DisplayName string }
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/role-grant-requests", s, nil), 200).Data
+	if len(reqs) != 1 || reqs[0].Status != "pending" || reqs[0].MayDecide || reqs[0].Role.Name != "HR" || reqs[0].Target.DisplayName != "Meena Krishnan" {
+		t.Fatalf("demo security requests %+v", reqs)
+	}
 	// Demo announcements (IMP-115): Priya's list shows two pinned posts to everyone, one to
 	// Coimbatore, one scheduled and one draft (the archived one under its own filter), with a read
 	// rate; Asha's feed has the two pinned posts first, one of them read.

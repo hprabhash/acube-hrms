@@ -2734,3 +2734,16 @@ RED first:
 | Data dictionary | `generate-data-dictionary.sh`, then `--check` | current |
 | Not run | real-API journey | moved to IMP-200 (a second seeded administrator with an authenticator) |
 - After the review: list branch-scoped (M1) and a nil-body guard (L6). Database tests 105, 10 and 20 passed again on a fresh copy, the Go template was rebuilt at version 91, and `go test ./internal/access/` passed.
+
+### IMP-200: Security requests in the browser seed, the demo and a real-API journey (2026-12-18)
+
+- **RED:**
+  - The first browser-seed run failed on duplicate emails (`tara@` and `uma@` were already seeded), so the journey's target became Sekar Target (`sectarget@`).
+  - The demo assertion in `TestSeedDemo` failed with `demo security requests []` while the seed call was commented out.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Real-API journeys | `E2E_SKIP_BUILD=1 npx playwright test -c playwright.real-api.config.ts e2e/real-api/security-requests.spec.ts e2e/real-api/access.spec.ts` (after `pnpm build`) | 4 passed (desktop-light and mobile-dark) |
+| Seeds | `go test -tags integration -count=1 -run '^(TestSeedDemo\|TestBrowserSeedAdministersAccess)$' ./internal/serve/` | ok |
+| Go | `go vet -tags integration ./internal/apitest/ ./internal/serve/`; `gofmt -l` | clean |
+| Web | `npx tsc --noEmit -p .` | clean |

@@ -84,6 +84,8 @@ func SeedDemo(e *Env) {
 	// The modules built since (IMP-194): settings, delegation, accessories, Aadhaar, policies, saved
 	// reports, appraisals and an erasure request.
 	seedDemoRecentModules(e)
+	// IMP-200: a second organisation administrator and a pending security request (KL-75).
+	seedDemoSecurityRequest(e)
 	// Last, so every demo person with a sign-in exists (IMP-135).
 	seedDemoNotificationSpread(e)
 }
@@ -474,6 +476,7 @@ func SeedBrowser(e *Env) {
 		e.owner(t.tenant, strings.Replace(t.email, "orgadmin@", "owner@", 1))
 		e.accessAdmin(e.User(t.tenant, t.email, t.name))
 		e.GrantRoleKey(e.User(t.tenant, t.colleague, "Chitra C"), "employee")
+		e.securityAdmins(t.tenant, strings.TrimPrefix(t.email, "orgadmin@"))
 		// An IT administrator for the asset journey (S13): the it_admin role, and the directory
 		// to choose whom to hand a device to. A separate account keeps each identifier under
 		// the sign-in limit (10 in 15 minutes) across the journeys.

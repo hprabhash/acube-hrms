@@ -66,6 +66,7 @@ For manual acceptance testing, [the demo guide](../demo/DEMO_GUIDE.md) lists eve
   - Leave (any user with an employee record): balances for the year, your requests with their decisions, Cancel while pending or before an approved leave starts, and Apply leave with a live day count. Weekly offs and your branch's holidays are not counted; half days are allowed on the first and last day.
   - Approvals (Asha): Arjun's and Meena's pending requests. Approve, or Reject with a reason.
   - Asha's own pending sick leave waits for her manager, Priya Venkatesh (`priya.venkatesh@acubetech.example`, the demo password). Sign in as Priya to decide it.
+  - Security requests (IMP-200): Kavitha Rao (`kavitha.rao@acubetech.example`, the demo password) is a second organisation administrator with an authenticator, key `GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ`. She decides the owner's pending request for HR for Meena Krishnan in Users & roles, then Security requests.
   - Arjun Subramanian, Meena Krishnan and Farhan Ahmed (`arjun.subramanian@`, `meena.krishnan@`, `farhan.ahmed@acubetech.example`, the demo password) are plain employees: apply as one of them, then decide as Asha.
   - Leave policy (Asha; People, then Leave policy): leave types and days a year, weekly offs, and everyone's requests by status.
   - An employee's profile has a Leave tab: balances by year, adjustments with their reasons, and Adjust balance (never your own).
