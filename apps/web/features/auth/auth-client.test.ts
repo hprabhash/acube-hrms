@@ -61,7 +61,7 @@ describe("signIn", () => {
     });
   });
 
-  it("reports a two-step challenge with its methods", async () => {
+  it("reports a two-step challenge with its methods and expiry", async () => {
     const { api } = fake(200, {
       outcome: "two_step_required",
       methods: ["totp", "recovery_code"],
@@ -70,6 +70,7 @@ describe("signIn", () => {
     expect(await signIn(api, { identifier: "a@b.example", password: "pw", keepSignedIn: false })).toEqual({
       kind: "two_step",
       methods: ["totp", "recovery_code"],
+      expiresAt: "2026-12-10T10:05:00Z",
     });
   });
 

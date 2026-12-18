@@ -54,7 +54,7 @@ export function SignInForm({
   /** Google signed in and two-step comes next. */
   twoStepFirst?: boolean;
 }) {
-  const [step, setStep] = useState<{ kind: "credentials" } | { kind: "two_step"; methods: TwoStepMethod[] }>(
+  const [step, setStep] = useState<{ kind: "credentials" } | { kind: "two_step"; methods: TwoStepMethod[]; expiresAt?: string }>(
     twoStepFirst ? { kind: "two_step", methods: ["totp", "recovery_code"] } : { kind: "credentials" },
   );
   return step.kind === "credentials" ? (
@@ -63,10 +63,10 @@ export function SignInForm({
       google={google}
       initialProblem={problem === "google" ? GOOGLE_FAILED : null}
       onSignedIn={onSignedIn}
-      onTwoStep={(methods) => setStep({ kind: "two_step", methods })}
+      onTwoStep={(methods, expiresAt) => setStep({ kind: "two_step", methods, expiresAt })}
     />
   ) : (
-    <TwoStep actions={actions} methods={step.methods} onSignedIn={onSignedIn} onBack={() => setStep({ kind: "credentials" })} />
+    <TwoStep actions={actions} methods={step.methods} expiresAt={step.expiresAt} onSignedIn={onSignedIn} onBack={() => setStep({ kind: "credentials" })} />
   );
 }
 
@@ -81,7 +81,7 @@ function Credentials({
   google: boolean;
   initialProblem: Problem;
   onSignedIn: () => void;
-  onTwoStep: (methods: TwoStepMethod[]) => void;
+  onTwoStep: (methods: TwoStepMethod[], expiresAt?: string) => void;
 }) {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -106,7 +106,7 @@ function Credentials({
     setProblem(null);
     const out = await actions.signIn({ identifier: identifier.trim(), password, keepSignedIn: keep });
     if (out.kind === "signed_in") return onSignedIn();
-    if (out.kind === "two_step") return onTwoStep(out.methods);
+    if (out.kind === "two_step") return onTwoStep(out.methods, out.expiresAt);
     setBusy(false);
     setPassword("");
     setProblem(problemFor(out, "That email, employee ID or password isn't right"));
@@ -179,11 +179,14 @@ function Credentials({
 function TwoStep({
   actions,
   methods,
+  expiresAt,
   onSignedIn,
   onBack,
 }: {
   actions: SignInActions;
   methods: TwoStepMethod[];
+  /** When the sign-in's two-step challenge expires, as the sign-in answer gave it. */
+  expiresAt?: string;
   onSignedIn: () => void;
   onBack: () => void;
 }) {
@@ -211,7 +214,14 @@ function TwoStep({
     if (out.kind === "signed_in") return onSignedIn();
     setBusy(false);
     setCode("");
-    setProblem(problemFor(out, "That code isn't right"));
+    // The API answers an expired challenge with the same 401 as a wrong code (KL-60); the sign-in
+    // answer said when the challenge expires, so past that time the screen says so instead.
+    const expired = out.kind === "invalid" && expiresAt !== undefined && Date.now() >= Date.parse(expiresAt);
+    setProblem(
+      expired
+        ? { title: "This sign-in has expired", detail: "Go back and sign in again." }
+        : problemFor(out, "That code isn't right"),
+    );
     focusAfter(codeRef);
   }
 

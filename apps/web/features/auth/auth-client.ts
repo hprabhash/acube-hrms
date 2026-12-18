@@ -8,7 +8,7 @@ export type TwoStepMethod = "totp" | "recovery_code";
 
 export type SignInOutcome =
   | { kind: "signed_in" }
-  | { kind: "two_step"; methods: TwoStepMethod[] }
+  | { kind: "two_step"; methods: TwoStepMethod[]; expiresAt?: string }
   | { kind: "invalid" }
   | { kind: "limited"; minutes: number }
   | { kind: "error" };
@@ -43,14 +43,14 @@ export async function attempt<T>(call: () => Promise<T>): Promise<T | undefined>
 
 type Answer = { response: Response; data?: unknown };
 
-function sessionOutcome(r: Answer | undefined): TwoStepOutcome | { kind: "two_step"; methods: TwoStepMethod[] } {
+function sessionOutcome(r: Answer | undefined): TwoStepOutcome | { kind: "two_step"; methods: TwoStepMethod[]; expiresAt?: string } {
   if (!r) return { kind: "error" };
   const { response, data } = r;
   if (response.status === 200 && data && typeof data === "object") {
-    const body = data as { outcome?: string; methods?: TwoStepMethod[] };
+    const body = data as { outcome?: string; methods?: TwoStepMethod[]; expiresAt?: string };
     if (body.outcome === "signed_in") return { kind: "signed_in" };
     if (body.outcome === "two_step_required")
-      return { kind: "two_step", methods: [...(body.methods ?? [])] };
+      return { kind: "two_step", methods: [...(body.methods ?? [])], expiresAt: body.expiresAt };
     return { kind: "error" };
   }
   if (response.status === 401) return { kind: "invalid" };

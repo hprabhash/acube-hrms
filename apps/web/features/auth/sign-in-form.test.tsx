@@ -153,6 +153,33 @@ describe("SignInForm", () => {
     expect(screen.getByRole("alert").textContent).toContain("isn't right");
   });
 
+  it("says the sign-in expired when a code is refused after the challenge's expiry (KL-60)", async () => {
+    const user = userEvent.setup();
+    const past = new Date(Date.now() - 60_000).toISOString();
+    const a = actions({ kind: "two_step", methods: ["totp"], expiresAt: past }, { kind: "invalid" });
+    render(<SignInForm actions={a} onSignedIn={() => {}} />);
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.type(await screen.findByLabelText("Authenticator code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("This sign-in has expired");
+    expect(alert.textContent).toContain("Go back and sign in again");
+    expect(alert.textContent).not.toContain("isn't right");
+  });
+
+  it("still says a code is wrong before the challenge expires (KL-60)", async () => {
+    const user = userEvent.setup();
+    const future = new Date(Date.now() + 5 * 60_000).toISOString();
+    const a = actions({ kind: "two_step", methods: ["totp"], expiresAt: future }, { kind: "invalid" });
+    render(<SignInForm actions={a} onSignedIn={() => {}} />);
+    await fill(user);
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await user.type(await screen.findByLabelText("Authenticator code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("isn't right");
+  });
+
   it("goes back to the credentials from two-step", async () => {
     const user = userEvent.setup();
     render(<SignInForm actions={actions({ kind: "two_step", methods: ["totp"] })} onSignedIn={() => {}} />);

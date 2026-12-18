@@ -2760,3 +2760,12 @@ RED first:
 | Contract | bundle, generate (Go and TypeScript), `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED. The first run caught 3 examples missing the field; fixed. |
 | Web | `npx vitest run features/employees features/onboarding`; `tsc`; lint | 114 passed; clean; exit 0 |
 | Real-API | `playwright.real-api.config.ts e2e/real-api/employees.spec.ts` | 2 passed |
+
+### IMP-202: expired two-step challenge (KL-60, 2026-12-18)
+
+- **RED:** the expired-challenge case in `sign-in-form.test.tsx` failed. `auth-client.test.ts` was updated to expect the `expiresAt` that is now carried through, a stricter expectation than before.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web | `npx vitest run features/auth features/security` | 15 files, 191 tests passed |
+| Web | `tsc --noEmit`; lint | clean; exit 0 |
