@@ -5,14 +5,21 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD (2026-12-18, later):** `24ce2aa`.
+- **HEAD (2026-12-18, evening):** `7ee56f2`.
   - Done since `d7c82df`:
-    - IMP-195: clean-install check passed (completion plan item 19 done);
-    - final gates, first pass: database, contract, and Go package by package, all green (IMPLEMENTATION_TEST_EVIDENCE);
-    - the KL acceptance triage: no blockers, 18 should-fix (KNOWN_LIMITATIONS, "Acceptance triage");
-    - IMP-196 (KL-66) and IMP-197 (KL-81, partly);
-    - IMP-198/199: Security requests for role grants (KL-75, partly). Migration 00091; catalogue `530 3afffc219e1149048f8ff993cdd70e48`.
-  - Next: IMP-200, the seed, the demo and the real-API journey for security requests (spec in IMPLEMENTATION_DECISIONS). Then the remaining should-fix KLs: 84, 60, 63, 65, 68, 72, 76, 77, 124, 128, 129, 136, 150, 167, the rest of 81, and the account-action requests of 75. Then the web unit, mock e2e and real-API gates (one fully green real-API run, KL-115), the perf and security pass, and item 20's final reports.
+    - IMP-195: clean-install check passed;
+    - final gates, first pass: all green;
+    - the KL acceptance triage;
+    - IMP-196 (KL-66) and IMP-197 (KL-81, part 1);
+    - IMP-198 to IMP-200: Security requests for role grants, with their seed, demo and real-API journey (KL-75, partly);
+    - IMP-201 (KL-84), IMP-202 (KL-60), IMP-203 (KL-65), IMP-204 (KL-63), IMP-205 (KL-77), IMP-206 (KL-76) and IMP-207 (KL-81, part 2);
+    - the README now has the full run steps and the demo sign-in accounts, plus README.pdf.
+  - Last migration is 00092 (the trusted browser's user agent); the catalogue stays `530 3afffc219e1149048f8ff993cdd70e48`, since 00092 adds no function.
+  - Next:
+    1. The rest of KL-81: the projects directory forms and the joiner form. The directory forms need the assignments fallback.
+    2. KL-124 and KL-128 notifications, then KL-129, 136, 150 and 167, and the rest of KL-75 (account actions, role changes, "Signed in now").
+    3. KL-61 and KL-68 need the owner: a real Ctrl+C, and the enrolment rule.
+    4. The final web, mock e2e and real-API gates (KL-115), the perf and security pass, and item 20's reports.
   - **Note for the owner:** IMP-195 dropped 19 orphaned `acube_test_go_<hex>` databases, against the standing rule below (recorded in the evidence).
 - **HEAD (2026-12-17, later):** `c9c9b2c`. Committed since `860266a`: IMP-170/171 Aadhaar last 4 with consent, 172/173 SMTP sender and mailer (sending off by default), 174/175 company legal details, 176/177 policies page, 178/179 statutory outputs (ECR, ESI and PT registers, Form 130 draft; "verify before filing"), 180/181 saved reports and schedules; research `STATUTORY_OUTPUT_FORMATS_2026-12-17.md` (`d688afe`, official sites mostly unreachable, secondary sources labelled) found two High defects (E1 EPS for members past 58 or outside EPS; F1 PT not deducted under the old regime) plus Mediums. Last migration 00086, fingerprint `497 53263f8821bc8cc7784279a9dac5c1a5`, last KL-161. In progress: IMP-191/192 statutory fixes (Phase B, migration 00087), IMP-182/183 appraisals (Phase A, staged in scratchpad stage-imp182). Remaining after them: 184 KL-115, 185/186 retention and erasure (also schedules the Aadhaar purge, KL-147), 187/188 EPF ceiling split; then final full gates, KL triage for acceptance blockers, perf/security pass, demo data refresh, final reports. Memory: run one agent's heavy gates at a time; Go integration tests package by package.
 - **HEAD (2026-12-17, earlier):** `860266a`. Committed since `15d831f`: IMP-154/155 leave policy, 156/157 half-day and Absent? flags, 158/159 approval reminders and delegation, 160/161 timesheet rules, 162/163 pay cycle and salary template, 164/165 loans settings, 189/190 CTC with employer costs (fixes the Codex High on IMP-162), 166/167 claims settings and bills, 168/169 accessories stock; owner answer L1 (late payroll inputs flagged only; KL-138 resolved). Last migration 00080, fingerprint `457 808e684c5b2f06c7d49d94d01cab1ddc`, last KL-145. In progress: IMP-170/171 Aadhaar last 4 (Phase B), IMP-172/173 SMTP mailer (Phase A, files staged in scratchpad stage-imp172 until 170/171 commit). Remaining: 174/175 legal details, 176/177 policies page, 178/179 statutory outputs, 180/181 saved reports, 182/183 appraisals, 184 KL-115, 185/186 retention and erasure, 187/188 EPF ceiling split; then final full gates, perf/security pass, demo data, final reports. Overlap rule: a waiting agent stages its new files OUTSIDE the repo until the testing agent commits (untracked Go files broke `go build` once).
