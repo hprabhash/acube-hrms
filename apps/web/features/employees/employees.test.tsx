@@ -52,6 +52,7 @@ const record = {
   joiningDate: "2021-07-12",
   exitDate: null,
   hasSignIn: true,
+  signInStatus: "active",
   preferredName: "Divya N",
   displayName: "Divya N",
 };
@@ -472,7 +473,7 @@ describe("EmployeeProfile", () => {
     const user = userEvent.setup();
     let invited = 0;
     const { api } = profileServer((c) => {
-      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false }, { etag: '"v1"' }];
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false, signInStatus: "none" }, { etag: '"v1"' }];
       if (c.method === "POST" && c.url === "/employees/e-d/invitation") {
         invited++;
         return [202, { userId: "u1", email: "divya@acube.example", expiresAt: "2026-12-18T10:00:00Z" }];
@@ -489,8 +490,8 @@ describe("EmployeeProfile", () => {
     const user = userEvent.setup();
     let invited = false;
     const { api } = profileServer((c) => {
-      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: invited }, { etag: '"v9"' }];
-      if (c.method === "PATCH") return [200, { ...record, hasSignIn: false, mobilePhone: "+91 90000 00000" }, { etag: '"v2"' }];
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: invited, signInStatus: invited ? "invited" : "none" }, { etag: '"v9"' }];
+      if (c.method === "PATCH") return [200, { ...record, hasSignIn: false, signInStatus: "none", mobilePhone: "+91 90000 00000" }, { etag: '"v2"' }];
       if (c.method === "POST") {
         invited = true;
         return [202, { userId: "u1", email: "divya@acube.example", expiresAt: "2026-12-18T10:00:00Z" }];
@@ -507,10 +508,26 @@ describe("EmployeeProfile", () => {
     expect(await screen.findByRole("button", { name: "Resend invitation" })).toBeTruthy();
   });
 
+  it.each([
+    ["none", "No sign-in yet", "Send invitation"],
+    ["invited", "Invitation sent, not accepted yet", "Resend invitation"],
+    ["active", "Signs in", null],
+    ["disabled", "Sign-in disabled", null],
+  ] as const)("shows a %s account and offers an invitation only before acceptance (KL-84)", async (status, text, button) => {
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: status !== "none", signInStatus: status }, { etag: '"v1"' }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canInvite />);
+    expect(await screen.findByText(text)).toBeTruthy();
+    const offered = screen.queryAllByRole("button", { name: /invitation$/ }).map((b) => b.textContent);
+    expect(offered).toEqual(button ? [button] : []);
+  });
+
   it("explains a refused invitation by its reason", async () => {
     const user = userEvent.setup();
     const { api } = profileServer((c) => {
-      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false }, { etag: '"v1"' }];
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false, signInStatus: "none" }, { etag: '"v1"' }];
       if (c.method === "POST") return [409, { status: 409, code: "no_work_email" }];
       return undefined;
     });

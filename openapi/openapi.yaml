@@ -4199,6 +4199,7 @@ paths:
                 exitDate: null
                 status: active
                 hasSignIn: false
+                signInStatus: none
                 position:
                   branch:
                     id: 00000000-0000-7000-8000-0000000000a2
@@ -4274,6 +4275,7 @@ paths:
                 exitDate: null
                 status: active
                 hasSignIn: true
+                signInStatus: active
                 position:
                   branch:
                     id: 00000000-0000-7000-8000-0000000000a2
@@ -4351,6 +4353,7 @@ paths:
                 exitDate: null
                 status: active
                 hasSignIn: true
+                signInStatus: active
                 position:
                   branch:
                     id: 00000000-0000-7000-8000-0000000000a2
@@ -34873,6 +34876,14 @@ components:
           description: Initial status.
         position:
           $ref: "#/components/schemas/PositionInput"
+    EmployeeSignInStatus:
+      type: string
+      enum:
+        - none
+        - invited
+        - active
+        - disabled
+      description: "The employee's sign-in account: none (no account yet), invited (an invitation was sent and not yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation only for none and invited (KL-84)."
     Employee:
       type: object
       description: Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view).
@@ -34892,6 +34903,7 @@ components:
         - exitDate
         - status
         - hasSignIn
+        - signInStatus
         - position
       properties:
         id:
@@ -34947,6 +34959,8 @@ components:
         hasSignIn:
           type: boolean
           description: Whether a sign-in account exists for this employee.
+        signInStatus:
+          $ref: "#/components/schemas/EmployeeSignInStatus"
         position:
           oneOf:
             - $ref: "#/components/schemas/PositionSummary"

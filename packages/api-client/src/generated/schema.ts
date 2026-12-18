@@ -9383,6 +9383,7 @@ export type components = {
             readonly mobilePhone: string | null;
             readonly position: components["schemas"]["PositionSummary"] | null;
             readonly preferredName: string | null;
+            readonly signInStatus: components["schemas"]["EmployeeSignInStatus"];
             readonly status: components["schemas"]["EmployeeStatus"];
             /** Format: email */
             readonly workEmail: string | null;
@@ -9563,6 +9564,11 @@ export type components = {
             /** @description Newest effective date first. The first whose date has come is the current salary. */
             readonly data: readonly components["schemas"]["EmployeeSalary"][];
         };
+        /**
+         * @description The employee's sign-in account: none (no account yet), invited (an invitation was sent and not yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation only for none and invited (KL-84).
+         * @enum {string}
+         */
+        readonly EmployeeSignInStatus: "none" | "invited" | "active" | "disabled";
         /**
          * @description onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
          * @enum {string}
@@ -18744,6 +18750,7 @@ export interface operations {
                      *       "exitDate": null,
                      *       "status": "active",
                      *       "hasSignIn": false,
+                     *       "signInStatus": "none",
                      *       "position": {
                      *         "branch": {
                      *           "id": "00000000-0000-7000-8000-0000000000a2",
@@ -18808,6 +18815,7 @@ export interface operations {
                      *       "exitDate": null,
                      *       "status": "active",
                      *       "hasSignIn": true,
+                     *       "signInStatus": "active",
                      *       "position": {
                      *         "branch": {
                      *           "id": "00000000-0000-7000-8000-0000000000a2",
@@ -18883,6 +18891,7 @@ export interface operations {
                      *       "exitDate": null,
                      *       "status": "active",
                      *       "hasSignIn": true,
+                     *       "signInStatus": "active",
                      *       "position": {
                      *         "branch": {
                      *           "id": "00000000-0000-7000-8000-0000000000a2",

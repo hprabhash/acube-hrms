@@ -97,6 +97,7 @@ _employeeA: &employeeA
   exitDate: null
   status: active
   hasSignIn: true
+  signInStatus: active
   position: *positionA
 _recordsView: &recordsView
   permission: employees.records.view
@@ -209,6 +210,7 @@ employees:
             example:
               <<: *employeeA
               hasSignIn: false
+              signInStatus: none
       "409": *r409
       "422": *r422
 

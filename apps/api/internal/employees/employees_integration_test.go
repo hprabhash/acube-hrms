@@ -35,6 +35,7 @@ type employee struct {
 	ID, EmployeeCode, FirstName, LastName, DisplayName, Status, JoiningDate string
 	PreferredName, MobilePhone, WorkEmail, BirthDate                        *string
 	HasSignIn                                                               bool
+	SignInStatus                                                            string
 	Position                                                                *struct{ Branch, Department ref }
 }
 
@@ -100,7 +101,7 @@ func TestCreateAndReadEmployee(t *testing.T) {
 	w := e.Do(http.MethodPost, "/api/v1/employees", s, body("Meena", "Krishnan", headOffice, map[string]any{
 		"preferredName": "Meena K", "workEmail": "meena@tenant-a.example", "mobilePhone": "+91 98765 43210", "birthDate": "1995-04-01"}))
 	x := apitest.JSON[employee](t, w, 201)
-	if !strings.HasPrefix(x.EmployeeCode, "ATS-") || x.DisplayName != "Meena K" || x.Status != "probation" || x.HasSignIn {
+	if !strings.HasPrefix(x.EmployeeCode, "ATS-") || x.DisplayName != "Meena K" || x.Status != "probation" || x.HasSignIn || x.SignInStatus != "none" {
 		t.Fatalf("created %+v", x)
 	}
 	if x.Position == nil || x.Position.Branch.ID != headOffice || x.Position.Branch.Name == "" {

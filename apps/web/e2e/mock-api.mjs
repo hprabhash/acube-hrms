@@ -1572,6 +1572,7 @@ Object.assign(LISTS, {
     joiningDate: "2026-09-02",
     exitDate: null,
     hasSignIn: true,
+    signInStatus: "active",
   },
   // The resource planner (IMP-140/141; Resources.dc.html): a month in project scope with an
   // over-allocated worst-case name, a bench row, an unnamed other-projects share, a joiner and a

@@ -1110,6 +1110,30 @@ func (e EmployeePanStatus) Valid() bool {
 	}
 }
 
+// Defines values for EmployeeSignInStatus.
+const (
+	EmployeeSignInStatusActive   EmployeeSignInStatus = "active"
+	EmployeeSignInStatusDisabled EmployeeSignInStatus = "disabled"
+	EmployeeSignInStatusInvited  EmployeeSignInStatus = "invited"
+	EmployeeSignInStatusNone     EmployeeSignInStatus = "none"
+)
+
+// Valid indicates whether the value is a known member of the EmployeeSignInStatus enum.
+func (e EmployeeSignInStatus) Valid() bool {
+	switch e {
+	case EmployeeSignInStatusActive:
+		return true
+	case EmployeeSignInStatusDisabled:
+		return true
+	case EmployeeSignInStatusInvited:
+		return true
+	case EmployeeSignInStatusNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmployeeStatus.
 const (
 	EmployeeStatusActive     EmployeeStatus = "active"
@@ -6579,6 +6603,9 @@ type Employee struct {
 	Position      *PositionSummary   `json:"position"`
 	PreferredName *string            `json:"preferredName"`
 
+	// SignInStatus The employee's sign-in account: none (no account yet), invited (an invitation was sent and not yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation only for none and invited (KL-84).
+	SignInStatus EmployeeSignInStatus `json:"signInStatus"`
+
 	// Status onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 	Status    EmployeeStatus       `json:"status"`
 	WorkEmail *openapi_types.Email `json:"workEmail"`
@@ -6798,6 +6825,9 @@ type EmployeeSalaryList struct {
 	// Data Newest effective date first. The first whose date has come is the current salary.
 	Data []EmployeeSalary `json:"data"`
 }
+
+// EmployeeSignInStatus The employee's sign-in account: none (no account yet), invited (an invitation was sent and not yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation only for none and invited (KL-84).
+type EmployeeSignInStatus string
 
 // EmployeeStatus onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 type EmployeeStatus string

@@ -84,6 +84,7 @@ Employee:
       exitDate,
       status,
       hasSignIn,
+      signInStatus,
       position,
     ]
   properties:
@@ -128,6 +129,8 @@ Employee:
     hasSignIn:
       type: boolean
       description: Whether a sign-in account exists for this employee.
+    signInStatus:
+      $ref: "#/EmployeeSignInStatus"
     position:
       oneOf:
         - $ref: "#/PositionSummary"
@@ -592,3 +595,11 @@ PanRevealed:
     pan:
       type: string
       maxLength: 10
+
+EmployeeSignInStatus:
+  type: string
+  enum: [none, invited, active, disabled]
+  description: >-
+    The employee's sign-in account: none (no account yet), invited (an invitation was sent and not
+    yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation
+    only for none and invited (KL-84).

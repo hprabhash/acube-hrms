@@ -151,8 +151,8 @@ func TestInviteEmployee(t *testing.T) {
 		t.Fatal("email not queued")
 	}
 	rec := apitest.JSON[employee](t, e.Do(http.MethodGet, "/api/v1/employees/"+x.ID, s, nil), 200)
-	if !rec.HasSignIn {
-		t.Fatal("record does not show the account")
+	if !rec.HasSignIn || rec.SignInStatus != "invited" {
+		t.Fatalf("record does not show the pending invitation: %+v", rec)
 	}
 
 	// Re-send: the same account, the earlier invitation revoked.
@@ -168,6 +168,10 @@ func TestInviteEmployee(t *testing.T) {
 	_, code := fieldError(t, apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/invitation", in, nil), 409, "already signs in"))
 	if code != "already_signed_in" {
 		t.Fatal(code)
+	}
+	// KL-84: an accepted invitation shows as an active account, so no re-send is offered.
+	if r := apitest.JSON[employee](t, e.Do(http.MethodGet, "/api/v1/employees/"+asha, s, nil), 200); r.SignInStatus != "active" {
+		t.Fatalf("Asha's account %q", r.SignInStatus)
 	}
 	noEmail, _ := create(t, e, s, body("No", "Email", headOffice, nil))
 	if _, code := fieldError(t, apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+noEmail.ID+"/invitation", in, nil), 409, "no work email")); code != "no_work_email" {

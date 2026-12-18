@@ -6214,3 +6214,8 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
   - Each project works in its own company, as the other access journeys do.
 - **Demo (`SeedDemo`):** Acubetech gets a second organisation administrator, Kavitha Rao (`kavitha.rao@acubetech.example`, fixed demo key in the guide), and a pending request by the company owner. That request grants HR to an employee who has an account, so the tester can approve or reject it in Security requests. `docs/demo/DEMO_GUIDE.md` and `LOCAL_DEMO.md` say how.
 - Synthetic data only.
+
+### IMP-201: the employee's sign-in account status (KL-84), as built
+
+- **Contract (additive):** `Employee.signInStatus` is one of `none`, `invited`, `active` or `disabled`. It is read from the linked account's `users.status`, and is `none` when no account is linked. `hasSignIn` stays as it is.
+- **Profile:** a line under the position reads "No sign-in yet", "Invitation sent, not accepted yet", "Signs in" or "Sign-in disabled". Send invitation is offered only for `none` and Resend invitation only for `invited`. A disabled account is re-enabled in Users & roles, not by inviting again.

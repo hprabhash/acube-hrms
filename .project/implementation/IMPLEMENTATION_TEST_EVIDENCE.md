@@ -2747,3 +2747,16 @@ RED first:
 | Seeds | `go test -tags integration -count=1 -run '^(TestSeedDemo\|TestBrowserSeedAdministersAccess)$' ./internal/serve/` | ok |
 | Go | `go vet -tags integration ./internal/apitest/ ./internal/serve/`; `gofmt -l` | clean |
 | Web | `npx tsc --noEmit -p .` | clean |
+
+### IMP-201: employee sign-in status (KL-84, 2026-12-18)
+
+- **RED:**
+  - `TestInviteEmployee` failed: the record had an empty `SignInStatus`.
+  - The four KL-84 cases in `employees.test.tsx` failed on the missing text.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/employees/` | ok |
+| Contract | bundle, generate (Go and TypeScript), `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED. The first run caught 3 examples missing the field; fixed. |
+| Web | `npx vitest run features/employees features/onboarding`; `tsc`; lint | 114 passed; clean; exit 0 |
+| Real-API | `playwright.real-api.config.ts e2e/real-api/employees.spec.ts` | 2 passed |

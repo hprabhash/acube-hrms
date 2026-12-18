@@ -590,6 +590,14 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 type Tab = "overview" | "employment" | "bank" | "leave" | "attendance" | "documents" | "separation";
 
+/** The employee's sign-in account as HR sees it (KL-84). An invitation is offered only before acceptance. */
+const SIGN_IN_TEXT: Record<Employee["signInStatus"], string> = {
+  none: "No sign-in yet",
+  invited: "Invitation sent, not accepted yet",
+  active: "Signs in",
+  disabled: "Sign-in disabled",
+};
+
 export function EmployeeProfile({
   api,
   employeeId,
@@ -701,12 +709,13 @@ export function EmployeeProfile({
             ) : (
               <p className="text-[13px] text-ac-muted">No position in effect today</p>
             )}
+            <p className="text-[13px] text-ac-muted">{SIGN_IN_TEXT[x.signInStatus]}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {canInvite && (
-              <button type="button" className={x.hasSignIn ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
+            {canInvite && (x.signInStatus === "none" || x.signInStatus === "invited") && (
+              <button type="button" className={x.signInStatus === "invited" ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
                 <Busy busy={inviting} label="Sending…">
-                  {x.hasSignIn ? "Resend invitation" : "Send invitation"}
+                  {x.signInStatus === "invited" ? "Resend invitation" : "Send invitation"}
                 </Busy>
               </button>
             )}
