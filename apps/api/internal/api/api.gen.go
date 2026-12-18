@@ -11675,6 +11675,12 @@ type SessionSummary struct {
 	UserAgent    *string            `json:"userAgent"`
 }
 
+// SessionsRevoked defines model for SessionsRevoked.
+type SessionsRevoked struct {
+	// Revoked The number of other sessions signed out.
+	Revoked int32 `json:"revoked"`
+}
+
 // Settlement The settlement statement. status is the exit's: settling (computed or awaiting approval), settled (approved) or closed (paid).
 type Settlement struct {
 	// Cap Indian rupees as a decimal string, like "40000.00".
@@ -16122,6 +16128,9 @@ type ServerInterface interface {
 	// ListMySalary My salary
 	// (GET /me/salary)
 	ListMySalary(w http.ResponseWriter, r *http.Request)
+	// RevokeMyOtherSessions Sign out all my other sessions
+	// (DELETE /me/sessions)
+	RevokeMyOtherSessions(w http.ResponseWriter, r *http.Request)
 	// ListMySessions My active sessions
 	// (GET /me/sessions)
 	ListMySessions(w http.ResponseWriter, r *http.Request)
@@ -18221,6 +18230,12 @@ func (_ Unimplemented) WithdrawMyReimbursement(w http.ResponseWriter, r *http.Re
 // ListMySalary My salary
 // (GET /me/salary)
 func (_ Unimplemented) ListMySalary(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeMyOtherSessions Sign out all my other sessions
+// (DELETE /me/sessions)
+func (_ Unimplemented) RevokeMyOtherSessions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27729,6 +27744,20 @@ func (siw *ServerInterfaceWrapper) ListMySalary(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// RevokeMyOtherSessions operation middleware
+func (siw *ServerInterfaceWrapper) RevokeMyOtherSessions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeMyOtherSessions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMySessions operation middleware
 func (siw *ServerInterfaceWrapper) ListMySessions(w http.ResponseWriter, r *http.Request) {
 
@@ -33937,6 +33966,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/me/password", wrapper.ChangeMyPassword)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/me/sessions", wrapper.RevokeMyOtherSessions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/sessions", wrapper.ListMySessions)
@@ -87898,6 +87930,147 @@ func (response ListMySalarydefaultApplicationProblemPlusJSONResponse) VisitListM
 	return err
 }
 
+type RevokeMyOtherSessionsRequestObject struct {
+}
+
+type RevokeMyOtherSessionsResponseObject interface {
+	VisitRevokeMyOtherSessionsResponse(w http.ResponseWriter) error
+}
+
+type RevokeMyOtherSessions200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RevokeMyOtherSessions200JSONResponse struct {
+	Body    SessionsRevoked
+	Headers RevokeMyOtherSessions200ResponseHeaders
+}
+
+func (response RevokeMyOtherSessions200JSONResponse) VisitRevokeMyOtherSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMyOtherSessions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeMyOtherSessions401ApplicationProblemPlusJSONResponse) VisitRevokeMyOtherSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMyOtherSessions429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeMyOtherSessions429ApplicationProblemPlusJSONResponse) VisitRevokeMyOtherSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeMyOtherSessionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevokeMyOtherSessionsdefaultApplicationProblemPlusJSONResponse) VisitRevokeMyOtherSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMySessionsRequestObject struct {
 }
 
@@ -129376,6 +129549,9 @@ type StrictServerInterface interface {
 	// ListMySalary My salary
 	// (GET /me/salary)
 	ListMySalary(ctx context.Context, request ListMySalaryRequestObject) (ListMySalaryResponseObject, error)
+	// RevokeMyOtherSessions Sign out all my other sessions
+	// (DELETE /me/sessions)
+	RevokeMyOtherSessions(ctx context.Context, request RevokeMyOtherSessionsRequestObject) (RevokeMyOtherSessionsResponseObject, error)
 	// ListMySessions My active sessions
 	// (GET /me/sessions)
 	ListMySessions(ctx context.Context, request ListMySessionsRequestObject) (ListMySessionsResponseObject, error)
@@ -137170,6 +137346,30 @@ func (sh *strictHandler) ListMySalary(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMySalaryResponseObject); ok {
 		if err := validResponse.VisitListMySalaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeMyOtherSessions operation middleware
+func (sh *strictHandler) RevokeMyOtherSessions(w http.ResponseWriter, r *http.Request) {
+	var request RevokeMyOtherSessionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeMyOtherSessions(ctx, request.(RevokeMyOtherSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeMyOtherSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeMyOtherSessionsResponseObject); ok {
+		if err := validResponse.VisitRevokeMyOtherSessionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

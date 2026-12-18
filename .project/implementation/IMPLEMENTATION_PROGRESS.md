@@ -376,3 +376,4 @@
 - IMP-200 (2026-12-18): security requests in the browser seed (two administrators with authenticators and a target per company), a real-API journey (request, the requester may only cancel, a second administrator approves in their own browser), and the demo (Kavitha Rao and the owner's pending HR request for Meena). Done.
 - IMP-201 (2026-12-18, KL-84): the employee record's sign-in account status (additive contract field `signInStatus`); the profile shows it and offers an invitation only before acceptance. Done.
 - IMP-202 (2026-12-18, KL-60): the two-step screen says the sign-in expired when a code is refused after the challenge's expiry. Done. README rewritten with the run steps and sign-in accounts, plus README.pdf.
+- IMP-203 (2026-12-18, KL-65): sign out all my other sessions (contract `DELETE /me/sessions`, API, Security page). Done.

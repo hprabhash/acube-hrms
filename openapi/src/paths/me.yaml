@@ -183,6 +183,29 @@ me-sessions:
                   keepSignedIn: false
                   current: true
                   userAgent: Mozilla/5.0
+  delete:
+    operationId: revokeMyOtherSessions
+    tags: [My account]
+    summary: Sign out all my other sessions
+    description: >-
+      Revokes every live session of the caller except the calling one, each audited as
+      auth.session_revoked (KL-65). The calling session stays signed in.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: auth.session_revoked
+    responses:
+      <<: *self
+      "200":
+        description: How many sessions were signed out.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/SessionsRevoked"
+            example:
+              revoked: 2
 
 me-session:
   parameters:

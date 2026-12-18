@@ -16,6 +16,7 @@ import {
   regenerateRecoveryCodes,
   removeTotp,
   revokeMySession,
+  revokeMyOtherSessions,
   startTotp,
 } from "./security-client";
 import { getMyGoogleIdentity, startGoogleLink, unlinkGoogle } from "./google-client";
@@ -39,6 +40,7 @@ export function SecurityPageClient({
     return {
       listSessions: () => listMySessions(api),
       revokeSession: (id) => revokeMySession(api, id),
+      revokeOtherSessions: () => revokeMyOtherSessions(api),
       listDevices: () => listMyTrustedDevices(api),
       forgetDevice: (id) => forgetTrustedDevice(api, id),
       changePassword: (input) => changeMyPassword(api, input),

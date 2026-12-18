@@ -1012,6 +1012,10 @@ func (Unserved) ListMySalary(context.Context, ListMySalaryRequestObject) (ListMy
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RevokeMyOtherSessions(context.Context, RevokeMyOtherSessionsRequestObject) (RevokeMyOtherSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMySessions(context.Context, ListMySessionsRequestObject) (ListMySessionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -22,6 +22,7 @@ import type {
   regenerateRecoveryCodes,
   removeTotp,
   revokeMySession,
+  revokeMyOtherSessions,
   SessionSummary,
   startTotp,
   TrustedDevice,
@@ -33,6 +34,7 @@ type Bound<F> = F extends (api: never, ...rest: infer A) => infer R ? (...args: 
 export interface SecurityActions {
   listSessions: Bound<typeof listMySessions>;
   revokeSession: Bound<typeof revokeMySession>;
+  revokeOtherSessions: Bound<typeof revokeMyOtherSessions>;
   listDevices: Bound<typeof listMyTrustedDevices>;
   forgetDevice: Bound<typeof forgetTrustedDevice>;
   changePassword: Bound<typeof changeMyPassword>;
@@ -108,6 +110,22 @@ function SessionsSection({
     setProblem(commonProblem(out));
   }
 
+  async function revokeOthers() {
+    if (busy) return;
+    setBusy("others");
+    setProblem(null);
+    const out = await actions.revokeOtherSessions();
+    setBusy(null);
+    if (out.kind === "signed_out") return onSignedOut();
+    if (out.kind === "done") {
+      setList((l) => (l.state === "ok" ? { state: "ok", items: l.items.filter((x) => x.current) } : l));
+      headingRef.current?.focus(); // the button is gone
+      return announce(`Signed out of ${out.revoked} other ${out.revoked === 1 ? "session" : "sessions"}.`);
+    }
+    setProblem(commonProblem(out));
+  }
+
+  const others = list.state === "ok" && list.items.some((x) => !x.current);
   return (
     <Section title="Signed-in sessions" description="Signing out a session ends it at once." headingRef={headingRef}>
       <ProblemNotice problem={problem} />
@@ -159,6 +177,15 @@ function SessionsSection({
             );
           })}
         </ul>
+      )}
+      {others && (
+        <div>
+          <Button type="button" variant="outline" className={buttonClass} disabled={busy !== null} onClick={() => void revokeOthers()}>
+            <Busy busy={busy === "others"} label="Signing out…">
+              Sign out all other sessions
+            </Busy>
+          </Button>
+        </div>
       )}
     </Section>
   );

@@ -406,3 +406,14 @@ GoogleLinkStart:
       format: uri
       maxLength: 4000
       description: The Google URL to go to. It carries no secret; the verifier stays on the server.
+
+SessionsRevoked:
+  type: object
+  additionalProperties: false
+  required: [revoked]
+  properties:
+    revoked:
+      type: integer
+      format: int32
+      minimum: 0
+      description: The number of other sessions signed out.

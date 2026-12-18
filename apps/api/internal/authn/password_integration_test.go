@@ -377,3 +377,36 @@ func TestRevokeMySession(t *testing.T) {
 		t.Fatalf("revoke current: %d cleared %v", w.Code, cleared(w))
 	}
 }
+
+// KL-65: sign out all my other sessions; the calling one and other people's stay signed in.
+func TestRevokeMyOtherSessions(t *testing.T) {
+	e := newEnv(t)
+	tok := e.signedIn("asha@tenant-a.example")
+	o1 := e.signedIn("asha@tenant-a.example")
+	o2 := e.signedIn("asha@tenant-a.example")
+	theirs := e.signedIn("bala@tenant-b.example")
+	if w := e.call(http.MethodDelete, "/api/v1/me/sessions", tok); w.Code != 403 {
+		t.Fatalf("no CSRF token: %d", w.Code)
+	}
+	w := e.write(http.MethodDelete, "/api/v1/me/sessions", tok, nil)
+	if w.Code != 200 || cleared(w) || !strings.Contains(w.Body.String(), `"revoked":2`) {
+		t.Fatalf("revoke others: %d %s cleared %v", w.Code, w.Body.String(), cleared(w))
+	}
+	for name, s := range map[string]string{"first other": o1, "second other": o2} {
+		if w := e.call(http.MethodGet, "/api/v1/auth/session", s); w.Code != 401 {
+			t.Fatalf("%s still works: %d", name, w.Code)
+		}
+	}
+	for name, s := range map[string]string{"the calling session": tok, "another user's": theirs} {
+		if w := e.call(http.MethodGet, "/api/v1/auth/session", s); w.Code != 200 {
+			t.Fatalf("%s was signed out: %d", name, w.Code)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.session_revoked' AND entity_type = 'session' AND actor_user_id = $1`, userA1); n != 2 {
+		t.Fatalf("%d audit rows", n)
+	}
+	// Nothing left to sign out.
+	if w := e.write(http.MethodDelete, "/api/v1/me/sessions", tok, nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"revoked":0`) {
+		t.Fatalf("again: %d %s", w.Code, w.Body.String())
+	}
+}

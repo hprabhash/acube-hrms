@@ -2769,3 +2769,15 @@ RED first:
 | --- | --- | --- |
 | Web | `npx vitest run features/auth features/security` | 15 files, 191 tests passed |
 | Web | `tsc --noEmit`; lint | clean; exit 0 |
+
+### IMP-203: sign out all other sessions (KL-65, 2026-12-18)
+
+- **RED:**
+  - `TestRevokeMyOtherSessions` failed: the route was not served (404).
+  - Two of the three KL-65 cases in `security-settings.test.tsx` failed. The third, which checks that no button appears when this is the only session, already passed.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Contract | bundle, generate (Go and TypeScript), `openapi/scripts/check.sh` | passed (exit 0) |
+| Go | `go vet`; `go test -tags integration -count=1 -p 1 ./internal/authn/ ./internal/contract/` | clean; ok (authn 366 s) |
+| Web | `npx vitest run features/security features/auth`; `tsc`; lint | 194 passed; clean; exit 0 |

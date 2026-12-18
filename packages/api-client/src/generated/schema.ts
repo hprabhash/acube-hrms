@@ -4210,7 +4210,11 @@ export type paths = {
         readonly get: operations["listMySessions"];
         readonly put?: never;
         readonly post?: never;
-        readonly delete?: never;
+        /**
+         * Sign out all my other sessions
+         * @description Revokes every live session of the caller except the calling one, each audited as auth.session_revoked (KL-65). The calling session stays signed in.
+         */
+        readonly delete: operations["revokeMyOtherSessions"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -13255,6 +13259,13 @@ export type components = {
         };
         readonly SessionList: {
             readonly data: readonly components["schemas"]["SessionSummary"][];
+        };
+        readonly SessionsRevoked: {
+            /**
+             * Format: int32
+             * @description The number of other sessions signed out.
+             */
+            readonly revoked: number;
         };
         readonly SessionSummary: {
             /** Format: date-time */
@@ -30488,6 +30499,35 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SessionList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly revokeMyOtherSessions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description How many sessions were signed out. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "revoked": 2
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SessionsRevoked"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

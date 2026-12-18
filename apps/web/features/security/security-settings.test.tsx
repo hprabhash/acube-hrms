@@ -38,6 +38,7 @@ function actions(overrides: Partial<SecurityActions> = {}): Mocked {
   return {
     listSessions: vi.fn(async () => ({ kind: "ok" as const, sessions: [current, phone] })),
     revokeSession: vi.fn(async () => ({ kind: "done" as const })),
+    revokeOtherSessions: vi.fn(async () => ({ kind: "done" as const, revoked: 1 })),
     listDevices: vi.fn(async () => ({ kind: "ok" as const, devices: [device] })),
     forgetDevice: vi.fn(async () => ({ kind: "done" as const })),
     changePassword: vi.fn(async () => ({ kind: "done" as const })),
@@ -161,6 +162,30 @@ describe("SecuritySettings", () => {
       expect(a.revokeSession).toHaveBeenCalledWith("s-phone");
       await waitFor(() => expect(within(sessionsRegion()).getAllByRole("listitem")).toHaveLength(1));
       expect(screen.getByRole("status").textContent).toContain("Signed out of Safari on iPhone");
+    });
+
+    it("signs out all other sessions at once and says how many (KL-65)", async () => {
+      const a = actions();
+      const { user } = setup(a);
+      await user.click(await screen.findByRole("button", { name: "Sign out all other sessions" }));
+      expect(a.revokeOtherSessions).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(within(sessionsRegion()).getAllByRole("listitem")).toHaveLength(1));
+      expect(within(sessionsRegion()).getByText("Current")).toBeTruthy();
+      expect(screen.getByRole("status").textContent).toContain("Signed out of 1 other session.");
+      expect(screen.queryByRole("button", { name: "Sign out all other sessions" })).toBeNull();
+    });
+
+    it("offers no sign-out of others when this is the only session (KL-65)", async () => {
+      setup(actions({ listSessions: vi.fn(async () => ({ kind: "ok" as const, sessions: [current] })) }));
+      expect(await screen.findByText("Current")).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Sign out all other sessions" })).toBeNull();
+    });
+
+    it("keeps the list and explains a failed sign-out of others (KL-65)", async () => {
+      const { user } = setup(actions({ revokeOtherSessions: vi.fn(async () => ({ kind: "limited" as const, minutes: 2 })) }));
+      await user.click(await screen.findByRole("button", { name: "Sign out all other sessions" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("Try again in 2 minutes");
+      expect(within(sessionsRegion()).getAllByRole("listitem")).toHaveLength(2);
     });
 
     it("drops a session that had already ended", async () => {

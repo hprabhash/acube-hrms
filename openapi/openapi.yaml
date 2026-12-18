@@ -788,6 +788,41 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+    delete:
+      operationId: revokeMyOtherSessions
+      tags:
+        - My account
+      summary: Sign out all my other sessions
+      description: Revokes every live session of the caller except the calling one, each audited as auth.session_revoked (KL-65). The calling session stays signed in.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own records; another user's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: auth.session_revoked
+      responses:
+        "200":
+          description: How many sessions were signed out.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionsRevoked"
+              example:
+                revoked: 2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/sessions/{sessionId}:
     parameters:
       - name: sessionId
@@ -32739,6 +32774,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SessionSummary"
+    SessionsRevoked:
+      type: object
+      additionalProperties: false
+      required:
+        - revoked
+      properties:
+        revoked:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The number of other sessions signed out.
     TotpEnrolment:
       type: object
       required:

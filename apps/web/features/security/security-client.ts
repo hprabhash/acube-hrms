@@ -57,6 +57,13 @@ export async function revokeMySession(
   return common(r);
 }
 
+/** Signs out every other session of the caller; this one stays (KL-65). */
+export async function revokeMyOtherSessions(api: ApiClient): Promise<{ kind: "done"; revoked: number } | Common> {
+  const r = await attempt(() => api.DELETE("/me/sessions"));
+  if (r?.response.status === 200 && r.data) return { kind: "done", revoked: r.data.revoked };
+  return common(r);
+}
+
 export async function listMyTrustedDevices(
   api: ApiClient,
 ): Promise<{ kind: "ok"; devices: TrustedDevice[] } | Common> {

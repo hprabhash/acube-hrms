@@ -41,6 +41,11 @@ func (x problemResponse) VisitRevokeMySessionResponse(w http.ResponseWriter) err
 	return nil
 }
 
+func (x problemResponse) VisitRevokeMyOtherSessionsResponse(w http.ResponseWriter) error {
+	httpx.WriteProblem(w, x.r, x.p)
+	return nil
+}
+
 // RequestPasswordReset implements requestPasswordReset (AUTH-009). Always 202 with no body, so
 // the response never reveals an account. Both limits count every request; a limited request
 // is answered the same and reaches no account (docs/api/README.md Â§4).
@@ -219,6 +224,43 @@ func (h *Handlers) ListMySessions(ctx context.Context, _ api.ListMySessionsReque
 		return nil, err
 	}
 	return api.ListMySessions200JSONResponse{Body: body}, nil
+}
+
+// RevokeMyOtherSessions implements revokeMyOtherSessions (KL-65): signs out every live session
+// of the caller except the calling one, each audited as auth.session_revoked, in one transaction.
+func (h *Handlers) RevokeMyOtherSessions(ctx context.Context, _ api.RevokeMyOtherSessionsRequestObject) (api.RevokeMyOtherSessionsResponseObject, error) {
+	reqID := httpx.RequestIDFrom(ctx)
+	revoked := int32(0)
+	err := h.withSession(ctx, db.Write, ratelimit.StandardWrite, func(ctx context.Context, tx db.Tx, b db.Binding, _ string) error {
+		ss, err := db.ListSessions(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		for _, s := range ss {
+			if s.ID == b.SessionID {
+				continue
+			}
+			mine, err := db.RevokeSession(ctx, tx, b, s.ID)
+			if err != nil {
+				return err
+			}
+			if !mine {
+				continue
+			}
+			if err := db.RecordAudit(ctx, tx, b, "auth.session_revoked", "session", s.ID, reqID); err != nil {
+				return err
+			}
+			revoked++
+		}
+		return nil
+	})
+	if p, ok := refused(ctx, err); ok {
+		return p, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return api.RevokeMyOtherSessions200JSONResponse{Body: api.SessionsRevoked{Revoked: revoked}}, nil
 }
 
 // RevokeMySession implements revokeMySession: signs out one of the caller's own sessions,
