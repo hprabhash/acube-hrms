@@ -2685,3 +2685,14 @@ A fresh `git clone` of `d7c82df` into a scratch folder, with no `node_modules`, 
 | Stop | `POST /__e2e/shutdown` with the run's token (what Ctrl+C does) | API test PASS, demo exit 0, its database dropped |
 
 Not covered: a machine with no PostgreSQL or Go installed (first-time setup in `docs/development/LOCAL_DATABASE.md` was not repeated), and the dynamic routes (`[id]` pages), which the browser suites cover. Housekeeping: 19 orphaned `acube_test_go_<hex>` databases left by earlier interrupted test and demo runs were dropped (synthetic data only, none had connections). **This broke the standing handoff rule "Do not drop `acube_test_go_*` databases"** (left for the owner, as dropping is destructive); the rule was read only afterwards, and it is reported to the owner. `acube_test_go_template`, `acube_test_go_uploads` and the `acube_test*` databases were not touched. Also, the empty file `78_helpdesk.sql`, committed by mistake at the repository root in `111a431`, was removed (the real test is `db/tests/78_helpdesk.sql`).
+
+### IMP-196: focus on the security page's errors (KL-66, 2026-12-18)
+
+RED first: four new tests in `features/security/security-settings.test.tsx` ("focus on a problem (KL-66)") failed on the focus assertion (focus stayed on the button). After the change:
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web unit | `npx vitest run features/security features/auth` | 15 files, 189 tests passed (axe check included) |
+| Types | `npx tsc --noEmit -p .` | clean |
+| Lint | `npm run lint` | clean (KL-102: the lint gate does not read TypeScript) |
+| Review | labelled Claude self-review | Codex unavailable (usage limit until 11 Jan 2027). Focus moves only when a new problem is set; load failures and success notices are unchanged. |

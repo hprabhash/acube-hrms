@@ -95,6 +95,42 @@ describe("SecuritySettings", () => {
     expect(status.textContent).toBe("");
   });
 
+  describe("focus on a problem (KL-66)", () => {
+    it("moves focus to the alert after a failed sign-out", async () => {
+      const { user } = setup(actions({ revokeSession: vi.fn(async () => ({ kind: "limited" as const, minutes: 3 })) }));
+      await user.click(await screen.findByRole("button", { name: /^Sign out Safari on iPhone/ }));
+      const alert = await screen.findByRole("alert");
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+    });
+
+    it("moves focus to the alert after a failed forget", async () => {
+      const { user } = setup(actions({ forgetDevice: vi.fn(async () => ({ kind: "error" as const })) }));
+      await user.click(await within(devicesRegion()).findByRole("button", { name: /^Forget/ }));
+      const alert = await screen.findByRole("alert");
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+    });
+
+    it("moves focus to the alert after a server error on the password", async () => {
+      const { user } = setup(actions({ changePassword: vi.fn(async () => ({ kind: "error" as const })) }));
+      const region = passwordRegion();
+      await user.click(within(region).getByRole("button", { name: "Change password" }));
+      await user.type(within(region).getByLabelText("Current password"), "Old-Password-1");
+      await user.type(within(region).getByLabelText("New password"), "Brand-New-Pass-42");
+      await user.type(within(region).getByLabelText("Confirm new password"), "Brand-New-Pass-42");
+      await user.click(within(region).getByRole("button", { name: "Save password" }));
+      const alert = await screen.findByRole("alert");
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+    });
+
+    it("moves focus to the alert after a limit on two-step", async () => {
+      const { user } = setup(actions({ startTotp: vi.fn(async () => ({ kind: "limited" as const, minutes: 5 })) }));
+      const region = twoStepRegion();
+      await user.click(await within(region).findByRole("button", { name: /^(Set up|Turn on)/ }));
+      const alert = await screen.findByRole("alert");
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+    });
+  });
+
   describe("sessions", () => {
     it("moves focus to the sessions heading after a sign-out removes the row (M3)", async () => {
       const { user } = setup();

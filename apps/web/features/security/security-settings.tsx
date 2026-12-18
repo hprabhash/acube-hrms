@@ -11,7 +11,7 @@ import { FAILED, limitedProblem, RULE_TEXT } from "@/features/auth/password-rese
 import { cn } from "@/lib/utils";
 import { deviceLabel, formatDate, formatDateTime } from "./format";
 import { GoogleSection, type GoogleActions } from "./google-section";
-import { Busy, buttonClass, cardClass, dangerClass, LoadFailed, LoadingRows, Pill, primaryClass, Section, type Problem } from "./parts";
+import { Busy, buttonClass, cardClass, dangerClass, LoadFailed, LoadingRows, Pill, primaryClass, ProblemNotice, Section, type Problem } from "./parts";
 import type {
   changeMyPassword,
   Common,
@@ -110,11 +110,7 @@ function SessionsSection({
 
   return (
     <Section title="Signed-in sessions" description="Signing out a session ends it at once." headingRef={headingRef}>
-      {problem && (
-        <Notice tone="error" title={problem.title}>
-          {problem.detail}
-        </Notice>
-      )}
+      <ProblemNotice problem={problem} />
       {list.state === "loading" && <LoadingRows />}
       {list.state === "failed" && <LoadFailed what="sessions" problem={list.problem} retry={() => void reload()} />}
       {list.state === "ok" && (
@@ -207,11 +203,7 @@ function DevicesSection({
       description="These browsers skip two-step verification until they expire."
       headingRef={headingRef}
     >
-      {problem && (
-        <Notice tone="error" title={problem.title}>
-          {problem.detail}
-        </Notice>
-      )}
+      <ProblemNotice problem={problem} />
       {list.state === "loading" && <LoadingRows />}
       {list.state === "failed" && <LoadFailed what="trusted browsers" problem={list.problem} retry={() => void reload()} />}
       {list.state === "ok" &&
@@ -344,11 +336,7 @@ function PasswordSection({
         </Button>
       ) : (
         <form noValidate onSubmit={submit} className="grid gap-4">
-          {problem && (
-            <Notice tone="error" title={problem.title}>
-              {problem.detail}
-            </Notice>
-          )}
+          <ProblemNotice problem={problem} />
           <PasswordField
             ref={currentRef}
             label="Current password"
@@ -611,11 +599,7 @@ function TwoStepSection({
           <Pill tone={enabled ? "ok" : "muted"}>{enabled ? "On" : "Off"}</Pill>
         </dd>
       </dl>
-      {problem && (
-        <Notice tone="error" title={problem.title}>
-          {problem.detail}
-        </Notice>
-      )}
+      <ProblemNotice problem={problem} />
 
       {view.step === "idle" && !enabled && (
         <Button

@@ -166,18 +166,23 @@ export function Notice({
   tone,
   title,
   live = true,
+  focusRef,
   children,
 }: {
   tone: keyof typeof TONES;
   title: string;
   /** false inside a live region the page already keeps. */
   live?: boolean;
+  /** Lets the caller move focus to the notice (it is then focusable by script only). */
+  focusRef?: RefObject<HTMLDivElement | null>;
   children?: ReactNode;
 }) {
   const t = TONES[tone];
   const Icon = t.icon;
   return (
     <div
+      ref={focusRef}
+      tabIndex={focusRef ? -1 : undefined}
       role={live ? (tone === "error" ? "alert" : "status") : undefined}
       className={cn("flex gap-3 rounded-lg p-3 text-[13px] leading-5", t.box)}
     >

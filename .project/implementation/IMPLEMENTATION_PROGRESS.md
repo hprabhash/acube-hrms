@@ -368,3 +368,5 @@
   - Email sending and retention stay off; legal details, loans and claims settings were already seeded or are defaults.
   - New `docs/demo/DEMO_GUIDE.md`: sign-ins, journeys per module, expectations.
 - IMP-195: clean-install check (completion plan item 19, now done): a fresh clone followed the README with a frozen install, template, `pnpm demo`, sign-in, every static screen, API reads and a clean stop that dropped the database. All passed; evidence in IMPLEMENTATION_TEST_EVIDENCE. The empty root file `78_helpdesk.sql` was removed.
+- Acceptance triage of the known limitations (2026-12-18): no blockers; 18 to fix before acceptance; 11 stale rows updated (KNOWN_LIMITATIONS, "Acceptance triage").
+- IMP-196: My profile › Security moves focus to the error after a limit or a server error, on sessions, trusted browsers, password and two-step (`ProblemNotice`; `Notice` takes an optional focus ref). KL-66 resolved.

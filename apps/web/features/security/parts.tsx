@@ -1,6 +1,6 @@
 "use client";
 // Shared pieces of My profile · Security: cards, buttons, status pills and list states.
-import { useId, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Loader2 } from "lucide-react";
 import { primaryHover } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,23 @@ import { Notice } from "@/features/auth/form-parts";
 import { cn } from "@/lib/utils";
 
 export type Problem = { title: string; detail?: string };
+
+/**
+ * A card's error. Focus moves to it each time a new problem is set, so keyboard users land on
+ * the message instead of reading on to find it (KL-66, CX-S2W78-R1 L3).
+ */
+export function ProblemNotice({ problem }: { problem: Problem | null }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (problem) ref.current?.focus();
+  }, [problem]);
+  if (!problem) return null;
+  return (
+    <Notice tone="error" title={problem.title} focusRef={ref}>
+      {problem.detail}
+    </Notice>
+  );
+}
 
 export const cardClass = "rounded-xl border border-ac-border bg-ac-card";
 export const buttonClass =
