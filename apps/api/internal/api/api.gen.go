@@ -1500,6 +1500,36 @@ func (e GradeListCtcBandStatus) Valid() bool {
 	}
 }
 
+// Defines values for GrantInvalidationCause.
+const (
+	GrantInvalidationCauseAcceptanceCheckFailed GrantInvalidationCause = "acceptance_check_failed"
+	GrantInvalidationCauseBranchRemoved         GrantInvalidationCause = "branch_removed"
+	GrantInvalidationCauseRecovery              GrantInvalidationCause = "recovery"
+	GrantInvalidationCauseRequesterNotEntitled  GrantInvalidationCause = "requester_not_entitled"
+	GrantInvalidationCauseRoleChanged           GrantInvalidationCause = "role_changed"
+	GrantInvalidationCauseTargetRemoved         GrantInvalidationCause = "target_removed"
+)
+
+// Valid indicates whether the value is a known member of the GrantInvalidationCause enum.
+func (e GrantInvalidationCause) Valid() bool {
+	switch e {
+	case GrantInvalidationCauseAcceptanceCheckFailed:
+		return true
+	case GrantInvalidationCauseBranchRemoved:
+		return true
+	case GrantInvalidationCauseRecovery:
+		return true
+	case GrantInvalidationCauseRequesterNotEntitled:
+		return true
+	case GrantInvalidationCauseRoleChanged:
+		return true
+	case GrantInvalidationCauseTargetRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HandoverCondition.
 const (
 	HandoverConditionDamaged HandoverCondition = "damaged"
@@ -3270,6 +3300,75 @@ func (e ReturnCondition) Valid() bool {
 	}
 }
 
+// Defines values for RoleGrantRequestStatus.
+const (
+	RoleGrantRequestStatusApproved    RoleGrantRequestStatus = "approved"
+	RoleGrantRequestStatusCancelled   RoleGrantRequestStatus = "cancelled"
+	RoleGrantRequestStatusInvalidated RoleGrantRequestStatus = "invalidated"
+	RoleGrantRequestStatusPending     RoleGrantRequestStatus = "pending"
+	RoleGrantRequestStatusRejected    RoleGrantRequestStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the RoleGrantRequestStatus enum.
+func (e RoleGrantRequestStatus) Valid() bool {
+	switch e {
+	case RoleGrantRequestStatusApproved:
+		return true
+	case RoleGrantRequestStatusCancelled:
+		return true
+	case RoleGrantRequestStatusInvalidated:
+		return true
+	case RoleGrantRequestStatusPending:
+		return true
+	case RoleGrantRequestStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoleGrantRequestTriggers.
+const (
+	RoleGrantRequestTriggersA RoleGrantRequestTriggers = "A"
+	RoleGrantRequestTriggersB RoleGrantRequestTriggers = "B"
+	RoleGrantRequestTriggersC RoleGrantRequestTriggers = "C"
+)
+
+// Valid indicates whether the value is a known member of the RoleGrantRequestTriggers enum.
+func (e RoleGrantRequestTriggers) Valid() bool {
+	switch e {
+	case RoleGrantRequestTriggersA:
+		return true
+	case RoleGrantRequestTriggersB:
+		return true
+	case RoleGrantRequestTriggersC:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoleGrantRequestViewerRole.
+const (
+	RoleGrantRequestViewerRoleOther     RoleGrantRequestViewerRole = "other"
+	RoleGrantRequestViewerRoleRequester RoleGrantRequestViewerRole = "requester"
+	RoleGrantRequestViewerRoleTarget    RoleGrantRequestViewerRole = "target"
+)
+
+// Valid indicates whether the value is a known member of the RoleGrantRequestViewerRole enum.
+func (e RoleGrantRequestViewerRole) Valid() bool {
+	switch e {
+	case RoleGrantRequestViewerRoleOther:
+		return true
+	case RoleGrantRequestViewerRoleRequester:
+		return true
+	case RoleGrantRequestViewerRoleTarget:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Rounding.
 const (
 	RoundNearestRupee Rounding = "nearest_rupee"
@@ -3680,22 +3779,22 @@ func (e StatutoryFormatKey) Valid() bool {
 
 // Defines values for StatutoryFormatTag.
 const (
-	C StatutoryFormatTag = "C"
-	K StatutoryFormatTag = "K"
-	P StatutoryFormatTag = "P"
-	S StatutoryFormatTag = "S"
+	StatutoryFormatTagC StatutoryFormatTag = "C"
+	StatutoryFormatTagK StatutoryFormatTag = "K"
+	StatutoryFormatTagP StatutoryFormatTag = "P"
+	StatutoryFormatTagS StatutoryFormatTag = "S"
 )
 
 // Valid indicates whether the value is a known member of the StatutoryFormatTag enum.
 func (e StatutoryFormatTag) Valid() bool {
 	switch e {
-	case C:
+	case StatutoryFormatTagC:
 		return true
-	case K:
+	case StatutoryFormatTagK:
 		return true
-	case P:
+	case StatutoryFormatTagP:
 		return true
-	case S:
+	case StatutoryFormatTagS:
 		return true
 	default:
 		return false
@@ -4443,6 +4542,24 @@ func (e ListProjectsParamsSort) Valid() bool {
 	case MinusStartDate:
 		return true
 	case StartDate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRoleGrantRequestsParamsStatus.
+const (
+	ListRoleGrantRequestsParamsStatusAll     ListRoleGrantRequestsParamsStatus = "all"
+	ListRoleGrantRequestsParamsStatusPending ListRoleGrantRequestsParamsStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ListRoleGrantRequestsParamsStatus enum.
+func (e ListRoleGrantRequestsParamsStatus) Valid() bool {
+	switch e {
+	case ListRoleGrantRequestsParamsStatusAll:
+		return true
+	case ListRoleGrantRequestsParamsStatusPending:
 		return true
 	default:
 		return false
@@ -7240,6 +7357,9 @@ type GradePatch struct {
 	Name   *string       `json:"name,omitempty"`
 	Status *ActiveStatus `json:"status,omitempty"`
 }
+
+// GrantInvalidationCause Why a request lost its binding (v16 11.7, r5 D.8).
+type GrantInvalidationCause string
 
 // GratuityEstimate defines model for GratuityEstimate.
 type GratuityEstimate struct {
@@ -10840,6 +10960,12 @@ type ReportScheduleInput struct {
 	Weekday      *int                 `json:"weekday"`
 }
 
+// RequestPerson defines model for RequestPerson.
+type RequestPerson struct {
+	DisplayName string             `json:"displayName"`
+	UserId      openapi_types.UUID `json:"userId"`
+}
+
 // ResourcePlanner Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate.
 type ResourcePlanner struct {
 	Kpis struct {
@@ -10991,6 +11117,78 @@ type Role struct {
 
 	// Version The role's permission version, raised by every change to its codes (v16 11.7).
 	Version int64 `json:"version"`
+}
+
+// RoleGrantApproval defines model for RoleGrantApproval.
+type RoleGrantApproval struct {
+	// RoleVersion The role version shown with the request; a different one answers 412.
+	RoleVersion int64 `json:"roleVersion"`
+}
+
+// RoleGrantRejection defines model for RoleGrantRejection.
+type RoleGrantRejection struct {
+	// Reason Recorded in the audit log and shown to the requester and the person concerned.
+	Reason string `json:"reason"`
+}
+
+// RoleGrantRequest A role grant waiting for, or given, a second approval (design v16 11.7; 04-04; IMP-198). The viewer facts come from the database and say only what the screen may offer; the decision operations check every rule again.
+type RoleGrantRequest struct {
+	AllBranches bool `json:"allBranches"`
+	Branches    []struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"branches"`
+	DecidedAt *time.Time     `json:"decidedAt"`
+	DecidedBy *RequestPerson `json:"decidedBy"`
+
+	// DecisionReason The reason given with a rejection.
+	DecisionReason    *string                 `json:"decisionReason"`
+	Id                openapi_types.UUID      `json:"id"`
+	InvalidationCause *GrantInvalidationCause `json:"invalidationCause"`
+
+	// MayCancel The viewer requested it and it is pending.
+	MayCancel bool `json:"mayCancel"`
+
+	// MayDecide The viewer may approve or reject it now (an all-branch administrator, signed in with two-step, neither requester nor target, not restricted).
+	MayDecide   bool          `json:"mayDecide"`
+	RequestedAt time.Time     `json:"requestedAt"`
+	RequestedBy RequestPerson `json:"requestedBy"`
+	Role        struct {
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"role"`
+
+	// RoleVersion The role's permission version the request binds; approval needs it.
+	RoleVersion int64 `json:"roleVersion"`
+
+	// RoleVersionNow The role's version now. A difference means the role changed after the request.
+	RoleVersionNow int64                  `json:"roleVersionNow"`
+	Status         RoleGrantRequestStatus `json:"status"`
+
+	// Target The person who would get the role.
+	Target struct {
+		DisplayName string             `json:"displayName"`
+		Email       string             `json:"email"`
+		UserId      openapi_types.UUID `json:"userId"`
+	} `json:"target"`
+
+	// Triggers Why approval is needed: A makes an administrator, B gives may assign for a sensitive code, C gives use of a sensitive code.
+	Triggers   []RoleGrantRequestTriggers `json:"triggers"`
+	ViewerRole RoleGrantRequestViewerRole `json:"viewerRole"`
+}
+
+// RoleGrantRequestStatus defines model for RoleGrantRequest.Status.
+type RoleGrantRequestStatus string
+
+// RoleGrantRequestTriggers defines model for RoleGrantRequest.Triggers.
+type RoleGrantRequestTriggers string
+
+// RoleGrantRequestViewerRole defines model for RoleGrantRequest.ViewerRole.
+type RoleGrantRequestViewerRole string
+
+// RoleGrantRequestList defines model for RoleGrantRequestList.
+type RoleGrantRequestList struct {
+	Data []RoleGrantRequest `json:"data"`
 }
 
 // RoleList defines model for RoleList.
@@ -14443,6 +14641,14 @@ type UpdateRetentionSettingsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListRoleGrantRequestsParams defines parameters for ListRoleGrantRequests.
+type ListRoleGrantRequestsParams struct {
+	Status *ListRoleGrantRequestsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListRoleGrantRequestsParamsStatus defines parameters for ListRoleGrantRequests.
+type ListRoleGrantRequestsParamsStatus string
+
 // CreateShiftParams defines parameters for CreateShift.
 type CreateShiftParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
@@ -14993,6 +15199,12 @@ type UpdatePlannerSettingsJSONRequestBody = PlannerSettingsInput
 
 // UpdateRetentionSettingsJSONRequestBody defines body for UpdateRetentionSettings for application/json ContentType.
 type UpdateRetentionSettingsJSONRequestBody = RetentionPeriods
+
+// ApproveRoleGrantRequestJSONRequestBody defines body for ApproveRoleGrantRequest for application/json ContentType.
+type ApproveRoleGrantRequestJSONRequestBody = RoleGrantApproval
+
+// RejectRoleGrantRequestJSONRequestBody defines body for RejectRoleGrantRequest for application/json ContentType.
+type RejectRoleGrantRequestJSONRequestBody = RoleGrantRejection
 
 // CreateShiftJSONRequestBody defines body for CreateShift for application/json ContentType.
 type CreateShiftJSONRequestBody = ShiftCreate
@@ -16381,6 +16593,18 @@ type ServerInterface interface {
 	// UpdateRetentionSettings Change the data retention periods
 	// (PUT /retention-settings)
 	UpdateRetentionSettings(w http.ResponseWriter, r *http.Request, params UpdateRetentionSettingsParams)
+	// ListRoleGrantRequests Security requests for role grants
+	// (GET /role-grant-requests)
+	ListRoleGrantRequests(w http.ResponseWriter, r *http.Request, params ListRoleGrantRequestsParams)
+	// ApproveRoleGrantRequest Approve a role grant request
+	// (POST /role-grant-requests/{requestId}/approve)
+	ApproveRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// CancelRoleGrantRequest Cancel your role grant request
+	// (POST /role-grant-requests/{requestId}/cancel)
+	CancelRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// RejectRoleGrantRequest Reject a role grant request
+	// (POST /role-grant-requests/{requestId}/reject)
+	RejectRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// ListRoles Roles
 	// (GET /roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
@@ -18969,6 +19193,30 @@ func (_ Unimplemented) GetRetentionSettings(w http.ResponseWriter, r *http.Reque
 // UpdateRetentionSettings Change the data retention periods
 // (PUT /retention-settings)
 func (_ Unimplemented) UpdateRetentionSettings(w http.ResponseWriter, r *http.Request, params UpdateRetentionSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListRoleGrantRequests Security requests for role grants
+// (GET /role-grant-requests)
+func (_ Unimplemented) ListRoleGrantRequests(w http.ResponseWriter, r *http.Request, params ListRoleGrantRequestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveRoleGrantRequest Approve a role grant request
+// (POST /role-grant-requests/{requestId}/approve)
+func (_ Unimplemented) ApproveRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelRoleGrantRequest Cancel your role grant request
+// (POST /role-grant-requests/{requestId}/cancel)
+func (_ Unimplemented) CancelRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectRoleGrantRequest Reject a role grant request
+// (POST /role-grant-requests/{requestId}/reject)
+func (_ Unimplemented) RejectRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32593,6 +32841,117 @@ func (siw *ServerInterfaceWrapper) UpdateRetentionSettings(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ListRoleGrantRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListRoleGrantRequests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRoleGrantRequestsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoleGrantRequests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveRoleGrantRequest operation middleware
+func (siw *ServerInterfaceWrapper) ApproveRoleGrantRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveRoleGrantRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelRoleGrantRequest operation middleware
+func (siw *ServerInterfaceWrapper) CancelRoleGrantRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelRoleGrantRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectRoleGrantRequest operation middleware
+func (siw *ServerInterfaceWrapper) RejectRoleGrantRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectRoleGrantRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -33719,6 +34078,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/users/{userId}/roles/{userRoleId}", wrapper.RevokeUserRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/role-grant-requests", wrapper.ListRoleGrantRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/role-grant-requests/{requestId}/approve", wrapper.ApproveRoleGrantRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/role-grant-requests/{requestId}/reject", wrapper.RejectRoleGrantRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/role-grant-requests/{requestId}/cancel", wrapper.CancelRoleGrantRequest)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees", wrapper.ListEmployees)
@@ -121795,6 +122166,884 @@ func (response UpdateRetentionSettingsdefaultApplicationProblemPlusJSONResponse)
 	return err
 }
 
+type ListRoleGrantRequestsRequestObject struct {
+	Params ListRoleGrantRequestsParams
+}
+
+type ListRoleGrantRequestsResponseObject interface {
+	VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListRoleGrantRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListRoleGrantRequests200JSONResponse struct {
+	Body    RoleGrantRequestList
+	Headers ListRoleGrantRequests200ResponseHeaders
+}
+
+func (response ListRoleGrantRequests200JSONResponse) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleGrantRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleGrantRequests401ApplicationProblemPlusJSONResponse) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleGrantRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleGrantRequests403ApplicationProblemPlusJSONResponse) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleGrantRequests422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleGrantRequests422ApplicationProblemPlusJSONResponse) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleGrantRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListRoleGrantRequests429ApplicationProblemPlusJSONResponse) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRoleGrantRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListRoleGrantRequestsdefaultApplicationProblemPlusJSONResponse) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *ApproveRoleGrantRequestJSONRequestBody
+}
+
+type ApproveRoleGrantRequestResponseObject interface {
+	VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error
+}
+
+type ApproveRoleGrantRequest204Response = NoContentResponse
+
+func (response ApproveRoleGrantRequest204Response) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type ApproveRoleGrantRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest401ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest403ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest404ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest409ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequest412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest412ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest422ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveRoleGrantRequest429ApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRoleGrantRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ApproveRoleGrantRequestdefaultApplicationProblemPlusJSONResponse) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelRoleGrantRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type CancelRoleGrantRequestResponseObject interface {
+	VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error
+}
+
+type CancelRoleGrantRequest204Response = NoContentResponse
+
+func (response CancelRoleGrantRequest204Response) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelRoleGrantRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelRoleGrantRequest401ApplicationProblemPlusJSONResponse) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelRoleGrantRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CancelRoleGrantRequest403ApplicationProblemPlusJSONResponse) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelRoleGrantRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelRoleGrantRequest404ApplicationProblemPlusJSONResponse) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelRoleGrantRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelRoleGrantRequest409ApplicationProblemPlusJSONResponse) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelRoleGrantRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelRoleGrantRequest429ApplicationProblemPlusJSONResponse) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelRoleGrantRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelRoleGrantRequestdefaultApplicationProblemPlusJSONResponse) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *RejectRoleGrantRequestJSONRequestBody
+}
+
+type RejectRoleGrantRequestResponseObject interface {
+	VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error
+}
+
+type RejectRoleGrantRequest204Response = NoContentResponse
+
+func (response RejectRoleGrantRequest204Response) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RejectRoleGrantRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectRoleGrantRequest401ApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectRoleGrantRequest403ApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectRoleGrantRequest404ApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectRoleGrantRequest409ApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RejectRoleGrantRequest422ApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RejectRoleGrantRequest429ApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectRoleGrantRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RejectRoleGrantRequestdefaultApplicationProblemPlusJSONResponse) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRolesRequestObject struct {
 }
 
@@ -128598,6 +129847,18 @@ type StrictServerInterface interface {
 	// UpdateRetentionSettings Change the data retention periods
 	// (PUT /retention-settings)
 	UpdateRetentionSettings(ctx context.Context, request UpdateRetentionSettingsRequestObject) (UpdateRetentionSettingsResponseObject, error)
+	// ListRoleGrantRequests Security requests for role grants
+	// (GET /role-grant-requests)
+	ListRoleGrantRequests(ctx context.Context, request ListRoleGrantRequestsRequestObject) (ListRoleGrantRequestsResponseObject, error)
+	// ApproveRoleGrantRequest Approve a role grant request
+	// (POST /role-grant-requests/{requestId}/approve)
+	ApproveRoleGrantRequest(ctx context.Context, request ApproveRoleGrantRequestRequestObject) (ApproveRoleGrantRequestResponseObject, error)
+	// CancelRoleGrantRequest Cancel your role grant request
+	// (POST /role-grant-requests/{requestId}/cancel)
+	CancelRoleGrantRequest(ctx context.Context, request CancelRoleGrantRequestRequestObject) (CancelRoleGrantRequestResponseObject, error)
+	// RejectRoleGrantRequest Reject a role grant request
+	// (POST /role-grant-requests/{requestId}/reject)
+	RejectRoleGrantRequest(ctx context.Context, request RejectRoleGrantRequestRequestObject) (RejectRoleGrantRequestResponseObject, error)
 	// ListRoles Roles
 	// (GET /roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
@@ -140591,6 +141852,124 @@ func (sh *strictHandler) UpdateRetentionSettings(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateRetentionSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateRetentionSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRoleGrantRequests operation middleware
+func (sh *strictHandler) ListRoleGrantRequests(w http.ResponseWriter, r *http.Request, params ListRoleGrantRequestsParams) {
+	var request ListRoleGrantRequestsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRoleGrantRequests(ctx, request.(ListRoleGrantRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRoleGrantRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRoleGrantRequestsResponseObject); ok {
+		if err := validResponse.VisitListRoleGrantRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveRoleGrantRequest operation middleware
+func (sh *strictHandler) ApproveRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request ApproveRoleGrantRequestRequestObject
+
+	request.RequestId = requestId
+
+	var body ApproveRoleGrantRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveRoleGrantRequest(ctx, request.(ApproveRoleGrantRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveRoleGrantRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveRoleGrantRequestResponseObject); ok {
+		if err := validResponse.VisitApproveRoleGrantRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelRoleGrantRequest operation middleware
+func (sh *strictHandler) CancelRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request CancelRoleGrantRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelRoleGrantRequest(ctx, request.(CancelRoleGrantRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelRoleGrantRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelRoleGrantRequestResponseObject); ok {
+		if err := validResponse.VisitCancelRoleGrantRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectRoleGrantRequest operation middleware
+func (sh *strictHandler) RejectRoleGrantRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request RejectRoleGrantRequestRequestObject
+
+	request.RequestId = requestId
+
+	var body RejectRoleGrantRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectRoleGrantRequest(ctx, request.(RejectRoleGrantRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectRoleGrantRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectRoleGrantRequestResponseObject); ok {
+		if err := validResponse.VisitRejectRoleGrantRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

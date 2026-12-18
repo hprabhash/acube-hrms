@@ -181,6 +181,14 @@ paths:
     $ref: paths/access.yaml#/user-roles
   /users/{userId}/roles/{userRoleId}:
     $ref: paths/access.yaml#/user-role
+  /role-grant-requests:
+    $ref: paths/access.yaml#/role-grant-requests
+  /role-grant-requests/{requestId}/approve:
+    $ref: paths/access.yaml#/role-grant-request-approve
+  /role-grant-requests/{requestId}/reject:
+    $ref: paths/access.yaml#/role-grant-request-reject
+  /role-grant-requests/{requestId}/cancel:
+    $ref: paths/access.yaml#/role-grant-request-cancel
   /employees:
     $ref: paths/people.yaml#/employees
   /employees/{employeeId}:

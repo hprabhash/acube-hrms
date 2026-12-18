@@ -5690,6 +5690,328 @@
     }
    }
   },
+  "/role-grant-requests": {
+   "get": {
+    "operationId": "listRoleGrantRequests",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Security requests for role grants",
+    "description": "The organization's role grants that need a second approval (v16 11.7; design 04-04; IMP-198), newest first, at most 200. Each carries what the caller may do with it. Pending only by default.",
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The request must be in the caller's organization. Who may decide is the database's approver rule (an all-branch administrator signed in with two-step, neither requester nor target, not restricted); cancelling is for the requester only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pending",
+        "all"
+       ],
+       "default": "pending"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoleGrantRequestList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000c9",
+           "role": {
+            "id": "00000000-0000-7000-8000-0000000000c6",
+            "name": "Payroll"
+           },
+           "roleVersion": 2,
+           "roleVersionNow": 2,
+           "target": {
+            "userId": "00000000-0000-7000-8000-0000000000a3",
+            "displayName": "Karthik Raman",
+            "email": "karthik@tenant-a.example"
+           },
+           "requestedBy": {
+            "userId": "00000000-0000-7000-8000-0000000000a1",
+            "displayName": "Asha A"
+           },
+           "requestedAt": "2026-12-07T04:42:00Z",
+           "allBranches": true,
+           "branches": [],
+           "triggers": [
+            "C"
+           ],
+           "status": "pending",
+           "decidedBy": null,
+           "decidedAt": null,
+           "decisionReason": null,
+           "invalidationCause": null,
+           "mayDecide": true,
+           "mayCancel": false,
+           "viewerRole": "other"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/role-grant-requests/{requestId}/approve": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "approveRoleGrantRequest",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Approve a role grant request",
+    "description": "Grants the role as requested, bound to the role version shown (`412` when it differs). The database checks the requester, the person and the branches again: if anything changed, the request is invalidated (`409 invalidated`, kept). A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The request must be in the caller's organization. Who may decide is the database's approver rule (an all-branch administrator signed in with two-step, neither requester nor target, not restricted); cancelling is for the requester only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "role_grant.approved",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleGrantApproval"
+       },
+       "example": {
+        "roleVersion": 2
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/role-grant-requests/{requestId}/reject": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "rejectRoleGrantRequest",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Reject a role grant request",
+    "description": "Rejects it with a reason (1 to 500 characters), which the requester and the person concerned are told of. Eligibility as for approval (`403 approver_ineligible`); a decided request is `409`.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The request must be in the caller's organization. Who may decide is the database's approver rule (an all-branch administrator signed in with two-step, neither requester nor target, not restricted); cancelling is for the requester only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "role_grant.rejected",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleGrantRejection"
+       },
+       "example": {
+        "reason": "Payroll access isn't needed for this role"
+       }
+      }
+     }
+    },
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/role-grant-requests/{requestId}/cancel": {
+   "parameters": [
+    {
+     "name": "requestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "cancelRoleGrantRequest",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Cancel your role grant request",
+    "description": "The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The request must be in the caller's organization. Who may decide is the database's approver rule (an all-branch administrator signed in with two-step, neither requester nor target, not restricted); cancelling is for the requester only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "role_grant.cancelled",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/employees": {
    "get": {
     "operationId": "listEmployees",
@@ -49063,6 +49385,257 @@
        "type": "string",
        "format": "uuid"
       }
+     }
+    }
+   },
+   "RequestPerson": {
+    "type": "object",
+    "required": [
+     "userId",
+     "displayName"
+    ],
+    "properties": {
+     "userId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "displayName": {
+      "type": "string"
+     }
+    }
+   },
+   "GrantInvalidationCause": {
+    "type": "string",
+    "description": "Why a request lost its binding (v16 11.7, r5 D.8).",
+    "enum": [
+     "role_changed",
+     "requester_not_entitled",
+     "target_removed",
+     "branch_removed",
+     "recovery",
+     "acceptance_check_failed"
+    ]
+   },
+   "RoleGrantRequest": {
+    "type": "object",
+    "description": "A role grant waiting for, or given, a second approval (design v16 11.7; 04-04; IMP-198). The viewer facts come from the database and say only what the screen may offer; the decision operations check every rule again.",
+    "required": [
+     "id",
+     "role",
+     "roleVersion",
+     "roleVersionNow",
+     "target",
+     "requestedBy",
+     "requestedAt",
+     "allBranches",
+     "branches",
+     "triggers",
+     "status",
+     "decidedBy",
+     "decidedAt",
+     "decisionReason",
+     "invalidationCause",
+     "mayDecide",
+     "mayCancel",
+     "viewerRole"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "role": {
+      "type": "object",
+      "required": [
+       "id",
+       "name"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "roleVersion": {
+      "type": "integer",
+      "format": "int64",
+      "description": "The role's permission version the request binds; approval needs it."
+     },
+     "roleVersionNow": {
+      "type": "integer",
+      "format": "int64",
+      "description": "The role's version now. A difference means the role changed after the request."
+     },
+     "target": {
+      "type": "object",
+      "description": "The person who would get the role.",
+      "required": [
+       "userId",
+       "displayName",
+       "email"
+      ],
+      "properties": {
+       "userId": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "displayName": {
+        "type": "string"
+       },
+       "email": {
+        "type": "string"
+       }
+      }
+     },
+     "requestedBy": {
+      "$ref": "#/components/schemas/RequestPerson"
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "allBranches": {
+      "type": "boolean"
+     },
+     "branches": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "name"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "name": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "triggers": {
+      "type": "array",
+      "description": "Why approval is needed: A makes an administrator, B gives may assign for a sensitive code, C gives use of a sensitive code.",
+      "items": {
+       "type": "string",
+       "enum": [
+        "A",
+        "B",
+        "C"
+       ]
+      }
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "pending",
+       "approved",
+       "rejected",
+       "cancelled",
+       "invalidated"
+      ]
+     },
+     "decidedBy": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/RequestPerson"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "decisionReason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The reason given with a rejection."
+     },
+     "invalidationCause": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/GrantInvalidationCause"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "mayDecide": {
+      "type": "boolean",
+      "description": "The viewer may approve or reject it now (an all-branch administrator, signed in with two-step, neither requester nor target, not restricted)."
+     },
+     "mayCancel": {
+      "type": "boolean",
+      "description": "The viewer requested it and it is pending."
+     },
+     "viewerRole": {
+      "type": "string",
+      "enum": [
+       "requester",
+       "target",
+       "other"
+      ]
+     }
+    }
+   },
+   "RoleGrantRequestList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+       "$ref": "#/components/schemas/RoleGrantRequest"
+      }
+     }
+    }
+   },
+   "RoleGrantApproval": {
+    "type": "object",
+    "required": [
+     "roleVersion"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "roleVersion": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 1,
+      "description": "The role version shown with the request; a different one answers 412."
+     }
+    }
+   },
+   "RoleGrantRejection": {
+    "type": "object",
+    "required": [
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Recorded in the audit log and shown to the requester and the person concerned."
      }
     }
    },

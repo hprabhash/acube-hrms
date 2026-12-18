@@ -703,3 +703,15 @@ Fallback review findings (independent Claude review, read-only), all assessed as
 | R-194-6 | Low | Asha's sign-in headroom is 9 of 10 in TestSeedDemo | Accepted; the guide warns the tester about the limit after start-up | None |
 | R-194-7 | Low | The payroll seed's Asha session is near the 60 writes a minute limit | Accepted: the statutory numbers were moved to Priya's session to keep the margin; the tests pass | None |
 | R-194-8 | Low | `9000000096` looks like a mobile number | Accepted: it is the browser seed's pattern (`90000000NN`) | None |
+
+## IMP-198/199 security requests for role grants, 2026-12-18
+
+Codex unavailable (usage limit until 11 Jan 2027). An `ecc:security-reviewer` subagent reviewed the uncommitted change read-only. It is not an independent review. No Critical or High findings.
+
+- **M1 (fixed):** the list showed every company request, with the target's email, to a branch-limited holder of `access.roles.assign`. The user reads are branch-scoped (00018). The list now shows only the requests the viewer made, those about themselves, and those about people their scope covers (`current_user_covers_user`). Test 105 asserts it.
+- **M2 (accepted, deliberate):** the person concerned sees their own pending grant request. Design 04-04 has the state "You are the person concerned", and the rejection already notifies them. KL-21's rule applies to containment (account-action) requests, not grants.
+- **L3 (accepted):** `may_decide` also requires that the viewer is not restricted, which approval checks and rejection does not. A restricted administrator is therefore not offered Reject. This fails safe.
+- **L4 (accepted):** cancelling also needs `access.roles.assign` in the API; a requester who lost it gets 404. This fails safe.
+- **L5 (moot):** `role_grant_requests` references roles and users without cascade, so they cannot be deleted under a request.
+- **L6 (fixed):** a missing body on approve or reject answers 422, not a nil dereference.
+- **L7 (recorded):** the spec deviations (204, 409 `invalidated`) are in the as-built notes.

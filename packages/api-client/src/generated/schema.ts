@@ -7167,6 +7167,92 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/role-grant-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Security requests for role grants
+         * @description The organization's role grants that need a second approval (v16 11.7; design 04-04; IMP-198), newest first, at most 200. Each carries what the caller may do with it. Pending only by default.
+         */
+        readonly get: operations["listRoleGrantRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/role-grant-requests/{requestId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a role grant request
+         * @description Grants the role as requested, bound to the role version shown (`412` when it differs). The database checks the requester, the person and the branches again: if anything changed, the request is invalidated (`409 invalidated`, kept). A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
+         */
+        readonly post: operations["approveRoleGrantRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/role-grant-requests/{requestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel your role grant request
+         * @description The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.
+         */
+        readonly post: operations["cancelRoleGrantRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/role-grant-requests/{requestId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a role grant request
+         * @description Rejects it with a reason (1 to 500 characters), which the requester and the person concerned are told of. Eligibility as for approval (`403 approver_ineligible`); a decided request is `409`.
+         */
+        readonly post: operations["rejectRoleGrantRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -9936,6 +10022,11 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        /**
+         * @description Why a request lost its binding (v16 11.7, r5 D.8).
+         * @enum {string}
+         */
+        readonly GrantInvalidationCause: "role_changed" | "requester_not_entitled" | "target_removed" | "branch_removed" | "recovery" | "acceptance_check_failed";
         readonly GratuityEstimate: {
             readonly capped: boolean;
             readonly eligible: boolean;
@@ -12617,6 +12708,11 @@ export type components = {
             readonly sendTime: string;
             readonly weekday?: number | null;
         };
+        readonly RequestPerson: {
+            readonly displayName: string;
+            /** Format: uuid */
+            readonly userId: string;
+        };
         /** @description Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate. */
         readonly ResourcePlanner: {
             readonly kpis: {
@@ -12750,6 +12846,72 @@ export type components = {
              * @description The role's permission version, raised by every change to its codes (v16 11.7).
              */
             readonly version: number;
+        };
+        readonly RoleGrantApproval: {
+            /**
+             * Format: int64
+             * @description The role version shown with the request; a different one answers 412.
+             */
+            readonly roleVersion: number;
+        };
+        readonly RoleGrantRejection: {
+            /** @description Recorded in the audit log and shown to the requester and the person concerned. */
+            readonly reason: string;
+        };
+        /** @description A role grant waiting for, or given, a second approval (design v16 11.7; 04-04; IMP-198). The viewer facts come from the database and say only what the screen may offer; the decision operations check every rule again. */
+        readonly RoleGrantRequest: {
+            readonly allBranches: boolean;
+            readonly branches: readonly {
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            }[];
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decidedBy: components["schemas"]["RequestPerson"] | null;
+            /** @description The reason given with a rejection. */
+            readonly decisionReason: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly invalidationCause: components["schemas"]["GrantInvalidationCause"] | null;
+            /** @description The viewer requested it and it is pending. */
+            readonly mayCancel: boolean;
+            /** @description The viewer may approve or reject it now (an all-branch administrator, signed in with two-step, neither requester nor target, not restricted). */
+            readonly mayDecide: boolean;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            readonly requestedBy: components["schemas"]["RequestPerson"];
+            readonly role: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+            /**
+             * Format: int64
+             * @description The role's permission version the request binds; approval needs it.
+             */
+            readonly roleVersion: number;
+            /**
+             * Format: int64
+             * @description The role's version now. A difference means the role changed after the request.
+             */
+            readonly roleVersionNow: number;
+            /** @enum {string} */
+            readonly status: "pending" | "approved" | "rejected" | "cancelled" | "invalidated";
+            /** @description The person who would get the role. */
+            readonly target: {
+                readonly displayName: string;
+                readonly email: string;
+                /** Format: uuid */
+                readonly userId: string;
+            };
+            /** @description Why approval is needed: A makes an administrator, B gives may assign for a sensitive code, C gives use of a sensitive code. */
+            readonly triggers: readonly ("A" | "B" | "C")[];
+            /** @enum {string} */
+            readonly viewerRole: "requester" | "target" | "other";
+        };
+        readonly RoleGrantRequestList: {
+            readonly data: readonly components["schemas"]["RoleGrantRequest"][];
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
@@ -41426,6 +41588,153 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listRoleGrantRequests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: "pending" | "all";
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000c9",
+                     *           "role": {
+                     *             "id": "00000000-0000-7000-8000-0000000000c6",
+                     *             "name": "Payroll"
+                     *           },
+                     *           "roleVersion": 2,
+                     *           "roleVersionNow": 2,
+                     *           "target": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a3",
+                     *             "displayName": "Karthik Raman",
+                     *             "email": "karthik@tenant-a.example"
+                     *           },
+                     *           "requestedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "requestedAt": "2026-12-07T04:42:00Z",
+                     *           "allBranches": true,
+                     *           "branches": [],
+                     *           "triggers": [
+                     *             "C"
+                     *           ],
+                     *           "status": "pending",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionReason": null,
+                     *           "invalidationCause": null,
+                     *           "mayDecide": true,
+                     *           "mayCancel": false,
+                     *           "viewerRole": "other"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RoleGrantRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approveRoleGrantRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "roleVersion": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleGrantApproval"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelRoleGrantRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectRoleGrantRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Payroll access isn't needed for this role"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleGrantRejection"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

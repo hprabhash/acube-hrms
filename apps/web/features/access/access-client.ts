@@ -38,3 +38,14 @@ export const enableUser = (api: ApiClient, userId: string) =>
   call<Account | Pending>(() => api.POST("/users/{userId}/enable", { params: { path: { userId } } }));
 export const signOutEverywhere = (api: ApiClient, userId: string) =>
   call<undefined>(() => api.DELETE("/users/{userId}/sessions", { params: { path: { userId } } }));
+
+// Security requests for role grants (04-04; IMP-199, KL-75).
+export type GrantRequest = Schemas["RoleGrantRequest"];
+export const listGrantRequests = async (api: ApiClient, status: "pending" | "all") =>
+  rows<GrantRequest>(await call(() => api.GET("/role-grant-requests", { params: { query: { status } } })));
+export const approveGrantRequest = (api: ApiClient, requestId: string, roleVersion: number) =>
+  call<undefined>(() => api.POST("/role-grant-requests/{requestId}/approve", { params: { path: { requestId } }, body: { roleVersion } }));
+export const rejectGrantRequest = (api: ApiClient, requestId: string, reason: string) =>
+  call<undefined>(() => api.POST("/role-grant-requests/{requestId}/reject", { params: { path: { requestId } }, body: { reason } }));
+export const cancelGrantRequest = (api: ApiClient, requestId: string) =>
+  call<undefined>(() => api.POST("/role-grant-requests/{requestId}/cancel", { params: { path: { requestId } } }));

@@ -1,10 +1,10 @@
 // Users & roles (04-01 roles and permissions, 04-02 a person's access, 04-03 grant a role;
-// AUTH-013, RBAC-001 to RBAC-006). Security requests and signed-in sessions (04-04, the
-// "Signed in now" tab) wait for their API operations (KL-75).
+// AUTH-013, RBAC-001 to RBAC-006) and 04-04 Security requests for role grants (IMP-199). Account
+// action requests and the "Signed in now" tab wait for their API operations (KL-75).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { PeopleScreen, RolesScreen } from "@/features/access/screens";
+import { PeopleScreen, RolesScreen, SecurityRequestsScreen } from "@/features/access/screens";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Users & roles" };
@@ -15,6 +15,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const tabs = [
     ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
     ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
+    ...(can("access.roles.assign") ? [{ id: "requests", label: "Security requests" }] : []),
   ];
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
   return (
@@ -28,7 +29,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         {tab ? (
           <>
             <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} />
-            {tab === "roles" ? <RolesScreen csrfToken={session.csrfToken} /> : <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} />}
+            {tab === "roles" ? (
+              <RolesScreen csrfToken={session.csrfToken} />
+            ) : tab === "requests" ? (
+              <SecurityRequestsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
+            ) : (
+              <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} />
+            )}
           </>
         ) : (
           <NoAccess what="users and roles" />

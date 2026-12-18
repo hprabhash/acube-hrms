@@ -6144,3 +6144,73 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
 - No Critical or High.
 - **Medium (accepted):** the sign-in headroom on `orgadmin@` and `hr@`. By count they are at 8 of 10. No full run hit "Too many attempts". If later journeys add sign-ins to these accounts, give them accounts of their own.
 - **Low (accepted):** a payroll failure skips the after-payroll journeys. That is intended by `dependencies`.
+### IMP-198 and IMP-199: Security requests for role grants (KL-75; design 04-04; v16 11.7, r5 F.2), spec
+
+**Why:** a grant that needs a second approval (Triggers A to C) returns 202 and a pending `role_grant_requests` row, but nothing in the API or the app lists it or decides it. The person never gets the access. The database already holds the whole rule set: `admin_approve_role_grant` (approver rules, version binding, invalidation, audit, notifications), `admin_reject_role_grant` (reason 1–500) and `admin_cancel_role_grant` (requester only). This unit adds the reads, the contract and the screen. No rule is invented, and no permission code, notification type or audit action is added.
+
+**IMP-198, database and API.**
+- Migration 00091: `app.list_role_grant_requests(p_status text)`, SECURITY DEFINER, for the bound session's company only. It needs use of `access.roles.assign`, otherwise ACB04. `p_status` is `pending` or NULL for all. It returns per row the request with:
+  - the role's name, the recorded version and the version now;
+  - the target's display name and email, and the requester's display name, from `users`;
+  - the branch names in the request;
+  - the triggers, status, decider, decided time, rejection reason and invalidation cause;
+  - three viewer facts computed in the database:
+    - `may_decide`: `current_user_may_decide_grant` and not `is_restricted`, for the viewer's own session;
+    - `may_cancel`: the viewer is the requester and the request is pending;
+    - `viewer_role`: one of `requester`, `target` or `other`.
+  - Newest first; at most 200 rows (the list is not paged; the volume is small).
+  - It writes nothing. The UI shows only what these facts allow, and the decide functions check everything again (design rule 0.1).
+- Contract (tag Access):
+  - `GET /role-grant-requests?status=pending|all` (default `pending`) → `{ data: RoleGrantRequest[] }`.
+  - `POST /role-grant-requests/{requestId}/approve` with body `{ roleVersion }`.
+  - `POST /role-grant-requests/{requestId}/reject` with body `{ reason }` (1–500 characters).
+  - `POST /role-grant-requests/{requestId}/cancel`.
+  - Each POST answers 200 with the request as it now stands; a request invalidated by approval answers 200 with `status: invalidated` and its cause.
+  - Errors: 409 with code `already_decided`, `request_invalidated` or `no_change`; 412 `stale` for a role version that no longer matches (ACB06); 403 for recorded refusals (`approver_ineligible`, `restricted_actor`, through the existing refusal mapping); 404 for an absent or foreign request, or a caller without the permission (ACB04, generic); 401 for a session without two-step where the database demands it (`current_session_verified`, inside `may_decide`).
+  - Idempotency follows the existing access writes.
+- Go: `internal/access` handlers `ListRoleGrantRequests`, `ApproveRoleGrantRequest`, `RejectRoleGrantRequest`, `CancelRoleGrantRequest`.
+- Tests (RED first):
+  - a database test: the list, its permission and the viewer facts, and tenant isolation;
+  - Go integration tests: the gated grant through to approval, giving the person the role; reject with a reason; cancel by the requester only; the requester and the target cannot approve (403 `approver_ineligible`); a stale version answers 412; a role changed after the request becomes invalidated; already decided answers 409; another company's request answers 404.
+
+**IMP-199, the screen** (Admin › Users & roles, a third tab "Security requests" with the pending count):
+- **Filter:** Pending or All.
+- **Table:** request ("Grant <role>", branches and version, "sensitive" when Trigger B or C), for (name), requested by, requested (date and time, no wrap), and status pill (amber Pending, red Rejected, neutral Cancelled, Invalidated and Approved).
+- **Detail sheet**, in the states of 04-04:
+  - "You may approve": Approve, plus Reject with a required reason and an "n / 500" counter;
+  - "You requested it": Cancel request;
+  - "You are the person concerned": no actions;
+  - "You can't approve security requests": for a viewer who is neither requester nor target and has `may_decide` false;
+  - Invalidated: its cause in words, for example "Role changed from version n to m after this request".
+  - Answers: "This request was already decided" on 409, with a refresh; "Approval binds role version n" is shown.
+- **Grant dialog:** after a 202, the success message names the Security requests tab.
+- No optimistic UI: each action shows "Saving…" until the server answers.
+- Tests: unit tests and axe on the tab, the sheet's states and the reject dialog. The real-API journey: a gated grant by one org admin, approved by a second, all-branch, two-step org admin, after which the person's access shows the role.
+
+**Not in this unit (KL-75 stays partly open):**
+- Re-enable and other account-action requests (`admin_*_account_action`), which carry KL-21's rule that the target of a pending containment request must not list it.
+- Role-change requests from role editing.
+- The "Signed in now" tab.
+
+### IMP-198 and IMP-199 as built: Security requests for role grants (2026-12-18)
+
+- Migration 00091 `app.list_role_grant_requests` as specified (catalogue 529 to 530, fingerprint `530 3afffc219e1149048f8ff993cdd70e48`).
+- **Deviations from the spec:**
+  - The decision POSTs answer **204**, not 200 with the request; the screen reloads the list. Reading one request back would need a second read function, since the list is capped at 200.
+  - An approval that invalidates the request answers **409 `invalidated`** (committed), through the existing outcome mapping, not 200.
+  - The tab label has no pending count: the count would need a read on every page load of Users & roles. The tab shows the count in its list.
+  - The real-API journey and a demo request move to IMP-200: they need a second seeded administrator with an authenticator.
+- Words: `approver_ineligible` added to the access refusals; the grant dialog's 202 message now names the Security requests tab.
+
+### IMP-200: Security requests in the browser seed, the demo and a real-API journey (follow-up to IMP-198/199), spec
+
+- **Seed helper:** `apitest.(*Env).TenantTOTP(userID, base32)` gives a tenant user a confirmed authenticator with a fixed key, sealed as the app seals it (`identity.TOTPSecretContext`). It is used only in seeds, like the platform demo's `PlatformDemoTOTP`.
+- **Browser seed (`SeedBrowser`):** per company, two organisation administrators with authenticators, `secadmin1@` and `secadmin2@` (fixed fictional keys, distinct per account), each with the real `org_admin` role. They have accounts of their own, which keeps each identifier under the sign-in limit (IMP-184).
+- **Real-API journey `e2e/real-api/security-requests.spec.ts`:**
+  1. `secadmin1` signs in with the authenticator and grants HR to the colleague, `chitra@`. The answer is "Request sent for approval … under Security requests".
+  2. In Security requests, `secadmin1` sees "You requested this", with Cancel and without Approve.
+  3. `secadmin2` signs in in a second browser context, opens the request and approves it.
+  4. The list empties, and the colleague's access shows HR.
+  - Each project works in its own company, as the other access journeys do.
+- **Demo (`SeedDemo`):** Acubetech gets a second organisation administrator, Kavitha Rao (`kavitha.rao@acubetech.example`, fixed demo key in the guide), and a pending request by the company owner. That request grants HR to an employee who has an account, so the tester can approve or reject it in Security requests. `docs/demo/DEMO_GUIDE.md` and `LOCAL_DEMO.md` say how.
+- Synthetic data only.

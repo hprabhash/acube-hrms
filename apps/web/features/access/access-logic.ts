@@ -52,6 +52,8 @@ const REFUSALS: Record<string, string> = {
   not_dominant: "This person holds rights you may not assign, so you can't act on their access. Ask an administrator with broader rights.",
   delegation_last_admin: "At least one active organisation administrator must remain. Add or approve another administrator first.",
   restricted_actor: "You can't act on this account while its account recovery is open.",
+  approver_ineligible:
+    "You can't decide this request. Only an organisation administrator with all-branch access, signed in with two-step verification, who neither asked for it nor is the person concerned, may.",
 };
 
 /** Words for a recorded refusal (docs/api/ERRORS.md, access refusals). */

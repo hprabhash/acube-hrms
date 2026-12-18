@@ -761,7 +761,7 @@ function GrantDialog({
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(grantProblem(r, name));
-    if (isPending(r.data)) return onDone(`Request sent for approval. ${role.name} for ${name} is waiting for a second administrator.`);
+    if (isPending(r.data)) return onDone(`Request sent for approval. ${role.name} for ${name} is waiting for a second administrator, under Security requests.`);
     onDone(`${role.name} granted.`);
   }
 

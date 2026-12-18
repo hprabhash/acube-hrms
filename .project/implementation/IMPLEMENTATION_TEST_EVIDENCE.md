@@ -2708,3 +2708,29 @@ RED first: "finds a manager anywhere in the directory by name (KL-81)" in `featu
 | Lint | `npm run lint` | exit 0 |
 | Not run | real-API `employees.spec.ts` | its Change position steps do not touch the manager field; run in the final real-API gate |
 | Review | labelled Claude self-review | Codex unavailable. Checked: `q` matches name or employee ID (contract); the select keeps today's manager and the last choice when a later search drops them. |
+
+### Final gates, first pass (2026-12-18)
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` at `28cc33b` (migration 90) | ALL DATABASE TESTS PASSED (7 min 34 s) |
+| Contract | bundle, `go generate`, `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED, no drift |
+| Go | `gofmt -l`, `go vet -tags integration ./...`, then `go test -tags integration -count=1 -p 1` package by package (77 packages) at `a30d34d` | 63 ok, 14 without tests, 0 failed (`authn` 196 s, `payroll` 174 s) |
+
+### IMP-198 and IMP-199: Security requests for role grants (KL-75, 2026-12-18)
+
+RED first:
+- the database test `db/tests/105_role_grant_request_list.sql` failed on the missing function;
+- the Go test `TestRoleGrantRequests` was written before the handlers, and its first runs found that an unknown `status` query was read as pending (fixed: 422);
+- the web tests `features/access/security-requests.test.tsx` failed on the missing module.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` (migration 91: up, down, up) | ALL DATABASE TESTS PASSED (126 PASS lines; catalogue `530 3afffc219e1149048f8ff993cdd70e48`) |
+| Template | `db/scripts/go-test-template.sh` | version 91 |
+| Contract | bundle, generate, `openapi/scripts/check.sh`; `db/scripts/check-*.mjs` | 448 operations; all passed |
+| Go | `go vet -tags integration ./...`; `go test -tags integration -count=1 -p 1 ./internal/access/ ./internal/contract/ ./internal/archtest/ ./internal/api/` | clean; ok |
+| Web | `npx vitest run features/access`; `npx tsc --noEmit -p .`; `npm run lint` | 3 files, 30 tests passed; clean; exit 0 |
+| Data dictionary | `generate-data-dictionary.sh`, then `--check` | current |
+| Not run | real-API journey | moved to IMP-200 (a second seeded administrator with an authenticator) |
+- After the review: list branch-scoped (M1) and a nil-body guard (L6). Database tests 105, 10 and 20 passed again on a fresh copy, the Go template was rebuilt at version 91, and `go test ./internal/access/` passed.

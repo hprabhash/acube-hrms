@@ -425,3 +425,149 @@ user-role:
       "204": *r204
       "404": *r404
       "409": *r409
+
+_grantRequestParam: &grantRequestParam
+  - name: requestId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_rolesAssign: &rolesAssign
+  permission: access.roles.assign
+  scopes: [branch, all]
+  resourceCheck: >-
+    The request must be in the caller's organization. Who may decide is the database's approver rule
+    (an all-branch administrator signed in with two-step, neither requester nor target, not restricted);
+    cancelling is for the requester only.
+
+role-grant-requests:
+  get:
+    operationId: listRoleGrantRequests
+    tags: [Access]
+    summary: Security requests for role grants
+    description: >-
+      The organization's role grants that need a second approval (v16 11.7; design 04-04; IMP-198),
+      newest first, at most 200. Each carries what the caller may do with it. Pending only by default.
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, all]
+          default: pending
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/RoleGrantRequestList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c9
+                  role: { id: 00000000-0000-7000-8000-0000000000c6, name: Payroll }
+                  roleVersion: 2
+                  roleVersionNow: 2
+                  target: { userId: 00000000-0000-7000-8000-0000000000a3, displayName: Karthik Raman, email: karthik@tenant-a.example }
+                  requestedBy: { userId: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+                  requestedAt: "2026-12-07T04:42:00Z"
+                  allBranches: true
+                  branches: []
+                  triggers: [C]
+                  status: pending
+                  decidedBy: null
+                  decidedAt: null
+                  decisionReason: null
+                  invalidationCause: null
+                  mayDecide: true
+                  mayCancel: false
+                  viewerRole: other
+      "422": *r422
+
+role-grant-request-approve:
+  parameters: *grantRequestParam
+  post:
+    operationId: approveRoleGrantRequest
+    tags: [Access]
+    summary: Approve a role grant request
+    description: >-
+      Grants the role as requested, bound to the role version shown (`412` when it differs). The
+      database checks the requester, the person and the branches again: if anything changed, the
+      request is invalidated (`409 invalidated`, kept). A caller who may not decide gets `403
+      approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is
+      `409 already_decided`, an invalidated one `409 request_invalidated`.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_grant.approved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleGrantApproval"
+          example:
+            roleVersion: 2
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+
+role-grant-request-reject:
+  parameters: *grantRequestParam
+  post:
+    operationId: rejectRoleGrantRequest
+    tags: [Access]
+    summary: Reject a role grant request
+    description: >-
+      Rejects it with a reason (1 to 500 characters), which the requester and the person concerned
+      are told of. Eligibility as for approval (`403 approver_ineligible`); a decided request is `409`.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_grant.rejected
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleGrantRejection"
+          example:
+            reason: Payroll access isn't needed for this role
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+role-grant-request-cancel:
+  parameters: *grantRequestParam
+  post:
+    operationId: cancelRoleGrantRequest
+    tags: [Access]
+    summary: Cancel your role grant request
+    description: The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_grant.cancelled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
