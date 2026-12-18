@@ -239,3 +239,18 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$WITH d AS (DELETE FROM timesh
 -- Done % takes 0 to 100 only.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, $q$UPDATE timesheet_entries SET done_percent = 101 WHERE week_id = (SELECT id FROM wk WHERE name = 'long') RETURNING 'ok'$q$),
   'error 23514', 'Done % is 0 to 100');
+
+-- 8. KL-136 (IMP-210): nobody is reminded for a week with no working day left for them: every day
+-- a weekly off, a published holiday or approved full-day leave. A half day still counts.
+INSERT INTO leave_types (id, tenant_id, code, name, paid, annual_days) VALUES ('00000000-0000-7000-8000-0000000099e1', :A, 'TRL', 'Rules leave', true, 30);
+INSERT INTO leave_requests (tenant_id, employee_id, leave_type_id, start_date, end_date, start_half, end_half, days, status) VALUES
+  (:A, :asha, '00000000-0000-7000-8000-0000000099e1', '2031-03-03', '2031-03-07', 'full', 'full', 5, 'approved'),
+  (:A, :asha, '00000000-0000-7000-8000-0000000099e1', '2031-03-10', '2031-03-14', 'full', 'first_half', 4.5, 'approved'),
+  (:A, :asha, '00000000-0000-7000-8000-0000000099e1', '2031-03-17', '2031-03-20', 'full', 'full', 4, 'approved'),
+  (:A, :asha, '00000000-0000-7000-8000-0000000099e1', '2031-03-24', '2031-03-28', 'full', 'full', 5, 'rejected');
+INSERT INTO holiday_calendars (id, tenant_id, year, status, published_at) VALUES ('00000000-0000-7000-8000-0000000099e2', :A, 2031, 'published', now());
+INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name) VALUES (:A, '00000000-0000-7000-8000-0000000099e2', '2031-03-21', 'Rules holiday');
+SELECT pg_temp.assert_eq(pg_temp.run_job('2031-03-07 17:00+05:30'), '0 0', 'on leave all week: no reminder');
+SELECT pg_temp.assert_eq(pg_temp.run_job('2031-03-14 17:00+05:30'), '1 0', 'half of Friday worked: reminded');
+SELECT pg_temp.assert_eq(pg_temp.run_job('2031-03-21 17:00+05:30'), '0 0', 'leave and a holiday cover the week: no reminder');
+SELECT pg_temp.assert_eq(pg_temp.run_job('2031-03-28 17:00+05:30'), '1 0', 'rejected leave does not count');

@@ -2859,3 +2859,15 @@ RED first:
 | Template | `go-test-template.sh` | version 94 |
 | Go | `go test -tags integration -count=1 -p 1 ./internal/attendance/` | ok |
 | Not yet run | the full database gate for 00093 and 00094 | next gate |
+
+### IMP-210: timesheet reminders respect leave, holidays and weekly offs (KL-136, 2026-12-18)
+
+- **RED:** section 8 of `db/tests/99_timesheet_rules.sql` failed without migration 00095: "on leave all week: no reminder (expected 0 0, got 1 0)".
+- **First green attempt:** error 42883. `= ANY (SELECT …)` compared the day to the array; fixed with `coalesce(…, '{}')`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | tests 99 and 10 on fresh copies with 00095 applied | PASS (fingerprint unchanged) |
+| Template | `go-test-template.sh` | version 95 |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/timesheets/` | ok |
+| Full database gate | `bash db/scripts/test.sh` with 00093 to 00095 | ALL DATABASE TESTS PASSED (129 PASS lines) |
