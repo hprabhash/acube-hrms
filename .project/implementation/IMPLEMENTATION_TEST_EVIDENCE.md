@@ -2846,3 +2846,16 @@ RED first:
 | Go | `go test -tags integration -count=1 -p 1 ./internal/leave/ ./internal/approvals/ ./internal/activity/ ./internal/mailer/` | ok |
 | Data dictionary | regenerated | written |
 | Not yet run | the full database gate for 00093 | to run with the next gate |
+
+### IMP-209: attendance flag decision notices (KL-128, 2026-12-18)
+
+- **RED:**
+  - The flags test failed with "0 confirmation notices".
+  - `db/tests/118_attendance_flag_notifications.sql` failed without migration 00094.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | test 118 without the migration, then with it | FAIL, then PASS |
+| Template | `go-test-template.sh` | version 94 |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/attendance/` | ok |
+| Not yet run | the full database gate for 00093 and 00094 | next gate |

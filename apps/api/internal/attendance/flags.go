@@ -329,6 +329,13 @@ func (h *Handlers) DecideAttendanceFlag(ctx context.Context, req api.DecideAtten
 			req.FlagId, string(status), reason); err != nil {
 			return err
 		}
+		// KL-128: the employee is told, with the day and never the reason.
+		notice := map[api.AttendanceFlagStatus]string{
+			api.AttendanceFlagStatusConfirmedLop: "attendance.flag_confirmed", api.AttendanceFlagStatusDismissed: "attendance.flag_dismissed"}[status]
+		if err := module.Notify(ctx, tx, module.Notice{Type: notice, Employees: []string{emp.String()},
+			Params: map[string]string{"date": module.DateTitle(day)}, Email: true}); err != nil {
+			return err
+		}
 		if out, err = scanFlag(tx.QueryRow(ctx, `SELECT `+flagCols+flagFrom+` WHERE f.id = $1`, req.FlagId), closed); err != nil {
 			return err
 		}

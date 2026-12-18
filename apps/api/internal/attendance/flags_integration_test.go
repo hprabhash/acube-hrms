@@ -140,6 +140,14 @@ func TestFlagsForHR(t *testing.T) {
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action = 'attendance.flag_decided' AND entity_id = $1`, absent) != 1 {
 		t.Fatal("the decision is not audited")
 	}
+	// KL-128: the employee is told of each decision, with the day and nothing of the reason.
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'attendance.flag_confirmed'
+		AND title = 'Your attendance on 4 Nov 2026 was confirmed as loss of pay' AND title NOT ILIKE '%call%'`); n != 1 {
+		t.Fatalf("%d confirmation notices", n)
+	}
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'attendance.flag_dismissed'`); n != 1 {
+		t.Fatalf("%d dismissal notices", n)
+	}
 	// A decided flag stays when listed again, and HR may change its mind while the month is open.
 	if l := flagsOf(t, e, h, flagsOfWeek+"&status=confirmed_lop"); len(l.Data) != 1 || l.Data[0].ID != absent {
 		t.Fatalf("confirmed: %+v", l.Data)
