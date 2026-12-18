@@ -148,6 +148,10 @@ func (h *Handlers) RequestWorkFromHome(ctx context.Context, req api.RequestWorkF
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`, id, b.TenantID, me, start, end, n, reason, apr); err != nil {
 			return err
 		}
+		// KL-124: the approver is told, as for leave (the catalogue's leave.requested covers both).
+		if err := module.Notify(ctx, tx, module.Notice{Type: "leave.requested", Users: []string{approver.String()}, Email: true}); err != nil {
+			return err
+		}
 		if w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+` FROM work_from_home_requests WHERE id = $1`, id)); err != nil {
 			return err
 		}

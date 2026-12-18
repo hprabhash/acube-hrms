@@ -296,8 +296,8 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 	return nil
 }
 
-// notifyDecision tells the requester that their request was decided (IMP-135): leave,
-// attendance corrections and timesheets by outcome; a claim's manager step (a rejection is final,
+// notifyDecision tells the requester that their request was decided (IMP-135): leave, work
+// from home (KL-124), attendance corrections and timesheets by outcome; a claim's manager step (a rejection is final,
 // an approval passes it to payroll); a resignation, a mandatory email.
 func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_types.UUID, requester string, approve bool) error {
 	n := module.Notice{Users: []string{requester}, Email: true}
@@ -310,6 +310,8 @@ func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_ty
 	switch reqType {
 	case leave.RequestType:
 		n.Type = pick("leave.approved", "leave.rejected")
+	case leave.WFHRequestType:
+		n.Type = pick("wfh.approved", "wfh.rejected") // KL-124
 	case attendance.RequestType:
 		n.Type = pick("attendance.correction_approved", "attendance.correction_rejected")
 	case timesheets.RequestType:

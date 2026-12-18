@@ -381,3 +381,4 @@
 - IMP-205 (2026-12-18, KL-77): the grant dialog offers only branches inside the administrator's own assignment scope. Done.
 - IMP-206 (2026-12-18, KL-76): one account by id (`GET /users/{userId}`) and a bookmarkable person in Users & roles (`?tab=people&user=<id>`). Done.
 - IMP-207 (2026-12-18, KL-81 part 2): a shared person picker (server-side search) for Change position, asset hand-over, the project form and project assignments. The projects directory forms and the joiner form remain. Done.
+- IMP-208 (2026-12-18, KL-124 partly): work from home notifies the approver and the employee (migration 00093: wfh.approved, wfh.rejected). Done.

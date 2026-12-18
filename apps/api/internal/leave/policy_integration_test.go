@@ -321,6 +321,10 @@ func TestWorkFromHome(t *testing.T) {
 	if len(inbox.Data) != 1 || inbox.Data[0].RequestType != "wfh.request" || inbox.Data[0].SubjectID != w.ID {
 		t.Fatalf("inbox: %+v", inbox.Data)
 	}
+	// KL-124: the approver is told, as for leave.
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'leave.requested'`); n != 1 {
+		t.Fatalf("%d approver notices", n)
+	}
 	if seen := apitest.JSON[wfh](t, e.Do(http.MethodGet, "/api/v1/leave/work-from-home/"+w.ID, m, nil), 200); seen.Days != 3 || seen.StartDate != "2027-03-03" {
 		t.Fatalf("the approver sees what they decide: %+v", seen)
 	}
@@ -332,6 +336,13 @@ func TestWorkFromHome(t *testing.T) {
 	l := apitest.JSON[struct{ Data []wfh }](t, e.Do(http.MethodGet, "/api/v1/me/work-from-home", a, nil), 200)
 	if len(l.Data) != 1 || l.Data[0].Status != "approved" {
 		t.Fatalf("approved: %+v", l.Data)
+	}
+	// KL-124: the employee is told of the decision, with a work-from-home notice, not a leave one.
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'wfh.approved' AND title = 'Your work from home request was approved'`); n != 1 {
+		t.Fatalf("%d decision notices", n)
+	}
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'leave.approved'`); n != 0 {
+		t.Fatalf("%d leave notices for work from home", n)
 	}
 	type day struct {
 		Date, Kind   string

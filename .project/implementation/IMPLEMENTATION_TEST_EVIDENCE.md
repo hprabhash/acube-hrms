@@ -2832,3 +2832,17 @@ RED first:
 | --- | --- | --- |
 | Web | `npx vitest run features/employees features/projects features/assets`; `tsc`; lint | 167 passed; clean; exit 0 |
 - Database tests renumbered (2026-12-18): 105_role_grant_request_list became 115, and 106_trusted_device_user_agent became 116, because 105 and 106 were already taken. The gate runs every file, so the earlier results stand.
+
+### IMP-208: work-from-home notifications (KL-124, 2026-12-18)
+
+- **RED:**
+  - `TestWorkFromHome` failed with "0 approver notices".
+  - `db/tests/117_wfh_notifications.sql` failed without migration 00093.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | test 117 on a fresh copy, without the migration then with it | FAIL, then PASS |
+| Template | `go-test-template.sh` | version 93 |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/leave/ ./internal/approvals/ ./internal/activity/ ./internal/mailer/` | ok |
+| Data dictionary | regenerated | written |
+| Not yet run | the full database gate for 00093 | to run with the next gate |
