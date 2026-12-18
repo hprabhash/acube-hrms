@@ -1620,9 +1620,23 @@ function Employment({ api, employee, canManage, onChanged }: { api: ApiClient; e
   );
 }
 
+const MANAGER_MATCHES = 20;
+const managerLabel = (m: { displayName: string; employeeCode: string }) => `${m.displayName} · ${m.employeeCode}`;
+
 function PositionDialog({ api, employee, onClose, onDone }: { api: ApiClient; employee: Employee; onClose: () => void; onDone: (p: Position) => void }) {
   const choices = useChoices(api);
-  const [people] = useLoad(() => listEmployees(api, { limit: 100 }), [api]);
+  // KL-81: the manager list is searched on the server, so anyone in the caller's scope can be
+  // chosen, not only the first page. The typed text is sent 300 ms after the last key.
+  const [find, setFind] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    // The API needs at least 2 characters.
+    const t = setTimeout(() => setQ(find.trim().length >= 2 ? find.trim() : ""), 300);
+    return () => clearTimeout(t);
+  }, [find]);
+  const [people] = useLoad(() => listEmployees(api, q ? { q, limit: MANAGER_MATCHES } : { limit: MANAGER_MATCHES }), [api, q]);
+  // The chosen manager stays offered after the search moves on.
+  const [chosen, setChosen] = useState<{ value: string; label: string } | null>(null);
   const cur = employee.position;
   const [f, setF] = useState({
     effectiveFrom: "",
@@ -1694,18 +1708,32 @@ function PositionDialog({ api, employee, onClose, onDone }: { api: ApiClient; em
       ) : (
         <p className="text-[13px] text-ac-muted">Choosing a branch, department and designation needs access to the organisation structure.</p>
       )}
+      <TextField
+        label="Find a manager"
+        type="search"
+        value={find}
+        onChange={(e) => setFind(e.target.value)}
+        hint={`Type at least 2 letters of a name or employee ID; up to ${MANAGER_MATCHES} matches are listed below.`}
+        autoComplete="off"
+      />
       <SelectField
         label="Reports to (optional)"
         value={f.reportingManagerId}
-        onChange={set("reportingManagerId")}
+        onChange={(e) => {
+          const value = e.target.value;
+          const m = managers.find((x) => x.id === value);
+          if (m) setChosen({ value, label: managerLabel(m) });
+          setF((x) => ({ ...x, reportingManagerId: value }));
+        }}
         error={errors.reportingManagerId}
-        hint="The first 100 people in the directory"
+        hint={people.kind === "ok" && q && !managers.length ? "No one matches that search." : undefined}
         options={[
           { value: "", label: "No manager" },
-          ...(cur?.reportingManager && !managers.some((m) => m.id === cur.reportingManager!.id)
-            ? [{ value: cur.reportingManager.id, label: cur.reportingManager.displayName }]
-            : []),
-          ...managers.map((m) => ({ value: m.id, label: `${m.displayName} · ${m.employeeCode}` })),
+          // Today's manager and the last choice, when the current matches do not include them.
+          ...[...(cur?.reportingManager ? [{ value: cur.reportingManager.id, label: cur.reportingManager.displayName }] : []), ...(chosen ? [chosen] : [])].filter(
+            (o, i, all) => all.findIndex((x) => x.value === o.value) === i && !managers.some((m) => m.id === o.value),
+          ),
+          ...managers.map((m) => ({ value: m.id, label: managerLabel(m) })),
         ]}
       />
     </FormDialog>

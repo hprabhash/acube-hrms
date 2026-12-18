@@ -2696,3 +2696,15 @@ RED first: four new tests in `features/security/security-settings.test.tsx` ("fo
 | Types | `npx tsc --noEmit -p .` | clean |
 | Lint | `npm run lint` | clean (KL-102: the lint gate does not read TypeScript) |
 | Review | labelled Claude self-review | Codex unavailable (usage limit until 11 Jan 2027). Focus moves only when a new problem is set; load failures and success notices are unchanged. |
+
+### IMP-197: searchable manager in Change position (KL-81, 2026-12-18)
+
+RED first: "finds a manager anywhere in the directory by name (KL-81)" in `features/employees/employees.test.tsx` failed (the "first 100" hint was still shown and there was no search). The test also asserts that one letter sends no search (the API's `q` has `minLength: 2`).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web unit | `npx vitest run features/employees` | 5 files, 68 tests passed |
+| Types | `npx tsc --noEmit -p .` | clean |
+| Lint | `npm run lint` | exit 0 |
+| Not run | real-API `employees.spec.ts` | its Change position steps do not touch the manager field; run in the final real-API gate |
+| Review | labelled Claude self-review | Codex unavailable. Checked: `q` matches name or employee ID (contract); the select keeps today's manager and the last choice when a later search drops them. |

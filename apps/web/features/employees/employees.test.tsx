@@ -1,7 +1,7 @@
 // Employees (03-02 directory, 01-02 a person's profile; HR-001 to HR-004, HR-016): the
 // directory with search, status, branch and sort; adding a person; a profile with its details
 // and position history; edits with the record's version; position changes from a date.
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -422,6 +422,44 @@ describe("EmployeeProfile", () => {
     await user.click(within(dialog).getByRole("button", { name: "Change position" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/New position from 1 Jan 2027/);
     expect(posted).toEqual({ effectiveFrom: "2027-01-01", branchId: "b2", departmentId: "d1", designationId: "g1", reportingManagerId: "e-m" });
+  });
+
+  it("finds a manager anywhere in the directory by name (KL-81)", async () => {
+    const user = userEvent.setup();
+    let posted: unknown;
+    const searches: string[] = [];
+    const zara = { ...meena, id: "e-z", displayName: "Zara Q", employeeCode: "ATS-000950" };
+    const { api } = profileServer((c) => {
+      if (c.method === "GET" && c.url === "/employees") {
+        const q = new URLSearchParams(c.search).get("q");
+        if (q) {
+          searches.push(q);
+          return [200, { data: q.toLowerCase().startsWith("zar") ? [zara] : [], page: { limit: 20, nextCursor: null } }];
+        }
+      }
+      if (c.method === "POST" && c.url === "/employees/e-d/positions") {
+        posted = c.body;
+        return [201, positions[0]];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    await user.click(await screen.findByRole("tab", { name: "Employment" }));
+    await user.click(await screen.findByRole("button", { name: "Change position" }));
+    const dialog = screen.getByRole("dialog", { name: "Change position" });
+    expect(within(dialog).queryByText(/first 100/)).toBeNull();
+    await user.type(within(dialog).getByLabelText("Find a manager"), "Z");
+    await new Promise((r) => setTimeout(r, 400));
+    expect(searches).toEqual([]); // one letter is below the API's minimum
+    await user.type(within(dialog).getByLabelText("Find a manager"), "ara");
+    const select = within(dialog).getByLabelText(/Reports to/) as HTMLSelectElement;
+    await waitFor(() => expect(within(select).getByRole("option", { name: "Zara Q · ATS-000950" })).toBeTruthy());
+    expect(searches.at(-1)).toBe("Zara");
+    await user.selectOptions(select, "e-z");
+    await user.type(within(dialog).getByLabelText("Starts on"), "2027-01-01");
+    await user.click(within(dialog).getByRole("button", { name: "Change position" }));
+    await screen.findByRole("status");
+    expect(posted).toMatchObject({ reportingManagerId: "e-z" });
   });
 
   it("shows not found for a record outside the caller's scope", async () => {
