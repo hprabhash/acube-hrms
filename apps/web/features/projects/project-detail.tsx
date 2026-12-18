@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, StatusPil
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { listEmployees } from "@/features/employees/employees-client";
+import { PersonPicker } from "@/features/employees/person-picker";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
   createAssignment,
@@ -233,7 +233,6 @@ const ASSIGN_LABELS: Record<string, string> = {
 };
 
 function AssignmentDialog({ api, project, row, onClose, onSaved }: { api: ApiClient; project: Project; row?: Assignment; onClose: () => void; onSaved: () => void }) {
-  const [people, setPeople] = useState<{ value: string; label: string }[] | null | "none">(null);
   const [f, setF] = useState({
     employeeId: "",
     startDate: "",
@@ -247,16 +246,6 @@ function AssignmentDialog({ api, project, row, onClose, onSaved }: { api: ApiCli
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  useEffect(() => {
-    if (row) return;
-    let live = true;
-    void listEmployees(api, { limit: 100 }).then(
-      (r) => live && setPeople(r.kind === "ok" ? r.data.data.map((p) => ({ value: p.id, label: `${p.displayName} · ${p.employeeCode}` })) : "none"),
-    );
-    return () => {
-      live = false;
-    };
-  }, [api, row]);
 
   async function submit() {
     const missing: Record<string, string | undefined> = {};
@@ -318,13 +307,14 @@ function AssignmentDialog({ api, project, row, onClose, onSaved }: { api: ApiCli
       onSubmit={submit}
     >
       {!row && (
-        <SelectField
+        <PersonPicker
+          api={api}
           label="Person"
+          findLabel="Find a person"
           value={f.employeeId}
-          onChange={set("employeeId")}
+          onChange={(id) => setF({ ...f, employeeId: id })}
           error={errors.employeeId}
-          hint={people === "none" ? "Choosing a person needs access to the employee directory." : "The first 100 people in the directory"}
-          options={[{ value: "", label: people === null ? "Loading…" : "Choose" }, ...(Array.isArray(people) ? people : [])]}
+          emptyLabel="Choose"
         />
       )}
       <div className="grid gap-4 sm:grid-cols-2">

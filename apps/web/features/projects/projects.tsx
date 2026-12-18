@@ -8,7 +8,7 @@ import type { ApiClient } from "@acube/api-client";
 import { FormDialog, SelectField, StatusPill, TextField } from "@/components/app/kit";
 import { fieldMessage, goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
-import { listEmployees } from "@/features/employees/employees-client";
+import { PersonPicker } from "@/features/employees/person-picker";
 import { createProject, listClients, updateProject, type Project, type ProjectStatus } from "./projects-client";
 
 export const PROJECT_STATUS: { value: ProjectStatus; label: string }[] = [
@@ -27,21 +27,17 @@ export function BillablePill({ billable }: { billable: boolean }) {
 
 type Choice = { value: string; label: string };
 
-/** Active clients and the first 100 people of the directory, for the project form. */
+/** Active clients, for the project form. The manager is found with the person picker (KL-81). */
 function useChoices(api: ApiClient) {
   const [clients, setClients] = useState<Choice[] | null>(null);
-  const [people, setPeople] = useState<Choice[] | null | "none">(null);
   useEffect(() => {
     let live = true;
     void listClients(api).then((r) => live && setClients(r.kind === "ok" ? r.data.data.filter((c) => c.status === "active").map((c) => ({ value: c.id, label: `${c.name} · ${c.code}` })) : []));
-    void listEmployees(api, { limit: 100 }).then(
-      (r) => live && setPeople(r.kind === "ok" ? r.data.data.map((p) => ({ value: p.id, label: `${p.displayName} · ${p.employeeCode}` })) : "none"),
-    );
     return () => {
       live = false;
     };
   }, [api]);
-  return { clients, people };
+  return { clients };
 }
 
 const PROJECT_LABELS: Record<string, string> = {
@@ -57,7 +53,7 @@ const PROJECT_LABELS: Record<string, string> = {
 
 /** Adds a project, or edits one (code, client and start date are fixed once created). */
 export function ProjectDialog({ api, project, onClose, onSaved }: { api: ApiClient; project?: Project; onClose: () => void; onSaved: (p: Project) => void }) {
-  const { clients, people } = useChoices(api);
+  const { clients } = useChoices(api);
   const [f, setF] = useState({
     clientId: "",
     code: "",
@@ -125,13 +121,6 @@ export function ProjectDialog({ api, project, onClose, onSaved }: { api: ApiClie
     setProblem(r.kind === "forbidden" ? "You can add or change only projects you manage. Choose yourself as the manager, or ask an administrator." : failMessage(r));
   }
 
-  const managerOptions: Choice[] = [
-    { value: "", label: "No manager" },
-    ...(project?.manager && Array.isArray(people) && !people.some((p) => p.value === project.manager!.id)
-      ? [{ value: project.manager.id, label: project.manager.displayName }]
-      : []),
-    ...(Array.isArray(people) ? people : []),
-  ];
   return (
     <FormDialog
       open
@@ -165,15 +154,17 @@ export function ProjectDialog({ api, project, onClose, onSaved }: { api: ApiClie
       )}
       <TextField label="Name" value={f.name} maxLength={200} onChange={set("name")} error={errors.name} />
       <TextField label="Description (optional)" value={f.description} maxLength={4000} onChange={set("description")} error={errors.description} />
+      <PersonPicker
+        api={api}
+        label="Manager"
+        findLabel="Find a manager"
+        value={f.managerEmployeeId}
+        onChange={(id) => setF({ ...f, managerEmployeeId: id })}
+        error={errors.managerEmployeeId}
+        emptyLabel="No manager"
+        keep={project?.manager ? [{ value: project.manager.id, label: project.manager.displayName }] : []}
+      />
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          label="Manager"
-          value={f.managerEmployeeId}
-          onChange={set("managerEmployeeId")}
-          error={errors.managerEmployeeId}
-          hint={people === "none" ? "Choosing a manager needs access to the employee directory." : "The first 100 people in the directory"}
-          options={managerOptions}
-        />
         <SelectField
           label="Billing"
           value={f.billable}

@@ -29,7 +29,7 @@ import {
   tdClass,
   thClass,
 } from "@/features/employees/employees";
-import { listEmployees } from "@/features/employees/employees-client";
+import { PersonPicker } from "@/features/employees/person-picker";
 import { CategoryIcon, WarrantyBar } from "./my-assets";
 import {
   ASSET_STATUS_WORDS,
@@ -776,9 +776,6 @@ function AssignDialog({
   onClose: () => void;
   onDone: (d: AssetDetail) => void;
 }) {
-  const [people, setPeople] = useState<
-    { value: string; label: string }[] | null | "none"
-  >(null);
   const [employeeId, setEmployeeId] = useState("");
   const [assignedOn, setAssignedOn] = useState(today);
   const [condition, setCondition] = useState<HandoverCondition>("good");
@@ -788,24 +785,6 @@ function AssignDialog({
   }>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void listEmployees(api, { limit: 100, status: "active" }).then(
-      (r) =>
-        live &&
-        setPeople(
-          r.kind === "ok"
-            ? r.data.data.map((p) => ({
-                value: p.id,
-                label: `${p.displayName} · ${p.employeeCode}`,
-              }))
-            : "none",
-        ),
-    );
-    return () => {
-      live = false;
-    };
-  }, [api]);
 
   async function submit() {
     const e: typeof errors = {};
@@ -858,21 +837,16 @@ function AssignDialog({
       problem={problem}
       onSubmit={() => void submit()}
     >
-      <SelectField
+      <PersonPicker
+        api={api}
         label="Person"
+        findLabel="Find a person"
         value={employeeId}
         required
         error={errors.employeeId}
-        hint={
-          people === "none"
-            ? "Choosing a person needs access to the employee directory."
-            : "Active people in the directory, first 100"
-        }
-        options={[
-          { value: "", label: people === null ? "Loading…" : "Choose" },
-          ...(Array.isArray(people) ? people : []),
-        ]}
-        onChange={(e) => setEmployeeId(e.target.value)}
+        status="active"
+        emptyLabel="Choose"
+        onChange={setEmployeeId}
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField
