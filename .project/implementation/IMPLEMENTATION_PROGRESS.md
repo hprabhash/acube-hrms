@@ -367,3 +367,4 @@
   - erasure: a pending request for a retired employee.
   - Email sending and retention stay off; legal details, loans and claims settings were already seeded or are defaults.
   - New `docs/demo/DEMO_GUIDE.md`: sign-ins, journeys per module, expectations.
+- IMP-195: clean-install check (completion plan item 19, now done): a fresh clone followed the README with a frozen install, template, `pnpm demo`, sign-in, every static screen, API reads and a clean stop that dropped the database. All passed; evidence in IMPLEMENTATION_TEST_EVIDENCE. The empty root file `78_helpdesk.sql` was removed.
