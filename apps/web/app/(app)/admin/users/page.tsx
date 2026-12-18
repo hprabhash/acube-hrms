@@ -11,13 +11,18 @@ export const metadata: Metadata = { title: "Users & roles" };
 
 export default async function UsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, can } = await pageSession();
-  const { tab: raw } = await searchParams;
+  const { tab: raw, user: rawUser } = await searchParams;
   const tabs = [
     ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
     ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
     ...(can("access.roles.assign") ? [{ id: "requests", label: "Security requests" }] : []),
   ];
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
+  // The caller's own assignment scope, as the session reports access.roles.assign (KL-77).
+  const assign = session.permissions.find((p) => p.code === "access.roles.assign");
+  const assignScope = { all: assign?.scope === "all", branchIds: assign?.branchIds ?? [] };
+  // A person to open from a link (KL-76); anything but an id is ignored.
+  const initialUserId = typeof rawUser === "string" && /^[0-9a-f-]{36}$/i.test(rawUser) ? rawUser : undefined;
   return (
     <>
       <AppHeader title="Users & roles" />
@@ -34,7 +39,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             ) : tab === "requests" ? (
               <SecurityRequestsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
             ) : (
-              <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} />
+              <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} assignScope={assignScope} initialUserId={initialUserId} />
             )}
           </>
         ) : (

@@ -1780,6 +1780,10 @@ func (Unserved) ListUsers(context.Context, ListUsersRequestObject) (ListUsersRes
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetUser(context.Context, GetUserRequestObject) (GetUserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) DisableUser(context.Context, DisableUserRequestObject) (DisableUserResponseObject, error) {
 	return nil, ErrNotImplemented
 }

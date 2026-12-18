@@ -7647,6 +7647,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/users/{userId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * One sign-in account
+         * @description One user of the organization, as listUsers shows it, so a person's access can be opened from a link (KL-76). A user outside the caller's company or branch scope is the same 404 as an unknown one.
+         */
+        readonly get: operations["getUser"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/users/{userId}/disable": {
         readonly parameters: {
             readonly query?: never;
@@ -14377,6 +14399,8 @@ export type components = {
             readonly expiresAt: string;
             /** Format: uuid */
             readonly id: string;
+            /** @description The browser it was trusted from, as it identified itself; null for one trusted before this was kept (KL-63). */
+            readonly userAgent: string | null;
         };
         readonly TrustedDeviceList: {
             readonly data: readonly components["schemas"]["TrustedDevice"][];
@@ -31822,7 +31846,8 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c1",
                      *           "createdAt": "2026-12-01T04:00:00Z",
-                     *           "expiresAt": "2026-12-31T04:00:00Z"
+                     *           "expiresAt": "2026-12-31T04:00:00Z",
+                     *           "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/605.1.15"
                      *         }
                      *       ]
                      *     }
@@ -43656,6 +43681,49 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getUser: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The user. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a1",
+                     *       "email": "asha@tenant-a.example",
+                     *       "displayName": "Asha A",
+                     *       "status": "active",
+                     *       "disabledAt": null,
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "twoStepEnabled": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["UserAccount"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

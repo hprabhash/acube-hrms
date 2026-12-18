@@ -377,3 +377,7 @@
 - IMP-201 (2026-12-18, KL-84): the employee record's sign-in account status (additive contract field `signInStatus`); the profile shows it and offers an invitation only before acceptance. Done.
 - IMP-202 (2026-12-18, KL-60): the two-step screen says the sign-in expired when a code is refused after the challenge's expiry. Done. README rewritten with the run steps and sign-in accounts, plus README.pdf.
 - IMP-203 (2026-12-18, KL-65): sign out all my other sessions (contract `DELETE /me/sessions`, API, Security page). Done.
+- IMP-204 (2026-12-18, KL-63): trusted browsers keep and show the browser they were trusted from (migration 00092, contract, API, Security page). Done.
+- IMP-205 (2026-12-18, KL-77): the grant dialog offers only branches inside the administrator's own assignment scope. Done.
+- IMP-206 (2026-12-18, KL-76): one account by id (`GET /users/{userId}`) and a bookmarkable person in Users & roles (`?tab=people&user=<id>`). Done.
+- IMP-207 (2026-12-18, KL-81 part 2): a shared person picker (server-side search) for Change position, asset hand-over, the project form and project assignments. The projects directory forms and the joiner form remain. Done.

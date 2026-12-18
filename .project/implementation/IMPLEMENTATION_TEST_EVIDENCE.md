@@ -2781,3 +2781,53 @@ RED first:
 | Contract | bundle, generate (Go and TypeScript), `openapi/scripts/check.sh` | passed (exit 0) |
 | Go | `go vet`; `go test -tags integration -count=1 -p 1 ./internal/authn/ ./internal/contract/` | clean; ok (authn 366 s) |
 | Web | `npx vitest run features/security features/auth`; `tsc`; lint | 194 passed; clean; exit 0 |
+
+### IMP-204: trusted browsers named by their user agent (KL-63, 2026-12-18)
+
+- **RED:**
+  - `db/tests/106_trusted_device_user_agent.sql` failed: the `user_agent` column did not exist.
+  - `TestTrustedDeviceKeepsItsUserAgent` failed: no `userAgent` in the list.
+  - The KL-63 case in `security-settings.test.tsx` failed.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | tests 106, 09 and 10 on a fresh copy with 00092 applied | PASS |
+| Template | `go-test-template.sh` | version 92 |
+| Go | `go test -tags integration -run TrustedDevice ./internal/authn/` | ok |
+| Web | `npx vitest run features/security`; `tsc`; lint | 114 passed; clean; exit 0 |
+
+### IMP-205: the grant dialog keeps to the caller's assignment scope (KL-77, 2026-12-18)
+
+- **RED:** the KL-77 case in `users-roles.test.tsx` failed: "All branches" was enabled and both branches were offered.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web | `npx vitest run features/access`; `tsc`; lint | 31 passed; clean; exit 0 |
+- IMP-204, after the full gate: `db/scripts/test.sh` with migration 00092 printed ALL DATABASE TESTS PASSED (127 PASS lines). The data dictionary was regenerated, and the contract gate exited 0.
+
+### IMP-206: one account by id and a bookmarkable person (KL-76, 2026-12-18)
+
+- **RED:**
+  - The web KL-76 cases in `users-roles.test.tsx` (open from a link, out of reach, the address kept) failed first.
+  - The Go assertions in `TestListUsersByBranch` were written before `GetUser`, but were not run red in between: an omission, recorded here. On their first run, one assertion used an unverified session and got 403. The test was corrected to use the verified administrator session.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `go vet -tags integration ./...`; `go test -tags integration -count=1 -p 1 ./internal/access/ ./internal/contract/` | clean; ok |
+| Web | `npx vitest run features/access`; `tsc`; lint | 34 passed; clean; exit 0 |
+
+### IMP-207: one person picker for the directory (KL-81, part 2, 2026-12-18)
+
+- `features/employees/person-picker.tsx` searches on the server, keeps the person chosen, and takes status and accept filters. It was lifted from the tested manager picker of IMP-197, so it was written before its own tests (`person-picker.test.tsx`, 3 cases).
+- It is now used by:
+  - Change position: the manager;
+  - the asset hand-over: the person;
+  - the project form: the manager;
+  - the project detail: assigning a person.
+- Still capped at the directory's first 100 (KL-81 stays partly open):
+  - the projects directory forms, which fall back to people already on assignments for project managers without directory access;
+  - the joiner form, which uses the design's own field styling.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web | `npx vitest run features/employees features/projects features/assets`; `tsc`; lint | 167 passed; clean; exit 0 |

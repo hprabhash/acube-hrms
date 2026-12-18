@@ -15,12 +15,13 @@ import (
 type TrustedDevice struct {
 	ID                   string
 	CreatedAt, ExpiresAt time.Time
+	UserAgent            *string
 }
 
 // ListTrustedDevices returns the bound user's browsers that still skip two-step: neither
 // revoked nor expired, newest first. Row-level security limits the read to the bound company.
 func ListTrustedDevices(ctx context.Context, tx Tx, b Binding) ([]TrustedDevice, error) {
-	rows, err := tx.Query(ctx, `SELECT id::text, created_at, expires_at FROM trusted_devices
+	rows, err := tx.Query(ctx, `SELECT id::text, created_at, expires_at, user_agent FROM trusted_devices
 		WHERE tenant_id = $1::uuid AND user_id = $2::uuid AND revoked_at IS NULL AND expires_at > now()
 		ORDER BY created_at DESC, id DESC`, b.TenantID, b.UserID)
 	if err != nil {
@@ -28,7 +29,7 @@ func ListTrustedDevices(ctx context.Context, tx Tx, b Binding) ([]TrustedDevice,
 	}
 	ds, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (TrustedDevice, error) {
 		var d TrustedDevice
-		return d, r.Scan(&d.ID, &d.CreatedAt, &d.ExpiresAt)
+		return d, r.Scan(&d.ID, &d.CreatedAt, &d.ExpiresAt, &d.UserAgent)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("db: list trusted devices: %w", err)

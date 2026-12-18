@@ -171,6 +171,8 @@ paths:
     $ref: paths/access.yaml#/roles
   /users:
     $ref: paths/access.yaml#/users
+  /users/{userId}:
+    $ref: paths/access.yaml#/user
   /users/{userId}/disable:
     $ref: paths/access.yaml#/user-disable
   /users/{userId}/enable:

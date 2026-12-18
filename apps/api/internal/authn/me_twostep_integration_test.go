@@ -429,3 +429,30 @@ func TestRemoveTotpRefusals(t *testing.T) {
 		t.Fatal("removed without a recent verification")
 	}
 }
+
+// KL-63: a trusted browser is listed with the user agent it was trusted from, so people can tell
+// which is which before forgetting one.
+func TestTrustedDeviceKeepsItsUserAgent(t *testing.T) {
+	e := newEnv(t)
+	a := e.enrol(userA1, tenantA)
+	e.exec(`UPDATE mfa_totp_factors SET last_totp_step = NULL`)
+	ua := "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/605.1.15"
+	w := e.twoStep(e.challenge("asha@tenant-a.example"), map[string]any{"method": "totp", "otp": now6(a), "trustDevice": true},
+		func(r *http.Request) { r.Header.Set("User-Agent", ua) })
+	sc := cookie(w, "__Host-acube_session")
+	if w.Code != 200 || sc == nil {
+		t.Fatalf("two-step: %d %s", w.Code, w.Body.String())
+	}
+	var res struct {
+		Data []struct {
+			UserAgent *string `json:"userAgent"`
+		} `json:"data"`
+	}
+	got := e.call(http.MethodGet, "/api/v1/me/trusted-devices", sc.Value)
+	if err := json.Unmarshal(got.Body.Bytes(), &res); err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Data) != 1 || res.Data[0].UserAgent == nil || *res.Data[0].UserAgent != ua {
+		t.Fatalf("devices: %s", got.Body.String())
+	}
+}

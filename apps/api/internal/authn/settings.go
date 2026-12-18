@@ -40,7 +40,7 @@ func (h *Handlers) ListMyTrustedDevices(ctx context.Context, _ api.ListMyTrusted
 	err := h.withSession(ctx, db.Read, ratelimit.StandardRead, func(ctx context.Context, tx db.Tx, b db.Binding, _ string) error {
 		ds, err := db.ListTrustedDevices(ctx, tx, b)
 		for _, d := range ds {
-			body.Data = append(body.Data, api.TrustedDevice{Id: uuid(d.ID), CreatedAt: d.CreatedAt, ExpiresAt: d.ExpiresAt})
+			body.Data = append(body.Data, api.TrustedDevice{Id: uuid(d.ID), CreatedAt: d.CreatedAt, ExpiresAt: d.ExpiresAt, UserAgent: d.UserAgent})
 		}
 		return err
 	})

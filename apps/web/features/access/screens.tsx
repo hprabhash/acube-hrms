@@ -3,7 +3,7 @@
 // session's CSRF token and renders its panel.
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
-import { PeoplePanel, RolesPanel } from "./users-roles";
+import { PeoplePanel, RolesPanel, type AssignScope } from "./users-roles";
 import { SecurityRequestsPanel } from "./security-requests";
 
 function useApi(csrfToken: string) {
@@ -14,8 +14,18 @@ export function RolesScreen({ csrfToken }: { csrfToken: string }) {
   return <RolesPanel api={useApi(csrfToken)} />;
 }
 
-export function PeopleScreen({ csrfToken, selfId }: { csrfToken: string; selfId: string }) {
-  return <PeoplePanel api={useApi(csrfToken)} selfId={selfId} />;
+export function PeopleScreen({
+  csrfToken,
+  selfId,
+  assignScope,
+  initialUserId,
+}: {
+  csrfToken: string;
+  selfId: string;
+  assignScope: AssignScope;
+  initialUserId?: string;
+}) {
+  return <PeoplePanel api={useApi(csrfToken)} selfId={selfId} assignScope={assignScope} initialUserId={initialUserId} />;
 }
 
 export function SecurityRequestsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {

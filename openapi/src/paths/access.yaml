@@ -190,6 +190,35 @@ users:
               page: { limit: 25, nextCursor: null }
       "422": *r422
 
+user:
+  parameters: *userParam
+  get:
+    operationId: getUser
+    tags: [Access]
+    summary: One sign-in account
+    description: >-
+      One user of the organization, as listUsers shows it, so a person's access can be opened from
+      a link (KL-76). A user outside the caller's company or branch scope is the same 404 as an
+      unknown one.
+    x-acube-authorization:
+      permission: users.view
+      scopes: [branch, all]
+      resourceCheck: Only users in the caller's organization, limited to the caller's branches for branch scope.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The user.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserAccount"
+            example: *userA
+      "404": *r404
+
 user-disable:
   parameters: *userParam
   post:

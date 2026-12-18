@@ -183,7 +183,7 @@ func TestListUsers(t *testing.T) {
 // A branch-limited viewer sees only the users whose current position is in their branches.
 func TestListUsersByBranch(t *testing.T) {
 	e := apitest.New(t)
-	admin(e)
+	adm := admin(e)
 	in := e.User(apitest.TenantA, "in@tenant-a.example", "In branch")
 	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, joining_date)
 	        VALUES ($1, $2, 'ATS-000051', 'In', 'Branch', '2026-01-01') RETURNING id)
@@ -202,6 +202,20 @@ func TestListUsersByBranch(t *testing.T) {
 	n := e.User(apitest.TenantA, "none@tenant-a.example", "None")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/users", e.SignIn("none@tenant-a.example"), nil), 403, "users without users.view")
 	_ = n
+
+	// KL-76: one account by id, under the same scope; outside it, the same 404 as an unknown id.
+	one := apitest.JSON[account](t, e.Do(http.MethodGet, "/api/v1/users/"+in, v, nil), 200)
+	if one.DisplayName != "In branch" {
+		t.Fatalf("one account %+v", one)
+	}
+	outside := apitest.JSON[problem](t, e.Do(http.MethodGet, "/api/v1/users/"+viewer, v, nil), 404)
+	unknown := apitest.JSON[problem](t, e.Do(http.MethodGet, "/api/v1/users/00000000-0000-7000-8000-00000000dead", v, nil), 404)
+	if outside != unknown {
+		t.Fatalf("outside and unknown differ: %+v %+v", outside, unknown)
+	}
+	b := e.User(apitest.TenantB, "other@tenant-b.example", "Other B")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/users/"+b, adm, nil), 404, "another company's user")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/users/"+in, e.SignIn("none@tenant-a.example"), nil), 403, "without users.view")
 }
 
 func TestGrantAndRevokeRoles(t *testing.T) {

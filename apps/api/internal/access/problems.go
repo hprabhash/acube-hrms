@@ -7,6 +7,7 @@ import "net/http"
 func (x problem) VisitListPermissionsResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitListRolesResponse(w http.ResponseWriter) error               { return x.Write(w) }
 func (x problem) VisitListUsersResponse(w http.ResponseWriter) error               { return x.Write(w) }
+func (x problem) VisitGetUserResponse(w http.ResponseWriter) error                 { return x.Write(w) }
 func (x problem) VisitDisableUserResponse(w http.ResponseWriter) error             { return x.Write(w) }
 func (x problem) VisitEnableUserResponse(w http.ResponseWriter) error              { return x.Write(w) }
 func (x problem) VisitRevokeUserSessionsResponse(w http.ResponseWriter) error      { return x.Write(w) }

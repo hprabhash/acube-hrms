@@ -347,7 +347,7 @@ RecoveryCodes:
         type: string
 TrustedDevice:
   type: object
-  required: [id, createdAt, expiresAt]
+  required: [id, createdAt, expiresAt, userAgent]
   properties:
     id:
       type: string
@@ -358,6 +358,10 @@ TrustedDevice:
     expiresAt:
       type: string
       format: date-time
+    userAgent:
+      type: [string, "null"]
+      maxLength: 512
+      description: The browser it was trusted from, as it identified itself; null for one trusted before this was kept (KL-63).
 TrustedDeviceList:
   type: object
   required: [data]

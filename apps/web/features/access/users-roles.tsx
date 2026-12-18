@@ -4,7 +4,7 @@
 // 11.17): this screen shows what the server answers, never guesses from a role's name, and is
 // never optimistic. A grant may come back granted (201), as a request for a second approval
 // (202), or refused with its reason (403).
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Check, Info, Lock, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Label } from "@/components/ui/label";
@@ -35,6 +35,7 @@ import {
   listRoles,
   listUserRoles,
   listUsers,
+  getUser,
   revokeRole,
   signOutEverywhere,
   type Account,
@@ -236,13 +237,28 @@ export function RolesPanel({ api }: { api: ApiClient }) {
 
 type Directory = { roles: Role[] | null; perms: Permission[] | null; branches: Branch[] | null };
 
-export function PeoplePanel({ api, selfId }: { api: ApiClient; selfId: string }) {
+/** The caller's own assignment scope: the branches of their grants that carry access.roles.assign (KL-77). */
+export type AssignScope = { all: boolean; branchIds: readonly string[] };
+const ANY_SCOPE: AssignScope = { all: true, branchIds: [] };
+
+export function PeoplePanel({
+  api,
+  selfId,
+  assignScope = ANY_SCOPE,
+  initialUserId,
+}: {
+  api: ApiClient;
+  selfId: string;
+  assignScope?: AssignScope;
+  /** A person to open at once, from a link (?user=<id>, KL-76). */
+  initialUserId?: string;
+}) {
   const [query, setQuery] = useState<{ q?: string; status?: UserStatus }>({});
   const [text, setText] = useState("");
   const [status, setStatus] = useState("");
   const [textError, setTextError] = useState<string | undefined>();
   const [more, setMore] = useState<{ rows: Account[]; next: string | null; busy: boolean; fail?: Fail }>({ rows: [], next: null, busy: false });
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialUserId ?? null);
   const [changed, setChanged] = useState<Record<string, Account>>({});
 
   // Each list load starts a generation: a "show more" answer from an older one is dropped,
@@ -294,7 +310,22 @@ export function PeoplePanel({ api, selfId }: { api: ApiClient; selfId: string })
   }
 
   const rows = page.kind === "ok" ? [...page.data.data, ...more.rows].map((a) => changed[a.id] ?? a) : [];
-  const open = rows.find((a) => a.id === openId) ?? null;
+  // The open person is kept in the address (?user=<id>), so it can be bookmarked or shared (KL-76).
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (openId) url.searchParams.set("user", openId);
+    else url.searchParams.delete("user");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }, [openId]);
+
+  // A linked person may not be on the loaded page: read them on their own (KL-76).
+  const [linked] = useLoad<Account | null>(
+    async () => (initialUserId ? getUser(api, initialUserId) : { kind: "ok", data: null }),
+    [api, initialUserId],
+  );
+  const linkedAccount = linked.kind === "ok" && linked.data && linked.data.id === openId ? (changed[linked.data.id] ?? linked.data) : null;
+  const open = rows.find((a) => a.id === openId) ?? linkedAccount;
+  const linkFailed = initialUserId !== undefined && openId === initialUserId && linked.kind !== "loading" && linked.kind !== "ok";
 
   return (
     <div className="grid min-w-0 gap-6">
@@ -408,12 +439,18 @@ export function PeoplePanel({ api, selfId }: { api: ApiClient; selfId: string })
         )}
       </section>
 
+      {linkFailed && (
+        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft p-3 text-[13px] text-ac-fg">
+          You can&apos;t open that person: they are not in your view, or the link is out of date. Search for them above.
+        </p>
+      )}
       {open && (
         <PersonAccess
           key={open.id}
           api={api}
           account={open}
           self={open.id === selfId}
+          assignScope={assignScope}
           dir={dir.kind === "ok" ? dir.data : { roles: null, perms: null, branches: null }}
           onAccount={(a) => setChanged((c) => ({ ...c, [a.id]: a }))}
         />
@@ -424,7 +461,21 @@ export function PeoplePanel({ api, selfId }: { api: ApiClient; selfId: string })
 
 type Dialog = { kind: "grant" } | { kind: "revoke"; grant: Grant } | { kind: "disable" } | { kind: "signout" } | null;
 
-function PersonAccess({ api, account, self, dir, onAccount }: { api: ApiClient; account: Account; self: boolean; dir: Directory; onAccount: (a: Account) => void }) {
+function PersonAccess({
+  api,
+  account,
+  self,
+  assignScope,
+  dir,
+  onAccount,
+}: {
+  api: ApiClient;
+  account: Account;
+  self: boolean;
+  assignScope: AssignScope;
+  dir: Directory;
+  onAccount: (a: Account) => void;
+}) {
   const [grants, reload] = useLoad(() => listUserRoles(api, account.id), [api, account.id]);
   const [dialog, setDialogState] = useState<Dialog>(null);
   const setDialog = (d: Dialog) => {
@@ -653,8 +704,11 @@ function PersonAccess({ api, account, self, dir, onAccount }: { api: ApiClient; 
           api={api}
           account={account}
           roles={dir.roles.filter((r) => grants.kind !== "ok" || !grants.data.some((g) => g.role.id === r.id))}
-          branches={(dir.branches ?? []).filter((b) => b.status === "active")}
+          // Only branches inside the caller's own assignment scope: the database refuses others
+          // (delegation_branch_scope, KL-77).
+          branches={(dir.branches ?? []).filter((b) => b.status === "active" && (assignScope.all || assignScope.branchIds.includes(b.id)))}
           branchesKnown={dir.branches !== null}
+          allowAll={assignScope.all}
           sensitive={sensitive}
           onClose={() => setDialog(null)}
           onDone={(text) => {
@@ -728,6 +782,7 @@ function GrantDialog({
   roles,
   branches,
   branchesKnown,
+  allowAll,
   sensitive,
   onClose,
   onDone,
@@ -737,12 +792,14 @@ function GrantDialog({
   roles: Role[];
   branches: Branch[];
   branchesKnown: boolean;
+  /** Whether "All branches" is within the caller's own scope. */
+  allowAll: boolean;
   sensitive: ReadonlySet<string>;
   onClose: () => void;
   onDone: (message: string) => void;
 }) {
   const [roleId, setRoleId] = useState("");
-  const [all, setAll] = useState(true);
+  const [all, setAll] = useState(allowAll);
   const [picked, setPicked] = useState<string[]>([]);
   const [errors, setErrors] = useState<{ role?: string; branches?: string }>({});
   const [busy, setBusy] = useState(false);
@@ -786,10 +843,12 @@ function GrantDialog({
       <fieldset className="grid gap-2">
         <legend className="mb-1.5 text-[13px] text-ac-fg">Branches</legend>
         <label className={cn("flex items-start gap-3 rounded-lg border p-3", all ? "border-ac-primary" : "border-ac-border")}>
-          <input type="radio" name="scope" checked={all} onChange={() => setAll(true)} className="mt-1" />
+          <input type="radio" name="scope" checked={all} onChange={() => setAll(true)} disabled={!allowAll} className="mt-1" />
           <span className="grid">
             <span className="text-[14px] font-medium text-ac-fg">All branches</span>
-            <span className="text-[12px] text-ac-muted">Refused if your own assignment scope is narrower</span>
+            <span className="text-[12px] text-ac-muted">
+              {allowAll ? "Every branch, now and later" : "Not available: your own assignment scope covers some branches only"}
+            </span>
           </span>
         </label>
         <label className={cn("flex items-start gap-3 rounded-lg border p-3", !all ? "border-ac-primary" : "border-ac-border")}>

@@ -207,6 +207,12 @@ function DevicesSection({
   const [problem, setProblem] = useState<Problem | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
+  // A browser trusted before user agents were kept (KL-63) is named by its date alone.
+  const forgetName = (d: TrustedDevice) =>
+    d.userAgent
+      ? `${deviceLabel(d.userAgent)}, trusted on ${formatDate(d.createdAt, timeZone)}`
+      : `the browser trusted on ${formatDate(d.createdAt, timeZone)}`;
+
   async function forget(d: TrustedDevice) {
     if (busy) return;
     setBusy(d.id);
@@ -217,9 +223,7 @@ function DevicesSection({
     if (out.kind === "done" || out.kind === "gone") {
       setList((l) => (l.state === "ok" ? { state: "ok", items: l.items.filter((x) => x.id !== d.id) } : l));
       headingRef.current?.focus();
-      return announce(
-        `Forgot the browser trusted on ${formatDate(d.createdAt, timeZone)}. It will ask for two-step verification again.`,
-      );
+      return announce(`Forgot ${forgetName(d)}. It will ask for two-step verification again.`);
     }
     setProblem(commonProblem(out));
   }
@@ -249,7 +253,9 @@ function DevicesSection({
                   <ShieldCheck size={16} strokeWidth={1.75} />
                 </span>
                 <div className="grid min-w-0 flex-1 gap-0.5">
-                  <p className="text-[14px] leading-5 font-semibold text-ac-fg">Trusted browser {i + 1}</p>
+                  <p className="text-[14px] leading-5 font-semibold break-words text-ac-fg">
+                    {d.userAgent ? deviceLabel(d.userAgent) : `Trusted browser ${i + 1}`}
+                  </p>
                   <p className="text-[12px] leading-[18px] text-ac-fg-2">
                     <span className="whitespace-nowrap">Trusted on {formatDate(d.createdAt, timeZone)}</span>
                     <span aria-hidden="true"> · </span>
@@ -261,7 +267,7 @@ function DevicesSection({
                   variant="outline"
                   className={buttonClass}
                   disabled={busy !== null}
-                  aria-label={`Forget the browser trusted on ${formatDate(d.createdAt, timeZone)}`}
+                  aria-label={`Forget ${forgetName(d)}`}
                   onClick={() => void forget(d)}
                 >
                   <Busy busy={busy === d.id} label="Forgetting…">

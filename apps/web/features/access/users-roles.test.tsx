@@ -1,7 +1,7 @@
 // Users and roles (04-01 to 04-03; AUTH-013, RBAC-001 to RBAC-006): roles with use and may
 // assign kept apart, the people list, a person's access, and every change answered by the
 // server: granted (201), pending a second approval (202), or refused with its reason (403).
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -158,6 +158,28 @@ describe("PeoplePanel", () => {
     expect(within(panel).queryByRole("button", { name: "Disable sign-in" })).toBeNull();
   });
 
+  it("opens a linked person's access, even one not on the first page (KL-76)", async () => {
+    const lata = { ...chitra, id: "u-lata", email: "lata@tenant-a.example", displayName: "Lata L" };
+    const { api } = server({ users: [asha], on: (c) => (c.method === "GET" && c.url === "/users/u-lata" ? [200, lata] : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" initialUserId="u-lata" />);
+    expect(await screen.findByRole("region", { name: "Lata L's access" })).toBeTruthy();
+  });
+
+  it("keeps the open person in the address, so it can be bookmarked (KL-76)", async () => {
+    window.history.replaceState(null, "", "/admin/users?tab=people");
+    const { api } = server();
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    await openPerson("Chitra C");
+    await waitFor(() => expect(window.location.search).toBe("?tab=people&user=u-chitra"));
+  });
+
+  it("says when a linked person is out of reach (KL-76)", async () => {
+    const { api } = server({ on: (c) => (c.method === "GET" && c.url === "/users/u-gone" ? [404, { status: 404, title: "Not found" }] : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" initialUserId="u-gone" />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/can't open that person/);
+    expect(screen.queryByRole("region", { name: /'s access$/ })).toBeNull();
+  });
+
   it("grants a role for all branches at once", async () => {
     const { api, calls } = server();
     render(<PeoplePanel api={api} selfId="u-asha" />);
@@ -171,6 +193,23 @@ describe("PeoplePanel", () => {
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: true });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(within(panel).getByRole("status").textContent).toMatch(/Project manager granted/);
+  });
+
+  it("offers only the branches in the administrator's own assignment scope (KL-77)", async () => {
+    const { api, calls } = server();
+    render(<PeoplePanel api={api} selfId="u-asha" assignScope={{ all: false, branchIds: ["b2"] }} />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    const allRadio = within(dialog).getByRole("radio", { name: /All branches/ }) as HTMLInputElement;
+    expect(allRadio.disabled).toBe(true);
+    expect((within(dialog).getByRole("radio", { name: /Selected branches/ }) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).getAllByRole("checkbox").map((c) => c.getAttribute("aria-label") ?? c.closest("label")?.textContent)).toEqual(["Pune"]);
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
+    await user.click(within(dialog).getByRole("checkbox", { name: "Pune" }));
+    await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
+    await screen.findByRole("status");
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: false, branchIds: ["b2"] });
   });
 
   it("grants for chosen branches only, and asks for at least one", async () => {

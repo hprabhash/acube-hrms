@@ -1565,7 +1565,8 @@
           {
            "id": "00000000-0000-7000-8000-0000000000c1",
            "createdAt": "2026-12-01T04:00:00Z",
-           "expiresAt": "2026-12-31T04:00:00Z"
+           "expiresAt": "2026-12-31T04:00:00Z",
+           "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/605.1.15"
           }
          ]
         }
@@ -5200,6 +5201,83 @@
      },
      "422": {
       "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/users/{userId}": {
+   "parameters": [
+    {
+     "name": "userId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getUser",
+    "tags": [
+     "Access"
+    ],
+    "summary": "One sign-in account",
+    "description": "One user of the organization, as listUsers shows it, so a person's access can be opened from a link (KL-76). A user outside the caller's company or branch scope is the same 404 as an unknown one.",
+    "x-acube-authorization": {
+     "permission": "users.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Only users in the caller's organization, limited to the caller's branches for branch scope."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The user.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserAccount"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000a1",
+         "email": "asha@tenant-a.example",
+         "displayName": "Asha A",
+         "status": "active",
+         "disabledAt": null,
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "twoStepEnabled": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -46983,7 +47061,8 @@
     "required": [
      "id",
      "createdAt",
-     "expiresAt"
+     "expiresAt",
+     "userAgent"
     ],
     "properties": {
      "id": {
@@ -46997,6 +47076,14 @@
      "expiresAt": {
       "type": "string",
       "format": "date-time"
+     },
+     "userAgent": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 512,
+      "description": "The browser it was trusted from, as it identified itself; null for one trusted before this was kept (KL-63)."
      }
     }
    },

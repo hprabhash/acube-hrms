@@ -25,6 +25,9 @@ export const listRoles = async (api: ApiClient) => rows<Role>(await call(() => a
 export const listUsers = (api: ApiClient, query: { status?: UserStatus; q?: string; cursor?: string; limit?: number }) =>
   call<UsersPage>(() => api.GET("/users", { params: { query } }));
 
+/** One account by id (KL-76): a link to a person's access. */
+export const getUser = (api: ApiClient, userId: string) => call<Account>(() => api.GET("/users/{userId}", { params: { path: { userId } } }));
+
 export const listUserRoles = async (api: ApiClient, userId: string) =>
   rows<Grant>(await call(() => api.GET("/users/{userId}/roles", { params: { path: { userId } } })));
 export const grantRole = (api: ApiClient, userId: string, body: Schemas["UserRoleCreate"]) =>

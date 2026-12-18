@@ -30,7 +30,7 @@ const phone: SessionSummary = {
   current: false,
   userAgent: IPHONE,
 };
-const device: TrustedDevice = { id: "d-1", createdAt: "2026-12-01T04:00:00Z", expiresAt: "2026-12-31T04:00:00Z" };
+const device: TrustedDevice = { id: "d-1", createdAt: "2026-12-01T04:00:00Z", expiresAt: "2026-12-31T04:00:00Z", userAgent: null };
 
 type Mocked = { [K in keyof SecurityActions]: ReturnType<typeof vi.fn> & SecurityActions[K] };
 
@@ -231,6 +231,19 @@ describe("SecuritySettings", () => {
       expect(a.forgetDevice).toHaveBeenCalledWith("d-1");
       await within(region).findByText(/No trusted browsers/);
       expect(screen.getByRole("status").textContent).toContain("Forgot the browser trusted on 1 Dec 2026");
+    });
+
+    it("names a trusted browser by the browser it was trusted from (KL-63)", async () => {
+      const a = actions({
+        listDevices: vi.fn(async () => ({ kind: "ok" as const, devices: [{ ...device, userAgent: IPHONE }] })),
+      });
+      const { user } = setup(a);
+      const region = devicesRegion();
+      expect(await within(region).findByText("Safari on iPhone")).toBeTruthy();
+      expect(within(region).queryByText("Trusted browser 1")).toBeNull();
+      await user.click(within(region).getByRole("button", { name: "Forget Safari on iPhone, trusted on 1 Dec 2026" }));
+      expect(a.forgetDevice).toHaveBeenCalledWith("d-1");
+      expect((await screen.findByRole("status")).textContent).toContain("Forgot Safari on iPhone, trusted on 1 Dec 2026");
     });
 
     it("says when there are none", async () => {

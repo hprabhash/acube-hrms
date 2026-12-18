@@ -356,6 +356,32 @@ func markTwoStep(ctx context.Context, tx db.Tx, accounts []api.UserAccount) erro
 	return rows.Err()
 }
 
+// GetUser implements getUser (KL-76): one account as listUsers shows it, under the same
+// users.view scope. A user outside the caller's company or branches is the same 404 as an
+// unknown one.
+func (h *Handlers) GetUser(ctx context.Context, req api.GetUserRequestObject) (api.GetUserResponseObject, error) {
+	var a api.UserAccount
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := module.Need(ctx, tx, usersView); err != nil {
+			return err
+		}
+		var covered bool
+		if err := tx.QueryRow(ctx, `SELECT app.current_user_covers_user('users.view', $1)`, req.UserId).Scan(&covered); err != nil {
+			return err
+		}
+		if !covered {
+			return module.NotFound()
+		}
+		var err error
+		a, err = loadAccount(ctx, tx, req.UserId)
+		return err
+	})
+	if x, ok, err := answer(ctx, err); ok || err != nil {
+		return x, err
+	}
+	return api.GetUser200JSONResponse{Body: a}, nil
+}
+
 // loadAccount reads one account after a change; two-step status needs users.view, so it is
 // shown only to a caller who holds it.
 func loadAccount(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.UserAccount, error) {

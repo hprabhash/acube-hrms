@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00091
+- **Schema version:** migration 00092
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 168 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 530 functions of schema `app`.
@@ -1057,7 +1057,7 @@ Triggers:
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` SELECT (created_at, expires_at, id, revoked_at, tenant_id, user_id); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT (created_at, expires_at, id, revoked_at, tenant_id, user_agent, user_id); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column       | Type                       | Null | Default    |
 | ------------ | -------------------------- | ---- | ---------- |
@@ -1068,6 +1068,7 @@ Triggers:
 | `created_at` | `timestamp with time zone` | no   | `now()`    |
 | `expires_at` | `timestamp with time zone` | no   |            |
 | `revoked_at` | `timestamp with time zone` | yes  |            |
+| `user_agent` | `text`                     | yes  |            |
 
 Constraints and indexes:
 
@@ -1077,6 +1078,7 @@ Constraints and indexes:
 - Foreign key `trusted_devices_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `trusted_devices_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id) ON DELETE CASCADE`
 - Check `trusted_devices_check`: `CHECK ((expires_at > created_at))`
+- Check `trusted_devices_user_agent_check`: `CHECK ((length(user_agent) <= 512))`
 - Index `trusted_devices_user_idx`: `btree (tenant_id, user_id)`
 
 Row-level security policies:
