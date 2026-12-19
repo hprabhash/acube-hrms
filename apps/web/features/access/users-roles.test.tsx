@@ -14,12 +14,16 @@ const permissions = [
   { code: "projects.master.view", description: "View clients and projects", sensitive: false, scopes: ["all"] },
 ];
 const roles = [
-  { id: "r-emp", key: "employee", name: "Employee", isSystem: true, version: 1, holders: 12, mayAssign: [], permissions: [{ code: "holidays.view", scope: "all", branchIds: [] }] },
+  { id: "r-emp", key: "employee", name: "Employee", description: null, isSystem: true, status: "active", requiresTwoStep: false, twoStepSetting: false, version: 1, holders: 12, mayAssign: [], permissions: [{ code: "holidays.view", scope: "all", branchIds: [] }] },
   {
     id: "r-hr",
     key: "hr",
     name: "HR",
+    description: null,
     isSystem: true,
+    status: "active",
+    requiresTwoStep: true,
+    twoStepSetting: true,
     version: 4,
     holders: 1,
     mayAssign: ["holidays.view"],
@@ -28,7 +32,7 @@ const roles = [
       { code: "holidays.view", scope: "all", branchIds: [] },
     ],
   },
-  { id: "r-pm", key: "project_manager", name: "Project manager", isSystem: true, version: 2, holders: 0, mayAssign: [], permissions: [{ code: "projects.master.view", scope: "all", branchIds: [] }] },
+  { id: "r-pm", key: "project_manager", name: "Project manager", description: null, isSystem: true, status: "active", requiresTwoStep: false, twoStepSetting: false, version: 2, holders: 0, mayAssign: [], permissions: [{ code: "projects.master.view", scope: "all", branchIds: [] }] },
 ];
 const asha = { id: "u-asha", email: "asha@acube.example", displayName: "Asha A", status: "active", disabledAt: null, twoStepEnabled: true, employee: { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" } };
 const chitra = { id: "u-chitra", email: "chitra@acube.example", displayName: "Chitra C", status: "active", disabledAt: null, twoStepEnabled: false, employee: null };
@@ -167,6 +171,136 @@ describe("RolesPanel", () => {
     render(<RolesPanel api={api} />);
     expect((await screen.findByRole("alert")).textContent).toMatch(/permission/);
   });
+
+  // Custom roles (D-02b, Z-12; KL-78).
+  const custom = {
+    id: "r-cus",
+    key: "custom_abcdefghabcdefghabcdefghabcdefgh",
+    name: "Delivery lead",
+    description: "Leads client delivery",
+    isSystem: false,
+    status: "active",
+    requiresTwoStep: true,
+    twoStepSetting: true,
+    version: 2,
+    holders: 0,
+    mayAssign: [],
+    permissions: [{ code: "projects.master.view", scope: "all", branchIds: [] }],
+  };
+  const withCustom = (on?: (c: Call) => Reply | undefined) =>
+    server({ on: (c) => on?.(c) ?? (c.url === "/roles" && c.method === "GET" ? [200, { data: [...roles, custom] }] : undefined) });
+
+  it("creates a custom role from an existing one (D-02b)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = withCustom((c) => (c.method === "POST" && c.url === "/roles" ? [201, { role: custom, pendingRequestId: null }] : undefined));
+    render(<RolesPanel api={api} canEdit />);
+    await user.click(await screen.findByRole("button", { name: "New custom role" }));
+    const dialog = await screen.findByRole("dialog", { name: "New custom role" });
+    await user.type(within(dialog).getByLabelText("Role name"), "Delivery lead");
+    await user.selectOptions(within(dialog).getByLabelText("Start from"), "r-pm");
+    await user.type(within(dialog).getByLabelText(/What is it for/), "Leads client delivery");
+    await user.click(within(dialog).getByLabelText("Require two-step sign-in"));
+    await user.click(within(dialog).getByRole("button", { name: "Create role" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Delivery lead created. Based on Project manager. Assign people from the list."));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ name: "Delivery lead", description: "Leads client delivery", baseRoleId: "r-pm", requiresTwoStep: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Delivery lead" })).toBeTruthy();
+  });
+
+  it("says when a new role's permissions wait for a second administrator", async () => {
+    const user = userEvent.setup();
+    const empty = { ...custom, name: "Branch HR", permissions: [] };
+    const { api } = withCustom((c) => (c.method === "POST" && c.url === "/roles" ? [201, { role: empty, pendingRequestId: "q1" }] : undefined));
+    render(<RolesPanel api={api} canEdit />);
+    await user.click(await screen.findByRole("button", { name: "New custom role" }));
+    const dialog = await screen.findByRole("dialog", { name: "New custom role" });
+    await user.type(within(dialog).getByLabelText("Role name"), "Branch HR");
+    await user.selectOptions(within(dialog).getByLabelText("Start from"), "r-hr");
+    await user.click(within(dialog).getByRole("button", { name: "Create role" }));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(
+        "Branch HR created. Its permissions from HR include sensitive ones, so they wait for a second administrator under Security requests.",
+      ),
+    );
+  });
+
+  it("checks the name, and shows the server's refusals in the dialog", async () => {
+    const user = userEvent.setup();
+    let answer: Reply = [409, { type: "/problems/conflict", title: "x", status: 409, code: "name_taken" }];
+    const { api, calls } = withCustom((c) => (c.method === "POST" && c.url === "/roles" ? answer : undefined));
+    render(<RolesPanel api={api} canEdit />);
+    await user.click(await screen.findByRole("button", { name: "New custom role" }));
+    const dialog = await screen.findByRole("dialog", { name: "New custom role" });
+    await user.click(within(dialog).getByRole("button", { name: "Create role" }));
+    expect(within(dialog).getByText("Enter a name for the role.")).toBeTruthy();
+    expect(within(dialog).getByText("Choose the role to start from.")).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText("Role name"), "Employee");
+    await user.selectOptions(within(dialog).getByLabelText("Start from"), "r-emp");
+    await user.click(within(dialog).getByRole("button", { name: "Create role" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Another role already has this name.");
+    answer = [403, { type: "/problems/forbidden", title: "x", status: 403, code: "forbidden" }];
+    await user.click(within(dialog).getByRole("button", { name: "Create role" }));
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toBe("Only an organization administrator signed in with two-step can create roles."));
+  });
+
+  it("changes a custom role's details and retires it when no one holds it", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = withCustom((c) => {
+      if (c.method === "PUT" && c.url === "/roles/r-cus") return [200, { ...custom, name: "Delivery lead, Chennai" }];
+      if (c.method === "POST" && c.url === "/roles/r-cus/retire") return [200, { ...custom, status: "retired" }];
+      return undefined;
+    });
+    const { container } = render(<RolesPanel api={api} canEdit />);
+    await user.click(await screen.findByRole("button", { name: /Delivery lead/ }));
+    const region = screen.getByRole("region", { name: "Delivery lead" });
+    expect(within(region).getByText("Custom")).toBeTruthy();
+    expect(within(region).getByText("Two-step required")).toBeTruthy();
+    expect(within(region).getByText("Leads client delivery")).toBeTruthy();
+    await user.click(within(region).getByRole("button", { name: "Edit details for Delivery lead" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Delivery lead" });
+    await user.clear(within(dialog).getByLabelText("Role name"));
+    await user.type(within(dialog).getByLabelText("Role name"), "Delivery lead, Chennai");
+    await user.click(within(dialog).getByRole("button", { name: "Save details" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Delivery lead, Chennai saved."));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ name: "Delivery lead, Chennai", description: "Leads client delivery", requiresTwoStep: true });
+
+    await user.click(within(screen.getByRole("region", { name: "Delivery lead" })).getByRole("button", { name: "Retire Delivery lead" }));
+    const confirm = await screen.findByRole("dialog", { name: "Retire Delivery lead?" });
+    await user.click(within(confirm).getByRole("button", { name: "Retire role" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.url === "/roles/r-cus/retire")).toBe(true));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("offers no retirement for a default role or a held one, and nothing to an onlooker", async () => {
+    const user = userEvent.setup();
+    const held = { ...custom, holders: 2 };
+    const { api } = server({ on: (c) => (c.url === "/roles" ? [200, { data: [...roles, held] }] : undefined) });
+    const { unmount } = render(<RolesPanel api={api} canEdit />);
+    await user.click(await screen.findByRole("button", { name: /Delivery lead/ }));
+    expect(screen.queryByRole("button", { name: "Retire Delivery lead" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Employee/ }));
+    expect(screen.queryByRole("button", { name: "Retire Employee" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit details for Employee" })).toBeTruthy();
+    unmount();
+    render(<RolesPanel api={api} />);
+    await screen.findByRole("list", { name: "Roles" });
+    expect(screen.queryByRole("button", { name: "New custom role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit details/ })).toBeNull();
+  });
+
+  it("lists retired roles last, marked, with nothing to change", async () => {
+    const user = userEvent.setup();
+    const retired = { ...custom, status: "retired" };
+    const { api } = server({ on: (c) => (c.url === "/roles" ? [200, { data: [retired, ...roles] }] : undefined) });
+    render(<RolesPanel api={api} canEdit />);
+    const list = await screen.findByRole("list", { name: "Roles" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[items.length - 1]!.textContent).toMatch(/Delivery lead.*Retired/);
+    await user.click(within(list).getByRole("button", { name: /Delivery lead/ }));
+    expect(screen.queryByRole("button", { name: /Edit permissions for Delivery lead/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit details for Delivery lead/ })).toBeNull();
+  });
 });
 
 describe("PeoplePanel", () => {
@@ -295,6 +429,21 @@ describe("PeoplePanel", () => {
     await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
     await screen.findByRole("status");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: false, branchIds: ["b2"] });
+  });
+
+  it("says a branch-limited project permission covers only the projects the person manages (KL-88)", async () => {
+    const { api } = server();
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    const hint = "For project permissions, a grant for selected branches covers only the projects Chitra C manages.";
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
+    expect(within(dialog).queryByText(hint)).toBeNull();
+    await user.click(within(dialog).getByRole("radio", { name: /Selected branches/ }));
+    expect(within(dialog).getByText(hint)).toBeTruthy();
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-hr");
+    expect(within(dialog).queryByText(hint)).toBeNull();
   });
 
   it("says a sensitive role needs a second approval, and shows the request it became", async () => {

@@ -42,6 +42,13 @@ export const disableUser = (api: ApiClient, userId: string, body: DisableBody) =
   call<Account>(() => api.POST("/users/{userId}/disable", { params: { path: { userId } }, body }));
 /** Replaces a role's permission set, bound to its version (IMP-218): the role (200) or a request (202). */
 export type PermissionPair = Schemas["PermissionPair"];
+// Custom roles (D-02b, Z-12).
+export type RoleCreate = Schemas["RoleCreate"];
+export type RoleUpdate = Schemas["RoleUpdate"];
+export const createRole = (api: ApiClient, body: RoleCreate) => call<Schemas["RoleCreated"]>(() => api.POST("/roles", { body }));
+export const updateRole = (api: ApiClient, roleId: string, body: RoleUpdate) =>
+  call<Role>(() => api.PUT("/roles/{roleId}", { params: { path: { roleId } }, body }));
+export const retireRole = (api: ApiClient, roleId: string) => call<Role>(() => api.POST("/roles/{roleId}/retire", { params: { path: { roleId } } }));
 export const changeRolePermissions = (api: ApiClient, roleId: string, version: number, permissions: PermissionPair[]) =>
   call<Role | Pending>(() => api.PUT("/roles/{roleId}/permissions", { params: { path: { roleId } }, body: { version, permissions } }));
 export const enableUser = (api: ApiClient, userId: string, body: EnableBody) =>

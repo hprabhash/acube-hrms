@@ -887,3 +887,25 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R4 (fixed while testing):** the first contract enum left out `onboarding`, which a joiner who reports to the manager would have returned. `TeamMember.status` now uses the shared `EmployeeStatus`; test 141 covers a joiner and a leaver.
 - **R5 (noted):** a manager without `leave.view` who asks for someone else's balances gets 403, not 404, as before this change: the permission check comes first.
 
+### Z-12 (custom roles, D-02b; KL-88), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (fixed while testing):** a first version made every role holding a sensitive permission require two-step. The full database suite then failed in about 40 files, and the rule would have changed the owner-approved default roles (Finance viewer). D-02b's rule sits within the custom-roles decision, so it now applies to custom roles; the default roles keep their settings, and an administrator may turn two-step on for any role (IMP-239 DEFAULT).
+- **R2 (checked):** creating reuses `admin_request_role_change` for the base set, so the second approval, approver eligibility, version binding and audit are the existing, tested ones. The role starts empty, so a pending request grants nothing.
+- **R3 (checked):** a custom key (`custom_` and 32 letters) can never equal a default role key. Module migrations backfill default permissions by key and do not filter on `is_system`.
+- **R4 (checked):** retirement is enforced by triggers on `user_roles`, `role_permissions`, `role_change_requests` and `role_grant_requests`, so no path can grant or change a retired role.
+- **R5 (noted):** TestCustomRoles was written after the handlers. The red-first evidence is test 142 and the web tests.
+- **R6 (noted, DEFAULT):** details carry no version (last save wins); permission changes keep theirs.
+- **R7 (tests changed by the decision, not weakened):** four existing tests changed because D-02b makes `users.manage`, `access.roles.assign` and `organization.settings.manage` sensitive:
+  - tests 14 and 16 pin the reserved audit names (+ role.created, role.retired, role.updated);
+  - test 20's trigger snapshot is now ABC for an admin-like role;
+  - test 21's third role change gains Trigger C;
+  - in test 24, the half of an admin-equivalent pair that holds only `access.roles.assign` is now a sensitive grant. It waits for approval (Trigger C) and is no longer kept. The probe showed the resulting requests, revocations and notifications, and the test asserts them.
+- **R8 (fixed, found by the gates):** `check-permission-codes.mjs` read only the INSERTs that seed codes, so 00120's sensitivity UPDATE passed unseen. The three D-02b codes went into its design list first (red: three mismatches). The checker now applies `UPDATE app.permission_codes SET sensitive = ...` from later migrations (PASS: 27 sensitive).
+- **R9 (fixed, found by the real-API journey):** the browser seed's administrator uses a test role that doesn't require two-step, so creating a role was refused (ACB04, shown as 404). Role administration rightly needs a two-step-verified session. The journey now signs in as its own seeded organisation administrator (`rolesadmin@`, fictional key `apitest.RolesAdminTOTP`) with an authenticator code. The access, security and security-requests journeys still pass with the extra administrator, as do the apitest and serve packages.
+- **Gates run on the commit's tree (Z-13 work set aside):**
+  - database suite exit 0, with test 142 and the four changed tests;
+  - Go: all 67 integration packages (contract rerun after the createRole count), and `go vet`;
+  - contract: bundle and check;
+  - web: vitest 1608/1608, tsc, lint;
+  - Playwright: mocked `access-pages` 42/42; real-API `custom-roles`, `access`, `security` and `security-requests`.
+

@@ -191,7 +191,8 @@ INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
 -- i10: grant 541 (sensitive, branch X, by gr1) is covered only by grant 542 (the same code
 -- for all branches, by the disabled gr2). 542 fails D-4 after 541 was checked, so 541 must
 -- be judged again without it.
--- i11: grants 543 and 544 are admin-equivalent only together (by adm1).
+-- i11: grants 543 and 544 are admin-equivalent only together (by adm1). Since D-02b (00120)
+-- users.manage and access.roles.assign are sensitive, so each half alone is also a sensitive grant.
 INSERT INTO user_roles (id, tenant_id, user_id, role_id, all_branches, granted_by) VALUES
   ('00000000-0000-7000-8000-000000000541', :A, :i10, :rsenb, false, :gr1), ('00000000-0000-7000-8000-000000000542', :A, :i10, :rsen, true, :gr2),
   ('00000000-0000-7000-8000-000000000543', :A, :i11, :rhalfa, true, :adm1), ('00000000-0000-7000-8000-000000000544', :A, :i11, :rhalfb, true, :adm1);
@@ -208,18 +209,18 @@ RESET ROLE;
 SELECT pg_temp.assert_eq(:'acc2'::text, 't', 'both accepted');
 SELECT pg_temp.assert_eq((SELECT coalesce(string_agg(u.display_name || ':' || r.key, ',' ORDER BY u.display_name, r.key), '-') FROM user_roles ur
     JOIN users u ON u.id = ur.user_id JOIN roles r ON r.id = ur.role_id WHERE ur.user_id IN (:i10, :i11)),
-  'i11:half_b', 'i10 keeps nothing (its covering grant failed); i11 keeps only the half that is not admin-equivalent alone');
+  '-', 'i10 keeps nothing (its covering grant failed); i11 keeps neither half (both sensitive, D-02b)');
 SELECT pg_temp.assert_eq((SELECT string_agg(u.display_name || ':' || r.key || ':' || array_to_string(q.triggers, '') || ':' || q.requested_by
                                             || ':' || q.all_branches || ':' || array_to_string(q.branch_ids, ' '), ',' ORDER BY u.display_name)
     FROM role_grant_requests q JOIN users u ON u.id = q.target_user_id JOIN roles r ON r.id = q.role_id
    WHERE q.status = 'pending' AND q.target_user_id IN (:i10, :i11)),
-  'i10:sensitive_b:C:' || :gr1 || ':false:' || :brx || ',i11:half_a:AB:' || :adm1 || ':true:',
-  'the uncovered grant and the admin-equivalent half become pending requests');
+  'i10:sensitive_b:C:' || :gr1 || ':false:' || :brx || ',i11:half_a:ABC:' || :adm1 || ':true:,i11:half_b:C:' || :adm1 || ':true:',
+  'the uncovered grant, the admin-equivalent half and the sensitive half become pending requests');
 SELECT pg_temp.assert_eq((SELECT string_agg(e.details->>'role_id', ',' ORDER BY e.id) FROM audit_events e
    WHERE e.action = 'user.role_revoked' AND e.id > :'mark2'::uuid),
-  :rsen || ',' || :rsenb || ',' || :rhalfa, 'removed in order: the failing cover, then the grant it covered, then the half');
+  :rsen || ',' || :rsenb || ',' || :rhalfa || ',' || :rhalfb, 'removed in order: the failing cover, then the grant it covered, then the halves');
 SELECT pg_temp.assert_eq((SELECT string_agg(notification_type || ':' || n, ',' ORDER BY notification_type) FROM (
     SELECT n.notification_type, string_agg(u.display_name, '+' ORDER BY u.display_name) AS n
       FROM notifications n JOIN users u ON u.id = n.recipient_user_id GROUP BY n.notification_type) s),
-  'security.approval_requested:adm1+adm2+adm2,security.grant_removed_at_acceptance:adm1+adm2',
+  'security.approval_requested:adm1+adm2+adm2+adm2,security.grant_removed_at_acceptance:adm1+adm2',
   'notifications for the second-phase outcomes');

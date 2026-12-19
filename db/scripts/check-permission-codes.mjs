@@ -33,6 +33,14 @@ for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sor
       seeded.set(row[1], { scope: row[2], policy: row[3], sensitive: row[4] === "true", file });
     }
   }
+  // A later migration may change a seeded code's sensitivity (00120, D-02b).
+  for (const upd of up.matchAll(/UPDATE app\.permission_codes SET sensitive = (true|false)\s+WHERE code IN \(([^)]*)\)/g)) {
+    for (const code of upd[2].matchAll(/'([^']+)'/g)) {
+      const row = seeded.get(code[1]);
+      if (!row) throw new Error(`${file}: changes the sensitivity of an unseeded code ${code[1]}`);
+      row.sensitive = upd[1] === "true";
+    }
+  }
 }
 
 const designSensitive = new Set([
@@ -63,6 +71,8 @@ const designSensitive = new Set([
   // Payroll file exports (Z-09b2, D-08): the bank advice carries full account numbers, the
   // statutory files every employee's numbers and pay.
   "payroll.bank_advice.export", "payroll.filings.export", "payroll.reports.export",
+  // Custom roles (Z-12, D-02b): managing users and roles and company settings are sensitive.
+  "access.roles.assign", "users.manage", "organization.settings.manage",
 ]);
 
 const failures = [];

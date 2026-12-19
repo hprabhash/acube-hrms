@@ -76,3 +76,27 @@ test("sign everyone out asks first", async ({ page }) => {
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+// Custom roles (D-02b, Z-12): marked custom or retired, with their description and two-step; the
+// New custom role dialog. Creating, changing and retiring are covered by the unit tests and the
+// real-API journey; the mock answers reads only.
+test("custom roles in the roles tab", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=roles");
+  const main = page.getByRole("main");
+  const list = main.getByRole("list", { name: "Roles" });
+  await expect(list.getByRole("listitem").last()).toContainText("Contract recruiter", { timeout: 15_000 });
+  await expect(list.getByRole("listitem").last()).toContainText("Retired");
+  await list.getByRole("button", { name: /Delivery lead, Chennai/ }).click();
+  const role = main.getByRole("region", { name: "Delivery lead, Chennai", exact: true });
+  await expect(role).toContainText("Custom");
+  await expect(role).toContainText("Two-step required");
+  await expect(role).toContainText("Leads client delivery for the Chennai accounts");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-custom-role.png`, fullPage: true });
+  await main.getByRole("button", { name: "New custom role" }).click();
+  const dialog = page.getByRole("dialog", { name: "New custom role" });
+  await expect(dialog.getByLabel("Start from")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-new-role.png`, fullPage: true });
+});

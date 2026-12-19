@@ -6583,3 +6583,32 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - TestTheManagersTeamView (red first on the policy: the manager saw an adjustment as 0): list, card, 404s, 403 on the full record, balances, attendance and `managesTeam`;
   - navigation.test and my-team.test (red first), and e2e `team-members.spec.ts` at every size and theme.
 
+## IMP-239 — Z-12: custom roles (owner decision D-02b, 2026-12-20; KL-78) and project scope (KL-88); DECIDED, with DEFAULTS as marked
+
+- **Who.** An organization administrator creates, changes and retires roles. "Organization administrator" is checked by permissions, never by role name: use of `access.roles.assign`, the existing admin-equivalence rule (`app.is_admin_equivalent`: all-branch user and role management, and may assign every code), and a two-step-verified session (`app.require_role_administrator`; ACB04, 403, otherwise).
+- **Sensitive permissions (D-02b).** D-02b's list (managing users and roles, setting salary, payroll runs, bank details, data erasure, company settings) is now all sensitive: migration 00120 marks `access.roles.assign`, `users.manage` and `organization.settings.manage`, the three that were not (27 sensitive codes). Sensitive codes gate grants and role changes, as before (Triggers B and C).
+- **Creating (`app.admin_create_role`, `POST /roles`).** A name (1 to 100 characters, unique among the company's active roles in any case), what it is for (up to 500), the role it starts from, and two-step.
+  - The role is created empty and custom: never `is_system`, with the key `custom_` and 32 letters, which no default role or module backfill can match.
+  - The base role's permissions are then proposed through `app.admin_request_role_change`: a set with a sensitive permission waits for a second administrator (`pendingRequestId`), anything else applies at once. A second approval therefore reuses the role-change rules, approver checks and audit.
+  - Audited as `role.created` (name, base role, two-step).
+- **Changing (`app.admin_update_role`, `PUT /roles/{roleId}`).** A custom role's name and description, and any role's two-step setting. A default role keeps its name (`409 system_role`). Audited as `role.updated`.
+- **Two-step.**
+  - A custom role requires two-step when it is set to, or while it holds a sensitive permission for use (`app.role_requires_two_step`, read by `app.user_is_privileged`).
+  - **DEFAULT:** the default roles keep their approved settings (D-02). Finance viewer, which views salaries and payroll runs, keeps two-step off unless an administrator turns it on, which is now possible for any role.
+  - Once on, two-step can't be turned off while the role holds a sensitive permission (`409 two_step_required`).
+  - The API returns `requiresTwoStep` (in effect) and `twoStepSetting` (the role's own).
+- **Retiring (`app.admin_retire_role`, `POST /roles/{roleId}/retire`).**
+  - Only a custom role that no one holds and that has no open role-change or grant request (`409 role_held`, `pending_requests`, `system_role`, `already_retired`).
+  - A retired role is kept for history. Triggers refuse granting it, changing its permissions and new requests for it, and retirement is final. Audited as `role.retired`.
+  - Its name is free for a new role.
+- **DEFAULT, no version on details.** Changing a role's details carries no version; the last save wins. Permission changes keep their version binding (412).
+- **Project scope (KL-88).** D-02b settles grant scope: roles are granted per branch or for all branches, with no third scope. Team access comes from the reporting line (D-01, IMP-238), and a branch-limited grant of a project permission covers the projects the person manages (IMP-064). The grant dialog now says so when a role with a project permission is granted for selected branches.
+- **Web.**
+  - "New custom role" opens the design's drawer fields (Roles.dc.html): role name, start from, what it is for. A "Require two-step sign-in" box is added (D-02b; the design's drawer has none).
+  - A role shows Custom or Default, Retired, Sensitive role and Two-step required. "Edit details" and "Retire" (custom roles with no holders) are shown to holders of `access.roles.assign`; the API refuses anyone else.
+  - Retired roles are listed last and are never offered in the grant dialog.
+- **Tests:**
+  - db test 142 (red first: the sensitive flags), with tests 10's pins (27 sensitive codes; three new functions; three invoker helpers);
+  - TestCustomRoles (written after the handlers);
+  - users-roles.test (red first: six custom-role tests and the KL-88 hint);
+  - e2e `access-pages.spec.ts` "custom roles in the roles tab", and real-API `custom-roles.spec.ts`.

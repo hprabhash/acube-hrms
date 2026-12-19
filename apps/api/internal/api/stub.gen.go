@@ -1776,7 +1776,19 @@ func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesRes
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) CreateRole(context.Context, CreateRoleRequestObject) (CreateRoleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateRole(context.Context, UpdateRoleRequestObject) (UpdateRoleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ChangeRolePermissions(context.Context, ChangeRolePermissionsRequestObject) (ChangeRolePermissionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RetireRole(context.Context, RetireRoleRequestObject) (RetireRoleResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

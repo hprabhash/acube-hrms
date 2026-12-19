@@ -7634,10 +7634,36 @@ export type paths = {
         };
         /**
          * Roles
-         * @description The organization's roles and their permissions. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; new roles cannot be created (custom roles are a later decision, ADR-008).
+         * @description The organization's roles and their permissions, retired custom roles included. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; custom roles are created with `POST /roles` (D-02b).
          */
         readonly get: operations["listRoles"];
         readonly put?: never;
+        /**
+         * Create a custom role
+         * @description An organization administrator creates a custom role (D-02b): a name, what it is for, the role it starts from and whether it requires two-step. The new role starts empty; the base role's permissions then follow the role-change rules, so a set with a sensitive permission waits for a second administrator (`pendingRequestId`) and anything else applies at once. Only an administrator in effect (all-branch user and role management, may assign every code) on a two-step-verified session may create a role (`403` otherwise). `409 name_taken` when another active role has the name.
+         */
+        readonly post: operations["createRole"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/roles/{roleId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a role's name, description and two-step setting
+         * @description A custom role's name and description, and any role's two-step setting (D-02b). The default roles keep their names (`409 system_role`); two-step stays on while the role holds a sensitive permission (`409 two_step_required`); `409 name_taken`, `role_retired` or `no_change` otherwise. For an administrator in effect on a two-step-verified session (`403` otherwise).
+         */
+        readonly put: operations["updateRole"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -7661,6 +7687,28 @@ export type paths = {
          */
         readonly put: operations["changeRolePermissions"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/roles/{roleId}/retire": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Retire a custom role
+         * @description Retires a custom role that no one holds and that has no open request (D-02b). It is kept for history and never granted or changed again. `409 system_role`, `already_retired`, `role_held` or `pending_requests` otherwise. For an administrator in effect on a two-step-verified session.
+         */
+        readonly post: operations["retireRole"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -13547,10 +13595,13 @@ export type components = {
         /** @enum {string} */
         readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
         readonly Role: {
+            /** @description What the role is for (D-02b). Null for the default roles. */
+            readonly description: string | null;
             /** @description How many sign-in accounts hold the role, in any branch, not counting disabled accounts (04-01; KL-78). */
             readonly holders: number;
             /** Format: uuid */
             readonly id: string;
+            /** @description One of the eight default roles, which cannot be renamed or retired (D-02b). */
             readonly isSystem: boolean;
             readonly key: string;
             /** @description The codes the role lets its holders give to others. May assign never lets the holder use the code (design v16 11.5, D-1). */
@@ -13558,6 +13609,15 @@ export type components = {
             readonly name: string;
             /** @description The codes the role lets its holders use. Branch scope belongs to each grant of the role, so every entry here has scope `all` and no branches (design v16 11.5). */
             readonly permissions: readonly components["schemas"]["PermissionGrant"][];
+            /** @description Holders must sign in with two-step to use the role: its own setting, or, for a custom role, because it holds a sensitive permission for use (D-02b). The default roles keep their approved settings (D-02), and an administrator may turn two-step on for any of them. */
+            readonly requiresTwoStep: boolean;
+            /**
+             * @description A retired role is kept for history and is never granted or changed again.
+             * @enum {string}
+             */
+            readonly status: "active" | "retired";
+            /** @description The role's own two-step setting. Once on, it cannot be turned off while the role holds a sensitive permission. */
+            readonly twoStepSetting: boolean;
             /**
              * Format: int64
              * @description The role's permission version, raised by every change to its codes (v16 11.7).
@@ -13609,6 +13669,24 @@ export type components = {
         };
         readonly RoleChangeRequestList: {
             readonly data: readonly components["schemas"]["RoleChangeRequest"][];
+        };
+        readonly RoleCreate: {
+            /**
+             * Format: uuid
+             * @description The role whose permissions the new role starts with ("Start from"). Null starts empty.
+             */
+            readonly baseRoleId?: string | null;
+            readonly description?: string | null;
+            readonly name: string;
+            readonly requiresTwoStep: boolean;
+        };
+        readonly RoleCreated: {
+            /**
+             * Format: uuid
+             * @description When the base role's permissions include a sensitive one, they wait for a second administrator: the role is created empty and this role-change request holds them.
+             */
+            readonly pendingRequestId: string | null;
+            readonly role: components["schemas"]["Role"];
         };
         readonly RoleGrantApproval: {
             /**
@@ -13687,6 +13765,11 @@ export type components = {
              * @description The role version shown; a different one answers 412.
              */
             readonly version: number;
+        };
+        readonly RoleUpdate: {
+            readonly description: string | null;
+            readonly name: string;
+            readonly requiresTwoStep: boolean;
         };
         /**
          * @description Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
@@ -43436,7 +43519,11 @@ export interface operations {
                      *           "id": "00000000-0000-7000-8000-0000000000c6",
                      *           "key": "employee",
                      *           "name": "Employee",
+                     *           "description": null,
                      *           "isSystem": true,
+                     *           "status": "active",
+                     *           "requiresTwoStep": false,
+                     *           "twoStepSetting": false,
                      *           "permissions": [
                      *             {
                      *               "code": "employees.directory.view",
@@ -43456,6 +43543,136 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createRole: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Branch HR, Head office",
+                 *       "description": "People questions for the head office.",
+                 *       "baseRoleId": "00000000-0000-7000-8000-0000000000c6",
+                 *       "requiresTwoStep": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Created. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "role": {
+                     *         "id": "00000000-0000-7000-8000-0000000000c7",
+                     *         "key": "custom_abcdefghabcdefghabcdefghabcdefgh",
+                     *         "name": "Branch HR, Head office",
+                     *         "description": "People questions for the head office.",
+                     *         "isSystem": false,
+                     *         "status": "active",
+                     *         "requiresTwoStep": false,
+                     *         "twoStepSetting": false,
+                     *         "permissions": [
+                     *           {
+                     *             "code": "employees.directory.view",
+                     *             "scope": "all",
+                     *             "branchIds": []
+                     *           }
+                     *         ],
+                     *         "mayAssign": [],
+                     *         "version": 2,
+                     *         "holders": 0
+                     *       },
+                     *       "pendingRequestId": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RoleCreated"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateRole: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Branch HR",
+                 *       "description": "People questions for the head office.",
+                 *       "requiresTwoStep": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c7",
+                     *       "key": "custom_abcdefghabcdefghabcdefghabcdefgh",
+                     *       "name": "Branch HR, Head office",
+                     *       "description": "People questions for the head office.",
+                     *       "isSystem": false,
+                     *       "status": "active",
+                     *       "requiresTwoStep": false,
+                     *       "twoStepSetting": false,
+                     *       "permissions": [
+                     *         {
+                     *           "code": "employees.directory.view",
+                     *           "scope": "all",
+                     *           "branchIds": []
+                     *         }
+                     *       ],
+                     *       "mayAssign": [],
+                     *       "version": 2,
+                     *       "holders": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Role"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -43502,7 +43719,11 @@ export interface operations {
                      *       "id": "00000000-0000-7000-8000-0000000000c6",
                      *       "key": "project_manager",
                      *       "name": "Project manager",
+                     *       "description": null,
                      *       "isSystem": true,
+                     *       "status": "active",
+                     *       "requiresTwoStep": false,
+                     *       "twoStepSetting": false,
                      *       "permissions": [
                      *         {
                      *           "code": "employees.directory.view",
@@ -43545,6 +43766,57 @@ export interface operations {
             readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly retireRole: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Retired. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c7",
+                     *       "key": "custom_abcdefghabcdefghabcdefghabcdefgh",
+                     *       "name": "Branch HR, Head office",
+                     *       "description": "People questions for the head office.",
+                     *       "isSystem": false,
+                     *       "status": "retired",
+                     *       "requiresTwoStep": false,
+                     *       "twoStepSetting": false,
+                     *       "permissions": [
+                     *         {
+                     *           "code": "employees.directory.view",
+                     *           "scope": "all",
+                     *           "branchIds": []
+                     *         }
+                     *       ],
+                     *       "mayAssign": [],
+                     *       "version": 2,
+                     *       "holders": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Role"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

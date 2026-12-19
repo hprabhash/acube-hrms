@@ -29,7 +29,7 @@ Option 2.
 
 ## Decision for permissions
 
-- Permissions are fixed codes defined in code (for example `leave.request.approve`). Roles map to permissions; the default role set is in the matrix. Whether tenants may define custom roles is a later decision.
+- Permissions are fixed codes defined in code (for example `leave.request.approve`). Roles map to permissions; the default role set is in the matrix. Tenants may define custom roles (owner decision D-02b, 2026-12-20; built in Z-12, IMP-239).
 - Each permission check passes the permission, the scope and the target record to one policy function per module. Handlers never check role names.
 - The menu the web app shows comes from the API's permission list for the user, but every API call checks again.
 
@@ -65,7 +65,7 @@ Owner decisions D1, D2 and D18, and the role-delegation decisions of 2026-12-06,
    - `use` authorizes operations and data, as before;
    - `may_assign` only authorizes assigning roles that contain the code.
 
-   Organizations change the permissions of existing roles (RBAC-003). Creating new role definitions is still a later decision (D18).
+   Organizations change the permissions of existing roles (RBAC-003). Creating, changing and retiring custom roles was decided by D-02b (2026-12-20) and built in Z-12 (IMP-239): an organization administrator only, a second administrator for a sensitive permission, checks by permission and never by role name.
 
    **Delegation rules (approved business rules, enforced in PostgreSQL):**
    - an assigner may grant a role only if they hold `may_assign` for every code in it; otherwise the whole assignment is refused;

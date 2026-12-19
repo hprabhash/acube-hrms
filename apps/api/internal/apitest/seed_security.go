@@ -12,8 +12,11 @@ import (
 // Fictional authenticator keys (base32) for the security-request journeys and the demo (IMP-200).
 // Synthetic data only: add a key to any authenticator app to sign in as that seeded person.
 const (
-	SecAdmin1TOTP  = "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U"
-	SecAdmin2TOTP  = "OV3XQ6LBMJRWIZLGM5UGS2TLNRWW433Q"
+	SecAdmin1TOTP = "MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43U"
+	SecAdmin2TOTP = "OV3XQ6LBMJRWIZLGM5UGS2TLNRWW433Q"
+	// The custom-roles journey's administrator (Z-12, D-02b): creating a role needs an
+	// organisation administrator signed in with two-step.
+	RolesAdminTOTP = "ONSWG4TFORZW64TPNRSXGYLENVUW4ZDB"
 	DemoAdmin2TOTP = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 )
 
@@ -48,6 +51,12 @@ func (e *Env) securityAdmins(tenantID, domain string) {
 		e.GrantRoleKey(id, "org_admin")
 		e.TenantTOTP(id, a.key)
 	}
+	// The custom-roles journey's own administrator (Z-12), so its codes never meet another
+	// journey's.
+	roles := e.User(tenantID, "rolesadmin@"+domain, "Rani Roles")
+	e.GrantRoleKey(roles, "employee")
+	e.GrantRoleKey(roles, "org_admin")
+	e.TenantTOTP(roles, RolesAdminTOTP)
 	// The person the journey asks HR for, so no other journey's colleague changes.
 	e.GrantRoleKey(e.User(tenantID, "sectarget@"+domain, "Sekar Target"), "employee")
 }

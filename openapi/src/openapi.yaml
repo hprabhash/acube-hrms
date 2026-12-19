@@ -203,6 +203,10 @@ paths:
     $ref: paths/access.yaml#/account-action-request-reject
   /account-action-requests/{requestId}/cancel:
     $ref: paths/access.yaml#/account-action-request-cancel
+  /roles/{roleId}:
+    $ref: paths/access.yaml#/role
+  /roles/{roleId}/retire:
+    $ref: paths/access.yaml#/role-retire
   /roles/{roleId}/permissions:
     $ref: paths/access.yaml#/role-permissions
   /role-change-requests:

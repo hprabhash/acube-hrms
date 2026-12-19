@@ -54,6 +54,14 @@ var refusals = map[string]string{
 // conflicts names the conflicts whose words say more than the state (Z-08, D-07 (9)).
 var conflicts = map[string]string{
 	"clearance_pending": "A security check is in progress for this account",
+	// Custom roles (Z-12, D-02b).
+	"name_taken":        "Another role already has this name",
+	"system_role":       "A default role keeps its name and can't be retired",
+	"two_step_required": "A role with a sensitive permission always requires two-step",
+	"role_retired":      "This role is retired",
+	"already_retired":   "This role is already retired",
+	"role_held":         "People still hold this role. Remove it from them first",
+	"pending_requests":  "This role has an open request. Decide or cancel it first",
 }
 
 // outcome is a delegation-checked function's typed result (app.action_outcome).
@@ -202,12 +210,15 @@ func (h *Handlers) ListRoles(ctx context.Context, _ api.ListRolesRequestObject) 
 // loadRoles reads the company's roles with their use and may-assign codes and how many accounts
 // (not disabled) hold each (KL-78), or one role.
 func loadRoles(ctx context.Context, tx db.Tx, only *openapi_types.UUID) ([]api.Role, error) {
-	rows, err := tx.Query(ctx, `SELECT r.id, r.key, r.name, r.is_system, r.permission_version,
+	rows, err := tx.Query(ctx, `SELECT r.id, r.key, r.name, r.description, r.is_system, r.status,
+		r.requires_two_step OR (NOT r.is_system AND r.created_by IS NOT NULL AND bool_or(rp.grant_kind = 'use' AND pc.sensitive) IS TRUE),
+		r.requires_two_step, r.permission_version,
 		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'use'), '{}'),
 		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'may_assign'), '{}'),
 		(SELECT count(*) FROM user_roles ur JOIN users u ON u.tenant_id = ur.tenant_id AND u.id = ur.user_id
 		  WHERE ur.tenant_id = r.tenant_id AND ur.role_id = r.id AND u.status <> 'disabled')
 		FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
+		LEFT JOIN app.permission_catalogue() pc ON pc.code = rp.permission_code
 		WHERE $1::uuid IS NULL OR r.id = $1
 		GROUP BY r.id ORDER BY r.name, r.id`, only)
 	if err != nil {
@@ -218,9 +229,11 @@ func loadRoles(ctx context.Context, tx db.Tx, only *openapi_types.UUID) ([]api.R
 	for rows.Next() {
 		var r api.Role
 		var use []string
-		if err := rows.Scan(&r.Id, &r.Key, &r.Name, &r.IsSystem, &r.Version, &use, &r.MayAssign, &r.Holders); err != nil {
+		var status string
+		if err := rows.Scan(&r.Id, &r.Key, &r.Name, &r.Description, &r.IsSystem, &status, &r.RequiresTwoStep, &r.TwoStepSetting, &r.Version, &use, &r.MayAssign, &r.Holders); err != nil {
 			return nil, err
 		}
+		r.Status = api.RoleStatus(status)
 		r.Permissions = make([]api.PermissionGrant, 0, len(use))
 		for _, c := range use {
 			r.Permissions = append(r.Permissions, api.PermissionGrant{Code: c, Scope: api.Scope("all"), BranchIds: []openapi_types.UUID{}})

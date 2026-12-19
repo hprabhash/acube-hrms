@@ -5267,7 +5267,7 @@
      "Access"
     ],
     "summary": "Roles",
-    "description": "The organization's roles and their permissions. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; new roles cannot be created (custom roles are a later decision, ADR-008).",
+    "description": "The organization's roles and their permissions, retired custom roles included. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; custom roles are created with `POST /roles` (D-02b).",
     "x-acube-authorization": {
      "permission": "access.roles.view",
      "scopes": [
@@ -5297,7 +5297,11 @@
            "id": "00000000-0000-7000-8000-0000000000c6",
            "key": "employee",
            "name": "Employee",
+           "description": null,
            "isSystem": true,
+           "status": "active",
+           "requiresTwoStep": false,
+           "twoStepSetting": false,
            "permissions": [
             {
              "code": "employees.directory.view",
@@ -5319,6 +5323,109 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createRole",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Create a custom role",
+    "description": "An organization administrator creates a custom role (D-02b): a name, what it is for, the role it starts from and whether it requires two-step. The new role starts empty; the base role's permissions then follow the role-change rules, so a set with a sensitive permission waits for a second administrator (`pendingRequestId`) and anything else applies at once. Only an administrator in effect (all-branch user and role management, may assign every code) on a two-step-verified session may create a role (`403` otherwise). `409 name_taken` when another active role has the name.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization; the caller is an administrator in effect (the database's admin-equivalence rule) on a two-step-verified session. Checks read permissions, never role names."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "role.created",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleCreate"
+       },
+       "example": {
+        "name": "Branch HR, Head office",
+        "description": "People questions for the head office.",
+        "baseRoleId": "00000000-0000-7000-8000-0000000000c6",
+        "requiresTwoStep": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RoleCreated"
+        },
+        "example": {
+         "role": {
+          "id": "00000000-0000-7000-8000-0000000000c7",
+          "key": "custom_abcdefghabcdefghabcdefghabcdefgh",
+          "name": "Branch HR, Head office",
+          "description": "People questions for the head office.",
+          "isSystem": false,
+          "status": "active",
+          "requiresTwoStep": false,
+          "twoStepSetting": false,
+          "permissions": [
+           {
+            "code": "employees.directory.view",
+            "scope": "all",
+            "branchIds": []
+           }
+          ],
+          "mayAssign": [],
+          "version": 2,
+          "holders": 0
+         },
+         "pendingRequestId": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -6785,6 +6892,208 @@
     }
    }
   },
+  "/roles/{roleId}": {
+   "parameters": [
+    {
+     "name": "roleId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "updateRole",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Change a role's name, description and two-step setting",
+    "description": "A custom role's name and description, and any role's two-step setting (D-02b). The default roles keep their names (`409 system_role`); two-step stays on while the role holds a sensitive permission (`409 two_step_required`); `409 name_taken`, `role_retired` or `no_change` otherwise. For an administrator in effect on a two-step-verified session (`403` otherwise).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization; the caller is an administrator in effect (the database's admin-equivalence rule) on a two-step-verified session. Checks read permissions, never role names."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "role.updated",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RoleUpdate"
+       },
+       "example": {
+        "name": "Branch HR",
+        "description": "People questions for the head office.",
+        "requiresTwoStep": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Changed.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Role"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000c7",
+         "key": "custom_abcdefghabcdefghabcdefghabcdefgh",
+         "name": "Branch HR, Head office",
+         "description": "People questions for the head office.",
+         "isSystem": false,
+         "status": "active",
+         "requiresTwoStep": false,
+         "twoStepSetting": false,
+         "permissions": [
+          {
+           "code": "employees.directory.view",
+           "scope": "all",
+           "branchIds": []
+          }
+         ],
+         "mayAssign": [],
+         "version": 2,
+         "holders": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/roles/{roleId}/retire": {
+   "parameters": [
+    {
+     "name": "roleId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "retireRole",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Retire a custom role",
+    "description": "Retires a custom role that no one holds and that has no open request (D-02b). It is kept for history and never granted or changed again. `409 system_role`, `already_retired`, `role_held` or `pending_requests` otherwise. For an administrator in effect on a two-step-verified session.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "access.roles.assign",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization; the caller is an administrator in effect (the database's admin-equivalence rule) on a two-step-verified session. Checks read permissions, never role names."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "role.retired",
+    "responses": {
+     "200": {
+      "description": "Retired.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Role"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000c7",
+         "key": "custom_abcdefghabcdefghabcdefghabcdefgh",
+         "name": "Branch HR, Head office",
+         "description": "People questions for the head office.",
+         "isSystem": false,
+         "status": "retired",
+         "requiresTwoStep": false,
+         "twoStepSetting": false,
+         "permissions": [
+          {
+           "code": "employees.directory.view",
+           "scope": "all",
+           "branchIds": []
+          }
+         ],
+         "mayAssign": [],
+         "version": 2,
+         "holders": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/roles/{roleId}/permissions": {
    "parameters": [
     {
@@ -6861,7 +7170,11 @@
          "id": "00000000-0000-7000-8000-0000000000c6",
          "key": "project_manager",
          "name": "Project manager",
+         "description": null,
          "isSystem": true,
+         "status": "active",
+         "requiresTwoStep": false,
+         "twoStepSetting": false,
          "permissions": [
           {
            "code": "employees.directory.view",
@@ -51510,7 +51823,11 @@
      "id",
      "key",
      "name",
+     "description",
      "isSystem",
+     "status",
+     "requiresTwoStep",
+     "twoStepSetting",
      "permissions",
      "mayAssign",
      "version",
@@ -51528,8 +51845,32 @@
      "name": {
       "type": "string"
      },
+     "description": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "What the role is for (D-02b). Null for the default roles."
+     },
      "isSystem": {
-      "type": "boolean"
+      "type": "boolean",
+      "description": "One of the eight default roles, which cannot be renamed or retired (D-02b)."
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "active",
+       "retired"
+      ],
+      "description": "A retired role is kept for history and is never granted or changed again."
+     },
+     "requiresTwoStep": {
+      "type": "boolean",
+      "description": "Holders must sign in with two-step to use the role: its own setting, or, for a custom role, because it holds a sensitive permission for use (D-02b). The default roles keep their approved settings (D-02), and an administrator may turn two-step on for any of them."
+     },
+     "twoStepSetting": {
+      "type": "boolean",
+      "description": "The role's own two-step setting. Once on, it cannot be turned off while the role holds a sensitive permission."
      },
      "permissions": {
       "type": "array",
@@ -51570,6 +51911,59 @@
       "items": {
        "$ref": "#/components/schemas/Role"
       }
+     }
+    }
+   },
+   "RoleCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "requiresTwoStep"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "description": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "baseRoleId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The role whose permissions the new role starts with (\"Start from\"). Null starts empty."
+     },
+     "requiresTwoStep": {
+      "type": "boolean"
+     }
+    }
+   },
+   "RoleCreated": {
+    "type": "object",
+    "required": [
+     "role",
+     "pendingRequestId"
+    ],
+    "properties": {
+     "role": {
+      "$ref": "#/components/schemas/Role"
+     },
+     "pendingRequestId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "When the base role's permissions include a sensitive one, they wait for a second administrator: the role is created empty and this role-change request holds them."
      }
     }
    },
@@ -52230,6 +52624,32 @@
       "minLength": 1,
       "maxLength": 500,
       "description": "Recorded in the audit log and shown to the requester and the person concerned."
+     }
+    }
+   },
+   "RoleUpdate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "description",
+     "requiresTwoStep"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "description": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "requiresTwoStep": {
+      "type": "boolean"
      }
     }
    },

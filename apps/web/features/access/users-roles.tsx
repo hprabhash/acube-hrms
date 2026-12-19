@@ -43,6 +43,9 @@ import {
   forgetTrustedBrowsers,
   recoverAccount,
   changeRolePermissions,
+  createRole,
+  updateRole,
+  retireRole,
   type Recovery,
   type StatusChange,
   type DisableBody,
@@ -155,12 +158,16 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [message, setMessage] = useState("");
+  const [dialog, setDialog] = useState<"create" | "details" | "retire" | null>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading roles" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
-  const { roles, perms } = state.data;
+  const { perms } = state.data;
+  // Retired roles are kept for history, after the active ones (D-02b).
+  const roles = [...state.data.roles.filter((r) => r.status !== "retired"), ...state.data.roles.filter((r) => r.status === "retired")];
   if (roles.length === 0) return <EmptyState title="No roles yet" />;
   const role = roles.find((r) => r.id === selected) ?? roles[0]!;
+  const active = role.status !== "retired";
   const catalogue = new Map(perms.map((p) => [p.code, p]));
   const use = new Set(role.permissions.map((p) => p.code));
   const assign = new Set(role.mayAssign);
@@ -214,11 +221,18 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
       <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0")}>
-        <div className="border-b border-ac-border px-5 py-4">
-          <h2 id="roles-h" className="text-[15px] font-semibold text-ac-fg">
-            Roles
-          </h2>
-          <p className="text-[13px] text-ac-muted">Pick a role to see its permissions</p>
+        <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-5 py-4">
+          <div className="grid min-w-0 flex-1">
+            <h2 id="roles-h" className="text-[15px] font-semibold text-ac-fg">
+              Roles
+            </h2>
+            <p className="text-[13px] text-ac-muted">Pick a role to see its permissions</p>
+          </div>
+          {canEdit && (
+            <button type="button" className={primaryClass} onClick={() => setDialog("create")}>
+              New custom role
+            </button>
+          )}
         </div>
         <ul aria-label="Roles" className="divide-y divide-ac-border">
           {roles.map((r) => (
@@ -240,23 +254,81 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
                   </span>
                 </span>
                 {r.isSystem && <Tag>Default</Tag>}
+                {r.status === "retired" && <Tag>Retired</Tag>}
               </button>
             </li>
           ))}
         </ul>
       </section>
+      {dialog === "create" && (
+        <NewRoleDialog
+          api={api}
+          roles={roles.filter((r) => r.status !== "retired")}
+          onClose={() => setDialog(null)}
+          onCreated={(created, pending, base) => {
+            setDialog(null);
+            setDraft(null);
+            setProblem(null);
+            setSelected(created.id);
+            setMessage(
+              pending
+                ? `${created.name} created. Its permissions from ${base} include sensitive ones, so they wait for a second administrator under Security requests.`
+                : `${created.name} created. Based on ${base}. Assign people from the list.`,
+            );
+            reload();
+          }}
+        />
+      )}
+      {dialog === "details" && (
+        <RoleDetailsDialog
+          api={api}
+          role={role}
+          onClose={() => setDialog(null)}
+          onSaved={(r) => {
+            setDialog(null);
+            setMessage(`${r.name} saved.`);
+            reload();
+          }}
+        />
+      )}
+      {dialog === "retire" && (
+        <ConfirmDialog
+          title={`Retire ${role.name}?`}
+          description="No one holds this role. Once retired it is kept for history, and it can't be granted, changed or brought back."
+          submitLabel="Retire role"
+          run={() => retireRole(api, role.id)}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            setMessage(`${role.name} retired.`);
+            reload();
+          }}
+        />
+      )}
 
       <section aria-labelledby="role-h" className={cn(cardClass, "min-w-0")}>
         <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-5 py-4">
           <h2 id="role-h" className="text-[15px] font-semibold text-ac-fg">
             {role.name}
           </h2>
-          {role.isSystem && <Tag>Default</Tag>}
+          {role.isSystem ? <Tag>Default</Tag> : <Tag>Custom</Tag>}
+          {!active && <Tag>Retired</Tag>}
           {sensitive && <Tag tone="sensitive">Sensitive role</Tag>}
-          {canEdit && !draft && (
+          {role.requiresTwoStep && <Tag>Two-step required</Tag>}
+          {canEdit && active && !draft && (
+            <button type="button" className={cn(buttonClass, "ml-auto")} aria-label={`Edit details for ${role.name}`} onClick={() => setDialog("details")}>
+              Edit details
+            </button>
+          )}
+          {canEdit && active && !draft && !role.isSystem && role.holders === 0 && (
+            <button type="button" className={buttonClass} aria-label={`Retire ${role.name}`} onClick={() => setDialog("retire")}>
+              Retire
+            </button>
+          )}
+          {canEdit && active && !draft && (
             <button
               type="button"
-              className={cn(buttonClass, "ml-auto")}
+              className={buttonClass}
               aria-label={`Edit permissions for ${role.name}`}
               onClick={() => {
                 setMessage("");
@@ -268,6 +340,7 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
             </button>
           )}
           <p className="w-full text-[13px] text-ac-muted">Version {role.version}</p>
+          {role.description && <p className="w-full text-[13px] break-words text-ac-fg-2">{role.description}</p>}
         </div>
         <p role="status" className={cn("text-[13px] text-ac-fg", message && "mx-5 mt-4 rounded-lg bg-ac-success-soft px-4 py-3")}>
           {message}
@@ -867,7 +940,7 @@ function PersonAccess({
         <GrantDialog
           api={api}
           account={account}
-          roles={dir.roles.filter((r) => grants.kind !== "ok" || !grants.data.some((g) => g.role.id === r.id))}
+          roles={dir.roles.filter((r) => r.status !== "retired" && (grants.kind !== "ok" || !grants.data.some((g) => g.role.id === r.id)))}
           // Only branches inside the caller's own assignment scope: the database refuses others
           // (delegation_branch_scope, KL-77).
           branches={(dir.branches ?? []).filter((b) => b.status === "active" && (assignScope.all || assignScope.branchIds.includes(b.id)))}
@@ -1083,6 +1156,10 @@ function GrantDialog({
               <p id="grant-branches-e" className="text-[12px] text-ac-error">
                 {errors.branches}
               </p>
+            )}
+            {/* KL-88 (IMP-064): project permissions are scoped by the projects a person manages. */}
+            {role?.permissions.some((p) => p.code.startsWith("projects.")) && (
+              <p className="text-[12px] text-ac-muted">For project permissions, a grant for selected branches covers only the projects {name} manages.</p>
             )}
           </div>
         )}
@@ -1397,3 +1474,163 @@ function RecoverDialog({
     </FormDialog>
   );
 }
+
+/** Words for the custom-role refusals and conflicts (D-02b, Z-12). */
+function roleProblem(f: Fail): string {
+  if (f.kind === "forbidden") return "Only an organization administrator signed in with two-step can create roles.";
+  if (f.kind === "conflict") {
+    switch (f.code) {
+      case "name_taken":
+        return "Another role already has this name.";
+      case "system_role":
+        return "A default role keeps its name and can't be retired.";
+      case "two_step_required":
+        return "This role holds a sensitive permission, so two-step stays on.";
+      case "role_retired":
+        return "This role is retired.";
+      case "no_change":
+        return "Nothing to save: the details are the same as now.";
+    }
+  }
+  return failMessage(f);
+}
+
+function RoleDescriptionField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor="role-description" className="text-[13px] text-ac-fg">
+        What is it for? (optional)
+      </Label>
+      <textarea
+        id="role-description"
+        value={value}
+        maxLength={500}
+        onChange={(e) => onChange(e.target.value)}
+        aria-describedby="role-description-c"
+        className={cn(inputClass, "h-auto min-h-20 resize-y py-2")}
+      />
+      <span id="role-description-c" className="text-right text-[12px] text-ac-muted">
+        {value.length} / 500
+      </span>
+    </div>
+  );
+}
+
+function TwoStepField({ checked, onChange, hint }: { checked: boolean; onChange: (v: boolean) => void; hint: string }) {
+  return (
+    <div className="grid gap-1">
+      <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby="role-two-step-h" className="size-4 accent-ac-primary" />
+        Require two-step sign-in
+      </label>
+      <p id="role-two-step-h" className="text-[12px] text-ac-muted">
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+/** "New custom role" (Roles.dc.html): a name, the role to start from, what it is for, and two-step. */
+function NewRoleDialog({
+  api,
+  roles,
+  onClose,
+  onCreated,
+}: {
+  api: ApiClient;
+  roles: Role[];
+  onClose: () => void;
+  onCreated: (role: Role, pending: boolean, base: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [base, setBase] = useState("");
+  const [description, setDescription] = useState("");
+  const [twoStep, setTwoStep] = useState(false);
+  const [errors, setErrors] = useState<{ name?: string; base?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    const next = {
+      name: name.trim() ? (name.trim().length > 100 ? "Use at most 100 characters." : undefined) : "Enter a name for the role.",
+      base: base ? undefined : "Choose the role to start from.",
+    };
+    setErrors(next);
+    if (next.name || next.base) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await createRole(api, { name: name.trim(), description: description.trim() || null, baseRoleId: base, requiresTwoStep: twoStep });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onCreated(r.data.role, r.data.pendingRequestId != null, roles.find((x) => x.id === base)?.name ?? "");
+    if (r.kind === "invalid") return setErrors({ name: r.fields["/name"] });
+    setProblem(roleProblem(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="New custom role"
+      description="Start from an existing role, then adjust permissions."
+      submitLabel="Create role"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <TextField label="Role name" value={name} maxLength={100} placeholder="e.g. Branch HR, Head office" error={errors.name} onChange={(e) => setName(e.target.value)} />
+      <SelectField
+        label="Start from"
+        value={base}
+        error={errors.base}
+        hint="The new role starts with this role's permissions. Sensitive ones wait for a second administrator."
+        onChange={(e) => setBase(e.target.value)}
+        options={[{ value: "", label: "Choose a role" }, ...roles.map((r) => ({ value: r.id, label: r.name }))]}
+      />
+      <RoleDescriptionField value={description} onChange={setDescription} />
+      <TwoStepField checked={twoStep} onChange={setTwoStep} hint="A role with a sensitive permission requires two-step anyway." />
+    </FormDialog>
+  );
+}
+
+/** A role's name, what it is for and its two-step setting; a default role keeps its name. */
+function RoleDetailsDialog({ api, role, onClose, onSaved }: { api: ApiClient; role: Role; onClose: () => void; onSaved: (r: Role) => void }) {
+  const [name, setName] = useState(role.name);
+  const [description, setDescription] = useState(role.description ?? "");
+  const [twoStep, setTwoStep] = useState(role.twoStepSetting);
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    const e = name.trim() ? (name.trim().length > 100 ? "Use at most 100 characters." : undefined) : "Enter a name for the role.";
+    setError(e);
+    if (e) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await updateRole(api, role.id, { name: name.trim(), description: description.trim() || null, requiresTwoStep: twoStep });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onSaved(r.data);
+    if (r.kind === "invalid") return setError(r.fields["/name"]);
+    setProblem(roleProblem(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Edit ${role.name}`}
+      description={role.isSystem ? "A default role keeps its name. You can require two-step for its holders." : undefined}
+      submitLabel="Save details"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <TextField label="Role name" value={name} maxLength={100} readOnly={role.isSystem} error={error} onChange={(e) => setName(e.target.value)} />
+      {!role.isSystem && <RoleDescriptionField value={description} onChange={setDescription} />}
+      <TwoStepField
+        checked={twoStep}
+        onChange={setTwoStep}
+        hint={role.requiresTwoStep && !role.twoStepSetting ? "Required anyway while the role holds a sensitive permission." : "Holders sign in with two-step to use this role."}
+      />
+    </FormDialog>
+  );
+}
+

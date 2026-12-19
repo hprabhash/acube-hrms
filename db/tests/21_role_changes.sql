@@ -225,7 +225,7 @@ SELECT id AS q2 FROM role_change_requests WHERE role_id = :rempty \gset
 SELECT id AS q3 FROM role_change_requests WHERE role_id = :rpart \gset
 SELECT id AS q4 FROM role_change_requests WHERE role_id = :rdir AND id <> :'q1' \gset
 SELECT pg_temp.assert_eq((SELECT string_agg(array_to_string(triggers, ''), ' ' ORDER BY x.n) FROM role_change_requests r
-  JOIN (VALUES (1, :'q1'::uuid), (2, :'q2'::uuid), (3, :'q3'::uuid)) x (n, id) ON x.id = r.id), 'C B A', 'Triggers C, B (no holders), A');
+  JOIN (VALUES (1, :'q1'::uuid), (2, :'q2'::uuid), (3, :'q3'::uuid)) x (n, id) ON x.id = r.id), 'C B AC', 'Triggers C, B (no holders), A and C (users and role management are sensitive, D-02b)');
 SELECT pg_temp.assert_eq(pg_temp.pairs(:rdir)::text || ' ' || pg_temp.ver(:rdir), ('[' || :'dir_use' || ']')::jsonb::text || ' ' || :vdir3,
   'the old set stays in force while the request is pending');
 SELECT pg_temp.assert_eq((SELECT proposed::text || ' ' || added::text || ' ' || removed::text || ' ' || base_permission_version || ' ' || status

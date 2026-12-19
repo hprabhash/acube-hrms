@@ -171,7 +171,7 @@ SELECT pg_temp.assert_eq(:'rq1'::text || ' ' || :'rq2' || ' ' || :'rq3' || ' ' |
 SELECT pg_temp.assert_eq((SELECT count(*) FROM user_roles WHERE user_id = :t1 AND role_id IN (:rsen, :rmsen, :radm)), 0::bigint, 'a pending request grants nothing');
 SELECT pg_temp.assert_eq((SELECT string_agg(r.key || ':' || array_to_string(q.triggers, '') || ':' || array_to_string(q.use_codes, '+'), ',' ORDER BY r.key)
   FROM role_grant_requests q JOIN roles r ON r.id = q.role_id WHERE q.target_user_id = :t1),
-  'admin_like:AB:access.roles.assign+users.manage,records_assigner:B:,records_viewer:C:employees.records.view', 'triggers and use-code snapshots');
+  'admin_like:ABC:access.roles.assign+users.manage,records_assigner:B:,records_viewer:C:employees.records.view', 'triggers and use-code snapshots');
 SELECT pg_temp.assert_eq((SELECT string_agg(DISTINCT status || ' ' || requested_by || ' ' || role_version || ' ' || target_email, ',') FROM role_grant_requests WHERE target_user_id = :t1 AND role_id = :rsen),
   'pending ' || :adm1 || ' ' || :vsen || ' t1@tenant-a.example', 'request snapshot');
 SELECT id AS q_sen FROM role_grant_requests WHERE target_user_id = :t1 AND role_id = :rsen \gset

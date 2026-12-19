@@ -122,7 +122,10 @@ roles:
     operationId: listRoles
     tags: [Access]
     summary: Roles
-    description: The organization's roles and their permissions. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; new roles cannot be created (custom roles are a later decision, ADR-008).
+    description: >-
+      The organization's roles and their permissions, retired custom roles included. A role's
+      permissions are changed with `PUT /roles/{roleId}/permissions`; custom roles are created with
+      `POST /roles` (D-02b).
     x-acube-authorization:
       permission: access.roles.view
       scopes: [all]
@@ -144,7 +147,11 @@ roles:
                 - id: 00000000-0000-7000-8000-0000000000c6
                   key: employee
                   name: Employee
+                  description: null
                   isSystem: true
+                  status: active
+                  requiresTwoStep: false
+                  twoStepSetting: false
                   permissions:
                     - code: employees.directory.view
                       scope: all
@@ -152,6 +159,150 @@ roles:
                   mayAssign: []
                   version: 1
                   holders: 42
+  post:
+    operationId: createRole
+    tags: [Access]
+    summary: Create a custom role
+    description: >-
+      An organization administrator creates a custom role (D-02b): a name, what it is for, the role
+      it starts from and whether it requires two-step. The new role starts empty; the base role's
+      permissions then follow the role-change rules, so a set with a sensitive permission waits for
+      a second administrator (`pendingRequestId`) and anything else applies at once. Only an
+      administrator in effect (all-branch user and role management, may assign every code) on a
+      two-step-verified session may create a role (`403` otherwise). `409 name_taken` when another
+      active role has the name.
+    security: *unsafe
+    x-acube-authorization: &roleAdministrator
+      permission: access.roles.assign
+      scopes: [all]
+      resourceCheck: >-
+        The caller's organization; the caller is an administrator in effect (the database's
+        admin-equivalence rule) on a two-step-verified session. Checks read permissions, never role names.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleCreate"
+          example:
+            name: Branch HR, Head office
+            description: People questions for the head office.
+            baseRoleId: 00000000-0000-7000-8000-0000000000c6
+            requiresTwoStep: false
+    responses:
+      <<: *guarded
+      "201":
+        description: Created.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/RoleCreated"
+            example:
+              role: &customRole
+                id: 00000000-0000-7000-8000-0000000000c7
+                key: custom_abcdefghabcdefghabcdefghabcdefgh
+                name: Branch HR, Head office
+                description: People questions for the head office.
+                isSystem: false
+                status: active
+                requiresTwoStep: false
+                twoStepSetting: false
+                permissions:
+                  - { code: employees.directory.view, scope: all, branchIds: [] }
+                mayAssign: []
+                version: 2
+                holders: 0
+              pendingRequestId: null
+      "409": *r409
+      "422": *r422
+
+role:
+  parameters:
+    - name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: updateRole
+    tags: [Access]
+    summary: Change a role's name, description and two-step setting
+    description: >-
+      A custom role's name and description, and any role's two-step setting (D-02b). The default
+      roles keep their names (`409 system_role`); two-step stays on while the role holds a sensitive
+      permission (`409 two_step_required`); `409 name_taken`, `role_retired` or `no_change`
+      otherwise. For an administrator in effect on a two-step-verified session (`403` otherwise).
+    security: *unsafe
+    x-acube-authorization: *roleAdministrator
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleUpdate"
+          example:
+            name: Branch HR
+            description: People questions for the head office.
+            requiresTwoStep: true
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/Role"
+            example: *customRole
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+role-retire:
+  parameters:
+    - name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: retireRole
+    tags: [Access]
+    summary: Retire a custom role
+    description: >-
+      Retires a custom role that no one holds and that has no open request (D-02b). It is kept for
+      history and never granted or changed again. `409 system_role`, `already_retired`, `role_held`
+      or `pending_requests` otherwise. For an administrator in effect on a two-step-verified session.
+    security: *unsafe
+    x-acube-authorization: *roleAdministrator
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role.retired
+    responses:
+      <<: *guarded
+      "200":
+        description: Retired.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/Role"
+            example:
+              <<: *customRole
+              status: retired
+      "404": *r404
+      "409": *r409
 
 users:
   get:
@@ -998,7 +1149,11 @@ role-permissions:
               id: 00000000-0000-7000-8000-0000000000c6
               key: project_manager
               name: Project manager
+              description: null
               isSystem: true
+              status: active
+              requiresTwoStep: false
+              twoStepSetting: false
               permissions:
                 - { code: employees.directory.view, scope: all, branchIds: [] }
                 - { code: projects.view, scope: all, branchIds: [] }
