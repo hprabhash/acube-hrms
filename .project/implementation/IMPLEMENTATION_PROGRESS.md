@@ -387,3 +387,4 @@
 - IMP-211 (2026-12-19, KL-150 partly): the settlement statement PDF prints the employer's legal details its run's approval recorded. Done.
 - IMP-212 (2026-12-19, KL-167): the appraiser picker searches the directory, and HR is warned when the appraiser cannot sign in. Done.
 - IMP-213 (2026-12-19, KL-129 partly): delegated and escalated steps show on team reimbursements and the PM dashboard. Done.
+- IMP-214 (2026-12-19, KL-124): work-from-home list for managers and HR (API, Team leave group, HR list on the leave policy page). Done.

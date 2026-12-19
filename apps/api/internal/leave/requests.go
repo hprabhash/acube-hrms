@@ -379,38 +379,55 @@ func (h *Handlers) ListMyLeaveRequests(ctx context.Context, req api.ListMyLeaveR
 	return api.ListMyLeaveRequests200JSONResponse{Body: out}, nil
 }
 
+// listFilter is what a list of leave or work-from-home requests asks for.
+type listFilter struct {
+	team     *bool
+	status   *api.LeaveRequestStatus
+	employee *openapi_types.UUID
+	from, to *openapi_types.Date
+}
+
+// requestFilter is the WHERE of a list of requests (alias r): with team, the caller's direct
+// reports (row security already shows them); otherwise the employees within the caller's
+// leave.view or leave.manage grant, refused without either. Leave and work from home share it.
+func requestFilter(ctx context.Context, tx db.Tx, f listFilter) ([]string, []any, error) {
+	var where []string
+	var args []any
+	add := func(cond string, v any) {
+		args = append(args, v)
+		where = append(where, fmt.Sprintf(cond, len(args)))
+	}
+	if f.team != nil && *f.team {
+		where = append(where, "app.bound_user_manages_employee(r.employee_id)")
+	} else {
+		if err := needAny(ctx, tx, readCodes); err != nil {
+			return nil, nil, err
+		}
+		where = append(where, "(app.bound_user_covers_employee('leave.view', r.employee_id) OR app.bound_user_covers_employee('leave.manage', r.employee_id))")
+	}
+	if f.status != nil {
+		add("r.status = $%d", string(*f.status))
+	}
+	if f.employee != nil {
+		add("r.employee_id = $%d", *f.employee)
+	}
+	if f.from != nil {
+		add("r.end_date >= $%d", f.from.Time)
+	}
+	if f.to != nil {
+		add("r.start_date <= $%d", f.to.Time)
+	}
+	return where, args, nil
+}
+
 func (h *Handlers) ListLeaveRequests(ctx context.Context, req api.ListLeaveRequestsRequestObject) (api.ListLeaveRequestsResponseObject, error) {
 	var out api.LeaveRequestPage
 	p := req.Params
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		var where []string
-		var args []any
-		add := func(cond string, v any) {
-			args = append(args, v)
-			where = append(where, fmt.Sprintf(cond, len(args)))
+		where, args, err := requestFilter(ctx, tx, listFilter{p.Team, p.Status, p.EmployeeId, p.From, p.To})
+		if err != nil {
+			return err
 		}
-		if p.Team != nil && *p.Team {
-			// A manager's direct reports; row-level security already shows them.
-			where = append(where, "app.bound_user_manages_employee(r.employee_id)")
-		} else {
-			if err := needAny(ctx, tx, readCodes); err != nil {
-				return err
-			}
-			where = append(where, "(app.bound_user_covers_employee('leave.view', r.employee_id) OR app.bound_user_covers_employee('leave.manage', r.employee_id))")
-		}
-		if p.Status != nil {
-			add("r.status = $%d", string(*p.Status))
-		}
-		if p.EmployeeId != nil {
-			add("r.employee_id = $%d", *p.EmployeeId)
-		}
-		if p.From != nil {
-			add("r.end_date >= $%d", p.From.Time)
-		}
-		if p.To != nil {
-			add("r.start_date <= $%d", p.To.Time)
-		}
-		var err error
 		out, err = pageRequests(ctx, tx, where, args, p.Cursor, p.Limit)
 		return err
 	})

@@ -2907,3 +2907,18 @@ RED first:
 | --- | --- | --- |
 | Go | `go test -tags integration -count=1 -p 1 ./internal/reimbursements/` | ok |
 | Go | `go test -tags integration -count=1 -p 1 ./internal/projects/` | ok (241 s) |
+
+### IMP-214: work-from-home lists for managers and HR (KL-124, 2026-12-19)
+
+- **RED:**
+  - `TestWorkFromHome` got 404 from the generated stub for `GET /leave/work-from-home`.
+  - Vitest: the Team leave test failed (no "Working from home" region), and so did the LeavePolicy test "lists everyone's work-from-home requests by status".
+- **Process note:** a `prettier --write` run reformatted five leave files to Prettier's defaults, since the repository has no Prettier configuration. The files were restored from HEAD and the changes applied again without the formatter.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/leave/` (the leave list's filter now comes from the shared `requestFilter`) | ok |
+| Contract | `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Web | `vitest run features/leave/` | 51 passed |
+| Web | `tsc --noEmit` and `pnpm run lint` | clean |
+| Mock | `node --check e2e/mock-api.mjs` (new route) | ok; the Playwright mock suite is not run (final gate) |

@@ -30,3 +30,4 @@ func (x problem) VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error   
 func (x problem) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitListWorkFromHomeResponse(w http.ResponseWriter) error      { return x.Write(w) }

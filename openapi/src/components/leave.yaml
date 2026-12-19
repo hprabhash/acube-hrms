@@ -602,6 +602,25 @@ WorkFromHomeList:
     monthlyCap:
       type: [integer, "null"]
       description: The company's monthly cap, or null for none.
+WorkFromHomeEntry:
+  type: object
+  description: One work-from-home request with its employee, for managers and HR (KL-124).
+  required: [employee, request]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    request:
+      $ref: "#/WorkFromHomeRequest"
+WorkFromHomePage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/WorkFromHomeEntry"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
 WorkFromHomeCreate:
   type: object
   additionalProperties: false

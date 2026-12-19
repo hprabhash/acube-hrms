@@ -10203,6 +10203,134 @@
     }
    }
   },
+  "/leave/work-from-home": {
+   "get": {
+    "operationId": "listWorkFromHome",
+    "tags": [
+     "Leave"
+    ],
+    "summary": "Work-from-home requests",
+    "description": "KL-124 (IMP-214). With `team=true`, the caller's direct reports (no permission needed beyond being their manager). Otherwise the requests of employees within the caller's leave.view or leave.manage grant. Ordered by start date, newest first. The same rule as listLeaveRequests.",
+    "x-acube-authorization": {
+     "permission": "leave.view",
+     "scopes": [
+      "team",
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Direct reports with team=true; otherwise employees whose current branch is within the grant."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "team",
+      "in": "query",
+      "schema": {
+       "type": "boolean"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "$ref": "#/components/schemas/LeaveRequestStatus"
+      }
+     },
+     {
+      "name": "employeeId",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "from",
+      "in": "query",
+      "description": "Requests ending on or after this date.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "description": "Requests starting on or before this date.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Requests, each with its employee.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WorkFromHomePage"
+        },
+        "example": {
+         "data": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "request": {
+            "id": "00000000-0000-7000-8000-0000000000f6",
+            "startDate": "2026-12-18",
+            "endDate": "2026-12-18",
+            "days": 1,
+            "reason": "Plumber visit",
+            "status": "pending",
+            "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+            "decisionComment": null,
+            "createdAt": "2026-12-16T05:00:00Z"
+           }
+          }
+         ],
+         "page": {
+          "limit": 25,
+          "nextCursor": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/leave/work-from-home/{requestId}": {
    "parameters": [
     {
@@ -51900,6 +52028,40 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 500
+     }
+    }
+   },
+   "WorkFromHomeEntry": {
+    "type": "object",
+    "description": "One work-from-home request with its employee, for managers and HR (KL-124).",
+    "required": [
+     "employee",
+     "request"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "request": {
+      "$ref": "#/components/schemas/WorkFromHomeRequest"
+     }
+    }
+   },
+   "WorkFromHomePage": {
+    "type": "object",
+    "required": [
+     "data",
+     "page"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/WorkFromHomeEntry"
+      }
+     },
+     "page": {
+      "$ref": "#/components/schemas/PageInfo"
      }
     }
    },

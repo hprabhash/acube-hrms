@@ -2118,6 +2118,15 @@ Object.assign(LISTS, {
         decisionComment: "Fine, keep your calendar open", createdAt: "2026-11-28T04:00:00Z" },
     ],
   },
+  // KL-124 (IMP-214): managers' and HR's work-from-home list, a worst-case long reason included.
+  "/api/v1/leave/work-from-home": {
+    data: [
+      { employee: LEAVE_REQUESTS[0].employee, request: { id: id(1703), startDate: "2026-12-21", endDate: "2026-12-23", days: 3,
+        reason: "Waiting at home for the broadband and electricity connection to the new flat in Whitefield, which the provider could only schedule on weekdays",
+        status: "pending", approvalRequestId: id(1713), decisionComment: null, createdAt: "2026-12-10T04:00:00Z" } },
+    ],
+    page: { limit: 25, nextCursor: null },
+  },
   "/api/v1/approvals/inbox": {
     data: LEAVE_REQUESTS.filter((r) => r.status === "pending")
       .map((r, i) => ({

@@ -19,6 +19,7 @@ export type LeaveYearClosing = Schemas["LeaveYearClosing"];
 export type LeaveYearClosingList = Schemas["LeaveYearClosingList"];
 export type WorkFromHome = Schemas["WorkFromHomeRequest"];
 export type WorkFromHomeList = Schemas["WorkFromHomeList"];
+export type WorkFromHomeEntry = Schemas["WorkFromHomeEntry"];
 export type LeaveKind = Schemas["LeaveKind"];
 export type LeaveAccrual = Schemas["LeaveAccrual"];
 export type MaternityCase = Schemas["MaternityCase"];
@@ -86,6 +87,9 @@ export const cancel = (api: ApiClient, id: string) =>
 export type RequestQuery = { team?: boolean; status?: LeaveRequest["status"]; employeeId?: string; from?: string; to?: string; cursor?: string };
 export const listRequests = async (api: ApiClient, q: RequestQuery = {}) =>
   page<LeaveRequest>(await call(() => api.GET("/leave/requests", { params: { query: { limit: 25, ...q } } })));
+/** Work-from-home requests for a manager (team) or HR in scope (KL-124), by the same query as leave. */
+export const listWorkFromHome = async (api: ApiClient, q: RequestQuery = {}) =>
+  page<WorkFromHomeEntry>(await call(() => api.GET("/leave/work-from-home", { params: { query: { limit: 25, ...q } } })));
 export const getRequest = (api: ApiClient, id: string) =>
   call<LeaveRequest>(() => api.GET("/leave/requests/{leaveRequestId}", { params: { path: { leaveRequestId: id } } }));
 export const employeeBalances = async (api: ApiClient, employeeId: string, year: number) =>

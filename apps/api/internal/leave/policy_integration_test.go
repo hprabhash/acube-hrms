@@ -337,6 +337,29 @@ func TestWorkFromHome(t *testing.T) {
 	if len(l.Data) != 1 || l.Data[0].Status != "approved" {
 		t.Fatalf("approved: %+v", l.Data)
 	}
+	// KL-124 (IMP-214): the manager lists their reports' requests, HR those in scope; others are refused.
+	type entry struct {
+		Employee struct{ ID, DisplayName string }
+		Request  wfh
+	}
+	type wfhPage struct {
+		Data []entry
+		Page struct{ NextCursor *string }
+	}
+	if tl := apitest.JSON[wfhPage](t, e.Do(http.MethodGet, "/api/v1/leave/work-from-home?team=true", m, nil), 200); len(tl.Data) != 1 ||
+		tl.Data[0].Request.ID != w.ID || tl.Data[0].Employee.DisplayName == "" || tl.Data[0].Request.Status != "approved" {
+		t.Fatalf("the manager's team: %+v", tl)
+	}
+	if hl := apitest.JSON[wfhPage](t, e.Do(http.MethodGet, "/api/v1/leave/work-from-home?status=approved&from=2027-03-01&to=2027-03-31", h, nil), 200); len(hl.Data) != 1 || hl.Data[0].Request.ID != w.ID {
+		t.Fatalf("HR's list: %+v", hl)
+	}
+	if hl := apitest.JSON[wfhPage](t, e.Do(http.MethodGet, "/api/v1/leave/work-from-home?status=pending", h, nil), 200); len(hl.Data) != 0 {
+		t.Fatalf("the status filter: %+v", hl)
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/leave/work-from-home", a, nil), 403, "an employee lists nobody's requests")
+	if own := apitest.JSON[wfhPage](t, e.Do(http.MethodGet, "/api/v1/leave/work-from-home?team=true", a, nil), 200); len(own.Data) != 0 {
+		t.Fatalf("Asha manages nobody: %+v", own)
+	}
 	// KL-124: the employee is told of the decision, with a work-from-home notice, not a leave one.
 	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'wfh.approved' AND title = 'Your work from home request was approved'`); n != 1 {
 		t.Fatalf("%d decision notices", n)

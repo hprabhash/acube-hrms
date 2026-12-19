@@ -712,6 +712,10 @@ func (Unserved) UpdateLeaveSettings(context.Context, UpdateLeaveSettingsRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListWorkFromHome(context.Context, ListWorkFromHomeRequestObject) (ListWorkFromHomeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetWorkFromHome(context.Context, GetWorkFromHomeRequestObject) (GetWorkFromHomeResponseObject, error) {
 	return nil, ErrNotImplemented
 }

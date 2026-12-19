@@ -893,3 +893,43 @@ leave-work-from-home:
               $ref: "../components/leave.yaml#/WorkFromHomeRequest"
             example: *wfhA
       "404": *r404
+
+leave-work-from-home-list:
+  get:
+    operationId: listWorkFromHome
+    tags: [Leave]
+    summary: Work-from-home requests
+    description: >-
+      KL-124 (IMP-214). With `team=true`, the caller's direct reports (no permission needed beyond
+      being their manager). Otherwise the requests of employees within the caller's leave.view or
+      leave.manage grant. Ordered by start date, newest first. The same rule as listLeaveRequests.
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [team, branch, all]
+      resourceCheck: Direct reports with team=true; otherwise employees whose current branch is within the grant.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - { name: team, in: query, schema: { type: boolean } }
+      - { name: status, in: query, schema: { $ref: "../components/leave.yaml#/LeaveRequestStatus" } }
+      - { name: employeeId, in: query, schema: { type: string, format: uuid } }
+      - { name: from, in: query, description: Requests ending on or after this date., schema: { type: string, format: date } }
+      - { name: to, in: query, description: Requests starting on or before this date., schema: { type: string, format: date } }
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests, each with its employee.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/WorkFromHomePage"
+            example:
+              data:
+                - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+                  request: *wfhA
+              page: { limit: 25, nextCursor: null }
+      "422": *r422

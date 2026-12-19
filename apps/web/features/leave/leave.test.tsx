@@ -415,6 +415,30 @@ describe("review CL-S10-1", () => {
     expect(screen.getByRole("button", { name: /^Approved/ }).textContent).toContain("1");
   });
 
+  it("lists everyone's work-from-home requests by status (KL-124)", async () => {
+    const entry = {
+      employee: { id: "e3", employeeCode: "ATS-000003", displayName: "Meena K" },
+      request: { id: "w1", startDate: "2026-12-21", endDate: "2026-12-22", days: 2, reason: "Fictional: a delivery", status: "pending", approvalRequestId: "ap1", decisionComment: null, createdAt: "2026-12-16T05:00:00Z" },
+    };
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/leave-types") return [200, { data: [] }];
+      if (c.url === "/leave/settings") return [200, { weeklyOffDays: [6, 7], version: '"1"' }];
+      if (c.url === "/leave/requests") return [200, page([])];
+      if (c.url === "/leave/work-from-home") return [200, page(new URLSearchParams(c.search).get("status") === "pending" ? [entry] : [])];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<LeavePolicy api={api} canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Work-from-home requests" });
+    expect(within(table).getByRole("link", { name: "Meena K" }).getAttribute("href")).toBe("/hr/employees/e3");
+    expect(within(table).getByText("Mon 21 – Tue 22 Dec")).toBeTruthy();
+    expect(within(table).getByText("Fictional: a delivery")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.selectOptions(screen.getByLabelText("Work-from-home status"), "approved");
+    expect(await screen.findByText("No work-from-home requests have this status.")).toBeTruthy();
+    expect(calls.filter((c) => c.url === "/leave/work-from-home").map((c) => new URLSearchParams(c.search).get("status"))).toEqual(["pending", "approved"]);
+  });
+
   it("#2 shows more of HR's requests", async () => {
     const { api } = routedApi((c) => {
       if (c.url === "/leave-types") return [200, { data: [] }];

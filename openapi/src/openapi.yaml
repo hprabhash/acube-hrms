@@ -249,6 +249,8 @@ paths:
     $ref: paths/leave.yaml#/me-work-from-home
   /me/work-from-home/{requestId}/cancel:
     $ref: paths/leave.yaml#/me-work-from-home-cancel
+  /leave/work-from-home:
+    $ref: paths/leave.yaml#/leave-work-from-home-list
   /leave/work-from-home/{requestId}:
     $ref: paths/leave.yaml#/leave-work-from-home
   /leave-types:

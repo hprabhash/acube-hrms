@@ -4,7 +4,7 @@
 // kind per request), the weekly off days that leave never counts, and everyone's requests in
 // HR's branches. Allowances are company settings, not statutory entitlements; the leave policy's
 // values are on the Policy tab (leave-policy-settings.tsx).
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { CircleAlert, Plus } from "lucide-react";
 import {
@@ -21,7 +21,7 @@ import {
   primaryClass,
 } from "@/components/app/kit";
 import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
-import { failMessage } from "@/lib/api-result";
+import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
@@ -32,12 +32,14 @@ import {
   getSettings,
   listRequests,
   listTypes,
+  listWorkFromHome,
   saveSettings,
   updateType,
   type LeaveAccrual,
   type LeaveKind,
   type LeaveRequest,
   type LeaveType,
+  type Page,
 } from "./leave-client";
 import { typeRule } from "./leave-policy-logic";
 
@@ -59,6 +61,7 @@ export function LeavePolicy({ api, canManage }: { api: ApiClient; canManage: boo
       <LeaveTypes api={api} canManage={canManage} />
       <WeeklyOffs api={api} canManage={canManage} />
       <AllRequests api={api} />
+      <AllWorkFromHome api={api} />
     </div>
   );
 }
@@ -413,21 +416,48 @@ function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) 
   );
 }
 
-function AllRequests({ api }: { api: ApiClient }) {
-  const [status, setStatus] = useState<LeaveRequest["status"] | "">("pending");
-  const [state, reload] = useLoad(() => listRequests(api, status ? { status } : {}), [api, status]);
-  // Later pages, kept per status; a new status starts again (review CL-S10-1 #2).
-  const [more, setMore] = useState<{ status: string; data: LeaveRequest[]; next: string | null; busy: boolean } | null>(null);
+type Status = LeaveRequest["status"];
+const STATUS_OPTIONS = [
+  { value: "pending", label: "Pending" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Rejected" },
+  { value: "cancelled", label: "Cancelled" },
+  { value: "", label: "All" },
+];
+
+/** A list filtered by status, a page at a time, with later pages kept per status (review CL-S10-1 #2). */
+function usePagedByStatus<T>(load: (q: { status?: Status; cursor?: string }) => Promise<Result<Page<T>>>) {
+  const [status, setStatus] = useState<Status | "">("pending");
+  const [state, reload] = useLoad(() => load(status ? { status } : {}), [load, status]);
+  const [more, setMore] = useState<{ status: string; data: T[]; next: string | null; busy: boolean } | null>(null);
   const extra = more?.status === status ? more : null;
   const rows = state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
   const next = extra ? extra.next : state.kind === "ok" ? state.data.nextCursor : null;
   async function showMore() {
     if (!next) return;
     setMore({ status, data: extra?.data ?? [], next, busy: true });
-    const r = await listRequests(api, { ...(status ? { status } : {}), cursor: next });
+    const r = await load({ ...(status ? { status } : {}), cursor: next });
     if (r.kind === "signed_out") return goToSignIn();
     setMore(r.kind === "ok" ? { status, data: [...(extra?.data ?? []), ...r.data.data], next: r.data.nextCursor, busy: false } : { status, data: extra?.data ?? [], next, busy: false });
   }
+  return { status, setStatus, state, reload, rows, next, busy: !!extra?.busy, showMore };
+}
+
+function ShowMore({ busy, onClick }: { busy: boolean; onClick: () => void }) {
+  return (
+    <div className="flex justify-center border-t border-ac-border px-5 py-3">
+      <button type="button" className={buttonClass} disabled={busy} onClick={onClick}>
+        <Busy busy={busy} label="Loading…">
+          Show more
+        </Busy>
+      </button>
+    </div>
+  );
+}
+
+function AllRequests({ api }: { api: ApiClient }) {
+  const load = useCallback((q: { status?: Status; cursor?: string }) => listRequests(api, q), [api]);
+  const { status, setStatus, state, reload, rows, next, busy, showMore } = usePagedByStatus(load);
   return (
     <section aria-labelledby="all-h" className={cn(cardClass, "min-w-0")}>
       <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-4">
@@ -441,14 +471,8 @@ function AllRequests({ api }: { api: ApiClient }) {
           label="Status"
           className="w-44"
           value={status}
-          onChange={(e) => setStatus(e.target.value as LeaveRequest["status"] | "")}
-          options={[
-            { value: "pending", label: "Pending" },
-            { value: "approved", label: "Approved" },
-            { value: "rejected", label: "Rejected" },
-            { value: "cancelled", label: "Cancelled" },
-            { value: "", label: "All" },
-          ]}
+          onChange={(e) => setStatus(e.target.value as Status | "")}
+          options={STATUS_OPTIONS}
         />
       </div>
       {state.kind === "loading" ? (
@@ -503,15 +527,79 @@ function AllRequests({ api }: { api: ApiClient }) {
           </table>
         </ScrollRegion>
       )}
-      {state.kind === "ok" && next && (
-        <div className="flex justify-center border-t border-ac-border px-5 py-3">
-          <button type="button" className={buttonClass} disabled={extra?.busy} onClick={() => void showMore()}>
-            <Busy busy={!!extra?.busy} label="Loading…">
-              Show more
-            </Busy>
-          </button>
+      {state.kind === "ok" && next && <ShowMore busy={busy} onClick={() => void showMore()} />}
+    </section>
+  );
+}
+
+/** Everyone's work-from-home requests in HR's scope (KL-124); managers decide them in Approvals. */
+function AllWorkFromHome({ api }: { api: ApiClient }) {
+  const load = useCallback((q: { status?: Status; cursor?: string }) => listWorkFromHome(api, q), [api]);
+  const { status, setStatus, state, reload, rows, next, busy, showMore } = usePagedByStatus(load);
+  return (
+    <section aria-labelledby="wfh-all-h" className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-4">
+        <div className="grid gap-0.5">
+          <h2 id="wfh-all-h" className="text-[15px] font-semibold text-ac-fg">
+            Work-from-home requests
+          </h2>
+          <p className="text-[12px] text-ac-muted">Everyone's requests in your branches. Managers decide them in Approvals.</p>
         </div>
+        <SelectField label="Work-from-home status" className="w-44" value={status} onChange={(e) => setStatus(e.target.value as Status | "")} options={STATUS_OPTIONS} />
+      </div>
+      {state.kind === "loading" ? (
+        <LoadingRows rows={3} label="Loading work-from-home requests" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No requests">No work-from-home requests have this status.</EmptyState>
+        </div>
+      ) : (
+        <ScrollRegion label="Work-from-home requests, scrollable">
+          <table aria-label="Work-from-home requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">
+            <thead>
+              <tr className="border-b border-ac-border">
+                <th scope="col" className={thClass}>
+                  Employee
+                </th>
+                <th scope="col" className={thClass}>
+                  Dates
+                </th>
+                <th scope="col" className={thClass}>
+                  Reason
+                </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ employee, request: r }) => (
+                <tr key={r.id} className="border-b border-ac-border last:border-0">
+                  <td className={tdClass}>
+                    <a href={`/hr/employees/${employee.id}`} className="font-medium text-ac-link hover:underline">
+                      {employee.displayName}
+                    </a>
+                    <div className="font-mono text-[12px] text-ac-muted">{employee.employeeCode}</div>
+                  </td>
+                  <td className={tdClass}>
+                    <div className="grid">
+                      <span>{dateRange({ ...r, startHalf: "full", endHalf: "full" })}</span>
+                      <span className="text-[12px] text-ac-muted">{daysLabel(String(r.days))}</span>
+                    </div>
+                  </td>
+                  <td className={cn(tdClass, "max-w-[280px] break-words")}>{r.reason}</td>
+                  <td className={tdClass}>
+                    <RequestStatus status={r.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
       )}
+      {state.kind === "ok" && next && <ShowMore busy={busy} onClick={() => void showMore()} />}
     </section>
   );
 }

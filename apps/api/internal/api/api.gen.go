@@ -13444,12 +13444,25 @@ type WorkFromHomeCreate struct {
 	StartDate openapi_types.Date `json:"startDate"`
 }
 
+// WorkFromHomeEntry One work-from-home request with its employee, for managers and HR (KL-124).
+type WorkFromHomeEntry struct {
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef           `json:"employee"`
+	Request  WorkFromHomeRequest `json:"request"`
+}
+
 // WorkFromHomeList defines model for WorkFromHomeList.
 type WorkFromHomeList struct {
 	Data []WorkFromHomeRequest `json:"data"`
 
 	// MonthlyCap The company's monthly cap, or null for none.
 	MonthlyCap *int `json:"monthlyCap"`
+}
+
+// WorkFromHomePage defines model for WorkFromHomePage.
+type WorkFromHomePage struct {
+	Data []WorkFromHomeEntry `json:"data"`
+	Page PageInfo            `json:"page"`
 }
 
 // WorkFromHomeRequest defines model for WorkFromHomeRequest.
@@ -14082,6 +14095,25 @@ type ListLeaveRequestsParams struct {
 type UpdateLeaveSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ListWorkFromHomeParams defines parameters for ListWorkFromHome.
+type ListWorkFromHomeParams struct {
+	Team       *bool               `form:"team,omitempty" json:"team,omitempty"`
+	Status     *LeaveRequestStatus `form:"status,omitempty" json:"status,omitempty"`
+	EmployeeId *openapi_types.UUID `form:"employeeId,omitempty" json:"employeeId,omitempty"`
+
+	// From Requests ending on or after this date.
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Requests starting on or before this date.
+	To *openapi_types.Date `form:"to,omitempty" json:"to,omitempty"`
+
+	// Cursor Opaque cursor from `page.nextCursor`.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // UpdateLoanSettingsParams defines parameters for UpdateLoanSettings.
@@ -15912,6 +15944,9 @@ type ServerInterface interface {
 	// UpdateLeaveSettings Change leave settings
 	// (PUT /leave/settings)
 	UpdateLeaveSettings(w http.ResponseWriter, r *http.Request, params UpdateLeaveSettingsParams)
+	// ListWorkFromHome Work-from-home requests
+	// (GET /leave/work-from-home)
+	ListWorkFromHome(w http.ResponseWriter, r *http.Request, params ListWorkFromHomeParams)
 	// GetWorkFromHome A work-from-home request
 	// (GET /leave/work-from-home/{requestId})
 	GetWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
@@ -17792,6 +17827,12 @@ func (_ Unimplemented) GetLeaveSettings(w http.ResponseWriter, r *http.Request) 
 // UpdateLeaveSettings Change leave settings
 // (PUT /leave/settings)
 func (_ Unimplemented) UpdateLeaveSettings(w http.ResponseWriter, r *http.Request, params UpdateLeaveSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListWorkFromHome Work-from-home requests
+// (GET /leave/work-from-home)
+func (_ Unimplemented) ListWorkFromHome(w http.ResponseWriter, r *http.Request, params ListWorkFromHomeParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25665,6 +25706,117 @@ func (siw *ServerInterfaceWrapper) UpdateLeaveSettings(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateLeaveSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkFromHome operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkFromHome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkFromHomeParams
+
+	// ------------- Optional query parameter "team" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team", r.URL.Query(), &params.Team, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "employeeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "employeeId", r.URL.Query(), &params.EmployeeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "employeeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkFromHome(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34337,6 +34489,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/work-from-home/{requestId}/cancel", wrapper.CancelMyWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/leave/work-from-home", wrapper.ListWorkFromHome)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave/work-from-home/{requestId}", wrapper.GetWorkFromHome)
@@ -73965,6 +74120,198 @@ type UpdateLeaveSettingsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateLeaveSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateLeaveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkFromHomeRequestObject struct {
+	Params ListWorkFromHomeParams
+}
+
+type ListWorkFromHomeResponseObject interface {
+	VisitListWorkFromHomeResponse(w http.ResponseWriter) error
+}
+
+type ListWorkFromHome200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListWorkFromHome200JSONResponse struct {
+	Body    WorkFromHomePage
+	Headers ListWorkFromHome200ResponseHeaders
+}
+
+func (response ListWorkFromHome200JSONResponse) VisitListWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkFromHome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkFromHome401ApplicationProblemPlusJSONResponse) VisitListWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkFromHome403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkFromHome403ApplicationProblemPlusJSONResponse) VisitListWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkFromHome422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkFromHome422ApplicationProblemPlusJSONResponse) VisitListWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkFromHome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkFromHome429ApplicationProblemPlusJSONResponse) VisitListWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkFromHomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListWorkFromHomedefaultApplicationProblemPlusJSONResponse) VisitListWorkFromHomeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -129563,6 +129910,9 @@ type StrictServerInterface interface {
 	// UpdateLeaveSettings Change leave settings
 	// (PUT /leave/settings)
 	UpdateLeaveSettings(ctx context.Context, request UpdateLeaveSettingsRequestObject) (UpdateLeaveSettingsResponseObject, error)
+	// ListWorkFromHome Work-from-home requests
+	// (GET /leave/work-from-home)
+	ListWorkFromHome(ctx context.Context, request ListWorkFromHomeRequestObject) (ListWorkFromHomeResponseObject, error)
 	// GetWorkFromHome A work-from-home request
 	// (GET /leave/work-from-home/{requestId})
 	GetWorkFromHome(ctx context.Context, request GetWorkFromHomeRequestObject) (GetWorkFromHomeResponseObject, error)
@@ -135545,6 +135895,32 @@ func (sh *strictHandler) UpdateLeaveSettings(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLeaveSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateLeaveSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWorkFromHome operation middleware
+func (sh *strictHandler) ListWorkFromHome(w http.ResponseWriter, r *http.Request, params ListWorkFromHomeParams) {
+	var request ListWorkFromHomeRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWorkFromHome(ctx, request.(ListWorkFromHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWorkFromHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkFromHomeResponseObject); ok {
+		if err := validResponse.VisitListWorkFromHomeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

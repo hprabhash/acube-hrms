@@ -2934,6 +2934,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/leave/work-from-home": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Work-from-home requests
+         * @description KL-124 (IMP-214). With `team=true`, the caller's direct reports (no permission needed beyond being their manager). Otherwise the requests of employees within the caller's leave.view or leave.manage grant. Ordered by start date, newest first. The same rule as listLeaveRequests.
+         */
+        readonly get: operations["listWorkFromHome"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/leave/work-from-home/{requestId}": {
         readonly parameters: {
             readonly query?: never;
@@ -14560,10 +14580,19 @@ export type components = {
             /** Format: date */
             readonly startDate: string;
         };
+        /** @description One work-from-home request with its employee, for managers and HR (KL-124). */
+        readonly WorkFromHomeEntry: {
+            readonly employee: components["schemas"]["PersonRef"];
+            readonly request: components["schemas"]["WorkFromHomeRequest"];
+        };
         readonly WorkFromHomeList: {
             readonly data: readonly components["schemas"]["WorkFromHomeRequest"][];
             /** @description The company's monthly cap, or null for none. */
             readonly monthlyCap: number | null;
+        };
+        readonly WorkFromHomePage: {
+            readonly data: readonly components["schemas"]["WorkFromHomeEntry"][];
+            readonly page: components["schemas"]["PageInfo"];
         };
         readonly WorkFromHomeRequest: {
             /** Format: uuid */
@@ -26230,6 +26259,72 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listWorkFromHome: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                readonly employeeId?: string;
+                /** @description Requests ending on or after this date. */
+                readonly from?: string;
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly status?: components["schemas"]["LeaveRequestStatus"];
+                readonly team?: boolean;
+                /** @description Requests starting on or before this date. */
+                readonly to?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests, each with its employee. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "request": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f6",
+                     *             "startDate": "2026-12-18",
+                     *             "endDate": "2026-12-18",
+                     *             "days": 1,
+                     *             "reason": "Plumber visit",
+                     *             "status": "pending",
+                     *             "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *             "decisionComment": null,
+                     *             "createdAt": "2026-12-16T05:00:00Z"
+                     *           }
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["WorkFromHomePage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

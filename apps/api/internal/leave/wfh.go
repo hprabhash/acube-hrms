@@ -66,6 +66,62 @@ func (h *Handlers) ListMyWorkFromHome(ctx context.Context, _ api.ListMyWorkFromH
 	return api.ListMyWorkFromHome200JSONResponse{Body: out}, nil
 }
 
+// ListWorkFromHome lists work-from-home requests for a manager (team) or HR in scope (KL-124,
+// IMP-214), by listLeaveRequests' rule, newest first by start date.
+func (h *Handlers) ListWorkFromHome(ctx context.Context, req api.ListWorkFromHomeRequestObject) (api.ListWorkFromHomeResponseObject, error) {
+	out := api.WorkFromHomePage{Data: []api.WorkFromHomeEntry{}}
+	p := req.Params
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		where, args, err := requestFilter(ctx, tx, listFilter{p.Team, p.Status, p.EmployeeId, p.From, p.To})
+		if err != nil {
+			return err
+		}
+		d, id, err := decodeCursor(p.Cursor)
+		if err != nil {
+			return err
+		}
+		if d != nil {
+			args = append(args, *d, *id)
+			where = append(where, fmt.Sprintf("(r.start_date, r.id) < ($%d, $%d)", len(args)-1, len(args)))
+		}
+		limit := limitOf(p.Limit)
+		args = append(args, limit+1)
+		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+displayName+`, r.`+strings.ReplaceAll(wfhCols, ", ", ", r.")+`
+			FROM work_from_home_requests r JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
+			WHERE `+strings.Join(where, " AND ")+fmt.Sprintf(` ORDER BY r.start_date DESC, r.id DESC LIMIT $%d`, len(args)), args...)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x api.WorkFromHomeEntry
+			var s, en time.Time
+			var status string
+			w := &x.Request
+			if err := rows.Scan(&x.Employee.Id, &x.Employee.EmployeeCode, &x.Employee.DisplayName,
+				&w.Id, &s, &en, &w.Days, &w.Reason, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.CreatedAt); err != nil {
+				return err
+			}
+			w.StartDate, w.EndDate, w.Status, w.CreatedAt = openapi_types.Date{Time: s}, openapi_types.Date{Time: en}, api.LeaveRequestStatus(status), w.CreatedAt.UTC()
+			out.Data = append(out.Data, x)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		out.Page.Limit = limit
+		if len(out.Data) > limit {
+			last := out.Data[limit-1].Request
+			out.Data = out.Data[:limit]
+			out.Page.NextCursor = module.Ptr(encodeCursor(last.StartDate.Time, last.Id))
+		}
+		return nil
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListWorkFromHome200JSONResponse{Body: out}, nil
+}
+
 func (h *Handlers) RequestWorkFromHome(ctx context.Context, req api.RequestWorkFromHomeRequestObject) (api.RequestWorkFromHomeResponseObject, error) {
 	if req.Body == nil {
 		return nil, errNoBody
