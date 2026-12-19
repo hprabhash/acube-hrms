@@ -3427,3 +3427,8 @@ See `docs/testing/TEST_REPORT.md`.
 - **Not rerun after their last change:**
   - The browser's unused `toCsv`, `csvField` and `download` were removed after the mocked and real-API runs. tsc, lint and the web tests ran after the removal.
   - The register notice's regex in `payroll.spec.ts` was tightened afterwards: `\.csv` replaced a bare `.csv`. The passing run used the looser form.
+
+## Z-09d (KL-90): Active sessions on the audit log, 2026-12-20
+
+- Red: `activity-pages.spec.ts` "the audit log links to who is signed in now" timed out waiting for the "Active sessions" link (desktop-light, desktop-dark).
+- Green: the whole `activity-pages.spec.ts`, 18 passed with one worker, every project. tsc and lint are clean.

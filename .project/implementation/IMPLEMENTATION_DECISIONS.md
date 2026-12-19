@@ -6511,3 +6511,9 @@ Migration 00112. Z-09 is split into four parts (ZERO_OPEN_BACKLOG): 09a the expo
 6. **No browser-made data export remains.** The browser's `toCsv`, `csvField` and `download` are removed; the server's `csvfile` package, which makes every file, now has its own tests. What the browser still saves:
    - the holiday calendar (`.ics`), which holds no personal data and is visible to everyone;
    - single payslips and settlement statements, which the API makes and audits per person.
+
+## IMP-235 — Z-09d: the audit log's way to who is signed in now (KL-90); DECIDED
+
+- KL-90 named a "Signed in now" tab on the audit log. The owner's design export of 2026-12-12 (`Audit.dc.html`) has no such tab. Its audit page has an **Active sessions** header action that links to the Roles page's sessions section (`Roles.dc.html#sessions`). That section is built as the "Signed in now" tab of Users & roles (IMP-216, `/admin/users?tab=sessions`).
+- Built as the design has it: /audit's header shows **Active sessions** (a link styled as a button, with the users icon) to `/admin/users?tab=sessions`, for people who hold `users.view`, the tab's own permission. Without it, the link is not shown.
+- Test: `activity-pages.spec.ts` "the audit log links to who is signed in now" (red first: the link was missing). KL-90 is resolved.

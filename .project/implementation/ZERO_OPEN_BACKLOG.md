@@ -25,9 +25,9 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-09b1 | The saved-report export under the export rules: its own permission `reports.export`, made in its request under the viewer's access and kept as a private export file (5-minute link, 24 hours), counted in the daily starts and held while another export runs, row limit (00113, IMP-231) | KL-27 (exports), KL-96 | done (affd4f9) |
 | Z-09b2 | The payroll files (bank advice, ECR, ESI upload and register, PT register, Form 130 draft) under the export rules, each with its own export permission | KL-27 (exports) | done (f38b084) |
 | Z-09b3a | The live report tabs' CSV exports (headcount, joiners and leavers, leave, attendance, timesheet hours) made by the API under the export rules with `reports.export` | KL-27 (exports) | done (14f2881) |
-| Z-09b3b | The payroll register, journal and payroll reports' CSV exports made by the API under the export rules, with their own export permission | KL-27 (exports) | done (this commit) |
+| Z-09b3b | The payroll register, journal and payroll reports' CSV exports made by the API under the export rules, with their own export permission | KL-27 (exports) | done (d729903) |
 | Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | todo |
-| Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | todo |
+| Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | done (this commit) |
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |
 | Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | todo |
 | Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | todo |

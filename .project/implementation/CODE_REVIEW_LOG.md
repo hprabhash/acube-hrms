@@ -858,3 +858,8 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
   - the journal's lines, its imbalance and its register check;
   - each report's rows.
   `csvfile_test.go` adds the CSV field rules that `reports.test.tsx` held.
+
+### Z-09d (Active sessions on the audit log), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** the link is shown on the same permission as its target tab (`users.view`). The target page checks access again, and the API's `listLiveSessions` checks scope, so the link grants nothing.
+- **R2 (checked):** following the design over KL-90's wording: the design has an action, not a tab. Recorded in IMP-235.
