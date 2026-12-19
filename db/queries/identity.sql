@@ -207,7 +207,7 @@ SELECT app.admin_cancel_second_admin_request();
 -- bound. The key is an API-side HMAC; the window comes from an approved policy.
 SELECT hit_count, reset_at FROM app.rate_limit_hit(@key::bytea, @window_seconds::integer);
 
--- name: RateLimitPeek :one
--- Reads a shared counter without counting (D7 P3; migration 00011), for failure-only rules.
--- Runs on the acube_auth pool, never bound.
-SELECT hit_count, reset_at FROM app.rate_limit_peek(@key::bytea);
+-- name: RateLimitRefund :exec
+-- Takes back one reserved attempt of a failure-only rule, only in the window it was counted in
+-- (D7 P3; KL-35, KL-50, KL-54; migration 00107). Runs on the acube_auth pool, never bound.
+SELECT app.rate_limit_refund(@key::bytea, @reset_at::timestamptz);

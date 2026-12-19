@@ -118,5 +118,5 @@ func New(a *authn.Handlers, p Providers) *API {
 		Appraisals: &appraisals.Handlers{Base: base}, Privacy: &privacy.Handlers{Base: base},
 		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner},
 		PlatformZone: &platformadmin.Handlers{DB: p.Platform, Signer: a.Signer, Limiter: a.Limiter, CSRFKey: a.CSRFKey, Fields: a.Fields,
-			TrustedProxies: a.TrustedProxies, PasswordParams: a.PasswordParams, Log: a.Log}}
+			TrustedProxies: a.TrustedProxies, PasswordParams: a.PasswordParams, RefusalFloor: a.RefusalFloor, Log: a.Log}}
 }

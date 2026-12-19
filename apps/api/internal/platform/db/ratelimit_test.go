@@ -27,17 +27,21 @@ func TestRateLimitSQLMatchesTheQueryFile(t *testing.T) {
 	}
 }
 
-func TestRateLimitPeekSQLMatchesTheQueryFile(t *testing.T) {
+func TestRateLimitRefundSQLMatchesTheQueryFile(t *testing.T) {
 	b, err := os.ReadFile("../../../../../db/queries/identity.sql")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`(?s)-- name: RateLimitPeek :one\n(?:--[^\n]*\n)*([^;]+);`).FindSubmatch(b)
+	m := regexp.MustCompile(`(?s)-- name: RateLimitRefund :exec\n(?:--[^\n]*\n)*([^;]+);`).FindSubmatch(b)
 	if m == nil {
-		t.Fatal("RateLimitPeek not found in db/queries/identity.sql")
+		t.Fatal("RateLimitRefund not found in db/queries/identity.sql")
 	}
-	got := regexp.MustCompile(`@[a-z_]+`).ReplaceAllString(strings.TrimSpace(string(m[1])), "$$1")
-	if got != rateLimitPeekSQL {
-		t.Fatalf("query file:\n  %s\nGo:\n  %s", got, rateLimitPeekSQL)
+	n := 0
+	got := regexp.MustCompile(`@[a-z_]+`).ReplaceAllStringFunc(strings.TrimSpace(string(m[1])), func(string) string {
+		n++
+		return "$" + string(rune('0'+n))
+	})
+	if got != rateLimitRefundSQL {
+		t.Fatalf("query file:\n  %s\nGo:\n  %s", got, rateLimitRefundSQL)
 	}
 }

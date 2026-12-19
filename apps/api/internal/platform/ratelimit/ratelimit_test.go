@@ -55,11 +55,11 @@ func TestClientAddressTrustsOnlyConfiguredProxies(t *testing.T) {
 }
 
 type fakeCounter struct {
-	mu    sync.Mutex
-	hits  map[[32]byte]int
-	calls int
-	peeks int
-	err   error
+	mu      sync.Mutex
+	hits    map[[32]byte]int
+	calls   int
+	refunds int
+	err     error
 }
 
 func (f *fakeCounter) Hit(_ context.Context, key [32]byte, window time.Duration) (int, time.Time, error) {
@@ -76,18 +76,20 @@ func (f *fakeCounter) Hit(_ context.Context, key [32]byte, window time.Duration)
 	return f.hits[key], time.Unix(1000, 0).Add(window), nil
 }
 
-func (f *fakeCounter) Peek(_ context.Context, key [32]byte) (int, time.Time, error) {
+func (f *fakeCounter) Refund(_ context.Context, key [32]byte, resetAt time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls++
-	f.peeks++
+	f.refunds++
 	if f.err != nil {
-		return 0, time.Time{}, f.err
+		return f.err
 	}
-	if f.hits[key] == 0 {
-		return 0, time.Time{}, nil
+	if !resetAt.Equal(time.Unix(1000, 0).Add(15*time.Minute)) && !resetAt.Equal(time.Unix(1000, 0).Add(time.Minute)) {
+		return errors.New("a refund must name the window of its hit")
 	}
-	return f.hits[key], time.Unix(1000, 0).Add(15 * time.Minute), nil
+	if f.hits[key] > 0 {
+		f.hits[key]--
+	}
+	return nil
 }
 
 func limiter(c Counter) *Limiter {
@@ -240,34 +242,110 @@ func TestTheApprovedIdentityLimitsAreExact(t *testing.T) {
 	}
 }
 
-func TestFailureOnlyRulesCountFailuresAndRefuseAtTheLimit(t *testing.T) {
+// KL-35, KL-50, KL-54 (Z-04): a failure-only rule reserves the attempt atomically before the work;
+// a failure keeps it, and anything else is refunded when the request ends. A refused attempt is
+// refunded at once, so the count stays at the limit.
+func TestFailureOnlyRulesReserveAndRefund(t *testing.T) {
 	c := &fakeCounter{}
 	l := limiter(c)
 	p := Policy{Name: "sign-in", Rule: "failed-per-address", Limit: 2, Window: 15 * time.Minute, Counting: FailuresOnly}
-	ctx := context.Background()
+	key := l.key(p, []string{"198.51.100.7"})
 	for i := range 5 { // successes never count
+		ctx, settle := WithLedger(context.Background())
 		if d, err := l.Blocked(ctx, p, "198.51.100.7"); err != nil || !d.Allowed || !d.Enforced {
 			t.Fatalf("check %d: %+v %v", i, d, err)
 		}
-	}
-	if c.calls != 5 || c.peeks != 5 {
-		t.Fatalf("checks must only read: calls %d peeks %d", c.calls, c.peeks)
+		if c.hits[key] != 1 {
+			t.Fatalf("the attempt is not reserved: %d", c.hits[key])
+		}
+		if err := settle(ctx); err != nil || c.hits[key] != 0 {
+			t.Fatalf("a success is not refunded: %d %v", c.hits[key], err)
+		}
 	}
 	for range 2 {
+		ctx, settle := WithLedger(context.Background())
+		l.Blocked(ctx, p, "198.51.100.7")
 		if err := l.Fail(ctx, p, "198.51.100.7"); err != nil {
 			t.Fatal(err)
 		}
+		if err := settle(ctx); err != nil {
+			t.Fatal(err)
+		}
 	}
+	if c.hits[key] != 2 {
+		t.Fatalf("each failure counts once: %d", c.hits[key])
+	}
+	ctx, settle := WithLedger(context.Background())
 	d, err := l.Blocked(ctx, p, "198.51.100.7")
 	if err != nil || d.Allowed || d.Remaining != 0 || d.RetryAfter != 900 {
 		t.Fatalf("at the limit: %+v %v", d, err)
 	}
+	if c.hits[key] != 2 {
+		t.Fatalf("a refused attempt is refunded at once: %d", c.hits[key])
+	}
+	_ = settle(ctx)
+	if c.hits[key] != 2 {
+		t.Fatalf("a refused attempt is refunded only once: %d", c.hits[key])
+	}
+	ctx, _ = WithLedger(context.Background())
 	if d, _ := l.Blocked(ctx, p, "198.51.100.8"); !d.Allowed {
 		t.Fatal("addresses must not share a counter")
 	}
+	ctx, _ = WithLedger(context.Background())
 	one, _ := l.Blocked(ctx, Policy{Name: "sign-in", Rule: "failed-per-address", Limit: 3, Window: 15 * time.Minute, Counting: FailuresOnly}, "198.51.100.7")
-	if !one.Allowed || one.Remaining != 1 {
-		t.Fatalf("below the limit: %+v", one)
+	if !one.Allowed || one.Remaining != 0 {
+		t.Fatalf("the last place under the limit: %+v", one)
+	}
+}
+
+// KL-50: parallel attempts for one key never pass the limit, however many are in flight.
+func TestParallelAttemptsNeverPassAFailureOnlyLimit(t *testing.T) {
+	c := &fakeCounter{}
+	l := limiter(c)
+	p := Policy{Name: "two-step", Rule: "failed-per-address", Limit: 3, Window: 15 * time.Minute, Counting: FailuresOnly}
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	allowed := 0
+	for range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			ctx, _ := WithLedger(context.Background()) // in flight: not settled yet
+			if d, err := l.Blocked(ctx, p, "198.51.100.9"); err == nil && d.Allowed {
+				mu.Lock()
+				allowed++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	if allowed != 3 {
+		t.Fatalf("%d attempts passed a limit of 3", allowed)
+	}
+}
+
+// A failure with no reservation in the request (a rule checked elsewhere) still counts.
+func TestAFailureWithoutAReservationCounts(t *testing.T) {
+	c := &fakeCounter{}
+	l := limiter(c)
+	p := Policy{Name: "credential-recovery", Rule: "f", Limit: 5, Window: 15 * time.Minute, Counting: FailuresOnly}
+	ctx, settle := WithLedger(context.Background())
+	if err := l.Fail(ctx, p, "s"); err != nil {
+		t.Fatal(err)
+	}
+	_ = settle(ctx)
+	if c.hits[l.key(p, []string{"s"})] != 1 {
+		t.Fatal("not counted")
+	}
+}
+
+// A check outside a request that can settle it is a programming error, and refuses.
+func TestBlockedNeedsALedger(t *testing.T) {
+	c := &fakeCounter{}
+	l := limiter(c)
+	p := Policy{Name: "sign-in", Rule: "f", Limit: 5, Window: time.Minute, Counting: FailuresOnly}
+	if d, err := l.Blocked(context.Background(), p, "x"); err == nil || d.Allowed || c.calls != 0 {
+		t.Fatalf("%+v %v", d, err)
 	}
 }
 
@@ -307,18 +385,36 @@ func TestEachRuleIsUsedOnlyInItsCountingMode(t *testing.T) {
 	}
 }
 
-func TestPeekFailureFailsClosed(t *testing.T) {
+func TestReserveFailureFailsClosed(t *testing.T) {
 	l := limiter(&fakeCounter{err: errors.New("db down")})
 	p := Policy{Name: "sign-in", Rule: "f", Limit: 5, Window: time.Minute, Counting: FailuresOnly}
-	if d, err := l.Blocked(context.Background(), p, "x"); err == nil || d.Allowed {
+	ctx, settle := WithLedger(context.Background())
+	if d, err := l.Blocked(ctx, p, "x"); err == nil || d.Allowed {
 		t.Fatalf("a counter failure must refuse: %+v %v", d, err)
 	}
-	if err := l.Fail(context.Background(), p, "x"); err == nil {
+	if err := l.Fail(ctx, p, "x"); err == nil {
 		t.Fatal("a failed count must be reported")
+	}
+	if err := settle(ctx); err != nil {
+		t.Fatalf("nothing reserved, nothing to refund: %v", err)
 	}
 }
 
-// CX-IMP041-1: a limiter without a counter could panic on an approved rule.
+// A refund that fails is reported for the log; the attempt then stays counted (fails safe).
+func TestARefundFailureIsReported(t *testing.T) {
+	c := &fakeCounter{}
+	l := limiter(c)
+	p := Policy{Name: "sign-in", Rule: "f", Limit: 5, Window: time.Minute, Counting: FailuresOnly}
+	ctx, settle := WithLedger(context.Background())
+	if d, err := l.Blocked(ctx, p, "x"); err != nil || !d.Allowed {
+		t.Fatal(d, err)
+	}
+	c.err = errors.New("db down")
+	if err := settle(ctx); err == nil {
+		t.Fatal("a failed refund must be reported")
+	}
+}
+
 func TestNewRefusesANilCounter(t *testing.T) {
 	defer func() {
 		if recover() == nil {

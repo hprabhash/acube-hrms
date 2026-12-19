@@ -9,9 +9,10 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
   - **Done:**
     - Z-01 (`cb4d4b6`, D-39, KL-55).
     - Z-02 (`878278e`; D-04, KL-51 and KL-53: migration 00105, re-authentication failures count toward the lockout and a lock signs the person out; the password is typed again before enrolment, or a Google-only person signs in again; the owner is emailed when two-step is turned on).
-    - Z-03 (D-36b: migration 00106; each company lists its own Google domains on Admin › Integrations, empty by default, never gmail.com or googlemail.com; Google signs in, links or accepts an invitation only when the email's domain and the Workspace hosted-domain claim are both listed; with no domain, Google is unavailable).
-  - **Last state:** migration 00106; catalogue fingerprint `546 b4bba507a05ba160df17e661d807eb5d`; last database test 128; Go template at version 106. The demo and browser seeds list `tenant-a.example` and `tenant-b.example`; the local Google test provider's form has a "Managed by a company (Google Workspace)" box, on by default.
-  - **Next:** Z-04 (KL-35, 40, 46, 47, 50, 54), then the rest of the backlog in order.
+    - Z-03 (`6b04cad`; D-36b: migration 00106; each company lists its own Google domains on Admin › Integrations, empty by default, never gmail.com or googlemail.com; Google signs in, links or accepts an invitation only when the email's domain and the Workspace hosted-domain claim are both listed; with no domain, Google is unavailable).
+    - Z-04 (KL-35, 40, 46, 47, 50, 54: migration 00107; failure-only limits reserve and refund atomically through a per-request ledger the API middleware settles; a weaker password hash is replaced on sign-in without moving the credential version; refused sign-ins answer no sooner than a 500 ms floor; a job token binds only inside its own running River job).
+  - **Last state:** migration 00107; catalogue fingerprint `548 8b4cd22ea1e60f95d3ce5e64bd139378`; last database test 129; Go template at version 107. `app.rate_limit_peek` is gone; db test 37 is now `37_rate_limit_refund.sql`. The demo and browser seeds list `tenant-a.example` and `tenant-b.example`; the local Google test provider's form has a "Managed by a company (Google Workspace)" box, on by default.
+  - **Next:** Z-05 (D-03 recovery permission), then the rest of the backlog in order.
 - **HEAD (2026-12-20):** the final verification commit, after `956c8b1` (IMP-226 to IMP-228).
   - **Every gate passed:**
     - database, Go, contract and CI checks;

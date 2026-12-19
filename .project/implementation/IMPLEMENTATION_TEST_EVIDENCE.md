@@ -3160,3 +3160,26 @@ See `docs/testing/TEST_REPORT.md`.
 - **Changed tests:**
   - The provider test TestTheHostedDomainIsNeverUsed became TestTheHostedDomainIsCarriedNotTrusted. The owner's decision D-36b reverses its premise: the adapter now carries the claim through. It still asserts the identity is the issuer and subject, and adds that a personal account carries no claim.
   - Database tests 03, 09 and 93, and the Go Google tests, give each company its domain and each test account its claim, as an administrator and Google would. No refusal case was removed.
+
+## Z-04 (KL-35, KL-40, KL-46, KL-47, KL-50, KL-54), 2026-12-20
+
+- **Red first:**
+  - Go unit: the limiter tests for reserve-and-refund, parallel attempts, a missing ledger and a failed refund did not compile before `WithLedger` and `Counter.Refund`. The server middleware test failed with "no request ledger". The identity tests for the rehash proof failed before `SignInWithPassword` returned one.
+  - Go integration: TestRefusedSignInsTakeTheSameTime did not compile before `RefusalFloor`.
+  - Database: test 129 failed before 00107 (`app.auth_rehash_password` does not exist); test 37 failed (the peek still exists).
+- **Green:**
+  - Database tests 10, 14, 16, 37, 39, 40 and 129 against 00107.
+  - Go unit: platform, identity and httpx packages; vet with and without the integration tag.
+  - The audit-name, sqlc, query, permission and contract checks.
+  - Go integration: authn (with TestSignInStoresAStrongerHash and TestRefusedSignInsTakeTheSameTime), platform/db, platformadmin and server.
+    - TestSignInStoresAStrongerHash failed on its first run because of its own setup: it signed the "other device" in through the API, which already rehashed. The session is now written directly.
+    - This Go test was written before the handler change but was not run red against it on its own. The rehash behaviour was shown red by database test 129 and the identity unit tests.
+- **Changed tests:**
+  - Test 37 tested `app.rate_limit_peek`, which is dropped. It now tests the refund, keeping its role checks and its finished-window case.
+  - Test 40 and the two-connection bind check put each token's job on the queue as running before binding. Every refusal case is kept.
+  - TestFailureOnlyRulesCountFailuresAndRefuseAtTheLimit and TestPeekFailureFailsClosed became TestFailureOnlyRulesReserveAndRefund and TestReserveFailureFailsClosed, with the same refusal at the limit and the same fail-closed behaviour.
+  - TestFailureOnlyRulesShareFailuresAcrossServers now settles each attempt as a request would, and adds the parallel case.
+- **Full runs (2026-12-20):**
+  - The full database suite (`db/scripts/test.sh`, 140 files): ALL DATABASE TESTS PASSED.
+  - The data dictionary was regenerated (00107).
+  - The full Go integration suite (`go test -tags integration -count=1 -p 2 -timeout 30m ./...`): all 64 packages ok, against the template at version 107.

@@ -164,12 +164,13 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND has_function_privilege('acube_auth', p.oid, 'EXECUTE')),
-  'auth_accept_invitation,auth_accept_invitation_google,auth_complete_two_step,auth_complete_two_step_recovery,auth_confirm_password_reset,auth_inspect_invitation,auth_invitation_context,auth_invitation_google_context,auth_password_reset_context,auth_pending_totp,auth_reauth_context,auth_record_reauth_failure,auth_record_sign_in_failure,auth_record_two_step_failure,auth_record_unauthenticated_event,auth_request_password_reset,auth_sign_in,auth_two_step_context,find_google_account,find_sign_in_account,rate_limit_hit,rate_limit_peek',
+  'auth_accept_invitation,auth_accept_invitation_google,auth_complete_two_step,auth_complete_two_step_recovery,auth_confirm_password_reset,auth_inspect_invitation,auth_invitation_context,auth_invitation_google_context,auth_password_reset_context,auth_pending_totp,auth_reauth_context,auth_record_reauth_failure,auth_record_sign_in_failure,auth_record_two_step_failure,auth_record_unauthenticated_event,auth_rehash_password,auth_request_password_reset,auth_sign_in,auth_two_step_context,find_google_account,find_sign_in_account,rate_limit_hit,rate_limit_refund',
   -- 00012 (P09, IMP-046): auth_request_password_reset added.
   -- 00015 (S2 W5, IMP-053): auth_password_reset_context. 00016 (S2 W9, IMP-058): auth_invitation_context.
   -- 00069 (IMP-148): auth_invitation_google_context added; auth_accept_invitation_google takes the Google email.
   -- 00105 (D-04): auth_record_reauth_failure added.
   -- 00106 (D-36b): find_google_account (issuer, subject, email and hosted domain) replaces find_external_identity.
+  -- 00107 (Z-04; KL-35, KL-46, KL-50, KL-54): auth_rehash_password and rate_limit_refund added; rate_limit_peek dropped.
   'functions granted to acube_auth');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -599,7 +600,11 @@ SELECT pg_temp.assert_eq(
   -- find_google_account (definer, EXECUTE for acube_auth), which replaces find_external_identity. app_link_google
   -- and auth_accept_invitation_google take the hosted domain; auth_inspect_invitation and
   -- auth_invitation_google_context are replaced (same signature). 543 to 546.
-  '546 b4bba507a05ba160df17e661d807eb5d', 'app function catalogue fingerprint');
+  -- 00107 (Z-04, 2026-12-20): +3 -1. rate_limit_refund and auth_rehash_password (definer, EXECUTE for
+  -- acube_auth), password_rehashing (definer, owner only: tells the password triggers a rehash is under way);
+  -- rate_limit_peek dropped. bind_job takes the job id; epoch_on_password and revoke_on_password_change are
+  -- replaced (same signature). 546 to 548.
+  '548 8b4cd22ea1e60f95d3ce5e64bd139378', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

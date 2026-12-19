@@ -18,6 +18,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/session"
 )
 
@@ -82,13 +83,30 @@ func Handler(o Options) http.Handler {
 	}
 
 	r.Route("/api/v1", func(api chi.Router) {
-		api.Use(session.RequireOrigin(o.PublicOrigin))
+		api.Use(session.RequireOrigin(o.PublicOrigin), settleLimits(o.Log))
 		// Chi sub-routers inherit the NotFound and MethodNotAllowed handlers.
 		if o.API != nil {
 			o.API(api)
 		}
 	})
 	return r
+}
+
+// settleLimits gives each API request a rate-limit ledger and, when the request ends (even
+// by a panic), refunds the attempts it reserved under failure-only limits and did not keep as
+// failures (KL-35, KL-50, KL-54). A refund that fails leaves the attempt counted: logged only.
+func settleLimits(log *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ctx, settle := ratelimit.WithLedger(r.Context())
+			defer func() {
+				if err := settle(context.WithoutCancel(ctx)); err != nil {
+					log.WarnContext(ctx, "rate-limit refund failed", "request_id", httpx.RequestIDFrom(ctx), "error_type", errType(err))
+				}
+			}()
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
 }
 
 func writeOK(w http.ResponseWriter) {

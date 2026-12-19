@@ -57,6 +57,18 @@ func (a *Auth) RecordSignInFailure(ctx context.Context, userID, requestID string
 	return nil
 }
 
+// RehashPassword stores a stronger hash of the same password after a password sign-in (KL-46),
+// with the sign-in's rehash proof. false: the database refused (a change since the sign-in, a
+// used proof); nothing changed.
+func (a *Auth) RehashPassword(ctx context.Context, proof identity.Assertion, hash string) (bool, error) {
+	var ok bool
+	args := append(assertionArgs(proof), hash)
+	if err := a.pool.QueryRow(ctx, `SELECT app.auth_rehash_password(`+assertionRow+`, $13::text)`, args...).Scan(&ok); err != nil {
+		return false, fmt.Errorf("db: rehash password: %w", err)
+	}
+	return ok, nil
+}
+
 // SignInOutcome is app.auth_sign_in's decision.
 type SignInOutcome struct {
 	Session           bool // false: a two-step challenge

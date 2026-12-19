@@ -35,6 +35,11 @@ import (
 // only fills the response's expiresAt, and an integration test keeps the two equal.
 const TwoStepChallengeSeconds = 300
 
+// DefaultRefusalFloor is the time a refused password sign-in takes at least (KL-47). An
+// engineering default, not a business rule: well above one Argon2id verification at the current
+// parameters and the failure write, so the two refusal paths finish together.
+const DefaultRefusalFloor = 500 * time.Millisecond
+
 // Handlers serves the authentication operations; every other operation stays unserved.
 type Handlers struct {
 	api.Unserved
@@ -46,7 +51,10 @@ type Handlers struct {
 	Fields         *fieldcrypt.Cipher // TOTP secrets (D4)
 	TrustedProxies []netip.Prefix
 	PasswordParams password.Params
-	Log            *slog.Logger
+	// RefusalFloor: a refused password sign-in answers no sooner than this after the request
+	// began, whether or not the account exists (KL-47). Zero: no floor.
+	RefusalFloor time.Duration
+	Log          *slog.Logger
 	// Google is Google sign-in (IMP-148); nil when the server is not configured for it.
 	Google *Google
 }
@@ -70,6 +78,7 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 	if !ok || req.Body == nil {
 		return nil, errors.New("authn: no request exchange")
 	}
+	started := time.Now()
 	reqID := httpx.RequestIDFrom(ctx)
 	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
 	addrScope := client.String()
@@ -100,7 +109,7 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 	if len(accts) == 1 { // identifiers are unique (BR-AUTH-004); anything else is no account
 		acct = &accts[0]
 	}
-	assertion, _, verr := h.Signer.SignInWithPassword(acct, deref(req.Body.Password), h.PasswordParams)
+	assertion, rehash, verr := h.Signer.SignInWithPassword(acct, deref(req.Body.Password), h.PasswordParams)
 	if verr != nil {
 		if errors.Is(verr, password.ErrMalformed) {
 			h.Log.ErrorContext(ctx, "stored password hash unusable", "request_id", reqID)
@@ -110,17 +119,18 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 				return nil, err
 			}
 		}
-		return h.refuse(ctx, r, addrScope)
+		return h.refuse(ctx, r, addrScope, started)
 	}
-	// Rehash on success is reported by SignInWithPassword but not stored yet: no database
-	// function lets acube_auth replace a hash (KL-46).
+	if rehash != nil {
+		h.rehash(ctx, *rehash, deref(req.Body.Password), reqID)
+	}
 
 	keep := req.Body.KeepSignedIn != nil && *req.Body.KeepSignedIn
 	out, err := h.Auth.SignIn(ctx, assertion, keep, session.Token(r, session.TrustedDevice), client, r.UserAgent())
 	if errors.Is(err, db.ErrSignInRefused) {
 		// The database's re-check refused (a change since the lookup, or "keep me signed in"
 		// for a privileged user). The password was right, so the account is not penalised.
-		return h.refuse(ctx, r, addrScope)
+		return h.refuse(ctx, r, addrScope, started)
 	}
 	if err != nil {
 		return nil, err
@@ -205,11 +215,29 @@ func uuid(s string) openapi_types.UUID {
 	return u
 }
 
+// rehash stores a hash of the password at the current parameters (KL-46). It never decides the
+// sign-in: a failure is logged and the old hash stays until the next sign-in.
+func (h *Handlers) rehash(ctx context.Context, proof identity.Assertion, pw, reqID string) {
+	hash, err := h.PasswordParams.Hash(pw)
+	if err == nil {
+		var ok bool
+		if ok, err = h.Auth.RehashPassword(ctx, proof, hash); err == nil && !ok {
+			h.Log.WarnContext(ctx, "password rehash refused", "request_id", reqID)
+		}
+	}
+	if err != nil {
+		h.Log.ErrorContext(ctx, "password rehash failed", "request_id", reqID, "error", err)
+	}
+}
+
 // refuse counts a failure against the client address and answers the one generic 401.
-func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string) (api.SignInResponseObject, error) {
+// It answers no sooner than the refusal floor after the request began (KL-47), so an existing
+// account's extra failure write takes no visible time.
+func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string, started time.Time) (api.SignInResponseObject, error) {
 	if err := h.Limiter.Fail(ctx, ratelimit.SignInFailedPerAddress, addrScope); err != nil {
 		return nil, err
 	}
+	httpx.HoldUntil(ctx, started.Add(h.RefusalFloor))
 	return problemResponse{r, httpx.InvalidCredentials()}, nil
 }
 

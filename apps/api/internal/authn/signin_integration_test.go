@@ -47,6 +47,7 @@ type env struct {
 	csrfKey []byte
 	fields  *fieldcrypt.Cipher
 	google  *googlefake.Server
+	handler *Handlers
 	mu      sync.Mutex
 	logs    bytes.Buffer
 }
@@ -110,6 +111,7 @@ func newEnvWith(t *testing.T, origin string, google bool) *env {
 		PasswordParams: fastParams,
 		Log:            log,
 	}
+	e.handler = h
 	if google {
 		h.Google = e.startGoogle(origin)
 		// D-36b: each company lists its own domain, as an administrator would.

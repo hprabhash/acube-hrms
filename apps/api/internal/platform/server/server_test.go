@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 )
 
 const origin = "https://hrms.example"
@@ -222,5 +224,54 @@ func TestRunGivesUpAfterTheGracePeriod(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not give up after the grace period")
+	}
+}
+
+// refundCounter is a ratelimit.Counter that records hits and refunds.
+type refundCounter struct{ hits, refunds atomic.Int32 }
+
+func (c *refundCounter) Hit(context.Context, [32]byte, time.Duration) (int, time.Time, error) {
+	return int(c.hits.Add(1)), time.Now().Add(time.Minute), nil
+}
+
+func (c *refundCounter) Refund(context.Context, [32]byte, time.Time) error {
+	c.refunds.Add(1)
+	return nil
+}
+
+// KL-35, KL-50, KL-54 (Z-04): every API request carries a ledger, and when it ends the attempts
+// it reserved under failure-only limits are refunded unless kept as failures, even after a panic.
+func TestAPIRequestsSettleTheirLimitReservations(t *testing.T) {
+	c := &refundCounter{}
+	l := ratelimit.New(bytes.Repeat([]byte{3}, 32), c)
+	p := ratelimit.Policy{Name: "sign-in", Rule: "f", Limit: 5, Window: time.Minute, Counting: ratelimit.FailuresOnly}
+	h := Handler(opts(nil, func(r chi.Router) {
+		r.Get("/ok", func(w http.ResponseWriter, r *http.Request) {
+			if d, err := l.Blocked(r.Context(), p, "x"); err != nil || !d.Allowed {
+				t.Errorf("%+v %v", d, err)
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+		r.Get("/fail", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = l.Blocked(r.Context(), p, "x")
+			_ = l.Fail(r.Context(), p, "x")
+			w.WriteHeader(http.StatusUnauthorized)
+		})
+		r.Get("/panic", func(w http.ResponseWriter, r *http.Request) {
+			_, _ = l.Blocked(r.Context(), p, "x")
+			panic("boom")
+		})
+	}))
+	get(h, http.MethodGet, "/api/v1/ok", nil)
+	if c.hits.Load() != 1 || c.refunds.Load() != 1 {
+		t.Fatalf("a success: hits %d refunds %d", c.hits.Load(), c.refunds.Load())
+	}
+	get(h, http.MethodGet, "/api/v1/fail", nil)
+	if c.hits.Load() != 2 || c.refunds.Load() != 1 {
+		t.Fatalf("a failure: hits %d refunds %d", c.hits.Load(), c.refunds.Load())
+	}
+	get(h, http.MethodGet, "/api/v1/panic", nil)
+	if c.hits.Load() != 3 || c.refunds.Load() != 2 {
+		t.Fatalf("a panic: hits %d refunds %d", c.hits.Load(), c.refunds.Load())
 	}
 }

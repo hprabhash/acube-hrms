@@ -24,19 +24,21 @@ type PasswordAccount struct {
 // Every refusal is ErrInvalid and costs one Argon2id verification at want's parameters, so
 // neither the error nor the time taken reveals whether the account exists or why it was
 // refused. A malformed stored hash is also wrapped as password.ErrMalformed, for the log.
-// rehash reports a correct password whose stored hash is weaker than want.
-func (s *Service) SignInWithPassword(acct *PasswordAccount, pw string, want password.Params) (a Assertion, rehash bool, err error) {
-	refuse := func(cause error) (Assertion, bool, error) {
+// rehash is set only for a correct password whose stored hash is weaker than want: a second
+// assertion, for the same account and credential version, that only app.auth_rehash_password
+// accepts (ctx "rehash"; KL-46).
+func (s *Service) SignInWithPassword(acct *PasswordAccount, pw string, want password.Params) (a Assertion, rehash *Assertion, err error) {
+	refuse := func(cause error) (Assertion, *Assertion, error) {
 		if cause != nil {
-			return Assertion{}, false, fmt.Errorf("%w: password sign-in: %w", ErrInvalid, cause)
+			return Assertion{}, nil, fmt.Errorf("%w: password sign-in: %w", ErrInvalid, cause)
 		}
-		return Assertion{}, false, fmt.Errorf("%w: password sign-in", ErrInvalid)
+		return Assertion{}, nil, fmt.Errorf("%w: password sign-in", ErrInvalid)
 	}
 	if acct == nil || acct.PasswordHash == "" {
 		password.VerifyDummy(pw, want)
 		return refuse(nil)
 	}
-	ok, rehash, verr := password.Verify(acct.PasswordHash, pw, want)
+	ok, weaker, verr := password.Verify(acct.PasswordHash, pw, want)
 	if verr != nil {
 		password.VerifyDummy(pw, want) // a malformed hash did no work
 		return refuse(verr)
@@ -45,13 +47,25 @@ func (s *Service) SignInWithPassword(acct *PasswordAccount, pw string, want pass
 	if !ok || acct.Status != "active" || (acct.LockedUntil != nil && acct.LockedUntil.After(s.now())) {
 		return refuse(nil)
 	}
-	p, perr := newPrincipal(acct.UserID, AMRPassword, strconv.FormatInt(acct.SetEpoch, 10), PurposeSignIn, "-")
+	cv := strconv.FormatInt(acct.SetEpoch, 10)
+	p, perr := newPrincipal(acct.UserID, AMRPassword, cv, PurposeSignIn, "-")
 	if perr != nil {
 		return refuse(perr)
 	}
 	a, err = s.sign(p)
 	if err != nil {
-		return Assertion{}, false, err
+		return Assertion{}, nil, err
+	}
+	if weaker {
+		rp, perr := newPrincipal(acct.UserID, AMRPassword, cv, PurposeSignIn, CtxRehash)
+		if perr != nil {
+			return Assertion{}, nil, perr
+		}
+		r, err := s.sign(rp)
+		if err != nil {
+			return Assertion{}, nil, err
+		}
+		rehash = &r
 	}
 	return a, rehash, nil
 }

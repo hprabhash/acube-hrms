@@ -10,6 +10,19 @@
 INSERT INTO app.security_parameters (key, value, approved_on, approval)
 VALUES ('job_token_seconds', 3600, '2026-12-10', 'Owner approval A15 (test copy)');
 
+-- 00107 (KL-40): a token binds only inside its own running River job, which carries it in its
+-- arguments. pg_temp.running puts such a job on the queue, as the owner; its id is kept in a psql
+-- variable, so bind_job is still the first statement of the worker's transaction.
+CREATE FUNCTION pg_temp.running(p_token text, p_kind text) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO river.river_job (state, attempt, attempted_at, kind, args)
+  VALUES ('running', 1, now(), p_kind, jsonb_build_object('job_token', p_token))
+$$;
+CREATE FUNCTION pg_temp.jobid(p_token text, p_kind text) RETURNS bigint LANGUAGE sql STABLE AS $$
+  SELECT coalesce((SELECT id FROM river.river_job WHERE kind = p_kind AND args ->> 'job_token' = p_token), -1)
+$$;
+SELECT pg_temp.running(repeat('f', 64), 'p09_probe');
+SELECT pg_temp.jobid(repeat('f', 64), 'p09_probe') AS jf \gset
+
 -- The catalogue ships empty and nothing but the owner may change it.
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.job_kinds), 0::bigint, 'the job kind catalogue ships empty');
 SELECT pg_temp.assert_eq((SELECT string_agg(r || ':' || c, ',') FROM unnest(ARRAY['acube_app', 'acube_worker', 'acube_auth', 'acube_platform', 'acube_mailer']) r,
@@ -53,6 +66,8 @@ SET LOCAL ROLE acube_app;
 SELECT 1 FROM app.bind_session(repeat('a', 64));
 SELECT app.issue_job_token('p09_probe', 'probe') AS t1 \gset
 COMMIT;
+SELECT pg_temp.running(:'t1', 'p09_probe'), pg_temp.running(:'t1', 'p09_other');
+SELECT pg_temp.jobid(:'t1', 'p09_probe') AS j1, pg_temp.jobid(:'t1', 'p09_other') AS j1o \gset
 SELECT pg_temp.assert_true(:'t1' ~ '^[0-9a-f]{64}$', 'a token is 32 random bytes from the database (app.new_token)');
 SELECT pg_temp.assert_eq((SELECT tenant_id::text || ' ' || user_id::text || ' ' || kind || ' ' || purpose || ' ' || (consumed_at IS NULL)::text
      || ' ' || (expires_at - created_at = interval '3600 seconds')::text FROM app.job_tokens),
@@ -64,36 +79,36 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM app.job_tokens j, pg_catalog.json
 -- Only acube_worker binds. Every refusal is the same ACB04 and consumes nothing.
 BEGIN;
 SET LOCAL ROLE acube_app;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t1', :A), '42501', 'J12 acube_app cannot bind a job');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t1', :A, :j1), '42501', 'J12 acube_app cannot bind a job');
 ROLLBACK;
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'other', %L)$$, :'t1', :A), 'ACB04', 'J9 another purpose is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'other', %L, %s)$$, :'t1', :A, :j1), 'ACB04', 'J9 another purpose is refused');
 ROLLBACK;
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_other', 'probe', %L)$$, :'t1', :A), 'ACB04', 'J9 another kind is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_other', 'probe', %L, %s)$$, :'t1', :A, :j1o), 'ACB04', 'J9 another kind is refused');
 ROLLBACK;
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t1', :B), 'ACB04',
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t1', :B, :j1), 'ACB04',
   'J10 a job claiming company B cannot bind a company A token');
 ROLLBACK;
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, repeat('f', 64), :A), 'ACB04', 'an unknown token is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, repeat('f', 64), :A, :jf), 'ACB04', 'an unknown token is refused');
 ROLLBACK;
 BEGIN;
 SET LOCAL ROLE acube_worker;
 SELECT txid_current() IS NOT NULL AS started \gset
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t1', :A), 'ACB01', 'J11 not the first statement');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t1', :A, :j1), 'ACB01', 'J11 not the first statement');
 ROLLBACK;
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.job_tokens WHERE consumed_at IS NULL), 1::bigint, 'refused binds consumed nothing');
 
 -- A legitimate bind: the binding names the token's company and user, for this transaction only.
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT tenant_id AS bt, user_id AS bu FROM app.bind_job(:'t1', 'p09_probe', 'probe', :A) \gset
+SELECT tenant_id AS bt, user_id AS bu FROM app.bind_job(:'t1', 'p09_probe', 'probe', :A, :j1) \gset
 SELECT pg_temp.assert_eq(:'bt'::uuid, :A::uuid, 'bind_job returns the token''s company');
 SELECT pg_temp.assert_eq(:'bu'::uuid, :a1::uuid, 'bind_job returns the token''s user');
 RESET ROLE;
@@ -109,7 +124,7 @@ SELECT pg_temp.assert_true((SELECT consumed_at IS NOT NULL FROM app.job_tokens W
 -- J13 replay.
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t1', :A), 'ACB04', 'J13 a consumed token is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t1', :A, :j1), 'ACB04', 'J13 a consumed token is refused');
 ROLLBACK;
 
 -- A failed job transaction gives the token back: consumption commits only with the work (D-5).
@@ -118,9 +133,11 @@ SET LOCAL ROLE acube_app;
 SELECT 1 FROM app.bind_session(repeat('a', 64));
 SELECT app.issue_job_token('p09_probe', 'probe') AS t2 \gset
 COMMIT;
+SELECT pg_temp.running(:'t2', 'p09_probe');
+SELECT pg_temp.jobid(:'t2', 'p09_probe') AS j2 \gset
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT 1 FROM app.bind_job(:'t2', 'p09_probe', 'probe', :A);
+SELECT 1 FROM app.bind_job(:'t2', 'p09_probe', 'probe', :A, :j2);
 ROLLBACK;
 SELECT pg_temp.assert_true((SELECT consumed_at IS NULL FROM app.job_tokens WHERE token_hash = app.token_hash(:'t2')), 'a rolled-back job leaves its token usable');
 
@@ -128,13 +145,13 @@ SELECT pg_temp.assert_true((SELECT consumed_at IS NULL FROM app.job_tokens WHERE
 UPDATE tenants SET status = 'suspended', suspended_at = now() WHERE id = :A;
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t2', :A), 'ACB04', 'J14 a suspended company''s job is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t2', :A, :j2), 'ACB04', 'J14 a suspended company''s job is refused');
 ROLLBACK;
 UPDATE tenants SET status = 'active', suspended_at = NULL WHERE id = :A;
 UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = :a1;
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t2', :A), 'ACB04', 'a disabled user''s job is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t2', :A, :j2), 'ACB04', 'a disabled user''s job is refused');
 ROLLBACK;
 UPDATE users SET status = 'active', disabled_at = NULL WHERE id = :a1;
 -- No token is issued once the company or the user stops being active, even inside a transaction
@@ -158,7 +175,7 @@ ROLLBACK;
 UPDATE app.job_tokens SET expires_at = now() - interval '1 second', created_at = now() - interval '2 seconds' WHERE token_hash = app.token_hash(:'t2');
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t2', :A), 'ACB04', 'an expired token is refused');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t2', :A, :j2), 'ACB04', 'an expired token is refused');
 ROLLBACK;
 
 -- A user who lost the kind's permission after issue: the job is refused.
@@ -167,10 +184,12 @@ SET LOCAL ROLE acube_app;
 SELECT 1 FROM app.bind_session(repeat('a', 64));
 SELECT app.issue_job_token('p09_probe', 'probe') AS t3 \gset
 COMMIT;
+SELECT pg_temp.running(:'t3', 'p09_probe');
+SELECT pg_temp.jobid(:'t3', 'p09_probe') AS j3 \gset
 DELETE FROM user_roles WHERE tenant_id = :A AND user_id = :a1 AND role_id = '00000000-0000-7000-8000-0000000000c1';
 BEGIN;
 SET LOCAL ROLE acube_worker;
-SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L)$$, :'t3', :A), 'ACB04', 'a revoked permission refuses the job');
+SELECT pg_temp.assert_fails(format($$SELECT app.bind_job(%L, 'p09_probe', 'probe', %L, %s)$$, :'t3', :A, :j3), 'ACB04', 'a revoked permission refuses the job');
 ROLLBACK;
 
 -- Purge: consumed or expired tokens go (neither can bind again); live ones stay.

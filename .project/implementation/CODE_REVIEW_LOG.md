@@ -735,3 +735,15 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R3 (checked):** the company is never chosen by the domain. Sign-in finds the identity by issuer and subject first and checks that identity's company list. Linking uses the session's company, and an invitation uses its own company. Two companies may list the same domain without effect on each other (test 128).
 - **R4 (checked):** every refusal at sign-in gives the one generic message. Nothing shows whether an account exists, is linked, or which check failed (TestGoogleSignInNeedsACompanyDomain).
 - **R5 (checked):** the list is validated twice, in Go for field errors and in the database check. Changing it needs the all-branch settings scope, like the switch, and is audited as `organization.settings_updated`.
+
+## Z-04 (KL-35, KL-40, KL-46, KL-47, KL-50, KL-54), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (checked):** a refund names the window its hit was counted in, so it never lowers a later window. A failed refund leaves the attempt counted and is only logged, so the request fails safe. Refunds run in a deferred function, which still runs after a handler panics (tested).
+- **R2 (checked):** `Blocked` without a request ledger refuses with an error rather than counting silently. Every API request gets a ledger from the `/api/v1` middleware, and the platform zone is mounted there too.
+- **R3 (checked):** the rehash proof is a second assertion, with its own id and context `rehash`. `auth_sign_in` requires context `-`, so the proof cannot open a session, and the sign-in assertion cannot rehash.
+  - The power it grants is no wider than the sign-in assertion's: whoever can mint either can mint a re-authentication assertion and change the password.
+  - The marker row that stops the password triggers is written only inside `auth_rehash_password`, in its own transaction, in a table no runtime role can touch. A caller cannot use it to change a password without the revocations.
+- **R4 (checked):** the refusal floor applies only to refused password sign-ins. A correct password is not held back (tested), and a rate-limited 429 is not held either, since it reveals nothing about the account. The wait ends early if the request is cancelled.
+- **R5 (accepted):** a compromised worker can still mark a queued job as running, since River needs that right. It then runs exactly the job the token was issued for, for that company and user, which is what a worker is for. It can no longer use a token outside its job.

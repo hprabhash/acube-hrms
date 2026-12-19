@@ -33,7 +33,7 @@ func account(t *testing.T, pw string) *PasswordAccount {
 func TestACorrectPasswordSignsASignInAssertion(t *testing.T) {
 	s := testService(t)
 	a, rehash, err := s.SignInWithPassword(account(t, "Correct-Horse-9"), "Correct-Horse-9", cheap)
-	if err != nil || rehash {
+	if err != nil || rehash != nil {
 		t.Fatalf("SignInWithPassword = %v, %v", rehash, err)
 	}
 	if a.Sub != "00000000-0000-7000-8000-0000000000a1" || a.AMR != AMRPassword || a.CV != "7" ||
@@ -94,13 +94,34 @@ func TestAMalformedHashIsVisibleToLogsOnly(t *testing.T) {
 	}
 }
 
-// A weaker stored hash still signs in, and asks to be rehashed (owner, IMP-047 addendum).
+// A weaker stored hash still signs in, and comes with a rehash proof (owner, IMP-047 addendum;
+// KL-46): a second assertion for the same account and credential version, usable only to store
+// the stronger hash (ctx "rehash"; no sign-in accepts it), never the sign-in one.
 func TestAWeakerHashAsksForARehash(t *testing.T) {
 	s := testService(t)
-	_, rehash, err := s.SignInWithPassword(account(t, "Correct-Horse-9"), "Correct-Horse-9",
+	a, rehash, err := s.SignInWithPassword(account(t, "Correct-Horse-9"), "Correct-Horse-9",
 		password.Params{MemoryKiB: 2048, Iterations: 1, Parallelism: 1})
-	if err != nil || !rehash {
+	if err != nil || rehash == nil {
 		t.Fatalf("rehash %v, err %v", rehash, err)
+	}
+	if rehash.Sub != a.Sub || rehash.AMR != AMRPassword || rehash.CV != "7" || rehash.Purpose != PurposeSignIn ||
+		rehash.Ctx != "rehash" || rehash.AID == a.AID || a.Ctx != "-" {
+		t.Fatalf("rehash proof %+v, sign-in %+v", rehash, a)
+	}
+	// A wrong password never gets one.
+	if _, r, err := s.SignInWithPassword(account(t, "Correct-Horse-9"), "Wrong-Horse-9",
+		password.Params{MemoryKiB: 2048, Iterations: 1, Parallelism: 1}); err == nil || r != nil {
+		t.Fatalf("wrong password: %v %v", r, err)
+	}
+}
+
+// Only a password sign-in may carry the rehash context.
+func TestTheRehashContextIsForPasswordsOnly(t *testing.T) {
+	if _, err := newPrincipal("00000000-0000-7000-8000-0000000000a1", AMRGoogle, "1", PurposeSignIn, "rehash"); err == nil {
+		t.Fatal("a Google sign-in with the rehash context")
+	}
+	if _, err := newPrincipal("00000000-0000-7000-8000-0000000000a1", AMRPassword, "1", PurposeSignIn, "other"); err == nil {
+		t.Fatal("an unknown context")
 	}
 }
 

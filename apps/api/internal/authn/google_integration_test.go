@@ -164,9 +164,9 @@ func TestAnUnknownGoogleIdentityNeverSignsIn(t *testing.T) {
 	users := e.count(`SELECT count(*) FROM users`)
 	links := e.count(`SELECT count(*) FROM external_identities`) // the fixtures link Bala in company B
 	for _, u := range []googlefake.User{
-		{Subject: "someone-new", Email: "asha@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"},                 // an existing user's email
-		{Subject: "someone-else", Email: "newcomer@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"},            // the company's domain
-		{Subject: "hosted", Email: "x@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"}, // a hosted domain
+		{Subject: "someone-new", Email: "asha@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"},      // an existing user's email
+		{Subject: "someone-else", Email: "newcomer@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"}, // the company's domain
+		{Subject: "hosted", Email: "x@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"},              // a hosted domain
 	} {
 		w := e.googleSignIn(u, googlefake.None)
 		if w.Code != http.StatusFound || location(w) != "/sign-in?error=google" || cookie(w, "__Host-acube_session") != nil {

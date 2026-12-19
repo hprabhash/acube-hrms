@@ -195,6 +195,7 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		Fields:         fieldcrypt.New(kek),
 		TrustedProxies: cfg.TrustedProxies,
 		PasswordParams: password.Default, // provisional, owner-accepted (IMP-047, KL-45)
+		RefusalFloor:   authn.DefaultRefusalFloor,
 		Log:            log,
 	}
 	// IMP-148: Google sign-in only with the operator's client (KL-28); otherwise it stays off.

@@ -16,9 +16,9 @@ var _ ratelimit.Counter = (*RateLimitCounter)(nil)
 // positional parameters; a test keeps the two identical until sqlc generates it.
 const rateLimitHitSQL = `SELECT hit_count, reset_at FROM app.rate_limit_hit($1::bytea, $2::integer)`
 
-// rateLimitPeekSQL is the RateLimitPeek query (migration 00011), kept identical
+// rateLimitRefundSQL is the RateLimitRefund query (migration 00107), kept identical
 // to db/queries/identity.sql by a test.
-const rateLimitPeekSQL = `SELECT hit_count, reset_at FROM app.rate_limit_peek($1::bytea)`
+const rateLimitRefundSQL = `SELECT app.rate_limit_refund($1::bytea, $2::timestamptz)`
 
 // RateLimitCounter is the shared ratelimit.Counter (D7 A4), on the acube_auth pool.
 type RateLimitCounter struct{ pool *pgxpool.Pool }
@@ -42,16 +42,9 @@ func (c *RateLimitCounter) Hit(ctx context.Context, key [32]byte, window time.Du
 	return int(n), reset, nil
 }
 
-// Peek reads the count in the key's live window without counting. With no live
-// window it returns 0 and the zero time.
-func (c *RateLimitCounter) Peek(ctx context.Context, key [32]byte) (int, time.Time, error) {
-	var n int32
-	var reset *time.Time
-	if err := c.pool.QueryRow(ctx, rateLimitPeekSQL, key[:]).Scan(&n, &reset); err != nil {
-		return 0, time.Time{}, err
-	}
-	if reset == nil {
-		return int(n), time.Time{}, nil
-	}
-	return int(n), *reset, nil
+// Refund takes back one hit in the window that ends at resetAt; in a later window
+// it does nothing (KL-35, KL-50, KL-54).
+func (c *RateLimitCounter) Refund(ctx context.Context, key [32]byte, resetAt time.Time) error {
+	_, err := c.pool.Exec(ctx, rateLimitRefundSQL, key[:], resetAt)
+	return err
 }

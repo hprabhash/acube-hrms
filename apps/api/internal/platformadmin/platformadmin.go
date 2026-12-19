@@ -41,7 +41,9 @@ type Handlers struct {
 	Fields         *fieldcrypt.Cipher // platform TOTP secrets (D4)
 	TrustedProxies []netip.Prefix
 	PasswordParams password.Params
-	Log            *slog.Logger
+	// RefusalFloor: a refused sign-in answers no sooner than this after the request began (KL-47).
+	RefusalFloor time.Duration
+	Log          *slog.Logger
 }
 
 // refusal is a handler outcome that is a problem response, not a server error.
@@ -223,6 +225,7 @@ func (h *Handlers) PlatformSignIn(ctx context.Context, req api.PlatformSignInReq
 	if !ok || req.Body == nil {
 		return nil, errors.New("platformadmin: no request exchange")
 	}
+	started := time.Now()
 	addrScope := h.client(r).String()
 	email := string(req.Body.Email)
 	d, err := h.Limiter.Check(ctx, ratelimit.SignInPerIdentifier, "platform-email:"+strings.ToLower(strings.Trim(email, " ")))
@@ -250,6 +253,7 @@ func (h *Handlers) PlatformSignIn(ctx context.Context, req api.PlatformSignInReq
 		if err := h.Limiter.Fail(ctx, ratelimit.SignInFailedPerAddress, addrScope); err != nil {
 			return nil, err
 		}
+		httpx.HoldUntil(ctx, started.Add(h.RefusalFloor))
 		return problem{r, httpx.InvalidCredentials()}, nil
 	}
 	x, verr := h.Signer.PlatformSignInWithPassword(acct, deref(req.Body.Password), h.PasswordParams)

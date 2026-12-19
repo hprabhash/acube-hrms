@@ -290,9 +290,11 @@ wait
 claimed=$(cat "$OUT"/m[12].out | grep -E '^[0-9a-f-]{36}$' | sort -u | wc -l)
 if [ "$claimed" != 2 ]; then echo "     FAIL concurrent mailer claims: $claimed distinct rows"; failed=1; fi
 TOK=$(PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('7', 64))" -c "SELECT app.issue_job_token('p09_probe', 'probe')" -c "COMMIT" | grep -E '^[0-9a-f]{64}$')
+# 00107 (KL-40): the token binds only inside its own running job.
+JOB=$("${Q[@]}" -At -c "INSERT INTO river.river_job (state, attempt, attempted_at, kind, args) VALUES ('running', 1, now(), 'p09_probe', jsonb_build_object('job_token', '$TOK')) RETURNING id" | grep -E '^[0-9]+$')
 for c in 1 2; do
   PGOPTIONS="-c role=acube_worker" "${Q[@]}" -At -c "BEGIN" \
-    -c "SELECT count(*) FROM app.bind_job('$TOK', 'p09_probe', 'probe', '00000000-0000-7000-8000-00000000000a')" \
+    -c "SELECT count(*) FROM app.bind_job('$TOK', 'p09_probe', 'probe', '00000000-0000-7000-8000-00000000000a', $JOB)" \
     -c "SELECT pg_sleep(0.5)" -c "COMMIT" > "$OUT/j$c.out" 2>&1 &
 done
 wait

@@ -13,6 +13,7 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"math"
 	"net"
@@ -21,6 +22,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
@@ -86,8 +88,10 @@ type Counting int
 const (
 	// EveryRequest rules count each request (Limiter.Check).
 	EveryRequest Counting = iota
-	// FailuresOnly rules are read before the work (Limiter.Blocked) and count
-	// only failed attempts (Limiter.Fail), so a refused request does no work.
+	// FailuresOnly rules reserve the attempt atomically before the work
+	// (Limiter.Blocked), so parallel attempts never pass the limit; a failure keeps
+	// it (Limiter.Fail) and anything else is refunded when the request ends (the
+	// ledger, WithLedger). A refused request does no work (KL-35, KL-50, KL-54).
 	FailuresOnly
 )
 
@@ -114,8 +118,8 @@ var (
 	// stranger cannot use up the account owner's allowance.
 	ResetRequestPerIdentifierAddress = Policy{Name: "credential-recovery", Rule: "reset-request-per-identifier-address", Limit: 3, Window: time.Hour}
 	ResetRequestPerIdentifier        = Policy{Name: "credential-recovery", Rule: "reset-request-per-identifier-cap", Limit: 10, Window: time.Hour}
-	ResetRequestPerAddress     = Policy{Name: "credential-recovery", Rule: "reset-request-per-address", Limit: 10, Window: time.Hour}
-	RecoveryFailedPerAddress   = Policy{Name: "credential-recovery", Rule: "failed-per-address", Limit: 10, Window: 15 * time.Minute, Counting: FailuresOnly}
+	ResetRequestPerAddress           = Policy{Name: "credential-recovery", Rule: "reset-request-per-address", Limit: 10, Window: time.Hour}
+	RecoveryFailedPerAddress         = Policy{Name: "credential-recovery", Rule: "failed-per-address", Limit: 10, Window: 15 * time.Minute, Counting: FailuresOnly}
 )
 
 // The D7 P4 policies and the password-change rule, approved by the owner on
@@ -139,9 +143,53 @@ var EmailTestPerUser = Policy{Name: "standard-write", Rule: "email-test-per-user
 // Counter counts hits on a key in a fixed window shared by every server.
 type Counter interface {
 	Hit(ctx context.Context, key [32]byte, window time.Duration) (count int, resetAt time.Time, err error)
-	// Peek reads the count in the key's live window without counting; 0 and the
-	// zero time when there is none.
-	Peek(ctx context.Context, key [32]byte) (count int, resetAt time.Time, err error)
+	// Refund takes back one hit, only in the window that ends at resetAt (the hit's
+	// own window); in a later window it does nothing.
+	Refund(ctx context.Context, key [32]byte, resetAt time.Time) error
+}
+
+// reservation is one attempt counted ahead by Blocked.
+type reservation struct {
+	l       *Limiter
+	key     [32]byte
+	resetAt time.Time
+	kept    bool
+}
+
+// ledger holds a request's reservations until the request ends.
+type ledger struct {
+	mu   sync.Mutex
+	held []*reservation
+}
+
+type ledgerKey struct{}
+
+// WithLedger starts a request's reservations. The returned settle refunds every
+// reservation the request did not keep as a failure; call it once, when the request
+// has ended, with a context that is not cancelled. Its error is for the log only: an
+// attempt that could not be refunded stays counted, which fails safe.
+func WithLedger(ctx context.Context) (context.Context, func(context.Context) error) {
+	lg := &ledger{}
+	return context.WithValue(ctx, ledgerKey{}, lg), func(ctx context.Context) error {
+		lg.mu.Lock()
+		held := lg.held
+		lg.held = nil
+		lg.mu.Unlock()
+		var errs []error
+		for _, r := range held {
+			if !r.kept {
+				if err := r.l.counter.Refund(ctx, r.key, r.resetAt); err != nil {
+					errs = append(errs, err)
+				}
+			}
+		}
+		return errors.Join(errs...)
+	}
+}
+
+func ledgerFrom(ctx context.Context) *ledger {
+	lg, _ := ctx.Value(ledgerKey{}).(*ledger)
+	return lg
 }
 
 // Decision is the outcome of one check.
@@ -212,9 +260,12 @@ func (l *Limiter) Check(ctx context.Context, p Policy, scope ...string) (Decisio
 	return d, nil
 }
 
-// Blocked reads a failure-only rule before the work, without counting: the
-// request is refused once the failures in the window reach the limit. A
-// counter failure refuses (fails closed).
+// Blocked reserves one attempt under a failure-only rule before the work, in one
+// atomic count: parallel attempts never pass the limit. Over the limit the attempt
+// is refunded at once and refused. An allowed attempt stays reserved until the
+// request ends: Fail keeps it, and the ledger refunds it otherwise. It needs the
+// request's ledger (WithLedger); without one, or on a counter failure, it refuses
+// (fails closed).
 func (l *Limiter) Blocked(ctx context.Context, p Policy, scope ...string) (Decision, error) {
 	d := Decision{Policy: p, Allowed: true}
 	if p.Counting != FailuresOnly {
@@ -225,20 +276,34 @@ func (l *Limiter) Blocked(ctx context.Context, p Policy, scope ...string) (Decis
 		return d, nil
 	}
 	d.Enforced = true
-	n, reset, err := l.counter.Peek(ctx, l.key(p, scope))
+	lg := ledgerFrom(ctx)
+	if lg == nil {
+		d.Allowed = false
+		return d, fmt.Errorf("ratelimit: %s/%s: no request ledger", p.Name, p.Rule)
+	}
+	key := l.key(p, scope)
+	n, reset, err := l.counter.Hit(ctx, key, p.Window)
 	if err != nil {
 		d.Allowed = false
 		return d, fmt.Errorf("ratelimit: %s/%s: %w", p.Name, p.Rule, err)
 	}
-	d.Allowed = n < p.Limit
 	d.Remaining = max(0, p.Limit-n)
-	if !d.Allowed {
+	if n > p.Limit {
+		d.Allowed = false
 		d.RetryAfter = l.retryAfter(reset)
+		if err := l.counter.Refund(ctx, key, reset); err != nil {
+			return d, fmt.Errorf("ratelimit: %s/%s: %w", p.Name, p.Rule, err)
+		}
+		return d, nil
 	}
+	lg.mu.Lock()
+	lg.held = append(lg.held, &reservation{l: l, key: key, resetAt: reset})
+	lg.mu.Unlock()
 	return d, nil
 }
 
-// Fail counts one failed attempt for a failure-only rule.
+// Fail counts one failed attempt for a failure-only rule: it keeps the request's
+// reservation for the same rule and scope, or counts one hit when there is none.
 func (l *Limiter) Fail(ctx context.Context, p Policy, scope ...string) error {
 	if p.Counting != FailuresOnly {
 		return misuse(p, "failure-only")
@@ -246,7 +311,19 @@ func (l *Limiter) Fail(ctx context.Context, p Policy, scope ...string) error {
 	if !approved(p) {
 		return nil
 	}
-	if _, _, err := l.counter.Hit(ctx, l.key(p, scope), p.Window); err != nil {
+	key := l.key(p, scope)
+	if lg := ledgerFrom(ctx); lg != nil {
+		lg.mu.Lock()
+		for _, r := range lg.held {
+			if r.key == key && !r.kept {
+				r.kept = true
+				lg.mu.Unlock()
+				return nil
+			}
+		}
+		lg.mu.Unlock()
+	}
+	if _, _, err := l.counter.Hit(ctx, key, p.Window); err != nil {
 		return fmt.Errorf("ratelimit: %s/%s: %w", p.Name, p.Rule, err)
 	}
 	return nil

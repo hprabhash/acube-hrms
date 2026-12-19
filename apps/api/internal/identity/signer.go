@@ -49,6 +49,9 @@ const (
 
 const audience = "acube-db"
 
+// CtxRehash is the context of a rehash proof (KL-46).
+const CtxRehash = "rehash"
+
 // Closed formats. Each is a subset of what app.verify_assertion accepts, so
 // nothing this package signs can fail its shape check, and no field can hold "|".
 var (
@@ -80,7 +83,11 @@ func withStep(base func(string) bool) func(string, string) bool {
 }
 
 var rules = map[string]rule{
-	PurposeSignIn:            {map[string]bool{AMRPassword: true, AMRGoogle: true}, true, dash},
+	// ctx "rehash" (KL-46): a password sign-in's second assertion, accepted only by
+	// app.auth_rehash_password, never by a sign-in.
+	PurposeSignIn: {map[string]bool{AMRPassword: true, AMRGoogle: true}, true, func(amr, c string) bool {
+		return c == "-" || amr == AMRPassword && c == CtxRehash
+	}},
 	PurposeTwoStep:           {map[string]bool{AMRTOTP: true}, true, withStep(uuidRE.MatchString)},
 	PurposeLinkGoogle:        {map[string]bool{AMRGoogle: true}, false, func(_, c string) bool { return hex64RE.MatchString(c) }},
 	PurposeTOTPEnrol:         {map[string]bool{AMRTOTP: true}, false, withStep(hex64RE.MatchString)},
