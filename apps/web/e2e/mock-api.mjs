@@ -3782,7 +3782,7 @@ const P_ANSWERS = {
       firstAdminPending: pending,
       reissueAvailableAt: pending ? "2026-12-15T10:00:00Z" : null,
     })),
-    security: { admins: 2, adminsWithTwoStep: 1, lockedAdmins: 0, failedSignIns24h: 3 },
+    security: { admins: 2, adminsWithTwoStep: 1, lockedAdmins: 0, failedSignIns24h: 3, alerts24h: 0, urgentAlerts24h: 0 },
     recentEvents: P_EVENTS,
   },
   "/api/v1/platform/tenants": { data: P_TENANT_LIST, page: { limit: 100, nextCursor: null } },

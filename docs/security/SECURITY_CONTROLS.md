@@ -239,7 +239,7 @@ Identifiers that are not secret are allowed: user ID, company ID, request ID.
 | `security.authorization_denied`    | `403` or `404` from authorization; repeated denials by one user or address raise an alert                                                  | API                                         |
 | `security.session_anomaly`         | Use of a revoked or expired session token; a session used from a new client after two-step; concurrent use patterns that Prompt 07 defines | API                                         |
 
-Alert thresholds and recipients are set by the owner once ownership is confirmed (D14). Until then, events are logged only. **Status:** Proposed (event names) and Designed (Prompt 07).
+**Status:** approved (D-08, 2026-12-20) and built (Z-09c, migration 00117, IMP-236). The alert levels are platform parameters (`alert_*` in `app.security_parameters`, installed by `db/security/install-approved-parameters.sql`). The rules are: 10 lockouts in one company within 15 minutes, 20 denials by one person or address within 10 minutes, and more than 3 exports by one person in a day go to the company's admins, in the app and by email. Every platform admin lockout, 50 unknown-account sign-ins from one address within 10 minutes, and every tenant-binding refusal (urgent) go to the platform console and the platform audit log (`platform.security_alert`). Alerts name no person, address or figure.
 
 ## 10. Files and uploads (D8): approved (A20) and enforced
 

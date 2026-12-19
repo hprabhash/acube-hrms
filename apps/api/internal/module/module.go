@@ -85,6 +85,9 @@ func Invalid(pointer, code, message string) error {
 // settings area an org admin has locked (ACB11, IMP-152) is 409 setting_locked, and a change to an attendance
 // flag in an approved payroll month (ACB12, IMP-156) is 409 period_closed.
 func Translate(err error) error {
+	if db.IsRowSecurity(err) {
+		return authn.RefuseBinding(httpx.Forbidden()) // reported as a tenant-binding refusal (Z-09c)
+	}
 	switch db.SQLState(err) {
 	case "":
 		return err

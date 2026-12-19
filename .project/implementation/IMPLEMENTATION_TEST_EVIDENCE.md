@@ -3432,3 +3432,15 @@ See `docs/testing/TEST_REPORT.md`.
 
 - Red: `activity-pages.spec.ts` "the audit log links to who is signed in now" timed out waiting for the "Active sessions" link (desktop-light, desktop-dark).
 - Green: the whole `activity-pages.spec.ts`, 18 passed with one worker, every project. tsc and lint are clean.
+
+## Z-09c (D-08; KL-27): the security alerts, 2026-12-20
+
+- Red:
+  - db test 139 failed without migration 00117 ("the second lockout alerts the company's admins: got NULL").
+  - TestAnUnknownAccountSignInIsCountedForTheAlert and TestRepeatedDenialsAlertTheCompanysAdmins were written before the hooks were wired, then shown to fail with the hooks switched off: "0 alerts after 21 denials, want 1".
+  - platform-logic.test: 3 failed (attention items, alert labels, "System").
+- Green:
+  - db tests 139, 10, 38 and 84 pass alone. The full database suite run with the final 00117 failed only on tests 10 (the new fingerprint, 584) and 84 (the mandatory emails list); both were updated and pass alone.
+  - dictionary, sqlc (141 queries), queries, permission codes (63, 24 sensitive), audit actions (22 platform log names) and contract checks pass. The Go template is at version 117.
+  - Go: vet clean (with and without integration). The whole integration suite passes, one package at a time (67 ok, exit 0). It includes TestPermissionsAndRoles, whose stale pins left by Z-09b1 to Z-09b3b were fixed here (60 codes; the org admin may assign 60). TestTranslateMarksARowSecurityRefusal passes.
+  - Web: vitest 150 files, 1594 tests; tsc and lint clean. Mocked `platform-pages.spec.ts`: 30 passed with one worker. Real-API `platform.spec.ts`: 2 passed.

@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { buttonClass, Busy, cardClass, EmptyState, ErrorState, LoadingRows, PageHeader, PageMain } from "@/components/app/kit";
 import { cn } from "@/lib/utils";
 import { listAudit, type PlatformAuditEvent } from "./platform-client";
-import { auditActionLabel } from "./platform-logic";
+import { auditActionLabel, auditActor } from "./platform-logic";
 import { dateTime, SignedOutState, usePlatformApi, usePlatformLoad } from "./platform-parts";
 
 export function AuditView({ events, more, loadingMore, onMore }: { events: PlatformAuditEvent[]; more: boolean; loadingMore: boolean; onMore: () => void }) {
@@ -28,10 +28,10 @@ export function AuditView({ events, more, loadingMore, onMore }: { events: Platf
             {events.map((e) => (
               <tr key={e.id} className="border-t border-ac-border align-top">
                 <td className="px-3 py-2.5 whitespace-nowrap text-ac-fg-2">{dateTime(e.occurredAt)}</td>
-                <td className="px-3 py-2.5 text-ac-fg">{e.admin?.displayName ?? <span className="text-ac-muted">Unknown account</span>}</td>
+                <td className="px-3 py-2.5 text-ac-fg">{e.admin ? e.admin.displayName : <span className="text-ac-muted">{auditActor(e)}</span>}</td>
                 <td className="px-3 py-2.5">
                   <span className="grid">
-                    <span className="font-semibold text-ac-fg">{auditActionLabel(e.action)}</span>
+                    <span className="font-semibold text-ac-fg">{auditActionLabel(e.action, e.details)}</span>
                     <code className="text-[11px] text-ac-muted">{e.action}</code>
                   </span>
                 </td>

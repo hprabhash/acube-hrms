@@ -12638,10 +12638,14 @@ export type components = {
                 readonly admins: number;
                 /** @description Active platform admins with a confirmed authenticator. */
                 readonly adminsWithTwoStep: number;
+                /** @description Security alerts (platform.security_alert) in the last 24 hours: platform admin lockouts, unknown-account sign-ins from one address, tenant-binding refusals (D-08). */
+                readonly alerts24h: number;
                 /** @description Failed platform sign-ins in the last 24 hours. */
                 readonly failedSignIns24h: number;
                 /** @description Platform admins whose sign-in or two-step is locked now. */
                 readonly lockedAdmins: number;
+                /** @description The urgent ones among them (tenant-binding refusals). */
+                readonly urgentAlerts24h: number;
             };
             readonly totals: {
                 readonly active: number;
@@ -40148,7 +40152,9 @@ export interface operations {
                      *         "admins": 2,
                      *         "adminsWithTwoStep": 2,
                      *         "lockedAdmins": 0,
-                     *         "failedSignIns24h": 0
+                     *         "failedSignIns24h": 0,
+                     *         "alerts24h": 0,
+                     *         "urgentAlerts24h": 0
                      *       },
                      *       "recentEvents": []
                      *     }

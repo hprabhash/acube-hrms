@@ -18,6 +18,8 @@ type refusal struct {
 	p     httpx.Problem
 	clear bool // the session cookie names no valid session: clear it
 	limit *ratelimit.Decision
+	// binding: the database refused a row outside the bound company (Z-09c, D-08).
+	binding bool
 }
 
 func (refusal) Error() string { return "authn: refused" }
@@ -47,6 +49,43 @@ func (h *Handlers) withSession(ctx context.Context, mode db.Mode, limit ratelimi
 // bound is withSession with the CSRF check chosen by the caller: every write checks it;
 // only AuditedRead, which serves safe methods alone, commits without it.
 func (h *Handlers) bound(ctx context.Context, mode db.Mode, csrf bool, limit ratelimit.Policy,
+	fn func(context.Context, db.Tx, db.Binding, string) error) error {
+	err := h.boundOnce(ctx, mode, csrf, limit, fn)
+	h.reportRefusal(ctx, err)
+	return err
+}
+
+// reportRefusal tells the security alerts (Z-09c, D-08) about a signed-in session's refused
+// request: a refusal across companies is a tenant-binding refusal; any other 403 is a denial.
+// It runs after the request's transaction, on the auth pool; a failure is logged, never answered.
+func (h *Handlers) reportRefusal(ctx context.Context, err error) {
+	if err == nil || h.Auth == nil {
+		return
+	}
+	_, r, ok := httpx.Exchange(ctx)
+	if !ok {
+		return
+	}
+	tok := session.Token(r, session.Tenant)
+	if tok == "" {
+		return
+	}
+	ctx = context.WithoutCancel(ctx)
+	var x refusal
+	switch {
+	case db.IsRowSecurity(err) || (errors.As(err, &x) && x.binding):
+		err = h.Auth.RecordBindingRefusal(ctx, tok)
+	case errors.As(err, &x) && x.p.Status == http.StatusForbidden:
+		err = h.Auth.RecordDenial(ctx, tok, ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies).String())
+	default:
+		return
+	}
+	if err != nil {
+		h.Log.WarnContext(ctx, "security signal not recorded", "request_id", httpx.RequestIDFrom(ctx), "error", err)
+	}
+}
+
+func (h *Handlers) boundOnce(ctx context.Context, mode db.Mode, csrf bool, limit ratelimit.Policy,
 	fn func(context.Context, db.Tx, db.Binding, string) error) error {
 	_, r, ok := httpx.Exchange(ctx)
 	if !ok {

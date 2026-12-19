@@ -48003,7 +48003,9 @@
           "admins": 2,
           "adminsWithTwoStep": 2,
           "lockedAdmins": 0,
-          "failedSignIns24h": 0
+          "failedSignIns24h": 0,
+          "alerts24h": 0,
+          "urgentAlerts24h": 0
          },
          "recentEvents": []
         }
@@ -73083,7 +73085,9 @@
        "admins",
        "adminsWithTwoStep",
        "lockedAdmins",
-       "failedSignIns24h"
+       "failedSignIns24h",
+       "alerts24h",
+       "urgentAlerts24h"
       ],
       "description": "The platform's own accounts (platform admins), never a company's.",
       "properties": {
@@ -73106,6 +73110,16 @@
         "type": "integer",
         "minimum": 0,
         "description": "Failed platform sign-ins in the last 24 hours."
+       },
+       "alerts24h": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Security alerts (platform.security_alert) in the last 24 hours: platform admin lockouts, unknown-account sign-ins from one address, tenant-binding refusals (D-08)."
+       },
+       "urgentAlerts24h": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "The urgent ones among them (tenant-binding refusals)."
        }
       }
      },

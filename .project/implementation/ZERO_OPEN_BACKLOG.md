@@ -20,14 +20,14 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-06 | Reasons for disabling and enabling sign-in (D-06) | KL-6, KL-74 | done (4a0df7a) |
 | Z-07 | Branch-scoped first invitations (D-05) | KL-10 | done (e1b50a6) |
 | Z-08 | The ten admin safeguard edge rules (D-07), the refusal reason enum and lazy expiry | KL-7, 8, 9, 12 to 17, 20, 22, 23 | done (52a3bc6) |
-| Z-09 | Export limits and server exports; security alerts (D-08); audit export. Split into four parts: | KL-27, KL-90 | in progress |
+| Z-09 | Export limits and server exports; security alerts (D-08); audit export. Split into four parts: | KL-27, KL-90 | done (Z-09a to Z-09d) |
 | Z-09a | The export job (D-08 limits: separate permission, 100,000 rows, one running per company, 10 starts a person a day, background job audited at start and download, private file for the starter through a 5-minute link, deleted after 24 hours) and the audit-log export on it (`startAuditExport`, `getOperation`) | KL-90 (audit export) | done (04014c0) |
 | Z-09b1 | The saved-report export under the export rules: its own permission `reports.export`, made in its request under the viewer's access and kept as a private export file (5-minute link, 24 hours), counted in the daily starts and held while another export runs, row limit (00113, IMP-231) | KL-27 (exports), KL-96 | done (affd4f9) |
 | Z-09b2 | The payroll files (bank advice, ECR, ESI upload and register, PT register, Form 130 draft) under the export rules, each with its own export permission | KL-27 (exports) | done (f38b084) |
 | Z-09b3a | The live report tabs' CSV exports (headcount, joiners and leavers, leave, attendance, timesheet hours) made by the API under the export rules with `reports.export` | KL-27 (exports) | done (14f2881) |
 | Z-09b3b | The payroll register, journal and payroll reports' CSV exports made by the API under the export rules, with their own export permission | KL-27 (exports) | done (d729903) |
-| Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | todo |
-| Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | done (this commit) |
+| Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | done (this commit) |
+| Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | done (0601b87) |
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |
 | Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | todo |
 | Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | todo |

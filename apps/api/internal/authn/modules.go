@@ -45,6 +45,16 @@ func (h *Handlers) AuditedRead(ctx context.Context, limit ratelimit.Policy,
 // Refuse makes the error a module handler returns from Session to answer with p.
 func Refuse(p httpx.Problem) error { return refusal{p: p} }
 
+// RefuseBinding answers with p and reports a tenant-binding refusal: the database refused a row
+// outside the bound company (Z-09c, D-08).
+func RefuseBinding(p httpx.Problem) error { return refusal{p: p, binding: true} }
+
+// IsBindingRefusal reports whether err is a refusal RefuseBinding made.
+func IsBindingRefusal(err error) bool {
+	var x refusal
+	return errors.As(err, &x) && x.binding
+}
+
 // Refusal reports whether err is a refusal and, if so, the request and problem to write; it
 // sets the cookie and limit headers the refusal needs. Any other error is a server error.
 func Refusal(ctx context.Context, err error) (*http.Request, httpx.Problem, bool) {

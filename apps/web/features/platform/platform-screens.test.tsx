@@ -40,7 +40,7 @@ const OVERVIEW: PlatformOverview = {
     { id: "2", name: "Banyan Retail", status: "suspended", createdAt: "2026-11-01T05:00:00Z", suspendedAt: "2026-12-02T05:00:00Z", employees: 40, activeUsers: 0, lastSignInOn: "2026-11-30", openRequests: 0, firstAdminPending: false, reissueAvailableAt: null },
     { id: "3", name: "Tidewater Logistics", status: "active", createdAt: "2026-10-01T05:00:00Z", suspendedAt: null, employees: 12, activeUsers: 17, lastSignInOn: "2026-12-15", openRequests: 0, firstAdminPending: false, reissueAvailableAt: null },
   ],
-  security: { admins: 2, adminsWithTwoStep: 2, lockedAdmins: 0, failedSignIns24h: 0 },
+  security: { admins: 2, adminsWithTwoStep: 2, lockedAdmins: 0, failedSignIns24h: 0, alerts24h: 0, urgentAlerts24h: 0 },
   recentEvents: [ev("e1", "platform.tenant_suspended", "Banyan Retail")],
 };
 

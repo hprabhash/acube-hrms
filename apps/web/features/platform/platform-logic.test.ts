@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   attentionItems,
   auditActionLabel,
+  auditActor,
   filterCompanies,
   PLATFORM_NAV,
   prefixFromName,
@@ -116,7 +117,7 @@ const overview = (o: Partial<PlatformOverview> = {}): PlatformOverview => ({
     { id: "1", name: "Kestrel Labs", status: "active", createdAt: "2026-12-01T00:00:00Z", suspendedAt: null, employees: 0, activeUsers: 0, lastSignInOn: null, openRequests: 0, firstAdminPending: true, reissueAvailableAt: "2026-12-01T00:00:00Z" },
     { id: "2", name: "Banyan Retail", status: "suspended", createdAt: "2026-11-01T00:00:00Z", suspendedAt: "2026-12-02T00:00:00Z", employees: 10, activeUsers: 0, lastSignInOn: "2026-11-30", openRequests: 2, firstAdminPending: false, reissueAvailableAt: null },
   ],
-  security: { admins: 2, adminsWithTwoStep: 1, lockedAdmins: 1, failedSignIns24h: 4 },
+  security: { admins: 2, adminsWithTwoStep: 1, lockedAdmins: 1, failedSignIns24h: 4, alerts24h: 3, urgentAlerts24h: 1 },
   recentEvents: [],
   ...o,
 });
@@ -129,12 +130,14 @@ describe("attentionItems", () => {
       "Banyan Retail: 2 open requests",
       "1 platform admin is locked out",
       "1 platform admin has no authenticator",
+      "1 urgent security alert in the last 24 hours",
+      "3 security alerts in the last 24 hours",
       "4 failed platform sign-ins in the last 24 hours",
     ]);
   });
   it("is empty when nothing needs attention", () => {
     expect(
-      attentionItems(overview({ companies: [], security: { admins: 1, adminsWithTwoStep: 1, lockedAdmins: 0, failedSignIns24h: 0 } })),
+      attentionItems(overview({ companies: [], security: { admins: 1, adminsWithTwoStep: 1, lockedAdmins: 0, failedSignIns24h: 0, alerts24h: 0, urgentAlerts24h: 0 } })),
     ).toEqual([]);
   });
 });
@@ -147,6 +150,21 @@ describe("auditActionLabel", () => {
     expect(auditActionLabel("platform.first_admin_invitation_reissued")).toBe("First admin's invitation re-issued");
     expect(auditActionLabel("platform.sign_in_failed")).toBe("Sign-in failed");
     expect(auditActionLabel("platform.totp_enrolment_failed")).toBe("Authenticator set-up refused");
+  });
+  it("reads a security alert from its kind, never a person (Z-09c, D-08)", () => {
+    expect(auditActionLabel("platform.security_alert", { kind: "platform_lockout" })).toBe("Security alert: a platform admin was locked out");
+    expect(auditActionLabel("platform.security_alert", { kind: "unknown_sign_ins", count: 50, minutes: 10 })).toBe(
+      "Security alert: 50 sign-ins for accounts that do not exist from one address within 10 minutes",
+    );
+    expect(auditActionLabel("platform.security_alert", { kind: "tenant_binding_refused", urgent: true })).toBe(
+      "Urgent security alert: a request was refused for reaching outside its company",
+    );
+    expect(auditActionLabel("platform.security_alert", { kind: "something_new" })).toBe("Security alert");
+  });
+  it("names the system as the actor of an event without a platform admin", () => {
+    expect(auditActor({ action: "platform.security_alert", admin: null })).toBe("System");
+    expect(auditActor({ action: "platform.sign_in_failed", admin: null })).toBe("Unknown account");
+    expect(auditActor({ action: "platform.tenant_created", admin: { id: "1", displayName: "Ops One" } as never })).toBe("Ops One");
   });
   it("shows an unknown action as it is", () => {
     expect(auditActionLabel("platform.something_new")).toBe("platform.something_new");

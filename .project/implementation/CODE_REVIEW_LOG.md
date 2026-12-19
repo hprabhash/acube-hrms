@@ -863,3 +863,12 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 
 - **R1 (checked):** the link is shown on the same permission as its target tab (`users.view`). The target page checks access again, and the API's `listLiveSessions` checks scope, so the link grants nothing.
 - **R2 (checked):** following the design over KL-90's wording: the design has an action, not a tab. Recorded in IMP-235.
+
+### Z-09c (security alerts, D-08), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** no alert carries a person, an address or a figure. Titles are fixed (test 84's rule); platform details hold kind, count and minutes; signals hash addresses (test 139).
+- **R2 (checked):** one runtime role per function (test 10). The platform's unknown-account entry is its own wrapper over the internal `record_unknown_sign_in`.
+- **R3 (checked):** the reporting runs after the request's transaction, on the auth pool, with `context.WithoutCancel`. A failure is logged, never answered, so a refusal answers the same with or without the alerts.
+- **R4 (checked):** `app.notify` now wraps `app.notify_in` (the same body, generated from 00082's), so the email rules for existing notices are unchanged. The Down restores the original.
+- **R5 (noted):** the binding-refusal unit test (TestTranslateMarksARowSecurityRefusal) was written after the code, not before it. The database and denial tests were written first.
+- **R6 (noted, DEFAULT):** platform alerts reach the operators through the console and the platform audit log, not by email; no platform mail channel exists (IMP-236).

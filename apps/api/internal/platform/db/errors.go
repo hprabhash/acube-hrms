@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -28,6 +29,14 @@ func SQLState(err error) string {
 		return pe.Code
 	}
 	return ""
+}
+
+// IsRowSecurity reports a write refused by a row-level security policy: the row is not the bound
+// company's. The API checks permissions before writing, so this never happens in normal use; it
+// is reported as a tenant-binding refusal (Z-09c, D-08).
+func IsRowSecurity(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == StateRLS && strings.Contains(pe.Message, "row-level security")
 }
 
 // HasPermission reports whether the bound user may use the permission code now

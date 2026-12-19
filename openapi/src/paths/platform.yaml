@@ -631,7 +631,7 @@ platform-overview:
                   openRequests: 0
                   firstAdminPending: false
                   reissueAvailableAt: null
-              security: { admins: 2, adminsWithTwoStep: 2, lockedAdmins: 0, failedSignIns24h: 0 }
+              security: { admins: 2, adminsWithTwoStep: 2, lockedAdmins: 0, failedSignIns24h: 0, alerts24h: 0, urgentAlerts24h: 0 }
               recentEvents: []
 
 platform-tenant-first-admin-reissue:

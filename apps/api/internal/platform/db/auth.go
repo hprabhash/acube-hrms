@@ -57,6 +57,33 @@ func (a *Auth) RecordSignInFailure(ctx context.Context, userID, requestID string
 	return nil
 }
 
+// RecordUnknownSignIn reports a sign-in for an account that does not exist, by client address,
+// for the platform's unknown-account alert (Z-09c, D-08). The database keeps the address hashed.
+func (a *Auth) RecordUnknownSignIn(ctx context.Context, addr string) error {
+	if _, err := a.pool.Exec(ctx, `SELECT app.auth_record_unknown_sign_in($1)`, addr); err != nil {
+		return fmt.Errorf("db: record unknown sign-in: %w", err)
+	}
+	return nil
+}
+
+// RecordDenial reports a signed-in session's refused request and its client address, for the
+// company's repeated-denials alert (Z-09c, D-08). An unknown or ended session is not counted.
+func (a *Auth) RecordDenial(ctx context.Context, token, addr string) error {
+	if _, err := a.pool.Exec(ctx, `SELECT app.auth_record_denial($1, $2)`, token, addr); err != nil {
+		return fmt.Errorf("db: record denial: %w", err)
+	}
+	return nil
+}
+
+// RecordBindingRefusal reports a request the database refused across companies, for the
+// platform's urgent alert (Z-09c, D-08).
+func (a *Auth) RecordBindingRefusal(ctx context.Context, token string) error {
+	if _, err := a.pool.Exec(ctx, `SELECT app.auth_record_binding_refusal($1)`, token); err != nil {
+		return fmt.Errorf("db: record binding refusal: %w", err)
+	}
+	return nil
+}
+
 // RehashPassword stores a stronger hash of the same password after a password sign-in (KL-46),
 // with the sign-in's rehash proof. false: the database refused (a change since the sign-in, a
 // used proof); nothing changed.

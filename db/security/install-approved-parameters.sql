@@ -39,7 +39,15 @@ BEGIN
       -- D-08: export limits (owner decision of 2026-12-20, BUSINESS_RULE_DECISIONS; Z-09a).
       ('export_max_rows',                  100000, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20'),
       ('export_daily_starts',                  10, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20'),
-      ('export_file_seconds',               86400, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20')
+      ('export_file_seconds',               86400, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20'),
+      -- D-08: security alert levels (owner decision of 2026-12-20; Z-09c, migration 00117).
+      ('alert_lockouts',                       10, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20'),
+      ('alert_lockout_minutes',                15, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20'),
+      ('alert_denials',                        20, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20'),
+      ('alert_denial_minutes',                 10, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20'),
+      ('alert_unknown_sign_ins',               50, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20'),
+      ('alert_unknown_minutes',                10, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20'),
+      ('alert_daily_exports',                   3, date '2026-12-20', 'Owner approval D-08 (security alerts), 2026-12-20')
     ) AS v(key, value, approved_on, approval)
   LOOP
     SELECT p.value INTO stored FROM app.security_parameters p WHERE p.key = r.key;

@@ -265,6 +265,8 @@ func (h *Handlers) PlatformSignIn(ctx context.Context, req api.PlatformSignInReq
 			if err := h.DB.RecordSignInFailure(ctx, acct.UserID); err != nil {
 				return nil, err
 			}
+		} else if err := h.DB.RecordUnknownSignIn(ctx, addrScope); err != nil {
+			return nil, err // Z-09c (D-08): the platform's unknown-account alert
 		}
 		return refused()
 	}

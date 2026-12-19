@@ -10716,11 +10716,17 @@ type PlatformOverview struct {
 		// AdminsWithTwoStep Active platform admins with a confirmed authenticator.
 		AdminsWithTwoStep int `json:"adminsWithTwoStep"`
 
+		// Alerts24h Security alerts (platform.security_alert) in the last 24 hours: platform admin lockouts, unknown-account sign-ins from one address, tenant-binding refusals (D-08).
+		Alerts24h int `json:"alerts24h"`
+
 		// FailedSignIns24h Failed platform sign-ins in the last 24 hours.
 		FailedSignIns24h int `json:"failedSignIns24h"`
 
 		// LockedAdmins Platform admins whose sign-in or two-step is locked now.
 		LockedAdmins int `json:"lockedAdmins"`
+
+		// UrgentAlerts24h The urgent ones among them (tenant-binding refusals).
+		UrgentAlerts24h int `json:"urgentAlerts24h"`
 	} `json:"security"`
 	Totals struct {
 		Active       int `json:"active"`

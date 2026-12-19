@@ -118,6 +118,8 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 			if err := h.Auth.RecordSignInFailure(ctx, acct.UserID, reqID); err != nil {
 				return nil, err
 			}
+		} else if err := h.Auth.RecordUnknownSignIn(ctx, addrScope); err != nil {
+			return nil, err // Z-09c (D-08): the platform's unknown-account alert
 		}
 		return h.refuse(ctx, r, addrScope, started)
 	}

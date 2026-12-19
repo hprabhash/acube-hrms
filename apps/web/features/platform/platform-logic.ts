@@ -98,6 +98,11 @@ export function attentionItems(o: PlatformOverview): AttentionItem[] {
   if (s.lockedAdmins > 0) out.push({ id: "locked", text: `${plural(s.lockedAdmins, "platform admin is", "platform admins are")} locked out`, href: "/platform/audit" });
   const without = s.admins - s.adminsWithTwoStep;
   if (without > 0) out.push({ id: "no-2fa", text: `${plural(without, "platform admin has", "platform admins have")} no authenticator`, href: "/platform/audit" });
+  // Z-09c (D-08): the platform's security alerts; the urgent ones first.
+  if (s.urgentAlerts24h > 0)
+    out.push({ id: "urgent-alerts", text: `${plural(s.urgentAlerts24h, "urgent security alert", "urgent security alerts")} in the last 24 hours`, href: "/platform/audit" });
+  if (s.alerts24h > 0)
+    out.push({ id: "alerts", text: `${plural(s.alerts24h, "security alert", "security alerts")} in the last 24 hours`, href: "/platform/audit" });
   if (s.failedSignIns24h > 0)
     out.push({ id: "failed", text: `${plural(s.failedSignIns24h, "failed platform sign-in", "failed platform sign-ins")} in the last 24 hours`, href: "/platform/audit" });
   return out;
@@ -123,9 +128,34 @@ const ACTIONS: Record<string, string> = {
   "platform.recovery_code_used": "Recovery code used",
 };
 
-/** An audit action in words; an unknown one as it is. */
-export function auditActionLabel(action: string): string {
+/** A security alert (platform.security_alert, Z-09c, D-08) in words, from its kind and counts only. */
+function securityAlertLabel(details: Record<string, unknown>): string {
+  const count = typeof details.count === "number" ? details.count : null;
+  const minutes = typeof details.minutes === "number" ? details.minutes : null;
+  switch (details.kind) {
+    case "platform_lockout":
+      return "Security alert: a platform admin was locked out";
+    case "unknown_sign_ins":
+      return count !== null && minutes !== null
+        ? `Security alert: ${count} sign-ins for accounts that do not exist from one address within ${minutes} minutes`
+        : "Security alert: many sign-ins for accounts that do not exist from one address";
+    case "tenant_binding_refused":
+      return "Urgent security alert: a request was refused for reaching outside its company";
+    default:
+      return "Security alert";
+  }
+}
+
+/** An audit action in words; an unknown one as it is. A security alert reads its details. */
+export function auditActionLabel(action: string, details: Record<string, unknown> = {}): string {
+  if (action === "platform.security_alert") return securityAlertLabel(details);
   return ACTIONS[action] ?? action;
+}
+
+/** Who acted: the platform admin; the system for an alert; otherwise an unknown account. */
+export function auditActor(e: { action: string; admin: { displayName: string } | null }): string {
+  if (e.admin) return e.admin.displayName;
+  return e.action === "platform.security_alert" ? "System" : "Unknown account";
 }
 
 /** The time zones offered when adding a company; any IANA zone is accepted by the API. */

@@ -68,6 +68,8 @@ const DATABASE_ONLY = new Set([
   "platform.second_admin_expired",
   "platform.second_admin_completed",
   "platform.second_admin_voided",
+  // 00117 (Z-09c, D-08): the security alerts in the platform log (no platform user)
+  "platform.security_alert",
   // r5 D.3 #11-#15 and #21 (unit D7b)
   "account_action.requested",
   "account_action.approved",

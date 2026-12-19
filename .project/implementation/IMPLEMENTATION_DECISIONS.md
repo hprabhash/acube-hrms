@@ -6517,3 +6517,34 @@ Migration 00112. Z-09 is split into four parts (ZERO_OPEN_BACKLOG): 09a the expo
 - KL-90 named a "Signed in now" tab on the audit log. The owner's design export of 2026-12-12 (`Audit.dc.html`) has no such tab. Its audit page has an **Active sessions** header action that links to the Roles page's sessions section (`Roles.dc.html#sessions`). That section is built as the "Signed in now" tab of Users & roles (IMP-216, `/admin/users?tab=sessions`).
 - Built as the design has it: /audit's header shows **Active sessions** (a link styled as a button, with the users icon) to `/admin/users?tab=sessions`, for people who hold `users.view`, the tab's own permission. Without it, the link is not shown.
 - Test: `activity-pages.spec.ts` "the audit log links to who is signed in now" (red first: the link was missing). KL-90 is resolved.
+
+## IMP-236 — Z-09c: the security alerts (owner decision D-08, 2026-12-20; KL-27); DECIDED, with DEFAULTS as marked
+
+D-08 sets the alerts, their levels and recipients, and says the thresholds are platform settings. It also says alerts carry no secrets or personal data: the event, the company and where to look. Migration 00117 builds them.
+
+- **Levels (D-08).** The levels are kept in `app.security_parameters`, installed by the owner-run `db/security/install-approved-parameters.sql` with the D-08 approval: `alert_lockouts` 10, `alert_lockout_minutes` 15, `alert_denials` 20, `alert_denial_minutes` 10, `alert_unknown_sign_ins` 50, `alert_unknown_minutes` 10, `alert_daily_exports` 3. Changing a level is the platform operator's install step, as for every other platform parameter (DEFAULT: no console editor; the parameters have none today). A missing level turns its alert off; nothing refuses.
+- **Company alerts.** They go to the company's active admins (`app.is_admin_equivalent`, the recipients of the existing security notices), in the app and by email. Each is a mandatory notification type in the Security group, linking to /audit:
+  - `security.lockouts_alert`: lock starts in the company, whether password, re-authentication or two-step, reaching 10 within 15 minutes;
+  - `security.denials_alert`: refused requests by one signed-in person, or from one address, reaching 20 within 10 minutes;
+  - `security.exports_alert`: a person's 4th export of the company day ("more than 3").
+  
+  Each alert fires once, as the count reaches its level. The titles name no person, figure or address (test 84's rule).
+- **Platform alerts (DEFAULT surface).** There is no platform notification channel or email outbox: `auth_email_outbox` requires a company. Platform alerts are therefore rows in the platform audit log, action `platform.security_alert`, with no platform user and details `{kind, count?, minutes?, urgent?}`. The kinds are:
+  - `platform_lockout`: every lock start of a platform admin's password or two-step;
+  - `unknown_sign_ins`: sign-ins for accounts that do not exist (a company's or the platform's) from one address, reaching 50 within 10 minutes;
+  - `tenant_binding_refused`: urgent, naming the company.
+  
+  The console's overview counts them for the last 24 hours, urgent ones apart (`alerts24h`, `urgentAlerts24h`), and lists them under "needs attention". The audit log reads each alert in words, with "System" as its actor. An email to the operators waits for a platform mail channel, which is recorded as a gap in the handoff.
+- **How events are caught.**
+  - Lock starts are caught by triggers on `password_credentials`, `mfa_totp_factors` and `platform_users`, when `locked_until` moves from past or empty to future. This covers sign-in, re-authentication and two-step, and an extended lock is not a new one.
+  - Exports are caught by a trigger on `export_jobs`, which covers both export routes.
+  - The API reports what only it sees, through three acube_auth functions: `auth_record_denial`, `auth_record_unknown_sign_in` and `auth_record_binding_refusal`. The platform has its own `platform_record_unknown_sign_in`, one runtime role per function (test 10).
+- **What counts (DEFAULT, from SECURITY_CONTROLS §9).**
+  - A denial is a 403 answered to a signed-in session's request, the CSRF refusal included. A 404 is not counted: it cannot be told apart from a real missing record.
+  - A tenant-binding refusal is either of two things. The first is a write that a row-level security policy refused (`db.IsRowSecurity`; the API checks permissions first, so this never happens in normal use). The second is an idempotent request whose binding changed between reservation and storage.
+  - An ended or expired session is the ordinary 401, not a binding refusal: alerting on it would page on every expiry.
+- **Privacy.** Signals (`app.security_signals`, internal, kept one day) hold addresses as sha256 hex only. The alerts hold kinds and counts only.
+- Tests:
+  - DB: test 139 (every alert, its level, once, no personal data, roles, the posture counts, a missing level); tests 10, 38 and 84 updated.
+  - Go: TestAnUnknownAccountSignInIsCountedForTheAlert, TestRepeatedDenialsAlertTheCompanysAdmins, TestTranslateMarksARowSecurityRefusal.
+  - Web: platform-logic.test (attention items, alert labels, "System").

@@ -127,6 +127,7 @@ export function OverviewView({ data }: { data: PlatformOverview }) {
               ["Authenticator set up", `${s.adminsWithTwoStep} of ${s.admins}`],
               ["Locked out now", String(s.lockedAdmins)],
               ["Failed sign-ins, 24 hours", String(s.failedSignIns24h)],
+              ["Security alerts, 24 hours", s.urgentAlerts24h > 0 ? `${s.alerts24h} (${s.urgentAlerts24h} urgent)` : String(s.alerts24h)],
             ].map(([k, v]) => (
               <div key={k} className="flex items-center justify-between gap-3 border-b border-ac-border pb-2 last:border-0">
                 <dt className="text-ac-fg-2">{k}</dt>
@@ -143,7 +144,7 @@ export function OverviewView({ data }: { data: PlatformOverview }) {
               {data.recentEvents.map((e) => (
                 <li key={e.id} className="grid gap-0.5">
                   <span className="text-ac-fg">
-                    <span className="font-semibold">{auditActionLabel(e.action)}</span>
+                    <span className="font-semibold">{auditActionLabel(e.action, e.details)}</span>
                     {e.targetTenantName && <> · {e.targetTenantName}</>}
                   </span>
                   <span className="text-[12px] text-ac-muted">

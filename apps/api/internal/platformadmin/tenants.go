@@ -419,6 +419,7 @@ func (h *Handlers) GetPlatformOverview(ctx context.Context, _ api.GetPlatformOve
 		}
 		out.Security.Admins, out.Security.AdminsWithTwoStep = int(posture.Admins), int(posture.WithTwoStep)
 		out.Security.LockedAdmins, out.Security.FailedSignIns24h = int(posture.Locked), int(posture.FailedSignIns24h)
+		out.Security.Alerts24h, out.Security.UrgentAlerts24h = int(posture.Alerts24h), int(posture.UrgentAlerts24h)
 		out.RecentEvents = make([]api.PlatformAuditEvent, 0, len(events))
 		for _, e := range events {
 			out.RecentEvents = append(out.RecentEvents, eventBody(e))

@@ -212,6 +212,10 @@ func (h *Handlers) store(ctx context.Context, k idemKey, code int, cw *captured)
 	stored := false
 	err = h.Tenant.Do(ctx, k.tok, db.Write, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		if b.TenantID != k.tenant || b.UserID != k.user {
+			if h.Auth == nil {
+			} else if err := h.Auth.RecordBindingRefusal(context.WithoutCancel(ctx), k.tok); err != nil {
+				h.Log.WarnContext(ctx, "security signal not recorded", "request_id", httpx.RequestIDFrom(ctx), "error", err)
+			}
 			return errors.New("authn: idempotency binding changed")
 		}
 		var err error

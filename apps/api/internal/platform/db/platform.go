@@ -39,6 +39,15 @@ func (p *Platform) FindAccount(ctx context.Context, email string) (*identity.Pas
 	return &a, nil
 }
 
+// RecordUnknownSignIn reports a platform sign-in for an account that does not exist, by client
+// address, for the platform's unknown-account alert (Z-09c, D-08).
+func (p *Platform) RecordUnknownSignIn(ctx context.Context, addr string) error {
+	if _, err := p.pool.Exec(ctx, `SELECT app.platform_record_unknown_sign_in($1)`, addr); err != nil {
+		return fmt.Errorf("db: record unknown platform sign-in: %w", err)
+	}
+	return nil
+}
+
 // RecordSignInFailure counts a wrong password against the platform admin (D22 lockout) and
 // writes platform.sign_in_failed.
 func (p *Platform) RecordSignInFailure(ctx context.Context, adminID string) error {
@@ -339,13 +348,14 @@ func (p *Platform) Overview(ctx context.Context, token string) ([]CompanyHealth,
 }
 
 // Posture is the platform's own accounts' security state.
-type Posture struct{ Admins, WithTwoStep, Locked, FailedSignIns24h int64 }
+type Posture struct{ Admins, WithTwoStep, Locked, FailedSignIns24h, Alerts24h, UrgentAlerts24h int64 }
 
 // SecurityPosture reads it (verified sessions only); nil when refused.
 func (p *Platform) SecurityPosture(ctx context.Context, token string) (*Posture, error) {
 	var v Posture
-	err := p.pool.QueryRow(ctx, `SELECT admins, admins_with_two_step, locked_admins, failed_sign_ins_24h FROM app.platform_security_posture($1)`, token).
-		Scan(&v.Admins, &v.WithTwoStep, &v.Locked, &v.FailedSignIns24h)
+	err := p.pool.QueryRow(ctx, `SELECT admins, admins_with_two_step, locked_admins, failed_sign_ins_24h, alerts_24h, urgent_alerts_24h
+		FROM app.platform_security_posture($1)`, token).
+		Scan(&v.Admins, &v.WithTwoStep, &v.Locked, &v.FailedSignIns24h, &v.Alerts24h, &v.UrgentAlerts24h)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

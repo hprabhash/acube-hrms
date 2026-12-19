@@ -75,8 +75,9 @@ func TestPermissionsAndRoles(t *testing.T) {
 	// 42 since announcements.manage (IMP-115), not sensitive; 45 since onboarding (IMP-121), whose manage code is;
 	// 49 since the help desk (IMP-117), whose HR and Payroll queue codes are; 52 since exits (IMP-124), whose manage code is;
 	// 53 since policies (IMP-176), whose manage code is not; 54 since appraisals (IMP-182), whose manage code is;
-	// 55 since data erasure (IMP-185), whose manage code is; 56 since account recovery (D-03, Z-05), whose code is.
-	if len(perms) != 56 || !byCode["users.recovery.manage"].Sensitive || !byCode["employees.erasure.manage"].Sensitive || !byCode["appraisals.manage"].Sensitive || byCode["policies.manage"].Sensitive || !byCode["exits.manage"].Sensitive || byCode["exits.clear.it"].Sensitive || byCode["exits.clear.finance"].Sensitive || !byCode["helpdesk.hr.handle"].Sensitive || !byCode["helpdesk.payroll.handle"].Sensitive || byCode["helpdesk.it.handle"].Sensitive || !byCode["onboarding.manage"].Sensitive || byCode["onboarding.it"].Sensitive || !byCode["employees.bank.view"].Sensitive || !byCode["payroll.salary.view"].Sensitive || !byCode["payroll.runs.approve"].Sensitive || byCode["users.view"].Sensitive || byCode["announcements.manage"].Sensitive {
+	// 55 since data erasure (IMP-185), whose manage code is; 56 since account recovery (D-03, Z-05), whose code is;
+	// 60 since the D-08 exports: reports.export (Z-09b1) is not; the payroll file and report exports (Z-09b2, Z-09b3b) are.
+	if len(perms) != 60 || byCode["reports.export"].Sensitive || !byCode["payroll.bank_advice.export"].Sensitive || !byCode["payroll.filings.export"].Sensitive || !byCode["payroll.reports.export"].Sensitive || !byCode["users.recovery.manage"].Sensitive || !byCode["employees.erasure.manage"].Sensitive || !byCode["appraisals.manage"].Sensitive || byCode["policies.manage"].Sensitive || !byCode["exits.manage"].Sensitive || byCode["exits.clear.it"].Sensitive || byCode["exits.clear.finance"].Sensitive || !byCode["helpdesk.hr.handle"].Sensitive || !byCode["helpdesk.payroll.handle"].Sensitive || byCode["helpdesk.it.handle"].Sensitive || !byCode["onboarding.manage"].Sensitive || byCode["onboarding.it"].Sensitive || !byCode["employees.bank.view"].Sensitive || !byCode["payroll.salary.view"].Sensitive || !byCode["payroll.runs.approve"].Sensitive || byCode["users.view"].Sensitive || byCode["announcements.manage"].Sensitive {
 		t.Fatalf("catalogue: %d codes, bank.view sensitive %v, users.view sensitive %v", len(perms),
 			byCode["employees.bank.view"].Sensitive, byCode["users.view"].Sensitive)
 	}
@@ -105,7 +106,7 @@ func TestPermissionsAndRoles(t *testing.T) {
 			emp = r
 		}
 	}
-	if len(roles) != 8 || !org.IsSystem || org.Version < 1 || len(org.MayAssign) != 56 || // 54 since appraisals.manage (IMP-182), 55 since employees.erasure.manage (IMP-185), 56 since users.recovery.manage (Z-05)
+	if len(roles) != 8 || !org.IsSystem || org.Version < 1 || len(org.MayAssign) != 60 || // 54 since appraisals.manage (IMP-182), 55 since employees.erasure.manage (IMP-185), 56 since users.recovery.manage (Z-05), 60 since the four D-08 export codes (Z-09b1, Z-09b2, Z-09b3b)
 		len(emp.MayAssign) != 0 {
 		t.Fatalf("roles: %d, org_admin %+v", len(roles), org)
 	}
