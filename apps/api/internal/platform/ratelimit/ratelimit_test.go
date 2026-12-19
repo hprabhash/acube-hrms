@@ -227,7 +227,8 @@ func TestTheApprovedIdentityLimitsAreExact(t *testing.T) {
 		{GoogleSignInPerAddress, "sign-in", "google-per-address", 30, 15 * m, false},
 		{TwoStepFailedPerAddress, "two-step", "failed-per-address", 30, 15 * m, true},
 		{TwoStepEnrolmentPerSession, "two-step", "enrolment-per-session", 10, h, false},
-		{ResetRequestPerIdentifier, "credential-recovery", "reset-request-per-identifier", 3, h, false},
+		{ResetRequestPerIdentifierAddress, "credential-recovery", "reset-request-per-identifier-address", 3, h, false},
+		{ResetRequestPerIdentifier, "credential-recovery", "reset-request-per-identifier-cap", 10, h, false},
 		{ResetRequestPerAddress, "credential-recovery", "reset-request-per-address", 10, h, false},
 		{RecoveryFailedPerAddress, "credential-recovery", "failed-per-address", 10, 15 * m, true},
 	}

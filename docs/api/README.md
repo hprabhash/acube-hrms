@@ -111,7 +111,8 @@ The contract names seven policies (`sign-in`, `two-step`, `credential-recovery`,
 | `sign-in` (Google start and complete)                                    | `google-per-address`           | client address | 30 per 15 minutes | every request |
 | `two-step`                                                               | `failed-per-address`           | client address | 30 per 15 minutes | failures only |
 | `two-step` (enrolment, recovery-code regeneration)                       | `enrolment-per-session`        | session        | 10 per hour       | every request |
-| `credential-recovery` (request a reset)                                  | `reset-request-per-identifier` | identifier     | 3 per hour        | every request |
+| `credential-recovery` (request a reset)                                  | `reset-request-per-identifier-address` | identifier and address | 3 per hour (D-39) | every request |
+| `credential-recovery` (request a reset)                                  | `reset-request-per-identifier-cap` | identifier     | 10 per hour (D-39) | every request |
 | `credential-recovery` (request a reset)                                  | `reset-request-per-address`    | client address | 10 per hour       | every request |
 | `credential-recovery` (confirm a reset, inspect or accept an invitation) | `failed-per-address`           | client address | 10 per 15 minutes | failures only |
 

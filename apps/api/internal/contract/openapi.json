@@ -72607,7 +72607,7 @@
   },
   "credential-recovery": {
    "status": "approved",
-   "decision": "D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)",
+   "decision": "D7 P3, approved by the owner on 2026-12-10; reset requests amended by D-39 on 2026-12-20 (docs/api/README.md section 4)",
    "description": "Password reset, invitations and password changes."
   },
   "standard-read": {

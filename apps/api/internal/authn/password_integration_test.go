@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -106,18 +107,40 @@ func TestPasswordResetTakesTheSameTime(t *testing.T) {
 	}
 }
 
-// D7 P3 (owner): 3 requests per identifier per hour (case and spacing do not make a new
-// identifier). A limited request still answers 202 but does nothing.
-func TestPasswordResetRequestsAreLimitedPerIdentifier(t *testing.T) {
+// D-39 (owner, 2026-12-20; KL-55): reset requests count per identifier AND client address, 3 an
+// hour, so someone else asking for a victim's resets uses up only their own allowance (case and
+// spacing do not make a new identifier). A limited request still answers 202 but does nothing.
+func TestPasswordResetRequestsAreLimitedPerIdentifierAndAddress(t *testing.T) {
 	e := newEnv(t)
 	e.mailerKey()
 	for i, id := range []string{"asha@tenant-a.example", " ASHA@tenant-a.example", "asha@TENANT-A.example ", "Asha@tenant-a.example"} {
-		if w := e.public("/api/v1/auth/password-reset", map[string]any{"identifier": id}, from("203.0.113."+string(rune('1'+i)))); w.Code != 202 || w.Body.Len() != 0 {
+		if w := e.public("/api/v1/auth/password-reset", map[string]any{"identifier": id}, from("203.0.113.9")); w.Code != 202 || w.Body.Len() != 0 {
 			t.Fatalf("request %d: %d %s", i+1, w.Code, w.Body.String())
 		}
 	}
 	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.password_reset_requested' AND entity_id = $1`, userA1); n != 3 {
-		t.Fatalf("%d requests reached the database, want 3", n)
+		t.Fatalf("%d requests from one address reached the database, want 3", n)
+	}
+	// The real person, elsewhere, can still ask.
+	if w := e.public("/api/v1/auth/password-reset", map[string]any{"identifier": "asha@tenant-a.example"}, from("192.0.2.44")); w.Code != 202 {
+		t.Fatalf("victim: %d", w.Code)
+	}
+	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.password_reset_requested' AND entity_id = $1`, userA1); n != 4 {
+		t.Fatalf("the victim's request from another address was blocked (%d requests)", n)
+	}
+}
+
+// D-39: whatever the addresses, at most 10 requests an hour per identifier reach an account.
+func TestPasswordResetRequestsAreCappedPerIdentifier(t *testing.T) {
+	e := newEnv(t)
+	e.mailerKey()
+	for i := range 12 {
+		if w := e.public("/api/v1/auth/password-reset", map[string]any{"identifier": "asha@tenant-a.example"}, from("203.0.113."+strconv.Itoa(10+i))); w.Code != 202 {
+			t.Fatalf("request %d: %d", i+1, w.Code)
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.password_reset_requested' AND entity_id = $1`, userA1); n != 10 {
+		t.Fatalf("%d requests reached the database, want the cap of 10", n)
 	}
 }
 

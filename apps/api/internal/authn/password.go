@@ -56,13 +56,26 @@ func (h *Handlers) RequestPasswordReset(ctx context.Context, req api.RequestPass
 		return nil, errors.New("authn: no request exchange")
 	}
 	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
-	di, err := h.Limiter.Check(ctx, ratelimit.ResetRequestPerIdentifier, identifierScope(req.Body.Identifier))
+	// D-39: the identifier-and-address rule first. A request it refuses counts toward nothing else,
+	// so one address adds at most 3 a window to the identifier's cap.
+	ident := identifierScope(req.Body.Identifier)
+	dp, err := h.Limiter.Check(ctx, ratelimit.ResetRequestPerIdentifierAddress, ident, client.String())
+	if err != nil {
+		return nil, err
+	}
+	if !dp.Allowed {
+		return api.RequestPasswordReset202Response{}, nil
+	}
+	di, err := h.Limiter.Check(ctx, ratelimit.ResetRequestPerIdentifier, ident)
 	if err != nil {
 		return nil, err
 	}
 	da, err := h.Limiter.Check(ctx, ratelimit.ResetRequestPerAddress, client.String())
 	if err != nil {
 		return nil, err
+	}
+	if !di.Allowed {
+		h.logResetCapReached(ctx)
 	}
 	if di.Allowed && da.Allowed {
 		if err := h.Auth.RequestPasswordReset(ctx, strings.Trim(req.Body.Identifier, " "), httpx.RequestIDFrom(ctx)); err != nil {
@@ -313,4 +326,14 @@ func (h *Handlers) RevokeMySession(ctx context.Context, req api.RevokeMySessionR
 		session.Clear(w, session.Tenant)
 	}
 	return api.RevokeMySession204Response{}, nil
+}
+
+// logResetCapReached records that an identifier reached its hourly reset cap (D-39). The event
+// carries no identifier or address, only the request ID; the alert to the account owner and the
+// company's admins is raised from it by the security alerts (D-08).
+func (h *Handlers) logResetCapReached(ctx context.Context) {
+	if h.Log == nil {
+		return
+	}
+	h.Log.WarnContext(ctx, "reset request cap reached", "event", "security.reset_request_cap", "request_id", httpx.RequestIDFrom(ctx))
 }

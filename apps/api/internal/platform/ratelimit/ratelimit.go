@@ -109,7 +109,11 @@ var (
 	GoogleSignInPerAddress     = Policy{Name: "sign-in", Rule: "google-per-address", Limit: 30, Window: 15 * time.Minute}
 	TwoStepFailedPerAddress    = Policy{Name: "two-step", Rule: "failed-per-address", Limit: 30, Window: 15 * time.Minute, Counting: FailuresOnly}
 	TwoStepEnrolmentPerSession = Policy{Name: "two-step", Rule: "enrolment-per-session", Limit: 10, Window: time.Hour}
-	ResetRequestPerIdentifier  = Policy{Name: "credential-recovery", Rule: "reset-request-per-identifier", Limit: 3, Window: time.Hour}
+	// D-39 (owner, 2026-12-20; KL-55) replaces the 3-per-identifier rule: 3 an hour per identifier
+	// from one address, and a cap of 10 an hour per identifier from all addresses together, so a
+	// stranger cannot use up the account owner's allowance.
+	ResetRequestPerIdentifierAddress = Policy{Name: "credential-recovery", Rule: "reset-request-per-identifier-address", Limit: 3, Window: time.Hour}
+	ResetRequestPerIdentifier        = Policy{Name: "credential-recovery", Rule: "reset-request-per-identifier-cap", Limit: 10, Window: time.Hour}
 	ResetRequestPerAddress     = Policy{Name: "credential-recovery", Rule: "reset-request-per-address", Limit: 10, Window: time.Hour}
 	RecoveryFailedPerAddress   = Policy{Name: "credential-recovery", Rule: "failed-per-address", Limit: 10, Window: 15 * time.Minute, Counting: FailuresOnly}
 )
