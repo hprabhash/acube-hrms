@@ -3394,3 +3394,36 @@ See `docs/testing/TEST_REPORT.md`.
     - `features/reports`: 40 tests. tsc and lint are clean.
     - Mocked `reports-pages` and `saved-reports-pages`: 12 passed with one worker.
   - Real-API `reports.spec.ts` and `saved-reports.spec.ts`: 4 passed, desktop-light and mobile-dark. The export downloads through the link, with the private-file message.
+
+## Z-09b3b (D-08; KL-27 part): the payroll register, journal and payroll reports' exports under the export rules, 2026-12-20
+
+- **Red first:**
+  - Database test 138 failed before 00116.
+  - `TestRegisterCSV`, `TestJournalCSV` and `TestPayrollReportCSVs` did not compile before `payroll_csv.go` existed.
+  - `TestPayrollReportExport` failed on the template without 00116: the permission code did not exist.
+  - Web: `run-exports.test.tsx`, 14 failed and 2 passed (the two "not before approval" cases). `payroll-reports.test.tsx`, 7 failed and 5 passed.
+- **Found and fixed on the way:**
+  - My test of 138 compared two untyped literals.
+  - Two helper names clashed with existing ones; I reused `days` and named mine `cell`.
+  - The run in my integration test needed a bank account to be approved.
+  - The audit join cast a uuid to text.
+  - The register header check was a prefix.
+  - My new journey check expected 4 rows, not 3.
+- **Green with 00116:**
+  - Database:
+    - Tests 10, 16, 25, 58 and 138 alone.
+    - The full suite: ALL DATABASE TESTS PASSED, 149 PASS lines.
+    - Data dictionary regenerated. sqlc, query, permission-code (63 codes, 24 sensitive) and audit-action (244 application names) checks pass.
+  - Go:
+    - `go vet ./...` and `go vet -tags integration ./...`.
+    - The whole payroll package, including the unchanged `TestPayrollRegister`, `TestPayrollReports`, `TestGratuityLiability` and `TestTaxDeclarationsReport`.
+    - Packages serve, apitest, isolation, archtest, `platform/jobs/exports`, `platform/csvfile` (new tests) and reports.
+  - Contract: ALL CONTRACT CHECKS PASSED.
+  - Web:
+    - `features/payroll`, `files`, `reports` and `organization`: 45 files, 487 tests.
+    - tsc and lint are clean.
+    - Mocked `payroll-pages` and `legal-details`: 66 passed with one worker.
+  - Real-API journeys: `payroll`, `salary-template`, `settlements` and `statutory-filings`, 8 passed, desktop-light and mobile-dark. The register, journal and cost-by-department files download through their links with the private-file message.
+- **Not rerun after their last change:**
+  - The browser's unused `toCsv`, `csvField` and `download` were removed after the mocked and real-API runs. tsc, lint and the web tests ran after the removal.
+  - The register notice's regex in `payroll.spec.ts` was tightened afterwards: `\.csv` replaced a bare `.csv`. The passing run used the looser form.

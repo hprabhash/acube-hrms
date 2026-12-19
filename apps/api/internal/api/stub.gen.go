@@ -1272,6 +1272,10 @@ func (Unserved) GetPayrollDepartmentCost(context.Context, GetPayrollDepartmentCo
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollReport(context.Context, ExportPayrollReportRequestObject) (ExportPayrollReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetPayrollGratuityLiability(context.Context, GetPayrollGratuityLiabilityRequestObject) (GetPayrollGratuityLiabilityResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -13186,6 +13186,64 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /payroll/reports/exports:
+    post:
+      operationId: exportPayrollReport
+      tags:
+        - Payroll
+      summary: Export a payroll table as CSV
+      description: "Makes the payroll register, the journal or a payroll report as its GET would show it, under the caller's read access, into a private CSV export file of the caller's (owner decision D-08): it needs payroll.reports.export besides the table's own read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. The register and the journal are made from approved or paid runs only (409 not_approved) and must add up to the run's totals. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table and its parameters, never the figures."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.reports.export
+        scopes:
+          - branch
+          - all
+        resourceCheck: Also the table's read access, as its GET checks (payroll.runs.view, .manage or .approve for the register, journal, cost by department and year to date; payroll.salary.view or .manage for the salary structure, tax declarations and gratuity).
+      x-acube-rate-limit: export
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll.report_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayrollReportExportRequest"
+            example:
+              report: register
+              runId: 00000000-0000-7000-8000-000000000f50
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: payroll-register-2026-11.csv
+                rows: 3
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/tax-declaration:
     get:
       operationId: getMyTaxDeclaration
@@ -41414,6 +41472,41 @@ components:
           description: Months with pay, oldest first.
           items:
             $ref: "#/components/schemas/YearToDateMonth"
+    PayrollReportExportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - report
+      description: "A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer."
+      properties:
+        report:
+          type: string
+          enum:
+            - register
+            - journal
+            - department_cost
+            - salary_structure
+            - year_to_date
+            - tax_declarations
+            - gratuity
+        runId:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          description: The month, YYYY-MM.
+        employeeId:
+          type: string
+          format: uuid
+        taxYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          description: The year the tax year starts in.
+        asOf:
+          type: string
+          format: date
     TaxDeclarationValues:
       type: object
       additionalProperties: false
@@ -51949,6 +52042,9 @@ x-acube-permission-catalogue:
   payroll.filings.export:
     description: Export a run's statutory files (ECR, ESI upload and register, professional tax register) and the Form 130 draft as private files, under the export limits; never implied by payroll.runs.manage (owner decision D-08). Sensitive.
     matrix: "Payroll: statutory files export (X for payroll)"
+  payroll.reports.export:
+    description: Export the payroll register, the journal and the payroll reports' tables as private CSV files, under the export limits; never implied by reading payroll (owner decision D-08). Sensitive.
+    matrix: "Payroll: register, journal and reports export (X for payroll)"
   payroll.runs.approve:
     description: Approve a computed payroll run, which locks the month; never one the caller last computed (IMP-079, X-35, provisional name). Sensitive.
     matrix: Payroll runs (A a for payroll)

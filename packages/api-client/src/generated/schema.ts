@@ -5351,6 +5351,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/reports/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export a payroll table as CSV
+         * @description Makes the payroll register, the journal or a payroll report as its GET would show it, under the caller's read access, into a private CSV export file of the caller's (owner decision D-08): it needs payroll.reports.export besides the table's own read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. The register and the journal are made from approved or paid runs only (409 not_approved) and must add up to the run's totals. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table and its parameters, never the figures.
+         */
+        readonly post: operations["exportPayrollReport"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reports/gratuity": {
         readonly parameters: {
             readonly query?: never;
@@ -12165,6 +12185,21 @@ export type components = {
             /** @description Verified claims not yet paid. */
             readonly verified: number;
             readonly verifiedTotal: components["schemas"]["Rupees"];
+        };
+        /** @description A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer. */
+        readonly PayrollReportExportRequest: {
+            /** Format: date */
+            readonly asOf?: string;
+            /** Format: uuid */
+            readonly employeeId?: string;
+            /** @description The month, YYYY-MM. */
+            readonly period?: string;
+            /** @enum {string} */
+            readonly report: "register" | "journal" | "department_cost" | "salary_structure" | "year_to_date" | "tax_declarations" | "gratuity";
+            /** Format: uuid */
+            readonly runId?: string;
+            /** @description The year the tax year starts in. */
+            readonly taxYear?: number;
         };
         readonly PayrollRun: {
             /** Format: date-time */
@@ -34939,6 +34974,53 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollReport: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "report": "register",
+                 *       "runId": "00000000-0000-7000-8000-000000000f50"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollReportExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "payroll-register-2026-11.csv",
+                     *       "rows": 3,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

@@ -62,7 +62,7 @@ const designSensitive = new Set([
   "users.recovery.manage",
   // Payroll file exports (Z-09b2, D-08): the bank advice carries full account numbers, the
   // statutory files every employee's numbers and pay.
-  "payroll.bank_advice.export", "payroll.filings.export",
+  "payroll.bank_advice.export", "payroll.filings.export", "payroll.reports.export",
 ]);
 
 const failures = [];

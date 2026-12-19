@@ -6474,3 +6474,40 @@ Migration 00112. Z-09 is split into four parts (ZERO_OPEN_BACKLOG): 09a the expo
 5. **Web:**
    - The tabs show Export CSV only with `reports.export`. The shared `ExportFileButton` (`features/files/export-button.tsx`) opens the file through its link and says "Exported N rows. Only you can download it; it is deleted after 24 hours.", with "Download again".
    - The saved reports use the same button, so the code that was in saved-reports moved there.
+
+## IMP-234 — Z-09b3b: the payroll register, journal and payroll reports' CSV exports under the export rules (owner decision D-08, 2026-12-20); DECIDED, with DEFAULTS as marked
+
+1. **The browser no longer makes a payroll CSV.**
+   - The run page's Register and Journal buttons, and Export CSV on each payroll reports tab, call `exportPayrollReport` (`POST /payroll/reports/exports`). The tabs are cost by department, salary structure, year to date, tax declarations, gratuity and the register by month.
+   - The request names the table and the parameters its GET takes:
+     - `runId` for the register and the journal;
+     - `period` for cost by department;
+     - `employeeId` and `taxYear` for year to date;
+     - `taxYear` for the tax declarations, the current year by default;
+     - `asOf` for gratuity, today by default.
+   - A missing parameter is 422 `required` at its pointer.
+2. **The same reads as the views.** Each GET's reading is now a function, such as `registerOf` and `departmentCostOf`, that the view and the export share. It holds the view's own permission check, so the export reads exactly what the view would.
+   - The view audits its read as before.
+   - The export audits `payroll.report_exported` (a new application audit action) on the export, with the table, its parameters and the line count, never a figure.
+3. **The files are the same.**
+   - The register, the journal and the report CSVs moved to Go (`internal/payroll/payroll_csv.go`) with their column order, names and file names unchanged.
+   - The checks moved with them:
+     - a register line's earnings must make its gross;
+     - its deductions and net must make its gross;
+     - the lines must add up to the run's totals;
+     - the journal must balance.
+   - The web tests of these files moved to `payroll_csv_test.go`.
+   - Two choices of this unit (DEFAULT):
+     - A declaration's submitted day is now India's day. The browser took the day of the UTC timestamp, which was the previous day for a submission before 05:30 IST.
+     - A file's row count is its lines after the header, the total line included.
+4. **Permission (migration 00116), DEFAULT:**
+   - `payroll.reports.export` is sensitive and admin-assignable.
+   - The payroll role holds it by default, and an org admin may assign it, for example to the finance viewer.
+   - Reading payroll (`payroll.runs.view`, `payroll.salary.view`) never implies it.
+   - The new export kind `payroll_report` counts in `export_daily_starts` with every other export, waits while another export runs, and keeps its file for `export_file_seconds`.
+5. **Web:**
+   - The buttons show only with `payroll.reports.export`. The register and journal buttons say "<Register|Journal> saved as <name>: N rows. Only you can download it; it is deleted after 24 hours." The report tabs use the shared `ExportFileButton`.
+   - A table over the row limit says "This table has more than 100,000 lines, over the export row limit. Ask the platform operator to raise the limit, then export again.": a run's or a day's table has no shorter period to choose.
+6. **No browser-made data export remains.** The browser's `toCsv`, `csvField` and `download` are removed; the server's `csvfile` package, which makes every file, now has its own tests. What the browser still saves:
+   - the holiday calendar (`.ics`), which holds no personal data and is visible to everyone;
+   - single payslips and settlement statements, which the API makes and audits per person.

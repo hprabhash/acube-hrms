@@ -1659,6 +1659,56 @@ report-gratuity:
                   yearsCounted: 6
                   accrued: "120000.00"
                   payable: "120000.00"
+report-exports:
+  post:
+    operationId: exportPayrollReport
+    tags: [Payroll]
+    summary: Export a payroll table as CSV
+    description: >-
+      Makes the payroll register, the journal or a payroll report as its GET would show it, under
+      the caller's read access, into a private CSV export file of the caller's (owner decision
+      D-08): it needs payroll.reports.export besides the table's own read access; it waits (409
+      export_running) while another export of the company runs; a person starts at most
+      export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is
+      refused (422, field error too_many_rows) and leaves no file. The register and the journal are
+      made from approved or paid runs only (409 not_approved) and must add up to the run's totals.
+      Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the table
+      and its parameters, never the figures.
+    security: *unsafe
+    x-acube-authorization:
+      permission: payroll.reports.export
+      scopes: [branch, all]
+      resourceCheck: Also the table's read access, as its GET checks (payroll.runs.view, .manage or .approve for the register, journal, cost by department and year to date; payroll.salary.view or .manage for the salary structure, tax declarations and gratuity).
+    x-acube-rate-limit: export
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll.report_exported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/PayrollReportExportRequest"
+          example: { report: register, runId: 00000000-0000-7000-8000-000000000f50 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The export, ready to download.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportExport"
+            example:
+              {
+                exportId: 00000000-0000-7000-8000-0000000000cf,
+                fileId: 00000000-0000-7000-8000-0000000000d3,
+                fileName: payroll-register-2026-11.csv,
+                rows: 3,
+                expiresAt: "2026-12-21T09:00:00Z",
+              }
+      "404": *r404
+      "409": *r409
+      "422": *r422
 report-year-to-date:
   get:
     operationId: getPayrollYearToDate

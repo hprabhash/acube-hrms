@@ -64,37 +64,7 @@ export function periodProblem(from: string, to: string): string | null {
   return null;
 }
 
-/** One CSV field: quoted when it holds a comma, quote or line break; formula-looking text is
- * prefixed with an apostrophe so a spreadsheet does not run it. */
-export function csvField(v: string | number | null | undefined): string {
-  let s = v == null ? "" : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-}
-
-export function toCsv(
-  header: string[],
-  rows: (string | number | null | undefined)[][],
-): string {
-  return (
-    [header, ...rows].map((r) => r.map(csvField).join(",")).join("\r\n") +
-    "\r\n"
-  );
-}
-
-/** Starts a download of text as a file (the browser's save dialog). */
-export function download(name: string, text: string) {
-  const url = URL.createObjectURL(
-    new Blob(["﻿" + text], { type: "text/csv;charset=utf-8" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
+// The CSV files are made by the API (D-08: internal/platform/csvfile), never in the browser.
 
 /** "1,234.5" in Indian grouping, at most two decimals. */
 export function num(n: number): string {

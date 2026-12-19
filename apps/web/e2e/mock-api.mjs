@@ -122,7 +122,7 @@ export const SESSIONS = {
   "e2e-payroll": {
     ...base("Lakshmi Sundaram", "lakshmi@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0163", employeeCode: "ATS-000063", displayName: "Lakshmi Sundaram" },
-    // The payroll role's defaults, with its files' export codes (D-08, 00114).
+    // The payroll role's defaults, with its export codes (D-08, 00114 and 00116).
     permissions: [
       "payroll.runs.view",
       "payroll.runs.manage",
@@ -131,6 +131,7 @@ export const SESSIONS = {
       "payroll.settings.manage",
       "payroll.bank_advice.export",
       "payroll.filings.export",
+      "payroll.reports.export",
       "employees.bank.view",
     ].map(grant),
   },

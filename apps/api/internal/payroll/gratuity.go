@@ -24,14 +24,30 @@ var tagWords = map[statutory.Tag]string{
 
 // GetPayrollGratuityLiability reports gratuity on a day (the company's today by default).
 func (h *Handlers) GetPayrollGratuityLiability(ctx context.Context, req api.GetPayrollGratuityLiabilityRequestObject) (api.GetPayrollGratuityLiabilityResponseObject, error) {
-	out := api.GratuityReport{Rows: []api.GratuityRow{}}
+	var out api.GratuityReport
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		if out, err = gratuityOf(ctx, tx, b, req.Params.AsOf); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_report.gratuity_viewed", "payroll_report", "")
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollGratuityLiability200JSONResponse{Body: out}, nil
+}
+
+// gratuityOf reads gratuity on a day; the caller audits: the view, or the export (Z-09b3b).
+func gratuityOf(ctx context.Context, tx db.Tx, b db.Binding, asOf *openapi_types.Date) (api.GratuityReport, error) {
+	out := api.GratuityReport{Rows: []api.GratuityRow{}}
+	err := func() error {
 		if err := needSalaryRead(ctx, tx); err != nil {
 			return err
 		}
 		var on time.Time
-		if req.Params.AsOf != nil {
-			on = req.Params.AsOf.Time
+		if asOf != nil {
+			on = asOf.Time
 		} else if err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE timezone)::date FROM tenants WHERE id = $1`, b.TenantID).Scan(&on); err != nil {
 			return err
 		}
@@ -96,10 +112,7 @@ func (h *Handlers) GetPayrollGratuityLiability(ctx context.Context, req api.GetP
 		}
 		out.Totals.Employees = len(out.Rows)
 		out.Totals.Accrued, out.Totals.Payable = rupees(accrued), rupees(payable)
-		return audit(ctx, tx, b, "payroll_report.gratuity_viewed", "payroll_report", "")
-	})
-	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetPayrollGratuityLiability200JSONResponse{Body: out}, nil
+		return nil
+	}()
+	return out, err
 }

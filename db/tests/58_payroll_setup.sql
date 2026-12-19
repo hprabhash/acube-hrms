@@ -103,12 +103,12 @@ SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('5', 64), 'SELECT count(*)::tex
 SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('6', 64), 'SELECT count(*)::text FROM employee_salaries'), '0', 'others read none');
 SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('6', 64), 'SELECT count(*)::text FROM employee_salary_lines'), '0', 'nor their lines');
 
--- Permissions: the matrix's payroll setup rows (the payroll files' export codes, 00114, are pinned by
--- tests 25 and 136).
+-- Permissions: the matrix's payroll setup rows (the payroll export codes, 00114 and 00116, are pinned
+-- by tests 25, 136 and 138).
 SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code, grant_kind) FROM app.default_role_permissions WHERE permission_code LIKE 'payroll.%' AND permission_code NOT LIKE 'payroll.runs.%'
-  AND permission_code NOT IN ('payroll.bank_advice.export', 'payroll.filings.export')),
+  AND permission_code NOT IN ('payroll.bank_advice.export', 'payroll.filings.export', 'payroll.reports.export')),
   'finance_viewer:payroll.salary.view:use,hr:payroll.salary.manage:use,org_admin:payroll.salary.manage:may_assign,org_admin:payroll.salary.view:may_assign,org_admin:payroll.settings.manage:may_assign,payroll:payroll.salary.manage:use,payroll:payroll.settings.manage:use', 'the matrix''s payroll setup roles');
 SELECT pg_temp.assert_eq((SELECT string_agg(code || ':' || sensitive, ',' ORDER BY code) FROM app.permission_codes WHERE code LIKE 'payroll.%' AND code NOT LIKE 'payroll.runs.%'),
-  'payroll.bank_advice.export:true,payroll.filings.export:true,payroll.salary.manage:true,payroll.salary.view:true,payroll.settings.manage:true', 'payroll codes are sensitive');
+  'payroll.bank_advice.export:true,payroll.filings.export:true,payroll.reports.export:true,payroll.salary.manage:true,payroll.salary.view:true,payroll.settings.manage:true', 'payroll codes are sensitive');
 
 SELECT 'PASS 58_payroll_setup' AS result;

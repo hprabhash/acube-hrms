@@ -6,27 +6,21 @@
 // every read. The design's charts are drawn as share bars; its labour-code KPI and its tax
 // declarations tab wait (IMP-102 spec). Gratuity liability (IMP-103) and tax declarations
 // (IMP-107) are for salary readers.
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { createContext, useContext, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, SelectField, TextField } from "@/components/app/kit";
+import { cardClass, EmptyState, ErrorState, LoadingRows, SelectField, TextField } from "@/components/app/kit";
 import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { download } from "@/features/reports/reports-client";
+import { ExportFileButton } from "@/features/files/export-button";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { departmentCost, gratuityLiability, listRuns, taxDeclarationsReport, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
-import { fileStem, money, paise, registerCsv, rupees, runName, shortMonth, taxYearOf } from "./payroll-logic";
+import { departmentCost, exportPayrollReport, gratuityLiability, listRuns, taxDeclarationsReport, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
+import { money, paise, rupees, runName, shortMonth, taxYearOf } from "./payroll-logic";
 import {
   costShare,
-  declarationsCsv,
-  departmentCostCsv,
   departmentName,
-  gratuityCsv,
   service,
-  structureCsv,
   taxYearName,
-  yearToDateCsv,
   yearToDateRows,
   yearTotal,
 } from "./report-logic";
@@ -43,7 +37,25 @@ const TABS: { id: Tab; label: string; runs: boolean }[] = [
 
 const num = (v: string) => <span className="tabular-nums">{money(v)}</span>;
 
-export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiClient; canRuns: boolean; canSalary: boolean; today: string }) {
+/** The export (D-08, Z-09b3b): the client and how to open a file, or null without payroll.reports.export. */
+const Exporting = createContext<{ api: ApiClient; openUrl: (url: string) => void } | null>(null);
+
+export function PayrollReports({
+  api,
+  canRuns,
+  canSalary,
+  today,
+  canExport = false,
+  openUrl = (url) => window.location.assign(url),
+}: {
+  api: ApiClient;
+  canRuns: boolean;
+  canSalary: boolean;
+  today: string;
+  /** payroll.reports.export: the API makes each table a private export file. */
+  canExport?: boolean;
+  openUrl?: (url: string) => void;
+}) {
   const tabs = TABS.filter((t) => (t.runs ? canRuns : canSalary));
   const [tab, setTab] = useState<Tab | undefined>(tabs[0]?.id);
   const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
@@ -61,6 +73,7 @@ export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiCli
   }
 
   return (
+    <Exporting.Provider value={canExport ? { api, openUrl } : null}>
     <div className="grid min-w-0 gap-4">
       <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className="flex gap-1 overflow-x-auto border-b border-ac-border">
         {tabs.map((t) => (
@@ -94,6 +107,7 @@ export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiCli
         {tab === "gratuity" && <GratuityReport api={api} today={today} />}
       </div>
     </div>
+    </Exporting.Provider>
   );
 }
 
@@ -117,14 +131,23 @@ export function Kpi({ label, value, detail, tone }: { label: string; value: Reac
   );
 }
 
-function Toolbar({ children, onExport, disabled }: { children?: ReactNode; onExport: () => void; disabled?: boolean }) {
+/** The report's filters and its export: the API makes the table it is asked for (`request`,
+ * null until the report on screen is the one chosen) as a private export file. */
+function Toolbar({ children, request }: { children?: ReactNode; request: Schemas["PayrollReportExportRequest"] | null }) {
+  const exporting = useContext(Exporting);
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="flex flex-wrap items-end gap-3">{children}</div>
-      <button type="button" className={buttonClass} onClick={onExport} disabled={disabled}>
-        <Download aria-hidden="true" className="size-4" />
-        Export CSV
-      </button>
+      {exporting && (
+        <ExportFileButton
+          api={exporting.api}
+          start={() => exportPayrollReport(exporting.api, request!)}
+          openUrl={exporting.openUrl}
+          disabled={!request}
+          rows="lines"
+          forbidden="You need the payroll reports export permission to export. Ask an administrator."
+        />
+      )}
     </div>
   );
 }
@@ -165,24 +188,6 @@ function NoApproved() {
   return <EmptyState title="No approved payroll yet">Reports cover runs once they are approved.</EmptyState>;
 }
 
-function useExport() {
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-  const save = (name: string, make: () => string) => {
-    try {
-      download(name, make());
-      setNotice({ ok: true, text: `Saved as ${name}.` });
-    } catch {
-      setNotice({ ok: false, text: "The figures did not add up, so no file was saved. Reload the report and try again." });
-    }
-  };
-  const view = notice && (
-    <p role={notice.ok ? "status" : "alert"} className={cn("text-[13px]", notice.ok ? "text-ac-muted" : "text-ac-error")}>
-      {notice.text}
-    </p>
-  );
-  return [save, view] as const;
-}
-
 // ---- Salary register ----
 
 function RegisterReport({ api }: { api: ApiClient }) {
@@ -198,14 +203,11 @@ function RegisterOf({ api, runs }: { api: ApiClient; runs: PayrollRun[] }) {
   const [runId, setRunId] = useState(runs[0]!.id);
   const [loaded, retry] = useLoad(() => runRegister(api, runId), [api, runId]);
   const state = forSelection(loaded, (d) => d.run.id === runId);
-  const [save, notice] = useExport();
-  const run = runs.find((r) => r.id === runId)!;
   return (
     <>
-      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-register-${fileStem(run)}.csv`, () => registerCsv(state.data))} disabled={state.kind !== "ok"}>
+      <Toolbar request={state.kind === "ok" ? { report: "register", runId } : null}>
         <SelectField label="Month" value={runId} onChange={(e) => setRunId(e.target.value)} options={runs.map((r) => ({ value: r.id, label: runName(r) }))} />
       </Toolbar>
-      {notice}
       <Report state={state} retry={retry} label="the salary register">
         {(reg) => (
           <>
@@ -266,13 +268,11 @@ function DepartmentOf({ api, periods }: { api: ApiClient; periods: string[] }) {
   const [period, setPeriod] = useState(periods[0]!);
   const [loaded, retry] = useLoad(() => departmentCost(api, period), [api, period]);
   const state = forSelection(loaded, (d) => d.period === period);
-  const [save, notice] = useExport();
   return (
     <>
-      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-department-cost-${period}.csv`, () => departmentCostCsv(state.data))} disabled={state.kind !== "ok"}>
+      <Toolbar request={state.kind === "ok" ? { report: "department_cost", period } : null}>
         <SelectField label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} options={periods.map((p) => ({ value: p, label: shortMonth(p) }))} />
       </Toolbar>
-      {notice}
       <Report state={state} retry={retry} label="cost by department">
         {(r) => <DepartmentTable report={r} />}
       </Report>
@@ -351,11 +351,9 @@ function DepartmentTable({ report: r }: { report: Schemas["DepartmentCostReport"
 
 function StructureReport({ api }: { api: ApiClient }) {
   const [state, retry] = useLoad(() => salaryStructureReport(api), [api]);
-  const [save, notice] = useExport();
   return (
     <>
-      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-salary-structure-${state.data.asOf}.csv`, () => structureCsv(state.data))} disabled={state.kind !== "ok"} />
-      {notice}
+      <Toolbar request={state.kind === "ok" ? { report: "salary_structure" } : null} />
       <Report state={state} retry={retry} label="the salary structure">
         {(r) =>
           r.rows.length === 0 ? (
@@ -456,14 +454,10 @@ function YearToDateOf({ api, year, people, yearField }: { api: ApiClient; year: 
   const [employeeId, setEmployeeId] = useState(people[0]!.id);
   const [loaded, retry] = useLoad(() => yearToDate(api, employeeId, year), [api, employeeId, year]);
   const state = forSelection(loaded, (d) => d.employee.id === employeeId && d.taxYear === year);
-  const [save, notice] = useExport();
   const caption = useId();
   return (
     <>
-      <Toolbar
-        onExport={() => state.kind === "ok" && save(`payroll-year-to-date-${state.data.employee.code}-${taxYearName(year)}.csv`, () => yearToDateCsv(state.data))}
-        disabled={state.kind !== "ok"}
-      >
+      <Toolbar request={state.kind === "ok" ? { report: "year_to_date", employeeId, taxYear: year } : null}>
         {yearField}
         <SelectField
           label="Employee"
@@ -472,7 +466,6 @@ function YearToDateOf({ api, year, people, yearField }: { api: ApiClient; year: 
           options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.code})` }))}
         />
       </Toolbar>
-      {notice}
       <Report state={state} retry={retry} label="the year to date">
         {(r) => {
           const rows = yearToDateRows(r);
@@ -545,11 +538,10 @@ function DeclarationsReport({ api, today }: { api: ApiClient; today: string }) {
   const [year, setYear] = useState(current);
   const [loaded, retry] = useLoad(() => taxDeclarationsReport(api, year), [api, year]);
   const state = forSelection(loaded, (d) => d.taxYear === year);
-  const [save, notice] = useExport();
   const yearLong = `${year}–${String((year + 1) % 100).padStart(2, "0")}`;
   return (
     <>
-      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-tax-declarations-${taxYearName(year)}.csv`, () => declarationsCsv(state.data))} disabled={state.kind !== "ok"}>
+      <Toolbar request={state.kind === "ok" ? { report: "tax_declarations", taxYear: year } : null}>
         <SelectField
           label="Tax year"
           value={String(year)}
@@ -557,7 +549,6 @@ function DeclarationsReport({ api, today }: { api: ApiClient; today: string }) {
           options={[current, current - 1].map((y) => ({ value: String(y), label: taxYearName(y) }))}
         />
       </Toolbar>
-      {notice}
       <Report state={state} retry={retry} label="the tax declarations">
         {(r) => (
           <>
@@ -630,10 +621,9 @@ function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
   }
   const [loaded, retry] = useLoad(() => gratuityLiability(api, asOf), [api, asOf]);
   const state = forSelection(loaded, (d) => d.asOf === asOf);
-  const [save, notice] = useExport();
   return (
     <>
-      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-gratuity-${asOf}.csv`, () => gratuityCsv(state.data))} disabled={state.kind !== "ok"}>
+      <Toolbar request={state.kind === "ok" ? { report: "gratuity", asOf } : null}>
         <TextField
           label="As of"
           type="date"
@@ -644,7 +634,6 @@ function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
           }}
         />
       </Toolbar>
-      {notice}
       <Report state={state} retry={retry} label="the gratuity liability">
         {(r) => (
           <>

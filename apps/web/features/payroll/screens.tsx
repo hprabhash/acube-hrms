@@ -32,15 +32,24 @@ export function PayrollRunScreen({
   canManage,
   canApprove,
   canExportBankAdvice,
+  canExportReports,
 }: {
   csrfToken: string;
   runId: string;
   canManage: boolean;
   canApprove: boolean;
   canExportBankAdvice: boolean;
+  canExportReports: boolean;
 }) {
   return (
-    <PayrollRunPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} canExportBankAdvice={canExportBankAdvice} />
+    <PayrollRunPage
+      api={useApi(csrfToken)}
+      runId={runId}
+      canManage={canManage}
+      canApprove={canApprove}
+      canExportBankAdvice={canExportBankAdvice}
+      canExportReports={canExportReports}
+    />
   );
 }
 
@@ -99,8 +108,20 @@ export function SalaryStructuresScreen({ csrfToken, canManage }: { csrfToken: st
   return <SalaryStructures api={useApi(csrfToken)} canManage={canManage} />;
 }
 
-export function PayrollReportsScreen({ csrfToken, canRuns, canSalary, today }: { csrfToken: string; canRuns: boolean; canSalary: boolean; today: string }) {
-  return <PayrollReports api={useApi(csrfToken)} canRuns={canRuns} canSalary={canSalary} today={today} />;
+export function PayrollReportsScreen({
+  csrfToken,
+  canRuns,
+  canSalary,
+  canExport,
+  today,
+}: {
+  csrfToken: string;
+  canRuns: boolean;
+  canSalary: boolean;
+  canExport: boolean;
+  today: string;
+}) {
+  return <PayrollReports api={useApi(csrfToken)} canRuns={canRuns} canSalary={canSalary} canExport={canExport} today={today} />;
 }
 
 export function MyLoansScreen({ csrfToken }: { csrfToken: string }) {

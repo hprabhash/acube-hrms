@@ -21,13 +21,30 @@ import (
 
 // GetPayrollDepartmentCost groups a month's approved or paid runs by department.
 func (h *Handlers) GetPayrollDepartmentCost(ctx context.Context, req api.GetPayrollDepartmentCostRequestObject) (api.GetPayrollDepartmentCostResponseObject, error) {
-	out := api.DepartmentCostReport{Period: req.Params.Period, Departments: []api.DepartmentCostRow{},
-		Totals: api.DepartmentCost{Gross: "0.00", EmployerPf: "0.00", EmployerOther: "0.00", Cost: "0.00"}}
+	var out api.DepartmentCostReport
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		if out, err = departmentCostOf(ctx, tx, b, req.Params.Period); err != nil {
+			return err
+		}
+		return db.RecordAuditDetails(ctx, tx, b, "payroll_report.department_cost_viewed", "payroll_report", "", httpx.RequestIDFrom(ctx),
+			map[string]string{"period": req.Params.Period})
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollDepartmentCost200JSONResponse{Body: out}, nil
+}
+
+// departmentCostOf reads a month's cost by department; the caller audits: the view, or the export (Z-09b3b).
+func departmentCostOf(ctx context.Context, tx db.Tx, b db.Binding, period string) (api.DepartmentCostReport, error) {
+	out := api.DepartmentCostReport{Period: period, Departments: []api.DepartmentCostRow{},
+		Totals: api.DepartmentCost{Gross: "0.00", EmployerPf: "0.00", EmployerOther: "0.00", Cost: "0.00"}}
+	err := func() error {
 		if err := needRunRead(ctx, tx); err != nil {
 			return err
 		}
-		period, err := time.Parse("2006-01", req.Params.Period)
+		period, err := time.Parse("2006-01", period)
 		if err != nil {
 			return module.Invalid("/period", "invalid_period", "Choose a month.")
 		}
@@ -77,19 +94,31 @@ func (h *Handlers) GetPayrollDepartmentCost(ctx context.Context, req api.GetPayr
 			return err
 		}
 		out.Totals.Gross, out.Totals.EmployerPf, out.Totals.EmployerOther, out.Totals.Cost = rupees(gross), rupees(pf), rupees(other), rupees(cost)
-		return db.RecordAuditDetails(ctx, tx, b, "payroll_report.department_cost_viewed", "payroll_report", "", httpx.RequestIDFrom(ctx),
-			map[string]string{"period": req.Params.Period})
-	})
-	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetPayrollDepartmentCost200JSONResponse{Body: out}, nil
+		return nil
+	}()
+	return out, err
 }
 
 // GetPayrollSalaryStructure lists employees not exited today with the revision in force today.
 func (h *Handlers) GetPayrollSalaryStructure(ctx context.Context, _ api.GetPayrollSalaryStructureRequestObject) (api.GetPayrollSalaryStructureResponseObject, error) {
-	out := api.SalaryStructureReport{Rows: []api.SalaryStructureRow{}}
+	var out api.SalaryStructureReport
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		if out, err = salaryStructureOf(ctx, tx, b); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_report.salary_structure_viewed", "payroll_report", "")
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollSalaryStructure200JSONResponse{Body: out}, nil
+}
+
+// salaryStructureOf reads the salary structure in force today; the caller audits: the view, or the export (Z-09b3b).
+func salaryStructureOf(ctx context.Context, tx db.Tx, b db.Binding) (api.SalaryStructureReport, error) {
+	out := api.SalaryStructureReport{Rows: []api.SalaryStructureRow{}}
+	err := func() error {
 		if err := needRead(ctx, tx); err != nil {
 			return err
 		}
@@ -164,24 +193,37 @@ func (h *Handlers) GetPayrollSalaryStructure(ctx context.Context, _ api.GetPayro
 		for i := range out.Rows {
 			out.Rows[i].Gross = rupees(earned[i])
 		}
-		return audit(ctx, tx, b, "payroll_report.salary_structure_viewed", "payroll_report", "")
-	})
-	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetPayrollSalaryStructure200JSONResponse{Body: out}, nil
+		return nil
+	}()
+	return out, err
 }
 
 // GetPayrollYearToDate is one employee's approved or paid pay in a tax year, month by month.
 func (h *Handlers) GetPayrollYearToDate(ctx context.Context, req api.GetPayrollYearToDateRequestObject) (api.GetPayrollYearToDateResponseObject, error) {
-	out := api.YearToDateReport{TaxYear: req.Params.TaxYear, Months: []api.YearToDateMonth{}}
-	from := time.Date(req.Params.TaxYear, time.April, 1, 0, 0, 0, 0, time.UTC)
+	var out api.YearToDateReport
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		if out, err = yearToDateOf(ctx, tx, b, req.Params.EmployeeId, req.Params.TaxYear); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_report.year_to_date_viewed", "employee", req.Params.EmployeeId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollYearToDate200JSONResponse{Body: out}, nil
+}
+
+// yearToDateOf reads one employee's tax year; the caller audits: the view, or the export (Z-09b3b).
+func yearToDateOf(ctx context.Context, tx db.Tx, b db.Binding, employeeID openapi_types.UUID, taxYear int) (api.YearToDateReport, error) {
+	out := api.YearToDateReport{TaxYear: taxYear, Months: []api.YearToDateMonth{}}
+	from := time.Date(taxYear, time.April, 1, 0, 0, 0, 0, time.UTC)
+	err := func() error {
 		if err := needRunRead(ctx, tx); err != nil {
 			return err
 		}
 		e := &out.Employee
-		if err := tx.QueryRow(ctx, `SELECT e.id, e.employee_code, `+personName+` FROM employees e WHERE e.id = $1`, req.Params.EmployeeId).
+		if err := tx.QueryRow(ctx, `SELECT e.id, e.employee_code, `+personName+` FROM employees e WHERE e.id = $1`, employeeID).
 			Scan(&e.Id, &e.Code, &e.Name); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return module.NotFound()
@@ -192,7 +234,7 @@ func (h *Handlers) GetPayrollYearToDate(ctx context.Context, req api.GetPayrollY
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
 			  AND l.error IS DISTINCT FROM 'no_salary'
-			GROUP BY r.period ORDER BY r.period`, req.Params.EmployeeId, from, from.AddDate(1, 0, 0))
+			GROUP BY r.period ORDER BY r.period`, employeeID, from, from.AddDate(1, 0, 0))
 		if err != nil {
 			return err
 		}
@@ -216,7 +258,7 @@ func (h *Handlers) GetPayrollYearToDate(ctx context.Context, req api.GetPayrollY
 			JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
 			  AND l.error IS DISTINCT FROM 'no_salary'
-			GROUP BY r.period, i.kind, i.code ORDER BY r.period, i.kind DESC, min(i.position), i.code`, req.Params.EmployeeId, from, from.AddDate(1, 0, 0))
+			GROUP BY r.period, i.kind, i.code ORDER BY r.period, i.kind DESC, min(i.position), i.code`, employeeID, from, from.AddDate(1, 0, 0))
 		if err != nil {
 			return err
 		}
@@ -235,12 +277,9 @@ func (h *Handlers) GetPayrollYearToDate(ctx context.Context, req api.GetPayrollY
 		if err := rows.Err(); err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "payroll_report.year_to_date_viewed", "employee", req.Params.EmployeeId.String())
-	})
-	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetPayrollYearToDate200JSONResponse{Body: out}, nil
+		return nil
+	}()
+	return out, err
 }
 
 // ListPayrollYearToDateEmployees lists the people with a line in an approved or paid run of the year.

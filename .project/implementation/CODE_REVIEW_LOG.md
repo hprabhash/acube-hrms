@@ -840,3 +840,21 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R2 (checked):** the request carries only the report key, dates and filter IDs, never figures. The CSV is made on the server, so a browser cannot put rows into an export file.
 - **R3 (fixed, in the test):** the daily-starts check first used a limit of 2 for a person who had made one export, so it could not fail. The limit is per person; the test now uses 1.
 - **R4 (checked):** the audit names the export (entity `export`), as `audit.export_started` does, and keeps no figure or name. `TestReportExport` checks that the branch name is absent.
+
+### Z-09b3b (payroll tables' exports under D-08), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** each `…Of` function is the GET's former body unchanged, including its permission check, with its parameters passed in. The GET wraps it with the same audit as before. `TestPayrollRegister`, `TestPayrollReports`, `TestGratuityLiability` and `TestTaxDeclarationsReport` pass unchanged.
+- **R2 (checked):** the export checks `payroll.reports.export` first, then the table's read access through the shared function. `TestPayrollReportExport` checks both refusals: the export code without read access, and read access without the code.
+- **R3 (checked):** the CSV code adds amounts in paise with `ParseDecimal`, as the browser used BigInt. An amount that does not read is an error (500), never a zero.
+- **R4 (decided):** the declarations' submitted day is India's, using a fixed +05:30 zone so no time zone database is needed. Recorded in IMP-234 item 3.
+- **R5 (fixed, in the test):** my first integration test joined `export_jobs.id::text` to the uuid `entity_id`, and expected a header followed at once by a line end when the register header given was only a prefix. Both are corrected.
+- **R6 (fixed, in the journey):** my new real-API check expected "4 rows" for two employees. The file has 3 lines after its header (two employees and the total), so the check now expects 3.
+- **R7 (left, recorded):** `bank-advice.test.tsx`, `hold-release.test.tsx` and `settlements.test.tsx` still mock `download` from reports-client and check that it saved nothing. That function no longer exists, so those checks cannot fail. They are harmless and were left to keep the change small.
+- **R8 (checked):** the moved CSV tests keep every web case:
+  - the register's columns;
+  - formula defusing and a branchless line;
+  - an earning twice on one line;
+  - the three refusals;
+  - the journal's lines, its imbalance and its register check;
+  - each report's rows.
+  `csvfile_test.go` adds the CSV field rules that `reports.test.tsx` held.

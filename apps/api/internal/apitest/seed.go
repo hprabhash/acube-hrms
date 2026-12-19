@@ -740,9 +740,11 @@ func seedBrowserOnboarding(e *Env, tenant, adminEmail, fixture, hrUser, manager 
 func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 	e.T.Helper()
 	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
-	// Pooja exports the bank advice and the statutory files (D-08: their own export codes).
+	// Pooja exports the bank advice, the statutory files and the payroll tables (D-08: their own
+	// export codes).
 	e.Grant(e.User(tenant, at("pay"), "Pooja Payroll"), "payroll.settings.manage", "payroll.salary.manage",
-		"payroll.runs.view", "payroll.runs.manage", "employees.bank.view", "payroll.bank_advice.export", "payroll.filings.export")
+		"payroll.runs.view", "payroll.runs.manage", "employees.bank.view", "payroll.bank_advice.export", "payroll.filings.export",
+		"payroll.reports.export")
 	e.Grant(e.User(tenant, at("chk"), "Charan Checker"), "payroll.runs.view", "payroll.runs.approve")
 	kavin := e.User(tenant, at("kavin"), "Kavin K")
 	e.GrantRoleKey(kavin, "employee")

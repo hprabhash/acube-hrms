@@ -24,6 +24,7 @@ func (x problem) VisitGetPayrollRunResponse(w http.ResponseWriter) error        
 func (x problem) VisitListPayrollRunLinesResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitGetPayrollRunLineResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportPayrollReportResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitGetPayrollRegisterResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
 	return x.Write(w)

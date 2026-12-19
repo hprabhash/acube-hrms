@@ -38,6 +38,9 @@ export const approve = (api: ApiClient, runId: string) => call<PayrollRunDetail>
 export const markPaid = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/disburse", run(runId)));
 export const bankAdvice = (api: ApiClient, runId: string) =>
   call<Schemas["BankAdvice"]>(() => api.POST("/payroll/runs/{runId}/bank-advice", run(runId)));
+/** Z-09b3b (D-08): the API makes a payroll table a private export file of the caller's. */
+export const exportPayrollReport = (api: ApiClient, body: Schemas["PayrollReportExportRequest"]) =>
+  call<Schemas["SavedReportExport"]>(() => api.POST("/payroll/reports/exports", { body }));
 export const runRegister = (api: ApiClient, runId: string) =>
   call<Schemas["PayrollRegister"]>(() => api.GET("/payroll/runs/{runId}/register", run(runId)));
 // ---- Reports (PAY-010, IMP-102); each read is audited ----

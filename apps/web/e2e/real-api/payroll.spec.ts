@@ -147,9 +147,11 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await pay.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
   await expect(main.getByText("Marked paid. Employees can now see their payslips.")).toBeVisible();
 
-  // The salary register (PAY-010): a CSV whose total row equals the run (one employee here).
+  // The salary register (PAY-010): a CSV whose total row equals the run's.
   const [file] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Register (CSV download)" }).click()]);
   expect(file.suggestedFilename()).toMatch(/^payroll-register-\d{4}-\d{2}\.csv$/);
+  // The API made it, a private export file of Pooja's (D-08, Z-09b3b).
+  await expect(main.getByText(/^Register saved as payroll-register-\d{4}-\d{2}\.csv: 3 rows\. Only you can download it; it is deleted after 24 hours\.$/)).toBeVisible();
   const csv = await readFile((await file.path()) ?? "", "utf8");
   const rows = csv.replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(rows[0]).toMatch(/^Employee code,Employee,Branch,Paid days,Loss-of-pay days,Basic,Special allowance,Gross earnings,/);

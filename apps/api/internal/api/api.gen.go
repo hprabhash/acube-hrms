@@ -2709,6 +2709,39 @@ func (e PayrollInputCategory) Valid() bool {
 	}
 }
 
+// Defines values for PayrollReportExportRequestReport.
+const (
+	PayrollReportExportRequestReportDepartmentCost  PayrollReportExportRequestReport = "department_cost"
+	PayrollReportExportRequestReportGratuity        PayrollReportExportRequestReport = "gratuity"
+	PayrollReportExportRequestReportJournal         PayrollReportExportRequestReport = "journal"
+	PayrollReportExportRequestReportRegister        PayrollReportExportRequestReport = "register"
+	PayrollReportExportRequestReportSalaryStructure PayrollReportExportRequestReport = "salary_structure"
+	PayrollReportExportRequestReportTaxDeclarations PayrollReportExportRequestReport = "tax_declarations"
+	PayrollReportExportRequestReportYearToDate      PayrollReportExportRequestReport = "year_to_date"
+)
+
+// Valid indicates whether the value is a known member of the PayrollReportExportRequestReport enum.
+func (e PayrollReportExportRequestReport) Valid() bool {
+	switch e {
+	case PayrollReportExportRequestReportDepartmentCost:
+		return true
+	case PayrollReportExportRequestReportGratuity:
+		return true
+	case PayrollReportExportRequestReportJournal:
+		return true
+	case PayrollReportExportRequestReportRegister:
+		return true
+	case PayrollReportExportRequestReportSalaryStructure:
+		return true
+	case PayrollReportExportRequestReportTaxDeclarations:
+		return true
+	case PayrollReportExportRequestReportYearToDate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PayrollRunKind.
 const (
 	PayrollRunKindOffCycle   PayrollRunKind = "off_cycle"
@@ -9948,6 +9981,23 @@ type PayrollReimbursements struct {
 	VerifiedTotal Rupees `json:"verifiedTotal"`
 }
 
+// PayrollReportExportRequest A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register and the journal of an approved or paid run (runId); cost by department for a month (period); one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear, the current one by default); gratuity on a day (asOf, today by default); the salary structure today. A missing field is 422 required at its pointer.
+type PayrollReportExportRequest struct {
+	AsOf       *openapi_types.Date `json:"asOf,omitempty"`
+	EmployeeId *openapi_types.UUID `json:"employeeId,omitempty"`
+
+	// Period The month, YYYY-MM.
+	Period *string                          `json:"period,omitempty"`
+	Report PayrollReportExportRequestReport `json:"report"`
+	RunId  *openapi_types.UUID              `json:"runId,omitempty"`
+
+	// TaxYear The year the tax year starts in.
+	TaxYear *int `json:"taxYear,omitempty"`
+}
+
+// PayrollReportExportRequestReport defines model for PayrollReportExportRequest.Report.
+type PayrollReportExportRequestReport string
+
 // PayrollRun defines model for PayrollRun.
 type PayrollRun struct {
 	ApprovedAt *time.Time `json:"approvedAt"`
@@ -15831,6 +15881,9 @@ type SettlePayrollLoanJSONRequestBody = LoanReason
 // RejectPayrollReimbursementJSONRequestBody defines body for RejectPayrollReimbursement for application/json ContentType.
 type RejectPayrollReimbursementJSONRequestBody = LoanReason
 
+// ExportPayrollReportJSONRequestBody defines body for ExportPayrollReport for application/json ContentType.
+type ExportPayrollReportJSONRequestBody = PayrollReportExportRequest
+
 // CreatePayrollRunJSONRequestBody defines body for CreatePayrollRun for application/json ContentType.
 type CreatePayrollRunJSONRequestBody = PayrollRunCreate
 
@@ -17062,6 +17115,9 @@ type ServerInterface interface {
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams)
+	// ExportPayrollReport Export a payroll table as CSV
+	// (POST /payroll/reports/exports)
+	ExportPayrollReport(w http.ResponseWriter, r *http.Request)
 	// GetPayrollGratuityLiability Gratuity liability on a day
 	// (GET /payroll/reports/gratuity)
 	GetPayrollGratuityLiability(w http.ResponseWriter, r *http.Request, params GetPayrollGratuityLiabilityParams)
@@ -19425,6 +19481,12 @@ func (_ Unimplemented) VerifyPayrollReimbursement(w http.ResponseWriter, r *http
 // GetPayrollDepartmentCost Payroll cost by department for a month
 // (GET /payroll/reports/department-cost)
 func (_ Unimplemented) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollReport Export a payroll table as CSV
+// (POST /payroll/reports/exports)
+func (_ Unimplemented) ExportPayrollReport(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -30515,6 +30577,20 @@ func (siw *ServerInterfaceWrapper) GetPayrollDepartmentCost(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ExportPayrollReport operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPayrollGratuityLiability operation middleware
 func (siw *ServerInterfaceWrapper) GetPayrollGratuityLiability(w http.ResponseWriter, r *http.Request) {
 
@@ -36195,6 +36271,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/year-to-date/employees", wrapper.ListPayrollYearToDateEmployees)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/reports/exports", wrapper.ExportPayrollReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/tax-declaration", wrapper.GetMyTaxDeclaration)
@@ -102514,6 +102593,248 @@ func (response GetPayrollDepartmentCostdefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type ExportPayrollReportRequestObject struct {
+	Body *ExportPayrollReportJSONRequestBody
+}
+
+type ExportPayrollReportResponseObject interface {
+	VisitExportPayrollReportResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollReport200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollReport200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportPayrollReport200ResponseHeaders
+}
+
+func (response ExportPayrollReport200JSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReport401ApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReport403ApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReport404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReport404ApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReport409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReport409ApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReport422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReport422ApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReport429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollReport429ApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollReportdefaultApplicationProblemPlusJSONResponse) VisitExportPayrollReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPayrollGratuityLiabilityRequestObject struct {
 	Params GetPayrollGratuityLiabilityParams
 }
@@ -136409,6 +136730,9 @@ type StrictServerInterface interface {
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(ctx context.Context, request GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error)
+	// ExportPayrollReport Export a payroll table as CSV
+	// (POST /payroll/reports/exports)
+	ExportPayrollReport(ctx context.Context, request ExportPayrollReportRequestObject) (ExportPayrollReportResponseObject, error)
 	// GetPayrollGratuityLiability Gratuity liability on a day
 	// (GET /payroll/reports/gratuity)
 	GetPayrollGratuityLiability(ctx context.Context, request GetPayrollGratuityLiabilityRequestObject) (GetPayrollGratuityLiabilityResponseObject, error)
@@ -145905,6 +146229,37 @@ func (sh *strictHandler) GetPayrollDepartmentCost(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPayrollDepartmentCostResponseObject); ok {
 		if err := validResponse.VisitGetPayrollDepartmentCostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollReport operation middleware
+func (sh *strictHandler) ExportPayrollReport(w http.ResponseWriter, r *http.Request) {
+	var request ExportPayrollReportRequestObject
+
+	var body ExportPayrollReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollReport(ctx, request.(ExportPayrollReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollReportResponseObject); ok {
+		if err := validResponse.VisitExportPayrollReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

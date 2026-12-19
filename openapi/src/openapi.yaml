@@ -409,6 +409,8 @@ paths:
     $ref: paths/payroll.yaml#/report-year-to-date
   /payroll/reports/year-to-date/employees:
     $ref: paths/payroll.yaml#/report-ytd-employees
+  /payroll/reports/exports:
+    $ref: paths/payroll.yaml#/report-exports
   /me/tax-declaration:
     $ref: paths/payroll.yaml#/me-tax-declaration
   /me/tax-declaration/submit:
@@ -1098,6 +1100,11 @@ x-acube-permission-catalogue:
     {
       description: "Export a run's statutory files (ECR, ESI upload and register, professional tax register) and the Form 130 draft as private files, under the export limits; never implied by payroll.runs.manage (owner decision D-08). Sensitive.",
       matrix: "Payroll: statutory files export (X for payroll)",
+    }
+  payroll.reports.export:
+    {
+      description: "Export the payroll register, the journal and the payroll reports' tables as private CSV files, under the export limits; never implied by reading payroll (owner decision D-08). Sensitive.",
+      matrix: "Payroll: register, journal and reports export (X for payroll)",
     }
   payroll.runs.approve:
     {

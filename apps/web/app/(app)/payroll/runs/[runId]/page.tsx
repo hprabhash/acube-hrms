@@ -22,6 +22,7 @@ export default async function PayrollRunRoute({ params }: { params: Promise<{ ru
             canManage={can("payroll.runs.manage")}
             canApprove={can("payroll.runs.approve")}
             canExportBankAdvice={holdsForAllBranches(session.permissions, "payroll.bank_advice.export")}
+            canExportReports={can("payroll.reports.export")}
           />
         ) : (
           <NoAccess what="payroll runs" />

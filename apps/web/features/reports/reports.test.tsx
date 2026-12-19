@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { Reports } from "./reports";
-import { csvField, periodProblem, toCsv } from "./reports-client";
+import { periodProblem } from "./reports-client";
 
 const hq = { id: "b1", name: "Chennai head office" };
 const eng = { id: "d1", name: "Engineering" };
@@ -102,7 +102,7 @@ function api(exportReply: [number, unknown?] = [200, { exportId: "x1", fileId: "
 }
 
 describe("report helpers", () => {
-  it("checks the period and writes safe CSV", () => {
+  it("checks the period (the CSV's rules are the API's: csvfile_test.go)", () => {
     expect(periodProblem("2026-01-01", "2026-12-31")).toBeNull();
     expect(periodProblem("2026-02-01", "2026-01-31")).toBe(
       "The last day is on or after the first.",
@@ -111,10 +111,6 @@ describe("report helpers", () => {
       "A report covers at most 366 days.",
     );
     expect(periodProblem("2025-01-01", "2026-01-01")).toBeNull();
-    expect(csvField('Kaveri, "Retail"')).toBe('"Kaveri, ""Retail"""');
-    expect(csvField("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
-    expect(csvField(6.5)).toBe("6.5");
-    expect(toCsv(["A", "B"], [["x", 1]])).toBe("A,B\r\nx,1\r\n");
   });
 });
 

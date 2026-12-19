@@ -28,6 +28,8 @@ export function ExportFileButton({
   openUrl,
   forbidden,
   label = "Export CSV",
+  disabled = false,
+  rows = "rows",
 }: {
   api: ApiClient;
   /** Asks the API to make the file. */
@@ -35,6 +37,10 @@ export function ExportFileButton({
   openUrl: (url: string) => void;
   forbidden: string;
   label?: string;
+  /** Until the table to export is on screen. */
+  disabled?: boolean;
+  /** What the export counts, for the row limit's words (export-messages.ts). */
+  rows?: string;
 }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -50,7 +56,7 @@ export function ExportFileButton({
       <button
         type="button"
         className={buttonClass}
-        disabled={busy}
+        disabled={busy || disabled}
         onClick={async () => {
           setBusy(true);
           setProblem(null);
@@ -59,7 +65,7 @@ export function ExportFileButton({
           if (r.kind === "ok") {
             setMade({ fileId: r.data.fileId, rows: r.data.rows });
             await open(r.data.fileId);
-          } else setProblem(exportFailure(r, forbidden));
+          } else setProblem(exportFailure(r, forbidden, rows));
           setBusy(false);
         }}
       >

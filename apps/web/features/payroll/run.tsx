@@ -65,7 +65,7 @@ import {
   runLine,
   runLines,
   runRefusal,
-  runRegister,
+  exportPayrollReport,
   runVariance,
   setLossOfPay,
   unlockRefusal,
@@ -76,9 +76,9 @@ import {
   type PayrollRunLineDetail,
   type PayrollRunVariance,
 } from "./payroll-client";
-import { download } from "@/features/reports/reports-client";
 import { downloadLink } from "@/features/files/documents-client";
 import { exportRefusal } from "@/features/files/export-messages";
+import { exportFailure } from "@/features/files/export-button";
 import { isWebUrl } from "@/features/files/file-parts";
 import { OpenRunDialog } from "./open-run";
 import { afterCutoffKind, afterCutoffReference } from "./pay-cycle-logic";
@@ -95,11 +95,9 @@ import {
   monthName,
   employedIn,
   fileStem,
-  journalCsv,
   paidToLine,
   pfPartText,
   previousPeriod,
-  registerCsv,
   reviewChecks,
   runName,
   runSteps,
@@ -147,6 +145,7 @@ export function PayrollRunPage({
   canManage,
   canApprove,
   canExportBankAdvice = false,
+  canExportReports = false,
   openUrl = (url) => window.location.assign(url),
 }: {
   api: ApiClient;
@@ -155,6 +154,8 @@ export function PayrollRunPage({
   canApprove: boolean;
   /** payroll.bank_advice.export for all branches (D-08): without it no bank advice is offered. */
   canExportBankAdvice?: boolean;
+  /** payroll.reports.export (D-08): the register and the journal. */
+  canExportReports?: boolean;
   openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
@@ -229,34 +230,31 @@ export function PayrollRunPage({
     setProblem(`The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`);
   }
 
-  // The register and the journal are both made from the register the API returns.
+  // The register and the journal (D-08, Z-09b3b): the API makes each from the run's register, with
+  // its checks, as a private export file of the caller's, opened through a 5-minute link.
   async function saveExport(what: "register" | "journal") {
     const word = what === "register" ? "Register" : "Journal";
     setBusy(what);
     setProblem(null);
     setNotice(null);
-    const r = await runRegister(api, runId);
+    const r = await exportPayrollReport(api, { report: what, runId });
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setProblem(
         r.kind === "conflict" && r.code === "not_approved"
           ? `The ${what} is ready once the run is approved.`
-          : `Nothing was exported. ${refusal(r)} Try ${word} again.`,
+          : `Nothing was exported. ${exportFailure(r, "You need the payroll reports export permission to export. Ask an administrator.", "lines")} Try ${word} again.`,
       );
       return;
     }
-    try {
-      const name = `payroll-${what}-${fileStem(run)}.csv`;
-      download(name, what === "register" ? registerCsv(r.data) : journalCsv(r.data));
-      setNotice(`${word} saved as ${name}.`);
-    } catch {
-      setProblem(
-        what === "register"
-          ? "The register's lines do not add up to the run's totals, so nothing was saved. Reload the page and try again; if it happens again, tell your administrator."
-          : "Nothing was exported. The journal could not be built from the register. Reload the page and try Journal again; if it happens again, tell your administrator.",
-      );
-    }
+    setNotice(
+      `${word} saved as ${r.data.fileName}: ${r.data.rows} ${r.data.rows === 1 ? "row" : "rows"}. Only you can download it; it is deleted after 24 hours.`,
+    );
+    const l = await downloadLink(api, r.data.fileId);
+    if (l.kind === "signed_out") return goToSignIn();
+    if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
+    setProblem(`The ${what} file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} Try ${word} again.`);
   }
 
   // The lock chip's title, as the design's "November locked · unlock needs admin approval";
@@ -340,7 +338,7 @@ export function PayrollRunPage({
                 Off-cycle
               </button>
             )}
-            {(run.status === "approved" || run.status === "disbursed") && (
+            {canExportReports && (run.status === "approved" || run.status === "disbursed") && (
               <button
                 type="button"
                 className={buttonClass}
@@ -353,7 +351,7 @@ export function PayrollRunPage({
                 Register
               </button>
             )}
-            {(run.status === "approved" || run.status === "disbursed") && (
+            {canExportReports && (run.status === "approved" || run.status === "disbursed") && (
               <button
                 type="button"
                 className={buttonClass}

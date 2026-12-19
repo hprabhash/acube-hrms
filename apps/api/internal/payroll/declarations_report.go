@@ -17,12 +17,28 @@ import (
 
 // GetPayrollTaxDeclarationsReport reports the tax year's submissions (the current one by default).
 func (h *Handlers) GetPayrollTaxDeclarationsReport(ctx context.Context, req api.GetPayrollTaxDeclarationsReportRequestObject) (api.GetPayrollTaxDeclarationsReportResponseObject, error) {
-	out := api.TaxDeclarationsReport{Rows: []api.TaxDeclarationsReportRow{}}
+	var out api.TaxDeclarationsReport
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		if out, err = taxDeclarationsOf(ctx, tx, b, req.Params.TaxYear); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_report.tax_declarations_viewed", "payroll_report", "")
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollTaxDeclarationsReport200JSONResponse{Body: out}, nil
+}
+
+// taxDeclarationsOf reads a tax year's declarations; the caller audits: the view, or the export (Z-09b3b).
+func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int) (api.TaxDeclarationsReport, error) {
+	out := api.TaxDeclarationsReport{Rows: []api.TaxDeclarationsReportRow{}}
+	err := func() error {
 		if err := needSalaryRead(ctx, tx); err != nil {
 			return err
 		}
-		year, err := taxYearOf(ctx, tx, req.Params.TaxYear)
+		year, err := taxYearOf(ctx, tx, taxYear)
 		if err != nil {
 			return err
 		}
@@ -83,10 +99,7 @@ func (h *Handlers) GetPayrollTaxDeclarationsReport(ctx context.Context, req api.
 		if n := len(out.Rows); n > 0 {
 			out.Totals.Average80C = (c80 / statutory.Paise(n)).String()
 		}
-		return audit(ctx, tx, b, "payroll_report.tax_declarations_viewed", "payroll_report", "")
-	})
-	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetPayrollTaxDeclarationsReport200JSONResponse{Body: out}, nil
+		return nil
+	}()
+	return out, err
 }

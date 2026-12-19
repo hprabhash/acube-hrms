@@ -19,13 +19,14 @@ export default async function PayrollReportsPage() {
       <PageMain>
         <PageHeader
           title="Payroll reports"
-          description="Approved payroll by month, department and employee, and today's salary structure. Every report is a CSV download; reading one is recorded in the audit log."
+          description="Approved payroll by month, department and employee, and today's salary structure. With the export permission, every report is a CSV file only you can download, for 24 hours; reading or exporting one is recorded in the audit log."
         />
         {canRuns || canSalary ? (
           <PayrollReportsScreen
             csrfToken={session.csrfToken}
             canRuns={canRuns}
             canSalary={canSalary}
+            canExport={can("payroll.reports.export")}
             today={businessDate(session.organization.timezone)}
           />
         ) : (

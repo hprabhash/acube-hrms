@@ -2144,3 +2144,35 @@ GratuityEstimate:
       $ref: "#/Rupees"
     capped:
       type: boolean
+PayrollReportExportRequest:
+  type: object
+  additionalProperties: false
+  required: [report]
+  description: >-
+    A payroll table to export as CSV (owner decision D-08), with what its GET takes: the register
+    and the journal of an approved or paid run (runId); cost by department for a month (period);
+    one employee's year to date (employeeId, taxYear); the tax declarations of a tax year (taxYear,
+    the current one by default); gratuity on a day (asOf, today by default); the salary structure
+    today. A missing field is 422 required at its pointer.
+  properties:
+    report:
+      type: string
+      enum: [register, journal, department_cost, salary_structure, year_to_date, tax_declarations, gratuity]
+    runId:
+      type: string
+      format: uuid
+    period:
+      type: string
+      pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      description: The month, YYYY-MM.
+    employeeId:
+      type: string
+      format: uuid
+    taxYear:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+      description: The year the tax year starts in.
+    asOf:
+      type: string
+      format: date

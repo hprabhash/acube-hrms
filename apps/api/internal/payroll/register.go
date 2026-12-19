@@ -7,18 +7,36 @@ package payroll
 import (
 	"context"
 
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 )
 
 func (h *Handlers) GetPayrollRegister(ctx context.Context, req api.GetPayrollRegisterRequestObject) (api.GetPayrollRegisterResponseObject, error) {
-	out := api.PayrollRegister{Lines: []api.PayrollRunLineDetail{}}
+	var out api.PayrollRegister
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		var err error
+		if out, err = registerOf(ctx, tx, b, req.RunId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.register_viewed", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollRegister200JSONResponse{Body: out}, nil
+}
+
+// registerOf reads an approved or paid run's register; the caller audits: the view, or the export (Z-09b3b).
+func registerOf(ctx context.Context, tx db.Tx, b db.Binding, runID openapi_types.UUID) (api.PayrollRegister, error) {
+	out := api.PayrollRegister{Lines: []api.PayrollRunLineDetail{}}
+	err := func() error {
 		if err := needRunRead(ctx, tx); err != nil {
 			return err
 		}
-		r, err := readRun(ctx, tx, req.RunId)
+		r, err := readRun(ctx, tx, runID)
 		if err != nil {
 			return err
 		}
@@ -26,7 +44,7 @@ func (h *Handlers) GetPayrollRegister(ctx context.Context, req api.GetPayrollReg
 			return module.Conflict("not_approved", "The register is ready once the run is approved; until then its figures can change.")
 		}
 		out.Run = r
-		lines, err := readLines(ctx, tx, req.RunId, nil)
+		lines, err := readLines(ctx, tx, runID, nil)
 		if err != nil {
 			return err
 		}
@@ -53,10 +71,7 @@ func (h *Handlers) GetPayrollRegister(ctx context.Context, req api.GetPayrollReg
 			}
 			out.Lines = append(out.Lines, d)
 		}
-		return audit(ctx, tx, b, "payroll_run.register_viewed", "payroll_run", req.RunId.String())
-	})
-	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
-		return pr, err
-	}
-	return api.GetPayrollRegister200JSONResponse{Body: out}, nil
+		return nil
+	}()
+	return out, err
 }

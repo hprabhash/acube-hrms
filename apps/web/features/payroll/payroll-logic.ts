@@ -4,7 +4,6 @@
 // salary register's total row, which adds each column in whole paise and must equal the
 // totals the API gave the run, or no file is made (registerCsv).
 import type { Schemas } from "@acube/api-client";
-import { toCsv } from "@/features/reports/reports-client";
 
 type Run = Schemas["PayrollRun"];
 export type RunLike = Pick<Run, "status" | "computedAt" | "approvedAt" | "disbursedAt" | "youComputed" | "totals">;
@@ -258,112 +257,8 @@ export function paidToLine(t: Schemas["PayrollRunTotals"]): string {
   return parts.join(" · ");
 }
 
-/** An approved run's register as CSV: a column per earning (in the order they first appear),
- * the employee's deductions, net pay and the employer's contributions, then a total row.
- * Throws when a line's earnings do not make its gross, its deductions and net do not make its
- * gross, or the lines do not add up to the run's totals, so a wrong file is never saved. */
-export function registerCsv(reg: Schemas["PayrollRegister"]): string {
-  const earnings: string[] = [];
-  const names = new Map<string, string>();
-  for (const l of reg.lines)
-    for (const i of l.items)
-      if (i.kind === "earning" && !names.has(i.code)) {
-        names.set(i.code, i.name);
-        earnings.push(i.code);
-      }
-  const earned = (l: Schemas["PayrollRunLineDetail"], code: string) =>
-    l.items.filter((i) => i.kind === "earning" && i.code === code).reduce((a, i) => a + paise(i.value), 0n);
-  for (const l of reg.lines) {
-    const items = earnings.reduce((a, code) => a + earned(l, code), 0n);
-    if (items !== paise(l.gross) || paise(l.deductions) + paise(l.net) !== paise(l.gross))
-      throw new Error(`The register's line for ${l.employee.code} does not add up.`);
-  }
-  const money = (l: Schemas["PayrollRunLineDetail"]) => [
-    ...earnings.map((code) => rupees(earned(l, code))),
-    l.gross, l.epf, l.esi, l.pt, l.lwf, l.tds, l.otherDeductions, l.deductions, l.net,
-  ];
-  const employer = (l: Schemas["PayrollRunLineDetail"]) => [l.employer.epf, l.employer.eps, l.employer.edli, l.employer.pfAdmin, l.employer.esi, l.employer.lwf];
-  const width = earnings.length + 9;
-  const sums = Array<bigint>(width + 6).fill(0n);
-  const rows = reg.lines.map((l) => {
-    const amounts = [...money(l), ...employer(l)];
-    amounts.forEach((v, i) => (sums[i] = (sums[i] ?? 0n) + paise(v)));
-    return [l.employee.code, l.employee.name, l.branch ?? "", l.paidDays, l.lopDays, ...money(l), l.held ? "Yes" : "No", ...employer(l)];
-  });
-  const t = reg.run.totals;
-  const employerSum = sums.slice(width).reduce((a, b) => a + b, 0n);
-  if (
-    reg.lines.length !== t.employees ||
-    sums[earnings.length] !== paise(t.gross) ||
-    sums[earnings.length + 7] !== paise(t.deductions) ||
-    sums[earnings.length + 8] !== paise(t.net) ||
-    employerSum !== paise(t.employerContributions)
-  )
-    throw new Error("The register's lines do not add up to the run's totals.");
-  const held = reg.lines.filter((l) => l.held).length;
-  const header = [
-    "Employee code", "Employee", "Branch", "Paid days", "Loss-of-pay days", ...earnings.map((c) => names.get(c) ?? c),
-    "Gross earnings", "Employee PF", "Employee ESI", "Professional tax", "Employee LWF", "TDS", "Other deductions", "Total deductions", "Net pay", "Held",
-    "Employer EPF", "EPS", "EDLI", "PF admin", "Employer ESI", "Employer LWF",
-  ];
-  const total = [
-    `Total (${reg.lines.length} ${reg.lines.length === 1 ? "employee" : "employees"})`, "", "", "", "",
-    ...sums.slice(0, width).map(rupees), String(held), ...sums.slice(width).map(rupees),
-  ];
-  return toCsv(header, [...rows, total]);
-}
-
-// ---- The payroll journal (PAY-011, IMP-089) ----
-
-/** An approved run as one balanced journal entry, in a generic CSV (the Tally and Zoho Books
- * formats wait on BR-INT-001). Debits: each earning, then the employer's contributions.
- * Credits: net pay (held pay apart) and each statutory payable. The ledger names are
- * provisional defaults. Only a register that adds up (registerCsv's checks) makes a journal,
- * and the entry must balance, or it throws. Zero lines are left out. */
-export function journalCsv(reg: Schemas["PayrollRegister"]): string {
-  registerCsv(reg);
-  const sum = (f: (l: Schemas["PayrollRunLineDetail"]) => string, only = (_: Schemas["PayrollRunLineDetail"]) => true) =>
-    reg.lines.filter(only).reduce((a, l) => a + paise(f(l)), 0n);
-  const earnings = new Map<string, { name: string; total: bigint }>();
-  for (const l of reg.lines)
-    for (const i of l.items)
-      if (i.kind === "earning") {
-        const e = earnings.get(i.code) ?? { name: i.name, total: 0n };
-        e.total += paise(i.value);
-        earnings.set(i.code, e);
-      }
-  const debits: [string, bigint][] = [
-    ...[...earnings.values()].map((e): [string, bigint] => [`Salaries and wages: ${e.name}`, e.total]),
-    ["Employer provident fund (EPF and EPS)", sum((l) => l.employer.epf) + sum((l) => l.employer.eps)],
-    ["Employer EDLI contribution", sum((l) => l.employer.edli)],
-    ["PF administration charges", sum((l) => l.employer.pfAdmin)],
-    ["Employer ESI contribution", sum((l) => l.employer.esi)],
-    ["Employer LWF contribution", sum((l) => l.employer.lwf)],
-  ];
-  const pf = sum((l) => l.epf) + sum((l) => l.employer.epf) + sum((l) => l.employer.eps) + sum((l) => l.employer.edli) + sum((l) => l.employer.pfAdmin);
-  const credits: [string, bigint][] = [
-    ["Net salaries payable", sum((l) => l.net, (l) => !l.held)],
-    ["Held salaries payable", sum((l) => l.net, (l) => l.held)],
-    ["Provident fund payable", pf],
-    ["ESI payable", sum((l) => l.esi) + sum((l) => l.employer.esi)],
-    ["Professional tax payable", sum((l) => l.pt)],
-    ["TDS payable", sum((l) => l.tds)],
-    ["LWF payable", sum((l) => l.lwf) + sum((l) => l.employer.lwf)],
-    ["Other deductions recovered", sum((l) => l.otherDeductions)],
-  ];
-  const dr = debits.reduce((a, [, v]) => a + v, 0n);
-  const cr = credits.reduce((a, [, v]) => a + v, 0n);
-  if (dr !== cr) throw new Error("The journal does not balance.");
-  const date = reg.run.payDate;
-  const voucher = `PAYROLL-${reg.run.period}`;
-  const narration = `Payroll for ${monthName(reg.run.period)}`;
-  const rows = [
-    ...debits.filter(([, v]) => v !== 0n).map(([ledger, v]) => [date, voucher, ledger, rupees(v), "", narration]),
-    ...credits.filter(([, v]) => v !== 0n).map(([ledger, v]) => [date, voucher, ledger, "", rupees(v), narration]),
-    ["", "", "Total", rupees(dr), rupees(cr), ""],
-  ];
-  return toCsv(["Date", "Voucher", "Ledger", "Debit", "Credit", "Narration"], rows);
-}
+// The register and the journal as CSV are made by the API (D-08, Z-09b3b):
+// apps/api/internal/payroll/payroll_csv.go.
 
 // ---- The bank advice (PAY-011, IMP-088; owner decision Q-28) ----
 
