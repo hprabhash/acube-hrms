@@ -2882,3 +2882,17 @@ RED first:
 | Integration | `go test -tags integration -run Settlement ./internal/payroll/`, which asserts "Employer details" in the served PDF | ok |
 | Integration | `go test -tags integration ./internal/exits/ ./internal/settlementdoc/` | ok |
 | Vet | `go vet` on the three packages | clean |
+
+### IMP-212: appraiser picker and sign-in warning (KL-167, 2026-12-19)
+
+- **RED:**
+  - `TestAppraisalOwnAndAppraiser` failed with "no warning for an appraiser who cannot sign in".
+  - The vitest "finds an appraiser outside the cycle…" failed: no "Find the appraiser" field.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/appraisals/` | ok |
+| Contract | `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Web | `vitest run features/appraisals/` | 13 passed |
+| Web | `tsc --noEmit` and `pnpm run lint` | clean |
+| Not run | the mock Playwright suite (its fixtures gained the field) | final gate |

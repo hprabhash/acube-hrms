@@ -8055,6 +8055,8 @@ export type components = {
         readonly Appraisal: {
             /** @description Who rates; null until HR names one. */
             readonly appraiser: components["schemas"]["AppraisalPerson"] | null;
+            /** @description HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167). */
+            readonly appraiserCannotSignIn: boolean;
             /** @description The caller is HR covering the employee (not their own) and the rating is not in yet. */
             readonly canChangeAppraiser: boolean;
             /** @description The caller is the appraiser and may rate now (or change the rating before the sign-off). */
@@ -8187,6 +8189,8 @@ export type components = {
         /** @description One appraisal in HR's list of a cycle; no review, no rating. */
         readonly AppraisalRow: {
             readonly appraiser: components["schemas"]["AppraisalPerson"] | null;
+            /** @description HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167). */
+            readonly appraiserCannotSignIn: boolean;
             readonly canChangeAppraiser: boolean;
             readonly canSignOff: boolean;
             readonly employee: components["schemas"]["AppraisalPerson"];
@@ -21865,7 +21869,8 @@ export interface operations {
                      *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *           "signedOffAt": null,
                      *           "canSignOff": true,
-                     *           "canChangeAppraiser": false
+                     *           "canChangeAppraiser": false,
+                     *           "appraiserCannotSignIn": false
                      *         }
                      *       ]
                      *     }
@@ -22075,7 +22080,8 @@ export interface operations {
                      *       "canSelfReview": false,
                      *       "canRate": false,
                      *       "canSignOff": true,
-                     *       "canChangeAppraiser": false
+                     *       "canChangeAppraiser": false,
+                     *       "appraiserCannotSignIn": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Appraisal"];
@@ -22134,7 +22140,8 @@ export interface operations {
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "signedOffAt": null,
                      *       "canSignOff": false,
-                     *       "canChangeAppraiser": true
+                     *       "canChangeAppraiser": true,
+                     *       "appraiserCannotSignIn": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AppraisalRow"];
@@ -22217,7 +22224,8 @@ export interface operations {
                      *       "canSelfReview": false,
                      *       "canRate": false,
                      *       "canSignOff": false,
-                     *       "canChangeAppraiser": false
+                     *       "canChangeAppraiser": false,
+                     *       "appraiserCannotSignIn": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Appraisal"];
@@ -27072,7 +27080,8 @@ export interface operations {
                      *           "canSelfReview": false,
                      *           "canRate": false,
                      *           "canSignOff": false,
-                     *           "canChangeAppraiser": false
+                     *           "canChangeAppraiser": false,
+                     *           "appraiserCannotSignIn": false
                      *         }
                      *       ]
                      *     }
@@ -27156,7 +27165,8 @@ export interface operations {
                      *       "canSelfReview": false,
                      *       "canRate": false,
                      *       "canSignOff": false,
-                     *       "canChangeAppraiser": false
+                     *       "canChangeAppraiser": false,
+                     *       "appraiserCannotSignIn": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Appraisal"];
@@ -42153,7 +42163,8 @@ export interface operations {
                      *           "canSelfReview": false,
                      *           "canRate": true,
                      *           "canSignOff": false,
-                     *           "canChangeAppraiser": false
+                     *           "canChangeAppraiser": false,
+                     *           "appraiserCannotSignIn": false
                      *         }
                      *       ]
                      *     }
@@ -42244,7 +42255,8 @@ export interface operations {
                      *       "canSelfReview": false,
                      *       "canRate": true,
                      *       "canSignOff": false,
-                     *       "canChangeAppraiser": false
+                     *       "canChangeAppraiser": false,
+                     *       "appraiserCannotSignIn": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Appraisal"];

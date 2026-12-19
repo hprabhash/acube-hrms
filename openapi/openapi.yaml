@@ -16437,6 +16437,7 @@ paths:
                     canRate: false
                     canSignOff: false
                     canChangeAppraiser: false
+                    appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -16526,6 +16527,7 @@ paths:
                 canRate: false
                 canSignOff: false
                 canChangeAppraiser: false
+                appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -16609,6 +16611,7 @@ paths:
                     canRate: true
                     canSignOff: false
                     canChangeAppraiser: false
+                    appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -16704,6 +16707,7 @@ paths:
                 canRate: true
                 canSignOff: false
                 canChangeAppraiser: false
+                appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -16936,6 +16940,7 @@ paths:
                     signedOffAt: null
                     canSignOff: true
                     canChangeAppraiser: false
+                    appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -17175,6 +17180,7 @@ paths:
                 canRate: false
                 canSignOff: true
                 canChangeAppraiser: false
+                appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -17266,6 +17272,7 @@ paths:
                 canRate: false
                 canSignOff: false
                 canChangeAppraiser: false
+                appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -17339,6 +17346,7 @@ paths:
                 signedOffAt: null
                 canSignOff: false
                 canChangeAppraiser: true
+                appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -42126,6 +42134,7 @@ components:
         - canRate
         - canSignOff
         - canChangeAppraiser
+        - appraiserCannotSignIn
       properties:
         id:
           type: string
@@ -42175,6 +42184,9 @@ components:
         canChangeAppraiser:
           type: boolean
           description: The caller is HR covering the employee (not their own) and the rating is not in yet.
+        appraiserCannotSignIn:
+          type: boolean
+          description: "HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167)."
     Appraisals:
       type: object
       required:
@@ -42302,6 +42314,7 @@ components:
         - signedOffAt
         - canSignOff
         - canChangeAppraiser
+        - appraiserCannotSignIn
       properties:
         id:
           type: string
@@ -42328,6 +42341,9 @@ components:
           type: boolean
         canChangeAppraiser:
           type: boolean
+        appraiserCannotSignIn:
+          type: boolean
+          description: "HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167)."
     AppraisalCycleDetail:
       type: object
       required:

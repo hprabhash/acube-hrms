@@ -4938,6 +4938,9 @@ type Appraisal struct {
 	// Appraiser Who rates; null until HR names one.
 	Appraiser *AppraisalPerson `json:"appraiser"`
 
+	// AppraiserCannotSignIn HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167).
+	AppraiserCannotSignIn bool `json:"appraiserCannotSignIn"`
+
 	// CanChangeAppraiser The caller is HR covering the employee (not their own) and the rating is not in yet.
 	CanChangeAppraiser bool `json:"canChangeAppraiser"`
 
@@ -5081,13 +5084,16 @@ type AppraisalRatingInput struct {
 
 // AppraisalRow One appraisal in HR's list of a cycle; no review, no rating.
 type AppraisalRow struct {
-	Appraiser          *AppraisalPerson   `json:"appraiser"`
-	CanChangeAppraiser bool               `json:"canChangeAppraiser"`
-	CanSignOff         bool               `json:"canSignOff"`
-	Employee           AppraisalPerson    `json:"employee"`
-	Id                 openapi_types.UUID `json:"id"`
-	SelfSubmittedAt    *time.Time         `json:"selfSubmittedAt"`
-	SignedOffAt        *time.Time         `json:"signedOffAt"`
+	Appraiser *AppraisalPerson `json:"appraiser"`
+
+	// AppraiserCannotSignIn HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167).
+	AppraiserCannotSignIn bool               `json:"appraiserCannotSignIn"`
+	CanChangeAppraiser    bool               `json:"canChangeAppraiser"`
+	CanSignOff            bool               `json:"canSignOff"`
+	Employee              AppraisalPerson    `json:"employee"`
+	Id                    openapi_types.UUID `json:"id"`
+	SelfSubmittedAt       *time.Time         `json:"selfSubmittedAt"`
+	SignedOffAt           *time.Time         `json:"signedOffAt"`
 
 	// Stage Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its due date passed.
 	Stage AppraisalStage `json:"stage"`

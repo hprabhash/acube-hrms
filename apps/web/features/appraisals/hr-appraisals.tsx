@@ -16,7 +16,6 @@ import {
   FormDialog,
   LoadingRows,
   PageHeader,
-  SelectField,
   StatusPill,
   TextField,
   buttonClass,
@@ -48,6 +47,7 @@ import {
   type AppraisalStageCounts,
   type CycleDates,
 } from "./appraisals-client";
+import { PersonPicker, personLabel } from "@/features/employees/person-picker";
 import { AppraisalContent, Problem, StageStrip, refusal } from "./appraisal-parts";
 
 /** The org admin's lock on the appraisals area, as one line, or undefined. */
@@ -266,6 +266,9 @@ export function HrAppraisalCycles({ api, today }: { api: ApiClient; today: strin
   );
 }
 
+/** HR's warning when the appraiser named has no active sign-in (KL-167). */
+const cannotSignIn = (name: string) => `${name} cannot sign in yet, so they cannot rate until they can or you name someone else.`;
+
 /** One appraisal for HR: the content (every reading is audited), the appraiser and the sign-off. */
 function AppraisalDialog({
   api,
@@ -285,7 +288,11 @@ function AppraisalDialog({
   const [busy, setBusy] = useState<"sign" | "appraiser" | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [appraiserError, setAppraiserError] = useState<string | undefined>();
-  const candidates = others.filter((o) => o.employee.employeeId !== row.employee.employeeId).map((o) => ({ value: o.employee.employeeId, label: `${o.employee.name} (${o.employee.employeeCode})` }));
+  // The cycle's people stay listed (HR without the directory can still choose among them); the
+  // directory search finds anyone in post HR covers (KL-167).
+  const candidates = others
+    .filter((o) => o.employee.employeeId !== row.employee.employeeId)
+    .map((o) => ({ value: o.employee.employeeId, label: personLabel({ displayName: o.employee.name, employeeCode: o.employee.employeeCode }) }));
 
   async function sign() {
     setProblem(null);
@@ -307,7 +314,8 @@ function AppraisalDialog({
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "invalid") return setAppraiserError("Choose someone in post other than the employee.");
     if (r.kind !== "ok") return setProblem(refusal(r));
-    onChanged(`${r.data.appraiser?.name ?? "The new appraiser"} now appraises ${row.employee.name}.`);
+    const who = r.data.appraiser?.name ?? "The new appraiser";
+    onChanged(`${who} now appraises ${row.employee.name}.${r.data.appraiserCannotSignIn ? ` ${cannotSignIn(who)}` : ""}`);
   }
 
   return (
@@ -327,17 +335,26 @@ function AppraisalDialog({
             <StageStrip stage={state.data.stage} selfReview={state.data.cycle.selfReviewEnabled} />
             <AppraisalContent a={state.data} ratingHidden={state.data.stage === "hr_review" || state.data.stage === "signed_off" ? "Another HR person reads your own rating." : "Not rated yet."} />
             {problem && <Problem>{problem}</Problem>}
+            {state.data.appraiserCannotSignIn && state.data.appraiser && (
+              <p role="status" className="rounded-lg border border-ac-warning/40 bg-ac-warning/10 px-3 py-2 text-[13px] text-ac-fg">
+                {cannotSignIn(state.data.appraiser.name)}
+              </p>
+            )}
             {state.data.canChangeAppraiser && (
               <div className="grid gap-2 rounded-lg border border-ac-border px-3 py-3">
-                <SelectField
+                <PersonPicker
+                  api={api}
                   label="Appraiser"
+                  findLabel="Find the appraiser"
                   value={appraiser}
                   error={appraiserError}
-                  disabled={busy !== null}
-                  options={[{ value: "", label: "Choose the appraiser" }, ...candidates]}
-                  onChange={(e) => setAppraiser(e.target.value)}
-                  hint="Someone else in this cycle. They are told when the appraisal waits for them."
+                  emptyLabel="Choose the appraiser"
+                  status="active"
+                  accept={(p) => p.id !== row.employee.employeeId}
+                  keep={candidates}
+                  onChange={setAppraiser}
                 />
+                <p className="text-[12px] text-ac-muted">Someone in post other than the employee. They are told when the appraisal waits for them.</p>
                 <div>
                   <button type="button" className={buttonClass} disabled={busy !== null || appraiser === (row.appraiser?.employeeId ?? "")} onClick={() => void saveAppraiser()}>
                     <Busy busy={busy === "appraiser"} label="Saving…">
@@ -467,7 +484,10 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
                         <span className="font-medium text-ac-fg">{a.employee.name}</span> <span className="text-ac-muted">{a.employee.employeeCode}</span>
                         {a.employee.department && <span className="block text-[12px] text-ac-muted">{a.employee.department}</span>}
                       </td>
-                      <td className="py-2 pr-3 text-ac-fg-2">{a.appraiser ? a.appraiser.name : <span className="text-ac-warning">None yet</span>}</td>
+                      <td className="py-2 pr-3 text-ac-fg-2">
+                        {a.appraiser ? a.appraiser.name : <span className="text-ac-warning">None yet</span>}
+                        {a.appraiser && a.appraiserCannotSignIn && <span className="block text-[12px] text-ac-warning">Cannot sign in</span>}
+                      </td>
                       <td className="py-2 pr-3">
                         <StatusPill status={pill.status} label={pill.label} />
                       </td>

@@ -78,6 +78,8 @@ type row struct {
 	Stage              string
 	CanSignOff         bool
 	CanChangeAppraiser bool
+	// KL-167: HR is warned when the appraiser cannot sign in to rate.
+	AppraiserCannotSignIn bool
 }
 
 type detail struct {
@@ -327,7 +329,22 @@ func TestAppraisalOwnAndAppraiser(t *testing.T) {
 	if nr.Appraiser == nil || nr.Appraiser.EmployeeId != ashaEmployee {
 		t.Fatalf("new appraiser: %+v", nr)
 	}
-	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'appraisal.appraiser_changed'`); n != 1 {
+	if nr.AppraiserCannotSignIn {
+		t.Fatal("Asha signs in: no warning")
+	}
+	// KL-167: an appraiser in post with no sign-in is accepted, and HR is warned.
+	e.Exec(`INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date)
+		VALUES ('00000000-0000-7000-8000-000000001a03', $1, 'ATS-000422', 'Nila', 'N', '2025-03-03')`, apitest.TenantA)
+	e.Exec(`INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+		VALUES ($1, '00000000-0000-7000-8000-000000001a03', '2025-03-03', $2, $3, $4)`, apitest.TenantA, headOffice, department, designation)
+	nr = apitest.JSON[row](t, e.Do(http.MethodPut, "/api/v1/hr/appraisals/"+mo.Id+"/appraiser", hr, map[string]any{"appraiserEmployeeId": "00000000-0000-7000-8000-000000001a03"}), 200)
+	if !nr.AppraiserCannotSignIn {
+		t.Fatalf("no warning for an appraiser who cannot sign in: %+v", nr)
+	}
+	if got := apitest.JSON[row](t, e.Do(http.MethodGet, "/api/v1/hr/appraisals/"+mo.Id, hr, nil), 200); !got.AppraiserCannotSignIn {
+		t.Fatal("the appraisal itself carries the warning")
+	}
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'appraisal.appraiser_changed'`); n != 2 {
 		t.Fatalf("%d appraiser audits", n)
 	}
 }

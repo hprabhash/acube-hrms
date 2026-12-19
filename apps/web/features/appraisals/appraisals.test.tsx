@@ -260,6 +260,38 @@ describe("HrAppraisalCycle", () => {
     ]);
   });
 
+  it("finds an appraiser outside the cycle and warns when they cannot sign in (KL-167)", async () => {
+    const nila = { employeeId: "e7", employeeCode: "ATS-000422", name: "Nila N", department: null };
+    let changed = false;
+    const { api: a, calls } = api((c) => {
+      if (c.url === "/hr/appraisal-cycles/c1")
+        return [200, { ...detail, appraisals: [rows[0], changed ? { ...rows[1], appraiser: nila, appraiserCannotSignIn: true } : rows[1]] }, { etag: '"1"' }];
+      if (c.url === "/employees")
+        return [200, { data: [{ id: "e7", employeeCode: "ATS-000422", displayName: "Nila N", firstName: "Nila", lastName: "N", preferredName: null, workEmail: null, status: "active", position: null }], nextCursor: null }];
+      if (c.url === "/hr/appraisals/a2" && c.method === "GET")
+        return [200, appraisal({ id: "a2", employee: ravi, appraiser: changed ? nila : null, stage: "manager_review", canChangeAppraiser: true, appraiserCannotSignIn: changed })];
+      if (c.url === "/hr/appraisals/a2/appraiser") {
+        changed = true;
+        return [200, { ...rows[1], appraiser: nila, appraiserCannotSignIn: true }];
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    render(<HrAppraisalCycle api={a} cycleId="c1" manage />);
+    await user.click(await screen.findByRole("button", { name: "Name appraiser Ravi K" }));
+    let dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Find the appraiser"), "Nila");
+    await waitFor(() => expect(calls.some((c) => c.url === "/employees" && new URLSearchParams(c.search).get("q") === "Nila")).toBe(true));
+    await user.selectOptions(within(dialog).getByLabelText("Appraiser"), await within(dialog).findByRole("option", { name: "Nila N · ATS-000422" }));
+    await user.click(within(dialog).getByRole("button", { name: "Save appraiser" }));
+    expect(await screen.findByText("Nila N now appraises Ravi K. Nila N cannot sign in yet, so they cannot rate until they can or you name someone else.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT" && JSON.stringify(c.body) === JSON.stringify({ appraiserEmployeeId: "e7" }))).toBe(true);
+    expect(await screen.findByText("Cannot sign in")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Open Ravi K" }));
+    dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByText(/Nila N cannot sign in yet/)).toBeTruthy();
+  });
+
   it("closes the cycle with If-Match after saying what stays unsigned", async () => {
     const { api: a, calls } = api((c) => {
       if (c.url === "/hr/appraisal-cycles/c1") return [200, detail, { etag: '"1"' }];

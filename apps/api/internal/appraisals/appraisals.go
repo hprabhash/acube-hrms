@@ -238,6 +238,7 @@ var appraisalSelect = `SELECT ` + cycleCols + `,
 	e.id, e.employee_code, e.first_name || ' ' || e.last_name, ` + department("e") + `,
 	m.id, m.employee_code, m.first_name || ' ' || m.last_name, ` + department("m") + `,
 	app.bound_user_covers_employee('appraisals.manage', a.employee_id), ` + overdue + `,
+	coalesce((SELECT u.status = 'active' FROM users u WHERE u.tenant_id = m.tenant_id AND u.id = m.user_id), false),
 	r.rating, r.comments, r.rated_at, ru.display_name
 	FROM appraisals a
 	JOIN appraisal_cycles c ON c.tenant_id = a.tenant_id AND c.id = a.cycle_id
@@ -261,13 +262,13 @@ func readAppraisals(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail 
 		var stage string
 		var mID *openapi_types.UUID
 		var mCode, mName, mDept *string
-		var covers, late bool
+		var covers, late, signsIn bool
 		var rating *int
 		var comments, ratedBy *string
 		var ratedAt *time.Time
 		a.Cycle, err = scanCycle(rows, &a.Id, &stage, &a.SelfReview, &a.SelfSubmittedAt, &a.SignedOffAt, &a.SignedOffBy,
 			&a.Employee.EmployeeId, &a.Employee.EmployeeCode, &a.Employee.Name, &a.Employee.Department,
-			&mID, &mCode, &mName, &mDept, &covers, &late, &rating, &comments, &ratedAt, &ratedBy)
+			&mID, &mCode, &mName, &mDept, &covers, &late, &signsIn, &rating, &comments, &ratedAt, &ratedBy)
 		if err != nil {
 			return nil, err
 		}
@@ -283,6 +284,8 @@ func readAppraisals(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail 
 			a.Rating = &api.AppraisalRating{Rating: *rating, Label: label, Comments: *comments, RatedAt: *ratedAt, RatedBy: ratedBy}
 		}
 		flag(&a, me, covers, late)
+		// KL-167: only HR covering the employee learns that the appraiser cannot sign in.
+		a.AppraiserCannotSignIn = covers && !same(me, a.Employee.EmployeeId) && a.Appraiser != nil && !signsIn
 		out = append(out, a)
 	}
 	return out, rows.Err()
@@ -317,7 +320,8 @@ func readAppraisal(ctx context.Context, tx db.Tx, me *openapi_types.UUID, id ope
 
 func rowOf(a api.Appraisal) api.AppraisalRow {
 	return api.AppraisalRow{Id: a.Id, Employee: a.Employee, Appraiser: a.Appraiser, Stage: a.Stage, SelfSubmittedAt: a.SelfSubmittedAt,
-		SignedOffAt: a.SignedOffAt, CanSignOff: a.CanSignOff, CanChangeAppraiser: a.CanChangeAppraiser}
+		SignedOffAt: a.SignedOffAt, CanSignOff: a.CanSignOff, CanChangeAppraiser: a.CanChangeAppraiser,
+		AppraiserCannotSignIn: a.AppraiserCannotSignIn}
 }
 
 // held is an appraisal locked for a change, with its cycle's state.

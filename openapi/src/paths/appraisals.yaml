@@ -140,6 +140,7 @@ _appraisal: &appraisal
   canRate: false
   canSignOff: false
   canChangeAppraiser: false
+  appraiserCannotSignIn: false
 _row: &row
   id: 00000000-0000-7000-8000-00000000a7c2
   employee: *asha
@@ -149,6 +150,7 @@ _row: &row
   signedOffAt: null
   canSignOff: true
   canChangeAppraiser: false
+  appraiserCannotSignIn: false
 _settings: &settings
   ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded]
   selfReviewEnabled: true
