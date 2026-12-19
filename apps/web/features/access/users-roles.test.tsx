@@ -94,6 +94,67 @@ describe("RolesPanel", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("offers no editing without access.roles.assign", async () => {
+    const { api } = server();
+    render(<RolesPanel api={api} />);
+    await screen.findByRole("list", { name: "Roles" });
+    expect(screen.queryByRole("button", { name: /Edit permissions/ })).toBeNull();
+  });
+
+  it("edits a role's permissions: every catalogue code, use and may assign apart, saved against the version (IMP-218)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server({
+      on: (c) =>
+        c.method === "PUT" && c.url === "/roles/r-pm/permissions"
+          ? [200, { ...roles[2], version: 3, permissions: [{ code: "holidays.view", scope: "all", branchIds: [] }, { code: "projects.master.view", scope: "all", branchIds: [] }] }]
+          : undefined,
+    });
+    render(<RolesPanel api={api} canEdit />);
+    await user.click(within(await screen.findByRole("list", { name: "Roles" })).getByRole("button", { name: /Project manager/ }));
+    await user.click(screen.getByRole("button", { name: "Edit permissions for Project manager" }));
+    const table = screen.getByRole("table", { name: "Permissions in the Project manager role" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    await user.click(within(table).getByRole("checkbox", { name: "Use holidays.view" }));
+    await user.click(within(table).getByRole("checkbox", { name: "May assign projects.master.view" }));
+    expect(screen.getByText("2 permission changes for Project manager. Holders get them at their next request.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Edit permissions for Project manager" }));
+    await user.click(within(screen.getByRole("table", { name: "Permissions in the Project manager role" })).getByRole("checkbox", { name: "Use holidays.view" }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Project manager saved. Holders get the new permissions at their next request.");
+    expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
+      version: 2,
+      permissions: [
+        { code: "holidays.view", kind: "use" },
+        { code: "projects.master.view", kind: "use" },
+      ],
+    });
+  });
+
+  it("says when a change waits for a second administrator, and shows refusals and a stale version", async () => {
+    const user = userEvent.setup();
+    let reply: Reply = [202, { requestId: "q9", status: "pending" }];
+    const { api } = server({ on: (c) => (c.method === "PUT" ? reply : undefined) });
+    render(<RolesPanel api={api} canEdit />);
+    await user.click(within(await screen.findByRole("list", { name: "Roles" })).getByRole("button", { name: /Project manager/ }));
+    const edit = async () => {
+      await user.click(screen.getByRole("button", { name: "Edit permissions for Project manager" }));
+      await user.click(within(screen.getByRole("table", { name: "Permissions in the Project manager role" })).getByRole("checkbox", { name: "Use employees.records.view" }));
+      await user.click(screen.getByRole("button", { name: "Save changes" }));
+    };
+    await edit();
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "This change needs a second approval. A request was created under Security requests; Project manager stays as it is until it is approved.",
+    );
+    reply = [403, { status: 403, code: "delegation_self" }];
+    await edit();
+    expect((await screen.findByRole("alert")).textContent).toBe("You can't change your own access. Ask another administrator.");
+    reply = [412, { status: 412 }];
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Project manager changed since you opened it. Discard, then edit again.");
+  });
+
   it("says so when the roles can't be seen", async () => {
     const { api } = server({ on: (c) => (c.url === "/roles" ? [403, { status: 403, code: "forbidden" }] : undefined) });
     render(<RolesPanel api={api} />);

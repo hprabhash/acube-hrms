@@ -11,8 +11,8 @@ function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function RolesScreen({ csrfToken }: { csrfToken: string }) {
-  return <RolesPanel api={useApi(csrfToken)} />;
+export function RolesScreen({ csrfToken, canEdit }: { csrfToken: string; canEdit: boolean }) {
+  return <RolesPanel api={useApi(csrfToken)} canEdit={canEdit} />;
 }
 
 export function PeopleScreen({
@@ -30,7 +30,8 @@ export function PeopleScreen({
 }
 
 export function SecurityRequestsScreen({ csrfToken, timeZone, grants, actions }: { csrfToken: string; timeZone: string; grants: boolean; actions: boolean }) {
-  return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} grants={grants} actions={actions} />;
+  // Role changes are decided by the same holders as role grants (access.roles.assign).
+  return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} grants={grants} actions={actions} changes={grants} />;
 }
 
 export function LiveSessionsScreen({ csrfToken, timeZone, canManage }: { csrfToken: string; timeZone: string; canManage: boolean }) {

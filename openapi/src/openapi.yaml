@@ -193,6 +193,16 @@ paths:
     $ref: paths/access.yaml#/account-action-request-reject
   /account-action-requests/{requestId}/cancel:
     $ref: paths/access.yaml#/account-action-request-cancel
+  /roles/{roleId}/permissions:
+    $ref: paths/access.yaml#/role-permissions
+  /role-change-requests:
+    $ref: paths/access.yaml#/role-change-requests
+  /role-change-requests/{requestId}/approve:
+    $ref: paths/access.yaml#/role-change-request-approve
+  /role-change-requests/{requestId}/reject:
+    $ref: paths/access.yaml#/role-change-request-reject
+  /role-change-requests/{requestId}/cancel:
+    $ref: paths/access.yaml#/role-change-request-cancel
   /role-grant-requests:
     $ref: paths/access.yaml#/role-grant-requests
   /role-grant-requests/{requestId}/approve:

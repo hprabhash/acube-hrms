@@ -118,7 +118,7 @@ roles:
     operationId: listRoles
     tags: [Access]
     summary: Roles
-    description: The organization's roles and their permissions. Roles cannot be created or edited yet (custom roles are a later decision, ADR-008).
+    description: The organization's roles and their permissions. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; new roles cannot be created (custom roles are a later decision, ADR-008).
     x-acube-authorization:
       permission: access.roles.view
       scopes: [all]
@@ -498,7 +498,7 @@ live-sessions:
               $ref: "../components/access.yaml#/LiveSessionList"
             example:
               data:
-                - id: 00000000-0000-7000-8000-0000000000d1
+                - id: 00000000-0000-7000-8000-0000000216a1
                   user: { userId: 00000000-0000-7000-8000-0000000000a3, displayName: Karthik Raman, email: karthik@tenant-a.example }
                   createdAt: "2026-12-19T03:10:00Z"
                   lastSeenAt: "2026-12-19T04:42:00Z"
@@ -672,7 +672,7 @@ account-action-requests:
               $ref: "../components/access.yaml#/AccountActionRequestList"
             example:
               data:
-                - id: 00000000-0000-7000-8000-0000000000e1
+                - id: 00000000-0000-7000-8000-0000000217a1
                   action: reactivate
                   target: { userId: 00000000-0000-7000-8000-0000000000a3, displayName: Karthik Raman, email: karthik@tenant-a.example }
                   requestedBy: { userId: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
@@ -762,6 +762,204 @@ account-action-request-cancel:
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
     x-acube-audit: account_action.cancelled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+role-permissions:
+  parameters:
+    - name: roleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: changeRolePermissions
+    tags: [Access]
+    summary: Change a role's permissions
+    description: >-
+      Replaces the role's permission set (RBAC-003; v16 11.12), bound to the version shown (`412`
+      when it differs). A change that makes holders administrators in effect, or adds may assign or
+      use of a sensitive code (Triggers A to C), becomes a request for a second administrator
+      (`202`); anything else applies at once (`200`, the role with its new version). Refusals are
+      `403` with `delegation_self` (you hold the role), `delegation_branch_scope`,
+      `delegation_missing_may_assign`, `delegation_last_admin` or `restricted_actor`, recorded in the
+      audit log; the same set is `409 no_change`.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_change.applied
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RolePermissionChange"
+          example:
+            version: 2
+            permissions:
+              - { code: employees.directory.view, kind: use }
+              - { code: projects.view, kind: use }
+    responses:
+      <<: *guarded
+      "200":
+        description: Applied.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/Role"
+            example:
+              id: 00000000-0000-7000-8000-0000000000c6
+              key: project_manager
+              name: Project manager
+              isSystem: true
+              permissions:
+                - { code: employees.directory.view, scope: all, branchIds: [] }
+                - { code: projects.view, scope: all, branchIds: [] }
+              mayAssign: []
+              version: 3
+      "202":
+        description: A second approval is needed; a request was created.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/PendingRequest"
+            example:
+              requestId: 00000000-0000-7000-8000-0000000218a1
+              status: pending
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+
+role-change-requests:
+  get:
+    operationId: listRoleChangeRequests
+    tags: [Access]
+    summary: Security requests for role changes
+    description: >-
+      The organization's role changes that need a second approval (v16 11.12; design 04-04;
+      IMP-218), newest first, at most 200, with what is added and removed. Each carries what the
+      caller may do with it. Pending only by default.
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, all]
+          default: pending
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/RoleChangeRequestList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000218a1
+                  role: { id: 00000000-0000-7000-8000-0000000000c6, name: Project manager }
+                  baseVersion: 2
+                  versionNow: 2
+                  added: [{ code: employees.records.view, kind: use }]
+                  removed: []
+                  triggers: [C]
+                  requestedBy: { userId: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+                  requestedAt: "2026-12-19T04:42:00Z"
+                  status: pending
+                  decidedBy: null
+                  decidedAt: null
+                  decisionReason: null
+                  invalidationCause: null
+                  mayDecide: true
+                  mayCancel: false
+                  viewerRole: other
+      "422": *r422
+
+role-change-request-approve:
+  parameters: *grantRequestParam
+  post:
+    operationId: approveRoleChangeRequest
+    tags: [Access]
+    summary: Approve a role change request
+    description: >-
+      Applies the change, bound to the role version it was made against (`412` when the role has
+      changed since). The database checks the requester again. A caller who may not decide gets
+      `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request
+      is `409 already_decided`, an invalidated one `409 request_invalidated`.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_change.approved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleGrantApproval"
+          example:
+            roleVersion: 2
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+
+role-change-request-reject:
+  parameters: *grantRequestParam
+  post:
+    operationId: rejectRoleChangeRequest
+    tags: [Access]
+    summary: Reject a role change request
+    description: Rejects it with a reason (1 to 500 characters), recorded in the audit log. The same approver rules as approval apply.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_change.rejected
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleGrantRejection"
+          example:
+            reason: Keep records viewing with HR.
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+role-change-request-cancel:
+  parameters: *grantRequestParam
+  post:
+    operationId: cancelRoleChangeRequest
+    tags: [Access]
+    summary: Cancel your role change request
+    description: The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.
+    security: *unsafe
+    x-acube-authorization: *rolesAssign
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: role_change.cancelled
     responses:
       <<: *guarded
       "204": *r204

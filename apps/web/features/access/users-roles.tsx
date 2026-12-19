@@ -38,6 +38,7 @@ import {
   getUser,
   revokeRole,
   signOutEverywhere,
+  changeRolePermissions,
   type Account,
   type Grant,
   type Permission,
@@ -116,7 +117,25 @@ const tdClass = "px-4 py-3 align-middle";
 
 // ---- 04-01 Roles and permissions ----
 
-export function RolesPanel({ api }: { api: ApiClient }) {
+type Draft = { use: Set<string>; assign: Set<string> };
+
+/** How many pairs differ between a role and a draft of it. */
+const changeCount = (use: Set<string>, assign: Set<string>, d: Draft) =>
+  [...d.use].filter((c) => !use.has(c)).length +
+  [...use].filter((c) => !d.use.has(c)).length +
+  [...d.assign].filter((c) => !assign.has(c)).length +
+  [...assign].filter((c) => !d.assign.has(c)).length;
+
+/** The draft as the API takes it: sorted by code, then kind. */
+const pairsOf = (d: Draft) =>
+  [...[...d.use].map((code) => ({ code, kind: "use" as const })), ...[...d.assign].map((code) => ({ code, kind: "may_assign" as const }))].sort(
+    (a, b) => a.code.localeCompare(b.code) || a.kind.localeCompare(b.kind),
+  );
+
+/** Roles & permissions (04-01). With access.roles.assign, a role's permission set can be edited
+ * (IMP-218, RBAC-003): every catalogue code, use and may assign apart, saved against the version
+ * shown; a gated change becomes a request for a second administrator. The database decides. */
+export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?: boolean }) {
   const [state, reload] = useLoad(async () => {
     const [roles, perms] = await Promise.all([listRoles(api), listPermissions(api)]);
     if (roles.kind !== "ok") return roles;
@@ -124,6 +143,10 @@ export function RolesPanel({ api }: { api: ApiClient }) {
     return { kind: "ok" as const, data: { roles: roles.data, perms: perms.data } };
   }, [api]);
   const [selected, setSelected] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading roles" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -131,10 +154,54 @@ export function RolesPanel({ api }: { api: ApiClient }) {
   if (roles.length === 0) return <EmptyState title="No roles yet" />;
   const role = roles.find((r) => r.id === selected) ?? roles[0]!;
   const catalogue = new Map(perms.map((p) => [p.code, p]));
-  const codes = Array.from(new Set([...role.permissions.map((p) => p.code), ...role.mayAssign])).sort();
   const use = new Set(role.permissions.map((p) => p.code));
   const assign = new Set(role.mayAssign);
-  const sensitive = codes.some((c) => catalogue.get(c)?.sensitive);
+  // While editing, every catalogue code is offered; otherwise the role's own.
+  const codes = draft ? perms.map((p) => p.code).sort() : Array.from(new Set([...use, ...assign])).sort();
+  const sensitive = codes.some((c) => (draft ? draft.use.has(c) || draft.assign.has(c) : true) && catalogue.get(c)?.sensitive);
+  const changes = draft ? changeCount(use, assign, draft) : 0;
+
+  const pick = (id: string) => {
+    if (draft && changes > 0) return setProblem("Save or discard your changes first.");
+    setDraft(null);
+    setProblem(null);
+    setSelected(id);
+  };
+  const toggle = (kind: keyof Draft, code: string) =>
+    setDraft((d) => {
+      if (!d) return d;
+      const next = new Set(d[kind]);
+      if (next.has(code)) next.delete(code);
+      else next.add(code);
+      return { ...d, [kind]: next };
+    });
+  async function save() {
+    if (!draft) return;
+    setSaving(true);
+    setProblem(null);
+    setMessage("");
+    const r = await changeRolePermissions(api, role.id, role.version, pairsOf(draft));
+    setSaving(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      setDraft(null);
+      setMessage(
+        isPending(r.data)
+          ? `This change needs a second approval. A request was created under Security requests; ${role.name} stays as it is until it is approved.`
+          : `${role.name} saved. Holders get the new permissions at their next request.`,
+      );
+      return reload();
+    }
+    setProblem(
+      r.kind === "forbidden"
+        ? refusalMessage(r.code)
+        : r.kind === "stale"
+          ? `${role.name} changed since you opened it. Discard, then edit again.`
+          : r.kind === "conflict" && r.code === "no_change"
+            ? "Nothing to save: the permissions are the same as now."
+            : failMessage(r),
+    );
+  }
 
   return (
     <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
@@ -151,7 +218,7 @@ export function RolesPanel({ api }: { api: ApiClient }) {
               <button
                 type="button"
                 aria-pressed={r.id === role.id}
-                onClick={() => setSelected(r.id)}
+                onClick={() => pick(r.id)}
                 className={cn(
                   "flex w-full items-center gap-3 px-5 py-3 text-left outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                   r.id === role.id && "bg-ac-selected",
@@ -176,8 +243,30 @@ export function RolesPanel({ api }: { api: ApiClient }) {
           </h2>
           {role.isSystem && <Tag>Default</Tag>}
           {sensitive && <Tag tone="sensitive">Sensitive role</Tag>}
+          {canEdit && !draft && (
+            <button
+              type="button"
+              className={cn(buttonClass, "ml-auto")}
+              aria-label={`Edit permissions for ${role.name}`}
+              onClick={() => {
+                setMessage("");
+                setProblem(null);
+                setDraft({ use: new Set(use), assign: new Set(assign) });
+              }}
+            >
+              Edit permissions
+            </button>
+          )}
           <p className="w-full text-[13px] text-ac-muted">Version {role.version}</p>
         </div>
+        <p role="status" className={cn("text-[13px] text-ac-fg", message && "mx-5 mt-4 rounded-lg bg-ac-success-soft px-4 py-3")}>
+          {message}
+        </p>
+        {problem && (
+          <p role="alert" className="mx-5 mt-4 rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            {problem}
+          </p>
+        )}
         <div className="p-5">
           <Note tone="info" title="Use and may assign are separate rights">
             <strong className="font-semibold text-ac-fg">Use</strong> lets holders do the action. <strong className="font-semibold text-ac-fg">May assign</strong> lets holders give
@@ -214,10 +303,18 @@ export function RolesPanel({ api }: { api: ApiClient }) {
                   </th>
                   <td className={cn(tdClass, "text-ac-fg")}>{catalogue.get(c)?.description ?? c}</td>
                   <td className={tdClass}>
-                    <Tick on={use.has(c)} label="Use" />
+                    {draft ? (
+                      <input type="checkbox" checked={draft.use.has(c)} onChange={() => toggle("use", c)} aria-label={`Use ${c}`} className="size-4 accent-ac-primary" />
+                    ) : (
+                      <Tick on={use.has(c)} label="Use" />
+                    )}
                   </td>
                   <td className={tdClass}>
-                    <Tick on={assign.has(c)} label="May assign" />
+                    {draft ? (
+                      <input type="checkbox" checked={draft.assign.has(c)} onChange={() => toggle("assign", c)} aria-label={`May assign ${c}`} className="size-4 accent-ac-primary" />
+                    ) : (
+                      <Tick on={assign.has(c)} label="May assign" />
+                    )}
                   </td>
                   <td className={tdClass}>{catalogue.get(c)?.sensitive && <Tag tone="sensitive">Sensitive</Tag>}</td>
                 </tr>
@@ -225,9 +322,37 @@ export function RolesPanel({ api }: { api: ApiClient }) {
             </tbody>
           </table>
         </Scroll>
-        <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
-          {codes.length} permission {codes.length === 1 ? "code" : "codes"} · sensitive codes need a second approval when granted · roles can&apos;t be edited yet
-        </p>
+        {draft ? (
+          <div className="flex flex-wrap items-center gap-2 border-t border-ac-border bg-ac-surface-2 px-5 py-3">
+            <span className="min-w-0 flex-1 text-[13px] text-ac-fg-2">
+              {changes === 0
+                ? "No changes yet. Adding a sensitive permission, or may assign for one, needs a second approval."
+                : `${changes} permission ${changes === 1 ? "change" : "changes"} for ${role.name}. Holders get them at their next request.`}
+            </span>
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={saving}
+              onClick={() => {
+                setDraft(null);
+                setProblem(null);
+              }}
+            >
+              Discard
+            </button>
+            {changes > 0 && (
+              <button type="button" className={primaryClass} disabled={saving} onClick={() => void save()}>
+                <Busy busy={saving} label="Saving…">
+                  Save changes
+                </Busy>
+              </button>
+            )}
+          </div>
+        ) : (
+          <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
+            {codes.length} permission {codes.length === 1 ? "code" : "codes"} · sensitive codes need a second approval when granted or added to a role
+          </p>
+        )}
       </section>
     </div>
   );

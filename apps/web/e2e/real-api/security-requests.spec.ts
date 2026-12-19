@@ -122,3 +122,35 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   panel = await openSekar(page);
   await expect(panel.getByRole("button", { name: "Disable sign-in" })).toBeVisible();
 });
+
+test("a role change that adds a sensitive permission waits for a second administrator (IMP-218)", async ({ page, browser }, info) => {
+  test.setTimeout(150_000);
+  const d = domain(info.project.name);
+
+  // The first administrator gives Project manager records viewing: a request, not a change.
+  await signInWithCode(page, `secadmin1@${d}`, KEYS.secadmin1);
+  await page.goto("/admin/users?tab=roles");
+  const main = page.getByRole("main");
+  await main.getByRole("list", { name: "Roles" }).getByRole("button", { name: /Project manager/ }).click();
+  await main.getByRole("button", { name: "Edit permissions for Project manager" }).click();
+  await main.getByRole("table", { name: "Permissions in the Project manager role" }).getByRole("checkbox", { name: "Use employees.records.view" }).check();
+  await main.getByRole("button", { name: "Save changes" }).click();
+  await expect(main.getByRole("status").filter({ hasText: "needs a second approval" })).toBeVisible();
+
+  // The second administrator approves it; the role then has the code.
+  const other = await browser.newContext();
+  const second = await other.newPage();
+  await signInWithCode(second, `secadmin2@${d}`, KEYS.secadmin2);
+  await second.goto("/admin/users?tab=requests");
+  const main2 = second.getByRole("main");
+  await main2.getByRole("button", { name: "Review Change Project manager" }).click();
+  const sheet = second.getByRole("dialog", { name: "Change Project manager" });
+  await expect(sheet.getByText("Use of employees.records.view")).toBeVisible();
+  await sheet.getByRole("button", { name: "Approve" }).click();
+  await expect(main2.getByRole("status")).toContainText("Approved. Project manager has the new permissions.");
+  await other.close();
+
+  await page.goto("/admin/users?tab=roles");
+  await page.getByRole("main").getByRole("list", { name: "Roles" }).getByRole("button", { name: /Project manager/ }).click();
+  await expect(page.getByRole("main").getByRole("table", { name: "Permissions in the Project manager role" }).getByRole("row", { name: /employees\.records\.view/ })).toBeVisible();
+});

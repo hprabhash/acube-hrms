@@ -259,6 +259,88 @@ RequestPerson:
   properties:
     userId: { type: string, format: uuid }
     displayName: { type: string }
+PermissionPair:
+  type: object
+  required: [code, kind]
+  additionalProperties: false
+  properties:
+    code:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    kind:
+      type: string
+      enum: [use, may_assign]
+      description: "use: holders may do it. may_assign: holders may give it to others, never use it (v16 11.5)."
+RolePermissionChange:
+  type: object
+  required: [version, permissions]
+  additionalProperties: false
+  properties:
+    version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: The role version shown; a different one answers 412.
+    permissions:
+      type: array
+      maxItems: 400
+      description: The role's whole new set. Every code must be in the permission catalogue; no pair twice.
+      items:
+        $ref: "#/PermissionPair"
+RoleChangeRequest:
+  type: object
+  description: >-
+    A role change waiting for, or given, a second approval (v16 11.12; 04-04; IMP-218). The viewer
+    facts come from the database; the decision operations check every rule again.
+  required:
+    [id, role, baseVersion, versionNow, added, removed, triggers, requestedBy, requestedAt, status,
+     decidedBy, decidedAt, decisionReason, invalidationCause, mayDecide, mayCancel, viewerRole]
+  properties:
+    id: { type: string, format: uuid }
+    role:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    baseVersion: { type: integer, format: int64, description: The role version the change was made against; approval binds it. }
+    versionNow: { type: integer, format: int64 }
+    added: { type: array, items: { $ref: "#/PermissionPair" } }
+    removed: { type: array, items: { $ref: "#/PermissionPair" } }
+    triggers:
+      type: array
+      items:
+        type: string
+        enum: [A, B, C]
+    requestedBy: { $ref: "#/RequestPerson" }
+    requestedAt: { type: string, format: date-time }
+    status:
+      type: string
+      enum: [pending, approved, rejected, cancelled, invalidated]
+    decidedBy:
+      oneOf:
+        - $ref: "#/RequestPerson"
+        - type: "null"
+    decidedAt: { type: [string, "null"], format: date-time }
+    decisionReason: { type: [string, "null"], maxLength: 500 }
+    invalidationCause:
+      type: [string, "null"]
+      enum: [version_changed, other_request_approved, requester_not_entitled, null]
+    mayDecide: { type: boolean }
+    mayCancel: { type: boolean }
+    viewerRole:
+      type: string
+      enum: [requester, holder, other]
+      description: "holder: the caller holds this role, so other administrators decide."
+RoleChangeRequestList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/RoleChangeRequest"
 AccountActionRequest:
   type: object
   description: >-

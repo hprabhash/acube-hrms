@@ -174,38 +174,47 @@ func (h *Handlers) ListPermissions(ctx context.Context, _ api.ListPermissionsReq
 }
 
 func (h *Handlers) ListRoles(ctx context.Context, _ api.ListRolesRequestObject) (api.ListRolesResponseObject, error) {
-	out := []api.Role{}
+	var out []api.Role
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
 		if err := module.Need(ctx, tx, rolesView); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT r.id, r.key, r.name, r.is_system, r.permission_version,
-			coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'use'), '{}'),
-			coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'may_assign'), '{}')
-			FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
-			GROUP BY r.id ORDER BY r.name, r.id`)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var r api.Role
-			var use []string
-			if err := rows.Scan(&r.Id, &r.Key, &r.Name, &r.IsSystem, &r.Version, &use, &r.MayAssign); err != nil {
-				return err
-			}
-			r.Permissions = make([]api.PermissionGrant, 0, len(use))
-			for _, c := range use {
-				r.Permissions = append(r.Permissions, api.PermissionGrant{Code: c, Scope: api.Scope("all"), BranchIds: []openapi_types.UUID{}})
-			}
-			out = append(out, r)
-		}
-		return rows.Err()
+		var err error
+		out, err = loadRoles(ctx, tx, nil)
+		return err
 	})
 	if x, ok, err := answer(ctx, err); ok || err != nil {
 		return x, err
 	}
 	return api.ListRoles200JSONResponse{Body: api.RoleList{Data: out}}, nil
+}
+
+// loadRoles reads the company's roles with their use and may-assign codes, or one role.
+func loadRoles(ctx context.Context, tx db.Tx, only *openapi_types.UUID) ([]api.Role, error) {
+	rows, err := tx.Query(ctx, `SELECT r.id, r.key, r.name, r.is_system, r.permission_version,
+		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'use'), '{}'),
+		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'may_assign'), '{}')
+		FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
+		WHERE $1::uuid IS NULL OR r.id = $1
+		GROUP BY r.id ORDER BY r.name, r.id`, only)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.Role{}
+	for rows.Next() {
+		var r api.Role
+		var use []string
+		if err := rows.Scan(&r.Id, &r.Key, &r.Name, &r.IsSystem, &r.Version, &use, &r.MayAssign); err != nil {
+			return nil, err
+		}
+		r.Permissions = make([]api.PermissionGrant, 0, len(use))
+		for _, c := range use {
+			r.Permissions = append(r.Permissions, api.PermissionGrant{Code: c, Scope: api.Scope("all"), BranchIds: []openapi_types.UUID{}})
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // ---- Users ----

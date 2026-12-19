@@ -33,3 +33,12 @@ func (x problem) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) 
 func (x problem) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+
+// Role editing and role-change requests (IMP-218).
+func (x problem) VisitChangeRolePermissionsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitListRoleChangeRequestsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitApproveRoleChangeRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitRejectRoleChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitCancelRoleChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }

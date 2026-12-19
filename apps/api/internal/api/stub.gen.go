@@ -1708,6 +1708,22 @@ func (Unserved) UpdateRetentionSettings(context.Context, UpdateRetentionSettings
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListRoleChangeRequests(context.Context, ListRoleChangeRequestsRequestObject) (ListRoleChangeRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApproveRoleChangeRequest(context.Context, ApproveRoleChangeRequestRequestObject) (ApproveRoleChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelRoleChangeRequest(context.Context, CancelRoleChangeRequestRequestObject) (CancelRoleChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectRoleChangeRequest(context.Context, RejectRoleChangeRequestRequestObject) (RejectRoleChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListRoleGrantRequests(context.Context, ListRoleGrantRequestsRequestObject) (ListRoleGrantRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1725,6 +1741,10 @@ func (Unserved) RejectRoleGrantRequest(context.Context, RejectRoleGrantRequestRe
 }
 
 func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeRolePermissions(context.Context, ChangeRolePermissionsRequestObject) (ChangeRolePermissionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

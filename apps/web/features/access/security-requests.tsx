@@ -1,6 +1,7 @@
 "use client";
-// Users & roles › Security requests (04-04; IMP-199, IMP-217, KL-75; v16 11.7, 11.13). Role grants
-// and account actions (re-enabling a protected account) that need a second approval, in one list. The server says what this viewer may do (mayDecide, mayCancel, viewerRole) and
+// Users & roles › Security requests (04-04; IMP-199, IMP-217, IMP-218, KL-75; v16 11.7, 11.12, 11.13).
+// Role grants, role changes and account actions (re-enabling a protected account) that need a
+// second approval, in one list. The server says what this viewer may do (mayDecide, mayCancel, viewerRole) and
 // decides again on every action; the screen offers only what it was told and is never optimistic.
 import { useEffect, useRef, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
@@ -14,14 +15,19 @@ import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { formatDateTime } from "@/features/security/format";
 import {
   approveActionRequest,
+  approveChangeRequest,
   approveGrantRequest,
   cancelActionRequest,
+  cancelChangeRequest,
   cancelGrantRequest,
   listActionRequests,
+  listChangeRequests,
   listGrantRequests,
   rejectActionRequest,
+  rejectChangeRequest,
   rejectGrantRequest,
   type ActionRequest,
+  type ChangeRequest,
   type GrantRequest,
 } from "./access-client";
 import { refusalMessage } from "./access-logic";
@@ -98,7 +104,8 @@ type Item = {
   title: string;
   reviewLabel: string;
   scope: string;
-  target: { displayName: string; email: string };
+  /** The "For" column: the person, or everyone holding the role. */
+  forText: string;
   requestedBy: { displayName: string };
   requestedAt: string;
   status: GrantRequest["status"];
@@ -107,8 +114,8 @@ type Item = {
   decisionReason: string | null;
   mayDecide: boolean;
   mayCancel: boolean;
-  viewerRole: GrantRequest["viewerRole"];
-  facts: [string, string][];
+  viewerRole: GrantRequest["viewerRole"] | ChangeRequest["viewerRole"];
+  facts: [string, string | string[]][];
   invalidation: string;
   binding: { title: string; body: string };
   stale: string;
@@ -129,7 +136,9 @@ function grantItem(r: GrantRequest): Item {
     title: `Grant ${r.role.name} to ${r.target.displayName}`,
     reviewLabel: `Review Grant ${r.role.name} to ${r.target.displayName}`,
     scope: requestScope(r),
+    forText: r.target.displayName,
     facts: [
+      ["Person", `${r.target.displayName} · ${r.target.email}`],
       ["Role", `${r.role.name} · version ${r.roleVersion}`],
       ["Branches", r.allBranches ? "All branches" : r.branches.map((b) => b.name).join(", ")],
       ["Why approval", r.triggers.map((t) => WHY[t]).join("; ")],
@@ -157,7 +166,11 @@ function actionItem(r: ActionRequest): Item {
     title: `${what} for ${name}`,
     reviewLabel: `Review ${what} for ${name}`,
     scope: "Account action · second approval",
-    facts: [["Action", what]],
+    forText: name,
+    facts: [
+      ["Person", `${name} · ${r.target.email}`],
+      ["Action", what],
+    ],
     invalidation: actionInvalidationText(r),
     binding: { title: `Approval is bound to ${name}'s access as it was when asked`, body: "If their roles or sign-in change before you approve, the request becomes invalid." },
     stale: `${name}'s access changed since this list loaded. Refresh and review the request again.`,
@@ -168,6 +181,45 @@ function actionItem(r: ActionRequest): Item {
     approve: (api) => approveActionRequest(api, r.id, r.targetState),
     cancel: (api) => cancelActionRequest(api, r.id),
     reject: (api, reason) => rejectActionRequest(api, r.id, reason),
+  };
+}
+
+/** Why a role change lost its binding, in words (v16 11.12). */
+export function changeInvalidationText(r: Pick<ChangeRequest, "invalidationCause" | "role">): string {
+  const again = "Ask for a new request if it's still needed.";
+  if (r.invalidationCause === "version_changed") return `${r.role.name} changed after this request. ${again}`;
+  if (r.invalidationCause === "other_request_approved") return `Another change to ${r.role.name} was approved first. ${again}`;
+  if (r.invalidationCause === "requester_not_entitled") return `The person who asked may no longer change roles. ${again}`;
+  return `This request no longer applies. ${again}`;
+}
+
+const pairText = (p: { code: string; kind: string }) => `${p.kind === "use" ? "Use of" : "May assign"} ${p.code}`;
+
+function changeItem(r: ChangeRequest): Item {
+  const role = r.role.name;
+  const facts: [string, string | string[]][] = [["Role", `${role} · version ${r.baseVersion}`]];
+  if (r.added.length) facts.push(["Adds", r.added.map(pairText)]);
+  if (r.removed.length) facts.push(["Removes", r.removed.map(pairText)]);
+  facts.push(["Why approval", r.triggers.map((t) => WHY[t]).join("; ")]);
+  return {
+    ...r,
+    key: `c-${r.id}`,
+    what: `Change ${role}`,
+    title: `Change ${role}`,
+    reviewLabel: `Review Change ${role}`,
+    scope: `${r.added.length} added · ${r.removed.length} removed · version ${r.baseVersion}`,
+    forText: `Everyone with ${role}`,
+    facts,
+    invalidation: changeInvalidationText(r),
+    binding: { title: `Approval binds role version ${r.baseVersion}`, body: "If the role changes before you approve, the request becomes invalid." },
+    stale: `${role} changed since this list loaded. Refresh and review the request again.`,
+    approved: `Approved. ${role} has the new permissions.`,
+    cancelled: `Request cancelled. ${role} stays as it is.`,
+    rejectWhat: `${role} stays as it is.`,
+    rejected: `Rejected. ${r.requestedBy.displayName} is told the reason.`,
+    approve: (api) => approveChangeRequest(api, r.id, r.baseVersion),
+    cancel: (api) => cancelChangeRequest(api, r.id),
+    reject: (api, reason) => rejectChangeRequest(api, r.id, reason),
   };
 }
 
@@ -184,14 +236,16 @@ function decisionProblem(f: Fail, item: Item): string {
 }
 
 /** Both lists, newest first; a failure of either is the list's failure. */
-async function loadItems(api: ApiClient, filter: Filter, grants: boolean, actions: boolean): Promise<Result<Item[]>> {
-  const [g, a] = await Promise.all([
+async function loadItems(api: ApiClient, filter: Filter, grants: boolean, actions: boolean, changes: boolean): Promise<Result<Item[]>> {
+  const [g, a, c] = await Promise.all([
     grants ? listGrantRequests(api, filter) : Promise.resolve({ kind: "ok", data: [] } as Result<GrantRequest[]>),
     actions ? listActionRequests(api, filter) : Promise.resolve({ kind: "ok", data: [] } as Result<ActionRequest[]>),
+    changes ? listChangeRequests(api, filter) : Promise.resolve({ kind: "ok", data: [] } as Result<ChangeRequest[]>),
   ]);
   if (g.kind !== "ok") return g;
   if (a.kind !== "ok") return a;
-  const items = [...g.data.map(grantItem), ...a.data.map(actionItem)];
+  if (c.kind !== "ok") return c;
+  const items = [...g.data.map(grantItem), ...a.data.map(actionItem), ...c.data.map(changeItem)];
   return { kind: "ok", data: items.sort((x, y) => y.requestedAt.localeCompare(x.requestedAt)) };
 }
 
@@ -201,6 +255,7 @@ export function SecurityRequestsPanel({
   initialStatus = "pending",
   grants = true,
   actions = false,
+  changes = false,
 }: {
   api: ApiClient;
   timeZone: string;
@@ -209,9 +264,11 @@ export function SecurityRequestsPanel({
   grants?: boolean;
   /** The viewer holds users.manage: account-action requests are listed. */
   actions?: boolean;
+  /** The viewer holds access.roles.assign: role-change requests are listed too. */
+  changes?: boolean;
 }) {
   const [filter, setFilter] = useState<Filter>(initialStatus);
-  const [list, reload] = useLoad(() => loadItems(api, filter, grants, actions), [api, filter, grants, actions]);
+  const [list, reload] = useLoad(() => loadItems(api, filter, grants, actions, changes), [api, filter, grants, actions, changes]);
   const [open, setOpen] = useState<Item | null>(null);
   const [message, setMessage] = useState("");
 
@@ -277,7 +334,7 @@ export function SecurityRequestsPanel({
                       <p className="font-medium text-ac-fg">{r.what}</p>
                       <p className="text-[12px] text-ac-muted">{r.scope}</p>
                     </td>
-                    <td className="px-4 py-3 align-middle break-words text-ac-fg">{r.target.displayName}</td>
+                    <td className="px-4 py-3 align-middle break-words text-ac-fg">{r.forText}</td>
                     <td className="px-4 py-3 align-middle break-words text-ac-fg-2">{r.requestedBy.displayName}</td>
                     <td className="px-4 py-3 align-middle whitespace-nowrap text-ac-fg-2">{formatDateTime(r.requestedAt, timeZone)}</td>
                     <td className="px-4 py-3 align-middle">
@@ -374,12 +431,19 @@ function RequestSheet({
           </div>
           <div className="grid flex-1 content-start gap-4 overflow-y-auto px-5 py-4">
             <dl className="grid gap-3">
-              <Fact label="Person">
-                {r.target.displayName} · {r.target.email}
-              </Fact>
               {r.facts.map(([label, value]) => (
                 <Fact key={label} label={label}>
-                  {value}
+                  {Array.isArray(value) ? (
+                    <ul className="grid gap-0.5">
+                      {value.map((v) => (
+                        <li key={v} className="font-mono text-[12px] break-all">
+                          {v}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    value
+                  )}
                 </Fact>
               ))}
               <Fact label="Status">
@@ -401,6 +465,9 @@ function RequestSheet({
             {pending && r.mayDecide && <Callout title={r.binding.title}>{r.binding.body}</Callout>}
             {pending && !r.mayDecide && r.viewerRole === "requester" && (
               <Callout title="Waiting for another administrator">You requested this, so you can&apos;t approve it. You can cancel it.</Callout>
+            )}
+            {pending && !r.mayDecide && r.viewerRole === "holder" && (
+              <Callout title="No actions">You hold this role, so other administrators decide changes to it.</Callout>
             )}
             {pending && !r.mayDecide && r.viewerRole === "target" && (
               <Callout title="No actions">Requests about your own access are decided by other administrators.</Callout>

@@ -2976,3 +2976,22 @@ RED first:
 | Web | `vitest run features/access/` | 44 passed (the 9 grant tests unchanged) |
 | Web | `tsc`, `pnpm run lint` | clean |
 | E2E (real API) | `playwright test -c playwright.real-api.config.ts e2e/real-api/security-requests.spec.ts` | 2 passed (desktop-light, mobile-dark) |
+
+### IMP-218: role editing and role-change requests (KL-75, RBAC-003, 2026-12-19)
+
+- **RED first:**
+  - Database: `121_role_change_request_list.sql` failed because the function was missing.
+  - Go: `TestRolePermissionChanges` failed with 404.
+  - Web: two role-editor tests in `users-roles.test.tsx` and two role-change tests in `security-requests.test.tsx` failed.
+- **Test-data fix:** the database test's expected versions were 1. Inserting fixture permissions raises a role's version to 2, so the requests now use base version 2.
+- **Contract:** the example-ID rule caught IDs that were not in `docs/api/EXAMPLES.md`. Three new IDs are listed (`…216a1`, `…217a1`, `…218a1`). The IMP-216 and IMP-217 examples had reused `…d1` and `…e1`, which mean other things there; they now use their own IDs.
+- **Catalogue (test 10):** fingerprint 532 to 533 (`a6ed45aa47abe6836fbc7641bad669f0`).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | test 121, test 10 (with 00098) | pass |
+| Go | `go test -tags integration ./internal/access/` | ok |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Web | `vitest run features/access/` | 49 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (real API) | `e2e/real-api/security-requests.spec.ts` | 4 passed (2 journeys × 2 projects) |

@@ -107,5 +107,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000a7c3` | Tenant A's employee Mohan M, ATS-000042 (IMP-182) | Asha A's manager and appraiser |
 | `00000000-0000-7000-8000-0000000113f2` | Tenant A's former employee Lata L, ATS-000302 (IMP-185) | exited two months ago; the erasure examples' subject |
 | `00000000-0000-7000-8000-0000000185a1` | An erasure request for Lata L's personal data (IMP-185) | asked by Hema HR, waiting for another HR person's approval |
+| `00000000-0000-7000-8000-0000000216a1` | Karthik Raman's live session (IMP-216) | signed in this morning, last active a minute ago |
+| `00000000-0000-7000-8000-0000000217a1` | A request to re-enable Karthik Raman's sign-in (IMP-217) | asked by Asha A, waiting for a second administrator |
+| `00000000-0000-7000-8000-0000000218a1` | A request to give the Project manager role records viewing (IMP-218) | asked by Asha A, waiting for a second administrator |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

@@ -289,3 +289,81 @@ describe("SecurityRequestsPanel: account actions", () => {
     expect(calls.filter((c) => c.method === "POST").at(-1)!.url).toBe("/account-action-requests/a2/cancel");
   });
 });
+
+// IMP-218 (KL-75): role-change requests beside grants and account actions.
+const change = (over: Req = {}) => ({
+  id: "c1",
+  role: { id: "r-pm", name: "Project manager" },
+  baseVersion: 3,
+  versionNow: 3,
+  added: [{ code: "employees.records.view", kind: "use" }],
+  removed: [{ code: "holidays.view", kind: "use" }],
+  triggers: ["C"],
+  requestedBy: { userId: "u-asha", displayName: "Asha A" },
+  requestedAt: "2026-12-09T04:42:00Z",
+  status: "pending",
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  invalidationCause: null,
+  mayDecide: true,
+  mayCancel: false,
+  viewerRole: "other",
+  ...over,
+});
+
+function three(changes: Req[] | ((c: Call) => Req[]), on?: (c: Call) => Reply | undefined) {
+  return routedApi((c) => {
+    const special = on?.(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/role-grant-requests") return [200, { data: [req()] }];
+    if (c.method === "GET" && c.url === "/role-change-requests") return [200, { data: typeof changes === "function" ? changes(c) : changes }];
+    return [500];
+  });
+}
+
+describe("SecurityRequestsPanel: role changes", () => {
+  it("lists role changes with what they add and remove, and approves against the base version", async () => {
+    let decided = false;
+    const { api, calls } = three(
+      () => (decided ? [] : [change()]),
+      (c) => {
+        if (c.method === "POST" && c.url === "/role-change-requests/c1/approve") {
+          decided = true;
+          return [204];
+        }
+        return undefined;
+      },
+    );
+    const { container } = render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" changes />);
+    const table = await screen.findByRole("table", { name: "Security requests" });
+    await within(table).findByText("Change Project manager");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[1]!.textContent)).toEqual(["Everyone with Project manager", "Chitra C"]);
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(within(table).getByRole("button", { name: "Review Change Project manager" }));
+    const sheet = await screen.findByRole("dialog", { name: "Change Project manager" });
+    expect(within(sheet).getByText("Use of employees.records.view")).toBeTruthy();
+    expect(within(sheet).getByText("Use of holidays.view")).toBeTruthy();
+    expect(within(sheet).getByText("Approval binds role version 3")).toBeTruthy();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Approved. Project manager has the new permissions.");
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ roleVersion: 3 });
+  });
+
+  it("tells a holder of the role that others decide, and names an invalidation", async () => {
+    const { api } = three([
+      change({ mayDecide: false, viewerRole: "holder" }),
+      change({ id: "c2", status: "invalidated", invalidationCause: "other_request_approved", decidedAt: "2026-12-10T04:42:00Z", mayDecide: false, requestedAt: "2026-12-08T04:42:00Z" }),
+    ]);
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" changes initialStatus="all" />);
+    const reviews = await screen.findAllByRole("button", { name: "Review Change Project manager" });
+    await userEvent.click(reviews[0]!);
+    let sheet = await screen.findByRole("dialog", { name: "Change Project manager" });
+    expect(within(sheet).getByText("You hold this role, so other administrators decide changes to it.")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(reviews[1]!);
+    sheet = await screen.findByRole("dialog", { name: "Change Project manager" });
+    expect(within(sheet).getByText("Another change to Project manager was approved first. Ask for a new request if it's still needed.")).toBeTruthy();
+  });
+});

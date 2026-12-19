@@ -1,6 +1,6 @@
 // Users & roles (04-01 roles and permissions, 04-02 a person's access, 04-03 grant a role;
-// AUTH-013, RBAC-001 to RBAC-006), 04-04 Security requests for role grants (IMP-199) and account
-// actions (IMP-217), and Signed in now (IMP-216).
+// AUTH-013, RBAC-001 to RBAC-006; role editing IMP-218), 04-04 Security requests for role grants
+// (IMP-199), role changes (IMP-218) and account actions (IMP-217), and Signed in now (IMP-216).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
@@ -36,7 +36,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
           <>
             <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} />
             {tab === "roles" ? (
-              <RolesScreen csrfToken={session.csrfToken} />
+              <RolesScreen csrfToken={session.csrfToken} canEdit={can("access.roles.assign")} />
             ) : tab === "requests" ? (
               <SecurityRequestsScreen
                 csrfToken={session.csrfToken}

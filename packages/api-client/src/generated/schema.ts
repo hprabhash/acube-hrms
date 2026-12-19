@@ -7297,6 +7297,92 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/role-change-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Security requests for role changes
+         * @description The organization's role changes that need a second approval (v16 11.12; design 04-04; IMP-218), newest first, at most 200, with what is added and removed. Each carries what the caller may do with it. Pending only by default.
+         */
+        readonly get: operations["listRoleChangeRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/role-change-requests/{requestId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a role change request
+         * @description Applies the change, bound to the role version it was made against (`412` when the role has changed since). The database checks the requester again. A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
+         */
+        readonly post: operations["approveRoleChangeRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/role-change-requests/{requestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel your role change request
+         * @description The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.
+         */
+        readonly post: operations["cancelRoleChangeRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/role-change-requests/{requestId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a role change request
+         * @description Rejects it with a reason (1 to 500 characters), recorded in the audit log. The same approver rules as approval apply.
+         */
+        readonly post: operations["rejectRoleChangeRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/role-grant-requests": {
         readonly parameters: {
             readonly query?: never;
@@ -7392,10 +7478,32 @@ export type paths = {
         };
         /**
          * Roles
-         * @description The organization's roles and their permissions. Roles cannot be created or edited yet (custom roles are a later decision, ADR-008).
+         * @description The organization's roles and their permissions. A role's permissions are changed with `PUT /roles/{roleId}/permissions`; new roles cannot be created (custom roles are a later decision, ADR-008).
          */
         readonly get: operations["listRoles"];
         readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/roles/{roleId}/permissions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a role's permissions
+         * @description Replaces the role's permission set (RBAC-003; v16 11.12), bound to the version shown (`412` when it differs). A change that makes holders administrators in effect, or adds may assign or use of a sensitive code (Triggers A to C), becomes a request for a second administrator (`202`); anything else applies at once (`200`, the role with its new version). Refusals are `403` with `delegation_self` (you hold the role), `delegation_branch_scope`, `delegation_missing_may_assign`, `delegation_last_admin` or `restricted_actor`, recorded in the audit log; the same set is `409 no_change`.
+         */
+        readonly put: operations["changeRolePermissions"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -12130,6 +12238,14 @@ export type components = {
         readonly PermissionList: {
             readonly data: readonly components["schemas"]["Permission"][];
         };
+        readonly PermissionPair: {
+            readonly code: string;
+            /**
+             * @description use: holders may do it. may_assign: holders may give it to others, never use it (v16 11.5).
+             * @enum {string}
+             */
+            readonly kind: "use" | "may_assign";
+        };
         /** @description A reference to an employee, with display fields only. */
         readonly PersonRef: {
             readonly displayName: string;
@@ -13081,6 +13197,47 @@ export type components = {
              */
             readonly version: number;
         };
+        /** @description A role change waiting for, or given, a second approval (v16 11.12; 04-04; IMP-218). The viewer facts come from the database; the decision operations check every rule again. */
+        readonly RoleChangeRequest: {
+            readonly added: readonly components["schemas"]["PermissionPair"][];
+            /**
+             * Format: int64
+             * @description The role version the change was made against; approval binds it.
+             */
+            readonly baseVersion: number;
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decidedBy: components["schemas"]["RequestPerson"] | null;
+            readonly decisionReason: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @enum {string|null} */
+            readonly invalidationCause: "version_changed" | "other_request_approved" | "requester_not_entitled" | null;
+            readonly mayCancel: boolean;
+            readonly mayDecide: boolean;
+            readonly removed: readonly components["schemas"]["PermissionPair"][];
+            /** Format: date-time */
+            readonly requestedAt: string;
+            readonly requestedBy: components["schemas"]["RequestPerson"];
+            readonly role: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+            /** @enum {string} */
+            readonly status: "pending" | "approved" | "rejected" | "cancelled" | "invalidated";
+            readonly triggers: readonly ("A" | "B" | "C")[];
+            /** Format: int64 */
+            readonly versionNow: number;
+            /**
+             * @description holder: the caller holds this role, so other administrators decide.
+             * @enum {string}
+             */
+            readonly viewerRole: "requester" | "holder" | "other";
+        };
+        readonly RoleChangeRequestList: {
+            readonly data: readonly components["schemas"]["RoleChangeRequest"][];
+        };
         readonly RoleGrantApproval: {
             /**
              * Format: int64
@@ -13149,6 +13306,15 @@ export type components = {
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
+        };
+        readonly RolePermissionChange: {
+            /** @description The role's whole new set. Every code must be in the permission catalogue; no pair twice. */
+            readonly permissions: readonly components["schemas"]["PermissionPair"][];
+            /**
+             * Format: int64
+             * @description The role version shown; a different one answers 412.
+             */
+            readonly version: number;
         };
         /**
          * @description Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
@@ -15675,7 +15841,7 @@ export interface operations {
                      * @example {
                      *       "data": [
                      *         {
-                     *           "id": "00000000-0000-7000-8000-0000000000e1",
+                     *           "id": "00000000-0000-7000-8000-0000000217a1",
                      *           "action": "reactivate",
                      *           "target": {
                      *             "userId": "00000000-0000-7000-8000-0000000000a3",
@@ -26808,7 +26974,7 @@ export interface operations {
                      * @example {
                      *       "data": [
                      *         {
-                     *           "id": "00000000-0000-7000-8000-0000000000d1",
+                     *           "id": "00000000-0000-7000-8000-0000000216a1",
                      *           "user": {
                      *             "userId": "00000000-0000-7000-8000-0000000000a3",
                      *             "displayName": "Karthik Raman",
@@ -42132,6 +42298,153 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listRoleChangeRequests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: "pending" | "all";
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000218a1",
+                     *           "role": {
+                     *             "id": "00000000-0000-7000-8000-0000000000c6",
+                     *             "name": "Project manager"
+                     *           },
+                     *           "baseVersion": 2,
+                     *           "versionNow": 2,
+                     *           "added": [
+                     *             {
+                     *               "code": "employees.records.view",
+                     *               "kind": "use"
+                     *             }
+                     *           ],
+                     *           "removed": [],
+                     *           "triggers": [
+                     *             "C"
+                     *           ],
+                     *           "requestedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "requestedAt": "2026-12-19T04:42:00Z",
+                     *           "status": "pending",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionReason": null,
+                     *           "invalidationCause": null,
+                     *           "mayDecide": true,
+                     *           "mayCancel": false,
+                     *           "viewerRole": "other"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RoleChangeRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approveRoleChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "roleVersion": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleGrantApproval"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelRoleChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectRoleChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Keep records viewing with HR."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleGrantRejection"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listRoleGrantRequests: {
         readonly parameters: {
             readonly query?: {
@@ -42321,6 +42634,94 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly changeRolePermissions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly roleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "version": 2,
+                 *       "permissions": [
+                 *         {
+                 *           "code": "employees.directory.view",
+                 *           "kind": "use"
+                 *         },
+                 *         {
+                 *           "code": "projects.view",
+                 *           "kind": "use"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RolePermissionChange"];
+            };
+        };
+        readonly responses: {
+            /** @description Applied. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c6",
+                     *       "key": "project_manager",
+                     *       "name": "Project manager",
+                     *       "isSystem": true,
+                     *       "permissions": [
+                     *         {
+                     *           "code": "employees.directory.view",
+                     *           "scope": "all",
+                     *           "branchIds": []
+                     *         },
+                     *         {
+                     *           "code": "projects.view",
+                     *           "scope": "all",
+                     *           "branchIds": []
+                     *         }
+                     *       ],
+                     *       "mayAssign": [],
+                     *       "version": 3
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Role"];
+                };
+            };
+            /** @description A second approval is needed; a request was created. */
+            readonly 202: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "requestId": "00000000-0000-7000-8000-0000000218a1",
+                     *       "status": "pending"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PendingRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

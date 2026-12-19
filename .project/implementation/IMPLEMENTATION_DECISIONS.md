@@ -6219,3 +6219,21 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
 
 - **Contract (additive):** `Employee.signInStatus` is one of `none`, `invited`, `active` or `disabled`. It is read from the linked account's `users.status`, and is `none` when no account is linked. `hasSignIn` stays as it is.
 - **Profile:** a line under the position reads "No sign-in yet", "Invitation sent, not accepted yet", "Signs in" or "Sign-in disabled". Send invitation is offered only for `none` and Resend invitation only for `invited`. A disabled account is re-enabled in Users & roles, not by inviting again.
+
+### IMP-216 to IMP-218: Signed in now, account-action requests and role editing (KL-75), as built
+
+- **IMP-216, Signed in now.**
+  - `sessions` stays own-rows for `acube_app`. Live sessions are read through the definer `app.list_live_sessions` (00096): users.view, with the same scope as the user list.
+  - "Sign out" for a person is the existing `DELETE /users/{userId}/sessions`, which ends every session of theirs.
+  - The design's network column and "Sign everyone out" are left out: no network data is kept and there is no such operation.
+- **IMP-217, account-action requests.**
+  - The list is the definer `app.list_account_action_requests` (00097), for users.manage within the user scope.
+  - U-18 Option B: the target of a pending containment request never sees it (KL-21 resolved).
+  - Approval sends back `targetState`, the stored digest in base64, so a changed account answers 412 or invalidates the request, as v16 11.16 has it.
+- **IMP-218, role editing (RBAC-003, v16 11.12, built in D4).**
+  - `PUT /roles/{roleId}/permissions` replaces a role's set, bound to its version. A gated change (Triggers A to C) becomes a role-change request; anything else applies at once.
+  - The list is the definer `app.list_role_change_requests` (00098), for access.roles.assign and company-wide.
+  - Approval binds the base version.
+  - **Decision (owner autonomy, recorded):** the standard roles (`is_system`) may be edited. RBAC-002 makes them the company's only roles, since custom roles are a later decision (ADR-008), and RBAC-003 asks that org admins "see and adjust" the matrix. The design's "System role · can't be edited" would leave nothing editable.
+  - Every safety rule stays in the database: a holder may not edit their own role, D-12 all-branch scope, may-assign coverage, the last administrator, and the recovery restriction.
+  - Not built: creating custom roles (ADR-008).

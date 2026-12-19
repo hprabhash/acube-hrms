@@ -5,6 +5,18 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-19, later):** `1351245`.
+  - Done since `3aba3d7`:
+    - IMP-213 (KL-129): delegated and escalated steps on team claims and the PM dashboard;
+    - IMP-214 (KL-124): `GET /leave/work-from-home`, used by team leave and HR's leave policy page;
+    - IMP-215 (KL-81, resolved): every person choice searches the directory (`usePersonSearch`, `PersonPicker`, `PersonFind`);
+    - IMP-216 (KL-75): Users & roles > Signed in now, `GET /live-sessions` through definer `app.list_live_sessions` (00096);
+    - IMP-217 (KL-75, KL-21 resolved): account-action requests (re-enabling a protected account) listed, approved against the target state, rejected and cancelled in Security requests; `app.list_account_action_requests` (00097, U-18 kept); the real-API journey re-enables a protected account.
+  - Last migration is 00097. Catalogue fingerprint `532 ea6be358db8e0eebf5c5840ed887e431`. The last database test is 120. The Go test template is at version 97.
+  - Next:
+    1. The final gates of section 3: full Go package by package, full web suite, mock e2e, and the real API in batches (now 40+ spec files: list `e2e/real-api/`).
+    2. The perf and security pass, and item 20's final test, traceability and issues reports.
+    3. Still open, recorded: KL-75 role-change requests (needs the role editor, E8) and "Sign everyone out"; KL-128 team view (background flags); KL-61 and KL-68 need the owner.
 - **HEAD (2026-12-19):** `3aba3d7`.
   - Done since `7ee56f2`:
     - database tests renumbered (`105_role_grant_request_list` became 115, `106_trusted_device_user_agent` became 116);
