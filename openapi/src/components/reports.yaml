@@ -192,3 +192,30 @@ TimesheetReport:
       type: array
       items:
         $ref: "#/TimesheetReportRow"
+ReportExportRequest:
+  type: object
+  additionalProperties: false
+  required: [report, to]
+  description: >-
+    A report's table to export as CSV (owner decision D-08): the same report, period and filters
+    as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required)
+    and cover at most 366 days (422 too_long).
+  properties:
+    report:
+      $ref: "./saved-reports.yaml#/SavedReportKey"
+    from:
+      type: string
+      format: date
+      description: First day of the period; not for headcount.
+    to:
+      type: string
+      format: date
+      description: Last day of the period, or headcount's day.
+    branchId:
+      type: string
+      format: uuid
+      description: Only people in this branch, by their position on the last day.
+    departmentId:
+      type: string
+      format: uuid
+      description: Only people in this department, by their position on the last day.

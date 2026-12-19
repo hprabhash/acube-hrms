@@ -11071,6 +11071,64 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /reports/exports:
+    post:
+      operationId: exportReport
+      tags:
+        - Reports
+      summary: Export a report's table as CSV
+      description: "Runs the report as its GET does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: reports.export
+        scopes:
+          - branch
+          - all
+        resourceCheck: Also needs reports.view, employees.directory.view and the report's module codes, as its GET does. Counts only people the caller's grants cover.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: internal
+      x-acube-audit: report.exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportExportRequest"
+            example:
+              report: leave
+              from: "2026-12-01"
+              to: "2026-12-31"
+              branchId: 00000000-0000-7000-8000-0000000000a2
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: leave-2026-12-01-to-2026-12-31.csv
+                rows: 4
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /reports/saved:
     get:
       operationId: listSavedReports
@@ -39705,6 +39763,58 @@ components:
         - attendance
         - timesheets
       description: "The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001)."
+    ReportExportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - report
+        - to
+      description: "A report's table to export as CSV (owner decision D-08): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long)."
+      properties:
+        report:
+          $ref: "#/components/schemas/SavedReportKey"
+        from:
+          type: string
+          format: date
+          description: First day of the period; not for headcount.
+        to:
+          type: string
+          format: date
+          description: Last day of the period, or headcount's day.
+        branchId:
+          type: string
+          format: uuid
+          description: Only people in this branch, by their position on the last day.
+        departmentId:
+          type: string
+          format: uuid
+          description: Only people in this department, by their position on the last day.
+    SavedReportExport:
+      type: object
+      additionalProperties: false
+      required:
+        - exportId
+        - fileId
+        - fileName
+        - rows
+        - expiresAt
+      description: "A report's table as CSV (a saved report's, or a live report's through exportReport), run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited."
+      properties:
+        exportId:
+          type: string
+          format: uuid
+        fileId:
+          type: string
+          format: uuid
+          description: The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
+        fileName:
+          type: string
+        rows:
+          type: integer
+          minimum: 0
+        expiresAt:
+          type: string
+          format: date-time
     SavedReportPeriod:
       type: string
       enum:
@@ -39993,32 +40103,6 @@ components:
           oneOf:
             - $ref: "#/components/schemas/TimesheetReport"
             - type: "null"
-    SavedReportExport:
-      type: object
-      additionalProperties: false
-      required:
-        - exportId
-        - fileId
-        - fileName
-        - rows
-        - expiresAt
-      description: "The saved report's table as CSV, run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited."
-      properties:
-        exportId:
-          type: string
-          format: uuid
-        fileId:
-          type: string
-          format: uuid
-          description: The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
-        fileName:
-          type: string
-        rows:
-          type: integer
-          minimum: 0
-        expiresAt:
-          type: string
-          format: date-time
     SavedReportAudience:
       type: object
       additionalProperties: false

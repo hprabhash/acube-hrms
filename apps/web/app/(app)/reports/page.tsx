@@ -49,6 +49,7 @@ export default async function ReportsPage() {
             csrfToken={session.csrfToken}
             today={businessDate(session.organization.timezone)}
             available={available}
+            canExport={can("reports.export")}
           />
         ) : (
           <NoAccess what="reports" />

@@ -254,7 +254,8 @@ SavedReportExport:
   additionalProperties: false
   required: [exportId, fileId, fileName, rows, expiresAt]
   description: >-
-    The saved report's table as CSV, run under the caller's permissions, made into a private export file
+    A report's table as CSV (a saved report's, or a live report's through exportReport), run under
+    the caller's permissions, made into a private export file
     of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute
     link, and it is deleted at expiresAt (24 hours). Every export is audited.
   properties:

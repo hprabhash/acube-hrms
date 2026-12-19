@@ -84,7 +84,8 @@ $$;
 
 -- 1. The audit actions, the notification type and who runs the job.
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'report.%'),
-  'report.saved_created,report.saved_deleted,report.saved_exported,report.saved_updated,report.schedule_removed,report.schedule_set',
+  -- report.exported: a live report's export (00115, Z-09b3a).
+  'report.exported,report.saved_created,report.saved_deleted,report.saved_exported,report.saved_updated,report.schedule_removed,report.schedule_set',
   'each change and export is audited by the application');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',') FROM app.database_audit_actions WHERE action LIKE 'report.%'),
   'report.schedule_sent', 'and each send by the database');

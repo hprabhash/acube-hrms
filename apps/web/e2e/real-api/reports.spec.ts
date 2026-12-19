@@ -47,9 +47,12 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   await expect(headcount).toContainText(c.branch);
   await expect(headcount).not.toContainText("Not recorded");
 
+  // The API makes the CSV as a private export file of theirs, downloaded through a short link
+  // (D-08, Z-09b3a).
   const download = page.waitForEvent("download");
   await main.getByRole("button", { name: "Export CSV" }).click();
   const file = await download;
+  await expect(main.getByText(/Only you can download it; it is deleted after 24 hours\./)).toBeVisible();
   expect(file.suggestedFilename()).toMatch(
     /^headcount-\d{4}-\d{2}-\d{2}\.csv$/,
   );

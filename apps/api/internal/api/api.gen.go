@@ -11471,6 +11471,24 @@ type ReportDepartment struct {
 	Name string             `json:"name"`
 }
 
+// ReportExportRequest A report's table to export as CSV (owner decision D-08): the same report, period and filters as its GET. Headcount counts the people employed on `to`; the others need `from` (422 required) and cover at most 366 days (422 too_long).
+type ReportExportRequest struct {
+	// BranchId Only people in this branch, by their position on the last day.
+	BranchId *openapi_types.UUID `json:"branchId,omitempty"`
+
+	// DepartmentId Only people in this department, by their position on the last day.
+	DepartmentId *openapi_types.UUID `json:"departmentId,omitempty"`
+
+	// From First day of the period; not for headcount.
+	From *openapi_types.Date `json:"from,omitempty"`
+
+	// Report The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+	Report SavedReportKey `json:"report"`
+
+	// To Last day of the period, or headcount's day.
+	To openapi_types.Date `json:"to"`
+}
+
 // ReportItem defines model for ReportItem.
 type ReportItem struct {
 	Code string         `json:"code"`
@@ -12132,7 +12150,7 @@ type SavedReportAudience struct {
 	Data []UserRef `json:"data"`
 }
 
-// SavedReportExport The saved report's table as CSV, run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited.
+// SavedReportExport A report's table as CSV (a saved report's, or a live report's through exportReport), run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited.
 type SavedReportExport struct {
 	ExpiresAt time.Time          `json:"expiresAt"`
 	ExportId  openapi_types.UUID `json:"exportId"`
@@ -15924,6 +15942,9 @@ type UpdateAssignmentJSONRequestBody = AssignmentPatch
 // SetAssignmentRateJSONRequestBody defines body for SetAssignmentRate for application/json ContentType.
 type SetAssignmentRateJSONRequestBody = AssignmentRateCreate
 
+// ExportReportJSONRequestBody defines body for ExportReport for application/json ContentType.
+type ExportReportJSONRequestBody = ReportExportRequest
+
 // CreateSavedReportJSONRequestBody defines body for CreateSavedReport for application/json ContentType.
 type CreateSavedReportJSONRequestBody = SavedReportInput
 
@@ -17329,6 +17350,9 @@ type ServerInterface interface {
 	// GetAttendanceReport Attendance by branch and department
 	// (GET /reports/attendance)
 	GetAttendanceReport(w http.ResponseWriter, r *http.Request, params GetAttendanceReportParams)
+	// ExportReport Export a report's table as CSV
+	// (POST /reports/exports)
+	ExportReport(w http.ResponseWriter, r *http.Request)
 	// GetHeadcountReport Headcount
 	// (GET /reports/headcount)
 	GetHeadcountReport(w http.ResponseWriter, r *http.Request, params GetHeadcountReportParams)
@@ -19977,6 +20001,12 @@ func (_ Unimplemented) ListProjectRatesOn(w http.ResponseWriter, r *http.Request
 // GetAttendanceReport Attendance by branch and department
 // (GET /reports/attendance)
 func (_ Unimplemented) GetAttendanceReport(w http.ResponseWriter, r *http.Request, params GetAttendanceReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportReport Export a report's table as CSV
+// (POST /reports/exports)
+func (_ Unimplemented) ExportReport(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33489,6 +33519,20 @@ func (siw *ServerInterfaceWrapper) GetAttendanceReport(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ExportReport operation middleware
+func (siw *ServerInterfaceWrapper) ExportReport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportReport(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHeadcountReport operation middleware
 func (siw *ServerInterfaceWrapper) GetHeadcountReport(w http.ResponseWriter, r *http.Request) {
 
@@ -36055,6 +36099,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/reports/timesheet-hours", wrapper.GetTimesheetReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/reports/exports", wrapper.ExportReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/reports/saved", wrapper.ListSavedReports)
@@ -122745,6 +122792,223 @@ func (response GetAttendanceReportdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ExportReportRequestObject struct {
+	Body *ExportReportJSONRequestBody
+}
+
+type ExportReportResponseObject interface {
+	VisitExportReportResponse(w http.ResponseWriter) error
+}
+
+type ExportReport200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportReport200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportReport200ResponseHeaders
+}
+
+func (response ExportReport200JSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReport401ApplicationProblemPlusJSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReport403ApplicationProblemPlusJSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReport409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReport409ApplicationProblemPlusJSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReport422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReport422ApplicationProblemPlusJSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReport429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportReport429ApplicationProblemPlusJSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportReportdefaultApplicationProblemPlusJSONResponse) VisitExportReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHeadcountReportRequestObject struct {
 	Params GetHeadcountReportParams
 }
@@ -136433,6 +136697,9 @@ type StrictServerInterface interface {
 	// GetAttendanceReport Attendance by branch and department
 	// (GET /reports/attendance)
 	GetAttendanceReport(ctx context.Context, request GetAttendanceReportRequestObject) (GetAttendanceReportResponseObject, error)
+	// ExportReport Export a report's table as CSV
+	// (POST /reports/exports)
+	ExportReport(ctx context.Context, request ExportReportRequestObject) (ExportReportResponseObject, error)
 	// GetHeadcountReport Headcount
 	// (GET /reports/headcount)
 	GetHeadcountReport(ctx context.Context, request GetHeadcountReportRequestObject) (GetHeadcountReportResponseObject, error)
@@ -148373,6 +148640,37 @@ func (sh *strictHandler) GetAttendanceReport(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAttendanceReportResponseObject); ok {
 		if err := validResponse.VisitGetAttendanceReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportReport operation middleware
+func (sh *strictHandler) ExportReport(w http.ResponseWriter, r *http.Request) {
+	var request ExportReportRequestObject
+
+	var body ExportReportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportReport(ctx, request.(ExportReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportReportResponseObject); ok {
+		if err := validResponse.VisitExportReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

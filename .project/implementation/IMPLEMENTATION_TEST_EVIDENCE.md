@@ -3370,3 +3370,27 @@ See `docs/testing/TEST_REPORT.md`.
     - tsc and lint are clean.
     - The mocked browser specs `payroll-pages`, `statutory-filings` and `settlements-pages`: 84 passed with one worker. With several workers, unrelated pages timed out under the machine's low memory.
   - Real-API `payroll.spec.ts`, `statutory-filings.spec.ts` and `settlements.spec.ts`: 6 passed, desktop-light and mobile-dark. They cover the bank advice through the link with the full account number in the file only, batch 2 after a release, the empty ECR, the PT register, the ESI upload, the Form 130 PDF and the settlement bank advice.
+
+## Z-09b3a (D-08; KL-27 part): the live report tabs' exports under the export rules, 2026-12-20
+
+- **Red first:**
+  - Database test 137 failed before 00115: `record_export('report', …)` was not permitted. Its audit-action check then failed until 00115 registered `report.exported`.
+  - `TestReportExport` failed with 404, because no handler answered `POST /reports/exports`.
+  - Web: `reports.test.tsx`, 5 failed and 6 passed (the export, the missing permission, three refusals).
+- **Found by the gates and fixed:**
+  - The full database suite failed tests 16 and 110, which pin the application audit actions. `report.exported` was added in sort order, and both then passed alone.
+  - `check.sh` found the bundle stale after a schema description edit. It passed after rebundling.
+- **Green with 00115:**
+  - Database:
+    - Tests 10, 16, 110 and 137.
+    - 00115 Up, Down and Up on a clone.
+    - The full suite: 146 PASS lines, with tests 16 and 110 as above.
+    - Data dictionary regenerated. The sqlc, query, permission-code and audit-action checks pass (243 application names).
+  - Go:
+    - `go vet ./...` and `go vet -tags integration ./...`.
+    - Packages reports (with `TestReportExport` and `TestSavedReportExport`), serve, apitest, isolation, archtest and `platform/jobs/exports`.
+  - Contract: ALL CONTRACT CHECKS PASSED.
+  - Web:
+    - `features/reports`: 40 tests. tsc and lint are clean.
+    - Mocked `reports-pages` and `saved-reports-pages`: 12 passed with one worker.
+  - Real-API `reports.spec.ts` and `saved-reports.spec.ts`: 4 passed, desktop-light and mobile-dark. The export downloads through the link, with the private-file message.

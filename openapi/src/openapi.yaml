@@ -361,6 +361,8 @@ paths:
     $ref: paths/reports.yaml#/attendance
   /reports/timesheet-hours:
     $ref: paths/reports.yaml#/timesheet-hours
+  /reports/exports:
+    $ref: paths/reports.yaml#/exports
   /reports/saved:
     $ref: paths/saved-reports.yaml#/saved-reports
   /reports/saved/{savedReportId}:

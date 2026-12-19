@@ -6,8 +6,8 @@
 // The report on screen can be saved with its period and filters (IMP-181; RPT-002).
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { ApiClient } from "@acube/api-client";
-import { Bookmark, Download } from "lucide-react";
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { Bookmark } from "lucide-react";
 import {
   EmptyState,
   ErrorState,
@@ -18,6 +18,7 @@ import {
   cardClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { ExportFileButton } from "@/features/files/export-button";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -27,14 +28,13 @@ import {
 } from "@/features/organization/org-client";
 import {
   attendance,
-  download,
   headcount,
   leave,
   movement,
   num,
   periodProblem,
   timesheetHours,
-  toCsv,
+  exportReport,
   type AttendanceReport,
   type HeadcountReport,
   type LeaveReport,
@@ -71,18 +71,8 @@ function Bar({ value, max }: { value: number; max: number }) {
   );
 }
 
-function ExportButton({ name, make }: { name: string; make: () => string }) {
-  return (
-    <button
-      type="button"
-      className={buttonClass}
-      onClick={() => download(name, make())}
-    >
-      <Download aria-hidden="true" className="size-4" />
-      Export CSV
-    </button>
-  );
-}
+/** A report's export button for the request, or nothing without reports.export (D-08). */
+type ExportFor = ((request: Schemas["ReportExportRequest"]) => React.ReactNode) | null;
 
 const longDate = (d: string) =>
   new Intl.DateTimeFormat("en-GB", {
@@ -99,10 +89,15 @@ export function Reports({
   api,
   today,
   available,
+  canExport = false,
+  openUrl = (url) => window.location.assign(url),
 }: {
   api: ApiClient;
   today: string;
   available: ReportId[];
+  /** reports.export (D-08): without it the tables are not exported. */
+  canExport?: boolean;
+  openUrl?: (url: string) => void;
 }) {
   const [tab, setTab] = useState<ReportId>(available[0] ?? "headcount");
   const [scope, setScope] = useState<Scope>({});
@@ -157,6 +152,17 @@ export function Reports({
         : "Choose a day."
       : periodProblem(from, to);
   const period: Period = { from, to, ...scope };
+  // Z-09b3a (D-08): the API makes the file, a private export file of the viewer's.
+  const exportFor: ExportFor = canExport
+    ? (request) => (
+        <ExportFileButton
+          api={api}
+          start={() => exportReport(api, request)}
+          openUrl={openUrl}
+          forbidden="You need the report export permission to export. Ask an administrator."
+        />
+      )
+    : null;
 
   return (
     <div className="grid gap-4">
@@ -281,15 +287,15 @@ export function Reports({
           {problem}
         </p>
       ) : tab === "headcount" ? (
-        <HeadcountView api={api} on={on} scope={scope} />
+        <HeadcountView api={api} on={on} scope={scope} exportFor={exportFor} />
       ) : tab === "movement" ? (
-        <MovementView api={api} period={period} />
+        <MovementView api={api} period={period} exportFor={exportFor} />
       ) : tab === "leave" ? (
-        <LeaveView api={api} period={period} />
+        <LeaveView api={api} period={period} exportFor={exportFor} />
       ) : tab === "attendance" ? (
-        <AttendanceView api={api} period={period} />
+        <AttendanceView api={api} period={period} exportFor={exportFor} />
       ) : (
-        <TimesheetView api={api} period={period} />
+        <TimesheetView api={api} period={period} exportFor={exportFor} />
       )}
       {saving && (
         <SaveReportDialog
@@ -405,10 +411,12 @@ function HeadcountView({
   api,
   on,
   scope,
+  exportFor,
 }: {
   api: ApiClient;
   on: string;
   scope: Scope;
+  exportFor: ExportFor;
 }) {
   const [state, reload] = useLoad(
     () => headcount(api, on, scope),
@@ -425,19 +433,7 @@ function HeadcountView({
       r={r}
       exportButton={
         rows.length > 0 && (
-          <ExportButton
-            name={`headcount-${on}.csv`}
-            make={() =>
-              toCsv(
-                ["Branch", "Department", "People"],
-                rows.map((x) => [
-                  group(x.branch),
-                  group(x.department),
-                  x.total,
-                ]),
-              )
-            }
-          />
+          exportFor?.({ report: "headcount", to: on, ...scope })
         )
       }
     />
@@ -474,7 +470,7 @@ export function HeadcountResult({ r, exportButton }: Shown<HeadcountReport>) {
   );
 }
 
-function MovementView({ api, period }: { api: ApiClient; period: Period }) {
+function MovementView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
   const [state, reload] = useLoad(
     () => movement(api, period),
     [api, period.from, period.to, period.branchId, period.departmentId],
@@ -484,23 +480,11 @@ function MovementView({ api, period }: { api: ApiClient; period: Period }) {
   if (state.kind !== "ok")
     return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const r = state.data;
-  const months = Array.from(r.months);
   return (
     <MovementResult
       r={r}
       exportButton={
-        <ExportButton
-          name={`joiners-leavers-${r.from}-to-${r.to}.csv`}
-          make={() =>
-            toCsv(
-              ["Month", "Joiners", "Leavers"],
-              [
-                ...months.map((m) => [m.month, m.joiners, m.leavers]),
-                ["Total", r.joiners, r.leavers],
-              ],
-            )
-          }
-        />
+        exportFor?.({ report: "movement", ...period })
       }
     />
   );
@@ -556,7 +540,7 @@ export function MovementResult({ r, exportButton }: Shown<MovementReport>) {
   );
 }
 
-function LeaveView({ api, period }: { api: ApiClient; period: Period }) {
+function LeaveView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
   const [state, reload] = useLoad(
     () => leave(api, period),
     [api, period.from, period.to, period.branchId, period.departmentId],
@@ -571,27 +555,7 @@ function LeaveView({ api, period }: { api: ApiClient; period: Period }) {
       r={state.data}
       exportButton={
         rows.length > 0 && (
-          <ExportButton
-            name={`leave-${period.from}-to-${period.to}.csv`}
-            make={() =>
-              toCsv(
-                [
-                  "Leave type",
-                  "Approved days",
-                  "Approved requests",
-                  "Waiting requests",
-                  "People",
-                ],
-                rows.map((x) => [
-                  x.leaveType.name,
-                  x.approvedDays,
-                  x.approvedRequests,
-                  x.pendingRequests,
-                  x.people,
-                ]),
-              )
-            }
-          />
+          exportFor?.({ report: "leave", ...period })
         )
       }
     />
@@ -642,7 +606,7 @@ export function LeaveResult({ r, exportButton }: Shown<LeaveReport>) {
   );
 }
 
-function AttendanceView({ api, period }: { api: ApiClient; period: Period }) {
+function AttendanceView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
   const [state, reload] = useLoad(
     () => attendance(api, period),
     [api, period.from, period.to, period.branchId, period.departmentId],
@@ -657,25 +621,7 @@ function AttendanceView({ api, period }: { api: ApiClient; period: Period }) {
       r={state.data}
       exportButton={
         rows.length > 0 && (
-          <ExportButton
-            name={`attendance-${period.from}-to-${period.to}.csv`}
-            make={() =>
-              toCsv(
-                [
-                  "Branch",
-                  "Department",
-                  "People who checked in",
-                  "Days present",
-                ],
-                rows.map((x) => [
-                  group(x.branch),
-                  group(x.department),
-                  x.people,
-                  x.daysPresent,
-                ]),
-              )
-            }
-          />
+          exportFor?.({ report: "attendance", ...period })
         )
       }
     />
@@ -720,7 +666,7 @@ export function AttendanceResult({
   );
 }
 
-function TimesheetView({ api, period }: { api: ApiClient; period: Period }) {
+function TimesheetView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
   const [state, reload] = useLoad(
     () => timesheetHours(api, period),
     [api, period.from, period.to, period.branchId, period.departmentId],
@@ -735,27 +681,7 @@ function TimesheetView({ api, period }: { api: ApiClient; period: Period }) {
       r={state.data}
       exportButton={
         rows.length > 0 && (
-          <ExportButton
-            name={`timesheet-hours-${period.from}-to-${period.to}.csv`}
-            make={() =>
-              toCsv(
-                [
-                  "Client",
-                  "Project",
-                  "Approved hours",
-                  "Waiting hours",
-                  "People",
-                ],
-                rows.map((x) => [
-                  x.client.name,
-                  x.project.name,
-                  x.approvedHours,
-                  x.awaitingHours,
-                  x.people,
-                ]),
-              )
-            }
-          />
+          exportFor?.({ report: "timesheets", ...period })
         )
       }
     />

@@ -6458,3 +6458,19 @@ Migration 00112. Z-09 is split into four parts (ZERO_OPEN_BACKLOG): 09a the expo
    - `bankAdviceCsv`, `contentBytes` and `statutory-files.ts` are removed, because the API makes the files. Their unit test moved to Go (`TestAdviceCSV`).
 9. **Seed:** Pooja Payroll (the journeys) and the demo's Asha hold both codes.
 10. **For the owner (OPEN QUESTION recorded, not a blocker):** the Form 130 draft is one export per employee. Drafting a whole company at year end would therefore exceed `export_daily_starts` (10 a person a day, D-08) and the export rate limit (10 a session an hour). The limit is a platform parameter and can be raised for that period. A bulk draft, one export for many employees, is not built.
+
+## IMP-233 — Z-09b3a: the live report tabs' CSV exports under the export rules (owner decision D-08, 2026-12-20); DECIDED, with DEFAULTS as marked
+
+1. **The browser no longer makes a report's CSV.**
+   - Export CSV on the headcount, joiners and leavers, leave, attendance and timesheet hours tabs calls `exportReport` (`POST /reports/exports`). It sends the report, the period (headcount: its day as `to`) and the branch and department filters on screen.
+   - The API runs the same report under the viewer's access. It lays the table out as the saved-report export does (`reports.Table`, `exportName`), so the columns and file names are unchanged. It keeps the file through `app.record_export` as a private export file of the viewer's (IMP-231 item 2).
+2. **Kind and permission (migration 00115):** a new export kind, `report`, needs `reports.export`, as the saved reports' kind does. It counts in `export_daily_starts` with every other export.
+3. **Checks:**
+   - `reports.export`, then everything the report's GET needs (`reports.view`, the directory and the module's codes).
+   - A period report needs `from` (422 `required` at `/from`) and at most 366 days (422 `too_long`).
+   - 409 `export_running` or `export_limit`; 422 `too_many_rows`; 503 without storage.
+   - Rate limit `export`.
+4. **Audit:** `report.exported` (a new application audit action), with entity `export` and the export's ID, report, period and row count. It records no figures.
+5. **Web:**
+   - The tabs show Export CSV only with `reports.export`. The shared `ExportFileButton` (`features/files/export-button.tsx`) opens the file through its link and says "Exported N rows. Only you can download it; it is deleted after 24 hours.", with "Download again".
+   - The saved reports use the same button, so the code that was in saved-reports moved there.

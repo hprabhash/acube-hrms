@@ -19,6 +19,11 @@ _shared:
     "422": *r422
     "429": *r429
     default: *rDefault
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
   requestId: &requestId
     X-Request-Id:
       $ref: "../components/common.yaml#/headers/RequestId"
@@ -228,3 +233,50 @@ timesheet-hours:
                   approvedHours: 120.5
                   awaitingHours: 16
                   people: 3
+
+exports:
+  post:
+    operationId: exportReport
+    tags: [Reports]
+    summary: Export a report's table as CSV
+    description: >-
+      Runs the report as its GET does and makes its table a private CSV export file of the caller's
+      (owner decision D-08): it needs reports.export besides the report's own access; it waits
+      (409 export_running) while another export of the company runs; a person starts at most
+      export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is
+      refused (422, field error too_many_rows) and leaves no file. Download it through
+      getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report,
+      period and row count, never the figures.
+    security: *unsafe
+    x-acube-authorization:
+      permission: reports.export
+      scopes: [branch, all]
+      resourceCheck: Also needs reports.view, employees.directory.view and the report's module codes, as its GET does. Counts only people the caller's grants cover.
+    x-acube-rate-limit: export
+    x-acube-sensitivity: internal
+    x-acube-audit: report.exported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/reports.yaml#/ReportExportRequest"
+          example: { report: leave, from: "2026-12-01", to: "2026-12-31", branchId: "00000000-0000-7000-8000-0000000000a2" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The export, ready to download.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportExport"
+            example:
+              {
+                exportId: 00000000-0000-7000-8000-0000000000cf,
+                fileId: 00000000-0000-7000-8000-0000000000d3,
+                fileName: leave-2026-12-01-to-2026-12-31.csv,
+                rows: 4,
+                expiresAt: "2026-12-21T09:00:00Z",
+              }
+      "409": *r409

@@ -231,6 +231,64 @@ func TestSavedReportExport(t *testing.T) {
 	}
 }
 
+// Z-09b3a (D-08): a live report's table is exported by the API like a saved report's: its own
+// permission, a private file through the link, the export limits, audited without the figures.
+func TestReportExport(t *testing.T) {
+	e, hr, cbe, _, _ := savedSetup(t)
+	path := "/api/v1/reports/exports"
+	headcount := map[string]any{"report": "headcount", "to": "2026-12-01"}
+	apitest.Status(t, e.Do(http.MethodPost, path, cbe, headcount), 403, "reports.view alone does not export")
+	e.GrantIn(userID(t, e, "cbe@tenant-a.example"), []string{coimbatore}, "reports.export")
+	type export struct {
+		ExportID, FileID, FileName, ExpiresAt string
+		Rows                                  int
+	}
+	x := apitest.JSON[export](t, e.Do(http.MethodPost, path, cbe, headcount), 200)
+	if x.FileName != "headcount-2026-12-01.csv" || x.Rows != 1 || x.ExportID == "" || x.FileID == "" {
+		t.Fatalf("export: %+v", x)
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/files/"+x.FileID+"/download-link", hr, nil), 404, "another person cannot download it")
+	if text := string(e.Download(cbe, x.FileID)); text != "\ufeffBranch,Department,People\r\nCoimbatore,Sales,1\r\n" {
+		t.Fatalf("download: %q", text)
+	}
+	var details string
+	if err := e.D.Owner(t).QueryRow(t.Context(), `SELECT details::text FROM audit_events WHERE action = 'report.exported'`).Scan(&details); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(details, `"rows": "1"`) || !strings.Contains(details, `"reportKey": "headcount"`) || !strings.Contains(details, x.ExportID) || strings.Contains(details, "Coimbatore") {
+		t.Fatalf("audit details: %s", details)
+	}
+
+	// A period report needs its first day and at most 366 days; the module's codes still apply.
+	e.Grant(userID(t, e, "hr@tenant-a.example"), "reports.export")
+	if p := apitest.JSON[struct {
+		Errors []struct{ Pointer, Code string }
+	}](t, e.Do(http.MethodPost, path, hr, map[string]any{"report": "movement", "to": "2026-12-31"}), 422); len(p.Errors) != 1 || p.Errors[0].Pointer != "/from" {
+		t.Fatalf("no first day: %+v", p)
+	}
+	if p := apitest.JSON[struct {
+		Errors []struct{ Code string }
+	}](t, e.Do(http.MethodPost, path, hr, map[string]any{"report": "movement", "from": "2025-01-01", "to": "2026-12-31"}), 422); len(p.Errors) != 1 || p.Errors[0].Code != "too_long" {
+		t.Fatalf("too long: %+v", p)
+	}
+	m := apitest.JSON[export](t, e.Do(http.MethodPost, path, hr, map[string]any{"report": "movement", "from": "2026-01-01", "to": "2026-12-31"}), 200)
+	if m.FileName != "joiners-leavers-2026-01-01-to-2026-12-31.csv" || !strings.HasPrefix(string(e.Download(hr, m.FileID)), "\ufeffMonth,Joiners,Leavers\r\n") {
+		t.Fatalf("movement: %+v", m)
+	}
+	if n := e.Count(`SELECT count(*) FROM export_jobs WHERE kind = 'report'`); n != 2 {
+		t.Fatalf("%d report exports, want 2", n)
+	}
+
+	// The limits, as for every export: the daily starts are each person's (cbe has made one).
+	e.Exec(`UPDATE app.security_parameters SET value = 1 WHERE key = 'export_daily_starts'`)
+	if p := apitest.JSON[struct{ Code string }](t, e.Do(http.MethodPost, path, cbe, headcount), 409); p.Code != "export_limit" {
+		t.Fatalf("over the daily starts: %+v", p)
+	}
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'report.exported'`); n != 2 {
+		t.Fatalf("%d exports audited, want 2", n)
+	}
+}
+
 // IMP-180: a schedule goes to people who can open the report; it waits until the company sends
 // email, then tells each recipient once with a link, never the figures.
 func TestSavedReportSchedule(t *testing.T) {

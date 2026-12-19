@@ -43,6 +43,7 @@ func (x problem) VisitUpdateSavedReportResponse(w http.ResponseWriter) error    
 func (x problem) VisitDeleteSavedReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitRunSavedReportResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitExportSavedReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitExportReportResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitGetSavedReportAudienceResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitSetReportScheduleResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitRemoveReportScheduleResponse(w http.ResponseWriter) error   { return x.Write(w) }
@@ -753,6 +754,93 @@ func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedRep
 		return p, err
 	}
 	return api.ExportSavedReport200JSONResponse{Body: out}, nil
+}
+
+// ExportReport makes a live report's table a private export file of the caller's (Z-09b3a, D-08):
+// the report its GET would show, under the caller's binding, kept like a saved report's export.
+func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequestObject) (api.ExportReportResponseObject, error) {
+	var out api.SavedReportExport
+	err := module.Translate(h.Auth.Session(ctx, db.Write, ratelimit.Export, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		// D-08: an export needs its own permission, never only the view permission.
+		if err := module.Need(ctx, tx, "reports.export"); err != nil {
+			return err
+		}
+		body := req.Body
+		codes, known := moduleCodes[body.Report]
+		if !known {
+			return module.Invalid("/report", "invalid", "Choose a report.")
+		}
+		if err := need(ctx, tx, codes...); err != nil {
+			return err
+		}
+		r := api.SavedReportRun{SavedReport: api.SavedReport{ReportKey: body.Report}, From: body.To, To: body.To}
+		sc := scope{body.BranchId, body.DepartmentId}
+		var err error
+		if body.Report == api.SavedReportKeyHeadcount {
+			var x api.HeadcountReport
+			x, err = headcountOf(ctx, tx, body.To, sc)
+			r.Headcount = &x
+		} else {
+			if body.From == nil {
+				return module.Invalid("/from", "required", "Choose the first day of the period.")
+			}
+			if err := period(*body.From, body.To); err != nil {
+				return err
+			}
+			r.From = *body.From
+			err = runPeriod(ctx, tx, &r, sc)
+		}
+		if err != nil {
+			return err
+		}
+		header, rows := Table(r)
+		name := exportName(r)
+		params := map[string]any{"report": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02")}
+		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "report", name, "text/csv", CSV(header, rows), len(rows), params)
+		if errors.Is(err, storage.ErrUnavailable) {
+			return module.Refuse(httpx.Unavailable())
+		}
+		if err != nil {
+			return err
+		}
+		if err := exports.Refusal(outcome, "rows"); err != nil {
+			return err
+		}
+		out = api.SavedReportExport{ExportId: uuid.MustParse(m.ExportID), FileId: uuid.MustParse(m.FileID), FileName: name, Rows: len(rows), ExpiresAt: m.ExpiresAt}
+		// Who exported what and when, never the figures.
+		return db.RecordAuditDetails(ctx, tx, b, "report.exported", "export", m.ExportID, httpx.RequestIDFrom(ctx), map[string]string{
+			"reportKey": string(body.Report), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows)), "exportId": m.ExportID})
+	}))
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportReport200JSONResponse{Body: out}, nil
+}
+
+// runPeriod runs a period report into r, whose period is checked.
+func runPeriod(ctx context.Context, tx db.Tx, r *api.SavedReportRun, sc scope) error {
+	var err error
+	switch r.SavedReport.ReportKey {
+	case api.SavedReportKeyMovement:
+		var x api.MovementReport
+		x, err = movementOf(ctx, tx, r.From, r.To, sc)
+		r.Movement = &x
+	case api.SavedReportKeyLeave:
+		var x api.LeaveReport
+		x, err = leaveOf(ctx, tx, r.From, r.To, sc)
+		r.Leave = &x
+	case api.SavedReportKeyAttendance:
+		var x api.AttendanceReport
+		x, err = attendanceOf(ctx, tx, r.From, r.To, sc)
+		r.Attendance = &x
+	case api.SavedReportKeyTimesheets:
+		var x api.TimesheetReport
+		x, err = timesheetsOf(ctx, tx, r.From, r.To, sc)
+		r.Timesheets = &x
+	default:
+		err = fmt.Errorf("reports: unknown report %q", r.SavedReport.ReportKey)
+	}
+	return err
 }
 
 // ---- Schedules ----

@@ -833,3 +833,10 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R8 (removed dead code):** `bankAdviceCsv`, `contentBytes`, `statutory-files.ts` and the `BankPayment` uses. The bank advice CSV's tests moved to Go (`TestAdviceCSV`).
 - **R9 (fixed, existing flake):** the full database suite failed test 113, retention erasure, at 23:41 IST. Its two batch-limit passes ran at "now + 9 days" and "now + 9 days 1 hour", which after 11 pm IST fall on different company days. The passes are now anchored to midday and 1 pm Kolkata nine days on. The test passed alone at the same hour. The cause is the time of day, not 00114: the failing check counts retention passes by company day, and only the anchoring changed between the failing and the passing run.
 - **R10 (fixed):** the full database suite failed test 58, which pins the payroll setup codes' default holders and sensitivity. Its holders check now leaves out the two export codes, because tests 25 and 136 pin their holders. Its sensitivity check now includes them.
+
+### Z-09b3a (live report tabs' exports under D-08), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** the export runs the same `…Of` functions as the GET, under the same binding, after the same `need` and `period` checks. An export therefore cannot show more than the screen does. `record_export` checks `reports.export` again (test 137).
+- **R2 (checked):** the request carries only the report key, dates and filter IDs, never figures. The CSV is made on the server, so a browser cannot put rows into an export file.
+- **R3 (fixed, in the test):** the daily-starts check first used a limit of 2 for a person who had made one export, so it could not fail. The limit is per person; the test now uses 1.
+- **R4 (checked):** the audit names the export (entity `export`), as `audit.export_started` does, and keeps no figure or name. `TestReportExport` checks that the branch name is absent.

@@ -20,10 +20,8 @@ import {
   dangerClass,
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
+import { ExportFileButton } from "@/features/files/export-button";
 import { failMessage } from "@/lib/api-result";
-import { downloadLink } from "@/features/files/documents-client";
-import { exportRefusal } from "@/features/files/export-messages";
-import { isWebUrl } from "@/features/files/file-parts";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import {
@@ -344,64 +342,15 @@ function ScheduleSummary({
 }
 
 /** Why a saved-report export was refused, in words (D-08). */
-function exportFailure(r: Exclude<Awaited<ReturnType<typeof exportSaved>>, { kind: "ok" }>): string {
-  if (r.kind === "conflict") return exportRefusal(r.code, "rows");
-  if (r.kind === "invalid" && Object.values(r.fields).includes("too_many_rows")) return exportRefusal("too_many_rows", "rows");
-  if (r.kind === "forbidden") return "You need the report export permission to export. Ask an administrator.";
-  return failMessage(r);
-}
-
-/**
- * The saved report's export (D-08): a private CSV file of the viewer's, opened through a 5-minute
- * link; it stays downloadable by them for 24 hours.
- */
+/** The saved report's export (D-08), made by the API (features/files/export-button.tsx). */
 function ExportSavedButton({ api, id, openUrl }: { api: ApiClient; id: string; openUrl: (url: string) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [made, setMade] = useState<{ fileId: string; rows: number } | null>(null);
-  async function open(fileId: string) {
-    const l = await downloadLink(api, fileId);
-    if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
-    setMade(null);
-    setProblem(l.kind === "not_found" ? "This export has been deleted. Export again." : failMessage(l.kind === "ok" ? { kind: "error" } : l));
-  }
   return (
-    <div className="grid justify-items-end gap-1">
-      <button
-        type="button"
-        className={buttonClass}
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true);
-          setProblem(null);
-          setMade(null);
-          const r = await exportSaved(api, id);
-          if (r.kind === "ok") {
-            setMade({ fileId: r.data.fileId, rows: r.data.rows });
-            await open(r.data.fileId);
-          } else setProblem(exportFailure(r));
-          setBusy(false);
-        }}
-      >
-        <Download aria-hidden="true" className="size-4" />
-        Export CSV
-      </button>
-      {made && (
-        <p role="status" className="flex items-center gap-2 text-[12px] text-ac-text-2">
-          <span>
-            Exported {made.rows} {made.rows === 1 ? "row" : "rows"}. Only you can download it; it is deleted after 24 hours.
-          </span>
-          <button type="button" className="font-medium text-ac-accent underline-offset-2 hover:underline" onClick={() => open(made.fileId)}>
-            Download again
-          </button>
-        </p>
-      )}
-      {problem && (
-        <p role="alert" className="text-[12px] text-ac-error">
-          {problem}
-        </p>
-      )}
-    </div>
+    <ExportFileButton
+      api={api}
+      start={() => exportSaved(api, id)}
+      openUrl={openUrl}
+      forbidden="You need the report export permission to export. Ask an administrator."
+    />
   );
 }
 

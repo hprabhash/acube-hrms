@@ -26,8 +26,10 @@ const departments = {
   data: [{ ...eng, parentDepartmentId: null, status: "active", version: "1" }],
 };
 
-function api() {
+function api(exportReply: [number, unknown?] = [200, { exportId: "x1", fileId: "f1", fileName: "headcount-2026-12-12.csv", rows: 2, expiresAt: "2026-12-13T10:00:00Z" }]) {
   return routedApi((c) => {
+    if (c.url === "/reports/exports" && c.method === "POST") return exportReply;
+    if (c.url === "/files/f1/download-link") return [200, { url: "https://files.example/f1?sig=1", expiresAt: "2026-12-12T10:05:00Z" }];
     if (c.url === "/branches") return [200, branches];
     if (c.url === "/departments") return [200, departments];
     if (c.url === "/reports/headcount")
@@ -132,7 +134,6 @@ describe("Reports", () => {
     expect(screen.getByRole("heading", { name: "Headcount: 5" })).toBeTruthy();
     expect(table.textContent).toContain("Not recorded");
     expect(screen.queryByRole("button", { name: "Attendance" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Export CSV" })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
     await screen.findByRole("option", { name: "Chennai head office" });
     await userEvent.selectOptions(screen.getByLabelText(/^Branch/), "b1");
@@ -214,5 +215,54 @@ describe("Reports", () => {
     const { api: a } = api();
     render(<Reports api={a} today="2026-12-12" available={[]} />);
     expect(screen.getByText("No reports for you")).toBeTruthy();
+  });
+});
+
+// Z-09b3a (owner decision D-08): the API makes the table's CSV as a private export file of the
+// viewer's, through a 5-minute link, with its own permission; the browser no longer makes it.
+describe("the report export", () => {
+  const opened: string[] = [];
+  const openUrl = (u: string) => {
+    opened.push(u);
+  };
+
+  it("asks the API for the report on screen and opens the file", async () => {
+    opened.length = 0;
+    const { api: a, calls } = api();
+    render(<Reports api={a} today="2026-12-12" available={["headcount", "leave"]} canExport openUrl={openUrl} />);
+    await screen.findByRole("table", { name: "Headcount by branch and department" });
+    await screen.findByRole("option", { name: "Chennai head office" });
+    await userEvent.selectOptions(screen.getByLabelText(/^Branch/), "b1");
+    await screen.findByRole("table", { name: "Headcount by branch and department" });
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Exported 2 rows. Only you can download it; it is deleted after 24 hours.");
+    expect(calls.find((c) => c.url === "/reports/exports")?.body).toEqual({ report: "headcount", to: "2026-12-12", branchId: "b1" });
+    expect(opened).toEqual(["https://files.example/f1?sig=1"]);
+    await userEvent.click(screen.getByRole("button", { name: "Leave" }));
+    await screen.findByRole("table", { name: "Leave by type" });
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    await screen.findByRole("status");
+    expect(calls.filter((c) => c.url === "/reports/exports").at(-1)?.body).toEqual({ report: "leave", from: "2026-01-01", to: "2026-12-12", branchId: "b1" });
+  });
+
+  it("offers no export without the report export permission", async () => {
+    const { api: a } = api();
+    render(<Reports api={a} today="2026-12-12" available={["headcount"]} canExport={false} openUrl={openUrl} />);
+    await screen.findByRole("table", { name: "Headcount by branch and department" });
+    expect(screen.queryByRole("button", { name: "Export CSV" })).toBeNull();
+  });
+
+  it.each([
+    [[409, { code: "export_running" }], /Another export is running in your company/],
+    [[409, { code: "export_limit" }], /today's export limit/],
+    [[422, { code: "validation_failed", errors: [{ pointer: "", code: "too_many_rows", message: "x" }] }], /more than 100,000 rows/],
+  ] as [[number, unknown], RegExp][])("says why an export was refused (%j)", async (reply, words) => {
+    opened.length = 0;
+    const { api: a } = api(reply);
+    render(<Reports api={a} today="2026-12-12" available={["headcount"]} canExport openUrl={openUrl} />);
+    await screen.findByRole("table", { name: "Headcount by branch and department" });
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(words);
+    expect(opened).toHaveLength(0);
   });
 });

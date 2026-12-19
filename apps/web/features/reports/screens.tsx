@@ -18,13 +18,15 @@ export function ReportsScreen({
   csrfToken,
   today,
   available,
+  canExport,
 }: {
   csrfToken: string;
   today: string;
   available: ReportId[];
+  canExport: boolean;
 }) {
   const api = useApi(csrfToken);
-  return <Reports api={api} today={today} available={available} />;
+  return <Reports api={api} today={today} available={available} canExport={canExport} />;
 }
 
 export function SavedReportsScreen({ csrfToken }: { csrfToken: string }) {
