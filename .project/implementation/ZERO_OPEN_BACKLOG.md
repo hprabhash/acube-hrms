@@ -17,8 +17,8 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-03 | Google sign-in limited to company domains, configurable per organization (D-36b) | AUTH-002/003 amendment | done (6b04cad) |
 | Z-04 | Atomic reserve-and-refund limit counters; equal sign-in timing; protected job tokens; password rehash stored | KL-35, 40, 46, 47, 50, 54 | done (f454fe8) |
 | Z-05 | "Recover user accounts" permission and the three recovery actions (D-03) | KL-18, KL-24, KL-19 | done (8102594) |
-| Z-06 | Reasons for disabling and enabling sign-in (D-06) | KL-6, KL-74 | done (this commit) |
-| Z-07 | Branch-scoped first invitations (D-05) | KL-10 | todo |
+| Z-06 | Reasons for disabling and enabling sign-in (D-06) | KL-6, KL-74 | done (4a0df7a) |
+| Z-07 | Branch-scoped first invitations (D-05) | KL-10 | done (this commit) |
 | Z-08 | The ten admin safeguard edge rules (D-07), the refusal reason enum and lazy expiry | KL-7, 8, 9, 12 to 17, 20, 22, 23 | todo |
 | Z-09 | Export limits and server exports; security alerts (D-08); audit export | KL-27, KL-90 | todo |
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |

@@ -149,8 +149,13 @@ func (h *Handlers) InviteEmployee(ctx context.Context, req api.InviteEmployeeReq
 		if err := module.Need(ctx, tx, invite); err != nil {
 			return err
 		}
-		if err := covered(ctx, tx, invite, req.EmployeeId); err != nil {
+		// D-05: coverage by the employee's branch, a future joiner's first position included.
+		var may bool
+		if err := tx.QueryRow(ctx, `SELECT app.current_user_may_invite_employee($1)`, req.EmployeeId).Scan(&may); err != nil {
 			return err
+		}
+		if !may {
+			return module.NotFound()
 		}
 		if err := lockEmployee(ctx, tx, "invite", req.EmployeeId); err != nil {
 			return err
@@ -182,15 +187,14 @@ func (h *Handlers) InviteEmployee(ctx context.Context, req api.InviteEmployeeReq
 		case work == nil || strings.TrimSpace(*work) == "":
 			return module.Conflict("no_work_email", "Add a work email before inviting this person.")
 		default:
-			if err := tx.QueryRow(ctx, `SELECT app.admin_issue_invitation(NULL, $1, $2, $3)`, *work, name, expires).Scan(&inv); err != nil {
+			// D-05: the first invitation, tied to the record: its work email and name, linked,
+			// with the Employee role only (app.admin_invite_employee).
+			if err := tx.QueryRow(ctx, `SELECT app.admin_invite_employee($1, $2)`, req.EmployeeId, expires).Scan(&inv); err != nil {
 				return refusedInvitation(err)
 			}
 			var uid openapi_types.UUID
 			if err := tx.QueryRow(ctx, `SELECT user_id FROM invitations WHERE id = $1`, inv).Scan(&uid); err != nil {
 				return err
-			}
-			if _, err := tx.Exec(ctx, `SELECT app.admin_link_employee_user($1, $2)`, req.EmployeeId, uid); err != nil {
-				return refusedInvitation(err)
 			}
 			userID = &uid
 		}
@@ -221,7 +225,7 @@ func lockEmployee(ctx context.Context, tx db.Tx, kind string, id openapi_types.U
 // database gives one answer for every such case, so this does too).
 func refusedInvitation(err error) error {
 	if db.SQLState(err) == db.StateNotPermitted {
-		return module.Conflict("invitation_refused", "This invitation can't be sent. The work email may belong to another account, or a new account needs an invitation grant for all branches.")
+		return module.Conflict("invitation_refused", "This invitation can't be sent. The work email may already belong to another account.")
 	}
 	return err
 }

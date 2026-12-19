@@ -770,3 +770,13 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R4 (checked):** a re-enable waiting for a second administrator keeps its reason and note in the request's `change`. They are recorded at approval with the requester as `changed_by`, because the requester gave the reason. The request list still shows only the address of an email change, so an approver does not see the note there; it appears in the person's history once approved.
 - **R5 (accepted):** a request with no JSON body is 415 (the API's rule for every write), and an empty object is 422. TestStatusReasons asserts both.
 - **R6 (checked):** a containment disable is recorded as `suspected_compromise`, which is what containment is for (v16 11.17). D-06's list includes the code.
+
+## Z-07 (D-05; KL-10), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (fixed during the unit):** granting the Employee role at invitation made branch HR fail the dominance check when re-sending, because they cannot assign the Employee role's codes. Database test 132 found it. A re-send now skips dominance only when the invitee holds nothing but the basic Employee role, which the inviter could have created themselves. The test also checks that a re-send to an invitee holding the HR role is still refused.
+- **R2 (fixed during the unit):** the API's 404 check used `current_user_covers_employee`, which knows only the current position, so a joiner who has not started was hidden from branch HR. `app.current_user_may_invite_employee` uses the invitation branch rule instead. It is bound to the caller's company; the branch helper, which takes a company id, stays owner-only.
+- **R3 (checked):** branch HR cannot choose the address or create a free-standing account. The address and name come from the record. `admin_issue_invitation` with no user still needs all-branch scope (test 132).
+- **R4 (checked):** the automatic grant never carries sensitive or delegating rights. If a company has added a sensitive code or a may-assign right to its Employee role, the invitation is still sent with no role, and granting follows the role rules with a second admin (test 132).
+- **R5 (accepted):** the role is scoped to the employee's branch, so a new account's directory and holiday views start at its own branch. An all-branch administrator can widen it through the usual grant. Recorded as a DEFAULT under IMP-062.

@@ -536,6 +536,21 @@ describe("EmployeeProfile", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Add a work email/);
   });
 
+  // D-05 (Z-07): branch HR may send a first invitation, so a refusal no longer points at all-branch grants.
+  it("explains a refused first invitation without asking for all-branch access", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false, signInStatus: "none" }, { etag: '"v1"' }];
+      if (c.method === "POST") return [409, { status: 409, code: "invitation_refused" }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canInvite />);
+    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    const alert = (await screen.findByRole("alert")).textContent ?? "";
+    expect(alert).toMatch(/work email may already belong to another account/);
+    expect(alert).not.toMatch(/all branches/);
+  });
+
   it("shows accounts masked, primary first, and adds one after the number is confirmed", async () => {
     const user = userEvent.setup();
     let posted: unknown;

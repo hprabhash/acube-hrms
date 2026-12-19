@@ -1569,7 +1569,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Invite to sign in
-         * @description Creates the sign-in account if needed and emails a single-use invitation (HR-005). Re-sending revokes the earlier invitation. The employee needs a work email.
+         * @description Creates the sign-in account if needed and emails a single-use invitation (HR-005). Re-sending revokes the earlier invitation. The employee needs a work email. A first invitation creates the account with the record's work email and name, links it to the record, and gives it the Employee role only, for the employee's branch (owner decision D-05); more access follows the role rules. A branch-scoped holder may send it for an employee in their branch, a joiner whose first position has not started included.
          */
         readonly post: operations["inviteEmployee"];
         readonly delete?: never;

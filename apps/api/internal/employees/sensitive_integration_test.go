@@ -183,3 +183,41 @@ func TestInviteEmployee(t *testing.T) {
 	}
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+bala+"/invitation", in, nil), 404, "another company")
 }
+
+// Z-07 (owner decision D-05; KL-10): HR limited to one branch sends the first invitation of
+// an employee in that branch, a future joiner included, never in another branch. The account
+// starts with the Employee role only, scoped to the employee's branch.
+func TestInviteEmployeeFromABranch(t *testing.T) {
+	e := apitest.New(t)
+	e.MailerKey()
+	e.DefaultRoles(apitest.TenantA)
+	s := hr(e)
+	pn := pune(e)
+	id := e.User(apitest.TenantA, "branch-hr@tenant-a.example", "Branch HR")
+	e.GrantIn(id, []string{headOffice}, "employees.records.view", "employees.invitations.create")
+	in := e.SignIn("branch-hr@tenant-a.example")
+	here, _ := create(t, e, s, body("Here", "One", headOffice, map[string]any{"workEmail": "here.one@tenant-a.example"}))
+	soon, _ := create(t, e, s, body("Soon", "Two", headOffice, map[string]any{"workEmail": "soon.two@tenant-a.example",
+		"joiningDate": time.Now().AddDate(0, 1, 0).Format("2006-01-02")}))
+	there, _ := create(t, e, s, body("There", "Three", pn, map[string]any{"workEmail": "there.three@tenant-a.example"}))
+
+	got := apitest.JSON[invitation](t, e.Do(http.MethodPost, "/api/v1/employees/"+here.ID+"/invitation", in, nil), 202)
+	if got.Email != "here.one@tenant-a.example" {
+		t.Fatalf("invited %+v", got)
+	}
+	if n := e.Count(`SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id
+		JOIN user_role_branches b ON b.user_role_id = ur.id
+		WHERE ur.user_id = $1 AND r.key = 'employee' AND NOT ur.all_branches AND b.branch_id = $2`, got.UserID, headOffice); n != 1 {
+		t.Fatal("the account should hold the Employee role for its branch")
+	}
+	if n := e.Count(`SELECT count(*) FROM user_roles WHERE user_id = $1`, got.UserID); n != 1 {
+		t.Fatalf("the account holds %d roles, want only the Employee role", n)
+	}
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'user.invited' AND entity_id = $1 AND actor_user_id = $2 AND details ->> 'employee_id' = $3`,
+		got.UserID, id, here.ID); n != 1 {
+		t.Fatal("user.invited should name the sender and the employee")
+	}
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+soon.ID+"/invitation", in, nil), 202, "a future joiner in the branch")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+soon.ID+"/invitation", in, nil), 202, "re-sending it")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+there.ID+"/invitation", in, nil), 404, "another branch")
+}

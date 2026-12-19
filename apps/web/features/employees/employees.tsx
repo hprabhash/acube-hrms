@@ -935,7 +935,7 @@ function invitationProblem(f: Fail): string {
       case "already_signed_in":
         return "This person already signs in. Nothing was sent.";
       case "invitation_refused":
-        return "This invitation can't be sent. The work email may belong to another account, or a new account needs an invitation grant for all branches.";
+        return "This invitation can't be sent. The work email may already belong to another account.";
     }
   }
   if (f.kind === "not_found") return "This employee can't be found, or is outside your branches.";

@@ -3229,3 +3229,21 @@ See `docs/testing/TEST_REPORT.md`.
     - **The two-connection checks.** `db/tests/two-connection.sh` still called the two-argument status function. It now passes a reason. Test 131 and the two-connection checks then passed alone against the same template.
   - Data dictionary regenerated, with `user_status_changes` grouped under identity and access and marked personal; `check-sqlc.sh` passes (141 queries), as do the query, permission-code and audit-name checks.
   - Full Go integration suite (`go test -tags integration -count=1 -p 2 ./...`) against the template at 109: all 64 packages passed.
+
+## Z-07 (D-05; KL-10), 2026-12-20
+
+- **Red first:**
+  - Database: test 132 failed before 00110 (`app.admin_invite_employee` does not exist).
+  - Web: the new employees test failed while the refusal message still asked for all-branch access.
+  - Go: TestInviteEmployeeFromABranch was written alongside the handler, not before it.
+- **Green:**
+  - Database tests 132, 10, 23, 27 and 50 against 00110, with the corrected single-file runner, which reports every message and its exit status.
+  - Go: `internal/employees` against the template rebuilt at 110.
+  - Web: `features/employees` (40 tests).
+  - Contract: all checks pass; the change is to the operation's description only.
+- **Changed tests:** test 10 lists the two new app functions, with the fingerprint `559 3ed07ddb46cb3153ec66629eb95cc90e`.
+- **Full runs:**
+  - `bash db/scripts/test.sh`: ALL DATABASE TESTS PASSED: 132 test files, the migrations up, down and up again, the Down guards, the two-connection checks and the concurrency check.
+  - Data dictionary regenerated; `check-sqlc.sh` and the query check pass.
+  - `go test -tags integration -count=1 -p 2 -timeout 30m ./...` against the template at 110: all 64 packages ok.
+  - The audit-action and permission-code checks pass.
