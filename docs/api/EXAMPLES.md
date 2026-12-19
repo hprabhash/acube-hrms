@@ -38,7 +38,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000cc` | Approval request                    | type `example.request` (no real request types exist yet)         |
 | `00000000-0000-7000-8000-0000000000cd` | Its first step                      |                                                                  |
 | `00000000-0000-7000-8000-0000000000ce` | User "Example approver" in Tenant A |                                                                  |
-| `00000000-0000-7000-8000-0000000000cf` | Audit export operation              |                                                                  |
+| `00000000-0000-7000-8000-0000000000cf` | Audit export operation; also a saved-report export |                                                                  |
 | `00000000-0000-7000-8000-0000000000d0` | Audit event                         | `employee.updated` on Asha's record                              |
 | `00000000-0000-7000-8000-0000000000d1` | Rate 1500.00 INR                    | 2026-05-01 to 2026-10-01                                         |
 | `00000000-0000-7000-8000-0000000000d2` | Rate 1800.00 INR                    | from 2026-10-01                                                  |

@@ -54,10 +54,12 @@ test("HR saves, opens, exports, schedules and deletes a saved report", async ({ 
   await expect(main.getByRole("heading", { name: /^Headcount: \d+/ })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Headcount by branch and department" })).toContainText(c.branch);
 
-  // The export is built and recorded by the API.
+  // The export is built and recorded by the API as a private file of theirs, downloaded through a
+  // short link (D-08, Z-09b).
   const download = page.waitForEvent("download");
   await main.getByRole("button", { name: "Export CSV" }).click();
   const file = await download;
+  await expect(main.getByText(/Only you can download it; it is deleted after 24 hours\./)).toBeVisible();
   expect(file.suggestedFilename()).toMatch(/^headcount-\d{4}-\d{2}-\d{2}\.csv$/);
   const text = await readFile((await file.path())!, "utf8");
   expect(text).toContain("Branch,Department,People");

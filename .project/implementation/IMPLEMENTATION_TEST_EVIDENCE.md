@@ -3314,3 +3314,26 @@ See `docs/testing/TEST_REPORT.md`.
   - 64 packages passed.
   - `archtest` failed: `internal/exports` imported pgx, which only the data-access and queue layers may use. The package moved to `internal/platform/jobs/exports` (CODE_REVIEW_LOG Z-09a R13).
   - After the move, these passed: archtest, `cmd/api`, activity (all its tests), apitest, `platform/jobs` and `platform/jobs/exports`. `go vet` is clean.
+
+## Z-09b1 (D-08; KL-27 part, KL-96): the saved-report export under the export rules, 2026-12-20
+
+- **Red first:**
+  - Database test 135 against 112 failed at its first check: no default holders of `reports.export`.
+  - `TestSavedReportExport` (rewritten for the new contract) failed on the old handler: "reports.view alone does not export: status 200, want 403".
+  - Web: `saved-reports.test.tsx`'s export test and four new refusal tests failed (5 failed, 6 passed).
+- **Found by the gates and fixed:**
+  - Test 10 needed `record_export` in the acube_app list, the fingerprint `571 ac804780d3380e155f427e642aaf8ff1`, and 57 tenant codes.
+  - The full database suite (145 PASS lines) failed only test 25, which pins the default use rights. HR's `reports.export` was added, and test 25 then passed alone.
+  - The contract check refused unregistered example IDs. The registered `…cf` and `…d3` are used.
+  - The saved-reports real-API journey found no Export button, because its reader lacked the new code (CODE_REVIEW_LOG Z-09b1 R3).
+  - An import cycle was fixed (R2).
+  - A row limit of 0 breaks the parameter check, so the test uses 1 (HR sees more than one row).
+- **Green with 00113:**
+  - Database tests 10, 25, 108, 112, 113, 130, 134 and 135. 00113 Up, Down and Up on a clone: Down removes the code and the kind, and Up applies again.
+  - Data dictionary unchanged. The sqlc, query and permission-code checks pass (60 codes equal the contract catalogue).
+  - Go:
+    - `go vet ./...` and `go vet -tags integration ./...`.
+    - Packages reports (with `TestSavedReportExport`), serve, apitest, activity, `platform/jobs`, `platform/jobs/exports` and archtest.
+  - Contract: `openapi/scripts/check.sh`, ALL CONTRACT CHECKS PASSED.
+  - Web: `features/reports` and `features/activity` (42 tests); tsc and lint clean.
+  - Real-API `saved-reports.spec.ts` (export, then the download through the link): 2 passed. `reports.spec.ts`: 2 passed.

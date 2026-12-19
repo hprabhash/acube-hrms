@@ -20,9 +20,15 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
-type Handlers struct{ module.Base }
+// Handlers serve the reports. Store keeps the saved-report exports (Z-09b); without it an export
+// answers 503.
+type Handlers struct {
+	module.Base
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 

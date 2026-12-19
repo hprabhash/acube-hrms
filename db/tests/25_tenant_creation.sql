@@ -49,6 +49,7 @@ INSERT INTO expected_use VALUES
   ('payroll', 'payroll.runs.view'), ('payroll', 'payroll.runs.manage'), ('payroll', 'payroll.runs.approve'),
   ('finance_viewer', 'payroll.runs.view'), -- 00030 (IMP-079)
   ('hr', 'reports.view'), -- 00028 (S14, IMP-070)
+  ('hr', 'reports.export'), -- 00113 (Z-09b1, D-08)
   ('hr', 'announcements.manage'), -- 00051 (IMP-115)
   ('hr', 'onboarding.manage'), ('it_admin', 'onboarding.it'), ('payroll', 'onboarding.view'), -- 00052 (IMP-121)
   ('it_admin', 'helpdesk.it.handle'), ('it_admin', 'helpdesk.facilities.handle'), ('hr', 'helpdesk.hr.handle'),

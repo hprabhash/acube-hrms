@@ -7268,7 +7268,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Export a saved report as CSV
-         * @description Runs the report as runSavedReport does and returns its table as CSV (formula-like text is prefixed with an apostrophe). Every export is audited with the report, period and row count, never the figures.
+         * @description Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422 too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures.
          */
         readonly post: operations["exportSavedReport"];
         readonly delete?: never;
@@ -13783,13 +13783,18 @@ export type components = {
             /** @description Active users of the company who can open the saved report, by name. */
             readonly data: readonly components["schemas"]["UserRef"][];
         };
-        /** @description The saved report's table as CSV, run under the caller's permissions; every export is audited. */
+        /** @description The saved report's table as CSV, run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited. */
         readonly SavedReportExport: {
-            /** @description The CSV file (UTF-8 with a byte order mark), base64-encoded. */
-            readonly content: string;
+            /** Format: date-time */
+            readonly expiresAt: string;
+            /** Format: uuid */
+            readonly exportId: string;
+            /**
+             * Format: uuid
+             * @description The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
+             */
+            readonly fileId: string;
             readonly fileName: string;
-            /** @enum {string} */
-            readonly mediaType: "text/csv";
             readonly rows: number;
         };
         readonly SavedReportInput: {
@@ -42220,7 +42225,7 @@ export interface operations {
         };
         readonly requestBody?: never;
         readonly responses: {
-            /** @description The CSV. */
+            /** @description The export, ready to download. */
             readonly 200: {
                 headers: {
                     readonly "X-Request-Id": components["headers"]["RequestId"];
@@ -42229,10 +42234,11 @@ export interface operations {
                 content: {
                     /**
                      * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
                      *       "fileName": "headcount-2026-11-30.csv",
-                     *       "mediaType": "text/csv",
-                     *       "content": "77u/QnJhbmNoLERlcGFydG1lbnQsUGVvcGxlDQo=",
-                     *       "rows": 0
+                     *       "rows": 12,
+                     *       "expiresAt": "2026-12-01T09:00:00Z"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SavedReportExport"];
@@ -42241,6 +42247,8 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

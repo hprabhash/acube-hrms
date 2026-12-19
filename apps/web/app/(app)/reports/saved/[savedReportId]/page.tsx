@@ -34,7 +34,7 @@ export default async function SavedReportPage({
           }
         />
         {can("reports.view") ? (
-          <SavedReportScreen csrfToken={session.csrfToken} id={savedReportId} />
+          <SavedReportScreen csrfToken={session.csrfToken} id={savedReportId} canExport={can("reports.export")} />
         ) : (
           <NoAccess what="reports" />
         )}

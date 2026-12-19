@@ -3,7 +3,6 @@
 package reports_test
 
 import (
-	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
@@ -48,6 +47,15 @@ func savedSetup(t *testing.T) (e *apitest.Env, hr, cbe, noDir, other apitest.Ses
 	e.Exec(`INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by)
 		SELECT u.tenant_id, u.id, $1, true, u.id FROM users u WHERE lower(u.email) IN ('cbe@tenant-a.example', 'nodir@tenant-a.example')`, teamRole)
 	return
+}
+
+func userID(t *testing.T, e *apitest.Env, email string) string {
+	t.Helper()
+	var id string
+	if err := e.D.Owner(t).QueryRow(t.Context(), `SELECT id FROM users WHERE email = $1`, email).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
 }
 
 func save(t *testing.T, e *apitest.Env, s apitest.Session, body map[string]any) savedReport {
@@ -152,33 +160,72 @@ func TestSavedReportChecks(t *testing.T) {
 	save(t, e, d, map[string]any{"name": "Leave this year", "reportKey": "headcount", "period": "this_month"}) // another owner may use the same name
 }
 
-// IMP-180: an export is the saved report run under the viewer, as CSV, and every export is audited
-// with the report, period and row count, never the figures.
+// IMP-180, Z-09b (D-08): an export is the saved report run under the viewer, as CSV, and every
+// export is audited with the report, period and row count, never the figures. It needs
+// reports.export besides reports.view, and makes a private export file of the viewer's: only they
+// download it, through a short link, and the export limits hold (one running export a company,
+// daily starts, the row limit).
 func TestSavedReportExport(t *testing.T) {
 	e, hr, cbe, _, _ := savedSetup(t)
 	r := save(t, e, hr, map[string]any{"name": "Headcount", "reportKey": "headcount", "period": "fixed_dates", "from": "2026-12-01", "to": "2026-12-01",
 		"sharedRoleIds": []string{teamRole}})
-	x := apitest.JSON[struct {
-		FileName, MediaType, Content string
-		Rows                         int
-	}](t, e.Do(http.MethodPost, "/api/v1/reports/saved/"+r.ID+"/export", cbe, nil), 200)
-	csv, err := base64.StdEncoding.DecodeString(x.Content)
-	if err != nil {
-		t.Fatal(err)
+	path := "/api/v1/reports/saved/" + r.ID + "/export"
+	apitest.Status(t, e.Do(http.MethodPost, path, cbe, nil), 403, "reports.view alone does not export")
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'report.saved_exported'`); n != 0 {
+		t.Fatalf("a refused export was audited %d times", n)
 	}
-	text := string(csv)
-	if x.FileName != "headcount-2026-12-01.csv" || x.MediaType != "text/csv" || x.Rows != 1 ||
-		text != "\ufeffBranch,Department,People\r\nCoimbatore,Sales,1\r\n" {
-		t.Fatalf("export: %+v %q", x, text)
+	e.GrantIn(userID(t, e, "cbe@tenant-a.example"), []string{coimbatore}, "reports.export")
+	type export struct {
+		ExportID, FileID, FileName, ExpiresAt string
+		Rows                                  int
+	}
+	x := apitest.JSON[export](t, e.Do(http.MethodPost, path, cbe, nil), 200)
+	if x.FileName != "headcount-2026-12-01.csv" || x.Rows != 1 || x.ExportID == "" || x.FileID == "" {
+		t.Fatalf("export: %+v", x)
+	}
+	if exp, err := time.Parse(time.RFC3339, x.ExpiresAt); err != nil || exp.Before(time.Now().Add(23*time.Hour)) {
+		t.Fatalf("expires %q (%v)", x.ExpiresAt, err)
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/files/"+x.FileID+"/download-link", hr, nil), 404, "another person cannot download it")
+	type link struct{ URL string }
+	l := apitest.JSON[link](t, e.Do(http.MethodGet, "/api/v1/files/"+x.FileID+"/download-link", cbe, nil), 200)
+	body := e.Raw(http.MethodGet, l.URL, nil)
+	if text := body.Body.String(); body.Code != 200 || text != "\ufeffBranch,Department,People\r\nCoimbatore,Sales,1\r\n" {
+		t.Fatalf("download %d: %q", body.Code, text)
 	}
 	var details string
 	if err := e.D.Owner(t).QueryRow(t.Context(), `SELECT details::text FROM audit_events WHERE action = 'report.saved_exported' AND entity_id = $1`, r.ID).Scan(&details); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(details, `"rows": "1"`) || !strings.Contains(details, `"reportKey": "headcount"`) || strings.Contains(details, "Coimbatore") {
+	if !strings.Contains(details, `"rows": "1"`) || !strings.Contains(details, `"reportKey": "headcount"`) || !strings.Contains(details, x.ExportID) || strings.Contains(details, "Coimbatore") {
 		t.Fatalf("audit details: %s", details)
 	}
-	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/reports/saved/"+r.ID+"/export", hr, nil), 200, "the owner exports too")
+
+	// The limits: another export of the company running holds it; the row limit (1; HR sees more
+	// than one row) refuses it and
+	// leaves no file; the daily starts end it.
+	e.Grant(userID(t, e, "hr@tenant-a.example"), "reports.export")
+	e.Exec(`INSERT INTO export_jobs (tenant_id, kind, requested_by, params) SELECT tenant_id, 'audit_export', id, '{}' FROM users WHERE email = 'hr@tenant-a.example'`)
+	if p := apitest.JSON[struct{ Code string }](t, e.Do(http.MethodPost, path, hr, nil), 409); p.Code != "export_running" {
+		t.Fatalf("while running: %+v", p)
+	}
+	e.Exec(`DELETE FROM export_jobs WHERE status = 'queued'`)
+	e.Exec(`UPDATE app.security_parameters SET value = 1 WHERE key = 'export_max_rows'`)
+	if p := apitest.JSON[struct {
+		Code   string
+		Errors []struct{ Code string }
+	}](t, e.Do(http.MethodPost, path, hr, nil), 422); p.Code != "validation_failed" || len(p.Errors) != 1 || p.Errors[0].Code != "too_many_rows" {
+		t.Fatalf("over the row limit: %+v", p)
+	}
+	if n := e.Count(`SELECT count(*) FROM files WHERE purpose = 'export'`); n != 1 {
+		t.Fatalf("%d export files", n)
+	}
+	e.Exec(`UPDATE app.security_parameters SET value = 100000 WHERE key = 'export_max_rows'`)
+	e.Exec(`UPDATE app.security_parameters SET value = 1 WHERE key = 'export_daily_starts'`)
+	apitest.Status(t, e.Do(http.MethodPost, path, hr, nil), 200, "the owner exports too")
+	if p := apitest.JSON[struct{ Code string }](t, e.Do(http.MethodPost, path, hr, nil), 409); p.Code != "export_limit" {
+		t.Fatalf("over the daily starts: %+v", p)
+	}
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'report.saved_exported' AND entity_id = $1`, r.ID); n != 2 {
 		t.Fatalf("%d exports audited, want 2", n)
 	}

@@ -11526,22 +11526,22 @@ paths:
       tags:
         - Reports
       summary: Export a saved report as CSV
-      description: Runs the report as runSavedReport does and returns its table as CSV (formula-like text is prefixed with an apostrophe). Every export is audited with the report, period and row count, never the figures.
+      description: "Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422 too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures."
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: reports.view
+        permission: reports.export
         scopes:
           - branch
           - all
-        resourceCheck: The caller's own saved reports and those shared with a role they hold; another's answers 404. Running it also needs the report's module codes, and counts only people the caller's grants cover.
-      x-acube-rate-limit: standard-write
+        resourceCheck: Also needs reports.view and the report's module codes, as runSavedReport does; the caller's own saved reports and those shared with a role they hold; another's answers 404. Counts only people the caller's grants cover.
+      x-acube-rate-limit: export
       x-acube-sensitivity: internal
       x-acube-audit: report.saved_exported
       responses:
         "200":
-          description: The CSV.
+          description: The export, ready to download.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -11550,16 +11550,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/SavedReportExport"
               example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
                 fileName: headcount-2026-11-30.csv
-                mediaType: text/csv
-                content: 77u/QnJhbmNoLERlcGFydG1lbnQsUGVvcGxlDQo=
-                rows: 0
+                rows: 12
+                expiresAt: "2026-12-01T09:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -39977,25 +39982,28 @@ components:
       type: object
       additionalProperties: false
       required:
+        - exportId
+        - fileId
         - fileName
-        - mediaType
-        - content
         - rows
-      description: The saved report's table as CSV, run under the caller's permissions; every export is audited.
+        - expiresAt
+      description: "The saved report's table as CSV, run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited."
       properties:
+        exportId:
+          type: string
+          format: uuid
+        fileId:
+          type: string
+          format: uuid
+          description: The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
         fileName:
           type: string
-        mediaType:
-          type: string
-          enum:
-            - text/csv
-        content:
-          type: string
-          contentEncoding: base64
-          description: The CSV file (UTF-8 with a byte order mark), base64-encoded.
         rows:
           type: integer
           minimum: 0
+        expiresAt:
+          type: string
+          format: date-time
     SavedReportAudience:
       type: object
       additionalProperties: false
@@ -51778,6 +51786,9 @@ x-acube-permission-catalogue:
   reports.view:
     description: Open the reports; each report also needs the module's own read code (IMP-070, provisional name).
     matrix: Reports (V X b for hr)
+  reports.export:
+    description: Export a saved report as a private CSV file under the export limits; never implied by reports.view (owner decision D-08).
+    matrix: "Reports: export (X for hr)"
   assets.view:
     description: See the asset inventory, handovers and requests to IT, all branches (IMP-069, provisional name).
     matrix: "Asset inventory, custody, maintenance (V a); Assets: own and requests (V for hr)"

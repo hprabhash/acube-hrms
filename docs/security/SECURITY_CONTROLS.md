@@ -258,7 +258,7 @@ The contract has one file purpose today, `employee_document`. The owner approved
 
 ## 11. Exports (D11): approved (D-08, 2026-12-20) and enforced
 
-The owner approved this proposal as written on 2026-12-20 (D-08, `.project/BUSINESS_RULE_DECISIONS.md`). The export job enforces it (migration 00112, IMP-230), and the audit export (`startAuditExport`, permission `audit.export`) runs on it. The values are approved security parameters: `export_max_rows`, `export_daily_starts` and `export_file_seconds` (`db/security/install-approved-parameters.sql`). The payroll and report exports follow in Z-09b (KL-27).
+The owner approved this proposal as written on 2026-12-20 (D-08, `.project/BUSINESS_RULE_DECISIONS.md`). The export job enforces it (migration 00112, IMP-230), and the audit export (`startAuditExport`, permission `audit.export`) runs on it. The saved-report export (`exportSavedReport`, permission `reports.export`) is made in its request under the viewer's access and kept under the same rules (migration 00113, IMP-231). The values are approved security parameters: `export_max_rows`, `export_daily_starts` and `export_file_seconds` (`db/security/install-approved-parameters.sql`). The payroll files and the browser-made table exports follow in Z-09b2 and Z-09b3 (KL-27).
 
 | Item             | Approved                                                                                                                                                                |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

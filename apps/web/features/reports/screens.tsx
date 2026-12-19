@@ -35,9 +35,11 @@ export function SavedReportsScreen({ csrfToken }: { csrfToken: string }) {
 export function SavedReportScreen({
   csrfToken,
   id,
+  canExport,
 }: {
   csrfToken: string;
   id: string;
+  canExport: boolean;
 }) {
   const api = useApi(csrfToken);
   const router = useRouter();
@@ -46,6 +48,7 @@ export function SavedReportScreen({
       api={api}
       id={id}
       onDeleted={() => router.push("/reports/saved")}
+      canExport={canExport}
     />
   );
 }

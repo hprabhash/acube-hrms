@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/hprabhash/acube-hrms/apps/api/internal/reports"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/csvfile"
 )
 
 // errTooMany is an export with more rows than the limit (D-08): it fails with too_many_rows.
@@ -28,7 +28,7 @@ type auditRow struct {
 
 var auditColumns = []string{"Time (UTC)", "Actor type", "Actor ID", "Actor", "Action", "Entity type", "Entity ID", "Request ID", "Details"}
 
-// writeFields writes one CSV line (CRLF), each field through reports.CSVField, which also keeps a
+// writeFields writes one CSV line (CRLF), each field through csvfile.Field, which also keeps a
 // spreadsheet from running text as a formula.
 func writeFields(c *counted, fields []string) error {
 	for i, f := range fields {
@@ -37,7 +37,7 @@ func writeFields(c *counted, fields []string) error {
 				return err
 			}
 		}
-		if _, err := c.WriteString(reports.CSVField(f)); err != nil {
+		if _, err := c.WriteString(csvfile.Field(f)); err != nil {
 			return err
 		}
 	}

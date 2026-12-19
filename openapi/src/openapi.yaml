@@ -982,6 +982,11 @@ x-acube-permission-catalogue:
       description: "Open the reports; each report also needs the module's own read code (IMP-070, provisional name).",
       matrix: "Reports (V X b for hr)",
     }
+  reports.export:
+    {
+      description: "Export a saved report as a private CSV file under the export limits; never implied by reports.view (owner decision D-08).",
+      matrix: "Reports: export (X for hr)",
+    }
   assets.view:
     {
       description: "See the asset inventory, handovers and requests to IT, all branches (IMP-069, provisional name).",

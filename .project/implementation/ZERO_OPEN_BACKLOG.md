@@ -21,8 +21,10 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-07 | Branch-scoped first invitations (D-05) | KL-10 | done (e1b50a6) |
 | Z-08 | The ten admin safeguard edge rules (D-07), the refusal reason enum and lazy expiry | KL-7, 8, 9, 12 to 17, 20, 22, 23 | done (52a3bc6) |
 | Z-09 | Export limits and server exports; security alerts (D-08); audit export. Split into four parts: | KL-27, KL-90 | in progress |
-| Z-09a | The export job (D-08 limits: separate permission, 100,000 rows, one running per company, 10 starts a person a day, background job audited at start and download, private file for the starter through a 5-minute link, deleted after 24 hours) and the audit-log export on it (`startAuditExport`, `getOperation`) | KL-90 (audit export) | done (this commit) |
-| Z-09b | The other exports (saved reports, bank advice, statutory files) moved onto the export job, each with its own export permission | KL-27 (exports) | todo |
+| Z-09a | The export job (D-08 limits: separate permission, 100,000 rows, one running per company, 10 starts a person a day, background job audited at start and download, private file for the starter through a 5-minute link, deleted after 24 hours) and the audit-log export on it (`startAuditExport`, `getOperation`) | KL-90 (audit export) | done (04014c0) |
+| Z-09b1 | The saved-report export under the export rules: its own permission `reports.export`, made in its request under the viewer's access and kept as a private export file (5-minute link, 24 hours), counted in the daily starts and held while another export runs, row limit (00113, IMP-231) | KL-27 (exports), KL-96 | done (this commit) |
+| Z-09b2 | The payroll files (bank advice, ECR, ESI upload and register, PT register, Form 130 draft) under the export rules, each with its own export permission | KL-27 (exports) | todo |
+| Z-09b3 | The exports the browser makes from tables on screen (live report tabs, payroll register and journal, other table CSVs) under the export rules | KL-27 (exports) | todo |
 | Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | todo |
 | Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | todo |
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |

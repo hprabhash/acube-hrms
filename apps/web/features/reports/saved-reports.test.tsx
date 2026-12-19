@@ -1,7 +1,7 @@
 // Saved reports (IMP-181; RPT-002): the list, one saved report run under the viewer, the audited
 // export, the owner's schedule, change and delete, and saving from the reports screen, against the
 // fake API.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -9,7 +9,6 @@ import { axeViolations } from "@/test/axe";
 import { Reports } from "./reports";
 import { SavedReportView, SavedReportsList } from "./saved-reports";
 import {
-  decodeExport,
   ordinal,
   periodLabel,
   scheduleLabel,
@@ -104,9 +103,6 @@ describe("saved report helpers", () => {
         sendTime: "08:30",
       } as never),
     ).toBe("Every Friday at 08:30");
-    expect(Array.from(decodeExport("77u/QQ0K"))).toEqual([
-      0xef, 0xbb, 0xbf, 0x41, 0x0d, 0x0a,
-    ]);
   });
 });
 
@@ -146,21 +142,25 @@ describe("SavedReportsList", () => {
 });
 
 describe("SavedReportView", () => {
-  function routes(saved: object, runReply: [number, unknown?] = [200, run]) {
+  const exported = {
+    exportId: "x1",
+    fileId: "f1",
+    fileName: "headcount-2026-11-30.csv",
+    rows: 1,
+    expiresAt: "2026-12-21T10:00:00Z",
+  };
+  function routes(
+    saved: object,
+    runReply: [number, unknown?] = [200, run],
+    exportReply: [number, unknown?] = [200, exported],
+  ) {
     return routedApi((c) => {
       if (c.url === "/reports/saved/s1" && c.method === "GET")
         return [200, saved, { etag: '"1"' }];
       if (c.url === "/reports/saved/s1/run") return runReply;
-      if (c.url === "/reports/saved/s1/export")
-        return [
-          200,
-          {
-            fileName: "headcount-2026-11-30.csv",
-            mediaType: "text/csv",
-            content: "77u/QQ0K",
-            rows: 1,
-          },
-        ];
+      if (c.url === "/reports/saved/s1/export") return exportReply;
+      if (c.url === "/files/f1/download-link")
+        return [200, { url: "https://files.example/f1?sig=1", expiresAt: "2026-12-20T10:05:00Z" }];
       if (c.url === "/reports/saved/s1/audience")
         return [200, { data: [asha, ravi] }];
       if (c.url === "/reports/saved/s1/schedule" && c.method === "PUT")
@@ -172,10 +172,9 @@ describe("SavedReportView", () => {
 
   it("runs it under the viewer and exports through the API", async () => {
     const { api, calls } = routes(base);
-    URL.createObjectURL = vi.fn(() => "blob:x");
-    URL.revokeObjectURL = vi.fn();
+    const openUrl = vi.fn();
     const { container } = render(
-      <SavedReportView api={api} id="s1" onDeleted={() => {}} />,
+      <SavedReportView api={api} id="s1" onDeleted={() => {}} openUrl={openUrl} />,
     );
     expect(
       await screen.findByRole("heading", { name: "Headcount: 4" }),
@@ -191,6 +190,34 @@ describe("SavedReportView", () => {
         (c) => c.url === "/reports/saved/s1/export" && c.method === "POST",
       ),
     ).toBe(true);
+    // D-08: the export is a private file of the viewer's, downloaded through a short link.
+    await waitFor(() =>
+      expect(openUrl).toHaveBeenCalledWith("https://files.example/f1?sig=1"),
+    );
+    expect(
+      screen.getByText(
+        "Exported 1 row. Only you can download it; it is deleted after 24 hours.",
+      ),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Download again" }));
+    expect(openUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [[409, { code: "export_running" }], "Another export is running in your company. Try again when it finishes."],
+    [[409, { code: "export_limit" }], "You have reached today's export limit. Try again tomorrow."],
+    [
+      [422, { code: "validation_failed", errors: [{ pointer: "", code: "too_many_rows", message: "x" }] }],
+      "This report has more than 100,000 rows. Choose a shorter period and export again.",
+    ],
+    [[403, { code: "forbidden" }], "You need the report export permission to export. Ask an administrator."],
+  ] as [[number, unknown], string][])("explains a refused export (%j)", async (reply, message) => {
+    const { api } = routes(base, [200, run], reply);
+    const openUrl = vi.fn();
+    render(<SavedReportView api={api} id="s1" onDeleted={() => {}} openUrl={openUrl} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(openUrl).not.toHaveBeenCalled();
   });
 
   it("says so when the viewer cannot run it, and hides the owner's actions", async () => {

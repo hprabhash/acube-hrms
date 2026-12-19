@@ -12,7 +12,6 @@ package reports
 // period and row count only.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -23,13 +22,18 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/csvfile"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs/exports"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 func (x problem) VisitListSavedReportsResponse(w http.ResponseWriter) error       { return x.Write(w) }
@@ -656,19 +660,8 @@ func (h *Handlers) RunSavedReport(ctx context.Context, req api.RunSavedReportReq
 
 // ---- Export ----
 
-// CSVField is one CSV field: quoted when it holds a comma, quote or line break; text that a
-// spreadsheet would run as a formula is prefixed with an apostrophe (as the browser export does),
-// also when blanks or line breaks come before the formula character.
-func CSVField(s string) string {
-	lead := strings.TrimLeft(s, " \t\r\n")
-	if s != "" && (strings.ContainsRune("\t\r", rune(s[0])) || (lead != "" && strings.ContainsRune("=+-@", rune(lead[0])))) {
-		s = "'" + s
-	}
-	if strings.ContainsAny(s, "\",\r\n") {
-		return `"` + strings.ReplaceAll(s, `"`, `""`) + `"`
-	}
-	return s
-}
+// CSVField is one CSV field (csvfile.Field).
+func CSVField(s string) string { return csvfile.Field(s) }
 
 // num writes a day or hour count as the API carries it (float32), shortest form.
 func num(f float32) string { return strconv.FormatFloat(float64(f), 'f', -1, 32) }
@@ -714,21 +707,8 @@ func Table(r api.SavedReportRun) ([]string, [][]string) {
 	return []string{}, rows
 }
 
-// CSV writes the header and rows with CRLF line ends after a UTF-8 byte order mark.
-func CSV(header []string, rows [][]string) []byte {
-	var buf bytes.Buffer
-	buf.WriteString("\ufeff")
-	for _, line := range append([][]string{header}, rows...) {
-		for i, f := range line {
-			if i > 0 {
-				buf.WriteByte(',')
-			}
-			buf.WriteString(CSVField(f))
-		}
-		buf.WriteString("\r\n")
-	}
-	return buf.Bytes()
-}
+// CSV writes the header and rows with CRLF line ends after a UTF-8 byte order mark (csvfile.Bytes).
+func CSV(header []string, rows [][]string) []byte { return csvfile.Bytes(header, rows) }
 
 // exportName is the file's name: the report and its period.
 func exportName(r api.SavedReportRun) string {
@@ -742,17 +722,38 @@ func exportName(r api.SavedReportRun) string {
 
 func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedReportRequestObject) (api.ExportSavedReportResponseObject, error) {
 	var out api.SavedReportExport
-	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+	err := module.Translate(h.Auth.Session(ctx, db.Write, ratelimit.Export, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		// D-08: an export needs its own permission, never only the view permission.
+		if err := module.Need(ctx, tx, "reports.export"); err != nil {
+			return err
+		}
 		r, err := run(ctx, tx, b, req.SavedReportId)
 		if err != nil {
 			return err
 		}
 		header, rows := Table(r)
-		out = api.SavedReportExport{FileName: exportName(r), MediaType: api.SavedReportExportMediaType("text/csv"), Content: CSV(header, rows), Rows: len(rows)}
+		name := exportName(r)
+		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "saved_report", name, CSV(header, rows), len(rows),
+			map[string]any{"saved_report_id": req.SavedReportId.String(), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02")})
+		if errors.Is(err, storage.ErrUnavailable) {
+			return module.Refuse(httpx.Unavailable())
+		}
+		if err != nil {
+			return err
+		}
+		switch outcome {
+		case exports.Running:
+			return module.Conflict(exports.Running, "Another export is running in your company. Try again when it finishes.")
+		case exports.Limit:
+			return module.Conflict(exports.Limit, "You have reached today's export limit. Try again tomorrow.")
+		case exports.TooManyRows:
+			return module.Invalid("", exports.TooManyRows, "This report has more rows than an export may hold. Choose a shorter period.")
+		}
+		out = api.SavedReportExport{ExportId: uuid.MustParse(m.ExportID), FileId: uuid.MustParse(m.FileID), FileName: name, Rows: len(rows), ExpiresAt: m.ExpiresAt}
 		// Who exported what and when, never the figures.
 		return savedAudit(ctx, tx, b, "report.saved_exported", req.SavedReportId, map[string]string{"reportKey": string(r.SavedReport.ReportKey),
-			"from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows))})
-	})
+			"from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02"), "rows": strconv.Itoa(len(rows)), "exportId": m.ExportID})
+	}))
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
 	}

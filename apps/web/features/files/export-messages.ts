@@ -1,0 +1,14 @@
+// Why an export was refused or did not finish, in words (owner decision D-08). `rows` names what
+// an export of this kind counts ("events", "rows") for the row limit.
+export function exportRefusal(code: string | undefined, rows: string): string {
+  switch (code) {
+    case "export_running":
+      return "Another export is running in your company. Try again when it finishes.";
+    case "export_limit":
+      return "You have reached today's export limit. Try again tomorrow.";
+    case "too_many_rows":
+      return `This ${rows === "events" ? "period" : "report"} has more than 100,000 ${rows}. Choose a shorter period and export again.`;
+    default:
+      return "The export could not be made. Export again.";
+  }
+}

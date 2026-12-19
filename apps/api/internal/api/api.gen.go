@@ -3783,21 +3783,6 @@ func (e SafeguardItem) Valid() bool {
 	}
 }
 
-// Defines values for SavedReportExportMediaType.
-const (
-	SavedReportExportMediaTypeTextcsv SavedReportExportMediaType = "text/csv"
-)
-
-// Valid indicates whether the value is a known member of the SavedReportExportMediaType enum.
-func (e SavedReportExportMediaType) Valid() bool {
-	switch e {
-	case SavedReportExportMediaTypeTextcsv:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SavedReportKey.
 const (
 	SavedReportKeyAttendance SavedReportKey = "attendance"
@@ -4052,19 +4037,19 @@ func (e StatutoryFileKind) Valid() bool {
 
 // Defines values for StatutoryFileMediaType.
 const (
-	StatutoryFileMediaTypeApplicationpdf StatutoryFileMediaType = "application/pdf"
-	StatutoryFileMediaTypeTextcsv        StatutoryFileMediaType = "text/csv"
-	StatutoryFileMediaTypeTextplain      StatutoryFileMediaType = "text/plain"
+	Applicationpdf StatutoryFileMediaType = "application/pdf"
+	Textcsv        StatutoryFileMediaType = "text/csv"
+	Textplain      StatutoryFileMediaType = "text/plain"
 )
 
 // Valid indicates whether the value is a known member of the StatutoryFileMediaType enum.
 func (e StatutoryFileMediaType) Valid() bool {
 	switch e {
-	case StatutoryFileMediaTypeApplicationpdf:
+	case Applicationpdf:
 		return true
-	case StatutoryFileMediaTypeTextcsv:
+	case Textcsv:
 		return true
-	case StatutoryFileMediaTypeTextplain:
+	case Textplain:
 		return true
 	default:
 		return false
@@ -12153,17 +12138,16 @@ type SavedReportAudience struct {
 	Data []UserRef `json:"data"`
 }
 
-// SavedReportExport The saved report's table as CSV, run under the caller's permissions; every export is audited.
+// SavedReportExport The saved report's table as CSV, run under the caller's permissions, made into a private export file of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute link, and it is deleted at expiresAt (24 hours). Every export is audited.
 type SavedReportExport struct {
-	// Content The CSV file (UTF-8 with a byte order mark), base64-encoded.
-	Content   []byte                     `json:"content"`
-	FileName  string                     `json:"fileName"`
-	MediaType SavedReportExportMediaType `json:"mediaType"`
-	Rows      int                        `json:"rows"`
-}
+	ExpiresAt time.Time          `json:"expiresAt"`
+	ExportId  openapi_types.UUID `json:"exportId"`
 
-// SavedReportExportMediaType defines model for SavedReportExport.MediaType.
-type SavedReportExportMediaType string
+	// FileId The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
+	FileId   openapi_types.UUID `json:"fileId"`
+	FileName string             `json:"fileName"`
+	Rows     int                `json:"rows"`
+}
 
 // SavedReportInput defines model for SavedReportInput.
 type SavedReportInput struct {
@@ -124602,6 +124586,56 @@ func (response ExportSavedReport404ApplicationProblemPlusJSONResponse) VisitExpo
 		}
 	}
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportSavedReport409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportSavedReport409ApplicationProblemPlusJSONResponse) VisitExportSavedReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportSavedReport422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportSavedReport422ApplicationProblemPlusJSONResponse) VisitExportSavedReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }

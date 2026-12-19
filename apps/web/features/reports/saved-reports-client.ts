@@ -139,25 +139,3 @@ export function scheduleLabel(
     ? `Monthly on the ${day} at ${s.sendTime}`
     : `Quarterly on the ${day} of Jan, Apr, Jul and Oct at ${s.sendTime}`;
 }
-
-/** Decodes the export's base64 content to the CSV text (its byte order mark kept). */
-export function decodeExport(content: string): Uint8Array {
-  const bin = atob(content);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-/** Starts a download of the exported file. */
-export function downloadBytes(name: string, bytes: Uint8Array, type: string) {
-  const url = URL.createObjectURL(
-    new Blob([bytes as BlobPart], { type: `${type};charset=utf-8` }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}

@@ -252,21 +252,27 @@ SavedReportRun:
 SavedReportExport:
   type: object
   additionalProperties: false
-  required: [fileName, mediaType, content, rows]
-  description: The saved report's table as CSV, run under the caller's permissions; every export is audited.
+  required: [exportId, fileId, fileName, rows, expiresAt]
+  description: >-
+    The saved report's table as CSV, run under the caller's permissions, made into a private export file
+    of the caller's (owner decision D-08): only they download it, through getFileDownloadLink's 5-minute
+    link, and it is deleted at expiresAt (24 hours). Every export is audited.
   properties:
+    exportId:
+      type: string
+      format: uuid
+    fileId:
+      type: string
+      format: uuid
+      description: The CSV file (UTF-8 with a byte order mark; formula-like text is prefixed with an apostrophe).
     fileName:
       type: string
-    mediaType:
-      type: string
-      enum: [text/csv]
-    content:
-      type: string
-      contentEncoding: base64
-      description: The CSV file (UTF-8 with a byte order mark), base64-encoded.
     rows:
       type: integer
       minimum: 0
+    expiresAt:
+      type: string
+      format: date-time
 SavedReportAudience:
   type: object
   additionalProperties: false

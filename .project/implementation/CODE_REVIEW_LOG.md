@@ -811,3 +811,12 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R11 (fixed):** making `fileId` nullable after deletion was reported as a breaking contract change. It stays required, and the download link answers 404 once the file is deleted.
 - **R12 (fixed):** the demo and the browser tests serve the API without a worker, so Export CSV would have waited for ever there (a dead button). `apitest.StartWorker` runs only the export handler (`jobs.NewHandlerClient`: no purge and no periodic job, so seeded data is not changed). `ServeUntilStopped` starts it, and the journeys' administrator and the demo's Asha now hold `audit.export`, as the Organization admin role does.
 - **R13 (fixed):** the architecture test keeps pgx inside the data-access and queue layers. The export job code moved from `internal/exports` to `internal/platform/jobs/exports`.
+
+### Z-09b1 (saved-report export under D-08), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (accepted, recorded):** the object is written before `app.record_export` runs. A refusal or an error deletes it. A commit that fails after the record succeeded would leave an object that no file row names. Storage serves only through a ready file row and a signed link, so such an object is unreachable. The trade-off is recorded in `exports.Record`.
+- **R2 (fixed):** an import cycle (exports → reports → exports). The CSV helpers moved to `internal/platform/csvfile`.
+- **R3 (fixed):** the report journey's reader lacked `reports.export`, so the real-API journey found no Export button. That is right for a viewer without the code, so the seed grants it.
+- **R4 (checked):** `record_export` checks the export's permission itself (ACB04 without it), so a handler that forgot `module.Need` still could not record one. It takes the company and person only from the session binding. The checks it shares with `start_export` (one running export, daily starts) count both kinds.
+- **R5 (checked):** `reports.view` alone gives no export, no audit row and no file (`TestSavedReportExport`, test 135).
+- **R6 (removed dead code):** `decodeExport` and `downloadBytes` had no callers left. Their unit assertion went with them; no live behaviour lost a test.

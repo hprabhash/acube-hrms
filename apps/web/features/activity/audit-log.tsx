@@ -15,6 +15,7 @@ import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { isWebUrl } from "@/features/files/file-parts";
 import { downloadLink } from "@/features/files/documents-client";
+import { exportRefusal } from "@/features/files/export-messages";
 import {
   getOperation,
   listAuditEvents,
@@ -56,18 +57,7 @@ function zonedDate(at: Date, timeZone: string, days = 0) {
 }
 
 /** Why an export did not start or did not finish, in words (D-08). */
-function exportProblem(code: string | undefined): string {
-  switch (code) {
-    case "export_running":
-      return "Another export is running in your company. Try again when it finishes.";
-    case "export_limit":
-      return "You have reached today's export limit. Try again tomorrow.";
-    case "too_many_rows":
-      return "This period has more than 100,000 events. Choose a shorter period and export again.";
-    default:
-      return "The export could not be made. Export again.";
-  }
-}
+const exportProblem = (code: string | undefined) => exportRefusal(code, "events");
 
 type ExportState = { kind: "idle" } | { kind: "working" } | { kind: "ready"; op: Operation } | { kind: "problem"; message: string };
 

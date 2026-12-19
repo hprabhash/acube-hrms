@@ -6403,3 +6403,24 @@ Migration 00112. Z-09 is split into four parts (ZERO_OPEN_BACKLOG): 09a the expo
 9. **Web:** the audit log's "Export CSV" button (audit.export only) exports the applied filters, or the last 30 days of the company's calendar when none are applied (the design's "Last 30 days · CSV"). It polls the operation and offers "Download CSV". Each refusal and failure is put in words.
 10. **getOperation:** only the starter's exports are shown; another person's answers 404. The result adds `rowCount` and `expiresAt`. `fileId` stays (a nullable field would break the contract); once the file is deleted its link answers 404 and the web says so.
 11. **Demo and browser tests:** the served API runs the export worker (`apitest.StartWorker`, handler-only: no maintenance or periodic job), so an export finishes there as in production. Production runs it in `api worker` whenever storage is configured. Without storage, exports wait and are closed as failed (#5).
+
+## IMP-231 — Z-09b1: the saved-report export under the export rules (owner decision D-08, 2026-12-20); DECIDED, with DEFAULTS as marked
+
+1. **Permission:** `reports.export` (00113), separate from `reports.view` as D-08 requires. HR holds it by default, as it holds `reports.view`; an org admin may assign it. Not sensitive: the reports are aggregates. An export still needs everything a run needs: `reports.view`, the report's module codes, and only the people the viewer's grants cover. DEFAULT (code name and holders).
+2. **Made in its request, kept like every export (INTERPRETATION of "a background job", recorded for owner acceptance):**
+   - A saved report runs under the viewer's own grants, through tenant policies the worker role cannot read. A background job would need a second, definer-run copy of every report's query, and that copy could drift from what the viewer sees.
+   - So the export is made in its start request, in the viewer's own bound transaction, and kept exactly as the job keeps its files. `app.record_export` records it as already succeeded:
+     - a private file of the starter's, through the 5-minute link, deleted after `export_file_seconds`;
+     - counted in `export_daily_starts`;
+     - refused while another export of the company runs, and over `export_max_rows`.
+   - A report is at most 366 days of aggregates (RPT-004), so the request stays short. The audit-log export, which can be large, stays a background job (IMP-230).
+3. **Contract:**
+   - `exportSavedReport` answers 200 with `{exportId, fileId, fileName, rows, expiresAt}` instead of inline base64 content. This changes the response, approved under D-08; there are no external clients.
+   - 409 `export_running` or `export_limit`; 422 `validation_failed` with field error `too_many_rows`; 503 without storage.
+   - Rate limit `export`.
+4. **Web:**
+   - Export CSV appears only with `reports.export`. It opens the file at once through the download link and says "Exported N rows. Only you can download it; it is deleted after 24 hours.", with "Download again".
+   - Refusals are explained in words, shared with the audit log (`features/files/export-messages.ts`).
+5. **Audit:** `report.saved_exported` gains the export's ID. The download is audited by `file.download_link_issued`, as for every export.
+6. **CSV helpers:** move to `internal/platform/csvfile`, shared by the reports and the export job. `reports.CSVField` and `reports.CSV` remain as wrappers.
+7. **Seed:** the journeys' administrator, the demo's Asha and the report journey's reader hold `reports.export`.
