@@ -5,6 +5,17 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-19, late night):** the IMP-225 commit (NFR-004), after the IMP-223 and IMP-224 commit.
+  - Done:
+    - Migration 00102 adds three set functions (`bound_user_employees`, `bound_user_reports` and `bound_user_covered_employees`) and rewrites 18 select policies so scope checks run once per statement.
+    - The Go list filters for leave, attendance corrections and timesheets use the same sets.
+    - The dashboard's hero no longer shifts on phones.
+    - `docs/testing/PERFORMANCE_REPORT.md` holds the API p95 table and the web vitals table.
+  - **Last state:** migration 00102; catalogue fingerprint `538 6ce73c59889638fca32e31a7e5f186f2`; last database test 124; Go template at version 102.
+  - **Next:**
+    1. The final gates: the full web vitest suite, the full mock e2e with `--workers=3`, and the real API in batches.
+    2. The final reports: test, traceability and the unresolved-issues register.
+    3. Reword the out-of-date limitation rows (KL-2, KL-27, KL-91, KL-92, KL-36, KL-93, KL-94 and KL-109).
 - **HEAD (2026-12-19, night):** the IMP-223 and IMP-224 commit, after `6ecafd6` (IMP-219 to IMP-222).
   - Done:
     - IMP-223 (KL-71, partly): HR corrects or removes a draft calendar's holiday (00100 adds the audit names).

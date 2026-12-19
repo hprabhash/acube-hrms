@@ -6297,3 +6297,38 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
 - **Refusal rows:** signing one person out records a refused attempt as `security.action_refused`. The bulk action does not write one per skipped person: it is not an attempt on them, and the summary row carries the count.
 - **Screen:** the button sits beside Refresh, only for an all-branch holder. It asks first, in the danger style, saying it includes you. Afterwards the panel shows the counts and a "Sign in again" link, rather than redirecting, so the administrator can read what happened.
 - **Tests:** database test 123 (RED before 00101); Go `TestSignEveryoneOut`; vitest `live-sessions.test.tsx` (RED first); and a mock e2e dialog check.
+
+### IMP-225: scope checks once per statement (NFR-004 performance pass)
+
+- **The measurement:** `apps/api/internal/perf` (build tags `integration perf`) seeds the demo, then adds production-like volume: 1,000 more people, 3,000 leave requests, 3,000 attendance corrections, 20,000 timesheet weeks and 100,000 audit events. It times 30 operations through the whole API stack in process: routing, authentication, the rate limiter, tenant binding, row-level security and PostgreSQL. Each runs as the demo person who would use it, plus a branch-scoped HR holder. It checks NFR-04b: reads at most 300 ms and writes at most 500 ms at p95; reports and exports are measured but not held to the target.
+- **What it found:** HR lists were over target, because each select policy and list filter called its per-row scope functions for every row before the page's `LIMIT`:
+  - for an all-branch holder: leave requests p95 1,137 ms, team leave 801 ms, attendance corrections 1,145 ms, timesheet weeks 7,476 ms;
+  - for a branch-scoped holder: 963 ms, 966 ms and 4,950 ms.
+- **The fix (migration 00102), with no access change:**
+  - Three set functions, each evaluated once per statement and hashed: `app.bound_user_employees()` (equal to `bound_user_is_employee`), `app.bound_user_reports()` (equal to `bound_user_manages_employee`) and `app.bound_user_covered_employees(code)` (equal to `bound_user_covers_employee`).
+  - In eighteen select policies each per-row call is replaced by membership in the equal set. The 18 are every select policy whose cover checks are top-level `OR` disjuncts. `exit_clearance_items` and `exit_interviews` nest theirs inside `EXISTS` and are unchanged.
+  - Each of the 18 also first tests `(SELECT app.bound_user_all_scope(code))`, once per statement. An all-branch holder already passes the cover check for every employee of the company, and every row's employee is in the company (composite foreign key). So it implies an existing disjunct. For `exit_cases` only `exits.manage` gets the check, because its clearance codes sit under `confirmed_at IS NOT NULL`.
+  - The Go list filters for leave, attendance corrections and timesheets use the same sets and checks.
+- **Proof:** database test 124.
+  - The four visibility cases (all-branch HR, branch HR, manager with past, current and future reports, employee) passed before 00102 and pass after it.
+  - Each set equals its function for every employee, for each kind of user, and for codes held and not held.
+  - Every changed table ties its employee to the same company by a composite foreign key.
+  - Mutation runs fail as they should: a table without that key, and a set that treats a branch grant as all-branch.
+- **After:** all-branch lists take 6 to 40 ms at p95, branch-scoped ones 31 to 51 ms; every operation measured is within target. The leave report takes about 0.75 s and the headcount report about 0.27 s (reports are measured, not held to the target).
+- **Review:** Codex is unavailable until 11 Jan 2027, so a read-only database review subagent checked it. It confirmed:
+  - each set equals its function (unbound session, other tenant, no current position, overlapping positions under the exclusion constraint, two-step rule);
+  - the all-branch disjunct is sound;
+  - the Down section restores the 18 original quals token for token;
+  - the definer functions are revoked from PUBLIC and `acube_platform`.
+- **Test gaps the review found, all closed in test 124:**
+  - a privileged user whose session has not passed two-step (a mutation that skips the permission check fails);
+  - an employee with no current position;
+  - an unbound session;
+  - the once-per-statement subquery form in each restrictive policy, with `exits.manage` checked by name;
+  - foreign keys that are validated and immediate, on NOT NULL columns.
+- **Page experience (NFR-04a):** `apps/web/e2e/perf-vitals.spec.ts` measures LCP, CLS and INP on the dashboard, the directory, team leave and my holidays.
+  - CLS is the largest session window, as the web-vitals library defines it; the spec also logs each shift's source elements.
+  - It found the mobile dashboard at CLS 0.126 to 0.147, over target. The hero's tile placeholders were 24 px shorter than the tiles, and the role line grew to two lines.
+  - Two fixes, each RED first in `dashboard.test.tsx`: the placeholders now use the tile's box and line heights, and on a phone the role line reserves two lines when the user has an employee record.
+  - After the fixes, every page and size is within target (CLS at most 0.065).
+  - Results: `docs/testing/PERFORMANCE_REPORT.md`.

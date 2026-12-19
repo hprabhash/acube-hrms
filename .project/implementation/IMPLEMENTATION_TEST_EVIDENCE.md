@@ -3093,3 +3093,17 @@ RED first:
 | Dependencies | `pnpm audit --prod` | no known vulnerabilities |
 | Dependencies | `pnpm audit` (all) | 10 advisories (4 high, 6 moderate), all in development-only lint tooling (ESLint and its plugins); not shipped. Updating them needs the owner's approval |
 
+
+### IMP-225: scope checks once per statement, and the dashboard's layout shift (NFR-004, 2026-12-19)
+
+| Check | Result |
+| --- | --- |
+| Database test 124 (red first: the functions do not exist before 00102) | Red without 00102, green with it. Three mutation runs fail as they should: a table without the composite key, a branch grant treated as all-branch, and a set that skips the permission check. |
+| Full database gate (`db/scripts/test.sh`) | ALL DATABASE TESTS PASSED. The first run failed only test 10 (the expected granted-function list). Fingerprint 538 verified: without the new functions it returns to 536, then 535. |
+| Go: full integration suite (`-tags integration -p 2 ./...`), plus `go vet` with no tags, with `integration`, and with `integration perf` | 64 packages ok, none failed. Vet OK. |
+| CI-only checks (queries, permission codes, audit actions, sqlc), data dictionary | All PASS. |
+| API performance (`internal/perf`, 30 operations) | Every operation within NFR-04b; see `docs/testing/PERFORMANCE_REPORT.md`. Before: 7 lists over target (all-branch and branch-scoped HR). |
+| Web: `dashboard.test.tsx` | 2 new tests, red first, then 29 of 29 passed; tsc and lint clean. |
+| Web vitals (`e2e/perf-vitals.spec.ts`, production build, 1 worker, 2 runs) | 24 of 24 passed. Before the fix, the mobile dashboard measured CLS 0.126 to 0.147. |
+| Mock e2e dashboard specs | 12 passed. |
+| Review | A read-only database review subagent (Codex unavailable) found no access change and no critical, high or medium issue. It found three low test gaps, all closed in test 124. |

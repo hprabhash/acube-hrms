@@ -288,6 +288,7 @@ function Hero({
   firstName,
   fullName,
   role,
+  hasEmployee,
   children,
 }: DashboardProps & { role: string; children: ReactNode }) {
   const id = useId();
@@ -307,7 +308,9 @@ function Hero({
           <h1 id={id} className="mt-1.5 text-[26px] leading-8 font-[650] tracking-[-0.02em] text-ac-fg">
             {firstName ? `${greeting}, ${firstName}` : greeting}
           </h1>
-          <p className="mt-0.5 text-[13px] text-ac-fg-2">{role}</p>
+          {/* NFR-04a: the role becomes "designation · department · branch" once the profile
+              loads, two lines on a phone; the space is held from the start so nothing moves. */}
+          <p className={cn("mt-0.5 text-[13px] text-ac-fg-2", hasEmployee && "max-sm:min-h-[2lh]")}>{role}</p>
         </div>
       </div>
       {children}
@@ -350,6 +353,23 @@ function Tile({
   );
 }
 
+/** A hero tile's place while it loads: the tile's own box, icon and three lines in the tile's
+ * text sizes (each a non-breaking space), so the tile replaces it without moving anything
+ * (NFR-04a: on a phone the tiles stack, and a shorter bar shifted the page by CLS 0.13). */
+function TileLoading({ label }: { label: string }) {
+  const line = "rounded bg-ac-hover text-transparent";
+  return (
+    <div role="status" aria-label={label} className="dtile">
+      <span aria-hidden="true" className="dtile-ic animate-pulse bg-ac-hover" />
+      <span aria-hidden="true" className="grid min-w-0 flex-1 animate-pulse justify-items-start">
+        <span data-tile-line className={cn(line, "w-20 text-[12px]")}>{"\u00a0"}</span>
+        <span data-tile-line className={cn(line, "w-16 text-[15px] font-[650]")}>{"\u00a0"}</span>
+        <span data-tile-line className={cn(line, "w-28 text-[11px]")}>{"\u00a0"}</span>
+      </span>
+    </div>
+  );
+}
+
 function LeaveTile({
   state,
   retry,
@@ -358,7 +378,7 @@ function LeaveTile({
   retry: () => void;
 }) {
   if (state.kind === "loading")
-    return <LoadingRows rows={1} label="Loading leave balance" />;
+    return <TileLoading label="Loading leave balance" />;
   if (state.kind !== "ok")
     return (
       <ErrorState
@@ -388,7 +408,7 @@ function TimesheetTile({
   today: string;
 }) {
   if (state.kind === "loading")
-    return <LoadingRows rows={1} label="Loading timesheet" />;
+    return <TileLoading label="Loading timesheet" />;
   if (state.kind !== "ok")
     return (
       <ErrorState

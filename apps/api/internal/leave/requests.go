@@ -398,12 +398,16 @@ func requestFilter(ctx context.Context, tx db.Tx, f listFilter) ([]string, []any
 		where = append(where, fmt.Sprintf(cond, len(args)))
 	}
 	if f.team != nil && *f.team {
-		where = append(where, "app.bound_user_manages_employee(r.employee_id)")
+		// The current direct reports as a set, evaluated once (IMP-225, NFR-004); test 124 shows it
+		// equals app.bound_user_manages_employee.
+		where = append(where, "r.employee_id IN (SELECT app.bound_user_reports())")
 	} else {
 		if err := needAny(ctx, tx, readCodes); err != nil {
 			return nil, nil, err
 		}
-		where = append(where, "(app.bound_user_covers_employee('leave.view', r.employee_id) OR app.bound_user_covers_employee('leave.manage', r.employee_id))")
+		// An all-branch holder covers everyone: checked once; otherwise the covered employees as a set, also once (IMP-225).
+		where = append(where, "((SELECT app.bound_user_all_scope('leave.view')) OR (SELECT app.bound_user_all_scope('leave.manage'))"+
+			" OR r.employee_id IN (SELECT app.bound_user_covered_employees('leave.view')) OR r.employee_id IN (SELECT app.bound_user_covered_employees('leave.manage')))")
 	}
 	if f.status != nil {
 		add("r.status = $%d", string(*f.status))

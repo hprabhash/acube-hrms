@@ -570,12 +570,15 @@ func (h *Handlers) ListAttendanceCorrections(ctx context.Context, req api.ListAt
 		var where []string
 		var args []any
 		if p.Team != nil && *p.Team {
-			where = append(where, "app.bound_user_manages_employee(c.employee_id)")
+			// The current direct reports as a set, evaluated once (IMP-225, NFR-004; test 124).
+			where = append(where, "c.employee_id IN (SELECT app.bound_user_reports())")
 		} else {
 			if err := leave.NeedAny(ctx, tx, readCodes); err != nil {
 				return err
 			}
-			where = append(where, "(app.bound_user_covers_employee('attendance.view', c.employee_id) OR app.bound_user_covers_employee('attendance.manage', c.employee_id))")
+			// An all-branch holder covers everyone: checked once; otherwise the covered employees as a set, also once (IMP-225).
+			where = append(where, "((SELECT app.bound_user_all_scope('attendance.view')) OR (SELECT app.bound_user_all_scope('attendance.manage'))"+
+				" OR c.employee_id IN (SELECT app.bound_user_covered_employees('attendance.view')) OR c.employee_id IN (SELECT app.bound_user_covered_employees('attendance.manage')))")
 		}
 		if p.Status != nil {
 			args = append(args, string(*p.Status))

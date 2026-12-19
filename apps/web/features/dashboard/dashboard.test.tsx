@@ -336,6 +336,32 @@ describe("Dashboard", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("holds each hero tile's place while it loads, so nothing below moves (NFR-04a, CLS)", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    // The placeholders take the tile's own box and its three lines, not a shorter bar: on a
+    // phone the tiles stack, and a bar 24 px short each moved the whole page (CLS 0.13 to 0.15).
+    for (const label of ["Loading leave balance", "Loading timesheet"]) {
+      const holder = screen.getByRole("status", { name: label });
+      expect(holder.classList.contains("dtile")).toBe(true);
+      expect(holder.querySelectorAll("[data-tile-line]")).toHaveLength(3);
+    }
+    expect(await screen.findByRole("link", { name: /Leave balance\s*13\.5 days/ })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading leave balance" })).toBeNull();
+  });
+
+  it("reserves two lines for the role on a phone while the position loads (NFR-04a, CLS)", async () => {
+    // The role starts as the company's name and becomes "designation · department · branch",
+    // which wraps to two lines on a phone and moved the avatar and every card below it.
+    const { unmount } = render(<Dashboard api={api().api} {...props} />);
+    const role = screen.getByText("Acubetech");
+    expect(role.className).toContain("max-sm:min-h-[2lh]");
+    expect(await screen.findByText("Engineer · Engineering · Chennai head office")).toBe(role);
+    unmount();
+    // Without an employee record the role stays the company's name: nothing to reserve.
+    render(<Dashboard api={api().api} {...props} hasEmployee={false} />);
+    expect(screen.getByText("Acubetech").className).not.toContain("min-h");
+  });
+
   it("draws the design's hero: an avatar beside the greeting", async () => {
     render(<Dashboard api={api().api} {...props} />);
     const hero = screen.getByRole("region", { name: "Good morning, Asha" });

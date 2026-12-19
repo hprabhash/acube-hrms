@@ -393,14 +393,15 @@ func (h *Handlers) ListTimesheetWeeks(ctx context.Context, req api.ListTimesheet
 		if p.Team != nil && *p.Team {
 			// Direct reports, and (IMP-160, after Codex) weeks the caller approves or decided, so an
 			// approver who is not the manager finds a week to reopen. Row security still applies.
-			where = append(where, `(app.bound_user_manages_employee(w.employee_id) OR (w.approval_request_id IS NOT NULL AND EXISTS (
+			where = append(where, `(w.employee_id IN (SELECT app.bound_user_reports()) OR (w.approval_request_id IS NOT NULL AND EXISTS (
 				SELECT 1 FROM approval_steps s WHERE s.approval_request_id = w.approval_request_id
 				AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id()))))`)
 		} else {
 			if err := module.Need(ctx, tx, "timesheets.view"); err != nil {
 				return err
 			}
-			where = append(where, "app.bound_user_covers_employee('timesheets.view', w.employee_id)")
+			// An all-branch holder covers everyone: checked once; otherwise the covered employees as a set, also once (IMP-225).
+			where = append(where, "((SELECT app.bound_user_all_scope('timesheets.view')) OR w.employee_id IN (SELECT app.bound_user_covered_employees('timesheets.view')))")
 		}
 		if p.Status != nil {
 			args = append(args, string(*p.Status))
