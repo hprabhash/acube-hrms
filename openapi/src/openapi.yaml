@@ -185,6 +185,14 @@ paths:
     $ref: paths/access.yaml#/user-role
   /live-sessions:
     $ref: paths/access.yaml#/live-sessions
+  /account-action-requests:
+    $ref: paths/access.yaml#/account-action-requests
+  /account-action-requests/{requestId}/approve:
+    $ref: paths/access.yaml#/account-action-request-approve
+  /account-action-requests/{requestId}/reject:
+    $ref: paths/access.yaml#/account-action-request-reject
+  /account-action-requests/{requestId}/cancel:
+    $ref: paths/access.yaml#/account-action-request-cancel
   /role-grant-requests:
     $ref: paths/access.yaml#/role-grant-requests
   /role-grant-requests/{requestId}/approve:

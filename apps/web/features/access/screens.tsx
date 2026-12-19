@@ -29,8 +29,8 @@ export function PeopleScreen({
   return <PeoplePanel api={useApi(csrfToken)} selfId={selfId} assignScope={assignScope} initialUserId={initialUserId} />;
 }
 
-export function SecurityRequestsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
-  return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} />;
+export function SecurityRequestsScreen({ csrfToken, timeZone, grants, actions }: { csrfToken: string; timeZone: string; grants: boolean; actions: boolean }) {
+  return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} grants={grants} actions={actions} />;
 }
 
 export function LiveSessionsScreen({ csrfToken, timeZone, canManage }: { csrfToken: string; timeZone: string; canManage: boolean }) {

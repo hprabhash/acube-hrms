@@ -57,3 +57,14 @@ export const rejectGrantRequest = (api: ApiClient, requestId: string, reason: st
   call<undefined>(() => api.POST("/role-grant-requests/{requestId}/reject", { params: { path: { requestId } }, body: { reason } }));
 export const cancelGrantRequest = (api: ApiClient, requestId: string) =>
   call<undefined>(() => api.POST("/role-grant-requests/{requestId}/cancel", { params: { path: { requestId } } }));
+
+// Security requests for account actions (04-04; IMP-217, KL-75): re-enabling a protected account.
+export type ActionRequest = Schemas["AccountActionRequest"];
+export const listActionRequests = async (api: ApiClient, status: "pending" | "all") =>
+  rows<ActionRequest>(await call(() => api.GET("/account-action-requests", { params: { query: { status } } })));
+export const approveActionRequest = (api: ApiClient, requestId: string, targetState: string) =>
+  call<undefined>(() => api.POST("/account-action-requests/{requestId}/approve", { params: { path: { requestId } }, body: { targetState } }));
+export const rejectActionRequest = (api: ApiClient, requestId: string, reason: string) =>
+  call<undefined>(() => api.POST("/account-action-requests/{requestId}/reject", { params: { path: { requestId } }, body: { reason } }));
+export const cancelActionRequest = (api: ApiClient, requestId: string) =>
+  call<undefined>(() => api.POST("/account-action-requests/{requestId}/cancel", { params: { path: { requestId } } }));

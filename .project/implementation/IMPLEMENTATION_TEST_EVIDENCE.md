@@ -2956,3 +2956,23 @@ RED first:
 | E2E (mock) | `playwright test e2e/access-pages.spec.ts` | the new tab passed at all 6 sizes; axe first caught a label-content-name mismatch on "Sign out", which was fixed |
 
 "The grant dialog fits" (unchanged) failed once on desktop-light in the parallel run and passed alone: a timing flake under load.
+
+### IMP-217: account-action requests (KL-75, KL-21, 2026-12-19)
+
+- **RED first:**
+  - Database: `120_account_action_request_list.sql` failed because the function was missing.
+  - Go: `TestAccountActionRequests` failed with 404.
+  - Web: five new tests in `security-requests.test.tsx` failed.
+- **Fixes during the work:**
+  - The Go test first expected the requester to disable the person again after an approved re-enable. v16 11.17 restricts that requester (`restricted_actor`), so the test now asserts the restriction and has the second administrator ask next.
+  - The real-API journey failed on a second two-step sign-in within the same 30-second window (replay protection); the helper now waits for the next window.
+- **Catalogue (test 10):** fingerprint 531 to 532 (`ea6be358db8e0eebf5c5840ed887e431`).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | test 120, test 10 (with 00097) | pass |
+| Go | `go test -tags integration ./internal/access/` | ok |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Web | `vitest run features/access/` | 44 passed (the 9 grant tests unchanged) |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (real API) | `playwright test -c playwright.real-api.config.ts e2e/real-api/security-requests.spec.ts` | 2 passed (desktop-light, mobile-dark) |

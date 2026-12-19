@@ -57,6 +57,111 @@ func (e AccessoryOutcome) Valid() bool {
 	}
 }
 
+// Defines values for AccountActionRequestAction.
+const (
+	ChangeEmail           AccountActionRequestAction = "change_email"
+	ClearProtection       AccountActionRequestAction = "clear_protection"
+	ContainDisable        AccountActionRequestAction = "contain_disable"
+	ContainRevokeDevices  AccountActionRequestAction = "contain_revoke_devices"
+	ContainRevokeSessions AccountActionRequestAction = "contain_revoke_sessions"
+	Reactivate            AccountActionRequestAction = "reactivate"
+	ResetAuthenticator    AccountActionRequestAction = "reset_authenticator"
+	UnlinkGoogle          AccountActionRequestAction = "unlink_google"
+)
+
+// Valid indicates whether the value is a known member of the AccountActionRequestAction enum.
+func (e AccountActionRequestAction) Valid() bool {
+	switch e {
+	case ChangeEmail:
+		return true
+	case ClearProtection:
+		return true
+	case ContainDisable:
+		return true
+	case ContainRevokeDevices:
+		return true
+	case ContainRevokeSessions:
+		return true
+	case Reactivate:
+		return true
+	case ResetAuthenticator:
+		return true
+	case UnlinkGoogle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountActionRequestInvalidationCause.
+const (
+	AccountActionRequestInvalidationCauseDigestChanged AccountActionRequestInvalidationCause = "digest_changed"
+	AccountActionRequestInvalidationCauseLessThannil   AccountActionRequestInvalidationCause = "<nil>"
+	AccountActionRequestInvalidationCauseRecovery      AccountActionRequestInvalidationCause = "recovery"
+)
+
+// Valid indicates whether the value is a known member of the AccountActionRequestInvalidationCause enum.
+func (e AccountActionRequestInvalidationCause) Valid() bool {
+	switch e {
+	case AccountActionRequestInvalidationCauseDigestChanged:
+		return true
+	case AccountActionRequestInvalidationCauseLessThannil:
+		return true
+	case AccountActionRequestInvalidationCauseRecovery:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountActionRequestStatus.
+const (
+	AccountActionRequestStatusApproved    AccountActionRequestStatus = "approved"
+	AccountActionRequestStatusCancelled   AccountActionRequestStatus = "cancelled"
+	AccountActionRequestStatusInvalidated AccountActionRequestStatus = "invalidated"
+	AccountActionRequestStatusPending     AccountActionRequestStatus = "pending"
+	AccountActionRequestStatusRejected    AccountActionRequestStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the AccountActionRequestStatus enum.
+func (e AccountActionRequestStatus) Valid() bool {
+	switch e {
+	case AccountActionRequestStatusApproved:
+		return true
+	case AccountActionRequestStatusCancelled:
+		return true
+	case AccountActionRequestStatusInvalidated:
+		return true
+	case AccountActionRequestStatusPending:
+		return true
+	case AccountActionRequestStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountActionRequestViewerRole.
+const (
+	AccountActionRequestViewerRoleOther     AccountActionRequestViewerRole = "other"
+	AccountActionRequestViewerRoleRequester AccountActionRequestViewerRole = "requester"
+	AccountActionRequestViewerRoleTarget    AccountActionRequestViewerRole = "target"
+)
+
+// Valid indicates whether the value is a known member of the AccountActionRequestViewerRole enum.
+func (e AccountActionRequestViewerRole) Valid() bool {
+	switch e {
+	case AccountActionRequestViewerRoleOther:
+		return true
+	case AccountActionRequestViewerRoleRequester:
+		return true
+	case AccountActionRequestViewerRoleTarget:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccountType.
 const (
 	AccountTypeCurrent AccountType = "current"
@@ -4467,6 +4572,24 @@ func (e WageClass) Valid() bool {
 	}
 }
 
+// Defines values for ListAccountActionRequestsParamsStatus.
+const (
+	ListAccountActionRequestsParamsStatusAll     ListAccountActionRequestsParamsStatus = "all"
+	ListAccountActionRequestsParamsStatusPending ListAccountActionRequestsParamsStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ListAccountActionRequestsParamsStatus enum.
+func (e ListAccountActionRequestsParamsStatus) Valid() bool {
+	switch e {
+	case ListAccountActionRequestsParamsStatusAll:
+		return true
+	case ListAccountActionRequestsParamsStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StartGoogleSignInParamsIntent.
 const (
 	StartGoogleSignInParamsIntentAcceptInvitation StartGoogleSignInParamsIntent = "accept_invitation"
@@ -4821,6 +4944,59 @@ type AccessoryWrite struct {
 	// Name Unique within its category, whatever the case (409 name_taken).
 	Name  string  `json:"name"`
 	Notes *string `json:"notes"`
+}
+
+// AccountActionApproval defines model for AccountActionApproval.
+type AccountActionApproval struct {
+	// TargetState The targetState shown with the request; a different one answers 412.
+	TargetState string `json:"targetState"`
+}
+
+// AccountActionRequest An account action waiting for, or given, a second approval (v16 11.13, 11.16; 04-04; IMP-217). The viewer facts come from the database; the decision operations check every rule again.
+type AccountActionRequest struct {
+	Action         AccountActionRequestAction `json:"action"`
+	DecidedAt      *time.Time                 `json:"decidedAt"`
+	DecidedBy      *RequestPerson             `json:"decidedBy"`
+	DecisionReason *string                    `json:"decisionReason"`
+	Id             openapi_types.UUID         `json:"id"`
+
+	// InvalidationCause digest_changed: the person's access changed after the request. recovery: an account recovery started.
+	InvalidationCause *AccountActionRequestInvalidationCause `json:"invalidationCause"`
+
+	// MayCancel The caller asked for it and it is pending.
+	MayCancel bool `json:"mayCancel"`
+
+	// MayDecide The caller may approve or reject it.
+	MayDecide   bool                       `json:"mayDecide"`
+	RequestedAt time.Time                  `json:"requestedAt"`
+	RequestedBy RequestPerson              `json:"requestedBy"`
+	Status      AccountActionRequestStatus `json:"status"`
+	Target      struct {
+		DisplayName string             `json:"displayName"`
+		Email       string             `json:"email"`
+		UserId      openapi_types.UUID `json:"userId"`
+	} `json:"target"`
+
+	// TargetState The person's access state the request was made against (opaque); send it back to approve.
+	TargetState string                         `json:"targetState"`
+	ViewerRole  AccountActionRequestViewerRole `json:"viewerRole"`
+}
+
+// AccountActionRequestAction defines model for AccountActionRequest.Action.
+type AccountActionRequestAction string
+
+// AccountActionRequestInvalidationCause digest_changed: the person's access changed after the request. recovery: an account recovery started.
+type AccountActionRequestInvalidationCause string
+
+// AccountActionRequestStatus defines model for AccountActionRequest.Status.
+type AccountActionRequestStatus string
+
+// AccountActionRequestViewerRole defines model for AccountActionRequest.ViewerRole.
+type AccountActionRequestViewerRole string
+
+// AccountActionRequestList defines model for AccountActionRequestList.
+type AccountActionRequestList struct {
+	Data []AccountActionRequest `json:"data"`
 }
 
 // AccountType defines model for AccountType.
@@ -13602,6 +13778,14 @@ type UpdateAccessorySettingsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListAccountActionRequestsParams defines parameters for ListAccountActionRequests.
+type ListAccountActionRequestsParams struct {
+	Status *ListAccountActionRequestsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListAccountActionRequestsParamsStatus defines parameters for ListAccountActionRequests.
+type ListAccountActionRequestsParamsStatus string
+
 // UpdateAppraisalSettingsParams defines parameters for UpdateAppraisalSettings.
 type UpdateAppraisalSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -14827,6 +15011,12 @@ type ReturnAccessoryJSONRequestBody = AccessoryReturn
 // UpdateAccessorySettingsJSONRequestBody defines body for UpdateAccessorySettings for application/json ContentType.
 type UpdateAccessorySettingsJSONRequestBody = AccessorySettingsPut
 
+// ApproveAccountActionRequestJSONRequestBody defines body for ApproveAccountActionRequest for application/json ContentType.
+type ApproveAccountActionRequestJSONRequestBody = AccountActionApproval
+
+// RejectAccountActionRequestJSONRequestBody defines body for RejectAccountActionRequest for application/json ContentType.
+type RejectAccountActionRequestJSONRequestBody = RoleGrantRejection
+
 // UpdateAppraisalSettingsJSONRequestBody defines body for UpdateAppraisalSettings for application/json ContentType.
 type UpdateAppraisalSettingsJSONRequestBody = AppraisalSettingsPut
 
@@ -15476,6 +15666,18 @@ type ServerInterface interface {
 	// UpdateAccessorySettings Change the accessory settings
 	// (PUT /accessory-settings)
 	UpdateAccessorySettings(w http.ResponseWriter, r *http.Request, params UpdateAccessorySettingsParams)
+	// ListAccountActionRequests Security requests for account actions
+	// (GET /account-action-requests)
+	ListAccountActionRequests(w http.ResponseWriter, r *http.Request, params ListAccountActionRequestsParams)
+	// ApproveAccountActionRequest Approve an account action request
+	// (POST /account-action-requests/{requestId}/approve)
+	ApproveAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// CancelAccountActionRequest Cancel your account action request
+	// (POST /account-action-requests/{requestId}/cancel)
+	CancelAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// RejectAccountActionRequest Reject an account action request
+	// (POST /account-action-requests/{requestId}/reject)
+	RejectAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// ListAnnouncementFeed My announcements
 	// (GET /announcements)
 	ListAnnouncementFeed(w http.ResponseWriter, r *http.Request)
@@ -16864,6 +17066,30 @@ func (_ Unimplemented) GetAccessorySettings(w http.ResponseWriter, r *http.Reque
 // UpdateAccessorySettings Change the accessory settings
 // (PUT /accessory-settings)
 func (_ Unimplemented) UpdateAccessorySettings(w http.ResponseWriter, r *http.Request, params UpdateAccessorySettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAccountActionRequests Security requests for account actions
+// (GET /account-action-requests)
+func (_ Unimplemented) ListAccountActionRequests(w http.ResponseWriter, r *http.Request, params ListAccountActionRequestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApproveAccountActionRequest Approve an account action request
+// (POST /account-action-requests/{requestId}/approve)
+func (_ Unimplemented) ApproveAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelAccountActionRequest Cancel your account action request
+// (POST /account-action-requests/{requestId}/cancel)
+func (_ Unimplemented) CancelAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RejectAccountActionRequest Reject an account action request
+// (POST /account-action-requests/{requestId}/reject)
+func (_ Unimplemented) RejectAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19848,6 +20074,117 @@ func (siw *ServerInterfaceWrapper) UpdateAccessorySettings(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAccessorySettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAccountActionRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListAccountActionRequests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAccountActionRequestsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAccountActionRequests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveAccountActionRequest operation middleware
+func (siw *ServerInterfaceWrapper) ApproveAccountActionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveAccountActionRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelAccountActionRequest operation middleware
+func (siw *ServerInterfaceWrapper) CancelAccountActionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelAccountActionRequest(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectAccountActionRequest operation middleware
+func (siw *ServerInterfaceWrapper) RejectAccountActionRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectAccountActionRequest(w, r, requestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34397,6 +34734,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/live-sessions", wrapper.ListLiveSessions)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/account-action-requests", wrapper.ListAccountActionRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/account-action-requests/{requestId}/approve", wrapper.ApproveAccountActionRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/account-action-requests/{requestId}/reject", wrapper.RejectAccountActionRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/account-action-requests/{requestId}/cancel", wrapper.CancelAccountActionRequest)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/role-grant-requests", wrapper.ListRoleGrantRequests)
 	})
 	r.Group(func(r chi.Router) {
@@ -37933,6 +38282,884 @@ type UpdateAccessorySettingsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateAccessorySettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateAccessorySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountActionRequestsRequestObject struct {
+	Params ListAccountActionRequestsParams
+}
+
+type ListAccountActionRequestsResponseObject interface {
+	VisitListAccountActionRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListAccountActionRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListAccountActionRequests200JSONResponse struct {
+	Body    AccountActionRequestList
+	Headers ListAccountActionRequests200ResponseHeaders
+}
+
+func (response ListAccountActionRequests200JSONResponse) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountActionRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccountActionRequests401ApplicationProblemPlusJSONResponse) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountActionRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccountActionRequests403ApplicationProblemPlusJSONResponse) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountActionRequests422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccountActionRequests422ApplicationProblemPlusJSONResponse) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountActionRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAccountActionRequests429ApplicationProblemPlusJSONResponse) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAccountActionRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListAccountActionRequestsdefaultApplicationProblemPlusJSONResponse) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *ApproveAccountActionRequestJSONRequestBody
+}
+
+type ApproveAccountActionRequestResponseObject interface {
+	VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error
+}
+
+type ApproveAccountActionRequest204Response = NoContentResponse
+
+func (response ApproveAccountActionRequest204Response) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type ApproveAccountActionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest401ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest403ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest404ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest409ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequest412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest412ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest422ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ApproveAccountActionRequest429ApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveAccountActionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ApproveAccountActionRequestdefaultApplicationProblemPlusJSONResponse) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountActionRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type CancelAccountActionRequestResponseObject interface {
+	VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error
+}
+
+type CancelAccountActionRequest204Response = NoContentResponse
+
+func (response CancelAccountActionRequest204Response) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelAccountActionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelAccountActionRequest401ApplicationProblemPlusJSONResponse) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountActionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CancelAccountActionRequest403ApplicationProblemPlusJSONResponse) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountActionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelAccountActionRequest404ApplicationProblemPlusJSONResponse) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountActionRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelAccountActionRequest409ApplicationProblemPlusJSONResponse) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountActionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelAccountActionRequest429ApplicationProblemPlusJSONResponse) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelAccountActionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelAccountActionRequestdefaultApplicationProblemPlusJSONResponse) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequestRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+	Body      *RejectAccountActionRequestJSONRequestBody
+}
+
+type RejectAccountActionRequestResponseObject interface {
+	VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error
+}
+
+type RejectAccountActionRequest204Response = NoContentResponse
+
+func (response RejectAccountActionRequest204Response) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RejectAccountActionRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectAccountActionRequest401ApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectAccountActionRequest403ApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectAccountActionRequest404ApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectAccountActionRequest409ApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RejectAccountActionRequest422ApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RejectAccountActionRequest429ApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectAccountActionRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RejectAccountActionRequestdefaultApplicationProblemPlusJSONResponse) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -129634,6 +130861,18 @@ type StrictServerInterface interface {
 	// UpdateAccessorySettings Change the accessory settings
 	// (PUT /accessory-settings)
 	UpdateAccessorySettings(ctx context.Context, request UpdateAccessorySettingsRequestObject) (UpdateAccessorySettingsResponseObject, error)
+	// ListAccountActionRequests Security requests for account actions
+	// (GET /account-action-requests)
+	ListAccountActionRequests(ctx context.Context, request ListAccountActionRequestsRequestObject) (ListAccountActionRequestsResponseObject, error)
+	// ApproveAccountActionRequest Approve an account action request
+	// (POST /account-action-requests/{requestId}/approve)
+	ApproveAccountActionRequest(ctx context.Context, request ApproveAccountActionRequestRequestObject) (ApproveAccountActionRequestResponseObject, error)
+	// CancelAccountActionRequest Cancel your account action request
+	// (POST /account-action-requests/{requestId}/cancel)
+	CancelAccountActionRequest(ctx context.Context, request CancelAccountActionRequestRequestObject) (CancelAccountActionRequestResponseObject, error)
+	// RejectAccountActionRequest Reject an account action request
+	// (POST /account-action-requests/{requestId}/reject)
+	RejectAccountActionRequest(ctx context.Context, request RejectAccountActionRequestRequestObject) (RejectAccountActionRequestResponseObject, error)
 	// ListAnnouncementFeed My announcements
 	// (GET /announcements)
 	ListAnnouncementFeed(ctx context.Context, request ListAnnouncementFeedRequestObject) (ListAnnouncementFeedResponseObject, error)
@@ -131295,6 +132534,124 @@ func (sh *strictHandler) UpdateAccessorySettings(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAccessorySettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateAccessorySettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAccountActionRequests operation middleware
+func (sh *strictHandler) ListAccountActionRequests(w http.ResponseWriter, r *http.Request, params ListAccountActionRequestsParams) {
+	var request ListAccountActionRequestsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAccountActionRequests(ctx, request.(ListAccountActionRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAccountActionRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAccountActionRequestsResponseObject); ok {
+		if err := validResponse.VisitListAccountActionRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveAccountActionRequest operation middleware
+func (sh *strictHandler) ApproveAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request ApproveAccountActionRequestRequestObject
+
+	request.RequestId = requestId
+
+	var body ApproveAccountActionRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveAccountActionRequest(ctx, request.(ApproveAccountActionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveAccountActionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveAccountActionRequestResponseObject); ok {
+		if err := validResponse.VisitApproveAccountActionRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelAccountActionRequest operation middleware
+func (sh *strictHandler) CancelAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request CancelAccountActionRequestRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelAccountActionRequest(ctx, request.(CancelAccountActionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelAccountActionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelAccountActionRequestResponseObject); ok {
+		if err := validResponse.VisitCancelAccountActionRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectAccountActionRequest operation middleware
+func (sh *strictHandler) RejectAccountActionRequest(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request RejectAccountActionRequestRequestObject
+
+	request.RequestId = requestId
+
+	var body RejectAccountActionRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectAccountActionRequest(ctx, request.(RejectAccountActionRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectAccountActionRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectAccountActionRequestResponseObject); ok {
+		if err := validResponse.VisitRejectAccountActionRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

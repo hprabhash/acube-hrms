@@ -48,6 +48,22 @@ func (Unserved) UpdateAccessorySettings(context.Context, UpdateAccessorySettings
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAccountActionRequests(context.Context, ListAccountActionRequestsRequestObject) (ListAccountActionRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApproveAccountActionRequest(context.Context, ApproveAccountActionRequestRequestObject) (ApproveAccountActionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelAccountActionRequest(context.Context, CancelAccountActionRequestRequestObject) (CancelAccountActionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectAccountActionRequest(context.Context, RejectAccountActionRequestRequestObject) (RejectAccountActionRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAnnouncementFeed(context.Context, ListAnnouncementFeedRequestObject) (ListAnnouncementFeedResponseObject, error) {
 	return nil, ErrNotImplemented
 }

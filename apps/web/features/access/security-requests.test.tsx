@@ -189,3 +189,103 @@ describe("SecurityRequestsPanel", () => {
     await waitFor(() => expect(within(sheet).getByRole("alert").textContent).toMatch(/You can't decide this request/));
   });
 });
+
+// IMP-217 (KL-75): account-action requests (re-enabling a protected account) beside role grants.
+const action = (over: Req = {}) => ({
+  id: "a1",
+  action: "reactivate",
+  target: { userId: "u-karthik", displayName: "Karthik Raman", email: "karthik@acube.example" },
+  requestedBy: { userId: "u-asha", displayName: "Asha A" },
+  requestedAt: "2026-12-08T04:42:00Z",
+  status: "pending",
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  invalidationCause: null,
+  targetState: "c3RhdGU=",
+  mayDecide: true,
+  mayCancel: false,
+  viewerRole: "other",
+  ...over,
+});
+
+function both(grants: Req[], actions: Req[] | ((c: Call) => Req[]), on?: (c: Call) => Reply | undefined) {
+  return routedApi((c) => {
+    const special = on?.(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/role-grant-requests") return [200, { data: grants }];
+    if (c.method === "GET" && c.url === "/account-action-requests") return [200, { data: typeof actions === "function" ? actions(c) : actions }];
+    return [500];
+  });
+}
+
+describe("SecurityRequestsPanel: account actions", () => {
+  it("lists account actions with role grants, newest first", async () => {
+    const { api } = both([req()], [action()]);
+    const { container } = render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" actions />);
+    const table = await screen.findByRole("table", { name: "Security requests" });
+    await within(table).findByText("Re-enable sign-in");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[1]!.textContent)).toEqual(["Karthik Raman", "Chitra C"]);
+    expect(within(rows[0]!).getByText("Account action · second approval")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("approves bound to the target state shown, and says what happened", async () => {
+    let decided = false;
+    const { api, calls } = both([], () => (decided ? [] : [action()]), (c) => {
+      if (c.method === "POST" && c.url === "/account-action-requests/a1/approve") {
+        decided = true;
+        return [204];
+      }
+      return undefined;
+    });
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions />);
+    await userEvent.click(await screen.findByRole("button", { name: "Review Re-enable sign-in for Karthik Raman" }));
+    const sheet = await screen.findByRole("dialog", { name: "Re-enable sign-in for Karthik Raman" });
+    expect(within(sheet).getByText("Approval is bound to Karthik Raman's access as it was when asked")).toBeTruthy();
+    await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Approved. Karthik Raman can sign in again.");
+    expect(calls.find((c) => c.method === "POST")!.body).toEqual({ targetState: "c3RhdGU=" });
+    expect(calls.some((c) => c.url === "/role-grant-requests")).toBe(false);
+  });
+
+  it("explains a stale state and an invalidated request in account terms", async () => {
+    const { api } = both([], [action()], (c) => (c.method === "POST" ? [412, { status: 412 }] : undefined));
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions />);
+    await userEvent.click(await screen.findByRole("button", { name: "Review Re-enable sign-in for Karthik Raman" }));
+    const sheet = await screen.findByRole("dialog", { name: "Re-enable sign-in for Karthik Raman" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
+    expect((await within(sheet).findByRole("alert")).textContent).toBe("Karthik Raman's access changed since this list loaded. Refresh and review the request again.");
+  });
+
+  it("names why an account action was invalidated", async () => {
+    const { api } = both([], [action({ status: "invalidated", invalidationCause: "digest_changed", decidedAt: "2026-12-09T04:42:00Z", mayDecide: false })]);
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions initialStatus="all" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Review Re-enable sign-in for Karthik Raman" }));
+    const sheet = await screen.findByRole("dialog", { name: "Re-enable sign-in for Karthik Raman" });
+    expect(within(sheet).getByText("Karthik Raman's roles or sign-in changed after this request. Ask for a new request if it's still needed.")).toBeTruthy();
+  });
+
+  it("rejects with a reason and lets the requester cancel", async () => {
+    const { api, calls } = both([], [action(), action({ id: "a2", target: { userId: "u-dev", displayName: "Dev D", email: "dev@acube.example" }, mayDecide: false, mayCancel: true, viewerRole: "requester" })], (c) =>
+      c.method === "POST" ? [204] : undefined,
+    );
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions />);
+    await userEvent.click(await screen.findByRole("button", { name: "Review Re-enable sign-in for Karthik Raman" }));
+    await userEvent.click(within(await screen.findByRole("dialog", { name: "Re-enable sign-in for Karthik Raman" })).getByRole("button", { name: "Reject" }));
+    const reject = await screen.findByRole("dialog", { name: "Reject this request?" });
+    expect(within(reject).getByText("Re-enable sign-in for Karthik Raman does not happen. The reason is recorded in the audit log.")).toBeTruthy();
+    await userEvent.type(within(reject).getByLabelText("Reason (required)"), "Wait for the new laptop.");
+    await userEvent.click(within(reject).getByRole("button", { name: "Reject request" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Rejected. Asha A is told the reason.");
+    expect(calls.find((c) => c.method === "POST")).toMatchObject({ url: "/account-action-requests/a1/reject", body: { reason: "Wait for the new laptop." } });
+
+    await userEvent.click(await screen.findByRole("button", { name: "Review Re-enable sign-in for Dev D" }));
+    const mine = await screen.findByRole("dialog", { name: "Re-enable sign-in for Dev D" });
+    expect(within(mine).queryByRole("button", { name: "Approve" })).toBeNull();
+    await userEvent.click(within(mine).getByRole("button", { name: "Cancel request" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Request cancelled. Nothing changes for Dev D.");
+    expect(calls.filter((c) => c.method === "POST").at(-1)!.url).toBe("/account-action-requests/a2/cancel");
+  });
+});

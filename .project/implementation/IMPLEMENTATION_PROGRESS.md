@@ -390,3 +390,4 @@
 - IMP-214 (2026-12-19, KL-124): work-from-home list for managers and HR (API, Team leave group, HR list on the leave policy page). Done.
 - IMP-215 (2026-12-19, KL-81): directory search in the projects directory forms, the joiner form, onboarding buddy, starting an exit and issuing accessories. Done.
 - IMP-216 (2026-12-19, KL-75): Users & roles > Signed in now: `GET /live-sessions` (users.view scope, through definer app.list_live_sessions, 00096; sessions stay own-rows for the app role), the tab with sign-out per person. Done.
+- IMP-217 (2026-12-19, KL-75, KL-21): account-action requests: definer `app.list_account_action_requests` (00097, U-18 kept), `GET /account-action-requests` with approve (targetState), reject and cancel; Security requests lists them beside role grants; the real-API journey re-enables a protected account through a second administrator. Done.

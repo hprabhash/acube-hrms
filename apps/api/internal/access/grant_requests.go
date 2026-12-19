@@ -97,13 +97,14 @@ func (h *Handlers) ListRoleGrantRequests(ctx context.Context, req api.ListRoleGr
 	return api.ListRoleGrantRequests200JSONResponse{Body: api.RoleGrantRequestList{Data: out}}, nil
 }
 
-// decide runs one decision function as the caller, after access.roles.assign, and maps its outcome:
+// decide runs one decision function as the caller, after the given permission (access.roles.assign
+// for grants, users.manage for account actions), and maps its outcome:
 // done is 204; a refusal (approver_ineligible, restricted_actor) or an invalidation commits and
 // answers 403 or 409; a conflict (already_decided, request_invalidated) answers 409.
-func (h *Handlers) decide(ctx context.Context, sql string, args ...any) (problem, bool, error) {
+func (h *Handlers) decide(ctx context.Context, code, sql string, args ...any) (problem, bool, error) {
 	var refused *httpx.Problem
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := module.Need(ctx, tx, rolesAssign); err != nil {
+		if err := module.Need(ctx, tx, code); err != nil {
 			return err
 		}
 		o, err := scanOutcome(tx.QueryRow(ctx, sql, args...))
@@ -128,7 +129,7 @@ func (h *Handlers) ApproveRoleGrantRequest(ctx context.Context, req api.ApproveR
 		x, _, err := answer(ctx, module.Invalid("", "required", "Send the request body."))
 		return x, err
 	}
-	if x, ok, err := h.decide(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_approve_role_grant($1, $2)`, req.RequestId, req.Body.RoleVersion); ok || err != nil {
+	if x, ok, err := h.decide(ctx, rolesAssign, `SELECT outcome, reason_code, result_id FROM app.admin_approve_role_grant($1, $2)`, req.RequestId, req.Body.RoleVersion); ok || err != nil {
 		return x, err
 	}
 	return api.ApproveRoleGrantRequest204Response{}, nil
@@ -139,14 +140,14 @@ func (h *Handlers) RejectRoleGrantRequest(ctx context.Context, req api.RejectRol
 		x, _, err := answer(ctx, module.Invalid("", "required", "Send the request body."))
 		return x, err
 	}
-	if x, ok, err := h.decide(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_reject_role_grant($1, $2)`, req.RequestId, req.Body.Reason); ok || err != nil {
+	if x, ok, err := h.decide(ctx, rolesAssign, `SELECT outcome, reason_code, result_id FROM app.admin_reject_role_grant($1, $2)`, req.RequestId, req.Body.Reason); ok || err != nil {
 		return x, err
 	}
 	return api.RejectRoleGrantRequest204Response{}, nil
 }
 
 func (h *Handlers) CancelRoleGrantRequest(ctx context.Context, req api.CancelRoleGrantRequestRequestObject) (api.CancelRoleGrantRequestResponseObject, error) {
-	if x, ok, err := h.decide(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_cancel_role_grant($1)`, req.RequestId); ok || err != nil {
+	if x, ok, err := h.decide(ctx, rolesAssign, `SELECT outcome, reason_code, result_id FROM app.admin_cancel_role_grant($1)`, req.RequestId); ok || err != nil {
 		return x, err
 	}
 	return api.CancelRoleGrantRequest204Response{}, nil

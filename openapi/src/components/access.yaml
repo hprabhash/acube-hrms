@@ -259,6 +259,68 @@ RequestPerson:
   properties:
     userId: { type: string, format: uuid }
     displayName: { type: string }
+AccountActionRequest:
+  type: object
+  description: >-
+    An account action waiting for, or given, a second approval (v16 11.13, 11.16; 04-04; IMP-217).
+    The viewer facts come from the database; the decision operations check every rule again.
+  required:
+    [id, action, target, requestedBy, requestedAt, status, decidedBy, decidedAt, decisionReason,
+     invalidationCause, targetState, mayDecide, mayCancel, viewerRole]
+  properties:
+    id: { type: string, format: uuid }
+    action:
+      type: string
+      enum: [reactivate, change_email, reset_authenticator, unlink_google, clear_protection, contain_disable, contain_revoke_sessions, contain_revoke_devices]
+    target:
+      type: object
+      required: [userId, displayName, email]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        email: { type: string }
+    requestedBy: { $ref: "#/RequestPerson" }
+    requestedAt: { type: string, format: date-time }
+    status:
+      type: string
+      enum: [pending, approved, rejected, cancelled, invalidated]
+    decidedBy:
+      oneOf:
+        - $ref: "#/RequestPerson"
+        - type: "null"
+    decidedAt: { type: [string, "null"], format: date-time }
+    decisionReason: { type: [string, "null"], maxLength: 500 }
+    invalidationCause:
+      type: [string, "null"]
+      enum: [digest_changed, recovery, null]
+      description: "digest_changed: the person's access changed after the request. recovery: an account recovery started."
+    targetState:
+      type: string
+      description: The person's access state the request was made against (opaque); send it back to approve.
+    mayDecide: { type: boolean, description: The caller may approve or reject it. }
+    mayCancel: { type: boolean, description: The caller asked for it and it is pending. }
+    viewerRole:
+      type: string
+      enum: [requester, target, other]
+AccountActionRequestList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/AccountActionRequest"
+AccountActionApproval:
+  type: object
+  required: [targetState]
+  additionalProperties: false
+  properties:
+    targetState:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: The targetState shown with the request; a different one answers 412.
 LiveSession:
   type: object
   required: [id, user, createdAt, lastSeenAt, ip, userAgent, current]

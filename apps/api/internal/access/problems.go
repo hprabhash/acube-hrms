@@ -19,3 +19,17 @@ func (x problem) VisitListLiveSessionsResponse(w http.ResponseWriter) error     
 func (x problem) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
+
+// Account-action requests (IMP-217).
+func (x problem) VisitListAccountActionRequestsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitApproveAccountActionRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitRejectAccountActionRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitCancelAccountActionRequestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

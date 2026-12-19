@@ -144,6 +144,92 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/account-action-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Security requests for account actions
+         * @description The organization's account actions that need a second approval (v16 11.13, 11.16; design 04-04; IMP-217), newest first, at most 200, within the caller's users.manage scope. Re-enabling a protected account is one (`POST /users/{userId}/enable` answers `202`). Each carries what the caller may do with it and the target state an approval is bound to. The person a pending containment request is about never sees it (U-18). Pending only by default.
+         */
+        readonly get: operations["listAccountActionRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/account-action-requests/{requestId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve an account action request
+         * @description Carries out the action, bound to the target state shown (`412` when it differs). If the person's access changed since the request, it is invalidated (`409 invalidated`, kept). The database checks the requester again. A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
+         */
+        readonly post: operations["approveAccountActionRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/account-action-requests/{requestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel your account action request
+         * @description The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.
+         */
+        readonly post: operations["cancelAccountActionRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/account-action-requests/{requestId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject an account action request
+         * @description Rejects it with a reason (1 to 500 characters), recorded in the audit log; the requester is told. The same approver rules as approval apply.
+         */
+        readonly post: operations["rejectAccountActionRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/announcements": {
         readonly parameters: {
             readonly query?: never;
@@ -7994,6 +8080,48 @@ export type components = {
             readonly name: string;
             readonly notes?: string | null;
         };
+        readonly AccountActionApproval: {
+            /** @description The targetState shown with the request; a different one answers 412. */
+            readonly targetState: string;
+        };
+        /** @description An account action waiting for, or given, a second approval (v16 11.13, 11.16; 04-04; IMP-217). The viewer facts come from the database; the decision operations check every rule again. */
+        readonly AccountActionRequest: {
+            /** @enum {string} */
+            readonly action: "reactivate" | "change_email" | "reset_authenticator" | "unlink_google" | "clear_protection" | "contain_disable" | "contain_revoke_sessions" | "contain_revoke_devices";
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decidedBy: components["schemas"]["RequestPerson"] | null;
+            readonly decisionReason: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * @description digest_changed: the person's access changed after the request. recovery: an account recovery started.
+             * @enum {string|null}
+             */
+            readonly invalidationCause: "digest_changed" | "recovery" | null;
+            /** @description The caller asked for it and it is pending. */
+            readonly mayCancel: boolean;
+            /** @description The caller may approve or reject it. */
+            readonly mayDecide: boolean;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            readonly requestedBy: components["schemas"]["RequestPerson"];
+            /** @enum {string} */
+            readonly status: "pending" | "approved" | "rejected" | "cancelled" | "invalidated";
+            readonly target: {
+                readonly displayName: string;
+                readonly email: string;
+                /** Format: uuid */
+                readonly userId: string;
+            };
+            /** @description The person's access state the request was made against (opaque); send it back to approve. */
+            readonly targetState: string;
+            /** @enum {string} */
+            readonly viewerRole: "requester" | "target" | "other";
+        };
+        readonly AccountActionRequestList: {
+            readonly data: readonly components["schemas"]["AccountActionRequest"][];
+        };
         /** @enum {string} */
         readonly AccountType: "savings" | "current" | "salary";
         readonly AccountUser: {
@@ -15521,6 +15649,144 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAccountActionRequests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: "pending" | "all";
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000e1",
+                     *           "action": "reactivate",
+                     *           "target": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a3",
+                     *             "displayName": "Karthik Raman",
+                     *             "email": "karthik@tenant-a.example"
+                     *           },
+                     *           "requestedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "requestedAt": "2026-12-19T04:42:00Z",
+                     *           "status": "pending",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionReason": null,
+                     *           "invalidationCause": null,
+                     *           "targetState": "3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=",
+                     *           "mayDecide": true,
+                     *           "mayCancel": false,
+                     *           "viewerRole": "other"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AccountActionRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approveAccountActionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "targetState": "3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0="
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccountActionApproval"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelAccountActionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectAccountActionRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Talk to the person first."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RoleGrantRejection"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

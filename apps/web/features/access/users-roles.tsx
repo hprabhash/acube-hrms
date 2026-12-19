@@ -503,7 +503,7 @@ function PersonAccess({
     setEnabling(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setActionFail(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, `${name} can already sign in.`) : failMessage(r));
-    if (isPending(r.data)) return setMessage(`Re-enabling ${name} needs a second approval. A request was created.`);
+    if (isPending(r.data)) return setMessage(`Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
     onAccount(r.data);
     setMessage(`${name} can sign in again. Old sessions stay signed out.`);
   }

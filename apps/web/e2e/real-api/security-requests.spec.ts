@@ -4,7 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 // Security requests against the real API (04-04; IMP-200, IMP-198/199, KL-75; v16 11.7): an
 // organisation administrator, signed in with two-step, grants HR to a colleague, which becomes a
 // request; they may cancel it but not approve it; a second administrator approves it in their own
-// browser, and the colleague then holds HR. Each project works in its own company (seeded by
+// browser, and the colleague then holds HR. Then (IMP-217) the first disables the colleague's
+// sign-in; re-enabling a protected account is a request the second administrator approves. Each project works in its own company (seeded by
 // apitest.SeedBrowser: secadmin1@, secadmin2@ and sectarget@). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 // apitest.SecAdmin1TOTP and SecAdmin2TOTP: fictional keys.
@@ -26,12 +27,19 @@ function totp(base32: string, at = Date.now()): string {
   return String(n).padStart(6, "0");
 }
 
+// A code is accepted once (replay protection), so a second sign-in with the same key waits for
+// the next 30-second window.
+const used = new Map<string, string>();
+
 async function signInWithCode(page: Page, email: string, key: string) {
   await page.goto("/sign-in");
   await page.getByLabel("Email or employee ID").fill(email);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByLabel("Authenticator code").fill(totp(key));
+  if (used.get(key) === totp(key)) await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 1_000);
+  const code = totp(key);
+  used.set(key, code);
+  await page.getByLabel("Authenticator code").fill(code);
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/$/);
 }
@@ -89,4 +97,28 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   // Sekar now holds HR.
   panel = await openSekar(page);
   await expect(panel.getByRole("table", { name: "Grants" }).getByRole("row", { name: /HR/ })).toBeVisible();
+
+  // IMP-217: Sekar is now a protected account. Disabling is immediate; re-enabling is a request.
+  await panel.getByRole("button", { name: "Disable sign-in" }).click();
+  const off = page.getByRole("dialog", { name: "Disable Sekar Target's sign-in?" });
+  await off.getByLabel(/Reason/).fill("Laptop reported lost.");
+  await off.getByRole("button", { name: "Disable sign-in" }).click();
+  await expect(off).toBeHidden();
+  await panel.getByRole("button", { name: "Enable sign-in" }).click();
+  await expect(panel.getByRole("status")).toContainText("Re-enabling Sekar Target needs a second approval. A request was created under Security requests.");
+
+  // The second administrator approves it; Sekar can sign in again.
+  const again = await browser.newContext();
+  const approver = await again.newPage();
+  await signInWithCode(approver, `secadmin2@${d}`, KEYS.secadmin2);
+  await approver.goto("/admin/users?tab=requests");
+  const main3 = approver.getByRole("main");
+  await main3.getByRole("button", { name: "Review Re-enable sign-in for Sekar Target" }).click();
+  sheet = approver.getByRole("dialog", { name: "Re-enable sign-in for Sekar Target" });
+  await expect(sheet.getByText("Approval is bound to Sekar Target's access as it was when asked")).toBeVisible();
+  await sheet.getByRole("button", { name: "Approve" }).click();
+  await expect(main3.getByRole("status")).toContainText("Approved. Sekar Target can sign in again.");
+  await again.close();
+  panel = await openSekar(page);
+  await expect(panel.getByRole("button", { name: "Disable sign-in" })).toBeVisible();
 });

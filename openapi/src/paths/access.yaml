@@ -637,3 +637,133 @@ role-grant-request-cancel:
       "204": *r204
       "404": *r404
       "409": *r409
+
+account-action-requests:
+  get:
+    operationId: listAccountActionRequests
+    tags: [Access]
+    summary: Security requests for account actions
+    description: >-
+      The organization's account actions that need a second approval (v16 11.13, 11.16; design
+      04-04; IMP-217), newest first, at most 200, within the caller's users.manage scope. Re-enabling
+      a protected account is one (`POST /users/{userId}/enable` answers `202`). Each carries what the
+      caller may do with it and the target state an approval is bound to. The person a pending
+      containment request is about never sees it (U-18). Pending only by default.
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          enum: [pending, all]
+          default: pending
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/AccountActionRequestList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000e1
+                  action: reactivate
+                  target: { userId: 00000000-0000-7000-8000-0000000000a3, displayName: Karthik Raman, email: karthik@tenant-a.example }
+                  requestedBy: { userId: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+                  requestedAt: "2026-12-19T04:42:00Z"
+                  status: pending
+                  decidedBy: null
+                  decidedAt: null
+                  decisionReason: null
+                  invalidationCause: null
+                  targetState: 3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=
+                  mayDecide: true
+                  mayCancel: false
+                  viewerRole: other
+      "422": *r422
+
+account-action-request-approve:
+  parameters: *grantRequestParam
+  post:
+    operationId: approveAccountActionRequest
+    tags: [Access]
+    summary: Approve an account action request
+    description: >-
+      Carries out the action, bound to the target state shown (`412` when it differs). If the
+      person's access changed since the request, it is invalidated (`409 invalidated`, kept). The
+      database checks the requester again. A caller who may not decide gets `403
+      approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is
+      `409 already_decided`, an invalidated one `409 request_invalidated`.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: account_action.approved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/AccountActionApproval"
+          example:
+            targetState: 3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+
+account-action-request-reject:
+  parameters: *grantRequestParam
+  post:
+    operationId: rejectAccountActionRequest
+    tags: [Access]
+    summary: Reject an account action request
+    description: >-
+      Rejects it with a reason (1 to 500 characters), recorded in the audit log; the requester is
+      told. The same approver rules as approval apply.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: account_action.rejected
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/RoleGrantRejection"
+          example:
+            reason: Talk to the person first.
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+account-action-request-cancel:
+  parameters: *grantRequestParam
+  post:
+    operationId: cancelAccountActionRequest
+    tags: [Access]
+    summary: Cancel your account action request
+    description: The requester withdraws a pending request. Anyone else gets `404`; a decided request is `409`.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: account_action.cancelled
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409

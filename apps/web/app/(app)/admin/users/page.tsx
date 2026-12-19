@@ -1,6 +1,6 @@
 // Users & roles (04-01 roles and permissions, 04-02 a person's access, 04-03 grant a role;
-// AUTH-013, RBAC-001 to RBAC-006), 04-04 Security requests for role grants (IMP-199) and Signed in
-// now (IMP-216). Account action requests wait for their API operations (KL-75).
+// AUTH-013, RBAC-001 to RBAC-006), 04-04 Security requests for role grants (IMP-199) and account
+// actions (IMP-217), and Signed in now (IMP-216).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
@@ -15,7 +15,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
   const tabs = [
     ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
     ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
-    ...(can("access.roles.assign") ? [{ id: "requests", label: "Security requests" }] : []),
+    ...(can("access.roles.assign") || can("users.manage") ? [{ id: "requests", label: "Security requests" }] : []),
     ...(can("users.view") ? [{ id: "sessions", label: "Signed in now" }] : []),
   ];
   const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
@@ -38,7 +38,12 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
             {tab === "roles" ? (
               <RolesScreen csrfToken={session.csrfToken} />
             ) : tab === "requests" ? (
-              <SecurityRequestsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} />
+              <SecurityRequestsScreen
+                csrfToken={session.csrfToken}
+                timeZone={session.organization.timezone}
+                grants={can("access.roles.assign")}
+                actions={can("users.manage")}
+              />
             ) : tab === "sessions" ? (
               <LiveSessionsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canManage={can("users.manage")} />
             ) : (
