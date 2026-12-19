@@ -23738,7 +23738,8 @@
            "canSelfReview": false,
            "canRate": false,
            "canSignOff": false,
-           "canChangeAppraiser": false
+           "canChangeAppraiser": false,
+           "appraiserCannotSignIn": false
           }
          ]
         }
@@ -23861,7 +23862,8 @@
          "canSelfReview": false,
          "canRate": false,
          "canSignOff": false,
-         "canChangeAppraiser": false
+         "canChangeAppraiser": false,
+         "appraiserCannotSignIn": false
         }
        }
       }
@@ -23969,7 +23971,8 @@
            "canSelfReview": false,
            "canRate": true,
            "canSignOff": false,
-           "canChangeAppraiser": false
+           "canChangeAppraiser": false,
+           "appraiserCannotSignIn": false
           }
          ]
         }
@@ -24099,7 +24102,8 @@
          "canSelfReview": false,
          "canRate": true,
          "canSignOff": false,
-         "canChangeAppraiser": false
+         "canChangeAppraiser": false,
+         "appraiserCannotSignIn": false
         }
        }
       }
@@ -24418,7 +24422,8 @@
            "selfSubmittedAt": "2026-12-20T11:00:00Z",
            "signedOffAt": null,
            "canSignOff": true,
-           "canChangeAppraiser": false
+           "canChangeAppraiser": false,
+           "appraiserCannotSignIn": false
           }
          ]
         }
@@ -24753,7 +24758,8 @@
          "canSelfReview": false,
          "canRate": false,
          "canSignOff": true,
-         "canChangeAppraiser": false
+         "canChangeAppraiser": false,
+         "appraiserCannotSignIn": false
         }
        }
       }
@@ -24874,7 +24880,8 @@
          "canSelfReview": false,
          "canRate": false,
          "canSignOff": false,
-         "canChangeAppraiser": false
+         "canChangeAppraiser": false,
+         "appraiserCannotSignIn": false
         }
        }
       }
@@ -24980,7 +24987,8 @@
          "selfSubmittedAt": "2026-12-20T11:00:00Z",
          "signedOffAt": null,
          "canSignOff": false,
-         "canChangeAppraiser": true
+         "canChangeAppraiser": true,
+         "appraiserCannotSignIn": false
         }
        }
       }
@@ -59791,7 +59799,8 @@
      "canSelfReview",
      "canRate",
      "canSignOff",
-     "canChangeAppraiser"
+     "canChangeAppraiser",
+     "appraiserCannotSignIn"
     ],
     "properties": {
      "id": {
@@ -59869,6 +59878,10 @@
      "canChangeAppraiser": {
       "type": "boolean",
       "description": "The caller is HR covering the employee (not their own) and the rating is not in yet."
+     },
+     "appraiserCannotSignIn": {
+      "type": "boolean",
+      "description": "HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167)."
      }
     }
    },
@@ -60040,7 +60053,8 @@
      "selfSubmittedAt",
      "signedOffAt",
      "canSignOff",
-     "canChangeAppraiser"
+     "canChangeAppraiser",
+     "appraiserCannotSignIn"
     ],
     "properties": {
      "id": {
@@ -60082,6 +60096,10 @@
      },
      "canChangeAppraiser": {
       "type": "boolean"
+     },
+     "appraiserCannotSignIn": {
+      "type": "boolean",
+      "description": "HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167)."
      }
     }
    },
