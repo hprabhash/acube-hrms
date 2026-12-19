@@ -171,6 +171,19 @@ describe("SecurityRequestsPanel", () => {
     expect(within(sheet).getByText("HR changed from version 4 to version 5 after this request. Ask for a new request if it's still needed.")).toBeTruthy();
   });
 
+  // Z-08 (D-07 (8)): the person's sign-in changed after the request.
+  it("names an account change as the cause of an invalidated request", async () => {
+    const { api } = server([req({ status: "invalidated", mayDecide: false, invalidationCause: "account_changed" })]);
+    const user = userEvent.setup();
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" initialStatus="all" />);
+    const sheet = await review(user);
+    expect(
+      within(sheet).getByText(
+        "Chitra C's sign-in details (status, email, authenticator or Google sign-in) changed after this request. Ask for a new request if it's still needed.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("says when someone else decided first, and when the server refuses", async () => {
     let n = 0;
     const { api } = server([req()], (c) => {
@@ -271,6 +284,20 @@ describe("SecurityRequestsPanel: account actions", () => {
     expect((await within(sheet).findByRole("alert")).textContent).toBe("Karthik Raman's access changed since this list loaded. Refresh and review the request again.");
   });
 
+  // Z-08 (D-07 (9)): a containment waits while a security check is in progress for the person.
+  it("names a security check in progress when a containment can't be approved yet", async () => {
+    const { api } = both([], [action({ action: "contain_disable" })], (c) =>
+      c.method === "POST" ? [409, { status: 409, code: "clearance_pending" }] : undefined,
+    );
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions />);
+    await userEvent.click(await screen.findByRole("button", { name: "Review Disable sign-in (containment) for Karthik Raman" }));
+    const sheet = await screen.findByRole("dialog", { name: "Disable sign-in (containment) for Karthik Raman" });
+    await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
+    expect((await within(sheet).findByRole("alert")).textContent).toBe(
+      "A security check is in progress for this account. Approve again once it ends. Nothing was changed.",
+    );
+  });
+
   it("names why an account action was invalidated", async () => {
     const { api } = both([], [action({ status: "invalidated", invalidationCause: "digest_changed", decidedAt: "2026-12-09T04:42:00Z", mayDecide: false })]);
     render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions initialStatus="all" />);
@@ -321,6 +348,7 @@ const change = (over: Req = {}) => ({
   mayDecide: true,
   mayCancel: false,
   viewerRole: "other",
+  holdersNow: 2,
   ...over,
 });
 
@@ -358,6 +386,9 @@ describe("SecurityRequestsPanel: role changes", () => {
     expect(within(sheet).getByText("Use of employees.records.view")).toBeTruthy();
     expect(within(sheet).getByText("Use of holidays.view")).toBeTruthy();
     expect(within(sheet).getByText("Approval binds role version 3")).toBeTruthy();
+    // Z-08 (D-07 (3)): how many people the change reaches, counted now.
+    expect(within(sheet).getByText("People with this role now")).toBeTruthy();
+    expect(within(sheet).getByText("2 people")).toBeTruthy();
     await userEvent.click(within(sheet).getByRole("button", { name: "Approve" }));
     expect((await screen.findByRole("status")).textContent).toBe("Approved. Project manager has the new permissions.");
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ roleVersion: 3 });

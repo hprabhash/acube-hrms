@@ -355,7 +355,7 @@ RoleChangeRequest:
     facts come from the database; the decision operations check every rule again.
   required:
     [id, role, baseVersion, versionNow, added, removed, triggers, requestedBy, requestedAt, status,
-     decidedBy, decidedAt, decisionReason, invalidationCause, mayDecide, mayCancel, viewerRole]
+     decidedBy, decidedAt, decisionReason, invalidationCause, mayDecide, mayCancel, viewerRole, holdersNow]
   properties:
     id: { type: string, format: uuid }
     role:
@@ -393,6 +393,13 @@ RoleChangeRequest:
       type: string
       enum: [requester, holder, other]
       description: "holder: the caller holds this role, so other administrators decide."
+    holdersNow:
+      type: integer
+      format: int64
+      minimum: 0
+      description: >-
+        How many people hold the role now, counted when the list is read, so the approver sees the
+        change's reach at approval (owner decision D-07). The approval records the count again.
 RoleChangeRequestList:
   type: object
   required: [data]
@@ -542,7 +549,7 @@ RoleGrantRejection:
 GrantInvalidationCause:
   type: string
   description: Why a request lost its binding (v16 11.7, r5 D.8).
-  enum: [role_changed, requester_not_entitled, target_removed, branch_removed, recovery, acceptance_check_failed]
+  enum: [role_changed, requester_not_entitled, target_removed, branch_removed, recovery, acceptance_check_failed, account_changed]
 AccountRecovery:
   type: object
   description: >-

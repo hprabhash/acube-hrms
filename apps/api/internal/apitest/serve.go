@@ -156,6 +156,9 @@ func (s *ConsoleSender) Send(_ context.Context, m email.Message) (email.Result, 
 	case "notification":
 		// IMP-135: the subject and the sign-in link only; the body (intro and title) is not printed.
 		line = fmt.Sprintf("notification for %s: %q %s%s", m.To.Email, m.Data["subject"], s.Origin, m.Data["link"])
+	case "first_admin_notice":
+		// Z-08 (D-07 (4)): the company is ready; the notice carries the sign-in page, no token.
+		line = fmt.Sprintf("first administrator notice for %s: sign in at %s/sign-in", m.To.Email, s.Origin)
 	case "email_changed_notice":
 		// Z-05 (D-03): the old address is told its sign-in email was changed; no link.
 		line = fmt.Sprintf("sign-in email change notice for %s", m.To.Email)

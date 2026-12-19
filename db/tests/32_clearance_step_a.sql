@@ -6,7 +6,7 @@
 --   email_verification_seconds (fails closed: no attempt, sign-in still succeeds).
 -- * The window ends at the earlier of the session's absolute expiry and the verification
 --   lifetime. Rotation keeps the attempt; ending the session invalidates it.
--- * Attempts end: superseded by a newer attempt (cancelled), cancelled by the user, expired
+-- * Attempts end: superseded by a newer attempt (superseded, D-07 and 00111), cancelled by the user, expired
 --   lazily, invalidated by a recovery or a credential change.
 -- * Notifications: clearance_pending to the target and admins; clearance_repeated to admins
 --   from the second attempt since the last clearance.
@@ -96,8 +96,10 @@ SELECT pg_temp.assert_eq((SELECT string_agg(u.display_name || '=' || n.notificat
 -- ---------------------------------------------------------------------------
 DELETE FROM notifications WHERE tenant_id = :'tx';
 SELECT pg_temp.sign_in(:'k1') AS s3 \gset
-SELECT pg_temp.assert_eq(pg_temp.att(), 'cancelled,pending', 'the older attempt is closed');
-SELECT pg_temp.assert_eq((SELECT details ->> 'attempt_id' FROM audit_events WHERE action = 'clearance.cancelled'), :'a1'::text, 'its closure is audited');
+-- D-07 (10), 00111: a superseded attempt has its own status and event, not cancelled.
+SELECT pg_temp.assert_eq(pg_temp.att(), 'superseded,pending', 'the older attempt is closed as superseded');
+SELECT pg_temp.assert_eq((SELECT details ->> 'attempt_id' FROM audit_events WHERE action = 'clearance.superseded'), :'a1'::text, 'its closure is audited');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM audit_events WHERE action = 'clearance.cancelled'), 0::bigint, 'and is not a cancellation');
 SELECT pg_temp.assert_eq((SELECT string_agg(u.display_name, ',' ORDER BY u.display_name) FROM notifications n JOIN users u ON u.id = n.recipient_user_id
    WHERE n.tenant_id = :'tx' AND n.notification_type = 'security.clearance_repeated'), 'W one,W two', 'the admins hear of the repeat; the target does not');
 
@@ -114,7 +116,7 @@ BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(:'s3r') \gset
 SELECT pg_temp.res(app.app_cancel_clearance_attempt()) || ' ' || pg_temp.res(app.app_cancel_clearance_attempt()) AS cn \gset
 COMMIT;
-SELECT pg_temp.assert_eq(:'cn'::text || ' ' || pg_temp.att(), 'done/- conflict/no_change cancelled,cancelled', 'the user cancels once');
+SELECT pg_temp.assert_eq(:'cn'::text || ' ' || pg_temp.att(), 'done/- conflict/no_change superseded,cancelled', 'the user cancels once');
 
 -- Ending the qualifying session invalidates the attempt.
 SELECT pg_temp.sign_in(:'k1') AS s4 \gset
@@ -123,7 +125,7 @@ SELECT 1 AS bound FROM app.bind_session(:'s4') \gset
 SELECT app.app_sign_out();
 COMMIT;
 SELECT pg_temp.assert_eq(pg_temp.att() || ' ' || (SELECT details ->> 'cause' FROM audit_events WHERE action = 'clearance.invalidated' ORDER BY occurred_at DESC LIMIT 1),
-  'cancelled,cancelled,invalidated check_failed', 'signing out ends the attempt');
+  'superseded,cancelled,invalidated check_failed', 'signing out ends the attempt');
 
 -- Lazy expiry.
 SELECT pg_temp.sign_in(:'k1') AS s5 \gset
@@ -135,7 +137,7 @@ SELECT 1 AS bound FROM app.bind_session(:'s5') \gset
 SELECT pg_temp.res(app.app_cancel_clearance_attempt()) AS ex \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'ex'::text || ' ' || pg_temp.att() || ' ' || (SELECT actor_type FROM audit_events WHERE action = 'clearance.expired'),
-  'conflict/no_change cancelled,cancelled,invalidated,expired system', 'an attempt past its window expires when read');
+  'conflict/no_change superseded,cancelled,invalidated,expired system', 'an attempt past its window expires when read');
 
 -- A further recovery invalidates the attempt; the new attempt knows of the email recovery.
 SELECT pg_temp.sign_in(:'k1') AS s6 \gset
@@ -143,7 +145,7 @@ SELECT pg_temp.sign_in(:'k1') AS s6 \gset
 INSERT INTO recovery_restrictions (tenant_id, target_user_id, actor_user_id, action, baseline_epoch, set_email)
 SELECT :'tx', :'k1', :'w2', 'change_email', baseline_epoch, 'k1-set@example.test' FROM recovery_restrictions WHERE id = '00000000-0000-7000-8000-000000000d31';
 SELECT pg_temp.assert_eq(pg_temp.att() || ' ' || (SELECT details ->> 'cause' FROM audit_events WHERE action = 'clearance.invalidated' ORDER BY occurred_at DESC LIMIT 1),
-  'cancelled,cancelled,invalidated,expired,invalidated recovery', 'a recovery ends the attempt');
+  'superseded,cancelled,invalidated,expired,invalidated recovery', 'a recovery ends the attempt');
 SELECT pg_temp.sign_in(:'k1') AS s7 \gset
 SELECT pg_temp.assert_eq((SELECT cardinality(restriction_ids) || '|' || email_changed_by_recovery FROM clearance_attempts WHERE status = 'pending'), '2|true', 'the new attempt holds both restrictions');
 

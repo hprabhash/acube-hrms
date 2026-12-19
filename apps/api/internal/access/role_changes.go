@@ -88,7 +88,7 @@ func (h *Handlers) ListRoleChangeRequests(ctx context.Context, req api.ListRoleC
 		}
 		rows, err := tx.Query(ctx, `SELECT id, role_id, role_name, base_version, version_now, added, removed, triggers,
 		  requested_by, requested_by_name, requested_at, status, decided_by, decided_by_name, decided_at, decision_reason,
-		  invalidation_cause, may_decide, may_cancel, viewer_role
+		  invalidation_cause, may_decide, may_cancel, viewer_role, holders_now
 		  FROM app.list_role_change_requests($1)`, status)
 		if err != nil {
 			return module.Translate(err)
@@ -106,7 +106,7 @@ func (h *Handlers) ListRoleChangeRequests(ctx context.Context, req api.ListRoleC
 			)
 			if err := rows.Scan(&r.Id, &r.Role.Id, &r.Role.Name, &r.BaseVersion, &r.VersionNow, &added, &removed, &triggers,
 				&r.RequestedBy.UserId, &r.RequestedBy.DisplayName, &r.RequestedAt, &st, &decidedBy, &decidedByName, &decidedAt,
-				&r.DecisionReason, &cause, &r.MayDecide, &r.MayCancel, &viewer); err != nil {
+				&r.DecisionReason, &cause, &r.MayDecide, &r.MayCancel, &viewer, &r.HoldersNow); err != nil {
 				return module.Translate(err)
 			}
 			if err := json.Unmarshal(added, &r.Added); err != nil {

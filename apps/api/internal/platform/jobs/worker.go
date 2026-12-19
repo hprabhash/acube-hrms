@@ -41,22 +41,24 @@ type purgeWorker struct {
 	log  *slog.Logger
 }
 
-// The owner-defined purges granted to acube_worker alone (00010, 00012).
-var purges = []string{"app.rate_limit_purge", "app.assertion_purge", "app.job_token_purge"}
+// The owner-defined purges granted to acube_worker alone (00010, 00012), and the durable close of
+// expired second-admin requests (00111, KL-16: counts companies).
+var purges = []string{"app.rate_limit_purge", "app.assertion_purge", "app.job_token_purge", "app.second_admin_expiry_purge"}
 
 func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[purgeArgs]) error {
 	counts, err := Purge(ctx, w.pool)
 	if err != nil {
 		return err
 	}
-	w.log.Info("maintenance purge", "rate_limit_windows", counts[0], "consumed_assertions", counts[1], "job_tokens", counts[2])
+	w.log.Info("maintenance purge", "rate_limit_windows", counts[0], "consumed_assertions", counts[1], "job_tokens", counts[2],
+		"second_admin_companies", counts[3])
 	return nil
 }
 
 // Purge runs each purge until a call removes less than a full batch, and returns how many
 // rows each removed.
-func Purge(ctx context.Context, pool *pgxpool.Pool) ([3]int, error) {
-	var counts [3]int
+func Purge(ctx context.Context, pool *pgxpool.Pool) ([4]int, error) {
+	var counts [4]int
 	for i, fn := range purges {
 		for {
 			var n int

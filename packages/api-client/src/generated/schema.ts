@@ -177,7 +177,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve an account action request
-         * @description Carries out the action, bound to the target state shown (`412` when it differs). If the person's access changed since the request, it is invalidated (`409 invalidated`, kept). The database checks the requester again. A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
+         * @description Carries out the action, bound to the target state shown (`412` when it differs). If the person's access changed since the request, it is invalidated (`409 invalidated`, kept). The database checks the requester again. A containment action waits while a security check is in progress for the person: `409 clearance_pending`, nothing changed (owner decision D-07). Once a containment is carried out, the person is told that administrators acted on the account. A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
          */
         readonly post: operations["approveAccountActionRequest"];
         readonly delete?: never;
@@ -7532,7 +7532,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a role grant request
-         * @description Grants the role as requested, bound to the role version shown (`412` when it differs). The database checks the requester, the person and the branches again: if anything changed, the request is invalidated (`409 invalidated`, kept). A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
+         * @description Grants the role as requested, bound to the role version shown (`412` when it differs). The database checks the requester, the person and the branches again: if anything changed, the request is invalidated (`409 invalidated`, kept). That includes a change to the person's sign-in (status, email, authenticator or Google link) since the request, cause `account_changed`, which the requester is told of (owner decision D-07). A caller who may not decide gets `403 approver_ineligible` or `restricted_actor`, recorded in the audit log; a decided request is `409 already_decided`, an invalidated one `409 request_invalidated`.
          */
         readonly post: operations["approveRoleGrantRequest"];
         readonly delete?: never;
@@ -10557,7 +10557,7 @@ export type components = {
          * @description Why a request lost its binding (v16 11.7, r5 D.8).
          * @enum {string}
          */
-        readonly GrantInvalidationCause: "role_changed" | "requester_not_entitled" | "target_removed" | "branch_removed" | "recovery" | "acceptance_check_failed";
+        readonly GrantInvalidationCause: "role_changed" | "requester_not_entitled" | "target_removed" | "branch_removed" | "recovery" | "acceptance_check_failed" | "account_changed";
         readonly GratuityEstimate: {
             readonly capped: boolean;
             readonly eligible: boolean;
@@ -13434,6 +13434,11 @@ export type components = {
             readonly decidedAt: string | null;
             readonly decidedBy: components["schemas"]["RequestPerson"] | null;
             readonly decisionReason: string | null;
+            /**
+             * Format: int64
+             * @description How many people hold the role now, counted when the list is read, so the approver sees the change's reach at approval (owner decision D-07). The approval records the count again.
+             */
+            readonly holdersNow: number;
             /** Format: uuid */
             readonly id: string;
             /** @enum {string|null} */
@@ -42871,7 +42876,8 @@ export interface operations {
                      *           "invalidationCause": null,
                      *           "mayDecide": true,
                      *           "mayCancel": false,
-                     *           "viewerRole": "other"
+                     *           "viewerRole": "other",
+                     *           "holdersNow": 3
                      *         }
                      *       ]
                      *     }

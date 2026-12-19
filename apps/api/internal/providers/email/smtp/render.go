@@ -79,10 +79,26 @@ func Render(m email.Message, origin string) (Rendered, error) {
 				"The link works once and expires. If it has expired, ask your administrator to send a new one." + footer,
 		}, nil
 	case "first_admin_notice":
+		// Z-08 (owner decision D-07 (4)): the company is ready, where to sign in, two-step
+		// set-up and a second administrator. No token and no secret: the invitation, in its own
+		// email, is the only link that sets a password.
+		again := ""
+		switch m.Data["notice"] {
+		case "company_ready":
+		case "first_admin_invitation_reissued":
+			again = " It was sent again, so earlier invitation links no longer work."
+		default:
+			return Rendered{}, bad{"notice"}
+		}
 		return Rendered{
-			Subject: "Your administrator invitation was sent again",
-			Body: "A new invitation to be your company's first administrator was sent to you in a separate email. " +
-				"Earlier invitation links no longer work." + footer,
+			Subject: "Your company's HR portal is ready",
+			Body: "Your company's HR portal is ready, and you are its first administrator.\n\n" +
+				"Your invitation is in a separate email: open it to set your password." + again + "\n\n" +
+				"Then sign in at:\n" + origin + "/sign-in\n\n" +
+				"Once you are in, please:\n" +
+				"- set up two-step verification for your sign-in, and\n" +
+				"- invite a second administrator, so your company always has someone who can manage access.\n\n" +
+				"This email contains no password or sign-in link of its own." + footer,
 		}, nil
 	case "email_changed_notice":
 		// Z-05 (D-03): sent to the old address when an administrator changed the sign-in email.

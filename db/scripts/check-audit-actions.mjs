@@ -62,6 +62,12 @@ const DATABASE_ONLY = new Set([
   "second_admin.completed",
   "second_admin.voided",
   "platform.second_admin_fulfilled",
+  // 00111 (Z-08, D-07 (7)): every second-admin step in the platform log (trigger, no platform user)
+  "platform.second_admin_requested",
+  "platform.second_admin_cancelled",
+  "platform.second_admin_expired",
+  "platform.second_admin_completed",
+  "platform.second_admin_voided",
   // r5 D.3 #11-#15 and #21 (unit D7b)
   "account_action.requested",
   "account_action.approved",
@@ -74,6 +80,7 @@ const DATABASE_ONLY = new Set([
   "clearance.invalidated",
   "clearance.expired",
   "clearance.cancelled",
+  "clearance.superseded", // 00111 (Z-08, D-07 (10)): an attempt replaced by a newer one
   // r5 D.3 #16, #32 and #33 (unit D7f)
   "clearance.email_requested",
   "clearance.completed",

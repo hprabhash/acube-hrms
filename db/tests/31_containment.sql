@@ -2,7 +2,8 @@
 -- 11.17; U-18 decisions in IMP-002; the IMP-002a addendum; decision IMP-023).
 -- * Only a restricted actor files contain_disable, contain_revoke_sessions or
 --   contain_revoke_devices; anyone else acts directly (ACB04).
--- * Filing and approval are refused while the target has a pending clearance attempt.
+-- * Filing and approval answer the conflict clearance_pending while the target has a pending
+--   clearance attempt (D-07, 00111); an approved containment tells the target (D-07 (9)).
 -- * No eligible approver: recorded refusal no_eligible_approver (IMP-002a).
 -- * Option B: the target is not notified and cannot read the request's audit row, nor a
 --   no_eligible_approver refusal about itself; other admins can.
@@ -104,12 +105,17 @@ SELECT '00000000-0000-7000-8000-000000000c32', :'tx', :'t1', '00000000-0000-7000
 SELECT target_rights_digest AS gs FROM account_action_requests WHERE id = :'rs' \gset
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, NULL)', :'t1', 'contain_disable'), 'ACB04', 'filing while clearance is pending');
+-- D-07 (9), 00111: a named conflict instead of the generic refusal; nothing is filed.
+SELECT pg_temp.res(app.admin_request_account_action(:'t1', 'contain_disable', NULL)) AS pf \gset
 COMMIT;
+SELECT count(*) AS pf_n FROM account_action_requests WHERE target_user_id = :'t1' AND action = 'contain_disable' \gset
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d3', 32)) \gset
-SELECT pg_temp.assert_fails(format('SELECT app.admin_approve_account_action(%L, %L)', :'rs', :'gs'), 'ACB04', 'approving while clearance is pending');
+SELECT pg_temp.res(app.admin_approve_account_action(:'rs', :'gs')) AS pa \gset
 COMMIT;
+SELECT pg_temp.assert_eq(:'pf'::text || ' ' || :'pf_n' || ' ' || :'pa', 'conflict/clearance_pending 0 conflict/clearance_pending',
+  'filing and approving while clearance is pending answer clearance_pending (D-07)');
+SELECT pg_temp.assert_eq((SELECT status FROM account_action_requests WHERE id = :'rs'), 'pending', 'the request still waits');
 -- An attempt past its window no longer blocks.
 SET session_replication_role = replica;
 UPDATE clearance_attempts SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 hour' WHERE id = '00000000-0000-7000-8000-000000000c32';
@@ -130,6 +136,9 @@ COMMIT;
 SELECT pg_temp.assert_eq(:'apr'::text || ' ' || (SELECT count(*) FROM sessions WHERE user_id = :'t1' AND revoked_at IS NULL)
   || ' ' || (SELECT (actor_user_id = :'z1') || ':' || (details ->> 'count') FROM audit_events WHERE action = 'user.sessions_revoked' AND entity_id = :'t1'),
   'done/- 0 true:1', 'the sessions are revoked, attributed to the requester');
+-- D-07 (9): the target is told that administrators acted on the account.
+SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE recipient_user_id = :'t1' AND notification_type = 'security.account_contained'), 1::bigint,
+  'the target is told after the approval');
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
 SELECT (app.admin_request_account_action(:'t1', 'contain_disable', NULL)).result_id AS rd \gset
@@ -140,6 +149,8 @@ SELECT 1 AS bound FROM app.bind_session(repeat('d3', 32)) \gset
 SELECT pg_temp.res(app.admin_approve_account_action(:'rd', :'gd')) AS apd \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'apd'::text || ' ' || (SELECT status FROM users WHERE id = :'t1'), 'done/- disabled', 'the target is disabled');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE recipient_user_id = :'t1' AND notification_type = 'security.account_contained'), 2::bigint,
+  'a disabled target is told too, before the disable');
 -- D-06 (00109): a containment disable is recorded as a suspected compromise, with its request.
 SELECT pg_temp.assert_eq((SELECT reason || '|' || (account_action_request_id = :'rd') || '|' || (note IS NULL) FROM user_status_changes
                           WHERE user_id = :'t1' AND status = 'disabled'), 'suspected_compromise|true|true', 'containment records its reason');

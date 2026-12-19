@@ -16,13 +16,14 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_rehashed,auth.password_reset_completed,'
   -- 00055 (IMP-124, AUTH-013): auth.session_ended_exited and auth.sign_in_refused_exited.
   'auth.password_reset_requested,auth.reauth_failed,auth.reauth_locked,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'
-  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,clearance.superseded,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,email.test_requested,employee.aadhaar_purged,employee.contact_updated,employee.created,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
   -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.
   -- D6b: first_admin.invitation_reissued (r5 D.3 #30). D6c: second_admin.* (r5 D.3 #24-#29).
   -- D7b: account_action.* and user.recovery_restricted (r5 D.3 #11-#15, #21).
   -- D7e: clearance.started, .invalidated, .expired, .cancelled (r5 D.3 #31, #34-#36).
+  -- 00111 (Z-08, D-07 (10)): clearance.superseded, a clearance attempt replaced by a newer one.
   -- D7f: clearance.email_requested, clearance.completed, user.email_changed (r5 D.3 #16, #32, #33).
   -- D8b: company_suspension.requested, .cancelled, .actioned, .dismissed (r5 D.3 #37-#40).
   -- D9a: user.protection_cleared, user.trusted_devices_revoked (r5 D.3 #19, #20).

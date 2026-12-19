@@ -291,7 +291,10 @@ SELECT pg_temp.assert_eq((SELECT details::text || ' ' || actor_type || ' ' || ac
 SELECT pg_temp.assert_eq(pg_temp.last_details('role_change.applied'),
   jsonb_build_object('request_id', :'q1'::uuid, 'approved_by', :adm2::uuid, 'old_version', :vdir3, 'new_version', :vdir4,
     'codes_before', ('[' || :'dir_use' || ']')::jsonb, 'codes_after', ('[' || :'rec_use' || ']')::jsonb,
-    'invalidated_request_ids', jsonb_build_array(:'q4'::uuid)), 'role_change.applied details (on approval)');
+    'invalidated_request_ids', jsonb_build_array(:'q4'::uuid),
+    -- D-07 (3), 00111: the role's holders counted at approval.
+    'affected_user_count', (SELECT count(DISTINCT ur.user_id) FROM user_roles ur JOIN role_change_requests q ON q.role_id = ur.role_id WHERE q.id = :'q1')),
+  'role_change.applied details (on approval)');
 SELECT pg_temp.assert_eq(pg_temp.recipients('security.approval_decided'), :adm1::text, 'approval decided: the requester (r5 E.2 #2)');
 SELECT pg_temp.assert_eq(pg_temp.recipients('security.access_removed'), pg_temp.ids(ARRAY[:adm1, :adm2, :adm3]::uuid[]), 'the approved set removed a right');
 

@@ -71,6 +71,9 @@ export function invalidationText(r: Pick<GrantRequest, "invalidationCause" | "ro
       return `Account recovery for ${r.target.displayName} started after this request. ${again}`;
     case "acceptance_check_failed":
       return `The checks when ${r.target.displayName} accepted the invitation did not pass. ${again}`;
+    case "account_changed":
+      // Z-08 (D-07 (8)): the person's sign-in changed after the request.
+      return `${r.target.displayName}'s sign-in details (status, email, authenticator or Google sign-in) changed after this request. ${again}`;
     default:
       return `This request no longer applies. ${again}`;
   }
@@ -207,6 +210,8 @@ function changeItem(r: ChangeRequest): Item {
   if (r.added.length) facts.push(["Adds", r.added.map(pairText)]);
   if (r.removed.length) facts.push(["Removes", r.removed.map(pairText)]);
   facts.push(["Why approval", r.triggers.map((t) => WHY[t]).join("; ")]);
+  // Z-08 (D-07 (3)): the change's reach, counted when the list is read.
+  facts.push(["People with this role now", r.holdersNow === 1 ? "1 person" : `${r.holdersNow} people`]);
   return {
     ...r,
     key: `c-${r.id}`,
@@ -234,6 +239,8 @@ function decisionProblem(f: Fail, item: Item): string {
   if (f.kind === "conflict") {
     if (f.code === "already_decided") return "This request was already decided. Refresh to see the outcome. Nothing was changed.";
     if (f.code === "no_change") return "Nothing is left to change for this person. Nothing was changed.";
+    // Z-08 (D-07 (9)): a containment waits while a security check is in progress.
+    if (f.code === "clearance_pending") return "A security check is in progress for this account. Approve again once it ends. Nothing was changed.";
     return "This request no longer applies. Refresh to see why.";
   }
   if (f.kind === "stale") return item.stale;

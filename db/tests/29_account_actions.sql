@@ -265,10 +265,18 @@ SELECT pg_temp.assert_fails(format('UPDATE role_grant_requests SET account_diges
 UPDATE users SET email = 'e1new@xi.example' WHERE id = :'e1';
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.assert_fails(format('SELECT app.admin_approve_role_grant(%L, %s)', :'grq2', :'grv2'), 'ACB04', 'the target''s email changed after the request');
+-- D-07 (8), 00111: the request is invalidated (account_changed) instead of refused.
+SELECT pg_temp.res(app.admin_approve_role_grant(:'grq2', :'grv2')) AS ginv \gset
 COMMIT;
-SELECT pg_temp.assert_eq((SELECT status FROM role_grant_requests WHERE id = :'grq2'), 'pending', 'nothing written');
+SELECT pg_temp.assert_eq(:'ginv' || ' ' || (SELECT status || ':' || invalidation_cause FROM role_grant_requests WHERE id = :'grq2'),
+  'invalidated/-/id invalidated:account_changed', 'the target''s email changed after the request');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = :'e1' AND r.key = 'hr'), 0::bigint, 'nothing granted');
 UPDATE users SET email = 'e1@xi.example' WHERE id = :'e1';
+-- A new request against the restored account approves.
+INSERT INTO role_grant_requests (tenant_id, target_user_id, target_email, role_id, all_branches, branch_ids, role_version, use_codes, triggers, requested_by)
+SELECT :'tx', :'e1', 'e1@xi.example', r.id, true, '{}', r.permission_version, ARRAY['employees.records.view'], ARRAY['C'], :'x2'
+  FROM roles r WHERE r.tenant_id = :'tx' AND r.key = 'hr';
+SELECT g.id AS grq2, g.role_version AS grv2 FROM role_grant_requests g WHERE g.target_user_id = :'e1' AND g.status = 'pending' \gset
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
 SELECT pg_temp.res(app.admin_approve_role_grant(:'grq2', :'grv2')) AS gappr \gset

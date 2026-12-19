@@ -3247,3 +3247,40 @@ See `docs/testing/TEST_REPORT.md`.
   - Data dictionary regenerated; `check-sqlc.sh` and the query check pass.
   - `go test -tags integration -count=1 -p 2 -timeout 30m ./...` against the template at 110: all 64 packages ok.
   - The audit-action and permission-code checks pass.
+
+## Z-08 (D-07; KL-7, 8, 9, 12 to 17, 20, 22, 23), 2026-12-20
+
+- **Red first:**
+  - Database test 133 against 110 failed: "the invitation and the notice are queued", only `first_admin_invitation`.
+  - Test 31 failed: `start_containment` raised "not permitted" instead of the conflict.
+  - Test 32 failed: "expected superseded,pending, got cancelled,pending".
+  - Go `TestRenderAccountEmails` failed on the notice ("notice company_ready").
+  - Go `TestRolePermissionChanges` failed: no holders count. A first version passed vacuously, because the role had no holders, so the test now adds a holder while the request waits.
+  - Web: four new checks failed (`no_eligible_approver` words, `account_changed` words, `clearance_pending` words, the holders fact).
+- **Written after the change:**
+  - Go `TestRoleGrantRequests` (the account-change case) and `TestOutcomeWords` were written after the database change and the Go titles, so neither was run red. Both pass.
+- **Green, with 00111:**
+  - Database tests 133, 31, 32, 27, 14, 16, 84 and 10.
+  - Go: `TestRolePermissionChanges`, `TestRoleGrantRequests`, `TestOutcomeWords` and the smtp package.
+  - Web: `features/access` (60 tests); tsc and lint clean. Contract: all checks pass.
+- **Changed tests:**
+  - Test 27 no longer asserts that a fulfilled request cannot be cancelled; the owner decision reversed it, and test 133 covers the new rule.
+  - Tests 14 and 16 list `clearance.superseded`; test 84 lists `security.account_contained` as mandatory.
+  - Test 10's fingerprint is now `561 add6d55818702ca31a781a2478666828`.
+  - The jobs integration test expects the purge log's `second_admin_companies`.
+- **Full database suite:**
+  - The first run stopped at the down step: the Down section set `session_replication_role`, which the migration role may not. Fixed by disabling the two tables' own triggers (CODE_REVIEW_LOG Z-08 R3).
+  - The second run passed 129 of 133 test files, the migrations up, down and up again, the two-connection checks and the concurrency check.
+  - Four tests pinned the old behaviour and were updated to the owner's decision, then passed alone:
+    - 21: `role_change.applied` adds `affected_user_count`;
+    - 25: creation queues the notice with the invitation, both encrypted;
+    - 29: an account change after a grant request now invalidates it with `account_changed`, and a new request approves;
+    - 39: the worker also runs `second_admin_expiry_purge`.
+  - Data dictionary, sqlc, query, permission-code and audit-action checks pass.
+- **Full Go suite** (`go test -tags integration -count=1 -p 2 ./...`):
+  - 63 of 65 packages passed.
+  - `providers/storage/storagelocal` and `storagetest` failed to build. The run compiled them while the next unit's (Z-09a) storage test had been written red, before its method existed.
+  - With the next unit parked, `go test -count=1 ./internal/providers/storage/... ./internal/files/` passed.
+- **Real-API browser specs:**
+  - `e2e/real-api/security-requests.spec.ts`: 4 passed (desktop-light, mobile-dark).
+  - `e2e/real-api/access.spec.ts`: 2 passed.

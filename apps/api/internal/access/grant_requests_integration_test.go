@@ -26,6 +26,8 @@ type grantRequest struct {
 	MayDecide      bool
 	MayCancel      bool
 	ViewerRole     string
+	// Z-08: the cause of an invalidated request.
+	InvalidationCause *string
 }
 
 func requests(t *testing.T, e *apitest.Env, s apitest.Session, status string) []grantRequest {
@@ -135,6 +137,30 @@ func TestRoleGrantRequests(t *testing.T) {
 	}
 	if e.Count(`SELECT count(*) FROM role_grant_requests WHERE id = $1 AND status = 'invalidated' AND invalidation_cause = 'role_changed'`, it) != 1 {
 		t.Fatal("not invalidated by the role change")
+	}
+
+	// Z-08 (D-07 (8)): the person's sign-in email changed after the request. Approval invalidates
+	// it with cause account_changed (409 invalidated), grants nothing, and tells the requester.
+	ac := ask("payroll")
+	if err := e.D.Owner(t).QueryRow(t.Context(), `SELECT role_version FROM role_grant_requests WHERE id = $1`, ac).Scan(&v); err != nil {
+		t.Fatal(err)
+	}
+	e.Exec(`UPDATE users SET email = 'chitra.new@tenant-a.example' WHERE id = $1`, chitra)
+	told := e.Count(`SELECT count(*) FROM notifications WHERE recipient_user_id = $1 AND notification_type = 'security.approval_decided'`, apitest.UserA1)
+	if p := apitest.JSON[problem](t, approve(d, ac, v), 409); p.Code != "invalidated" {
+		t.Fatalf("approval after an account change: %s", p.Code)
+	}
+	if e.Count(`SELECT count(*) FROM role_grant_requests WHERE id = $1 AND status = 'invalidated' AND invalidation_cause = 'account_changed'`, ac) != 1 ||
+		e.Count(`SELECT count(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = $1 AND r.key = 'payroll'`, chitra) != 0 {
+		t.Fatal("not invalidated by the account change, or granted")
+	}
+	if e.Count(`SELECT count(*) FROM notifications WHERE recipient_user_id = $1 AND notification_type = 'security.approval_decided'`, apitest.UserA1) != told+1 {
+		t.Fatal("the requester was not told")
+	}
+	for _, r := range requests(t, e, asha, "all") {
+		if r.ID == ac && (r.Status != "invalidated" || r.InvalidationCause == nil || *r.InvalidationCause != "account_changed") {
+			t.Fatalf("invalidated request %+v", r)
+		}
 	}
 
 	// Another company sees none of these and cannot decide them.

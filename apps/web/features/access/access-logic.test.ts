@@ -63,6 +63,10 @@ describe("refusalMessage", () => {
     expect(refusalMessage("delegation_self")).toMatch(/your own access/);
     expect(refusalMessage("delegation_missing_may_assign")).toMatch(/never granted in part/);
     expect(refusalMessage("delegation_branch_scope")).toMatch(/outside your own/);
+    // KL-20 (Z-08): a containment that no other administrator could approve.
+    expect(refusalMessage("no_eligible_approver")).toBe(
+      "No other administrator can approve this. Another organisation administrator with all-branch access, signed in with two-step verification, is needed.",
+    );
     expect(refusalMessage("not_dominant")).toMatch(/rights you may not assign/);
     expect(refusalMessage("delegation_last_admin")).toMatch(/administrator must remain/);
     expect(refusalMessage("restricted_actor")).toMatch(/recovery/);

@@ -62,7 +62,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(notification_type, ',' ORDER BY noti
   -- 00069 (IMP-148): a Google link or unlink is told by a mandatory email, like the exit-case decisions.
   -- 00105 (D-04): turning on two-step verification is told by a mandatory email too.
   -- 00108 (D-03): so are an administrator's email change and authenticator reset.
-  'exit.confirmed,exit.resignation_decided,exit.started,security.authenticator_reset,security.email_changed,security.google_linked,security.google_unlinked,security.two_step_enabled',
+  -- 00111 (D-07 (9)): and an approved containment, to the person it was taken on.
+  'exit.confirmed,exit.resignation_decided,exit.started,security.account_contained,security.authenticator_reset,security.email_changed,security.google_linked,security.google_unlinked,security.two_step_enabled',
   'the exit-case decisions and the sign-in security changes are the mandatory emails');
 SELECT pg_temp.assert_eq(has_function_privilege('acube_auth', 'app.notify(text, uuid[], uuid[], jsonb, boolean)', 'EXECUTE'), false,
   'only acube_app runs app.notify');

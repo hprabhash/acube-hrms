@@ -282,7 +282,7 @@ func TestTheWorkerRunsJobsAndKeepsSecretsOutOfItsLog(t *testing.T) {
 	if strings.Contains(out, "s3cret") {
 		t.Fatalf("a secret reached the worker log:\n%s", out)
 	}
-	for _, want := range []string{`"msg":"job failed"`, `"kind":"test.flaky"`, `"msg":"maintenance purge"`, `"rate_limit_windows":1`, `"msg":"queue stats"`} {
+	for _, want := range []string{`"msg":"job failed"`, `"kind":"test.flaky"`, `"msg":"maintenance purge"`, `"rate_limit_windows":1`, `"second_admin_companies":`, `"msg":"queue stats"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("log lacks %s:\n%s", want, out)
 		}

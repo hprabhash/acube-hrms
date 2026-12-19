@@ -1707,6 +1707,7 @@ func (e GradeListCtcBandStatus) Valid() bool {
 // Defines values for GrantInvalidationCause.
 const (
 	GrantInvalidationCauseAcceptanceCheckFailed GrantInvalidationCause = "acceptance_check_failed"
+	GrantInvalidationCauseAccountChanged        GrantInvalidationCause = "account_changed"
 	GrantInvalidationCauseBranchRemoved         GrantInvalidationCause = "branch_removed"
 	GrantInvalidationCauseRecovery              GrantInvalidationCause = "recovery"
 	GrantInvalidationCauseRequesterNotEntitled  GrantInvalidationCause = "requester_not_entitled"
@@ -1718,6 +1719,8 @@ const (
 func (e GrantInvalidationCause) Valid() bool {
 	switch e {
 	case GrantInvalidationCauseAcceptanceCheckFailed:
+		return true
+	case GrantInvalidationCauseAccountChanged:
 		return true
 	case GrantInvalidationCauseBranchRemoved:
 		return true
@@ -11695,10 +11698,13 @@ type RoleChangeRequest struct {
 	Added []PermissionPair `json:"added"`
 
 	// BaseVersion The role version the change was made against; approval binds it.
-	BaseVersion       int64                               `json:"baseVersion"`
-	DecidedAt         *time.Time                          `json:"decidedAt"`
-	DecidedBy         *RequestPerson                      `json:"decidedBy"`
-	DecisionReason    *string                             `json:"decisionReason"`
+	BaseVersion    int64          `json:"baseVersion"`
+	DecidedAt      *time.Time     `json:"decidedAt"`
+	DecidedBy      *RequestPerson `json:"decidedBy"`
+	DecisionReason *string        `json:"decisionReason"`
+
+	// HoldersNow How many people hold the role now, counted when the list is read, so the approver sees the change's reach at approval (owner decision D-07). The approval records the count again.
+	HoldersNow        int64                               `json:"holdersNow"`
 	Id                openapi_types.UUID                  `json:"id"`
 	InvalidationCause *RoleChangeRequestInvalidationCause `json:"invalidationCause"`
 	MayCancel         bool                                `json:"mayCancel"`

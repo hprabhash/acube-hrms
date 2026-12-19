@@ -183,7 +183,7 @@ SELECT pg_temp.assert_fails(format('SELECT app.platform_fulfil_second_admin_requ
 RESET ROLE;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.assert_fails('SELECT app.admin_cancel_second_admin_request()', 'ACB04', 'a fulfilled request is not cancelled (IMP-019)');
+-- D-07 (5), 00111: a fulfilled request can now be cancelled (it is voided); test 133 covers it.
 SELECT pg_temp.assert_fails($$SELECT app.admin_request_second_admin('sue@kappa.example', 'Sue S')$$, 'ACB04', 'a new request while one is fulfilled');
 SELECT pg_temp.assert_fails(format('SELECT app.admin_issue_invitation(%L, NULL, NULL, now() + interval %L)', :'sam', '1 day'), 'ACB04', 'no ordinary re-issue for the recipient');
 COMMIT;

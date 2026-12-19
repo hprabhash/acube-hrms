@@ -133,8 +133,10 @@ SELECT id AS fa FROM users WHERE tenant_id = :'tg' \gset
 SELECT pg_temp.assert_eq((SELECT r.key || '|' || ur.all_branches || '|' || (ur.granted_by IS NULL) || '|' || ur.provenance FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = :'fa'),
   'org_admin|true|true|bootstrap_first_admin', 'org_admin with granted_by NULL and bootstrap provenance');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.tenant_creations), 0::bigint, 'the creation marker is removed');
-SELECT pg_temp.assert_eq((SELECT count(*) || ' ' || min(o.kind) || ' ' || min(ext.pgp_key_id(o.payload_ciphertext)) FROM app.auth_email_outbox o WHERE o.tenant_id = :'tg' AND o.user_id = :'fa'),
-  '1 first_admin_invitation 791825CA6FE1AC75', 'the token goes only to the encrypted outbox');
+-- D-07 (4), 00111: the first-admin notice (no token) is queued with the invitation.
+SELECT pg_temp.assert_eq((SELECT count(*) || ' ' || string_agg(o.kind, ',' ORDER BY o.kind) || ' ' || min(ext.pgp_key_id(o.payload_ciphertext)) || ' ' || max(ext.pgp_key_id(o.payload_ciphertext))
+                            FROM app.auth_email_outbox o WHERE o.tenant_id = :'tg' AND o.user_id = :'fa'),
+  '2 first_admin_invitation,first_admin_notice 791825CA6FE1AC75 791825CA6FE1AC75', 'the token goes only to the encrypted outbox, with the notice');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM invitations WHERE tenant_id = :'tg' AND user_id = :'fa' AND accepted_at IS NULL AND revoked_at IS NULL AND invited_by_user_id IS NULL), 1::bigint, 'one open invitation');
 SELECT pg_temp.assert_eq((SELECT action || '|' || platform_user_id || '|' || target_tenant_id FROM platform_audit_events WHERE action = 'platform.tenant_created'),
   'platform.tenant_created|' || :'P1' || '|' || :'tg', 'platform log');

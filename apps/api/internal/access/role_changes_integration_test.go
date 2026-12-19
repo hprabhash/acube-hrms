@@ -21,6 +21,7 @@ type roleView struct {
 	Version     int64
 	Permissions []struct{ Code string }
 	MayAssign   []string
+	Holders     int64
 }
 
 type changeRequest struct {
@@ -36,6 +37,7 @@ type changeRequest struct {
 	MayDecide      bool
 	MayCancel      bool
 	ViewerRole     string
+	HoldersNow     *int64
 }
 
 func roleByKey(t *testing.T, e *apitest.Env, s apitest.Session, key string) roleView {
@@ -139,6 +141,13 @@ func TestRolePermissionChanges(t *testing.T) {
 	theirs := list(d, "pending")
 	if len(theirs) != 1 || !theirs[0].MayDecide || theirs[0].ViewerRole != "other" {
 		t.Fatalf("second administrator's view %+v", theirs)
+	}
+	// Z-08 (D-07 (3)): the approver sees how many people hold the role now, counted at reading:
+	// a holder added while the request waits is counted.
+	before := roleByKey(t, e, asha, "project_manager").Holders
+	e.GrantRoleKey(chitra, "project_manager")
+	if h := list(d, "pending")[0].HoldersNow; h == nil || *h != before+1 || *h != roleByKey(t, e, asha, "project_manager").Holders {
+		t.Fatalf("holders now %v, before %d", h, before)
 	}
 	if slices.Contains(useCodes(roleByKey(t, e, asha, "project_manager")), "employees.records.view") {
 		t.Fatal("a pending request changed the role")

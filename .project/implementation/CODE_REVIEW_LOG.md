@@ -780,3 +780,16 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R3 (checked):** branch HR cannot choose the address or create a free-standing account. The address and name come from the record. `admin_issue_invitation` with no user still needs all-branch scope (test 132).
 - **R4 (checked):** the automatic grant never carries sensitive or delegating rights. If a company has added a sensitive code or a may-assign right to its Employee role, the invitation is still sent with no role, and granting follows the role rules with a second admin (test 132).
 - **R5 (accepted):** the role is scoped to the employee's branch, so a new account's directory and holiday views start at its own branch. An all-branch administrator can widen it through the usual grant. Recorded as a DEFAULT under IMP-062.
+
+## Z-08 (D-07; KL-7, 8, 9, 12 to 17, 20, 22, 23), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (fixed):** the containment notice first ran after `execute_account_action`, but `app.notify` reaches only active users, so a disabled target was never told. It now runs before the action, and test 31 checks the disabled target received it.
+- **R2 (fixed):** the notice title "An administrator acted on your account" broke the catalogue rule that titles carry no identity or account words (test 84). It is now "A security action was taken on your sign-in".
+- **R3 (fixed):** the Down section used `session_replication_role`, which the migration role may not set; the full suite's down step failed. It now disables the two tables' own triggers, as 00034 and 00037 do.
+- **R4 (checked):** the platform log trigger passes only `{request_id}` and the company, and test 133 asserts that no second-admin platform row carries anything else. The trigger function is owner-only.
+- **R5 (checked):** cancelling a fulfilled request reuses the void path, so the invitation, the grant and the authorization end together, under the company lock taken by the caller.
+- **R6 (checked):** `second_admin_expiry_purge` takes the tenant row lock itself, because `lock_company_for_change` needs a bound session. It is granted only to `acube_worker` (test 133) and validates its limit.
+- **R7 (accepted):** `account_changed` is detected at approval only (IMP-229 #8). Detecting it on every account change would need triggers on four tables, for a request that can never be approved anyway.
+- **R8 (checked):** the Go conflict words map only `clearance_pending`; other conflicts keep their generic titles (TestOutcomeWords).

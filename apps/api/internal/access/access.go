@@ -47,6 +47,13 @@ var refusals = map[string]string{
 	"not_dominant":                  "This person holds rights you may not assign",
 	"delegation_last_admin":         "The last organisation administrator must keep access",
 	"restricted_actor":              "You can't act on this account while its recovery is open",
+	// KL-20 (Z-08): a containment with no other administrator who could approve it.
+	"no_eligible_approver": "No other administrator can approve this",
+}
+
+// conflicts names the conflicts whose words say more than the state (Z-08, D-07 (9)).
+var conflicts = map[string]string{
+	"clearance_pending": "A security check is in progress for this account",
 }
 
 // outcome is a delegation-checked function's typed result (app.action_outcome).
@@ -78,7 +85,9 @@ func (o outcome) refusal() *httpx.Problem {
 		return &p
 	case "conflict":
 		title := "Nothing to change"
-		if reason != "no_change" {
+		if t, ok := conflicts[reason]; ok {
+			title = t
+		} else if reason != "no_change" {
 			title = "This can't be done in the record's current state"
 		}
 		p := httpx.Conflict(reason, title)

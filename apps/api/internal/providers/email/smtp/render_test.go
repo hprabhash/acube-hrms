@@ -26,9 +26,24 @@ func TestRenderAccountEmails(t *testing.T) {
 			t.Fatalf("%s: %v %+v", tmpl, err, r)
 		}
 	}
-	r, err := smtp.Render(email.Message{Template: "first_admin_notice", Data: map[string]string{"notice": "first_admin_invitation_reissued"}}, origin)
-	if err != nil || !strings.Contains(r.Body, "no longer work") {
-		t.Fatalf("notice: %v %+v", err, r)
+	// Z-08 (D-07 (4)): the first-admin notice says the company is ready, gives the sign-in link,
+	// asks for two-step set-up and a second administrator, and carries no token. A re-issue
+	// adds that earlier links no longer work.
+	for notice, reissued := range map[string]bool{"company_ready": false, "first_admin_invitation_reissued": true} {
+		r, err := smtp.Render(email.Message{Template: "first_admin_notice", Data: map[string]string{"notice": notice}}, origin)
+		if err != nil || !strings.Contains(r.Subject, "is ready") || !strings.Contains(r.Body, "is ready") ||
+			!strings.Contains(r.Body, origin+"/sign-in\n") || !strings.Contains(r.Body, "two-step verification") ||
+			!strings.Contains(r.Body, "second administrator") || strings.Contains(r.Body, "#token=") ||
+			strings.Contains(r.Body, "no longer work") != reissued {
+			t.Fatalf("notice %s: %v %+v", notice, err, r)
+		}
+	}
+	if _, err := smtp.Render(email.Message{Template: "first_admin_notice", Data: map[string]string{"notice": "other"}}, origin); !errors.Is(err, email.ErrPermanent) {
+		t.Fatalf("an unknown notice: %v", err)
+	}
+	r, err := smtp.Render(email.Message{Template: "first_admin_notice", Data: map[string]string{"notice": "company_ready"}}, origin)
+	if err != nil {
+		t.Fatal(err)
 	}
 	// Z-05 (D-03): the notice to the old address after an administrator changed the sign-in
 	// email. It carries no link and never names the new address.

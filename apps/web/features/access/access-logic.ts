@@ -52,6 +52,9 @@ const REFUSALS: Record<string, string> = {
   not_dominant: "This person holds rights you may not assign, so you can't act on their access. Ask an administrator with broader rights.",
   delegation_last_admin: "At least one active organisation administrator must remain. Add or approve another administrator first.",
   restricted_actor: "You can't act on this account while its account recovery is open.",
+  // KL-20 (Z-08): a containment that no other administrator could approve (IMP-002a).
+  no_eligible_approver:
+    "No other administrator can approve this. Another organisation administrator with all-branch access, signed in with two-step verification, is needed.",
   approver_ineligible:
     "You can't decide this request. Only an organisation administrator with all-branch access, signed in with two-step verification, who neither asked for it nor is the person concerned, may.",
 };

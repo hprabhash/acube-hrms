@@ -623,7 +623,11 @@ SELECT pg_temp.assert_eq(
   -- EXECUTE for acube_app: an employee's first invitation from a branch; whether the caller may send it),
   -- employee_invitation_branch and holds_only_basic_employee_role (definer, owner only). admin_issue_invitation
   -- is replaced (same signature). 555 to 559.
-  '559 3ed07ddb46cb3153ec66629eb95cc90e', 'app function catalogue fingerprint');
+  -- 00111 (Z-08, D-07, 2026-12-20): +2. second_admin_platform_log (trigger, owner only: every
+  -- second-admin step in the platform log) and second_admin_expiry_purge (definer, EXECUTE for
+  -- acube_worker only: KL-16). list_role_change_requests is dropped and re-created with holders_now;
+  -- nine functions are replaced with the same signatures. 559 to 561.
+  '561 add6d55818702ca31a781a2478666828', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(
