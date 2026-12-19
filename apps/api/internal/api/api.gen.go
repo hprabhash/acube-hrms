@@ -6817,11 +6817,16 @@ type DeliverySummary struct {
 	Queued       int `json:"queued"`
 	Suppressed   int `json:"suppressed"`
 	SuppressedBy struct {
-		CompanySwitch  int `json:"companySwitch"`
-		NotConfigured  int `json:"notConfigured"`
-		Preference     int `json:"preference"`
-		SendingOff     int `json:"sendingOff"`
-		TemplateSwitch int `json:"templateSwitch"`
+		// CompanySuspended Not sent: the company was suspended (D-09).
+		CompanySuspended int `json:"companySuspended"`
+		CompanySwitch    int `json:"companySwitch"`
+		NotConfigured    int `json:"notConfigured"`
+		Preference       int `json:"preference"`
+		SendingOff       int `json:"sendingOff"`
+		TemplateSwitch   int `json:"templateSwitch"`
+
+		// UserDisabled Not sent: the recipient's sign-in is disabled (D-09).
+		UserDisabled int `json:"userDisabled"`
 	} `json:"suppressedBy"`
 }
 

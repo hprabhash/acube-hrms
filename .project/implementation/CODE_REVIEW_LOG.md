@@ -872,3 +872,9 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R4 (checked):** `app.notify` now wraps `app.notify_in` (the same body, generated from 00082's), so the email rules for existing notices are unchanged. The Down restores the original.
 - **R5 (noted):** the binding-refusal unit test (TestTranslateMarksARowSecurityRefusal) was written after the code, not before it. The database and denial tests were written first.
 - **R6 (noted, DEFAULT):** platform alerts reach the operators through the console and the platform audit log, not by email; no platform mail channel exists (IMP-236).
+
+### Z-10 (mail skips, D-09), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** the skip runs inside the claim, so a message queued before a suspension or a disable is still caught at send time (KL-44's case). A leased row is left to its lease.
+- **R2 (checked):** 00118 was generated from 00108's claim and 00082's summary, so their other steps are unchanged. The Down restores both from the same text.
+- **R3 (noted):** TestMailSkipsDisabledUsersAndSuspendedCompanies was first run with 00118 in place. The red-first evidence is test 140's.

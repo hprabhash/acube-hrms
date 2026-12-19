@@ -44,7 +44,7 @@ export function catalogue(o: CatalogueOptions = {}) {
         email: {
           delivery: email,
           days: 7,
-          deliveries: { queued: 3, accepted: 12, delivered: 0, bounced: 0, failed: 1, suppressed: 4, suppressedBy: { companySwitch: 0, templateSwitch: 1, preference: 3, notConfigured: 0, sendingOff: 0 } },
+          deliveries: { queued: 3, accepted: 12, delivered: 0, bounced: 0, failed: 1, suppressed: 7, suppressedBy: { companySwitch: 0, templateSwitch: 1, preference: 3, notConfigured: 0, sendingOff: 0, userDisabled: 2, companySuspended: 1 } },
         },
       },
       {

@@ -101,13 +101,15 @@ DeliverySummary:
     suppressed: { type: integer, minimum: 0 }
     suppressedBy:
       type: object
-      required: [companySwitch, templateSwitch, preference, notConfigured, sendingOff]
+      required: [companySwitch, templateSwitch, preference, notConfigured, sendingOff, userDisabled, companySuspended]
       properties:
         companySwitch: { type: integer, minimum: 0 }
         templateSwitch: { type: integer, minimum: 0 }
         preference: { type: integer, minimum: 0 }
         notConfigured: { type: integer, minimum: 0 }
         sendingOff: { type: integer, minimum: 0 }
+        userDisabled: { type: integer, minimum: 0, description: "Not sent: the recipient's sign-in is disabled (D-09)." }
+        companySuspended: { type: integer, minimum: 0, description: "Not sent: the company was suspended (D-09)." }
 BankAdviceIntegration:
   type: object
   required: [format, canOpenRuns]

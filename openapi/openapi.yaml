@@ -2313,6 +2313,8 @@ paths:
                           preference: 3
                           notConfigured: 0
                           sendingOff: 0
+                          userDisabled: 0
+                          companySuspended: 0
                   - key: bank_advice
                     name: Bank advice file
                     category: payroll
@@ -35311,6 +35313,8 @@ components:
             - preference
             - notConfigured
             - sendingOff
+            - userDisabled
+            - companySuspended
           properties:
             companySwitch:
               type: integer
@@ -35327,6 +35331,14 @@ components:
             sendingOff:
               type: integer
               minimum: 0
+            userDisabled:
+              type: integer
+              minimum: 0
+              description: "Not sent: the recipient's sign-in is disabled (D-09)."
+            companySuspended:
+              type: integer
+              minimum: 0
+              description: "Not sent: the company was suspended (D-09)."
     EmailIntegration:
       type: object
       required:

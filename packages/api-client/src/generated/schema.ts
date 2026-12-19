@@ -9734,11 +9734,15 @@ export type components = {
             readonly queued: number;
             readonly suppressed: number;
             readonly suppressedBy: {
+                /** @description Not sent: the company was suspended (D-09). */
+                readonly companySuspended: number;
                 readonly companySwitch: number;
                 readonly notConfigured: number;
                 readonly preference: number;
                 readonly sendingOff: number;
                 readonly templateSwitch: number;
+                /** @description Not sent: the recipient's sign-in is disabled (D-09). */
+                readonly userDisabled: number;
             };
         };
         readonly Department: {
@@ -26774,7 +26778,9 @@ export interface operations {
                      *                 "templateSwitch": 1,
                      *                 "preference": 3,
                      *                 "notConfigured": 0,
-                     *                 "sendingOff": 0
+                     *                 "sendingOff": 0,
+                     *                 "userDisabled": 0,
+                     *                 "companySuspended": 0
                      *               }
                      *             }
                      *           }

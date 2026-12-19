@@ -38,7 +38,7 @@ describe("IntegrationsPage", () => {
     expect(within(card("Google sign-in")).getByText("On")).toBeTruthy();
     expect(within(card("Google sign-in")).getByText("2 people have Google linked")).toBeTruthy();
     expect(within(card("Email delivery")).getByText("Demo console")).toBeTruthy();
-    expect(within(card("Email delivery")).getByText("Last 7 days: 12 sent, 3 waiting, 1 failed, 4 not sent")).toBeTruthy();
+    expect(within(card("Email delivery")).getByText("Last 7 days: 12 sent, 3 waiting, 1 failed, 7 not sent (1 template turned off, 3 personal preference, 2 sign-in disabled, 1 company suspended)")).toBeTruthy();
     expect(within(card("Bank advice file")).getByText("Available")).toBeTruthy();
     for (const [name, source] of [
       ["Microsoft 365 sign-in", "AUTH-015"],

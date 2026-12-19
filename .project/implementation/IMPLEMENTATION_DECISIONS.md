@@ -6548,3 +6548,17 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - DB: test 139 (every alert, its level, once, no personal data, roles, the posture counts, a missing level); tests 10, 38 and 84 updated.
   - Go: TestAnUnknownAccountSignInIsCountedForTheAlert, TestRepeatedDenialsAlertTheCompanysAdmins, TestTranslateMarksARowSecurityRefusal.
   - Web: platform-logic.test (attention items, alert labels, "System").
+
+## IMP-237 — Z-10: mail to disabled users and suspended companies (owner decision D-09, 2026-12-20; KL-44); DECIDED, with DEFAULTS as marked
+
+- **At send time.** Migration 00118 adds a skip step to `app.mailer_claim_next`, before a row is claimed, like the existing sending-off step. A row is skipped when its company is suspended or its recipient user's sign-in is disabled. The row then fails with `company_suspended` (the company is checked first) or `user_disabled`. A notification's queued email delivery becomes `suppressed` with the same reason. `app.notification_delivery_summary` names both reasons, and the Email delivery card counts them on the "not sent" line, which names every reason that has a count.
+- **Sent anyway (D-09).** `app.mail_always_sent` (internal) lists the account owner's security notices:
+  - the kinds `password_reset`, `email_change_confirmation` and `email_changed_notice`;
+  - notifications of the types `security.email_changed`, `security.authenticator_reset`, `security.two_step_enabled`, `security.google_linked`, `security.google_unlinked` and `security.account_contained`.
+
+  The company's security alerts (Z-09c) are not the owner's notices: a suspended company's alerts are skipped (DEFAULT, test 140).
+- **Not applicable today.** D-09 keeps a suspended company's suspension, reactivation and billing notices to its admins. None is sent by email: the suspension request notice is in the app only, and there is no billing. There is therefore nothing more to exempt; a future one must be added to `mail_always_sent`. Exited employees' documents are delivered on request, outside the outbox.
+- **Tests:**
+  - db test 140, red first: before 00118 every row was claimed;
+  - TestMailSkipsDisabledUsersAndSuspendedCompanies, over SMTP;
+  - integrations-page.test, red first: the card's reasons.

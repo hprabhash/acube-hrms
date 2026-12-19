@@ -201,3 +201,41 @@ func TestRetryBackoffAndDeadLetter(t *testing.T) {
 		t.Fatal("a dead-lettered row was claimed again")
 	}
 }
+
+// D-09 (Z-10) end to end: with sending on, a disabled user's notification email and a suspended
+// company's are never sent; each delivery reads why. Enabled and reactivated, mail goes again.
+func TestMailSkipsDisabledUsersAndSuspendedCompanies(t *testing.T) {
+	e := newSMTPEnv(t, nil)
+	e.owner(`UPDATE email_sender_settings SET sending_enabled = true WHERE tenant_id = '00000000-0000-7000-8000-00000000000a'`)
+
+	e.owner(`UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = '00000000-0000-7000-8000-0000000000a1'`)
+	e.queueNotification("00000000-0000-7000-8000-000000180a01")
+	if e.runOnce(t) {
+		t.Fatal("a disabled user's email was claimed")
+	}
+	if got := e.value(`SELECT status || ' ' || last_error FROM notification_deliveries WHERE notification_id = '00000000-0000-7000-8000-000000180a01'`); got != "suppressed user_disabled" {
+		t.Fatalf("disabled user's delivery: %s", got)
+	}
+	e.owner(`UPDATE users SET status = 'active', disabled_at = NULL WHERE id = '00000000-0000-7000-8000-0000000000a1'`)
+
+	e.owner(`UPDATE tenants SET status = 'suspended', suspended_at = now() WHERE id = '00000000-0000-7000-8000-00000000000a'`)
+	e.queueNotification("00000000-0000-7000-8000-000000180a02")
+	if e.runOnce(t) {
+		t.Fatal("a suspended company's email was claimed")
+	}
+	if got := e.value(`SELECT status || ' ' || last_error FROM notification_deliveries WHERE notification_id = '00000000-0000-7000-8000-000000180a02'`); got != "suppressed company_suspended" {
+		t.Fatalf("suspended company's delivery: %s", got)
+	}
+	if n := len(e.sink.Messages()); n != 0 {
+		t.Fatalf("%d messages reached the server", n)
+	}
+
+	e.owner(`UPDATE tenants SET status = 'active', suspended_at = NULL WHERE id = '00000000-0000-7000-8000-00000000000a'`)
+	e.queueNotification("00000000-0000-7000-8000-000000180a03")
+	if !e.runOnce(t) {
+		t.Fatal("an active company's email was not claimed")
+	}
+	if n := len(e.sink.Messages()); n != 1 {
+		t.Fatalf("%d messages reached the server, want 1", n)
+	}
+}

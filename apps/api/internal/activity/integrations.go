@@ -157,6 +157,10 @@ func emailCard(ctx context.Context, tx db.Tx, dep email.Deployment) (api.Integra
 				d.SuppressedBy.NotConfigured += n
 			case "sending_off":
 				d.SuppressedBy.SendingOff += n
+			case "user_disabled": // D-09 (Z-10)
+				d.SuppressedBy.UserDisabled += n
+			case "company_suspended":
+				d.SuppressedBy.CompanySuspended += n
 			}
 		}
 	}

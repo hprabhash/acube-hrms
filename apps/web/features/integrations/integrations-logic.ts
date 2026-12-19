@@ -85,8 +85,9 @@ export function cardOf(i: Integration): Card {
     case "email_delivery": {
       const d = i.email?.deliveries;
       const days = i.email?.days ?? 7;
+      const why = d ? notSentReasons(d.suppressedBy) : "";
       const detail = d
-        ? `Last ${days} days: ${d.accepted + d.delivered} sent, ${d.queued} waiting, ${d.failed + d.bounced} failed, ${d.suppressed} not sent`
+        ? `Last ${days} days: ${d.accepted + d.delivered} sent, ${d.queued} waiting, ${d.failed + d.bounced} failed, ${d.suppressed} not sent${why ? ` (${why})` : ""}`
         : "";
       if (i.reason === "console_demo")
         return { status: "Demo console", tone: "info", description: `${description} They go to the demo console; no email provider is connected.`, detail };
@@ -117,4 +118,22 @@ export function cardOf(i: Integration): Card {
     default:
       return { status: "Available", tone: "ok", description, detail: "Exported from an approved or paid payroll run" };
   }
+}
+
+/** Why emails were not sent, each reason with a count (D-09 adds a disabled sign-in and a suspended company). */
+const NOT_SENT: [keyof NotSentCounts, string][] = [
+  ["companySwitch", "category turned off"],
+  ["templateSwitch", "template turned off"],
+  ["preference", "personal preference"],
+  ["notConfigured", "email not set up"],
+  ["sendingOff", "sending turned off"],
+  ["userDisabled", "sign-in disabled"],
+  ["companySuspended", "company suspended"],
+];
+type NotSentCounts = { companySwitch: number; templateSwitch: number; preference: number; notConfigured: number; sendingOff: number; userDisabled: number; companySuspended: number };
+
+export function notSentReasons(by: NotSentCounts): string {
+  return NOT_SENT.filter(([k]) => by[k] > 0)
+    .map(([k, label]) => `${by[k]} ${label}`)
+    .join(", ");
 }

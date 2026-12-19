@@ -646,7 +646,10 @@ SELECT pg_temp.assert_eq(
   -- platform_lock_started and export_started_alert (owner only). notify keeps its signature (it
   -- wraps notify_in); platform_security_posture is dropped and re-created with the alert counts.
   -- 571 to 584.
-  '584 cb2493b077021a2ced55aa37ddcba3aa', 'app function catalogue fingerprint');
+  -- 00118 (Z-10, D-09): +1. mail_always_sent (internal, no runtime grant: the owner's security
+  -- notices the mailer sends whatever the status). mailer_claim_next and
+  -- notification_delivery_summary are replaced with the same signatures. 584 to 585.
+  '585 f357d1151c0b381a98a22a0df02950e3', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

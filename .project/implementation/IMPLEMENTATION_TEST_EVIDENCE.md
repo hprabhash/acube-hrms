@@ -3444,3 +3444,15 @@ See `docs/testing/TEST_REPORT.md`.
   - dictionary, sqlc (141 queries), queries, permission codes (63, 24 sensitive), audit actions (22 platform log names) and contract checks pass. The Go template is at version 117.
   - Go: vet clean (with and without integration). The whole integration suite passes, one package at a time (67 ok, exit 0). It includes TestPermissionsAndRoles, whose stale pins left by Z-09b1 to Z-09b3b were fixed here (60 codes; the org admin may assign 60). TestTranslateMarksARowSecurityRefusal passes.
   - Web: vitest 150 files, 1594 tests; tsc and lint clean. Mocked `platform-pages.spec.ts`: 30 passed with one worker. Real-API `platform.spec.ts`: 2 passed.
+
+## Z-10 (D-09; KL-44): mail to disabled users and suspended companies, 2026-12-20
+
+- Red:
+  - db test 140 failed before migration 00118: "expected 2,3,5,6, got 1,2,3,4,5", meaning every row was claimed.
+  - integrations-page.test failed: the card had no reasons.
+- Green:
+  - db test 140.
+  - The full database suite passed 150; it failed only on test 10's new fingerprint (585), which passes alone once updated.
+  - dictionary, sqlc, query and audit checks pass; the contract checks pass. The Go template is at version 118.
+  - Go: vet clean (with and without integration). The mailer package (TestMailSkipsDisabledUsersAndSuspendedCompanies over SMTP, TestNotificationEmailOverSMTP) and the activity package pass.
+  - Web: features/integrations 21 tests; tsc and lint clean. Mocked `integrations-page.spec.ts`: 18 passed with one worker.

@@ -26,9 +26,9 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-09b2 | The payroll files (bank advice, ECR, ESI upload and register, PT register, Form 130 draft) under the export rules, each with its own export permission | KL-27 (exports) | done (f38b084) |
 | Z-09b3a | The live report tabs' CSV exports (headcount, joiners and leavers, leave, attendance, timesheet hours) made by the API under the export rules with `reports.export` | KL-27 (exports) | done (14f2881) |
 | Z-09b3b | The payroll register, journal and payroll reports' CSV exports made by the API under the export rules, with their own export permission | KL-27 (exports) | done (d729903) |
-| Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | done (this commit) |
+| Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | done (1727bf7) |
 | Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | done (0601b87) |
-| Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |
+| Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | done (this commit) |
 | Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | todo |
 | Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | todo |
 | Z-13 | Privileged invitee taken straight into enrolment; QR code at enrolment | KL-68, KL-62 | todo |
