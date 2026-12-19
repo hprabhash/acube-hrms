@@ -715,3 +715,13 @@ Codex unavailable (usage limit until 11 Jan 2027). An `ecc:security-reviewer` su
 - **L5 (moot):** `role_grant_requests` references roles and users without cascade, so they cannot be deleted under a request.
 - **L6 (fixed):** a missing body on approve or reject answers 422, not a nil dereference.
 - **L7 (recorded):** the spec deviations (204, 409 `invalidated`) are in the as-built notes.
+
+## Z-02 (D-04; KL-51, KL-53), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (checked):** a failure is noted inside the request's transaction and recorded after it ends, on the auth pool. A refusal rolls the transaction back, so recording inside it would be lost; recording after it also lets the lock revoke the very session the transaction held.
+- **R2 (checked):** only wrong credentials are noted. A database refusal of a credential the API accepted (a step already used) is not counted again; the per-session limits still apply on top.
+- **R3 (fixed during the unit):** the first draft let a sign-in within 10 minutes skip the password before enrolment. D-04 says the password is always typed again, so only a person without a password (Google only) relies on a recent sign-in.
+- **R4 (fixed during the unit):** the audit rows were first written as unauthenticated, which the audit table's check refuses for these names. They are now written by `app.write_audit` with the person as the actor.
+- **R5 (accepted):** a missing current password in `removeTotp` counts as a wrong one, as an empty attempt is still an attempt. This fails safe.

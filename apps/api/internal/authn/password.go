@@ -185,6 +185,7 @@ func (h *Handlers) ChangeMyPassword(ctx context.Context, req api.ChangeMyPasswor
 	if req.Body == nil {
 		return nil, errors.New("authn: no request body")
 	}
+	ctx, note := withReauthNote(ctx)
 	var sessionID, newToken string
 	var keep bool
 	var absolute time.Time
@@ -226,6 +227,7 @@ func (h *Handlers) ChangeMyPassword(ctx context.Context, req api.ChangeMyPasswor
 		}
 		err = cf.refusal
 	}
+	err = h.settleReauth(ctx, note, err)
 	if p, ok := refused(ctx, err); ok {
 		return p, nil
 	}

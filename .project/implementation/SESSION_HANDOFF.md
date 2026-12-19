@@ -5,6 +5,10 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-20, zero-open-items mandate):** Phase 1 (owner decisions D-01 to D-39) is complete; Phase 2 works through `.project/implementation/ZERO_OPEN_BACKLOG.md` in order, one local commit per unit.
+  - **Done:** Z-01 (`cb4d4b6`, D-39, KL-55) and Z-02 (D-04, KL-51 and KL-53: migration 00105, re-authentication failures count toward the lockout and a lock signs the person out; the password is typed again before enrolment, or a Google-only person signs in again; the owner is emailed when two-step is turned on).
+  - **Last state:** migration 00105; catalogue fingerprint `543 1d8ff581a8553063ff820484e1b0bca6`; last database test 127; Go template at version 105.
+  - **Next:** Z-03 (Google sign-in limited to organization domains, D-36b), then the rest of the backlog in order.
 - **HEAD (2026-12-20):** the final verification commit, after `956c8b1` (IMP-226 to IMP-228).
   - **Every gate passed:**
     - database, Go, contract and CI checks;

@@ -400,3 +400,15 @@ func refusedOr(err error) error {
 	}
 	return ErrSignInRefused
 }
+
+// RecordReauthFailure counts a wrong re-authentication of a live session toward the account's
+// lockout (D-04): "password" toward the sign-in counter, "totp" toward the authenticator's. It
+// reports whether the failure started a lock, in which case every session of the person has been
+// revoked.
+func (a *Auth) RecordReauthFailure(ctx context.Context, sessionToken, method, requestID string) (bool, error) {
+	var locked bool
+	if err := a.pool.QueryRow(ctx, `SELECT app.auth_record_reauth_failure($1, $2, $3)`, sessionToken, method, nullable(requestID)).Scan(&locked); err != nil {
+		return false, fmt.Errorf("db: record re-authentication failure: %w", err)
+	}
+	return locked, nil
+}

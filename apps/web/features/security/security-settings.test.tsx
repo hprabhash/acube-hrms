@@ -346,6 +346,52 @@ describe("SecuritySettings", () => {
       expect(await within(region).findByText(/That code didn't match/)).toBeTruthy();
     });
 
+    it("asks for the current password before starting (D-04)", async () => {
+      const startTotp = vi
+        .fn()
+        .mockResolvedValueOnce({ kind: "needs_password" as const })
+        .mockResolvedValueOnce({ kind: "wrong_password" as const })
+        .mockResolvedValueOnce({
+          kind: "started" as const,
+          secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+          otpauthUri: "otpauth://totp/ACUBE%20HRMS:asha?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS",
+        });
+      const { user } = setup(actions({ startTotp }), false);
+      const region = twoStepRegion();
+      await user.click(within(region).getByRole("button", { name: "Turn on two-step verification" }));
+      const field = await within(region).findByLabelText("Current password");
+      expect(document.activeElement).toBe(field);
+      expect(within(region).getByText(/confirm it's you/i)).toBeTruthy();
+      await user.click(within(region).getByRole("button", { name: "Continue" }));
+      expect(within(region).getByText("Enter your current password")).toBeTruthy();
+      expect(startTotp).toHaveBeenCalledTimes(1);
+      await user.type(field, "wrong-one");
+      await user.click(within(region).getByRole("button", { name: "Continue" }));
+      expect(await within(region).findByText("That password isn't right")).toBeTruthy();
+      expect(startTotp).toHaveBeenLastCalledWith("wrong-one");
+      await user.clear(within(region).getByLabelText("Current password"));
+      await user.type(within(region).getByLabelText("Current password"), "right-one");
+      await user.click(within(region).getByRole("button", { name: "Continue" }));
+      expect(await within(region).findByText("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP")).toBeTruthy();
+      expect(startTotp).toHaveBeenLastCalledWith("right-one");
+    });
+
+    it("tells a person without a password to sign in with Google again", async () => {
+      const { user } = setup(actions({ startTotp: vi.fn(async () => ({ kind: "sign_in_again" as const })) }), false);
+      const region = twoStepRegion();
+      await user.click(within(region).getByRole("button", { name: "Turn on two-step verification" }));
+      expect(await within(region).findByText(/Sign in again with Google/)).toBeTruthy();
+    });
+
+    it("signs out when too many wrong attempts locked the account", async () => {
+      const { user, onSignedOut } = setup(
+        actions({ startTotp: vi.fn(async () => ({ kind: "signed_out" as const })) }),
+        false,
+      );
+      await user.click(within(twoStepRegion()).getByRole("button", { name: "Turn on two-step verification" }));
+      await waitFor(() => expect(onSignedOut).toHaveBeenCalled());
+    });
+
     it("reloads when two-step turned out to be on already", async () => {
       const { user, onDone } = setup(actions({ startTotp: vi.fn(async () => ({ kind: "already_on" as const })) }), false);
       await user.click(within(twoStepRegion()).getByRole("button", { name: "Turn on two-step verification" }));

@@ -301,16 +301,16 @@ func TestChangeMyPasswordRefusals(t *testing.T) {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body.String())
 		}
 	}
-	for i := range 5 {
+	// D-04 (owner, 2026-12-20): the fifth wrong current password reaches the sign-in lockout and
+	// signs the person out (TestReauthPasswordFailuresReachTheSignInLockout), so the per-session
+	// limit of 5 failures is never reached through this path any more.
+	for i := range 4 {
 		w := e.write(http.MethodPut, "/api/v1/me/password", tok, map[string]any{"currentPassword": "wrong-password", "newPassword": "A-Brand-New-Password-7"})
 		if w.Code != 422 || !strings.Contains(w.Body.String(), `"pointer":"/currentPassword"`) {
 			t.Fatalf("failure %d: %d %s", i+1, w.Code, w.Body.String())
 		}
 	}
-	w = e.write(http.MethodPut, "/api/v1/me/password", tok, map[string]any{"currentPassword": goodPass, "newPassword": "A-Brand-New-Password-7"})
-	if w.Code != 429 || w.Header().Get("Retry-After") == "" {
-		t.Fatalf("after 5 failures: %d", w.Code)
-	}
+	e.exec(`UPDATE password_credentials SET failed_attempts = 0, first_failed_at = NULL WHERE user_id = $1`, userB1)
 	if w := e.signIn("bala@tenant-b.example", goodPass); w.Code != 200 {
 		t.Fatalf("a refused change altered the password: %d", w.Code)
 	}

@@ -60,8 +60,9 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM app.notification_types
   'no title template carries amounts, bank or identity data, reasons or figures');
 SELECT pg_temp.assert_eq((SELECT string_agg(notification_type, ',' ORDER BY notification_type) FROM app.notification_types WHERE mandatory),
   -- 00069 (IMP-148): a Google link or unlink is told by a mandatory email, like the exit-case decisions.
-  'exit.confirmed,exit.resignation_decided,exit.started,security.google_linked,security.google_unlinked',
-  'the exit-case decisions and the Google sign-in changes are the mandatory emails');
+  -- 00105 (D-04): turning on two-step verification is told by a mandatory email too.
+  'exit.confirmed,exit.resignation_decided,exit.started,security.google_linked,security.google_unlinked,security.two_step_enabled',
+  'the exit-case decisions and the sign-in security changes are the mandatory emails');
 SELECT pg_temp.assert_eq(has_function_privilege('acube_auth', 'app.notify(text, uuid[], uuid[], jsonb, boolean)', 'EXECUTE'), false,
   'only acube_app runs app.notify');
 SELECT pg_temp.assert_eq(has_function_privilege('acube_app', 'app.notify(text, uuid[], uuid[], jsonb, boolean)', 'EXECUTE'), true,

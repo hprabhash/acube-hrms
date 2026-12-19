@@ -4830,7 +4830,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Start authenticator enrolment
-         * @description Creates an unconfirmed authenticator secret (AUTH-011). Replaces any earlier unconfirmed one.
+         * @description Creates an unconfirmed authenticator secret (AUTH-011). Replaces any earlier unconfirmed one. D-04 (owner, 2026-12-20): a person with a password sends it again (otherwise 403 `reauth_required`); a wrong one is 422 on `/currentPassword` and counts toward the sign-in lockout, and the failure that reaches the lock signs the person out everywhere (401 `reauth_locked`). A person without a password (Google only) re-confirms by signing in with Google: their session must have begun within the last 10 minutes (otherwise 403 `sign_in_again_required`).
          */
         readonly post: operations["startTotpEnrolment"];
         /**
@@ -14065,6 +14065,10 @@ export type components = {
          * @enum {string}
          */
         readonly StartHalf: "full" | "second_half";
+        /** @description D-04: starting enrolment needs the current password typed again (a person without a password signs in with Google again instead). A wrong password counts toward the sign-in lockout. */
+        readonly StartTotpEnrolmentRequest: {
+            readonly currentPassword?: string;
+        };
         /** @description The provisional settings of a state (BR-ATT-001): the most a shift may be worked in a day, and the window in which women's night work needs consent and safeguards. `*` is the company value for a branch whose state has none ("State not set"). Read-only; the owner changes them in a new version. */
         readonly StateRule: {
             readonly dailyCapMinutes: number;
@@ -32897,7 +32901,16 @@ export interface operations {
             readonly path?: never;
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "currentPassword": "correct horse battery staple"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StartTotpEnrolmentRequest"];
+            };
+        };
         readonly responses: {
             /** @description Secret to add to an authenticator app. */
             readonly 200: {
@@ -32916,7 +32929,9 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

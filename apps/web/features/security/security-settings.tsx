@@ -56,6 +56,11 @@ const NEEDS_TWO_STEP: Problem = {
   detail: "This needs a recent sign-in with two-step verification. Sign out, sign in with your code, then try again.",
 };
 
+const SIGN_IN_AGAIN: Problem = {
+  title: "Sign in again with Google",
+  detail: "To confirm it's you, sign out and sign in with Google again, then turn on two-step verification within 10 minutes.",
+};
+
 /** The problem for a shared outcome; signed_out is handled by the caller. */
 function commonProblem(out: Common): Problem {
   return out.kind === "limited" ? limitedProblem(out.minutes) : FAILED;
@@ -476,6 +481,7 @@ function RecoveryCodes({ codes, onSaved }: { codes: string[]; onSaved: () => voi
 
 type TwoStepView =
   | { step: "idle" }
+  | { step: "confirm" }
   | { step: "enrol"; secret: string; uri: string }
   | { step: "codes"; codes: string[]; after: SecurityDone | null }
   | { step: "regenerate" }
@@ -509,7 +515,7 @@ function TwoStepSection({
   // Focus follows the view: into a form when it opens, back to the actions when it closes.
   useEffect(() => {
     if (view.step === lastStep.current) return;
-    if (view.step === "enrol" || view.step === "remove") fieldRef.current?.focus();
+    if (view.step === "enrol" || view.step === "remove" || view.step === "confirm") fieldRef.current?.focus();
     else if (view.step === "regenerate") confirmRef.current?.focus();
     else if (view.step === "idle") idleRef.current?.focus();
     lastStep.current = view.step;
@@ -536,6 +542,34 @@ function TwoStepSection({
     setBusy(false);
     if (out.kind === "started") return show({ step: "enrol", secret: out.secret, uri: out.otpauthUri });
     if (out.kind === "already_on") return onDone("two-step-on");
+    if (out.kind === "needs_password" || out.kind === "wrong_password") return show({ step: "confirm" });
+    if (out.kind === "sign_in_again") return setProblem(SIGN_IN_AGAIN);
+    fail(out);
+  }
+
+  // D-04: the current password, typed again, before a new authenticator is set up.
+  async function confirmIdentity(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    if (!password) {
+      setFieldError("Enter your current password");
+      return focusAfter(fieldRef);
+    }
+    setBusy(true);
+    setProblem(null);
+    setFieldError(undefined);
+    const out = await actions.startTotp(password);
+    setBusy(false);
+    if (out.kind === "started") return show({ step: "enrol", secret: out.secret, uri: out.otpauthUri });
+    if (out.kind === "already_on") return onDone("two-step-on");
+    if (out.kind === "needs_password" || out.kind === "wrong_password") {
+      setFieldError("That password isn't right");
+      return focusAfter(fieldRef);
+    }
+    if (out.kind === "sign_in_again") {
+      show({ step: "idle" });
+      return setProblem(SIGN_IN_AGAIN);
+    }
     fail(out);
   }
 
@@ -668,6 +702,33 @@ function TwoStepSection({
             Remove authenticator
           </Button>
         </div>
+      )}
+
+      {view.step === "confirm" && (
+        <form noValidate onSubmit={confirmIdentity} className="grid gap-4">
+          <p className="text-[13px] leading-5 text-ac-fg-2">
+            To confirm it&apos;s you, enter your current password.
+          </p>
+          <Field
+            ref={fieldRef}
+            label="Current password"
+            name="currentPassword"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={fieldError}
+            disabled={busy}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" disabled={busy} className={primaryClass}>
+              <Busy busy={busy} label="Checking…">
+                Continue
+              </Busy>
+            </Button>
+            {cancel}
+          </div>
+        </form>
       )}
 
       {view.step === "enrol" && (

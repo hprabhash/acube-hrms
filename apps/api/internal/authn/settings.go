@@ -119,16 +119,39 @@ func (x problemResponse) VisitConfirmTotpEnrolmentResponse(w http.ResponseWriter
 
 // StartTotpEnrolment implements startTotpEnrolment (AUTH-011): a new secret, encrypted for this
 // user (D4), shown once; it replaces any earlier unconfirmed one.
-func (h *Handlers) StartTotpEnrolment(ctx context.Context, _ api.StartTotpEnrolmentRequestObject) (api.StartTotpEnrolmentResponseObject, error) {
+func (h *Handlers) StartTotpEnrolment(ctx context.Context, req api.StartTotpEnrolmentRequestObject) (api.StartTotpEnrolmentResponseObject, error) {
 	reqID := httpx.RequestIDFrom(ctx)
+	ctx, note := withReauthNote(ctx)
 	var body api.TotpEnrolment
-	err := h.withSession(ctx, db.Write, ratelimit.TwoStepEnrolmentPerSession, func(ctx context.Context, tx db.Tx, b db.Binding, _ string) error {
+	err := h.withSession(ctx, db.Write, ratelimit.TwoStepEnrolmentPerSession, func(ctx context.Context, tx db.Tx, b db.Binding, tok string) error {
 		on, err := db.TwoStepEnabled(ctx, tx, b)
 		if err != nil {
 			return err
 		}
 		if on {
 			return refusal{p: twoStepAlreadyEnabled()}
+		}
+		// D-04: the password typed again; a person without one (Google only) re-confirms by
+		// signing in with Google, so their session must have begun within the last 10 minutes.
+		pw, err := h.hasPassword(ctx, tok, b)
+		if err != nil {
+			return err
+		}
+		if pw {
+			if req.Body == nil || req.Body.CurrentPassword == nil {
+				return refusal{p: reauthRequired()}
+			}
+			if _, err := h.reauth(ctx, tok, b, api.ReauthRequest{Method: api.ReauthRequestMethodPassword, CurrentPassword: req.Body.CurrentPassword}); err != nil {
+				return err
+			}
+		} else {
+			fresh, err := db.SessionFresh(ctx, tx, EnrolmentFreshMinutes)
+			if err != nil {
+				return err
+			}
+			if !fresh {
+				return refusal{p: signInAgainRequired()}
+			}
 		}
 		raw, b32, err := identity.NewTOTPSecret()
 		if err != nil {
@@ -152,13 +175,13 @@ func (h *Handlers) StartTotpEnrolment(ctx context.Context, _ api.StartTotpEnrolm
 		body = api.TotpEnrolment{Secret: b32, OtpauthUri: identity.TOTPURI(email, b32)}
 		return db.RecordAudit(ctx, tx, b, "auth.totp_enrolment_started", "user", b.UserID, reqID)
 	})
+	if err = h.settleReauth(ctx, note, err); err == nil {
+		return api.StartTotpEnrolment200JSONResponse{Body: body}, nil
+	}
 	if p, ok := refused(ctx, err); ok {
 		return p, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	return api.StartTotpEnrolment200JSONResponse{Body: body}, nil
+	return nil, err
 }
 
 // ConfirmTotpEnrolment implements confirmTotpEnrolment (AUTH-011): a current code for the
@@ -167,6 +190,7 @@ func (h *Handlers) ConfirmTotpEnrolment(ctx context.Context, req api.ConfirmTotp
 	if req.Body == nil {
 		return nil, errors.New("authn: no request body")
 	}
+	ctx, note := withReauthNote(ctx)
 	var codes []string
 	err := h.withSession(ctx, db.Write, ratelimit.TwoStepEnrolmentPerSession, func(ctx context.Context, tx db.Tx, b db.Binding, tok string) error {
 		p, err := h.Auth.PendingTOTP(ctx, tok)
@@ -183,6 +207,7 @@ func (h *Handlers) ConfirmTotpEnrolment(ctx context.Context, req api.ConfirmTotp
 		}
 		x, err := h.Signer.VerifyEnrolmentCode(b.UserID, p.SecretCiphertext, secret, deref(req.Body.Otp))
 		if err != nil {
+			noteReauthFailure(ctx, "totp", tok) // D-04: wrong enrolment codes count too
 			return refusal{p: wrongEnrolmentCode()}
 		}
 		if codes, err = db.ConfirmTOTPEnrolment(ctx, tx, x); err == nil && codes == nil {
@@ -190,13 +215,13 @@ func (h *Handlers) ConfirmTotpEnrolment(ctx context.Context, req api.ConfirmTotp
 		}
 		return err
 	})
+	if err = h.settleReauth(ctx, note, err); err == nil {
+		return api.ConfirmTotpEnrolment200JSONResponse{Body: api.RecoveryCodes{Codes: codes}}, nil
+	}
 	if p, ok := refused(ctx, err); ok {
 		return p, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	return api.ConfirmTotpEnrolment200JSONResponse{Body: api.RecoveryCodes{Codes: codes}}, nil
+	return nil, err
 }
 
 func recentTwoStepRequired() httpx.Problem {
@@ -233,6 +258,7 @@ func (h *Handlers) reauth(ctx context.Context, tok string, b db.Binding, body ap
 	case api.ReauthRequestMethodPassword:
 		x, err := h.Signer.ReauthWithPassword(ic, deref(body.CurrentPassword), h.PasswordParams)
 		if err != nil {
+			noteReauthFailure(ctx, "password", tok)
 			return identity.Assertion{}, refusal{p: wrongCredential("/currentPassword")}
 		}
 		return x, nil
@@ -247,6 +273,7 @@ func (h *Handlers) reauth(ctx context.Context, tok string, b db.Binding, body ap
 		}
 		x, err := h.Signer.ReauthWithTOTP(ic, deref(body.Otp))
 		if err != nil {
+			noteReauthFailure(ctx, "totp", tok)
 			return identity.Assertion{}, refusal{p: wrongCredential("/otp")}
 		}
 		return x, nil
@@ -259,6 +286,7 @@ func (h *Handlers) RemoveTotp(ctx context.Context, req api.RemoveTotpRequestObje
 	if req.Body == nil {
 		return nil, errors.New("authn: no request body")
 	}
+	ctx, note := withReauthNote(ctx)
 	err := h.withSession(ctx, db.Write, ratelimit.TwoStepEnrolmentPerSession, func(ctx context.Context, tx db.Tx, b db.Binding, tok string) error {
 		recent, err := db.RecentlyVerified(ctx, tx, b)
 		if err != nil {
@@ -283,11 +311,11 @@ func (h *Handlers) RemoveTotp(ctx context.Context, req api.RemoveTotpRequestObje
 		}
 		return err
 	})
+	if err = h.settleReauth(ctx, note, err); err == nil {
+		return api.RemoveTotp204Response{}, nil
+	}
 	if p, ok := refused(ctx, err); ok {
 		return p, nil
 	}
-	if err != nil {
-		return nil, err
-	}
-	return api.RemoveTotp204Response{}, nil
+	return nil, err
 }

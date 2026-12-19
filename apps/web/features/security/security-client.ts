@@ -104,13 +104,31 @@ export async function changeMyPassword(
   return common(r);
 }
 
-export async function startTotp(
-  api: ApiClient,
-): Promise<{ kind: "started"; secret: string; otpauthUri: string } | { kind: "already_on" } | Common> {
-  const r = await attempt(() => api.POST("/me/two-step/totp"));
+export type StartTotpOutcome =
+  | { kind: "started"; secret: string; otpauthUri: string }
+  | { kind: "already_on" }
+  | { kind: "needs_password" }
+  | { kind: "wrong_password" }
+  | { kind: "sign_in_again" }
+  | Common;
+
+/**
+ * Starts enrolment. D-04: a person with a password types it again (needs_password); a wrong one
+ * counts toward the lockout, and the failure that reaches it signs the person out (signed_out). A
+ * person without one (Google only) signs in with Google again first (sign_in_again).
+ */
+export async function startTotp(api: ApiClient, currentPassword?: string): Promise<StartTotpOutcome> {
+  const r = await attempt(() =>
+    currentPassword === undefined
+      ? api.POST("/me/two-step/totp")
+      : api.POST("/me/two-step/totp", { body: { currentPassword } }),
+  );
   if (r?.response.status === 200 && r.data)
     return { kind: "started", secret: r.data.secret, otpauthUri: r.data.otpauthUri };
   if (r?.response.status === 409 && problemCode(r) === "two_step_already_enabled") return { kind: "already_on" };
+  if (r?.response.status === 403 && problemCode(r) === "reauth_required") return { kind: "needs_password" };
+  if (r?.response.status === 403 && problemCode(r) === "sign_in_again_required") return { kind: "sign_in_again" };
+  if (r && fieldErrors(r).some((e) => e.pointer === "/currentPassword")) return { kind: "wrong_password" };
   return common(r);
 }
 

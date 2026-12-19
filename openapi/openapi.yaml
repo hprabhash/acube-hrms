@@ -865,7 +865,7 @@ paths:
       tags:
         - My account
       summary: Start authenticator enrolment
-      description: Creates an unconfirmed authenticator secret (AUTH-011). Replaces any earlier unconfirmed one.
+      description: "Creates an unconfirmed authenticator secret (AUTH-011). Replaces any earlier unconfirmed one. D-04 (owner, 2026-12-20): a person with a password sends it again (otherwise 403 `reauth_required`); a wrong one is 422 on `/currentPassword` and counts toward the sign-in lockout, and the failure that reaches the lock signs the person out everywhere (401 `reauth_locked`). A person without a password (Google only) re-confirms by signing in with Google: their session must have begun within the last 10 minutes (otherwise 403 `sign_in_again_required`)."
       security:
         - session: []
           csrfToken: []
@@ -877,6 +877,14 @@ paths:
       x-acube-rate-limit: two-step
       x-acube-sensitivity: secret
       x-acube-audit: auth.totp_enrolment_started
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartTotpEnrolmentRequest"
+            example:
+              currentPassword: correct horse battery staple
       responses:
         "200":
           description: Secret to add to an authenticator app.
@@ -892,8 +900,12 @@ paths:
                 otpauthUri: otpauth://totp/ACUBE%20HRMS:asha%40tenant-a.example?secret=JBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -33820,6 +33832,16 @@ components:
           format: int32
           minimum: 0
           description: The number of other sessions signed out.
+    StartTotpEnrolmentRequest:
+      type: object
+      additionalProperties: false
+      description: "D-04: starting enrolment needs the current password typed again (a person without a password signs in with Google again instead). A wrong password counts toward the sign-in lockout."
+      properties:
+        currentPassword:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
     TotpEnrolment:
       type: object
       required:
@@ -51160,6 +51182,21 @@ components:
             status: 404
             code: not_found
             requestId: 01JEXAMPLE0000000000000003
+    Forbidden:
+      description: The session lacks the permission or scope for this action.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: /problems/forbidden
+            title: Not allowed
+            status: 403
+            code: forbidden
+            requestId: 01JEXAMPLE0000000000000002
     Conflict:
       description: The request conflicts with the current state (for example a duplicate code or an overlapping period).
       headers:
@@ -51176,21 +51213,6 @@ components:
             code: duplicate_code
             detail: A branch with code HQ already exists.
             requestId: 01JEXAMPLE0000000000000004
-    Forbidden:
-      description: The session lacks the permission or scope for this action.
-      headers:
-        X-Request-Id:
-          $ref: "#/components/headers/RequestId"
-      content:
-        application/problem+json:
-          schema:
-            $ref: "#/components/schemas/Problem"
-          example:
-            type: /problems/forbidden
-            title: Not allowed
-            status: 403
-            code: forbidden
-            requestId: 01JEXAMPLE0000000000000002
     PreconditionFailed:
       description: The `If-Match` value is stale; reload and retry.
       headers:

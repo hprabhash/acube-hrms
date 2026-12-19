@@ -178,6 +178,23 @@ describe("two-step enrolment", () => {
   it("reports two-step already on", async () => {
     expect(await startTotp(fake(409, problem(409, "two_step_already_enabled")).api)).toEqual({ kind: "already_on" });
   });
+  it("asks for the password again (D-04)", async () => {
+    expect(await startTotp(fake(403, problem(403, "reauth_required")).api)).toEqual({ kind: "needs_password" });
+  });
+  it("sends the current password when given, and reports a wrong one", async () => {
+    const { api, calls } = fake(422, {
+      ...problem(422, "validation_failed"),
+      errors: [{ pointer: "/currentPassword", code: "invalid", message: "wrong" }],
+    });
+    expect(await startTotp(api, "my-password")).toEqual({ kind: "wrong_password" });
+    expect(calls[0]?.body).toEqual({ currentPassword: "my-password" });
+  });
+  it("asks a person without a password to sign in again (D-04)", async () => {
+    expect(await startTotp(fake(403, problem(403, "sign_in_again_required")).api)).toEqual({ kind: "sign_in_again" });
+  });
+  it("reports another 403 as an error", async () => {
+    expect(await startTotp(fake(403, problem(403, "forbidden")).api)).toEqual({ kind: "error" });
+  });
   it("confirms with a trimmed code and returns the recovery codes once", async () => {
     const { api, calls } = fake(200, { codes: ["c1", "c2"] });
     expect(await confirmTotp(api, " 123 456 ")).toEqual({ kind: "enabled", codes: ["c1", "c2"] });

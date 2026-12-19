@@ -195,3 +195,12 @@ func RemoveTOTP(ctx context.Context, tx Tx, x identity.Assertion) (bool, error) 
 	}
 	return ok, nil
 }
+
+// SessionFresh reports whether the bound session began within the last minutes (D-04).
+func SessionFresh(ctx context.Context, tx Tx, minutes int) (bool, error) {
+	var fresh bool
+	if err := tx.QueryRow(ctx, `SELECT app.app_session_fresh($1)`, minutes).Scan(&fresh); err != nil {
+		return false, fmt.Errorf("db: session fresh: %w", err)
+	}
+	return fresh, nil
+}

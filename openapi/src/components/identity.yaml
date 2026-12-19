@@ -95,6 +95,18 @@ ReauthRequest:
       writeOnly: true
       pattern: "^[0-9]{6}$"
       description: Required when `method` is `totp`. A code already used cannot be used again.
+StartTotpEnrolmentRequest:
+  type: object
+  additionalProperties: false
+  description: >-
+    D-04: starting enrolment needs the current password typed again (a person without a password
+    signs in with Google again instead). A wrong password counts toward the sign-in lockout.
+  properties:
+    currentPassword:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 128
 Session:
   type: object
   required:

@@ -3131,3 +3131,15 @@ See `docs/testing/TEST_REPORT.md`.
   - the per-session sign-out button in `security` (real API).
 - **Web vitals spec:** made opt-in (`E2E_VITALS=1`), because other workers inflate its interaction times.
 - **Contract checks:** re-run; all passed.
+
+## Z-02 (D-04; KL-51, KL-53), 2026-12-20
+
+- **Red first:**
+  - Go: TestReauthPasswordFailuresReachTheSignInLockout, TestSignInAndReauthFailuresShareTheLockout, TestReauthCodeFailuresLockTheAuthenticator, TestStartingEnrolmentNeedsThePasswordAgain, TestEnrolmentCodesCountAndTheOwnerIsEmailed and TestEnrolmentCodeFailuresLock failed before the change (no `reauth_locked`, `reauth_required` or two-step email).
+  - Database test 127 failed before 00105 (`app.auth_record_reauth_failure` does not exist).
+  - Real-API security spec: 4 passed (two-step on with the password step, on two projects).
+  - Web unit tests for the password step and the sign-in-again notice failed before the client and screen change (3, then 2).
+- **Green:**
+  - authn integration tests; database tests 10, 84 and 127; `security-client` and `security-settings` (121 tests); tsc; lint; contract checks; audit, query and permission checks.
+- **Changed tests:** TestChangeMyPasswordRefusals no longer reaches the per-session limit, because the fifth wrong password now locks the account (D-04; covered by the new test). TestRemoveTotpRefusals resets the counted failures between its cases. The `startTotp` test helper and the real-API security spec send the password. No assertion was weakened: each behaviour removed is replaced by the stricter one the decision asks for.
+

@@ -482,6 +482,7 @@ func (h *Handlers) StartGoogleLink(ctx context.Context, req api.StartGoogleLinkR
 	}
 	w, _, _ := httpx.Exchange(ctx)
 	var sessionID, to string
+	ctx, note := withReauthNote(ctx)
 	policy := ratelimit.PasswordChangeFailedPerSession
 	// A read transaction (the flow is stored on the auth pool), with the CSRF check of a write.
 	err := h.bound(ctx, db.Read, true, policy, func(ctx context.Context, tx db.Tx, b db.Binding, tok string) error {
@@ -524,6 +525,7 @@ func (h *Handlers) StartGoogleLink(ctx context.Context, req api.StartGoogleLinkR
 		}
 		err = cf.refusal
 	}
+	err = h.settleReauth(ctx, note, err)
 	if p, ok := refused(ctx, err); ok {
 		return p, nil
 	}
@@ -541,6 +543,7 @@ func (h *Handlers) UnlinkMyGoogleIdentity(ctx context.Context, req api.UnlinkMyG
 		return nil, errors.New("authn: no request body")
 	}
 	var sessionID string
+	ctx, note := withReauthNote(ctx)
 	policy := ratelimit.PasswordChangeFailedPerSession
 	err := h.withSession(ctx, db.Write, policy, func(ctx context.Context, tx db.Tx, b db.Binding, tok string) error {
 		sessionID = b.SessionID
@@ -590,6 +593,7 @@ func (h *Handlers) UnlinkMyGoogleIdentity(ctx context.Context, req api.UnlinkMyG
 		}
 		err = cf.refusal
 	}
+	err = h.settleReauth(ctx, note, err)
 	if p, ok := refused(ctx, err); ok {
 		return p, nil
 	}

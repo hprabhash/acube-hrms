@@ -36,6 +36,8 @@ const DATABASE_ONLY = new Set([
   "employee.aadhaar_purged", // written only by app.purge_aadhaar_after_exit (00081, IMP-170): no API writer
   "report.schedule_sent", // written only by app.report_schedules_run, the worker's job (00086, IMP-180): no API writer
   "attendance_flag.reopened", // written only by app.reopen_flag_on_correction when a correction is approved (00104, IMP-227)
+  "auth.reauth_failed", // written only by app.auth_record_reauth_failure after a wrong re-authentication (00105, D-04)
+  "auth.reauth_locked", // written only by app.auth_record_reauth_failure when it starts a lock (00105, D-04)
   // r5 D.3 #1-#5: sensitive-role grant requests (unit D3)
   "role_grant.requested",
   "role_grant.approved",

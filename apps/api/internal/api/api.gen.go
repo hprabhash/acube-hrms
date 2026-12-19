@@ -12512,6 +12512,11 @@ type SignedRupees = string
 // StartHalf `second_half`: the first day starts after the midday break.
 type StartHalf string
 
+// StartTotpEnrolmentRequest D-04: starting enrolment needs the current password typed again (a person without a password signs in with Google again instead). A wrong password counts toward the sign-in lockout.
+type StartTotpEnrolmentRequest struct {
+	CurrentPassword *string `json:"currentPassword,omitempty"`
+}
+
 // StateRule The provisional settings of a state (BR-ATT-001): the most a shift may be worked in a day, and the window in which women's night work needs consent and safeguards. `*` is the company value for a branch whose state has none ("State not set"). Read-only; the owner changes them in a new version.
 type StateRule struct {
 	DailyCapMinutes int    `json:"dailyCapMinutes"`
@@ -15560,6 +15565,9 @@ type AddTimesheetEntryJSONRequestBody = TimesheetEntryWrite
 
 // RemoveTotpJSONRequestBody defines body for RemoveTotp for application/json ContentType.
 type RemoveTotpJSONRequestBody = ReauthRequest
+
+// StartTotpEnrolmentJSONRequestBody defines body for StartTotpEnrolment for application/json ContentType.
+type StartTotpEnrolmentJSONRequestBody = StartTotpEnrolmentRequest
 
 // ConfirmTotpEnrolmentJSONRequestBody defines body for ConfirmTotpEnrolment for application/json ContentType.
 type ConfirmTotpEnrolmentJSONRequestBody = TotpConfirmRequest
@@ -95932,6 +95940,7 @@ func (response RemoveTotpdefaultApplicationProblemPlusJSONResponse) VisitRemoveT
 }
 
 type StartTotpEnrolmentRequestObject struct {
+	Body *StartTotpEnrolmentJSONRequestBody
 }
 
 type StartTotpEnrolmentResponseObject interface {
@@ -95993,6 +96002,31 @@ func (response StartTotpEnrolment401ApplicationProblemPlusJSONResponse) VisitSta
 	return err
 }
 
+type StartTotpEnrolment403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartTotpEnrolment403ApplicationProblemPlusJSONResponse) VisitStartTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StartTotpEnrolment409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
@@ -96014,6 +96048,31 @@ func (response StartTotpEnrolment409ApplicationProblemPlusJSONResponse) VisitSta
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartTotpEnrolment422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response StartTotpEnrolment422ApplicationProblemPlusJSONResponse) VisitStartTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -143553,6 +143612,16 @@ func (sh *strictHandler) RemoveTotp(w http.ResponseWriter, r *http.Request) {
 // StartTotpEnrolment operation middleware
 func (sh *strictHandler) StartTotpEnrolment(w http.ResponseWriter, r *http.Request) {
 	var request StartTotpEnrolmentRequestObject
+
+	var body StartTotpEnrolmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.StartTotpEnrolment(ctx, request.(StartTotpEnrolmentRequestObject))

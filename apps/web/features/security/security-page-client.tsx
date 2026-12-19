@@ -44,7 +44,7 @@ export function SecurityPageClient({
       listDevices: () => listMyTrustedDevices(api),
       forgetDevice: (id) => forgetTrustedDevice(api, id),
       changePassword: (input) => changeMyPassword(api, input),
-      startTotp: () => startTotp(api),
+      startTotp: (currentPassword?: string) => startTotp(api, currentPassword),
       confirmTotp: (otp) => confirmTotp(api, otp),
       regenerateCodes: () => regenerateRecoveryCodes(api),
       removeTotp: (reauth) => removeTotp(api, reauth),

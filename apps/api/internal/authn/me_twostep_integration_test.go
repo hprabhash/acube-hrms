@@ -240,7 +240,7 @@ func TestTwoStepSettingsAreRateLimitedPerSession(t *testing.T) {
 // startTotp starts enrolment and returns the raw secret decoded from the response.
 func (e *env) startTotp(tok string) ([]byte, map[string]string) {
 	e.t.Helper()
-	w := e.write(http.MethodPost, "/api/v1/me/two-step/totp", tok, nil)
+	w := e.write(http.MethodPost, "/api/v1/me/two-step/totp", tok, map[string]any{"currentPassword": goodPass}) // D-04
 	var res map[string]string
 	_ = json.Unmarshal(w.Body.Bytes(), &res)
 	if w.Code != 200 || !strings.Contains(w.Header().Get("Cache-Control"), "no-store") {
@@ -401,6 +401,10 @@ func TestRemoveTotpRefusals(t *testing.T) {
 		"reused code":      map[string]any{"method": "totp", "otp": used},
 		"password as otp":  map[string]any{"method": "totp", "currentPassword": goodPass},
 	} {
+		// Each case starts from no counted failures: since D-04 (2026-12-20) the failures count
+		// toward the lockout, which TestReauthCodeFailuresLockTheAuthenticator covers.
+		e.exec(`UPDATE mfa_totp_factors SET failed_attempts = 0 WHERE user_id = $1`, userA1)
+		e.exec(`UPDATE password_credentials SET failed_attempts = 0, first_failed_at = NULL WHERE user_id = $1`, userA1)
 		w := e.write(http.MethodDelete, "/api/v1/me/two-step/totp", tok, body)
 		got := problem(t, w)
 		if w.Code != 422 {

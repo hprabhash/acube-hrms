@@ -113,6 +113,9 @@ test("turns two-step verification on, regenerates codes, signs in with a code, a
   await expect(card.getByText("Off", { exact: true })).toBeVisible();
 
   await card.getByRole("button", { name: "Turn on two-step verification" }).click();
+  // D-04: the current password is typed again first.
+  await card.getByLabel("Current password").fill(PASSWORD);
+  await card.getByRole("button", { name: "Continue" }).click();
   const key = (await card.locator("span.font-mono").first().innerText()).replace(/\s+/g, "");
   expect(key).toMatch(/^[A-Z2-7]{32}$/);
   await card.getByLabel("6-digit code").fill("000000");
