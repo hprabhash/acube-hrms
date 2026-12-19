@@ -15,6 +15,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/pdf"
 )
@@ -187,7 +188,8 @@ var kinds = []struct {
 }
 
 // StatementPDF draws the settlement statement and names its file.
-func StatementPDF(company string, s api.Settlement, generated time.Time) ([]byte, string) {
+// legal are the company's legal details the settlement run's approval recorded (KL-150).
+func StatementPDF(company string, s api.Settlement, legal legaldetails.Details, generated time.Time) ([]byte, string) {
 	d := pdf.New()
 	d.Page()
 	p := &page{d: d, y: top, generated: generated}
@@ -235,6 +237,34 @@ func StatementPDF(company string, s api.Settlement, generated time.Time) ([]byte
 	p.row("Settlement", s.Due.Settlement.Format("2 Jan 2006"), false)
 	p.row("Gratuity", s.Due.Gratuity.Format("2 Jan 2006"), false)
 	p.row("Service certificate and relieving letter", s.Due.Letters.Format("2 Jan 2006"), false)
+
+	// KL-150: the employer's legal details, as the payslip prints them; "Not set" for each not
+	// entered. A value wraps to the room its label leaves, so the two never collide.
+	p.heading("Employer details")
+	detail := func(label string, values ...string) {
+		room := right - left - d.Width(label, 10, false) - 16
+		first := true
+		for _, v := range values {
+			for _, line := range p.wrap(v, 10, room) {
+				if !first {
+					label = ""
+				}
+				p.row(label, line, false)
+				first = false
+			}
+		}
+	}
+	show := legaldetails.Show
+	detail("Registered name", show(legal.LegalName))
+	detail("Registered office", legaldetails.AddressLines(legal.RegisteredAddress)...)
+	detail("PAN", show(legal.Pan))
+	detail("TAN", show(legal.Tan))
+	detail("GSTIN", show(legal.Gstin))
+	detail("EPF establishment code", show(legal.EpfEstablishmentCode))
+	detail("ESI employer code", show(legal.EsiEmployerCode))
+	detail("Professional tax registration", show(legal.PtRegistration))
+	detail("Labour welfare fund registration", show(legal.LwfRegistration))
+	detail("Shops and establishments registration", show(legal.ShopsActRegistration))
 	p.foot()
 	name := "Settlement_" + string(s.Employee.EmployeeCode) + ".pdf"
 	return d.Bytes(pdf.Info{Title: title + " · " + s.Employee.DisplayName, Created: generated}), name

@@ -2871,3 +2871,14 @@ RED first:
 | Template | `go-test-template.sh` | version 95 |
 | Go | `go test -tags integration -count=1 -p 1 ./internal/timesheets/` | ok |
 | Full database gate | `bash db/scripts/test.sh` with 00093 to 00095 | ALL DATABASE TESTS PASSED (129 PASS lines) |
+
+### IMP-211: legal details on the settlement statement (KL-150, 2026-12-19)
+
+- **RED:** `TestStatementLegalDetails` (internal/settlementdoc) failed to compile: StatementPDF took no legal details.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Unit | `go test ./internal/settlementdoc/` | ok |
+| Integration | `go test -tags integration -run Settlement ./internal/payroll/`, which asserts "Employer details" in the served PDF | ok |
+| Integration | `go test -tags integration ./internal/exits/ ./internal/settlementdoc/` | ok |
+| Vet | `go vet` on the three packages | clean |

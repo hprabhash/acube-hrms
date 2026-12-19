@@ -31,6 +31,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/legaldetails"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/loanplan"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
@@ -984,7 +985,12 @@ func (h *Handlers) GetSettlementStatementPdf(ctx context.Context, req api.GetSet
 		if err != nil {
 			return err
 		}
-		body, name = settlementdoc.StatementPDF(company, s, time.Now())
+		// KL-150: the legal details the settlement run's approval recorded.
+		legal, err := legaldetails.ForRun(ctx, tx, s.RunId.String())
+		if err != nil {
+			return err
+		}
+		body, name = settlementdoc.StatementPDF(company, s, legal, time.Now())
 		return audit(ctx, tx, b, "settlement.statement_downloaded", "payroll_run", req.RunId.String())
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {

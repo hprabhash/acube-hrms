@@ -100,7 +100,12 @@ func (h *Handlers) GetExitSettlementStatementPdf(ctx context.Context, req api.Ge
 		if err != nil {
 			return err
 		}
-		body, name = settlementdoc.StatementPDF(company, s, time.Now())
+		// KL-150: the legal details the settlement run's approval recorded.
+		legal, err := legaldetails.ForRun(ctx, tx, s.RunId.String())
+		if err != nil {
+			return err
+		}
+		body, name = settlementdoc.StatementPDF(company, s, legal, time.Now())
 		return db.RecordAudit(ctx, tx, b, "settlement.statement_downloaded", "payroll_run", s.RunId.String(), httpx.RequestIDFrom(ctx))
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {

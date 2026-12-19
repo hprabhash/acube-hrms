@@ -384,3 +384,4 @@
 - IMP-208 (2026-12-18, KL-124 partly): work from home notifies the approver and the employee (migration 00093: wfh.approved, wfh.rejected). Done.
 - IMP-209 (2026-12-18, KL-128 partly): the employee is notified of attendance flag decisions (migration 00094). Done.
 - IMP-210 (2026-12-18, KL-136): timesheet reminders skip a week with no working day left (migration 00095). Done.
+- IMP-211 (2026-12-19, KL-150 partly): the settlement statement PDF prints the employer's legal details its run's approval recorded. Done.
