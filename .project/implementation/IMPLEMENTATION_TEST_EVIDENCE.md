@@ -2896,3 +2896,14 @@ RED first:
 | Web | `vitest run features/appraisals/` | 13 passed |
 | Web | `tsc --noEmit` and `pnpm run lint` | clean |
 | Not run | the mock Playwright suite (its fixtures gained the field) | final gate |
+
+### IMP-213: delegated and escalated steps outside the inbox (KL-129, 2026-12-19)
+
+- **RED:**
+  - `TestReimbursements` failed with "the delegate's team list: {Waiting:0 …}".
+  - The PM dashboard test, run without the change to `dashboard.go`, failed with "PendingApprovals:0".
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/reimbursements/` | ok |
+| Go | `go test -tags integration -count=1 -p 1 ./internal/projects/` | ok (241 s) |

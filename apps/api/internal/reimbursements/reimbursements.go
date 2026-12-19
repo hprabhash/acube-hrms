@@ -785,7 +785,11 @@ func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamRei
 	out := api.TeamReimbursements{}
 	empty(&out.Claims)
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		rows, err := tx.Query(ctx, claimSelect+`WHERE c.approver_user_id = $1 AND c.status <> 'withdrawn' ORDER BY c.submitted_at DESC, c.number DESC`, b.UserID)
+		// KL-129: the named approver's claims, and those whose step the caller may decide today as
+		// the approver's delegate or the HR holder it was escalated to (as the approvals inbox).
+		rows, err := tx.Query(ctx, claimSelect+`WHERE (c.approver_user_id = $1 OR EXISTS (SELECT 1 FROM approval_steps s
+			WHERE s.approval_request_id = c.approval_request_id AND s.status = 'pending' AND app.approval_step_role(s.id) IN ('escalated', 'delegate')))
+			AND c.status <> 'withdrawn' ORDER BY c.submitted_at DESC, c.number DESC`, b.UserID)
 		if err != nil {
 			return err
 		}
@@ -803,7 +807,8 @@ func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamRei
 			item.Approval.RequestId = *r.request
 			var step openapi_types.UUID
 			var stepStatus string
-			if err := tx.QueryRow(ctx, `SELECT id, status FROM approval_steps WHERE approval_request_id = $1 AND approver_user_id = $2 ORDER BY step_number LIMIT 1`,
+			if err := tx.QueryRow(ctx, `SELECT id, status FROM approval_steps WHERE approval_request_id = $1
+				AND (approver_user_id = $2 OR app.approval_step_role(id) IN ('escalated', 'delegate')) ORDER BY step_number LIMIT 1`,
 				*r.request, b.UserID).Scan(&step, &stepStatus); err != nil {
 				return err
 			}

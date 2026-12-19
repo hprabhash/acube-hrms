@@ -176,7 +176,7 @@ func TestPmDashboard(t *testing.T) {
 	e := apitest.New(t)
 	e.Exec(`UPDATE tenants SET timezone = 'Asia/Kolkata' WHERE id = $1`, apitest.TenantA)
 	s := admin(e)
-	w, _, p1, _ := pmFixture(t, e, s)
+	w, pmUser, p1, _ := pmFixture(t, e, s)
 	pm := e.SignIn("pm@tenant-a.example")
 
 	d := dashboard(t, e, pm, "")
@@ -254,6 +254,14 @@ func TestPmDashboard(t *testing.T) {
 	all := dashboard(t, e, s, "")
 	if all.Kpis.TeamSize != 4 || all.Kpis.ProjectCount != 2 || all.Kpis.PendingApprovals != 0 || len(all.Queue) != 0 {
 		t.Fatalf("all scope: %+v", all.Kpis)
+	}
+	// KL-129: the manager's delegate today counts and lists the waiting week too.
+	del := e.User(apitest.TenantA, "pm-delegate@tenant-a.example", "PM delegate")
+	e.Grant(del, "projects.master.view", "approvals.decide")
+	e.Exec(`INSERT INTO approval_delegations (tenant_id, from_user_id, to_user_id, start_date, end_date, reason)
+		VALUES ($1, $2, $3, current_date - 1, current_date + 1, 'Fictional: on leave')`, apitest.TenantA, pmUser, del)
+	if dd := dashboard(t, e, e.SignIn("pm-delegate@tenant-a.example"), ""); dd.Kpis.PendingApprovals != 1 || len(dd.Queue) != 1 || dd.Queue[0].RequestedBy != "Asha A" {
+		t.Fatalf("the delegate's approvals: %+v %+v", dd.Kpis, dd.Queue)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/pm/dashboard", e.SignIn("asha@tenant-a.example"), nil), 403, "no permission")
 	b := e.User(apitest.TenantB, "projects@tenant-b.example", "Projects B")

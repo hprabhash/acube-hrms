@@ -379,13 +379,14 @@ func trend(ctx context.Context, tx db.Tx, out *api.PmDashboard, w time.Time) err
 	return nil
 }
 
-// approvalQueue fills the caller's pending timesheet steps, oldest first, read under the
+// approvalQueue fills the caller's pending timesheet steps (named, delegated or escalated to them,
+// KL-129), oldest first, read under the
 // caller's own row security (as the approvals inbox): the week and its hours when the caller may
 // read the week, else null.
 func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Binding, today time.Time) error {
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM approval_requests r
 		WHERE r.status = 'pending' AND r.request_type = $2 AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
-		      AND s.approver_user_id = $1 AND s.status = 'pending')`, b.UserID, timesheetType).Scan(&out.Kpis.PendingApprovals); err != nil {
+		      AND (s.approver_user_id = $1 OR app.approval_step_role(s.id) IN ('escalated', 'delegate')) AND s.status = 'pending')`, b.UserID, timesheetType).Scan(&out.Kpis.PendingApprovals); err != nil {
 		return err
 	}
 	rows, err := tx.Query(ctx, `SELECT r.id, u.display_name, w.week_start,
@@ -395,7 +396,7 @@ func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Bin
 		JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.requested_by_user_id
 		LEFT JOIN timesheet_weeks w ON w.tenant_id = r.tenant_id AND w.id = r.subject_id
 		WHERE r.status = 'pending' AND r.request_type = $2 AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
-		      AND s.approver_user_id = $1 AND s.status = 'pending')
+		      AND (s.approver_user_id = $1 OR app.approval_step_role(s.id) IN ('escalated', 'delegate')) AND s.status = 'pending')
 		ORDER BY r.submitted_at, r.id LIMIT $3`, b.UserID, timesheetType, queueLimit)
 	if err != nil {
 		return err

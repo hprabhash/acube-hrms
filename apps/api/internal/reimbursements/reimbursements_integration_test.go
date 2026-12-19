@@ -219,6 +219,15 @@ func TestReimbursements(t *testing.T) {
 	if mineTeam := apitest.JSON[team](t, e.Do(http.MethodGet, "/api/v1/team/reimbursements", a, nil), 200); len(mineTeam.Claims) != 0 {
 		t.Fatalf("Asha approves nothing: %+v", mineTeam)
 	}
+	// KL-129: the approver's delegate today sees the waiting claim too, with the step to decide.
+	del := e.User(apitest.TenantA, "claims-delegate@tenant-a.example", "Delegate person")
+	e.Grant(del, "approvals.decide")
+	e.Exec(`INSERT INTO approval_delegations (tenant_id, from_user_id, to_user_id, start_date, end_date, reason)
+		VALUES ($1, $2, $3, current_date - 1, current_date + 1, 'Fictional: on leave')`, apitest.TenantA, hr, del)
+	if dt := apitest.JSON[team](t, e.Do(http.MethodGet, "/api/v1/team/reimbursements", e.SignIn("claims-delegate@tenant-a.example"), nil), 200); dt.Waiting != 1 ||
+		len(dt.Claims) != 1 || dt.Claims[0].Approval.StepID != tm.Claims[0].Approval.StepID || !dt.Claims[0].Approval.Pending {
+		t.Fatalf("the delegate's team list: %+v", dt)
+	}
 	if w := e.Do(http.MethodPost, "/api/v1/payroll/reimbursements/"+hotel.ID+"/verify", p, nil); apitest.Status(t, w, 409, "not yet approved") != "" && !has(w.Body.String(), "not_pending") {
 		t.Fatalf("skip: %s", w.Body.String())
 	}

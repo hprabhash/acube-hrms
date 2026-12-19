@@ -386,3 +386,4 @@
 - IMP-210 (2026-12-18, KL-136): timesheet reminders skip a week with no working day left (migration 00095). Done.
 - IMP-211 (2026-12-19, KL-150 partly): the settlement statement PDF prints the employer's legal details its run's approval recorded. Done.
 - IMP-212 (2026-12-19, KL-167): the appraiser picker searches the directory, and HR is warned when the appraiser cannot sign in. Done.
+- IMP-213 (2026-12-19, KL-129 partly): delegated and escalated steps show on team reimbursements and the PM dashboard. Done.
