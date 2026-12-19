@@ -66,7 +66,7 @@ test("an administrator adds a client and a project, assigns someone and sets a r
   // An assignment: billing has no default.
   await main.getByRole("button", { name: "Assign someone" }).click();
   const assign = page.getByRole("dialog");
-  await assign.getByLabel("Person").selectOption({ label: c.person });
+  await assign.getByLabel("Person", { exact: true }).selectOption({ label: c.person });
   await assign.getByLabel("Start date").fill("2026-01-01");
   await assign.getByLabel("Allocation (%)").fill("50");
   await assign.getByRole("button", { name: "Assign" }).click();

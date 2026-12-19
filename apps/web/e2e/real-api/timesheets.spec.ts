@@ -120,7 +120,7 @@ test("an employee logs and submits a week, and the administrator approves it", a
   ).toBeVisible({ timeout: 15_000 });
   await am.getByRole("button", { name: "Assign someone" }).click();
   const assign = admin.getByRole("dialog");
-  await assign.getByLabel("Person").selectOption({ label: c.person });
+  await assign.getByLabel("Person", { exact: true }).selectOption({ label: c.person });
   await assign.getByLabel("Start date").fill("2026-01-01");
   await assign.getByLabel("Allocation (%)").fill("20");
   await assign.getByLabel("Billing").selectOption("false");

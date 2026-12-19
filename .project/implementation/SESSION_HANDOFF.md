@@ -5,6 +5,15 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-20):** the final verification commit, after `956c8b1` (IMP-226 to IMP-228).
+  - **Every gate passed:**
+    - database, Go, contract and CI checks;
+    - vitest (1,549 tests);
+    - the mock browser suite (1,064 passed) and the real-API suite (118 passed);
+    - API performance and web vitals.
+  - **Reports in `docs/testing/`:** `TEST_REPORT.md`, `TRACEABILITY_REPORT.md`, `UNRESOLVED_ISSUES.md` (0 critical, 0 high) and `PERFORMANCE_REPORT.md`.
+  - **State:** ready for owner-led acceptance testing with `OWNER_ACCEPTANCE_GUIDE.md`. What remains is mostly owner decisions (65 rows) and features not yet built (47 rows), as the register lists.
+  - **Next, if work continues:** the medium rows of the "Not built yet" section of `UNRESOLVED_ISSUES.md`, one unit at a time, test-first.
 - **HEAD (2026-12-19, after midnight):** the IMP-226 and IMP-227 commit, after `ae12356` (IMP-225).
   - Done:
     - IMP-226 (KL-121): 00103; a closed month's computation uses the settings recorded on the run that closed it.

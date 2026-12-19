@@ -3119,3 +3119,15 @@ RED first:
 | Go packages payroll, attendance and approvals; `go vet` with and without `integration` | All ok. |
 | CI-only checks and data dictionary | All PASS (75 reserved names, 50 documented database-only). |
 | Full web unit suite, run before these units (no web change since) | 151 files, 1,549 tests passed. |
+
+### Final verification before owner acceptance (2026-12-20)
+
+See `docs/testing/TEST_REPORT.md`.
+
+- **Mock browser suite:** run in 7 batches with 2 workers, after a full run with 3 workers was stopped for low memory. 1,064 passed and 16 skipped.
+- **Real-API suite:** run in 3 batches; 118 passed.
+- **Stale selectors:** four were fixed, keeping each test equally strict:
+  - "Person" matched exactly in `projects-pages` (mock), and in `projects` and `timesheets` (real API);
+  - the per-session sign-out button in `security` (real API).
+- **Web vitals spec:** made opt-in (`E2E_VITALS=1`), because other workers inflate its interaction times.
+- **Contract checks:** re-run; all passed.

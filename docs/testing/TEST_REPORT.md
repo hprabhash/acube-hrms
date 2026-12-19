@@ -1,0 +1,48 @@
+# Test report
+
+Final verification before owner-led acceptance testing, run on 2026-12-19 and 2026-12-20 on the development laptop (Windows 11, PostgreSQL 19 on port 54329). Branch `security/threat-model`, at or after commit `956c8b1`. Every result below is from a run in this session; nothing is assumed.
+
+## Summary
+
+| Gate | Command (from the repository root unless stated) | Result |
+| --- | --- | --- |
+| Database tests | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED (every file in `db/tests`, through test 126) |
+| Go: vet | `go vet ./...` and `go vet -tags integration ./...` (in `apps/api`) | OK |
+| Go: unit and integration | `go test -tags integration -count=1 -p 2 ./...` (in `apps/api`) | 64 packages ok, none failed |
+| CI-only checks | `node db/scripts/check-queries.mjs`, `check-permission-codes.mjs`, `check-audit-actions.mjs`, `bash db/scripts/check-sqlc.sh` | All PASS |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Web: unit and component | `npx vitest run` (in `apps/web`) | 151 files, 1,549 tests passed |
+| Web: types and lint | `npx tsc --noEmit`, `pnpm run lint` (in `apps/web`) | Clean |
+| Browser tests, mock API | `npx playwright test` in 7 batches of 7 files, 2 workers (in `apps/web`) | 1,064 passed, 16 skipped by design, 0 failed |
+| Browser tests, real API | `npx playwright test -c playwright.real-api.config.ts` in 3 batches (in `apps/web`) | 118 passed, 0 failed |
+| API performance (NFR-04b) | `go test -tags "integration perf" -run TestPerformance ./internal/perf/` (in `apps/api`) | 30 operations, all within target (`PERFORMANCE_REPORT.md`) |
+| Page experience (NFR-04a) | `E2E_VITALS=1 npx playwright test e2e/perf-vitals.spec.ts --workers=1` (in `apps/web`) | 24 of 24 within target |
+
+The browser suites run at six sizes and themes each: desktop, tablet and phone, in light and dark. Every page is also checked for axe accessibility violations and for content past the screen edge.
+
+## What failed along the way, and why
+
+- **Running the full mock browser suite at once:** with three workers the laptop ran out of memory. Browsers crashed ("Target crashed") at test 238 of 1,104, and the run was stopped. These were not product failures. The suite was then run in batches with two workers.
+- **Stale test selectors, found by these runs:** these were test faults, not product faults. Each fix keeps the test as strict as before.
+  - Three specs looked for the "Person" field by a partial label, which since IMP-215 also matches "Find a person". They now match the label exactly.
+  - One spec counted sign-out buttons with a pattern that also matches "Sign out all other sessions". It now matches a session's own button.
+- **Performance:** the measurement found four HR lists over target, and the phone dashboard shifting as it loaded. Both were fixed (IMP-225) before the figures above.
+- **Defects found by the open-issues triage and fixed test-first:**
+  - KL-121 (IMP-226): a closed month's off-cycle payroll used today's settings.
+  - KL-127 (IMP-227): a correction left a confirmed loss-of-pay day counting.
+  - KL-56 (IMP-228): password-reset timing.
+
+## What these tests do not cover
+
+- **Statutory and HR values:** these are provisional defaults until the owner approves them. The tests check that the product applies the values configured, not that the values are legally right.
+- **Production:** no deployment, backup restore, load test on production hardware, or penetration test was run. See the operator rows of `UNRESOLVED_ISSUES.md`.
+- **Outside services:** Google sign-in and email delivery run against local stand-ins.
+- **Open items:** `UNRESOLVED_ISSUES.md` lists every open item. None is critical or high.
+
+## Related reports
+
+- **Requirement coverage:** `docs/testing/TRACEABILITY_REPORT.md`.
+- **Open issues:** `docs/testing/UNRESOLVED_ISSUES.md`.
+- **Performance:** `docs/testing/PERFORMANCE_REPORT.md`.
+- **Acceptance checklist:** `docs/testing/OWNER_ACCEPTANCE_GUIDE.md`.
+- **Evidence per unit:** `.project/implementation/IMPLEMENTATION_TEST_EVIDENCE.md`.

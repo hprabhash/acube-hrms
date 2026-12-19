@@ -56,7 +56,7 @@ Branch-scoped HR measured 963 ms, 966 ms and 4,950 ms. The cause was row-level s
 
 ## Page experience (NFR-04a)
 
-How to run it: `npx playwright test e2e/perf-vitals.spec.ts --workers=1` from `apps/web`. It uses the production build over the mock API, so server time is not included. Light theme only, two runs on each screen size. CLS is the largest session window, as the web-vitals library defines it. INP is the longest event duration of one interaction: the theme switch, or typing in the directory search.
+How to run it: `E2E_VITALS=1 npx playwright test e2e/perf-vitals.spec.ts --workers=1` from `apps/web` (the full suite skips it). It uses the production build over the mock API, so server time is not included. Light theme only, two runs on each screen size. CLS is the largest session window, as the web-vitals library defines it. INP is the longest event duration of one interaction: the theme switch, or typing in the directory search.
 
 Targets: LCP at most 2,500 ms, INP at most 200 ms, CLS at most 0.1.
 

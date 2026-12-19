@@ -57,7 +57,7 @@ test("the assignments tab", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${DIRECTORY}/${info.project.name}-assignments.png`, fullPage: true });
   await main.getByRole("button", { name: "Assign people" }).click();
-  await expect(page.getByRole("dialog", { name: "Assign people to a project" }).getByLabel("Person")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Assign people to a project" }).getByLabel("Person", { exact: true })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${DIRECTORY}/${info.project.name}-assign-form.png` });
 });

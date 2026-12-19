@@ -82,8 +82,12 @@ const PAGES: { name: string; who: string; path: string; ready: (p: Page) => Prom
   },
 ];
 
+// A measurement, not a functional check: it needs the machine to itself, so it runs only when
+// asked (E2E_VITALS=1, with --workers=1; docs/testing/PERFORMANCE_REPORT.md). In the full suite
+// other workers share the CPU and inflate the interaction times.
 for (const pg of PAGES)
   test(`web vitals: ${pg.name}`, async ({ page }, info) => {
+    test.skip(!process.env.E2E_VITALS, "set E2E_VITALS=1 and run with --workers=1");
     test.skip(info.project.name.endsWith("-dark"), "light theme only");
     test.setTimeout(60_000);
     await signInAs(page, pg.who);

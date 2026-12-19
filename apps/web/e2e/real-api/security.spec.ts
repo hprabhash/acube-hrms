@@ -68,7 +68,7 @@ test("signs out another session, and changes the password", async ({ page, brows
   const main = await openSecurity(page);
   const sessions = main.getByRole("region", { name: "Signed-in sessions" });
   await expect(sessions.getByText("Current")).toBeVisible();
-  const signOut = sessions.getByRole("button", { name: /^Sign out / });
+  const signOut = sessions.getByRole("button", { name: /^Sign out .*, signed in / });
   await expect(signOut).toHaveCount(1);
   await signOut.click();
   await expect(main.getByRole("status")).toContainText("Signed out of");
