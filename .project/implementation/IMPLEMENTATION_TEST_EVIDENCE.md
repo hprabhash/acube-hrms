@@ -2922,3 +2922,16 @@ RED first:
 | Web | `vitest run features/leave/` | 51 passed |
 | Web | `tsc --noEmit` and `pnpm run lint` | clean |
 | Mock | `node --check e2e/mock-api.mjs` (new route) | ok; the Playwright mock suite is not run (final gate) |
+
+### IMP-215: directory search in the remaining person choices (KL-81, 2026-12-19)
+
+- **RED (vitest):**
+  - directory: "finds a person by searching the directory…" and "offers the people already on assignments…";
+  - onboarding: "finds a manager or buddy by searching the directory…";
+  - accessories: "finds the person to issue to by searching the directory".
+- **Refactor:** `usePersonSearch` holds the search used by `PersonPicker` and the joiner form's `usePeople`. `PersonPicker` gained `name` and passes the label to `onChange`.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web | `npx vitest run` (full) | 149 files, 1513 tests passed |
+| Web | `tsc --noEmit` and `pnpm run lint` | clean |

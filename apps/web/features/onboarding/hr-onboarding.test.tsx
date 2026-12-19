@@ -4,7 +4,7 @@
 // the "Add a new joiner" drawer with pickers, and the record sheet with the stage steps, the items
 // (a project addition, with tick and verify), the details, "Send reminder", "Move to next stage"
 // and "Withdraw". The "New joiner's view" tab previews a chosen joiner. Against the fake API.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -562,6 +562,22 @@ describe("HrOnboarding", () => {
       sendWelcomeEmail: false,
     });
     expect(posts.every((c) => /^[0-9a-f-]{36}$/.test(c.headers.get("idempotency-key") ?? ""))).toBe(true);
+  });
+
+  it("finds a manager or buddy by searching the directory, and keeps the chosen one listed (KL-81)", async () => {
+    const zara = EMP("e-zara", "Zara Quadri", "active");
+    const { api, calls } = fake((c) => (c.url === "/employees" && new URLSearchParams(c.search).get("q") === "Zara" ? [200, { data: [zara], page: { limit: 20, nextCursor: null } }] : undefined));
+    show(api);
+    await userEvent.click(screen.getByRole("button", { name: "Add new joiner" }));
+    const form = await screen.findByRole("dialog", { name: "Add a new joiner" });
+    await userEvent.type(within(form).getByLabelText("Find a manager or buddy"), "Zara");
+    await waitFor(() => expect(calls.some((c) => c.url === "/employees" && new URLSearchParams(c.search).get("q") === "Zara")).toBe(true));
+    const manager = within(form).getByLabelText(/^Reporting manager/);
+    await userEvent.selectOptions(manager, await within(manager).findByRole("option", { name: "Zara Quadri · ATS-e-zara" }));
+    await userEvent.clear(within(form).getByLabelText("Find a manager or buddy"));
+    await waitFor(() => expect(within(manager).getAllByRole("option").map((o) => o.textContent)).toContain("Karthik Raman · ATS-e-karthik"));
+    expect((manager as HTMLSelectElement).value).toBe("e-zara");
+    expect(within(manager).getByRole("option", { name: "Zara Quadri · ATS-e-zara" })).toBeTruthy();
   });
 
   it("lets IT and payroll read the pipeline without HR's actions", async () => {

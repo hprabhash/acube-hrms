@@ -193,6 +193,28 @@ describe("AccessoryPage", () => {
     expect(calls.find((c) => c.url.endsWith("/issue"))?.body).toEqual({ employeeId: ASHA, quantity: 1, issuedOn: today });
   });
 
+  it("finds the person to issue to by searching the directory (KL-81)", async () => {
+    const { api, calls } = routedApi((c) => {
+      if (c.url === `/accessories/${ITEM}` && c.method === "GET") return [200, detail()];
+      if (c.url === "/employees")
+        return new URLSearchParams(c.search).get("q") === "Zara"
+          ? [200, { data: [{ id: "e-zara", employeeCode: "EMP-0909", displayName: "Zara Q" }], page: { limit: 20, nextCursor: null } }]
+          : [200, { data: [{ id: ASHA, employeeCode: "EMP-0001", displayName: "Asha Rao" }], page: { limit: 20, nextCursor: null } }];
+      if (c.url === `/accessories/${ITEM}/issue`) return [200, detail({ inStock: 2 })];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<AccessoryPage api={api} itemId={ITEM} canManage today={today} />);
+    await user.click(await screen.findByRole("button", { name: "Issue" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Find a person"), "Zara");
+    await user.selectOptions(within(dialog).getByLabelText(/^Person/), await within(dialog).findByRole("option", { name: "Zara Q · EMP-0909" }));
+    await user.click(within(dialog).getByRole("button", { name: "Issue" }));
+    expect((await screen.findByRole("status")).textContent).toContain("to Zara Q.");
+    expect(calls.find((c) => c.url.endsWith("/issue"))?.body).toMatchObject({ employeeId: "e-zara" });
+    expect(new URLSearchParams(calls.find((c) => c.url === "/employees")!.search).get("status")).toBe("active");
+  });
+
   it("records a loss only with a note, and never as a deduction", async () => {
     const { api, calls } = routedApi((c) => {
       if (c.url === `/accessories/${ITEM}`) return [200, detail()];

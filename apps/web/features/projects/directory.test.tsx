@@ -1,6 +1,6 @@
 // IMP-134: the client directory and project setup screens (Clients.dc.html), written before the
 // code (RED first). Fictional data.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -333,6 +333,42 @@ describe("Assignments tab", () => {
     await user.click(within(form).getByRole("button", { name: "Save changes" }));
     expect(await within(form).findByText("This person already has an assignment on this project for some of these dates.")).toBeTruthy();
   });
+  it("finds a person by searching the directory, not only its first page (KL-81)", async () => {
+    const zara = { ...divya, id: "e9", employeeCode: "ATS-000909", displayName: "Zara Q", firstName: "Zara", lastName: "Q" };
+    let sent: Call | undefined;
+    const { api: a, calls } = api((c) => {
+      if (c.url === "/employees" && new URLSearchParams(c.search).get("q") === "Zara") return [200, page([zara])];
+      if (c.url === "/projects/p1/assignments" && c.method === "POST") {
+        sent = c;
+        return [201, asg("a9", { employee: { id: "e9", employeeCode: "ATS-000909", displayName: "Zara Q" } })];
+      }
+      return undefined;
+    });
+    const user = userEvent.setup();
+    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={ALL} />);
+    await user.click(await screen.findByRole("button", { name: "Assign people" }));
+    const form = await screen.findByRole("dialog", { name: "Assign people to a project" });
+    await user.type(within(form).getByLabelText("Find a person"), "Zara");
+    await waitFor(() => expect(calls.some((c) => c.url === "/employees" && new URLSearchParams(c.search).get("q") === "Zara")).toBe(true));
+    await user.selectOptions(within(form).getByLabelText(/^Person/), await within(form).findByRole("option", { name: "Zara Q · ATS-000909" }));
+    await user.selectOptions(within(form).getByLabelText(/^Project/), "p1");
+    await user.click(within(form).getByRole("radio", { name: "50%" }));
+    await user.type(within(form).getByLabelText(/^From/), "2026-12-14");
+    await user.click(within(form).getByRole("button", { name: "Assign" }));
+    expect(await screen.findByText("Zara Q assigned to POS Modernisation")).toBeTruthy();
+    expect(sent!.body).toMatchObject({ employeeId: "e9" });
+  });
+
+  it("offers the people already on assignments when the directory is closed to the caller", async () => {
+    const { api: a } = api((c) => (c.url === "/employees" ? [403, { status: 403, title: "Forbidden", code: "forbidden" }] : undefined));
+    const user = userEvent.setup();
+    render(<ClientsProjects api={a} tab="assignments" today={TODAY} can={{ manageProjects: false, manageClients: false, viewAssignments: true, manageAssignments: false }} />);
+    await user.click(await screen.findByRole("button", { name: "Request assignment change" }));
+    const form = await screen.findByRole("dialog", { name: "Request an assignment change" });
+    expect(await within(form).findByRole("option", { name: "Karan Mehta · ATS-000103" })).toBeTruthy();
+    expect(within(form).getByText("Choosing a person needs access to the employee directory.")).toBeTruthy();
+  });
+
   it("asks for an assignment change through the help desk when the person may not edit", async () => {
     let sent: Call | undefined;
     const { api: a } = api((c) => {

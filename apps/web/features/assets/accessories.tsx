@@ -6,7 +6,7 @@
 // Consumables are not tracked. Assets › Accessories › Settings holds the categories and the
 // low-stock mark (area assets: versioned, audited, lockable by an org admin). The employee sees
 // what they hold on My assets.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ArrowLeft, CircleAlert, Lock, PencilLine, Plus, Settings } from "lucide-react";
 import {
@@ -31,7 +31,7 @@ import {
   tdClass,
   thClass,
 } from "@/features/employees/employees";
-import { listEmployees } from "@/features/employees/employees-client";
+import { PersonPicker } from "@/features/employees/person-picker";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { longDay } from "./assets-client";
@@ -622,32 +622,12 @@ function IssueDialog({
   onClose: () => void;
   onDone: (quantity: number, who: string) => void;
 }) {
-  const [people, setPeople] = useState<
-    { value: string; label: string; name: string }[] | null | "none"
-  >(null);
+  // KL-81: the person is found by searching the directory (active people); their name is kept for the message.
+  const [who, setWho] = useState("");
   const [f, setF] = useState({ employeeId: "", quantity: "1", issuedOn: today });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void listEmployees(api, { limit: 100, status: "active" }).then(
-      (r) =>
-        live &&
-        setPeople(
-          r.kind === "ok"
-            ? r.data.data.map((p) => ({
-                value: p.id,
-                label: `${p.displayName} · ${p.employeeCode}`,
-                name: p.displayName,
-              }))
-            : "none",
-        ),
-    );
-    return () => {
-      live = false;
-    };
-  }, [api]);
 
   async function submit() {
     const e = issueErrors(f, item.inStock, today);
@@ -666,9 +646,7 @@ function IssueDialog({
     if (r.kind === "ok")
       return onDone(
         quantity,
-        (Array.isArray(people) &&
-          people.find((p) => p.value === f.employeeId)?.name) ||
-          "them",
+        who.split(" · ")[0] || "them",
       );
     if (r.kind === "invalid") {
       if (r.fields.employeeId)
@@ -704,21 +682,19 @@ function IssueDialog({
       problem={problem}
       onSubmit={() => void submit()}
     >
-      <SelectField
+      <PersonPicker
+        api={api}
         label="Person"
+        findLabel="Find a person"
         value={f.employeeId}
         required
         error={errors.employeeId}
-        hint={
-          people === "none"
-            ? "Choosing a person needs access to the employee directory."
-            : "Active people in the directory, first 100"
-        }
-        options={[
-          { value: "", label: people === null ? "Loading…" : "Choose" },
-          ...(Array.isArray(people) ? people : []),
-        ]}
-        onChange={(e) => setF((x) => ({ ...x, employeeId: e.target.value }))}
+        emptyLabel="Choose"
+        status="active"
+        onChange={(id, label) => {
+          setF((x) => ({ ...x, employeeId: id }));
+          setWho(label ?? "");
+        }}
       />
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField

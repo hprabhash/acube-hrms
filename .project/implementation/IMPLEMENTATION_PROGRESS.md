@@ -388,3 +388,4 @@
 - IMP-212 (2026-12-19, KL-167): the appraiser picker searches the directory, and HR is warned when the appraiser cannot sign in. Done.
 - IMP-213 (2026-12-19, KL-129 partly): delegated and escalated steps show on team reimbursements and the PM dashboard. Done.
 - IMP-214 (2026-12-19, KL-124): work-from-home list for managers and HR (API, Team leave group, HR list on the leave policy page). Done.
+- IMP-215 (2026-12-19, KL-81): directory search in the projects directory forms, the joiner form, onboarding buddy, starting an exit and issuing accessories. Done.

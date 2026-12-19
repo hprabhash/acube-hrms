@@ -26,7 +26,7 @@ import {
 import { type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Problem } from "@/features/announcements/announcement-parts";
-import { personOption, usePeople } from "@/features/onboarding/joiner-form";
+import { PersonFind, personOption, usePeople } from "@/features/onboarding/joiner-form";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import {
   cancelExit,
@@ -151,7 +151,7 @@ export function StartExitForm({
   onClose: () => void;
   onDone: (x: Exit) => void;
 }) {
-  const { people, failed } = usePeople(api);
+  const { including, failed, find, setFind } = usePeople(api);
   // The design presets "Resignation" (L2676): a resignation received outside the system.
   const [draft, setDraft] = useState<StartDraft>({
     employeeId: person?.id ?? "",
@@ -213,7 +213,8 @@ export function StartExitForm({
     "aria-invalid": shown[k] ? (true as const) : undefined,
     "aria-describedby": shown[k] ? id(`${k}-e`) : undefined,
   });
-  const options = people.filter((p) => separable(p.status));
+  // KL-81: the search's matches, and the person chosen, who stays listed.
+  const options = including([draft.employeeId]).filter((p) => separable(p.status));
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
@@ -238,6 +239,8 @@ export function StartExitForm({
                 </span>
               </div>
             ) : (
+              <>
+              <PersonFind id={id("find")} label="Find the employee" value={find} onChange={setFind} />
               <div className="grid gap-1.5">
                 <label htmlFor={id("employeeId")} className={fieldLabel}>
                   Employee
@@ -266,6 +269,7 @@ export function StartExitForm({
                   {shown.employeeId}
                 </FieldError>
               </div>
+              </>
             )}
             <div className="grid gap-1.5">
               <span id={id("type-l")} className={fieldLabel}>

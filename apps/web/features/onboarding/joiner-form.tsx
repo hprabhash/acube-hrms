@@ -20,7 +20,8 @@ import { Switch } from "@/components/ui/switch";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Problem } from "@/features/announcements/announcement-parts";
-import { listEmployees, type EmployeeSummary } from "@/features/employees/employees-client";
+import { type EmployeeSummary } from "@/features/employees/employees-client";
+import { FIND_HINT, usePersonSearch } from "@/features/employees/person-picker";
 import { listBranches, listDepartments, listDesignations, type Branch, type Department, type Designation } from "@/features/organization/org-client";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { addJoiner, type Onboarding } from "./onboarding-client";
@@ -32,10 +33,36 @@ type Choices = { branches: Branch[]; departments: Department[]; designations: De
 export const canHelp = (p: EmployeeSummary) => p.status === "probation" || p.status === "active" || p.status === "on_notice";
 export const personOption = (p: EmployeeSummary) => `${p.displayName} · ${p.employeeCode}`;
 
-/** People to choose from; the directory's first 100, as the other pickers read it. */
+/** People to choose from (KL-81): the directory searched on the server through a PersonFind field,
+ * those who have joined and not left. `including` keeps each chosen person listed after the search
+ * moves on. */
 export function usePeople(api: ApiClient) {
-  const [people] = useLoad(() => listEmployees(api, { limit: 100 }), [api]);
-  return { people: people.kind === "ok" ? people.data.data.filter(canHelp) : [], failed: people.kind !== "loading" && people.kind !== "ok" };
+  const s = usePersonSearch(api);
+  const people = s.matches.filter(canHelp);
+  const including = (ids: (string | null | undefined)[]) => {
+    const out = [...people];
+    for (const id of ids) {
+      const p = id ? s.seen(id) : undefined;
+      if (p && !out.some((x) => x.id === p.id)) out.push(p);
+    }
+    return out;
+  };
+  return { people, including, failed: s.failed, hint: s.hint, find: s.find, setFind: s.setFind };
+}
+
+/** The search field for usePeople, in the design's field style. */
+export function PersonFind({ id, label, value, onChange, className }: { id: string; label: string; value: string; onChange: (v: string) => void; className?: string }) {
+  return (
+    <div className={cn("grid content-start gap-1.5", className)}>
+      <label htmlFor={id} className={fieldLabel}>
+        {label}
+      </label>
+      <input id={id} type="search" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={`${id}-h`} className={fieldInput} />
+      <p id={`${id}-h`} className="text-[12px] text-ac-muted">
+        {FIND_HINT}
+      </p>
+    </div>
+  );
 }
 
 export const fieldLabel = "text-[13px] font-semibold text-ac-fg";
@@ -53,7 +80,7 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
     const active = <T extends { status: string }>(r: Result<T[]>) => (r.kind === "ok" ? r.data.filter((x) => x.status === "active") : []);
     return { kind: "ok", data: { branches: active(b), departments: active(d), designations: active(g) } };
   }, [api]);
-  const { people, failed: peopleFailed } = usePeople(api);
+  const { including, hint: peopleHint, find, setFind } = usePeople(api);
   const [raw, setDraft] = useState<JoinerDraft>(() => emptyJoiner(""));
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<JoinerErrors>({});
@@ -159,7 +186,7 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
       "h-8 rounded-lg border px-2.5 text-[12.5px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
       on ? "border-ac-primary bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "border-ac-border-strong bg-ac-card text-ac-fg-2 hover:text-ac-fg",
     );
-  const peopleOptions = people.map((p) => ({ value: p.id, label: personOption(p) }));
+  const peopleOptions = including([draft.reportingManagerId, draft.buddyEmployeeId]).map((p) => ({ value: p.id, label: personOption(p) }));
 
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
@@ -209,7 +236,8 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
               </RadioGroup>
               {err("branchId")}
             </div>
-            {select("reportingManagerId", "Reporting manager", "Choose a manager", peopleOptions, true, peopleFailed ? "People could not be read. Close the form and try again." : undefined)}
+            <PersonFind id={id("find")} label="Find a manager or buddy" value={find} onChange={setFind} className="sm:col-span-2" />
+            {select("reportingManagerId", "Reporting manager", "Choose a manager", peopleOptions, true, peopleHint)}
             {select("buddyEmployeeId", "Buddy", "No buddy yet", peopleOptions, false, "Optional. You can assign one later.")}
             <div className="grid gap-1.5 sm:col-span-2">
               <label htmlFor={id("welcome")} className="flex cursor-pointer items-center gap-3 rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2.5">

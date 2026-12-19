@@ -17,6 +17,7 @@ import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { raiseTicket } from "@/features/helpdesk/helpdesk-client";
+import { PersonPicker } from "@/features/employees/person-picker";
 import { codeFromName, percent, validateAssign, validateClient, validateProject } from "./directory-logic";
 import {
   createAssignmentKeyed,
@@ -504,19 +505,19 @@ export function ProjectForm({
       </div>
       <div role="tabpanel" id="panel-ppl" aria-labelledby="step-ppl" hidden={step !== "ppl"} className="grid gap-4">
         <Heading>Ownership</Heading>
-        <SelectField
+        {/* KL-81: the directory is searched; today's manager and the people on assignments stay listed. */}
+        <PersonPicker
+          api={api}
           name="managerEmployeeId"
           label="Project manager"
+          findLabel="Find a manager"
           value={f.managerEmployeeId}
-          onChange={(e) => set("managerEmployeeId")(e.target.value)}
+          onChange={(id) => set("managerEmployeeId")(id)}
           error={err("managerEmployeeId")}
-          options={[
-            { value: "", label: people === null ? "Loading people…" : "No manager yet" },
-            ...(people ?? []),
-            ...(project?.manager && !(people ?? []).some((p) => p.value === project.manager!.id) ? [{ value: project.manager.id, label: project.manager.displayName }] : []),
-          ]}
-          hint="Managers with project scope see and run only their own projects."
+          emptyLabel="No manager yet"
+          keep={[...(project?.manager ? [{ value: project.manager.id, label: project.manager.displayName }] : []), ...(people ?? [])]}
         />
+        <p className="text-[12px] text-ac-muted">Managers with project scope see and run only their own projects.</p>
         <p className="text-[12px] text-ac-muted">Assign people after creating the project; they can log time only between their assignment&apos;s dates.</p>
       </div>
     </Drawer>
@@ -725,6 +726,8 @@ export function AssignForm({
   const [errors, setErrors] = useState<Errors>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The chosen person's "Name · code", for the messages and the help-desk request.
+  const [who, setWho] = useState(() => (people ?? []).find((p) => p.value === initial?.employeeId)?.label ?? "");
   const [focusOn, setFocusOn] = useState<Errors | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -748,10 +751,9 @@ export function AssignForm({
     if (Object.keys(e).length) return show(e);
     setErrors({});
     const project = projects.find((p) => p.id === f.projectId)!;
-    const person = (people ?? []).find((p) => p.value === f.employeeId)!;
     setBusy(true);
     if (request) {
-      const [name, code] = person.label.split(" · ");
+      const [name, code] = who.split(" · ");
       const subject = `Assignment change: ${name} on ${project.name}`.slice(0, 150);
       const lines = [
         `Please assign ${name}${code ? ` (${code})` : ""} to ${project.name} (${project.code}) for ${client(project)}.`,
@@ -773,7 +775,7 @@ export function AssignForm({
       ...(f.roleOnProject ? { roleOnProject: f.roleOnProject } : {}),
     });
     setBusy(false);
-    if (r.kind === "ok") return onSaved(`${person.label.split(" · ")[0]} assigned to ${project.name}`, "They can log time between the assignment's dates.");
+    if (r.kind === "ok") return onSaved(`${who.split(" · ")[0] || "The person"} assigned to ${project.name}`, "They can log time between the assignment's dates.");
     const out = refusal(
       r,
       (pointer) => (pointer === "allocationPercent" ? "allocation" : ASSIGN_TEXT[pointer] ? pointer : undefined),
@@ -800,14 +802,22 @@ export function AssignForm({
     >
       <Heading>Who and where</Heading>
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField
-          name="employeeId"
-          label="Person"
-          value={f.employeeId}
-          onChange={(e) => set("employeeId")(e.target.value)}
-          error={err("employeeId")}
-          options={[{ value: "", label: people === null ? "Loading people…" : "Choose a person" }, ...(people ?? [])]}
-        />
+        {/* KL-81: the directory is searched; the people already on assignments stay listed. */}
+        <div className="grid gap-4">
+          <PersonPicker
+            api={api}
+            name="employeeId"
+            label="Person"
+            findLabel="Find a person"
+            value={f.employeeId}
+            onChange={(id, label) => {
+              set("employeeId")(id);
+              setWho(label ?? "");
+            }}
+            error={err("employeeId")}
+            keep={people ?? []}
+          />
+        </div>
         <SelectField
           name="projectId"
           label="Project"

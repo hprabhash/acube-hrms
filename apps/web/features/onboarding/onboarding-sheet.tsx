@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { FlashMessage, Problem, type Flash } from "@/features/announcements/announcement-parts";
 import { money } from "@/features/payroll/payroll-logic";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
-import { fieldInput, fieldLabel, personOption, Req, usePeople } from "./joiner-form";
+import { fieldInput, fieldLabel, PersonFind, personOption, Req, usePeople } from "./joiner-form";
 import { advanceJoiner, changeItem, getOnboarding, remindJoiner, updateJoiner, withdrawJoiner, type Item, type ItemAction, type Onboarding } from "./onboarding-client";
 import { countdown, dayMonth, fullDay, GROUP_WORDS, OWNER_FOR_HR, REMINDED, roleWords, STAGE, updateErrors, updateServerErrors, type UpdateDraft, type UpdateErrors } from "./onboarding-logic";
 import { PersonAvatar, TonePill } from "./onboarding-parts";
@@ -491,7 +491,7 @@ export function OnboardingSheet({
 // ---- Edit details: buddy, blocker note, joining date (PUT, If-Match) ----
 
 function EditDialog({ api, x, onClose, onDone }: { api: ApiClient; x: Onboarding; onClose: () => void; onDone: (d: Onboarding) => void }) {
-  const { people, failed } = usePeople(api);
+  const { including, failed, find, setFind } = usePeople(api);
   const [d, setD] = useState<UpdateDraft>({ buddyEmployeeId: x.buddy?.id ?? "", blockerNote: x.blockerNote ?? "", joiningDate: x.joiningDate });
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<UpdateErrors>({});
@@ -501,7 +501,9 @@ function EditDialog({ api, x, onClose, onDone }: { api: ApiClient; x: Onboarding
   const errors = updateErrors(d);
   const shown = { ...(tried ? errors : {}), ...server };
   const set = (p: Partial<UpdateDraft>) => (setD((v) => ({ ...v, ...p })), setServer({}));
-  const choices = people.filter((p) => p.id !== x.employee.id);
+  // KL-81: the search's matches and the chosen buddy; today's buddy stays listed whatever the search shows.
+  const choices = including([d.buddyEmployeeId]).filter((p) => p.id !== x.employee.id);
+  const keepBuddy = x.buddy && !choices.some((p) => p.id === x.buddy!.id) ? x.buddy : null;
 
   async function submit() {
     setTried(true);
@@ -542,12 +544,14 @@ function EditDialog({ api, x, onClose, onDone }: { api: ApiClient; x: Onboarding
       problem={problem}
       onSubmit={() => void submit()}
     >
+      <PersonFind id={`${base}-find`} label="Find a buddy" value={find} onChange={setFind} />
       <div className="grid gap-1.5">
         <label htmlFor={`${base}-buddy`} className={fieldLabel}>
           Buddy
         </label>
         <select id={`${base}-buddy`} value={d.buddyEmployeeId} onChange={(e) => set({ buddyEmployeeId: e.target.value })} {...describe("buddyEmployeeId")} className={fieldInput}>
           <option value="">No buddy yet</option>
+          {keepBuddy && <option value={keepBuddy.id}>{keepBuddy.displayName}</option>}
           {choices.map((p) => (
             <option key={p.id} value={p.id}>
               {personOption(p)}

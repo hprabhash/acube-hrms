@@ -4,7 +4,7 @@
 // field sends the typed text 300 ms after the last key (the API needs at least 2 characters),
 // and a select lists up to PERSON_MATCHES matches. The person chosen, and any `keep` options
 // (today's value), stay listed after the search moves on.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { SelectField, TextField } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
@@ -14,6 +14,46 @@ export const PERSON_MATCHES = 20;
 export const personLabel = (p: { displayName: string; employeeCode: string }) => `${p.displayName} · ${p.employeeCode}`;
 
 type Option = { value: string; label: string };
+
+/** The search behind every person choice: what was typed, the server's matches for it (debounced,
+ * 2+ characters, up to PERSON_MATCHES), and every person seen so far, so a chosen person keeps
+ * their label after the search moves on. Forms with their own field styling use it directly. */
+export function usePersonSearch(api: ApiClient, status?: EmployeeStatus) {
+  const [find, setFind] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQ(find.trim().length >= 2 ? find.trim() : ""), 300);
+    return () => clearTimeout(t);
+  }, [find]);
+  const [people] = useLoad(
+    () => listEmployees(api, { limit: PERSON_MATCHES, ...(q ? { q } : {}), ...(status ? { status } : {}) }),
+    [api, q, status],
+  );
+  const seen = useRef(new Map<string, EmployeeSummary>());
+  const matches = people.kind === "ok" ? people.data.data : [];
+  for (const p of matches) seen.current.set(p.id, p);
+  const failed = people.kind !== "loading" && people.kind !== "ok";
+  const hint =
+    people.kind === "forbidden"
+      ? "Choosing a person needs access to the employee directory."
+      : failed
+        ? "The directory could not be loaded."
+        : people.kind === "ok" && q && !matches.length
+          ? "No one matches that search."
+          : undefined;
+  return {
+    find,
+    setFind,
+    matches,
+    failed,
+    hint,
+    /** A person seen in any search, by id. */
+    seen: (id: string) => seen.current.get(id),
+  };
+}
+
+/** The search field's hint, shared by every person choice. */
+export const FIND_HINT = `Type at least 2 letters of a name or employee ID; up to ${PERSON_MATCHES} matches are listed below.`;
 
 export function PersonPicker({
   api,
@@ -27,6 +67,7 @@ export function PersonPicker({
   accept,
   keep = [],
   required,
+  name,
 }: {
   api: ApiClient;
   /** The select's label, e.g. "Reports to (optional)". */
@@ -34,7 +75,8 @@ export function PersonPicker({
   /** The search field's label, e.g. "Find a manager". */
   findLabel: string;
   value: string;
-  onChange: (id: string) => void;
+  /** The chosen id, with its label ("Name · code") when one is chosen. */
+  onChange: (id: string, label?: string) => void;
   error?: string;
   /** The first option, for no one chosen. */
   emptyLabel?: string;
@@ -45,23 +87,16 @@ export function PersonPicker({
   /** Options to keep listed whatever the search shows, e.g. today's value. */
   keep?: Option[];
   required?: boolean;
+  /** The select's name, for forms that find a field by it. */
+  name?: string;
 }) {
-  const [find, setFind] = useState("");
-  const [q, setQ] = useState("");
-  useEffect(() => {
-    const t = setTimeout(() => setQ(find.trim().length >= 2 ? find.trim() : ""), 300);
-    return () => clearTimeout(t);
-  }, [find]);
-  const [people] = useLoad(
-    () => listEmployees(api, { limit: PERSON_MATCHES, ...(q ? { q } : {}), ...(status ? { status } : {}) }),
-    [api, q, status],
-  );
+  const search = usePersonSearch(api, status);
+  const { find, setFind, hint } = search;
   const [chosen, setChosen] = useState<Option | null>(null);
-  const matches = people.kind === "ok" ? people.data.data.filter((p) => !accept || accept(p)) : [];
+  const matches = search.matches.filter((p) => !accept || accept(p));
   const kept = [...keep, ...(chosen ? [chosen] : [])].filter(
     (o, i, all) => o.value && all.findIndex((x) => x.value === o.value) === i && !matches.some((m) => m.id === o.value),
   );
-  const failed = people.kind !== "loading" && people.kind !== "ok";
 
   return (
     <>
@@ -70,29 +105,22 @@ export function PersonPicker({
         type="search"
         value={find}
         onChange={(e) => setFind(e.target.value)}
-        hint={`Type at least 2 letters of a name or employee ID; up to ${PERSON_MATCHES} matches are listed below.`}
+        hint={FIND_HINT}
         autoComplete="off"
       />
       <SelectField
         label={label}
+        name={name}
         value={value}
         onChange={(e) => {
           const id = e.target.value;
           const m = matches.find((x) => x.id === id);
           if (m) setChosen({ value: id, label: personLabel(m) });
-          onChange(id);
+          onChange(id, m ? personLabel(m) : kept.find((o) => o.value === id)?.label);
         }}
         error={error}
         required={required}
-        hint={
-          people.kind === "forbidden"
-            ? "Choosing a person needs access to the employee directory."
-            : failed
-              ? "The directory could not be loaded."
-              : people.kind === "ok" && q && !matches.length
-                ? "No one matches that search."
-                : undefined
-        }
+        hint={hint}
         options={[{ value: "", label: emptyLabel }, ...kept, ...matches.map((m) => ({ value: m.id, label: personLabel(m) }))]}
       />
     </>

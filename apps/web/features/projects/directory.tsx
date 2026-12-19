@@ -16,7 +16,6 @@ import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { listEmployees } from "@/features/employees/employees-client";
 import {
   addDays,
   addMonths,
@@ -80,7 +79,8 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [sheet, setSheet] = useState<string | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
-  const people = usePeople(api, drawer !== null, state.kind === "ok" ? state.data.assignments : null);
+  const assignments = state.kind === "ok" ? state.data.assignments : null;
+  const people = useMemo(() => assignedPeople(assignments), [assignments]);
   useEffect(() => {
     if (state.kind === "signed_out") goToSignIn();
   }, [state.kind]);
@@ -212,24 +212,12 @@ export function ClientsProjects({ api, tab, today, can, initialQuery = "" }: { a
   );
 }
 
-/** People for the forms: the directory's first 100, else the people already on assignments. */
-function usePeople(api: ApiClient, wanted: boolean, assignments: Assignment[] | null): Choice[] | null {
-  const [people, setPeople] = useState<Choice[] | null>(null);
-  useEffect(() => {
-    if (!wanted || people) return;
-    let live = true;
-    void listEmployees(api, { limit: 100 }).then((r) => {
-      if (!live) return;
-      if (r.kind === "ok") return setPeople(r.data.data.map((p) => ({ value: p.id, label: `${p.displayName} · ${p.employeeCode}` })));
-      const seen = new Map<string, Choice>();
-      for (const a of assignments ?? []) seen.set(a.employee.id, { value: a.employee.id, label: `${a.employee.displayName} · ${a.employee.employeeCode}` });
-      setPeople([...seen.values()]);
-    });
-    return () => {
-      live = false;
-    };
-  }, [api, wanted, people, assignments]);
-  return people;
+/** The people already on assignments, kept listed in the forms' person pickers so a caller
+ * without the employee directory can still choose them; the pickers search the directory (KL-81). */
+function assignedPeople(assignments: Assignment[] | null): Choice[] {
+  const seen = new Map<string, Choice>();
+  for (const a of assignments ?? []) seen.set(a.employee.id, { value: a.employee.id, label: `${a.employee.displayName} · ${a.employee.employeeCode}` });
+  return [...seen.values()];
 }
 
 // ---- The toolbar ----
