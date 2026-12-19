@@ -22,10 +22,11 @@ import {
   inputClass,
   primaryClass,
 } from "@/components/app/kit";
-import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, type Branch } from "@/features/organization/org-client";
+import { formatDateTime } from "@/features/security/format";
 import {
   disableUser,
   enableUser,
@@ -34,6 +35,7 @@ import {
   listPermissions,
   listRoles,
   listUserRoles,
+  listStatusChanges,
   listUsers,
   getUser,
   revokeRole,
@@ -42,6 +44,9 @@ import {
   recoverAccount,
   changeRolePermissions,
   type Recovery,
+  type StatusChange,
+  type DisableBody,
+  type EnableBody,
   type Account,
   type Grant,
   type Permission,
@@ -377,6 +382,8 @@ export function PeoplePanel({
   assignScope = ANY_SCOPE,
   initialUserId,
   canRecover = false,
+  canManage = false,
+  timeZone = "UTC",
 }: {
   api: ApiClient;
   selfId: string;
@@ -385,6 +392,10 @@ export function PeoplePanel({
   initialUserId?: string;
   /** The caller holds users.recovery.manage ("Recover user accounts", D-03). */
   canRecover?: boolean;
+  /** The caller holds users.manage, so may read the sign-in history and its notes (D-06). */
+  canManage?: boolean;
+  /** The company's time zone, for the history's times. */
+  timeZone?: string;
 }) {
   const [query, setQuery] = useState<{ q?: string; status?: UserStatus }>({});
   const [text, setText] = useState("");
@@ -585,6 +596,8 @@ export function PeoplePanel({
           self={open.id === selfId}
           assignScope={assignScope}
           canRecover={canRecover}
+          canManage={canManage}
+          timeZone={timeZone}
           dir={dir.kind === "ok" ? dir.data : { roles: null, perms: null, branches: null }}
           onAccount={(a) => setChanged((c) => ({ ...c, [a.id]: a }))}
         />
@@ -593,7 +606,15 @@ export function PeoplePanel({
   );
 }
 
-type Dialog = { kind: "grant" } | { kind: "revoke"; grant: Grant } | { kind: "disable" } | { kind: "signout" } | { kind: "devices" } | { kind: "recover" } | null;
+type Dialog =
+  | { kind: "grant" }
+  | { kind: "revoke"; grant: Grant }
+  | { kind: "disable" }
+  | { kind: "enable" }
+  | { kind: "signout" }
+  | { kind: "devices" }
+  | { kind: "recover" }
+  | null;
 
 function PersonAccess({
   api,
@@ -601,6 +622,8 @@ function PersonAccess({
   self,
   assignScope,
   canRecover,
+  canManage,
+  timeZone,
   dir,
   onAccount,
 }: {
@@ -609,6 +632,8 @@ function PersonAccess({
   self: boolean;
   assignScope: AssignScope;
   canRecover: boolean;
+  canManage: boolean;
+  timeZone: string;
   dir: Directory;
   onAccount: (a: Account) => void;
 }) {
@@ -622,7 +647,6 @@ function PersonAccess({
     setDialogState(d);
   };
   const [message, setMessage] = useState<string | null>(null);
-  const [enabling, setEnabling] = useState(false);
   const [actionFail, setActionFail] = useState<string | null>(null);
   const branchName = useMemo(() => new Map((dir.branches ?? []).map((b) => [b.id, b.name])), [dir.branches]);
   const roleById = useMemo(() => new Map((dir.roles ?? []).map((r) => [r.id, r])), [dir.roles]);
@@ -631,18 +655,12 @@ function PersonAccess({
   const scope = (all: boolean, ids: readonly string[]) =>
     all ? ["All branches"] : ids.map((id) => branchName.get(id) ?? "A branch outside your view");
 
-  async function enable() {
-    setEnabling(true);
-    setActionFail(null);
-    setMessage(null);
-    const r = await enableUser(api, account.id);
-    setEnabling(false);
-    if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind !== "ok") return setActionFail(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, `${name} can already sign in.`) : failMessage(r));
-    if (isPending(r.data)) return setMessage(`Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
-    onAccount(r.data);
-    setMessage(`${name} can sign in again. Old sessions stay signed out.`);
-  }
+  // D-06: the sign-in history, with notes, only for a holder of users.manage.
+  const historyOn = canManage && account.status !== "invited";
+  const [history, reloadHistory] = useLoad(
+    async () => (historyOn ? listStatusChanges(api, account.id) : { kind: "ok" as const, data: [] as StatusChange[] }),
+    [api, account.id, historyOn],
+  );
 
   return (
     <section aria-label={`${name}'s access`} className={cn(cardClass, "min-w-0")}>
@@ -691,10 +709,8 @@ function PersonAccess({
             )}
             {account.status === "disabled" && (
               <>
-                <button type="button" className={buttonClass} disabled={enabling} onClick={enable}>
-                  <Busy busy={enabling} label="Saving…">
-                    Enable sign-in
-                  </Busy>
+                <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "enable" })}>
+                  Enable sign-in
                 </button>
                 <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "signout" })}>
                   Sign out everywhere
@@ -714,6 +730,8 @@ function PersonAccess({
           </p>
         )}
       </div>
+
+      {historyOn && <StatusHistory history={history} onRetry={reloadHistory} timeZone={timeZone} />}
 
       {grants.kind === "loading" ? (
         <div className="p-5">
@@ -918,14 +936,32 @@ function PersonAccess({
         />
       )}
       {dialog?.kind === "disable" && (
-        <DisableDialog
+        <StatusDialog
           api={api}
           account={account}
+          mode="disable"
           onClose={() => setDialog(null)}
           onDone={(a) => {
             setDialog(null);
+            reloadHistory();
+            if (!a) return;
             onAccount(a);
             setMessage(`${name}'s sign-in is disabled. Every session was signed out.`);
+          }}
+        />
+      )}
+      {dialog?.kind === "enable" && (
+        <StatusDialog
+          api={api}
+          account={account}
+          mode="enable"
+          onClose={() => setDialog(null)}
+          onDone={(a) => {
+            setDialog(null);
+            reloadHistory();
+            if (!a) return setMessage(`Re-enabling ${name} needs a second approval. A request was created under Security requests.`);
+            onAccount(a);
+            setMessage(`${name} can sign in again. Old sessions stay signed out.`);
           }}
         />
       )}
@@ -1100,58 +1136,148 @@ export function ConfirmDialog({
   );
 }
 
-function DisableDialog({ api, account, onClose, onDone }: { api: ApiClient; account: Account; onClose: () => void; onDone: (a: Account) => void }) {
+const DISABLE_REASONS: readonly { value: DisableBody["reason"]; label: string }[] = [
+  { value: "left_company", label: "Left the company" },
+  { value: "long_leave", label: "Long leave or sabbatical" },
+  { value: "suspected_compromise", label: "Suspected compromise" },
+  { value: "policy_breach", label: "Policy or security breach" },
+  { value: "duplicate_account", label: "Duplicate or wrong account" },
+  { value: "other", label: "Other" },
+];
+const ENABLE_REASONS: readonly { value: EnableBody["reason"]; label: string }[] = [
+  { value: "returned", label: "Returned" },
+  { value: "issue_resolved", label: "Issue resolved" },
+  { value: "disabled_by_mistake", label: "Disabled by mistake" },
+  { value: "other", label: "Other" },
+];
+const REASON_LABEL = new Map<string, string>([...DISABLE_REASONS, ...ENABLE_REASONS].map((r) => [r.value, r.label]));
+
+/**
+ * Disabling or enabling sign-in (D-06): a reason from the fixed list, audited, and an optional
+ * note kept only in the sign-in history. Done with the account, or with nothing when a second
+ * administrator must approve.
+ */
+function StatusDialog({
+  api,
+  account,
+  mode,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  account: Account;
+  mode: "disable" | "enable";
+  onClose: () => void;
+  onDone: (a: Account | null) => void;
+}) {
   const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const name = account.displayName;
+  const disabling = mode === "disable";
+  const reasons = disabling ? DISABLE_REASONS : ENABLE_REASONS;
   async function submit() {
-    if (!reason.trim()) return setError("Enter a reason.");
+    if (!reason) return setError("Choose a reason.");
     setError(undefined);
     setBusy(true);
     setProblem(null);
-    const r = await disableUser(api, account.id, reason.trim());
+    const trimmed = note.trim();
+    const extra = trimmed ? { note: trimmed } : {};
+    const r = disabling
+      ? await disableUser(api, account.id, { reason: reason as DisableBody["reason"], ...extra })
+      : await enableUser(api, account.id, { reason: reason as EnableBody["reason"], ...extra });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return onDone(r.data);
-    setProblem(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, `${name}'s sign-in is already disabled.`) : failMessage(r));
+    if (r.kind === "ok") return onDone(isPending(r.data) ? null : r.data);
+    const same = disabling ? `${name}'s sign-in is already disabled.` : `${name} can already sign in.`;
+    setProblem(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, same) : failMessage(r));
   }
   return (
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title={`Disable ${name}'s sign-in?`}
-      description="They are signed out everywhere at once, and can't sign in until their sign-in is enabled again."
-      submitLabel="Disable sign-in"
+      title={disabling ? `Disable ${name}'s sign-in?` : `Enable ${name}'s sign-in?`}
+      description={
+        disabling
+          ? "They are signed out everywhere at once, and can't sign in until their sign-in is enabled again."
+          : "They can sign in again. Old sessions stay signed out. Re-enabling an administrator needs a second approval."
+      }
+      submitLabel={disabling ? "Disable sign-in" : "Enable sign-in"}
       busy={busy}
       problem={problem}
       onSubmit={submit}
-      tone="danger"
+      tone={disabling ? "danger" : undefined}
     >
+      <SelectField
+        label="Reason"
+        value={reason}
+        error={error}
+        onChange={(e) => setReason(e.target.value)}
+        options={[{ value: "", label: "Choose a reason" }, ...reasons]}
+      />
       <div className="grid gap-1.5">
-        <Label htmlFor="disable-reason" className="text-[13px] text-ac-fg">
-          Reason
+        <Label htmlFor="status-note" className="text-[13px] text-ac-fg">
+          Note (optional)
         </Label>
         <textarea
-          id="disable-reason"
-          value={reason}
+          id="status-note"
+          value={note}
           maxLength={500}
-          onChange={(e) => setReason(e.target.value)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={["disable-reason-c", error ? "disable-reason-e" : ""].filter(Boolean).join(" ")}
-          className={cn(inputClass, "h-auto min-h-24 resize-y py-2")}
+          onChange={(e) => setNote(e.target.value)}
+          aria-describedby="status-note-h status-note-c"
+          className={cn(inputClass, "h-auto min-h-20 resize-y py-2")}
         />
-        <div className="flex justify-between gap-2 text-[12px]">
-          <span id="disable-reason-e" className="text-ac-error">
-            {error}
-          </span>
-          <span id="disable-reason-c" className="text-ac-muted">
-            {reason.length} / 500
+        <div className="flex justify-between gap-2 text-[12px] text-ac-muted">
+          <span id="status-note-h">Only administrators who manage {name} see the note. It is not in the audit log.</span>
+          <span id="status-note-c" className="shrink-0">
+            {note.length} / 500
           </span>
         </div>
       </div>
     </FormDialog>
+  );
+}
+
+/** The sign-in history (D-06): newest first, with the reason, who, when and the note. */
+function StatusHistory({
+  history,
+  onRetry,
+  timeZone,
+}: {
+  history: Loaded<StatusChange[]>;
+  onRetry: () => void;
+  timeZone: string;
+}) {
+  return (
+    <div className="border-b border-ac-border px-5 py-4">
+      <h3 id="sign-in-history" className="text-[15px] font-semibold text-ac-fg">
+        Sign-in history
+      </h3>
+      {history.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading sign-in history" />
+      ) : history.kind !== "ok" ? (
+        <ErrorState message={failMessage(history)} onRetry={onRetry} />
+      ) : history.data.length === 0 ? (
+        <p className="mt-1 text-[13px] text-ac-muted">Sign-in has not been disabled.</p>
+      ) : (
+        <ul aria-labelledby="sign-in-history" className="mt-2 grid gap-2">
+          {history.data.map((c) => (
+            <li key={c.id} className="grid gap-0.5 text-[13px]">
+              <span className="font-medium text-ac-fg">
+                {c.status === "disabled" ? "Disabled" : "Enabled"} · {REASON_LABEL.get(c.reason) ?? c.reason}
+              </span>
+              <span className="text-ac-muted">
+                {c.changedBy.displayName} · {formatDateTime(c.changedAt, timeZone)}
+                {c.requestId ? " · after a second approval" : ""}
+              </span>
+              {c.note && <span className="break-words text-ac-fg-2">{c.note}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

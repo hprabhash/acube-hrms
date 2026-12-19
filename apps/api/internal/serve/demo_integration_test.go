@@ -751,8 +751,8 @@ func TestBrowserSeedAdministersAccess(t *testing.T) {
 	g := apitest.JSON[struct{ ID string }](t, e.Do(http.MethodPost, path+"/roles", s, map[string]any{"roleId": pm, "allBranches": true}), 201)
 	apitest.Status(t, e.Do(http.MethodPost, path+"/roles", s, map[string]any{"roleId": hr, "allBranches": true}), 403, "HR, not assignable")
 	apitest.Status(t, e.Do(http.MethodDelete, path+"/roles/"+g.ID, s, nil), 204, "revoke")
-	apitest.Status(t, e.Do(http.MethodPost, path+"/disable", s, map[string]any{"reason": "Demo"}), 200, "disable")
-	apitest.Status(t, e.Do(http.MethodPost, path+"/enable", s, nil), 200, "enable")
+	apitest.Status(t, e.Do(http.MethodPost, path+"/disable", s, map[string]any{"reason": "other"}), 200, "disable")
+	apitest.Status(t, e.Do(http.MethodPost, path+"/enable", s, map[string]any{"reason": "returned"}), 200, "enable")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/users/"+foreign+"/roles", s, nil), 404, "other company")
 }
 

@@ -76,7 +76,7 @@ SELECT pg_temp.assert_eq(app.digest_field(1, NULL), '\x0000000000'::bytea, 'null
 -- ---------------------------------------------------------------------------
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d4', 32)) \gset
-SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, NULL)', :'p1', 'reactivate'), 'ACB04', 'no users.manage');
+SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', :'p1', 'reactivate', '{"reason":"returned"}'), 'ACB04', 'no users.manage');
 COMMIT;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
@@ -85,10 +85,10 @@ SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, 
 -- 00108 (D-03, KL-18): the three recoveries now have their code; test 130 covers them.
 SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', :'p1', 'change_email', '{"email":"no-at-sign"}'), '22023',
   'an email recovery checks its address');
-SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, NULL)', '00000000-0000-7000-8000-000000000aff', 'reactivate'), 'ACB04', 'an unknown target');
-SELECT pg_temp.res(app.admin_request_account_action(:'x1', 'reactivate', NULL)) AS self_r \gset
-SELECT pg_temp.res(app.admin_request_account_action(:'e1', 'reactivate', NULL)) AS noop_r \gset
-SELECT pg_temp.res(app.admin_request_account_action(:'p1', 'reactivate', NULL)) AS p1_r \gset
+SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', '00000000-0000-7000-8000-000000000aff', 'reactivate', '{"reason":"returned"}'), 'ACB04', 'an unknown target');
+SELECT pg_temp.res(app.admin_request_account_action(:'x1', 'reactivate', '{"reason":"returned"}')) AS self_r \gset
+SELECT pg_temp.res(app.admin_request_account_action(:'e1', 'reactivate', '{"reason":"returned"}')) AS noop_r \gset
+SELECT pg_temp.res(app.admin_request_account_action(:'p1', 'reactivate', '{"reason":"returned"}')) AS p1_r \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'self_r'::text, 'refused/delegation_self/-', 'self');
 SELECT pg_temp.assert_eq(:'noop_r'::text, 'conflict/no_change/-', 'reactivating an active user is a no-op');
@@ -102,13 +102,13 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM au
 UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = :'p1';
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.res(app.admin_request_account_action(:'p1', 'reactivate', NULL)) AS again_r \gset
+SELECT pg_temp.res(app.admin_request_account_action(:'p1', 'reactivate', '{"reason":"returned"}')) AS again_r \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'again_r'::text, 'refused/restricted_actor/-', 'a repeat recovery by a restricted actor (11.17)');
 -- Another actor adds a row; the baseline is copied.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d2', 32)) \gset
-SELECT pg_temp.res(app.admin_request_account_action(:'p1', 'reactivate', NULL)) AS p1b_r \gset
+SELECT pg_temp.res(app.admin_request_account_action(:'p1', 'reactivate', '{"reason":"returned"}')) AS p1b_r \gset
 COMMIT;
 SELECT pg_temp.assert_eq((SELECT count(*) || '|' || count(DISTINCT baseline_epoch) || '|' || count(DISTINCT actor_user_id) FROM recovery_restrictions WHERE target_user_id = :'p1'),
   '2|1|2', 'the restricted set grows; the baseline is captured once');
@@ -118,7 +118,7 @@ SELECT pg_temp.assert_eq((SELECT count(*) || '|' || count(DISTINCT baseline_epoc
 -- ---------------------------------------------------------------------------
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT (app.admin_request_account_action(:'h1', 'reactivate', NULL)).result_id AS rq1 \gset
+SELECT (app.admin_request_account_action(:'h1', 'reactivate', '{"reason":"returned"}')).result_id AS rq1 \gset
 COMMIT;
 SELECT pg_temp.assert_eq((SELECT status || '|' || action || '|' || (target_rights_digest = app.account_digest(:'tx', :'h1', true)) FROM account_action_requests WHERE id = :'rq1'),
   'pending|reactivate|true', 'a pending request bound to the 11.13 digest');
@@ -151,7 +151,7 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE recipient_use
 UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = :'h1';
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d2', 32)) \gset
-SELECT (app.admin_request_account_action(:'h1', 'reactivate', NULL)).result_id AS rq2 \gset
+SELECT (app.admin_request_account_action(:'h1', 'reactivate', '{"reason":"returned"}')).result_id AS rq2 \gset
 COMMIT;
 SELECT target_rights_digest AS dg2 FROM account_action_requests WHERE id = :'rq2' \gset
 BEGIN; SET LOCAL ROLE acube_app;
@@ -168,7 +168,7 @@ SELECT pg_temp.assert_eq(:'inval' || ' ' || (SELECT status || ':' || invalidatio
   'invalidated/-/id invalidated:digest_changed', 'a changed target invalidates the request (committed)');
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d2', 32)) \gset
-SELECT (app.admin_request_account_action(:'h1', 'reactivate', NULL)).result_id AS rq3 \gset
+SELECT (app.admin_request_account_action(:'h1', 'reactivate', '{"reason":"returned"}')).result_id AS rq3 \gset
 COMMIT;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d3', 32)) \gset
@@ -179,7 +179,7 @@ COMMIT;
 SELECT pg_temp.assert_eq(:'rej' || ' ' || (SELECT status || ':' || decision_reason FROM account_action_requests WHERE id = :'rq3'), 'done/-/id rejected:Not now', 'rejected');
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d2', 32)) \gset
-SELECT (app.admin_request_account_action(:'h1', 'reactivate', NULL)).result_id AS rq4 \gset
+SELECT (app.admin_request_account_action(:'h1', 'reactivate', '{"reason":"returned"}')).result_id AS rq4 \gset
 SELECT pg_temp.res(app.admin_cancel_account_action(:'rq4')) AS canc \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'canc' || ' ' || (SELECT status FROM account_action_requests WHERE id = :'rq4'), 'done/-/id cancelled', 'cancelled by the requester');
@@ -194,7 +194,7 @@ SELECT :'tx', :'p2', 'p2@xi.example', r.id, true, '{}', r.permission_version, AR
 SELECT id AS grq FROM role_grant_requests WHERE target_user_id = :'p2' \gset
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d3', 32)) \gset
-SELECT (app.admin_request_account_action(:'p2', 'reactivate', NULL)).result_id AS rq5 \gset
+SELECT (app.admin_request_account_action(:'p2', 'reactivate', '{"reason":"returned"}')).result_id AS rq5 \gset
 COMMIT;
 SELECT target_rights_digest AS dg5 FROM account_action_requests WHERE id = :'rq5' \gset
 BEGIN; SET LOCAL ROLE acube_app;
@@ -237,7 +237,7 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM recovery_restrictions WHERE targe
 UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = :'x3';
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d2', 32)) \gset
-SELECT pg_temp.res(app.admin_set_user_status(:'x3', 'active')) AS st \gset
+SELECT pg_temp.res(app.admin_set_user_status(:'x3', 'active', 'returned', NULL)) AS st \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'st' || ' ' || (SELECT status FROM users WHERE id = :'x3') || ' ' || (SELECT count(*) FROM account_action_requests WHERE target_user_id = :'x3' AND status = 'pending'),
   'pending/-/id disabled 1', 'a protected target: a pending reactivate request');
@@ -246,7 +246,7 @@ SELECT pg_temp.assert_eq(:'st' || ' ' || (SELECT status FROM users WHERE id = :'
 UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = :'p2';
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.res(app.admin_set_user_status(:'p2', 'active')) AS st2 \gset
+SELECT pg_temp.res(app.admin_set_user_status(:'p2', 'active', 'returned', NULL)) AS st2 \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'st2' || ' ' || (SELECT status FROM users WHERE id = :'p2') || ' '
   || (SELECT string_agg(u.display_name, ',' ORDER BY u.display_name) FROM recovery_restrictions r JOIN users u ON u.id = r.actor_user_id WHERE r.target_user_id = :'p2'),

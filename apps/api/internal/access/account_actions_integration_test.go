@@ -52,8 +52,8 @@ func TestAccountActionRequests(t *testing.T) {
 
 	reenable := func(by apitest.Session) string {
 		t.Helper()
-		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/disable", by, map[string]any{"reason": "Laptop lost."}), 200, "disable")
-		r := apitest.JSON[struct{ RequestID string }](t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/enable", by, nil), 202)
+		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/disable", by, map[string]any{"reason": "suspected_compromise", "note": "Laptop lost."}), 200, "disable")
+		r := apitest.JSON[struct{ RequestID string }](t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/enable", by, map[string]any{"reason": "returned"}), 202)
 		return r.RequestID
 	}
 	first := reenable(asha)
@@ -103,7 +103,7 @@ func TestAccountActionRequests(t *testing.T) {
 	}
 
 	// v16 11.17: the requester of an approved recovery is restricted towards that person.
-	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/disable", asha, map[string]any{"reason": "Again."}), 403); p.Code != "restricted_actor" {
+	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/disable", asha, map[string]any{"reason": "other"}), 403); p.Code != "restricted_actor" {
 		t.Fatalf("the requester acting again: %s", p.Code)
 	}
 
@@ -118,7 +118,7 @@ func TestAccountActionRequests(t *testing.T) {
 	}
 
 	// Cancelled by the requester only; anyone else gets 404.
-	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/enable", d, nil), 202, "ask again")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+chitra+"/enable", d, map[string]any{"reason": "returned"}), 202, "ask again")
 	third := actionRequests(t, e, d, "")[0].ID
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/account-action-requests/"+third+"/cancel", asha, nil), 404, "cancel by another administrator")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/account-action-requests/"+third+"/cancel", d, nil), 204, "cancel by the requester")

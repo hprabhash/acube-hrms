@@ -1880,6 +1880,10 @@ func (Unserved) RevokeUserSessions(context.Context, RevokeUserSessionsRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListUserStatusChanges(context.Context, ListUserStatusChangesRequestObject) (ListUserStatusChangesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) RevokeUserDevices(context.Context, RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

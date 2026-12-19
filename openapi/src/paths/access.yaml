@@ -235,7 +235,8 @@ user-disable:
       `403` with `delegation_self` (a user cannot disable themselves), `not_dominant` (the caller
       cannot assign every right the user holds, v16 11.8), `delegation_last_admin` (the last active
       administrator) or `restricted_actor` (v16 11.17); each is recorded in the audit log.
-      An account already disabled is `409 no_change`.
+      An account already disabled is `409 no_change`. The reason code is recorded in the audit
+      log; the optional note only in the account's status history (D-06).
     security: *unsafe
     x-acube-authorization: *usersManage
     x-acube-rate-limit: standard-write
@@ -248,7 +249,8 @@ user-disable:
           schema:
             $ref: "../components/access.yaml#/DisableUserRequest"
           example:
-            reason: Left the organization.
+            reason: long_leave
+            note: On sabbatical until March.
     responses:
       <<: *guarded
       "200":
@@ -275,13 +277,23 @@ user-enable:
     description: >-
       Allows sign-in again. Old sessions stay revoked. Re-enabling a protected account (an
       administrator, or one holding sensitive rights) needs a second approval, so a request is
-      created instead (`202`, v16 11.13). Refusals are `403` with `delegation_self` or `not_dominant`;
-      an account already enabled is `409 no_change`.
+      created instead (`202`, v16 11.13), which keeps the reason and note until it is approved.
+      Refusals are `403` with `delegation_self` or `not_dominant`; an account already enabled is
+      `409 no_change`. The reason code is recorded in the audit log; the optional note only in the
+      account's status history (D-06).
     security: *unsafe
     x-acube-authorization: *usersManage
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: personal
     x-acube-audit: user.enabled
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/EnableUserRequest"
+          example:
+            reason: returned
     responses:
       <<: *guarded
       "200":
@@ -304,6 +316,41 @@ user-enable:
               status: pending
       "404": *r404
       "409": *r409
+      "422": *r422
+
+user-status-changes:
+  parameters: *userParam
+  get:
+    operationId: listUserStatusChanges
+    tags: [Access]
+    summary: Sign-in status history
+    description: >-
+      Why the user's sign-in was disabled or enabled, newest first, at most 100 entries, with the
+      optional notes (owner decision D-06). Only for a holder of `users.manage`; a user outside the
+      caller's branches is `404`.
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The status history.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserStatusChangeList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000217b1
+                  status: disabled
+                  reason: long_leave
+                  note: On sabbatical until March.
+                  changedBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+                  changedAt: "2026-12-06T06:00:00Z"
+                  requestId: null
+      "404": *r404
 
 user-sessions:
   parameters: *userParam

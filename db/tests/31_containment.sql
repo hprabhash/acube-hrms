@@ -46,7 +46,7 @@ GRANT EXECUTE ON FUNCTION pg_temp.res(app.action_outcome) TO acube_app;
 -- z1 recovers t1 and t2 (protected admins: z2 approves), so z1 is restricted for both.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT (app.admin_request_account_action(:'t1', 'reactivate', NULL)).result_id AS r1, (app.admin_request_account_action(:'t2', 'reactivate', NULL)).result_id AS r2 \gset
+SELECT (app.admin_request_account_action(:'t1', 'reactivate', '{"reason":"returned"}')).result_id AS r1, (app.admin_request_account_action(:'t2', 'reactivate', '{"reason":"returned"}')).result_id AS r2 \gset
 COMMIT;
 SELECT target_rights_digest AS g1 FROM account_action_requests WHERE id = :'r1' \gset
 SELECT target_rights_digest AS g2 FROM account_action_requests WHERE id = :'r2' \gset
@@ -72,7 +72,7 @@ COMMIT;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
 SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', :'t1', 'contain_disable', '{"x":1}'), '22023', 'containment takes no change');
-SELECT pg_temp.res(app.admin_set_user_status(:'t1', 'disabled')) AS direct \gset
+SELECT pg_temp.res(app.admin_set_user_status(:'t1', 'disabled', 'other', NULL)) AS direct \gset
 SELECT (app.admin_request_account_action(:'t1', 'contain_revoke_sessions', NULL)).result_id AS rs \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'direct'::text, 'refused/restricted_actor', 'the restricted actor cannot disable directly');
@@ -140,6 +140,11 @@ SELECT 1 AS bound FROM app.bind_session(repeat('d3', 32)) \gset
 SELECT pg_temp.res(app.admin_approve_account_action(:'rd', :'gd')) AS apd \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'apd'::text || ' ' || (SELECT status FROM users WHERE id = :'t1'), 'done/- disabled', 'the target is disabled');
+-- D-06 (00109): a containment disable is recorded as a suspected compromise, with its request.
+SELECT pg_temp.assert_eq((SELECT reason || '|' || (account_action_request_id = :'rd') || '|' || (note IS NULL) FROM user_status_changes
+                          WHERE user_id = :'t1' AND status = 'disabled'), 'suspected_compromise|true|true', 'containment records its reason');
+SELECT pg_temp.assert_eq((SELECT details::text FROM audit_events WHERE action = 'user.disabled' AND entity_id = :'t1'),
+  '{"reason_code": "suspected_compromise"}', 'and audits it');
 
 -- Disabling a user who is no longer active: conflict, nothing filed.
 BEGIN; SET LOCAL ROLE acube_app;

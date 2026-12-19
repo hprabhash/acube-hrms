@@ -110,6 +110,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000216a1` | Karthik Raman's live session (IMP-216) | signed in this morning, last active a minute ago |
 | `00000000-0000-7000-8000-0000000217a1` | A request to re-enable Karthik Raman's sign-in (IMP-217) | asked by Asha A, waiting for a second administrator |
 | `00000000-0000-7000-8000-0000000217a2` | A request to change Meera Iyer's sign-in email (D-03, Z-05) | asked by Asha A, waiting for a second administrator |
+| `00000000-0000-7000-8000-0000000217b1` | An entry in a person's sign-in status history: disabled for long leave (D-06, Z-06) | recorded by Asha A, with a note |
 | `00000000-0000-7000-8000-0000000218a1` | A request to give the Project manager role records viewing (IMP-218) | asked by Asha A, waiting for a second administrator |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

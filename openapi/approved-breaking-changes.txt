@@ -36,3 +36,7 @@ GET /employees/{employeeId}/documents added the new `policy_document` enum value
 POST /employees/{employeeId}/documents added the new `policy_document` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `policy_document` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `policy_document` enum value to the `purpose` response property for the response status `200`
+
+# Z-06 (owner decision D-06, 2026-12-20; KL-6, KL-74): disabling and enabling sign-in name a reason from a fixed list, and may add a note that is kept out of the audit log. The free-text disable reason becomes a code, and enabling needs a body with its reason. Approved by the owner's "yes" to Decision 7 of the zero-open-items queue; no external clients exist, and the web client changes in the same commit.
+POST /users/{userId}/disable request property `reason` was restricted to a list of enum values
+POST /users/{userId}/enable added required request body

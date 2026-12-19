@@ -327,32 +327,33 @@ func TestDisableEnableAndSignOut(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/auth/session", cs, nil), 401, "Chitra after sign-out")
 
 	cs = e.SignIn("chitra@tenant-a.example")
-	u := apitest.JSON[account](t, e.Do(http.MethodPost, base+"/disable", s, map[string]any{"reason": "Left the organisation."}), 200)
+	u := apitest.JSON[account](t, e.Do(http.MethodPost, base+"/disable", s, map[string]any{"reason": "left_company"}), 200)
 	if u.Status != "disabled" || u.DisabledAt == nil {
 		t.Fatalf("disabled %+v", u)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/auth/session", cs, nil), 401, "Chitra after disable")
-	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, base+"/disable", s, map[string]any{"reason": "Again."}), 409); p.Code != "no_change" {
+	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, base+"/disable", s, map[string]any{"reason": "left_company"}), 409); p.Code != "no_change" {
 		t.Fatalf("disable again: %s", p.Code)
 	}
 	apitest.Status(t, e.Do(http.MethodPost, base+"/disable", s, map[string]any{"reason": ""}), 422, "empty reason")
+	apitest.Status(t, e.Do(http.MethodPost, base+"/disable", s, map[string]any{"reason": "Left the organisation."}), 422, "a reason outside the list (D-06)")
 
-	u = apitest.JSON[account](t, e.Do(http.MethodPost, base+"/enable", s, nil), 200)
+	u = apitest.JSON[account](t, e.Do(http.MethodPost, base+"/enable", s, map[string]any{"reason": "returned"}), 200)
 	if u.Status != "active" || u.DisabledAt != nil {
 		t.Fatalf("enabled %+v", u)
 	}
-	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, base+"/enable", s, nil), 409); p.Code != "no_change" {
+	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, base+"/enable", s, map[string]any{"reason": "returned"}), 409); p.Code != "no_change" {
 		t.Fatalf("enable again: %s", p.Code)
 	}
 
 	// Not yourself; not another company's user; not without users.manage.
-	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, "/api/v1/users/"+apitest.UserA1+"/disable", s, map[string]any{"reason": "x"}), 403); p.Code != "delegation_self" {
+	if p := apitest.JSON[problem](t, e.Do(http.MethodPost, "/api/v1/users/"+apitest.UserA1+"/disable", s, map[string]any{"reason": "other"}), 403); p.Code != "delegation_self" {
 		t.Fatalf("self disable: %s", p.Code)
 	}
-	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+apitest.UserB1+"/disable", s, map[string]any{"reason": "x"}), 404, "foreign disable")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+apitest.UserB1+"/disable", s, map[string]any{"reason": "other"}), 404, "foreign disable")
 	apitest.Status(t, e.Do(http.MethodDelete, "/api/v1/users/"+apitest.UserB1+"/sessions", s, nil), 404, "foreign sign-out")
 	cs = e.SignIn("chitra@tenant-a.example")
-	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+apitest.UserA1+"/disable", cs, map[string]any{"reason": "x"}), 403, "disable without users.manage")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/users/"+apitest.UserA1+"/disable", cs, map[string]any{"reason": "other"}), 403, "disable without users.manage")
 }
 
 // An administrator without a verified session holds no permission (v16 11.5).

@@ -419,8 +419,15 @@ func (h *Handlers) DisableUser(ctx context.Context, req api.DisableUserRequestOb
 		if err := module.Need(ctx, tx, usersManage); err != nil {
 			return err
 		}
-		// The reason is required by the contract but not yet stored (KL-74).
-		o, err := scanOutcome(tx.QueryRow(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_set_user_status($1, 'disabled')`, req.UserId))
+		// D-06: the reason code goes to the audit log; the note only to the status history. A
+		// missing body gives an empty reason, which the database refuses.
+		var reason string
+		var note *string
+		if req.Body != nil {
+			reason, note = string(req.Body.Reason), req.Body.Note
+		}
+		o, err := scanOutcome(tx.QueryRow(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_set_user_status($1, 'disabled', $2, $3)`,
+			req.UserId, reason, note))
 		if err != nil {
 			return err
 		}
@@ -447,7 +454,13 @@ func (h *Handlers) EnableUser(ctx context.Context, req api.EnableUserRequestObje
 		if err := module.Need(ctx, tx, usersManage); err != nil {
 			return err
 		}
-		o, err := scanOutcome(tx.QueryRow(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_set_user_status($1, 'active')`, req.UserId))
+		var reason string
+		var note *string
+		if req.Body != nil {
+			reason, note = string(req.Body.Reason), req.Body.Note
+		}
+		o, err := scanOutcome(tx.QueryRow(ctx, `SELECT outcome, reason_code, result_id FROM app.admin_set_user_status($1, 'active', $2, $3)`,
+			req.UserId, reason, note))
 		if err != nil {
 			return err
 		}

@@ -3206,3 +3206,26 @@ See `docs/testing/TEST_REPORT.md`.
   - `bash db/scripts/test.sh`: 130 test files (129 passed) and 11 structural checks; the migrations went up, down to zero and up again, and every Down guard refused a non-test database. Test 25 failed on the first run (its pinned default rights did not yet list the new right). It was fixed and then passed alone against the same template.
   - Data dictionary regenerated; `check-sqlc.sh`: 141 queries type-check.
   - Full Go integration suite (`go test -tags integration -count=1 -p 2 ./...`): 63 packages passed. `internal/access` failed in TestPermissionsAndRoles, which pins the catalogue at 55 codes and the Organization admin's may-assign list at 55. Both now pin 56 and assert that `users.recovery.manage` is sensitive. The package was then rerun alone and passed.
+
+## Z-06 (D-06; KL-6, KL-74), 2026-12-20
+
+- **Red first:**
+  - Database: test 131 failed before 00109 ("no status change without a reason: the two-argument form is gone"). The first red run stopped earlier, on the missing test mailer key; the test now loads it as test 130 does.
+  - Web: four users-roles tests failed before the change: the reason list and note, the enable dialog, the sign-in history, and the search test that used the old reason field.
+  - Go: TestStatusReasons was written after the handlers, not before; it covers the 422 and 415 refusals, the audit details, the note's absence from the audit log, and the history's contents and access.
+- **Green:**
+  - Database tests 131, 10, 14, 16, 19, 25, 29, 30 and 31 against 00109.
+  - Go: `internal/access` (TestStatusReasons, TestDisableEnableAndSignOut, TestAccountActionRequests) and the demo test in `internal/serve`, against the Go template rebuilt at 109.
+  - Web: `features/access` (58 tests); tsc and `npm run lint` clean.
+  - Real API: access.spec and security-requests.spec on desktop-light and mobile-dark (6 passed). A first run used the previous web build (`E2E_SKIP_BUILD=1`) and failed on the old free-text field; the rerun rebuilt the web app.
+  - Contract: all checks pass. The two breaking changes (the disable `reason` became a code list; enable needs a body) are listed in `openapi/approved-breaking-changes.txt` under D-06.
+- **Changed tests:**
+  - Tests 19, 29, 30 and 31, and the Go tests that disable or enable, now send a reason code; the old free-text reasons are no longer valid.
+  - Test 10 lists `list_user_status_changes`, with the fingerprint `555 c69d5b2db859dc198b258c0620d1582c`.
+  - Test 31 also checks that containment records `suspected_compromise`.
+- **Full runs:**
+  - `bash db/scripts/test.sh`: 131 test files; 130 passed. Two failures were found and fixed:
+    - **Test 131.** Its last section bound a session of an employee the test had already disabled, which had ended that session. The local single-file runner had hidden this: it printed only lines containing PASS, ERROR or FAIL, and psql's "no rows returned for \gset" contains none of them. The test now uses a third employee who is never disabled. The runner now prints every message and its exit status. The other tests changed in Z-05 and Z-06 passed in the full suites, which report every failure.
+    - **The two-connection checks.** `db/tests/two-connection.sh` still called the two-argument status function. It now passes a reason. Test 131 and the two-connection checks then passed alone against the same template.
+  - Data dictionary regenerated, with `user_status_changes` grouped under identity and access and marked personal; `check-sqlc.sh` passes (141 queries), as do the query, permission-code and audit-name checks.
+  - Full Go integration suite (`go test -tags integration -count=1 -p 2 ./...`) against the template at 109: all 64 packages passed.

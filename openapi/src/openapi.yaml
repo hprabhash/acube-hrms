@@ -179,6 +179,8 @@ paths:
     $ref: paths/access.yaml#/user-disable
   /users/{userId}/enable:
     $ref: paths/access.yaml#/user-enable
+  /users/{userId}/status-changes:
+    $ref: paths/access.yaml#/user-status-changes
   /users/{userId}/sessions:
     $ref: paths/access.yaml#/user-sessions
   /users/{userId}/trusted-devices:

@@ -333,7 +333,7 @@ describe("PeoplePanel", () => {
     expect(within(within(panel).getByRole("table", { name: "Grants" })).queryByRole("row", { name: /Project manager/ })).toBeNull();
   });
 
-  it("disables sign-in with a reason, and shows a refusal's reason", async () => {
+  it("disables sign-in with a reason from the list and an optional note, and shows a refusal's reason (D-06)", async () => {
     let refuse = true;
     const { api, calls } = server({
       on: (c) =>
@@ -348,9 +348,21 @@ describe("PeoplePanel", () => {
     await user.click(await within(panel).findByRole("button", { name: "Disable sign-in" }));
     const dialog = screen.getByRole("dialog", { name: "Disable Chitra C's sign-in?" });
     await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
-    expect(within(dialog).getByText("Enter a reason.")).toBeTruthy();
-    await user.type(within(dialog).getByLabelText("Reason"), "Left the organisation.");
-    expect(within(dialog).getByText("22 / 500")).toBeTruthy();
+    expect(within(dialog).getByText("Choose a reason.")).toBeTruthy();
+    const reason = within(dialog).getByRole("combobox", { name: "Reason" });
+    expect(within(reason).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Choose a reason",
+      "Left the company",
+      "Long leave or sabbatical",
+      "Suspected compromise",
+      "Policy or security breach",
+      "Duplicate or wrong account",
+      "Other",
+    ]);
+    await user.selectOptions(reason, "Left the company");
+    await user.type(within(dialog).getByLabelText("Note (optional)"), "Moved abroad.");
+    expect(within(dialog).getByText("13 / 500")).toBeTruthy();
+    expect(within(dialog).getByText(/not in the audit log/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
     expect((await within(dialog).findByRole("alert")).textContent).toMatch(/administrator must remain/);
     refuse = false;
@@ -358,7 +370,7 @@ describe("PeoplePanel", () => {
     expect((await within(panel).findByRole("status")).textContent).toMatch(/sign-in is disabled/);
     expect(within(panel).getByText("Disabled")).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Enable sign-in" })).toBeTruthy();
-    expect(calls.filter((c) => c.url.endsWith("/disable")).at(-1)?.body).toEqual({ reason: "Left the organisation." });
+    expect(calls.filter((c) => c.url.endsWith("/disable")).at(-1)?.body).toEqual({ reason: "left_company", note: "Moved abroad." });
   });
 
   it("re-enabling may need a second approval; signing out everywhere is confirmed", async () => {
@@ -370,11 +382,51 @@ describe("PeoplePanel", () => {
     render(<PeoplePanel api={api} selfId="u-asha" />);
     const { user, panel } = await openPerson("Chitra C");
     await user.click(await within(panel).findByRole("button", { name: "Enable sign-in" }));
+    const dialog = screen.getByRole("dialog", { name: "Enable Chitra C's sign-in?" });
+    await user.click(within(dialog).getByRole("button", { name: "Enable sign-in" }));
+    expect(within(dialog).getByText("Choose a reason.")).toBeTruthy();
+    const reason = within(dialog).getByRole("combobox", { name: "Reason" });
+    expect(within(reason).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Choose a reason",
+      "Returned",
+      "Issue resolved",
+      "Disabled by mistake",
+      "Other",
+    ]);
+    await user.selectOptions(reason, "Returned");
+    await user.click(within(dialog).getByRole("button", { name: "Enable sign-in" }));
     expect((await within(panel).findByRole("status")).textContent).toMatch(/second approval/);
+    expect(calls.filter((c) => c.url.endsWith("/enable")).at(-1)?.body).toEqual({ reason: "returned" });
     await user.click(within(panel).getByRole("button", { name: "Sign out everywhere" }));
     await user.click(within(screen.getByRole("dialog", { name: "Sign Chitra C out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
     expect((await within(panel).findByRole("status")).textContent).toMatch(/signed out of every session/);
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/users/u-chitra/sessions")).toBe(true);
+  });
+
+  // Z-06 (D-06): the sign-in history, with notes, for holders of users.manage only.
+  it("shows the sign-in history with reasons and notes to a holder of users.manage", async () => {
+    const history = {
+      data: [
+        { id: "s2", status: "active", reason: "returned", note: null, changedBy: { id: "u-asha", displayName: "Asha A" }, changedAt: "2026-12-12T09:00:00Z", requestId: null },
+        { id: "s1", status: "disabled", reason: "long_leave", note: "On sabbatical until March.", changedBy: { id: "u-asha", displayName: "Asha A" }, changedAt: "2026-12-11T10:00:00Z", requestId: null },
+      ],
+    };
+    const { api, calls } = server({ on: (c) => (c.url === "/users/u-chitra/status-changes" ? [200, history] : undefined) });
+    const { unmount } = render(<PeoplePanel api={api} selfId="u-asha" />);
+    let opened = await openPerson("Chitra C");
+    await within(opened.panel).findByRole("button", { name: "Disable sign-in" });
+    expect(within(opened.panel).queryByRole("list", { name: "Sign-in history" })).toBeNull();
+    expect(calls.some((c) => c.url.endsWith("/status-changes"))).toBe(false);
+    unmount();
+    render(<PeoplePanel api={api} selfId="u-asha" canManage timeZone="Asia/Kolkata" />);
+    opened = await openPerson("Chitra C");
+    const list = await within(opened.panel).findByRole("list", { name: "Sign-in history" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]!.textContent).toMatch(/Enabled · Returned/);
+    expect(items[0]!.textContent).toMatch(/Asha A/);
+    expect(items[1]!.textContent).toMatch(/Disabled · Long leave or sabbatical/);
+    expect(items[1]!.textContent).toMatch(/On sabbatical until March\./);
   });
 
   // Z-05 (D-03, KL-19): forgetting trusted browsers and the three account recoveries.
@@ -510,7 +562,7 @@ describe("PeoplePanel", () => {
     const { user, panel } = await openPerson("Chitra C");
     await user.click(await within(panel).findByRole("button", { name: "Disable sign-in" }));
     const dialog = screen.getByRole("dialog", { name: "Disable Chitra C's sign-in?" });
-    await user.type(within(dialog).getByLabelText("Reason"), "Left.");
+    await user.selectOptions(within(dialog).getByRole("combobox", { name: "Reason" }), "Other");
     await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
     await within(panel).findByRole("status");
     expect(within(screen.getByRole("table", { name: "People list" }).querySelector("tbody")!).getByRole("row", { name: /Chitra C/ }).textContent).toMatch(/Disabled/);

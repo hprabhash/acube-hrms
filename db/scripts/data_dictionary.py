@@ -17,7 +17,7 @@ GROUPS = [
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
-     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts idempotency_keys"),
+     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_change_requests"),
     ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
@@ -54,7 +54,7 @@ _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events notifications "
     "notification_deliveries email_test_sends notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
-    "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
+    "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections attendance_flags employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_reminders leave_requests leave_adjustments "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items "

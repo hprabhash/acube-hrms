@@ -759,3 +759,14 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R5 (checked):** a pending email change checks the address again at approval. An address taken while the request waited is refused, and nothing changes (test 130).
 - **R6 (checked):** an email change voids unused password-reset links, which were sent to the old address, so the old mailbox cannot take the account back. The old-address notice carries no link and never names the new address.
 - **R7 (checked):** the database requires `set_email` on every `change_email` restriction row, and the guard trigger now freezes it. Tests 32, 33 and 42, which wrote such rows directly, now supply the address; their assertions are unchanged.
+
+## Z-06 (D-06; KL-6, KL-74), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (fixed during the unit):** the first draft also put `request_id` in the details of `user.enabled` and `user.disabled`. D-06 approves only `reason_code` for these names, and inventing an audit field is not allowed, so the request id is kept on the history row instead.
+- **R2 (checked):** no caller can change a status without a reason. The two-argument `admin_set_user_status` is dropped, not overloaded, and the workflow's `reactivate` validates its change the same way. Database tests 19, 29, 30 and 31 were moved to the new form. Their assertions are unchanged, apart from two format-string calls in test 29, which now carry a reason so that the permission check they test is still the one that fires.
+- **R3 (checked):** the note never reaches the audit log. Database test 131 and TestStatusReasons search all of a company's audit details for the note's text. The table has no runtime grants, so the note is read only through `app.list_user_status_changes`, which needs users.manage covering the person (ACB04 otherwise). The API answers 403 without users.manage and 404 outside the caller's branches.
+- **R4 (checked):** a re-enable waiting for a second administrator keeps its reason and note in the request's `change`. They are recorded at approval with the requester as `changed_by`, because the requester gave the reason. The request list still shows only the address of an email change, so an approver does not see the note there; it appears in the person's history once approved.
+- **R5 (accepted):** a request with no JSON body is 415 (the API's rule for every write), and an empty object is 422. TestStatusReasons asserts both.
+- **R6 (checked):** a containment disable is recorded as `suspected_compromise`, which is what containment is for (v16 11.17). D-06's list includes the code.

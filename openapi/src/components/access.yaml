@@ -114,10 +114,67 @@ DisableUserRequest:
   required: [reason]
   properties:
     reason:
+      $ref: "#/DisableReason"
+    note:
+      $ref: "#/StatusNote"
+DisableReason:
+  type: string
+  enum: [left_company, long_leave, suspected_compromise, policy_breach, duplicate_account, other]
+  description: Why sign-in is disabled (owner decision D-06); recorded in the audit log.
+EnableUserRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      $ref: "#/EnableReason"
+    note:
+      $ref: "#/StatusNote"
+EnableReason:
+  type: string
+  enum: [returned, issue_resolved, disabled_by_mistake, other]
+  description: Why sign-in is enabled again (owner decision D-06); recorded in the audit log.
+StatusNote:
+  type: [string, "null"]
+  maxLength: 500
+  description: >-
+    Optional. Kept in the account's status history, readable only by holders of `users.manage`
+    covering the user; never in the audit log (D-06). Surrounding spaces are removed; a blank
+    note is none.
+UserStatusChange:
+  type: object
+  additionalProperties: false
+  required: [id, status, reason, note, changedBy, changedAt, requestId]
+  properties:
+    id: { type: string, format: uuid }
+    status: { type: string, enum: [active, disabled] }
+    reason:
       type: string
-      minLength: 1
-      maxLength: 500
-      description: Recorded in the audit log.
+      enum: [left_company, long_leave, suspected_compromise, policy_breach, duplicate_account, other, returned, issue_resolved, disabled_by_mistake]
+      description: A DisableReason for `disabled`, an EnableReason for `active`. A containment disable is `suspected_compromise`.
+    note: { type: [string, "null"], maxLength: 500 }
+    changedBy:
+      type: object
+      additionalProperties: false
+      required: [id, displayName]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+    changedAt: { type: string, format: date-time }
+    requestId:
+      type: [string, "null"]
+      format: uuid
+      description: The account-action request a second administrator approved, if any.
+UserStatusChangeList:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 100
+      items:
+        $ref: "#/UserStatusChange"
 UserRole:
   type: object
   required: [id, role, allBranches, branchIds]

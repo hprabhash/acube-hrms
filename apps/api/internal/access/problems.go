@@ -45,5 +45,6 @@ func (x problem) VisitCancelRoleChangeRequestResponse(w http.ResponseWriter) err
 func (x problem) VisitSignOutEveryoneResponse(w http.ResponseWriter) error         { return x.Write(w) }
 
 // Account recovery and trusted browsers (Z-05; D-03, KL-19).
-func (x problem) VisitRecoverUserAccountResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitRecoverUserAccountResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListUserStatusChangesResponse(w http.ResponseWriter) error { return x.Write(w) }

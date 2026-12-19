@@ -35,14 +35,21 @@ export const grantRole = (api: ApiClient, userId: string, body: Schemas["UserRol
 export const revokeRole = (api: ApiClient, userId: string, userRoleId: string) =>
   call<undefined>(() => api.DELETE("/users/{userId}/roles/{userRoleId}", { params: { path: { userId, userRoleId } } }));
 
-export const disableUser = (api: ApiClient, userId: string, reason: string) =>
-  call<Account>(() => api.POST("/users/{userId}/disable", { params: { path: { userId } }, body: { reason } }));
+/** Disabling and enabling name a reason from a fixed list, with an optional note kept out of the audit log (D-06). */
+export type DisableBody = Schemas["DisableUserRequest"];
+export type EnableBody = Schemas["EnableUserRequest"];
+export const disableUser = (api: ApiClient, userId: string, body: DisableBody) =>
+  call<Account>(() => api.POST("/users/{userId}/disable", { params: { path: { userId } }, body }));
 /** Replaces a role's permission set, bound to its version (IMP-218): the role (200) or a request (202). */
 export type PermissionPair = Schemas["PermissionPair"];
 export const changeRolePermissions = (api: ApiClient, roleId: string, version: number, permissions: PermissionPair[]) =>
   call<Role | Pending>(() => api.PUT("/roles/{roleId}/permissions", { params: { path: { roleId } }, body: { version, permissions } }));
-export const enableUser = (api: ApiClient, userId: string) =>
-  call<Account | Pending>(() => api.POST("/users/{userId}/enable", { params: { path: { userId } } }));
+export const enableUser = (api: ApiClient, userId: string, body: EnableBody) =>
+  call<Account | Pending>(() => api.POST("/users/{userId}/enable", { params: { path: { userId } }, body }));
+/** Why a person's sign-in was disabled or enabled, newest first, notes included (D-06; users.manage). */
+export type StatusChange = Schemas["UserStatusChange"];
+export const listStatusChanges = async (api: ApiClient, userId: string) =>
+  rows<StatusChange>(await call(() => api.GET("/users/{userId}/status-changes", { params: { path: { userId } } })));
 export const signOutEverywhere = (api: ApiClient, userId: string) =>
   call<undefined>(() => api.DELETE("/users/{userId}/sessions", { params: { path: { userId } } }));
 /** Ends every trusted browser of a person (KL-19): their next sign-in asks for two-step again. */

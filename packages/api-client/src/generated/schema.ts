@@ -8032,7 +8032,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Disable sign-in
-         * @description Blocks sign-in and revokes every session and trusted browser at once (AUTH-013). Refusals are `403` with `delegation_self` (a user cannot disable themselves), `not_dominant` (the caller cannot assign every right the user holds, v16 11.8), `delegation_last_admin` (the last active administrator) or `restricted_actor` (v16 11.17); each is recorded in the audit log. An account already disabled is `409 no_change`.
+         * @description Blocks sign-in and revokes every session and trusted browser at once (AUTH-013). Refusals are `403` with `delegation_self` (a user cannot disable themselves), `not_dominant` (the caller cannot assign every right the user holds, v16 11.8), `delegation_last_admin` (the last active administrator) or `restricted_actor` (v16 11.17); each is recorded in the audit log. An account already disabled is `409 no_change`. The reason code is recorded in the audit log; the optional note only in the account's status history (D-06).
          */
         readonly post: operations["disableUser"];
         readonly delete?: never;
@@ -8054,7 +8054,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Enable sign-in
-         * @description Allows sign-in again. Old sessions stay revoked. Re-enabling a protected account (an administrator, or one holding sensitive rights) needs a second approval, so a request is created instead (`202`, v16 11.13). Refusals are `403` with `delegation_self` or `not_dominant`; an account already enabled is `409 no_change`.
+         * @description Allows sign-in again. Old sessions stay revoked. Re-enabling a protected account (an administrator, or one holding sensitive rights) needs a second approval, so a request is created instead (`202`, v16 11.13), which keeps the reason and note until it is approved. Refusals are `403` with `delegation_self` or `not_dominant`; an account already enabled is `409 no_change`. The reason code is recorded in the audit log; the optional note only in the account's status history (D-06).
          */
         readonly post: operations["enableUser"];
         readonly delete?: never;
@@ -8151,6 +8151,28 @@ export type paths = {
          * @description Revokes all of the user's sessions immediately. Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor`, recorded in the audit log.
          */
         readonly delete: operations["revokeUserSessions"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/users/{userId}/status-changes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Sign-in status history
+         * @description Why the user's sign-in was disabled or enabled, newest first, at most 100 entries, with the optional notes (owner decision D-06). Only for a holder of `users.manage`; a user outside the caller's branches is `404`.
+         */
+        readonly get: operations["listUserStatusChanges"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -9747,9 +9769,14 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        /**
+         * @description Why sign-in is disabled (owner decision D-06); recorded in the audit log.
+         * @enum {string}
+         */
+        readonly DisableReason: "left_company" | "long_leave" | "suspected_compromise" | "policy_breach" | "duplicate_account" | "other";
         readonly DisableUserRequest: {
-            /** @description Recorded in the audit log. */
-            readonly reason: string;
+            readonly note?: components["schemas"]["StatusNote"];
+            readonly reason: components["schemas"]["DisableReason"];
         };
         readonly DocumentPerson: {
             readonly name: string;
@@ -10102,6 +10129,15 @@ export type components = {
             readonly status: components["schemas"]["EmployeeStatus"];
             /** Format: email */
             readonly workEmail: string | null;
+        };
+        /**
+         * @description Why sign-in is enabled again (owner decision D-06); recorded in the audit log.
+         * @enum {string}
+         */
+        readonly EnableReason: "returned" | "issue_resolved" | "disabled_by_mistake" | "other";
+        readonly EnableUserRequest: {
+            readonly note?: components["schemas"]["StatusNote"];
+            readonly reason: components["schemas"]["EnableReason"];
         };
         /**
          * @description `first_half`: the last day ends at the midday break.
@@ -14139,6 +14175,8 @@ export type components = {
             readonly source: string;
             readonly stateCode: string;
         };
+        /** @description Optional. Kept in the account's status history, readable only by holders of `users.manage` covering the user; never in the audit log (D-06). Surrounding spaces are removed; a blank note is none. */
+        readonly StatusNote: string | null;
         readonly StatutoryDue: {
             /** @enum {string} */
             readonly code: "EPF" | "ESI" | "PT" | "LWF" | "TDS";
@@ -15072,6 +15110,33 @@ export type components = {
         };
         readonly UserRoleList: {
             readonly data: readonly components["schemas"]["UserRole"][];
+        };
+        readonly UserStatusChange: {
+            /** Format: date-time */
+            readonly changedAt: string;
+            readonly changedBy: {
+                readonly displayName: string;
+                /** Format: uuid */
+                readonly id: string;
+            };
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string | null;
+            /**
+             * @description A DisableReason for `disabled`, an EnableReason for `active`. A containment disable is `suspected_compromise`.
+             * @enum {string}
+             */
+            readonly reason: "left_company" | "long_leave" | "suspected_compromise" | "policy_breach" | "duplicate_account" | "other" | "returned" | "issue_resolved" | "disabled_by_mistake";
+            /**
+             * Format: uuid
+             * @description The account-action request a second administrator approved, if any.
+             */
+            readonly requestId: string | null;
+            /** @enum {string} */
+            readonly status: "active" | "disabled";
+        };
+        readonly UserStatusChangeList: {
+            readonly data: readonly components["schemas"]["UserStatusChange"][];
         };
         readonly VariablePay: {
             readonly component: {
@@ -45069,7 +45134,8 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "reason": "Left the organization."
+                 *       "reason": "long_leave",
+                 *       "note": "On sabbatical until March."
                  *     }
                  */
                 readonly "application/json": components["schemas"]["DisableUserRequest"];
@@ -45119,7 +45185,16 @@ export interface operations {
             };
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "returned"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EnableUserRequest"];
+            };
+        };
         readonly responses: {
             /** @description Enabled. */
             readonly 200: {
@@ -45166,6 +45241,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -45396,6 +45472,52 @@ export interface operations {
         readonly requestBody?: never;
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listUserStatusChanges: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The status history. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000217b1",
+                     *           "status": "disabled",
+                     *           "reason": "long_leave",
+                     *           "note": "On sabbatical until March.",
+                     *           "changedBy": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "changedAt": "2026-12-06T06:00:00Z",
+                     *           "requestId": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["UserStatusChangeList"];
+                };
+            };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];

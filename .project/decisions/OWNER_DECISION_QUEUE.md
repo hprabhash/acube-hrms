@@ -25,7 +25,7 @@ Tags: **L** legal compliance, **S** security, **F** financial correctness, **A**
 | D-03 | Who may change a user's sign-in email, reset their authenticator or unlink their Google account | S | KL-18 | Answered; built (Z-05) | New "Recover user accounts" permission, org admin only, second admin for admin targets (2026-12-20) |
 | D-04 | How failed re-checks of a password or code count toward locking an account | S | KL-51, KL-53 | Answered | Close both: shared lockout; password before enrolment; owner emailed (2026-12-20) |
 | D-05 | Linking a new user invitation to an employee record | S A | KL-10 | Answered | Branch HR may send first invitations for their branch, work email only, Employee role only (2026-12-20) |
-| D-06 | Keeping the reason when an account is disabled | S | KL-6, KL-74 | Answered | Fixed reason list in audit, optional private note (2026-12-20) |
+| D-06 | Keeping the reason when an account is disabled | S | KL-6, KL-74 | Answered; built (Z-06) | Fixed reason list in audit, optional private note (2026-12-20) |
 | D-07 | Edge rules for platform administrators: second admin, clearance, grant requests and the notices sent | S | KL-7, 8, 9, 12, 13, 14, 15, 17, 22, 23 | Answered | All ten rules as recommended (2026-12-20) |
 | D-08 | Limits on uploads and exports, and security alert thresholds and recipients | S | KL-27 | Answered | Export limits and alert rules as recommended (2026-12-20) |
 | D-09 | Whether email is sent to suspended companies and disabled users | S P | KL-44 | Answered | Skip mail to disabled users and suspended companies; security and suspension notices still sent (2026-12-20) |

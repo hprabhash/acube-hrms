@@ -102,10 +102,11 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
 
-  // Disable sign-in with a reason: the colleague can't sign in.
+  // Disable sign-in with a reason from the list and a note (D-06): the colleague can't sign in.
   await panel.getByRole("button", { name: "Disable sign-in" }).click();
   dialog = page.getByRole("dialog", { name: "Disable Chitra C's sign-in?" });
-  await dialog.getByLabel("Reason").fill("Journey check: leaving the team.");
+  await dialog.getByLabel("Reason").selectOption("Long leave or sabbatical");
+  await dialog.getByLabel("Note (optional)").fill("Journey check: away until March.");
   await dialog.getByRole("button", { name: "Disable sign-in" }).click();
   await expect(panel.getByRole("status")).toContainText("sign-in is disabled");
   const other = await browser.newContext({ ...test.info().project.use });
@@ -114,9 +115,18 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   await expect(colleague.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
   await expect(colleague).toHaveURL(/\/sign-in/);
 
-  // Enable again: the colleague signs in.
+  // The history shows the reason and the note to the administrator.
+  const history = panel.getByRole("list", { name: "Sign-in history" });
+  await expect(history.getByRole("listitem").first()).toContainText("Disabled · Long leave or sabbatical");
+  await expect(history.getByRole("listitem").first()).toContainText("Journey check: away until March.");
+
+  // Enable again with a reason: the colleague signs in.
   await panel.getByRole("button", { name: "Enable sign-in" }).click();
+  dialog = page.getByRole("dialog", { name: "Enable Chitra C's sign-in?" });
+  await dialog.getByLabel("Reason").selectOption("Returned");
+  await dialog.getByRole("button", { name: "Enable sign-in" }).click();
   await expect(panel.getByRole("status")).toContainText("can sign in again");
+  await expect(history.getByRole("listitem").first()).toContainText("Enabled · Returned");
   await signIn(colleague, c.colleague);
   await expect(colleague).toHaveURL(/\/$/);
   await other.close();

@@ -21,8 +21,8 @@ GROUP BY rp.permission_code, r.key, ur.all_branches;
 SELECT (o).outcome::text AS outcome, (o).reason_code::text AS reason_code, (o).result_id::uuid AS result_id FROM (SELECT app.admin_revoke_user_role(@user_role_id) AS o OFFSET 0) AS r; -- OFFSET 0: the call runs exactly once
 
 -- name: AdminSetUserStatus :one
--- Design 11.1, 11.8, 11.13; r5 F.3 typed result (done, pending for a protected reactivation, refused, conflict no_change).
-SELECT (o).outcome::text AS outcome, (o).reason_code::text AS reason_code, (o).result_id::uuid AS result_id FROM (SELECT app.admin_set_user_status(@user_id, @status) AS o OFFSET 0) AS r; -- OFFSET 0: the call runs exactly once
+-- Design 11.1, 11.8, 11.13; r5 F.3 typed result (done, pending for a protected reactivation, refused, conflict no_change); D-06 reason and optional note.
+SELECT (o).outcome::text AS outcome, (o).reason_code::text AS reason_code, (o).result_id::uuid AS result_id FROM (SELECT app.admin_set_user_status(@user_id, @status, @reason, sqlc.narg(note)) AS o OFFSET 0) AS r; -- OFFSET 0: the call runs exactly once
 
 -- name: AdminGrantUserRole :one
 -- Design 11.1, 11.5, 11.7, 11.9, 11.12; r5 F.3 typed result (done, pending, refused, conflict no_change).

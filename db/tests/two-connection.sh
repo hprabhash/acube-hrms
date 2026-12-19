@@ -219,7 +219,7 @@ INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_
   ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f2', sha256(convert_to(repeat('c', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours'),
   ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f3', sha256(convert_to(repeat('d', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
 SQL
-DIS="SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') FROM (SELECT app.admin_set_user_status('%s', 'disabled') AS r) s"
+DIS="SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') FROM (SELECT app.admin_set_user_status('%s', 'disabled', 'other', NULL) AS r) s"
 PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('c', 64))" \
   -c "$(printf "$DIS" 00000000-0000-7000-8000-0000000000f3)" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/d3a.out" 2>&1 &
 sleep 0.4

@@ -104,9 +104,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(r, ',' ORDER BY r) FROM unnest(ARRAY
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions WHERE action IN ('user.role_revoked', 'user.disabled', 'user.enabled')),
   0::bigint, 'moved names left in the application list');
 SELECT pg_temp.assert_eq((SELECT string_agg(p.oid::regprocedure::text, ',' ORDER BY p.oid::regprocedure::text) FROM pg_proc p
-  WHERE p.oid IN ('app.admin_revoke_user_role(uuid)'::regprocedure, 'app.admin_set_user_status(uuid,text)'::regprocedure, 'app.admin_revoke_user_sessions(uuid)'::regprocedure)
+  WHERE p.oid IN ('app.admin_revoke_user_role(uuid)'::regprocedure, 'app.admin_set_user_status(uuid,text,text,text)'::regprocedure, 'app.admin_revoke_user_sessions(uuid)'::regprocedure)
     AND has_function_privilege('acube_app', p.oid, 'EXECUTE') AND p.prorettype = 'app.action_outcome'::regtype),
-  'app.admin_revoke_user_role(uuid),app.admin_revoke_user_sessions(uuid),app.admin_set_user_status(uuid,text)', 'acube_app functions returning app.action_outcome');
+  'app.admin_revoke_user_role(uuid),app.admin_revoke_user_sessions(uuid),app.admin_set_user_status(uuid,text,text,text)', 'acube_app functions returning app.action_outcome');
 SELECT pg_temp.assert_eq((SELECT string_agg(f, ',' ORDER BY f) FROM unnest(ARRAY['app.record_refusal(text,text,uuid,uuid,uuid)', 'app.notify_admins(uuid,text,uuid[])',
     'app.current_user_dominates(uuid)', 'app.active_admin_remains(uuid,uuid,uuid)', 'app.lock_company_for_change(uuid)', 'app.is_protected_target(uuid)']) f
   WHERE has_function_privilege('acube_app', f::regprocedure, 'EXECUTE') OR has_function_privilege('acube_auth', f::regprocedure, 'EXECUTE')
@@ -124,20 +124,20 @@ ROLLBACK;
 SELECT pg_temp.protected_state() AS s0, pg_temp.refusals() AS f0 \gset
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT pg_temp.assert_fails(format('SELECT app.admin_revoke_user_role(%L)', :gemp), 'ACB04', 'revoke without a binding');
-SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L)', :emp, 'disabled'), 'ACB04', 'status without a binding');
+SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L, ''other'', NULL)', :emp, 'disabled'), 'ACB04', 'status without a binding');
 ROLLBACK;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('2', 64)) \gset
 SELECT pg_temp.assert_fails('SELECT app.admin_revoke_user_role(''00000000-0000-7000-8000-0000000000ff'')', 'ACB04', 'revoke an absent grant');
-SELECT pg_temp.assert_fails('SELECT app.admin_set_user_status(''00000000-0000-7000-8000-0000000000b1'', ''disabled'')', 'ACB04', 'disable another company''s user');
+SELECT pg_temp.assert_fails('SELECT app.admin_set_user_status(''00000000-0000-7000-8000-0000000000b1'', ''disabled'', ''other'', NULL)', 'ACB04', 'disable another company''s user');
 SELECT pg_temp.assert_fails('SELECT app.admin_revoke_user_sessions(''00000000-0000-7000-8000-0000000000b1'')', 'ACB04', 'revoke another company''s sessions');
-SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L)', :emp, 'locked'), '22023', 'an unknown status');
-SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L)', :inv, 'disabled'), 'ACB04', 'change an invited user');
+SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L, ''other'', NULL)', :emp, 'locked'), '22023', 'an unknown status');
+SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L, ''other'', NULL)', :inv, 'disabled'), 'ACB04', 'change an invited user');
 COMMIT;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('6', 64)) \gset
 SELECT pg_temp.assert_fails(format('SELECT app.admin_revoke_user_role(%L)', :gadm2), 'ACB04', 'revoke without access.roles.assign');
-SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L)', :adm2, 'disabled'), 'ACB04', 'disable without users.manage');
+SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L, ''other'', NULL)', :adm2, 'disabled'), 'ACB04', 'disable without users.manage');
 COMMIT;
 -- D-5: the rights-changing functions refuse any isolation but read committed.
 BEGIN ISOLATION LEVEL REPEATABLE READ; SET LOCAL ROLE acube_app;
@@ -183,9 +183,9 @@ SELECT pg_temp.assert_eq(pg_temp.recipients('security.action_refused'), trim(bot
 -- Dominance for status and sessions: nar against adm1.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('5', 64)) \gset
-SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res1 FROM (SELECT app.admin_set_user_status(:adm1, 'disabled') AS r) s \gset
+SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res1 FROM (SELECT app.admin_set_user_status(:adm1, 'disabled', 'other', NULL) AS r) s \gset
 SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res2 FROM (SELECT app.admin_revoke_user_sessions(:adm1) AS r) s \gset
-SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res3 FROM (SELECT app.admin_set_user_status(:nar, 'disabled') AS r) s \gset
+SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res3 FROM (SELECT app.admin_set_user_status(:nar, 'disabled', 'other', NULL) AS r) s \gset
 SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res4 FROM (SELECT app.admin_revoke_user_sessions(:nar) AS r) s \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'res1'::text, 'refused/not_dominant', 'disabling a broader user is refused');
@@ -228,7 +228,7 @@ DELETE FROM notifications;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('4', 64)) \gset
 SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res1 FROM (SELECT app.admin_revoke_user_role(:gadm1) AS r) s \gset
-SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res2 FROM (SELECT app.admin_set_user_status(:adm1, 'disabled') AS r) s \gset
+SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res2 FROM (SELECT app.admin_set_user_status(:adm1, 'disabled', 'other', NULL) AS r) s \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'res1'::text, 'refused/delegation_last_admin', 'revoking the last admin grant is refused');
 SELECT pg_temp.assert_eq(:'res2'::text, 'refused/delegation_last_admin', 'disabling the last admin is refused');
@@ -242,7 +242,7 @@ SELECT pg_temp.assert_eq(pg_temp.recipients('security.action_refused'), '', 'no 
 DELETE FROM notifications;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('4', 64)) \gset
-SELECT (r).outcome AS res FROM (SELECT app.admin_set_user_status(:emp, 'disabled') AS r) s \gset
+SELECT (r).outcome AS res FROM (SELECT app.admin_set_user_status(:emp, 'disabled', 'other', NULL) AS r) s \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'res'::text, 'done', 'op disables emp');
 SELECT pg_temp.assert_true((SELECT status = 'disabled' AND disabled_at IS NOT NULL FROM users WHERE id = :emp), 'emp is disabled');
@@ -254,14 +254,14 @@ SELECT pg_temp.assert_eq(pg_temp.recipients('security.access_removed'), trim(bot
 SELECT pg_temp.protected_state() AS s2, (SELECT count(*) FROM audit_events) AS n2 \gset
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('4', 64)) \gset
-SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res FROM (SELECT app.admin_set_user_status(:emp, 'disabled') AS r) s \gset
+SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') AS res FROM (SELECT app.admin_set_user_status(:emp, 'disabled', 'other', NULL) AS r) s \gset
 ROLLBACK;
 SELECT pg_temp.assert_eq(:'res'::text, 'conflict/no_change', 'disabling a disabled user is a conflict');
 SELECT pg_temp.assert_eq(pg_temp.protected_state(), :'s2', 'a conflict changes nothing');
 -- Reactivating an unprotected user is immediate; old sessions stay revoked.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('4', 64)) \gset
-SELECT (r).outcome AS res FROM (SELECT app.admin_set_user_status(:emp, 'active') AS r) s \gset
+SELECT (r).outcome AS res FROM (SELECT app.admin_set_user_status(:emp, 'active', 'returned', NULL) AS r) s \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'res'::text, 'done', 'op reactivates emp');
 SELECT pg_temp.assert_true((SELECT status = 'active' AND disabled_at IS NULL FROM users WHERE id = :emp), 'emp is active');
@@ -278,7 +278,7 @@ UPDATE recovery_restrictions SET cleared_at = now(), cleared_by_auth_event_id = 
 -- D7b it files a pending reactivate request (test 29 covers the workflow).
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('4', 64)) \gset
-SELECT (r).outcome AS res FROM (SELECT app.admin_set_user_status(:sen, 'active') AS r) s \gset
+SELECT (r).outcome AS res FROM (SELECT app.admin_set_user_status(:sen, 'active', 'returned', NULL) AS r) s \gset
 ROLLBACK;
 SELECT pg_temp.assert_eq(:'res'::text, 'pending', 'reactivating a protected target files a request');
 SELECT pg_temp.assert_eq((SELECT status FROM users WHERE id = :sen), 'disabled', 'the protected target stays disabled');
@@ -307,7 +307,7 @@ SELECT 1 AS bound FROM app.bind_session(repeat('5', 64)) \gset
 RESET ROLE;
 UPDATE sessions SET revoked_at = now() WHERE id = '00000000-0000-7000-8000-000000000e34';
 SET LOCAL ROLE acube_app;
-SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L)', :emp, 'disabled'), 'ACB04', 'an actor whose session was revoked after binding');
+SELECT pg_temp.assert_fails(format('SELECT app.admin_set_user_status(%L, %L, ''other'', NULL)', :emp, 'disabled'), 'ACB04', 'an actor whose session was revoked after binding');
 ROLLBACK;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('5', 64)) \gset

@@ -101,10 +101,14 @@ test("a sensitive grant waits for a second administrator, who approves it", asyn
   // IMP-217: Sekar is now a protected account. Disabling is immediate; re-enabling is a request.
   await panel.getByRole("button", { name: "Disable sign-in" }).click();
   const off = page.getByRole("dialog", { name: "Disable Sekar Target's sign-in?" });
-  await off.getByLabel(/Reason/).fill("Laptop reported lost.");
+  await off.getByLabel("Reason").selectOption("Suspected compromise");
+  await off.getByLabel("Note (optional)").fill("Laptop reported lost.");
   await off.getByRole("button", { name: "Disable sign-in" }).click();
   await expect(off).toBeHidden();
   await panel.getByRole("button", { name: "Enable sign-in" }).click();
+  const on = page.getByRole("dialog", { name: "Enable Sekar Target's sign-in?" });
+  await on.getByLabel("Reason").selectOption("Issue resolved");
+  await on.getByRole("button", { name: "Enable sign-in" }).click();
   await expect(panel.getByRole("status")).toContainText("Re-enabling Sekar Target needs a second approval. A request was created under Security requests.");
 
   // The second administrator approves it; Sekar can sign in again.

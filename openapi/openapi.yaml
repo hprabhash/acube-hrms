@@ -3711,7 +3711,7 @@ paths:
       tags:
         - Access
       summary: Disable sign-in
-      description: Blocks sign-in and revokes every session and trusted browser at once (AUTH-013). Refusals are `403` with `delegation_self` (a user cannot disable themselves), `not_dominant` (the caller cannot assign every right the user holds, v16 11.8), `delegation_last_admin` (the last active administrator) or `restricted_actor` (v16 11.17); each is recorded in the audit log. An account already disabled is `409 no_change`.
+      description: Blocks sign-in and revokes every session and trusted browser at once (AUTH-013). Refusals are `403` with `delegation_self` (a user cannot disable themselves), `not_dominant` (the caller cannot assign every right the user holds, v16 11.8), `delegation_last_admin` (the last active administrator) or `restricted_actor` (v16 11.17); each is recorded in the audit log. An account already disabled is `409 no_change`. The reason code is recorded in the audit log; the optional note only in the account's status history (D-06).
       security:
         - session: []
           csrfToken: []
@@ -3731,7 +3731,8 @@ paths:
             schema:
               $ref: "#/components/schemas/DisableUserRequest"
             example:
-              reason: Left the organization.
+              reason: long_leave
+              note: On sabbatical until March.
       responses:
         "200":
           description: Disabled.
@@ -3780,7 +3781,7 @@ paths:
       tags:
         - Access
       summary: Enable sign-in
-      description: Allows sign-in again. Old sessions stay revoked. Re-enabling a protected account (an administrator, or one holding sensitive rights) needs a second approval, so a request is created instead (`202`, v16 11.13). Refusals are `403` with `delegation_self` or `not_dominant`; an account already enabled is `409 no_change`.
+      description: Allows sign-in again. Old sessions stay revoked. Re-enabling a protected account (an administrator, or one holding sensitive rights) needs a second approval, so a request is created instead (`202`, v16 11.13), which keeps the reason and note until it is approved. Refusals are `403` with `delegation_self` or `not_dominant`; an account already enabled is `409 no_change`. The reason code is recorded in the audit log; the optional note only in the account's status history (D-06).
       security:
         - session: []
           csrfToken: []
@@ -3793,6 +3794,14 @@ paths:
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: personal
       x-acube-audit: user.enabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnableUserRequest"
+            example:
+              reason: returned
       responses:
         "200":
           description: Enabled.
@@ -3834,6 +3843,62 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /users/{userId}/status-changes:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listUserStatusChanges
+      tags:
+        - Access
+      summary: Sign-in status history
+      description: Why the user's sign-in was disabled or enabled, newest first, at most 100 entries, with the optional notes (owner decision D-06). Only for a holder of `users.manage`; a user outside the caller's branches is `404`.
+      x-acube-authorization:
+        permission: users.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The user must be in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The status history.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserStatusChangeList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000217b1
+                    status: disabled
+                    reason: long_leave
+                    note: On sabbatical until March.
+                    changedBy:
+                      id: 00000000-0000-7000-8000-0000000000a1
+                      displayName: Asha A
+                    changedAt: "2026-12-06T06:00:00Z"
+                    requestId: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -35828,6 +35893,22 @@ components:
             $ref: "#/components/schemas/UserAccount"
         page:
           $ref: "#/components/schemas/PageInfo"
+    DisableReason:
+      type: string
+      enum:
+        - left_company
+        - long_leave
+        - suspected_compromise
+        - policy_breach
+        - duplicate_account
+        - other
+      description: Why sign-in is disabled (owner decision D-06); recorded in the audit log.
+    StatusNote:
+      type:
+        - string
+        - "null"
+      maxLength: 500
+      description: Optional. Kept in the account's status history, readable only by holders of `users.manage` covering the user; never in the audit log (D-06). Surrounding spaces are removed; a blank note is none.
     DisableUserRequest:
       type: object
       additionalProperties: false
@@ -35835,10 +35916,27 @@ components:
         - reason
       properties:
         reason:
-          type: string
-          minLength: 1
-          maxLength: 500
-          description: Recorded in the audit log.
+          $ref: "#/components/schemas/DisableReason"
+        note:
+          $ref: "#/components/schemas/StatusNote"
+    EnableReason:
+      type: string
+      enum:
+        - returned
+        - issue_resolved
+        - disabled_by_mistake
+        - other
+      description: Why sign-in is enabled again (owner decision D-06); recorded in the audit log.
+    EnableUserRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          $ref: "#/components/schemas/EnableReason"
+        note:
+          $ref: "#/components/schemas/StatusNote"
     PendingRequest:
       type: object
       description: The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it.
@@ -35853,6 +35951,76 @@ components:
           type: string
           enum:
             - pending
+    UserStatusChange:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - reason
+        - note
+        - changedBy
+        - changedAt
+        - requestId
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - active
+            - disabled
+        reason:
+          type: string
+          enum:
+            - left_company
+            - long_leave
+            - suspected_compromise
+            - policy_breach
+            - duplicate_account
+            - other
+            - returned
+            - issue_resolved
+            - disabled_by_mistake
+          description: A DisableReason for `disabled`, an EnableReason for `active`. A containment disable is `suspected_compromise`.
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+        changedBy:
+          type: object
+          additionalProperties: false
+          required:
+            - id
+            - displayName
+          properties:
+            id:
+              type: string
+              format: uuid
+            displayName:
+              type: string
+        changedAt:
+          type: string
+          format: date-time
+        requestId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The account-action request a second administrator approved, if any.
+    UserStatusChangeList:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/UserStatusChange"
     AccountRecovery:
       type: object
       description: "One account recovery (owner decision D-03): change_email needs the new sign-in address; reset_authenticator and unlink_google take nothing else."

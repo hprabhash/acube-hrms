@@ -21,14 +21,28 @@ export function PeopleScreen({
   assignScope,
   initialUserId,
   canRecover = false,
+  canManage = false,
+  timeZone,
 }: {
   csrfToken: string;
   selfId: string;
   assignScope: AssignScope;
   initialUserId?: string;
   canRecover?: boolean;
+  canManage?: boolean;
+  timeZone: string;
 }) {
-  return <PeoplePanel api={useApi(csrfToken)} selfId={selfId} assignScope={assignScope} initialUserId={initialUserId} canRecover={canRecover} />;
+  return (
+    <PeoplePanel
+      api={useApi(csrfToken)}
+      selfId={selfId}
+      assignScope={assignScope}
+      initialUserId={initialUserId}
+      canRecover={canRecover}
+      canManage={canManage}
+      timeZone={timeZone}
+    />
+  );
 }
 
 export function SecurityRequestsScreen({ csrfToken, timeZone, grants, actions }: { csrfToken: string; timeZone: string; grants: boolean; actions: boolean }) {

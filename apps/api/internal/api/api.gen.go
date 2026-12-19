@@ -1038,6 +1038,36 @@ func (e DeliveryStatus) Valid() bool {
 	}
 }
 
+// Defines values for DisableReason.
+const (
+	DisableReasonDuplicateAccount    DisableReason = "duplicate_account"
+	DisableReasonLeftCompany         DisableReason = "left_company"
+	DisableReasonLongLeave           DisableReason = "long_leave"
+	DisableReasonOther               DisableReason = "other"
+	DisableReasonPolicyBreach        DisableReason = "policy_breach"
+	DisableReasonSuspectedCompromise DisableReason = "suspected_compromise"
+)
+
+// Valid indicates whether the value is a known member of the DisableReason enum.
+func (e DisableReason) Valid() bool {
+	switch e {
+	case DisableReasonDuplicateAccount:
+		return true
+	case DisableReasonLeftCompany:
+		return true
+	case DisableReasonLongLeave:
+		return true
+	case DisableReasonOther:
+		return true
+	case DisableReasonPolicyBreach:
+		return true
+	case DisableReasonSuspectedCompromise:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocumentStatus.
 const (
 	DocumentPendingReview DocumentStatus = "pending_review"
@@ -1281,6 +1311,30 @@ func (e EmployeeStatus) Valid() bool {
 	case EmployeeStatusOnboarding:
 		return true
 	case EmployeeStatusProbation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EnableReason.
+const (
+	EnableReasonDisabledByMistake EnableReason = "disabled_by_mistake"
+	EnableReasonIssueResolved     EnableReason = "issue_resolved"
+	EnableReasonOther             EnableReason = "other"
+	EnableReasonReturned          EnableReason = "returned"
+)
+
+// Valid indicates whether the value is a known member of the EnableReason enum.
+func (e EnableReason) Valid() bool {
+	switch e {
+	case EnableReasonDisabledByMistake:
+		return true
+	case EnableReasonIssueResolved:
+		return true
+	case EnableReasonOther:
+		return true
+	case EnableReasonReturned:
 		return true
 	default:
 		return false
@@ -4668,6 +4722,63 @@ func (e UserAccountStatus) Valid() bool {
 	}
 }
 
+// Defines values for UserStatusChangeReason.
+const (
+	UserStatusChangeReasonDisabledByMistake   UserStatusChangeReason = "disabled_by_mistake"
+	UserStatusChangeReasonDuplicateAccount    UserStatusChangeReason = "duplicate_account"
+	UserStatusChangeReasonIssueResolved       UserStatusChangeReason = "issue_resolved"
+	UserStatusChangeReasonLeftCompany         UserStatusChangeReason = "left_company"
+	UserStatusChangeReasonLongLeave           UserStatusChangeReason = "long_leave"
+	UserStatusChangeReasonOther               UserStatusChangeReason = "other"
+	UserStatusChangeReasonPolicyBreach        UserStatusChangeReason = "policy_breach"
+	UserStatusChangeReasonReturned            UserStatusChangeReason = "returned"
+	UserStatusChangeReasonSuspectedCompromise UserStatusChangeReason = "suspected_compromise"
+)
+
+// Valid indicates whether the value is a known member of the UserStatusChangeReason enum.
+func (e UserStatusChangeReason) Valid() bool {
+	switch e {
+	case UserStatusChangeReasonDisabledByMistake:
+		return true
+	case UserStatusChangeReasonDuplicateAccount:
+		return true
+	case UserStatusChangeReasonIssueResolved:
+		return true
+	case UserStatusChangeReasonLeftCompany:
+		return true
+	case UserStatusChangeReasonLongLeave:
+		return true
+	case UserStatusChangeReasonOther:
+		return true
+	case UserStatusChangeReasonPolicyBreach:
+		return true
+	case UserStatusChangeReasonReturned:
+		return true
+	case UserStatusChangeReasonSuspectedCompromise:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UserStatusChangeStatus.
+const (
+	UserStatusChangeStatusActive   UserStatusChangeStatus = "active"
+	UserStatusChangeStatusDisabled UserStatusChangeStatus = "disabled"
+)
+
+// Valid indicates whether the value is a known member of the UserStatusChangeStatus enum.
+func (e UserStatusChangeStatus) Valid() bool {
+	switch e {
+	case UserStatusChangeStatusActive:
+		return true
+	case UserStatusChangeStatusDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VariablePayComponentKind.
 const (
 	VariablePayComponentKindDeduction VariablePayComponentKind = "deduction"
@@ -6809,10 +6920,16 @@ type DesignationPatch struct {
 	Status  *ActiveStatus       `json:"status,omitempty"`
 }
 
+// DisableReason Why sign-in is disabled (owner decision D-06); recorded in the audit log.
+type DisableReason string
+
 // DisableUserRequest defines model for DisableUserRequest.
 type DisableUserRequest struct {
-	// Reason Recorded in the audit log.
-	Reason string `json:"reason"`
+	// Note Optional. Kept in the account's status history, readable only by holders of `users.manage` covering the user; never in the audit log (D-06). Surrounding spaces are removed; a blank note is none.
+	Note *StatusNote `json:"note"`
+
+	// Reason Why sign-in is disabled (owner decision D-06); recorded in the audit log.
+	Reason DisableReason `json:"reason"`
 }
 
 // DocumentPerson defines model for DocumentPerson.
@@ -7239,6 +7356,18 @@ type EmployeeSummary struct {
 	// Status onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 	Status    EmployeeStatus       `json:"status"`
 	WorkEmail *openapi_types.Email `json:"workEmail"`
+}
+
+// EnableReason Why sign-in is enabled again (owner decision D-06); recorded in the audit log.
+type EnableReason string
+
+// EnableUserRequest defines model for EnableUserRequest.
+type EnableUserRequest struct {
+	// Note Optional. Kept in the account's status history, readable only by holders of `users.manage` covering the user; never in the audit log (D-06). Surrounding spaces are removed; a blank note is none.
+	Note *StatusNote `json:"note"`
+
+	// Reason Why sign-in is enabled again (owner decision D-06); recorded in the audit log.
+	Reason EnableReason `json:"reason"`
 }
 
 // EndHalf `first_half`: the last day ends at the midday break.
@@ -12579,6 +12708,9 @@ type StateRule struct {
 	StateCode  string    `json:"stateCode"`
 }
 
+// StatusNote Optional. Kept in the account's status history, readable only by holders of `users.manage` covering the user; never in the audit log (D-06). Surrounding spaces are removed; a blank note is none.
+type StatusNote = string
+
 // StatutoryDue defines model for StatutoryDue.
 type StatutoryDue struct {
 	Code StatutoryDueCode `json:"code"`
@@ -13861,6 +13993,35 @@ type UserRoleCreate struct {
 // UserRoleList defines model for UserRoleList.
 type UserRoleList struct {
 	Data []UserRole `json:"data"`
+}
+
+// UserStatusChange defines model for UserStatusChange.
+type UserStatusChange struct {
+	ChangedAt time.Time `json:"changedAt"`
+	ChangedBy struct {
+		DisplayName string             `json:"displayName"`
+		Id          openapi_types.UUID `json:"id"`
+	} `json:"changedBy"`
+	Id   openapi_types.UUID `json:"id"`
+	Note *string            `json:"note"`
+
+	// Reason A DisableReason for `disabled`, an EnableReason for `active`. A containment disable is `suspected_compromise`.
+	Reason UserStatusChangeReason `json:"reason"`
+
+	// RequestId The account-action request a second administrator approved, if any.
+	RequestId *openapi_types.UUID    `json:"requestId"`
+	Status    UserStatusChangeStatus `json:"status"`
+}
+
+// UserStatusChangeReason A DisableReason for `disabled`, an EnableReason for `active`. A containment disable is `suspected_compromise`.
+type UserStatusChangeReason string
+
+// UserStatusChangeStatus defines model for UserStatusChange.Status.
+type UserStatusChangeStatus string
+
+// UserStatusChangeList defines model for UserStatusChangeList.
+type UserStatusChangeList struct {
+	Data []UserStatusChange `json:"data"`
 }
 
 // VariablePay defines model for VariablePay.
@@ -15824,6 +15985,9 @@ type ReopenTimesheetWeekJSONRequestBody = TimesheetReopen
 // DisableUserJSONRequestBody defines body for DisableUser for application/json ContentType.
 type DisableUserJSONRequestBody = DisableUserRequest
 
+// EnableUserJSONRequestBody defines body for EnableUser for application/json ContentType.
+type EnableUserJSONRequestBody = EnableUserRequest
+
 // RecoverUserAccountJSONRequestBody defines body for RecoverUserAccount for application/json ContentType.
 type RecoverUserAccountJSONRequestBody = AccountRecovery
 
@@ -17337,6 +17501,9 @@ type ServerInterface interface {
 	// RevokeUserSessions Sign a user out everywhere
 	// (DELETE /users/{userId}/sessions)
 	RevokeUserSessions(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListUserStatusChanges Sign-in status history
+	// (GET /users/{userId}/status-changes)
+	ListUserStatusChanges(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// RevokeUserDevices Forget a user's trusted browsers
 	// (DELETE /users/{userId}/trusted-devices)
 	RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -20150,6 +20317,12 @@ func (_ Unimplemented) RevokeUserRole(w http.ResponseWriter, r *http.Request, us
 // RevokeUserSessions Sign a user out everywhere
 // (DELETE /users/{userId}/sessions)
 func (_ Unimplemented) RevokeUserSessions(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListUserStatusChanges Sign-in status history
+// (GET /users/{userId}/status-changes)
+func (_ Unimplemented) ListUserStatusChanges(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35166,6 +35339,32 @@ func (siw *ServerInterfaceWrapper) RevokeUserSessions(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListUserStatusChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListUserStatusChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUserStatusChanges(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RevokeUserDevices operation middleware
 func (siw *ServerInterfaceWrapper) RevokeUserDevices(w http.ResponseWriter, r *http.Request) {
 
@@ -35515,6 +35714,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/users/{userId}/enable", wrapper.EnableUser)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/users/{userId}/status-changes", wrapper.ListUserStatusChanges)
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/users/{userId}/sessions", wrapper.RevokeUserSessions)
@@ -133040,6 +133242,7 @@ func (response DisableUserdefaultApplicationProblemPlusJSONResponse) VisitDisabl
 
 type EnableUserRequestObject struct {
 	UserId openapi_types.UUID `json:"userId"`
+	Body   *EnableUserJSONRequestBody
 }
 
 type EnableUserResponseObject interface {
@@ -133202,6 +133405,31 @@ func (response EnableUser409ApplicationProblemPlusJSONResponse) VisitEnableUserR
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableUser422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response EnableUser422ApplicationProblemPlusJSONResponse) VisitEnableUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -134406,6 +134634,198 @@ type RevokeUserSessionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RevokeUserSessionsdefaultApplicationProblemPlusJSONResponse) VisitRevokeUserSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserStatusChangesRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+type ListUserStatusChangesResponseObject interface {
+	VisitListUserStatusChangesResponse(w http.ResponseWriter) error
+}
+
+type ListUserStatusChanges200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListUserStatusChanges200JSONResponse struct {
+	Body    UserStatusChangeList
+	Headers ListUserStatusChanges200ResponseHeaders
+}
+
+func (response ListUserStatusChanges200JSONResponse) VisitListUserStatusChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserStatusChanges401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListUserStatusChanges401ApplicationProblemPlusJSONResponse) VisitListUserStatusChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserStatusChanges403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListUserStatusChanges403ApplicationProblemPlusJSONResponse) VisitListUserStatusChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserStatusChanges404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListUserStatusChanges404ApplicationProblemPlusJSONResponse) VisitListUserStatusChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserStatusChanges429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListUserStatusChanges429ApplicationProblemPlusJSONResponse) VisitListUserStatusChangesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListUserStatusChangesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListUserStatusChangesdefaultApplicationProblemPlusJSONResponse) VisitListUserStatusChangesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -136010,6 +136430,9 @@ type StrictServerInterface interface {
 	// RevokeUserSessions Sign a user out everywhere
 	// (DELETE /users/{userId}/sessions)
 	RevokeUserSessions(ctx context.Context, request RevokeUserSessionsRequestObject) (RevokeUserSessionsResponseObject, error)
+	// ListUserStatusChanges Sign-in status history
+	// (GET /users/{userId}/status-changes)
+	ListUserStatusChanges(ctx context.Context, request ListUserStatusChangesRequestObject) (ListUserStatusChangesResponseObject, error)
 	// RevokeUserDevices Forget a user's trusted browsers
 	// (DELETE /users/{userId}/trusted-devices)
 	RevokeUserDevices(ctx context.Context, request RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error)
@@ -149214,6 +149637,13 @@ func (sh *strictHandler) EnableUser(w http.ResponseWriter, r *http.Request, user
 
 	request.UserId = userId
 
+	var body EnableUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.EnableUser(ctx, request.(EnableUserRequestObject))
 	}
@@ -149373,6 +149803,32 @@ func (sh *strictHandler) RevokeUserSessions(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeUserSessionsResponseObject); ok {
 		if err := validResponse.VisitRevokeUserSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListUserStatusChanges operation middleware
+func (sh *strictHandler) ListUserStatusChanges(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request ListUserStatusChangesRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListUserStatusChanges(ctx, request.(ListUserStatusChangesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListUserStatusChanges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListUserStatusChangesResponseObject); ok {
+		if err := validResponse.VisitListUserStatusChangesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

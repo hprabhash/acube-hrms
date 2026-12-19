@@ -47,7 +47,7 @@ GRANT EXECUTE ON FUNCTION pg_temp.res(app.action_outcome) TO acube_app;
 -- y1 recovers q1 (unprotected, so immediate) and joins q1's restricted set.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.res(app.admin_set_user_status(:'q1', 'active')) AS rec \gset
+SELECT pg_temp.res(app.admin_set_user_status(:'q1', 'active', 'returned', NULL)) AS rec \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'rec'::text || ' ' || (SELECT count(*) FROM recovery_restrictions WHERE target_user_id = :'q1' AND actor_user_id = :'y1'), 'done/- 1', 'y1 is restricted for q1');
 INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
@@ -58,7 +58,7 @@ INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_
 -- ---------------------------------------------------------------------------
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
-SELECT pg_temp.res(app.admin_set_user_status(:'q1', 'disabled')) AS dis \gset
+SELECT pg_temp.res(app.admin_set_user_status(:'q1', 'disabled', 'other', NULL)) AS dis \gset
 SELECT pg_temp.res(app.admin_revoke_user_sessions(:'q1')) AS rvk \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'dis'::text || ' ' || :'rvk', 'refused/restricted_actor refused/restricted_actor', 'a restricted actor can neither disable nor revoke sessions');
@@ -132,7 +132,7 @@ SELECT pg_temp.assert_eq(:'ca2'::text || ' ' || (SELECT invalidation_cause FROM 
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d3', 32)) \gset
 SELECT pg_temp.res(app.admin_revoke_user_sessions(:'q1')) AS rv3 \gset
-SELECT pg_temp.res(app.admin_set_user_status(:'q1', 'disabled')) AS ds3 \gset
+SELECT pg_temp.res(app.admin_set_user_status(:'q1', 'disabled', 'other', NULL)) AS ds3 \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'rv3'::text || ' ' || :'ds3' || ' ' || (SELECT status FROM users WHERE id = :'q1'), 'done/- done/- disabled', 'y3 is not restricted');
 -- The restricted actor keeps every power over other users.

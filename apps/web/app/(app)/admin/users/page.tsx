@@ -55,6 +55,8 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 assignScope={assignScope}
                 initialUserId={initialUserId}
                 canRecover={can("users.recovery.manage")}
+                canManage={can("users.manage")}
+                timeZone={session.organization.timezone}
               />
             )}
           </>
