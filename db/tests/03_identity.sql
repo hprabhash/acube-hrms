@@ -4,6 +4,9 @@
 -- found only by their raw token, through app.bind_session.
 -- Fixtures are loaded and committed by db/scripts/test.sh into this file's own database copy.
 
+-- 00106 (D-36b): Google needs the company's own domain on its list, and the hosted-domain claim.
+UPDATE organization_settings SET google_sign_in_domains = '{tenant-b.example}' WHERE tenant_id = '00000000-0000-7000-8000-00000000000b';
+
 -- Uniqueness across tenants (checked as superuser, so row-level security is not a factor).
 SELECT pg_temp.assert_fails(
   $$INSERT INTO users (tenant_id, email, display_name, status) VALUES ('00000000-0000-7000-8000-00000000000b', 'asha@TENANT-A.example', 'Dup', 'active')$$,
@@ -41,7 +44,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT count(*) FROM app.find_sign_in_account('nobody@example.com')), 0::bigint, 'unknown identifier');
 SELECT pg_temp.assert_eq(
-  (SELECT user_id FROM app.find_external_identity('https://accounts.google.com', 'google-subject-b')),
+  (SELECT user_id FROM app.find_google_account('https://accounts.google.com', 'google-subject-b', 'bala@tenant-b.example', 'tenant-b.example')),
   '00000000-0000-7000-8000-0000000000b1'::uuid, 'Google identity lookup');
 SELECT pg_temp.assert_true(
   (SELECT set_epoch FROM app.find_sign_in_account('bala@tenant-b.example')) > 0, 'lookups return the credential version');

@@ -5,17 +5,18 @@
 // one link. Security and the open decisions win over the design (IMP-074): no sample "Connected"
 // states, no Configure, Connect, Upload or API keys (BR-INT-001 open; no vendor chosen); a card
 // that is not available names its reason and source in a neutral tone. The Google card carries the
-// company switch "Allow Google sign-in" once the operator has set Google up (IMP-148).
-import { useEffect, useId, useState } from "react";
+// company switch "Allow Google sign-in" once the operator has set Google up (IMP-148), and the
+// company's own Google domains (D-36b, owner 2026-12-20): personal Google accounts never sign in.
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { ApiClient } from "@acube/api-client";
-import { ErrorState, LoadingRows, cardClass } from "@/components/app/kit";
+import { Busy, ErrorState, LoadingRows, TextField, buttonClass, cardClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Switch } from "@/components/ui/switch";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { FlashMessage, type Flash } from "@/features/announcements/announcement-parts";
-import { listIntegrations, setGoogleAllowed, type Integration } from "./integrations-client";
+import { DOMAIN_MESSAGE, checkDomain, listIntegrations, setGoogleAllowed, setGoogleDomains, type Integration } from "./integrations-client";
 import { CATEGORY, INITIALS, cardOf } from "./integrations-logic";
 
 const TONE = {
@@ -64,13 +65,45 @@ export function IntegrationsPage({ api }: { api: ApiClient }) {
     );
   }
 
+  /** Saves the company's Google domains; a refusal of the list comes back for the field. */
+  async function saveDomains(domains: string[]): Promise<string | null> {
+    setBusy(true);
+    setFlash(null);
+    setProblem(null);
+    const r = await setGoogleDomains(api, domains);
+    if (r.kind === "signed_out") {
+      goToSignIn();
+      return null;
+    }
+    if (r.kind !== "ok") {
+      setBusy(false);
+      if (r.kind === "invalid") {
+        const code = r.fields.googleSignInDomains;
+        return code === "not_allowed" ? DOMAIN_MESSAGE.not_allowed : DOMAIN_MESSAGE.invalid;
+      }
+      setProblem(r.kind === "stale" ? "The settings changed meanwhile. Try again." : failMessage(r));
+      return null;
+    }
+    const confirmed = Array.from(r.data.googleSignInDomains);
+    const next = await listIntegrations(api);
+    setBusy(false);
+    if (next.kind === "signed_out") {
+      goToSignIn();
+      return null;
+    }
+    if (next.kind === "ok") setList(Array.from(next.data.data));
+    else setList((l) => l && l.map((i) => (i.key === "google_sign_in" && i.google ? { ...i, google: { ...i.google, domains: confirmed } } : i)));
+    setFlash({ title: "Google domains saved", detail: "Only Google accounts managed by your company at these domains can sign in." });
+    return null;
+  }
+
   return (
     <div className="grid gap-4">
       {flash && <FlashMessage flash={flash} />}
       {problem && <ErrorState message={problem} />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(330px,100%),1fr))] gap-4">
         {list.map((i) => (
-          <IntegrationCard key={i.key} integration={i} busy={busy} onGoogle={(v) => void toggleGoogle(v)} />
+          <IntegrationCard key={i.key} integration={i} busy={busy} onGoogle={(v) => void toggleGoogle(v)} onDomains={saveDomains} />
         ))}
       </div>
     </div>
@@ -87,7 +120,17 @@ function withGoogle(i: Integration, allowed: boolean): Integration {
   };
 }
 
-function IntegrationCard({ integration: i, busy, onGoogle }: { integration: Integration; busy: boolean; onGoogle: (allowed: boolean) => void }) {
+function IntegrationCard({
+  integration: i,
+  busy,
+  onGoogle,
+  onDomains,
+}: {
+  integration: Integration;
+  busy: boolean;
+  onGoogle: (allowed: boolean) => void;
+  onDomains: (domains: string[]) => Promise<string | null>;
+}) {
   const id = useId();
   const c = cardOf(i);
   const available = i.status === "available";
@@ -121,6 +164,9 @@ function IntegrationCard({ integration: i, busy, onGoogle }: { integration: Inte
           <Switch id={`${id}-google`} checked={i.google.allowed} disabled={busy} onCheckedChange={onGoogle} />
         </label>
       )}
+      {i.key === "google_sign_in" && i.google?.configured && (
+        <GoogleDomains domains={Array.from(i.google.domains)} busy={busy} onSave={onDomains} />
+      )}
       <div className="mt-auto flex flex-wrap items-center gap-2.5">
         <span className="min-w-0 flex-1 text-[12px] text-ac-muted">{c.detail}</span>
         {i.key === "email_delivery" && (
@@ -135,5 +181,81 @@ function IntegrationCard({ integration: i, busy, onGoogle }: { integration: Inte
         )}
       </div>
     </article>
+  );
+}
+
+/** D-36b: the company's own Google domains, added one at a time and removed by name. */
+function GoogleDomains({ domains, busy, onSave }: { domains: string[]; busy: boolean; onSave: (domains: string[]) => Promise<string | null> }) {
+  const id = useId();
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string>();
+  const field = useRef<HTMLInputElement>(null);
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const c = checkDomain(typed);
+    const refusal = !c.ok
+      ? DOMAIN_MESSAGE[c.code]
+      : domains.includes(c.domain)
+        ? DOMAIN_MESSAGE.duplicate
+        : domains.length >= 20
+          ? DOMAIN_MESSAGE.too_many
+          : undefined;
+    setError(refusal);
+    if (refusal || !c.ok) return field.current?.focus();
+    const refused = await onSave([...domains, c.domain]);
+    if (refused) {
+      setError(refused);
+      return field.current?.focus();
+    }
+    setTyped("");
+  }
+
+  return (
+    <div className="grid gap-2 rounded-lg border border-ac-border px-3 py-2">
+      <p id={`${id}-label`} className="text-[13px] font-medium text-ac-fg">
+        Company domains
+      </p>
+      {domains.length > 0 ? (
+        <ul aria-labelledby={`${id}-label`} className="flex flex-wrap gap-2">
+          {domains.map((d) => (
+            <li key={d} className="inline-flex items-center gap-1 rounded-full bg-ac-hover py-0.5 pr-1 pl-2.5 text-[12px] text-ac-fg">
+              {d}
+              <button
+                type="button"
+                aria-label={`Remove ${d}`}
+                disabled={busy}
+                onClick={() => void onSave(domains.filter((x) => x !== d))}
+                className="grid size-6 place-items-center rounded-full text-ac-muted hover:bg-ac-border hover:text-ac-fg focus-visible:outline-2 focus-visible:outline-ac-focus"
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-[12px] text-ac-muted">None yet: Google sign-in stays off until you add one.</p>
+      )}
+      <form noValidate onSubmit={add} className="flex flex-wrap items-end gap-2">
+        <TextField
+          ref={field}
+          label="Add a company domain"
+          hint="For example yourcompany.com. Using Google Workspace with more than one domain? Add the main one too. Personal Google accounts are never accepted."
+          className="min-w-0 flex-1"
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+          error={error}
+          disabled={busy}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="submit" className={buttonClass} disabled={busy}>
+          <Busy busy={busy} label="Saving…">
+            Add domain
+          </Busy>
+        </button>
+      </form>
+    </div>
   );
 }

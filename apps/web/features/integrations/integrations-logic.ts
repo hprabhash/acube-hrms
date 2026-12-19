@@ -72,6 +72,14 @@ export function cardOf(i: Integration): Card {
       const linked = plural(i.google?.linkedUsers ?? 0, "person has", "people have");
       if (i.reason === "operator_setup") return { status: "Not set up", tone: "info", description, detail: "Set up by the operator" };
       if (i.reason === "company_off") return { status: "Turned off", tone: "neutral", description, detail: `${linked} Google linked` };
+      // D-36b: with no company domain listed, nobody signs in with Google.
+      if (i.reason === "no_domains")
+        return {
+          status: "Needs a domain",
+          tone: "info",
+          description: `${description} Add your company's email domain below; personal Google accounts are never accepted.`,
+          detail: `${linked} Google linked`,
+        };
       return { status: "On", tone: "ok", description, detail: `${linked} Google linked` };
     }
     case "email_delivery": {

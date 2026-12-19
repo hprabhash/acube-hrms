@@ -3143,3 +3143,20 @@ See `docs/testing/TEST_REPORT.md`.
   - authn integration tests; database tests 10, 84 and 127; `security-client` and `security-settings` (121 tests); tsc; lint; contract checks; audit, query and permission checks.
 - **Changed tests:** TestChangeMyPasswordRefusals no longer reaches the per-session limit, because the fifth wrong password now locks the account (D-04; covered by the new test). TestRemoveTotpRefusals resets the counted failures between its cases. The `startTotp` test helper and the real-API security spec send the password. No assertion was weakened: each behaviour removed is replaced by the stricter one the decision asks for.
 
+
+## Z-03 (D-36b; AUTH-002, AUTH-003), 2026-12-20
+
+- **Red first:**
+  - Database test 128 failed before 00106 (the `google_sign_in_domains` column does not exist), and again on the secondary-domain case before the rule was corrected (see the review, R1).
+  - Go: TestGoogleSignInDomains failed before the settings change (no `googleSignInDomains` in the answer).
+  - Web: the sign-in message test failed before the new wording; the four new Integrations tests (the domain list, adding, removing, the refusal on the field) were written before the screen.
+- **Green:**
+  - Database tests 03, 09, 10, 93 and 128 against 00106.
+  - The full database suite: every file passed except test 24, which still called the old `auth_accept_invitation_google`. It was fixed (the company lists its domain; the hosted domain is passed) and then passed on its own against the suite's template. The query file had the same gap; sqlc now type-checks 141 queries.
+  - Go: authn Google tests (including the new TestGoogleSignInNeedsACompanyDomain and TestLinkingGoogleNeedsACompanyDomain), org TestGoogleSignInDomains and TestGoogleSignInSwitch, the provider tests.
+  - The full Go integration suite: 62 of 64 packages passed on the first run. `activity` failed in TestIntegrationsGoogle, which expected Google available with no domain listed. It now asserts `no_domains` first, then lists the domain, and passed. `payroll` hit Go's 10-minute default test timeout under the parallel load, and was rerun alone with a 30-minute limit: payroll and activity both passed.
+  - Real-API browser specs: integrations (adding and removing a company domain, the personal-domain refusal) and Google (invitation, sign-in, link), 6 passed on two projects.
+  - Web: Integrations and auth unit tests (102), tsc, lint; contract checks; audit, query and permission checks.
+- **Changed tests:**
+  - The provider test TestTheHostedDomainIsNeverUsed became TestTheHostedDomainIsCarriedNotTrusted. The owner's decision D-36b reverses its premise: the adapter now carries the claim through. It still asserts the identity is the issuer and subject, and adds that a personal account carries no claim.
+  - Database tests 03, 09 and 93, and the Go Google tests, give each company its domain and each test account its claim, as an administrator and Google would. No refusal case was removed.

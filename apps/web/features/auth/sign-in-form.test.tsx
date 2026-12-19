@@ -207,6 +207,9 @@ describe("SignInForm with Google (IMP-149; AUTH-002)", () => {
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain("Couldn't sign you in with Google");
     expect(alert.textContent).not.toMatch(/not linked|no account|domain/i);
+    // D-36b: only company-managed Google accounts work; the message never says which reason applied.
+    expect(alert.textContent).toContain("Only Google accounts managed by your company can be used.");
+    expect(alert.textContent).toContain("Sign in with your password");
   });
 
   it("continues with two-step after Google", async () => {

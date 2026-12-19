@@ -19,6 +19,7 @@ OrganizationSettings:
       keepSignedInDays,
       trustedDeviceDays,
       googleSignInAllowed,
+      googleSignInDomains,
       updatedAt,
     ]
   properties:
@@ -62,6 +63,19 @@ OrganizationSettings:
         Whether the company's people may sign in, accept an invitation and link an account with Google
         (IMP-148; on by default, a recorded default). It takes effect only when Google is configured
         on the server. Google never grants access by email domain (AUTH-003).
+    googleSignInDomains:
+      type: array
+      maxItems: 20
+      uniqueItems: true
+      items:
+        $ref: "#/GoogleDomain"
+      description: >-
+        D-36b (owner, 2026-12-20): the company's own email domains. A Google account signs in, links
+        or accepts an invitation only when its verified email is at a listed domain and Google's
+        hosted-domain claim (the company-managed Workspace organization) is listed too; list a
+        Workspace's secondary domains with its primary one. Empty: Google sign-in is
+        unavailable for the company. Personal Google domains (gmail.com, googlemail.com) are never
+        listed. A domain alone never grants access (AUTH-003).
     updatedAt:
       type: string
       format: date-time
@@ -107,6 +121,22 @@ OrganizationSettingsPatch:
     googleSignInAllowed:
       type: boolean
       description: Turning it on or off needs organization.settings.manage for all branches (IMP-148).
+    googleSignInDomains:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        minLength: 1
+        maxLength: 254
+      description: >-
+        The whole list, replacing the current one (D-36b). Needs organization.settings.manage for
+        all branches. Each is trimmed and lowered; a personal Google domain is 422 `not_allowed`, a
+        name that is not a domain or a repeat is 422 `invalid`, both on `/googleSignInDomains`.
+GoogleDomain:
+  type: string
+  pattern: "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$"
+  maxLength: 253
+  description: A lower-case host name with at least one dot, such as acube.example.
 OrgCode:
   type: string
   pattern: "^[A-Z0-9][A-Z0-9_-]{0,19}$"

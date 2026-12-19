@@ -112,6 +112,8 @@ func newEnvWith(t *testing.T, origin string, google bool) *env {
 	}
 	if google {
 		h.Google = e.startGoogle(origin)
+		// D-36b: each company lists its own domain, as an administrator would.
+		e.exec(`UPDATE organization_settings SET google_sign_in_domains = ARRAY[CASE tenant_id WHEN $1::uuid THEN 'tenant-a.example' ELSE 'tenant-b.example' END]`, tenantA)
 	}
 	e.h = server.Handler(server.Options{PublicOrigin: origin, Log: log, API: api.Routes(h, c, log)})
 	return e

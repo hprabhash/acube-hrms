@@ -114,8 +114,8 @@ func TestIntegrationsCatalogue(t *testing.T) {
 	}
 }
 
-// IMP-150: Google configured by the operator; the card follows the company switch and counts
-// the company's linked users.
+// IMP-150: Google configured by the operator; the card follows the company switch and its domain
+// list (D-36b), and counts the company's linked users.
 func TestIntegrationsGoogle(t *testing.T) {
 	e := apitest.New(t)
 	admin := e.User(apitest.TenantA, "int150g@tenant-a.example", "Ira Admin")
@@ -124,7 +124,13 @@ func TestIntegrationsGoogle(t *testing.T) {
 	e.Exec(`INSERT INTO external_identities (tenant_id, user_id, issuer, subject, email_at_link) VALUES ($1, $2, 'https://accounts.google.com', 'google-subject-int150', 'int150g@tenant-a.example')`,
 		apitest.TenantA, admin)
 
+	// D-36b: with no company domain listed, Google is not available.
 	g := integrations(t, e, s)["google_sign_in"]
+	if g.Status != "not_configured" || g.Reason != "no_domains" || !g.Google.Configured || !g.Google.Allowed {
+		t.Fatalf("google with no domain: %+v %+v", g, g.Google)
+	}
+	e.Exec(`UPDATE organization_settings SET google_sign_in_domains = '{tenant-a.example}' WHERE tenant_id = $1`, apitest.TenantA)
+	g = integrations(t, e, s)["google_sign_in"]
 	if g.Status != "available" || g.Reason != "in_use" || g.Source != "AUTH-002" || !g.Google.Configured || !g.Google.Allowed || g.Google.LinkedUsers != 1 {
 		t.Fatalf("google on: %+v %+v", g, g.Google)
 	}

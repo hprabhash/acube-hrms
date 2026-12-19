@@ -62,8 +62,8 @@ func (a *Auth) ConsumeOIDCFlow(ctx context.Context, stateHash []byte) (*OIDCFlow
 
 // FindGoogleAccount returns the active user a Google identity is linked to, in an active company
 // that allows Google sign-in (app.find_external_identity), or nil.
-func (a *Auth) FindGoogleAccount(ctx context.Context, issuer, subject string) (*identity.GoogleAccount, error) {
-	rows, err := a.pool.Query(ctx, `SELECT user_id::text, linked_epoch FROM app.find_external_identity($1, $2)`, issuer, subject)
+func (a *Auth) FindGoogleAccount(ctx context.Context, issuer, subject, email, hostedDomain string) (*identity.GoogleAccount, error) {
+	rows, err := a.pool.Query(ctx, `SELECT user_id::text, linked_epoch FROM app.find_google_account($1, $2, $3, $4)`, issuer, subject, email, nullable(hostedDomain))
 	if err != nil {
 		return nil, fmt.Errorf("db: find google account: %w", err)
 	}
@@ -99,13 +99,13 @@ func (a *Auth) InvitationGoogleContext(ctx context.Context, token string) (*Invi
 
 // AcceptInvitationGoogle links the verified identity to the invitee, activates the account and
 // opens a session (app.auth_accept_invitation_google). "" means refused.
-func (a *Auth) AcceptInvitationGoogle(ctx context.Context, token, issuer, subject, email string, x identity.Assertion, ip, userAgent string) (string, error) {
-	args := append([]any{token, issuer, subject, email}, assertionArgs(x)...)
+func (a *Auth) AcceptInvitationGoogle(ctx context.Context, token, issuer, subject, email, hostedDomain string, x identity.Assertion, ip, userAgent string) (string, error) {
+	args := append([]any{token, issuer, subject, email, nullable(hostedDomain)}, assertionArgs(x)...)
 	args = append(args, nullable(ip), nullable(userAgent))
 	var tok *string
-	err := a.pool.QueryRow(ctx, `SELECT app.auth_accept_invitation_google($1, $2, $3, $4,
-		ROW($5::int, $6::text, $7::uuid, $8::uuid, $9::text, $10::text, $11::text, $12::text, $13::text, $14::bigint, $15::bigint, $16::bytea)::app.assertion,
-		$17::inet, $18)`, args...).Scan(&tok)
+	err := a.pool.QueryRow(ctx, `SELECT app.auth_accept_invitation_google($1, $2, $3, $4, $5,
+		ROW($6::int, $7::text, $8::uuid, $9::uuid, $10::text, $11::text, $12::text, $13::text, $14::text, $15::bigint, $16::bigint, $17::bytea)::app.assertion,
+		$18::inet, $19)`, args...).Scan(&tok)
 	if err != nil {
 		return "", fmt.Errorf("db: accept invitation with google: %w", err)
 	}
@@ -127,11 +127,11 @@ func (a *Auth) RecordOIDCFailure(ctx context.Context, userID, requestID string) 
 
 // LinkGoogle links a verified identity to the bound user (app_link_google, which audits and tells
 // the person). false means refused. The caller commits.
-func LinkGoogle(ctx context.Context, tx Tx, issuer, subject, email string, x identity.Assertion) (bool, error) {
-	args := append([]any{issuer, subject, nullable(email)}, assertionArgs(x)...)
+func LinkGoogle(ctx context.Context, tx Tx, issuer, subject, email, hostedDomain string, x identity.Assertion) (bool, error) {
+	args := append([]any{issuer, subject, nullable(email), nullable(hostedDomain)}, assertionArgs(x)...)
 	var ok bool
-	err := tx.QueryRow(ctx, `SELECT app.app_link_google($1, $2, $3,
-		ROW($4::int, $5::text, $6::uuid, $7::uuid, $8::text, $9::text, $10::text, $11::text, $12::text, $13::bigint, $14::bigint, $15::bytea)::app.assertion)`,
+	err := tx.QueryRow(ctx, `SELECT app.app_link_google($1, $2, $3, $4,
+		ROW($5::int, $6::text, $7::uuid, $8::uuid, $9::text, $10::text, $11::text, $12::text, $13::text, $14::bigint, $15::bigint, $16::bytea)::app.assertion)`,
 		args...).Scan(&ok)
 	if err != nil {
 		return false, fmt.Errorf("db: link google: %w", err)
@@ -176,7 +176,8 @@ func MyGoogleLink(ctx context.Context, tx Tx, b Binding) (GoogleLink, error) {
 // GoogleAllowed reads the company's switch.
 func GoogleAllowed(ctx context.Context, tx Tx, b Binding) (bool, error) {
 	var on bool
-	if err := tx.QueryRow(ctx, `SELECT google_sign_in_allowed FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID).Scan(&on); err != nil {
+	// D-36b: with no company domain listed, Google is unavailable.
+	if err := tx.QueryRow(ctx, `SELECT google_sign_in_allowed AND cardinality(google_sign_in_domains) > 0 FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID).Scan(&on); err != nil {
 		return false, fmt.Errorf("db: google allowed: %w", err)
 	}
 	return on, nil

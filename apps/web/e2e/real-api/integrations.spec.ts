@@ -4,7 +4,8 @@ import { expect, test, type Browser } from "@playwright/test";
 // the true states: email delivery to the demo console, with the last 7 days' counts, and Google
 // sign-in on, because the browser-test server stands a local test provider in for Google
 // (googlefake; no real Google client or network call). They turn Google sign-in off and on
-// again, and send themselves a test of an email template. Each browser project works in its own
+// again, add and remove a company Google domain (D-36b), and send themselves a test of an email
+// template. Each browser project works in its own
 // company (apitest.SeedBrowser). The administrator is Sita Settings (settings@), an account of her
 // own (IMP-184, KL-115). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
@@ -52,6 +53,22 @@ test("the administrator sees the true states, turns Google sign-in off and on, a
   await expect(allow).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
   await page.reload();
   await expect(main.getByRole("article", { name: "Google sign-in" }).getByRole("switch", { name: "Allow Google sign-in" })).toHaveAttribute("aria-checked", "true", { timeout: 15_000 });
+
+  // D-36b: the company's own Google domains. A personal Google domain is refused on the field; a
+  // second domain is added, then removed again (other journeys rely on the company's own one).
+  const card = main.getByRole("article", { name: "Google sign-in" });
+  const own = info.project.name.startsWith("desktop") ? "tenant-a.example" : "tenant-b.example";
+  await expect(card.getByRole("list", { name: "Company domains" })).toContainText(own);
+  const field = card.getByLabel("Add a company domain");
+  await field.fill("gmail.com");
+  await card.getByRole("button", { name: "Add domain" }).click();
+  await expect(card).toContainText("can't be used");
+  await field.fill(`labs.${own}`);
+  await card.getByRole("button", { name: "Add domain" }).click();
+  await expect(main.getByRole("status", { name: "Google domains saved" })).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByRole("list", { name: "Company domains" })).toContainText(`labs.${own}`);
+  await card.getByRole("button", { name: `Remove labs.${own}` }).click();
+  await expect(card.getByRole("list", { name: "Company domains" })).not.toContainText(`labs.${own}`, { timeout: 15_000 });
 
   await main.getByRole("navigation", { name: "Integrations sections" }).getByRole("link", { name: "Email templates" }).click();
   await expect(page).toHaveURL(/\/admin\/integrations\/email-templates$/);

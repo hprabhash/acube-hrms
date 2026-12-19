@@ -54,19 +54,23 @@ BEGIN
 END
 $$;
 
+-- 00106 (D-36b): each company lists its own domain; test 128 covers the list itself.
+UPDATE organization_settings SET google_sign_in_domains = '{tenant-a.example}' WHERE tenant_id = :A;
+UPDATE organization_settings SET google_sign_in_domains = '{tenant-b.example}' WHERE tenant_id = :B;
+
 -- 1. The company switch: on by default, for every company.
 SELECT pg_temp.assert_eq((SELECT string_agg(google_sign_in_allowed::text, ',' ORDER BY tenant_id) FROM organization_settings), 'true,true',
   'Google sign-in is allowed by default (recorded default)');
 
 -- 2. Sign-in lookup: a linked identity is found; another company's switch hides only its own.
 SET ROLE acube_auth;
-SELECT pg_temp.assert_eq((SELECT user_id::text FROM app.find_external_identity(:ISS, 'google-subject-b')), :b1, 'Tenant B''s linked identity is found');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM app.find_external_identity(:ISS, 'no-such-subject')), 0::bigint, 'an unknown identity is not found');
+SELECT pg_temp.assert_eq((SELECT user_id::text FROM app.find_google_account(:ISS, 'google-subject-b', 'bala@tenant-b.example', 'tenant-b.example')), :b1, 'Tenant B''s linked identity is found');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.find_google_account(:ISS, 'no-such-subject', 'bala@tenant-b.example', 'tenant-b.example')), 0::bigint, 'an unknown identity is not found');
 RESET ROLE;
 UPDATE organization_settings SET google_sign_in_allowed = false WHERE tenant_id = :B;
 SET ROLE acube_auth;
-SELECT pg_temp.assert_eq((SELECT count(*) FROM app.find_external_identity(:ISS, 'google-subject-b')), 0::bigint, 'switch off: Tenant B''s identity signs in no more');
-SELECT pg_temp.assert_eq((SELECT user_id::text FROM app.find_external_identity(:ISS, 'google-subject-g3')), :g3, 'Tenant A is unaffected');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.find_google_account(:ISS, 'google-subject-b', 'bala@tenant-b.example', 'tenant-b.example')), 0::bigint, 'switch off: Tenant B''s identity signs in no more');
+SELECT pg_temp.assert_eq((SELECT user_id::text FROM app.find_google_account(:ISS, 'google-subject-g3', 'gauri@tenant-a.example', 'tenant-a.example')), :g3, 'Tenant A is unaffected');
 RESET ROLE;
 UPDATE organization_settings SET google_sign_in_allowed = true WHERE tenant_id = :B;
 
@@ -78,7 +82,7 @@ UPDATE organization_settings SET google_sign_in_allowed = false WHERE tenant_id 
 SET ROLE acube_auth;
 SELECT pg_temp.assert_eq((SELECT array_to_string(sign_in_methods, ',') FROM app.auth_inspect_invitation(repeat('91', 32))), 'password', 'switch off: Google is not offered');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.auth_invitation_google_context(repeat('91', 32))), 0::bigint, 'switch off: no Google acceptance context');
-SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', 'gita.g@tenant-a.example',
+SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', 'gita.g@tenant-a.example', 'tenant-a.example',
   pg_temp.asrt(:g1, 'google', '-', 'link_google', pg_temp.gctx(:ISS, 'google-subject-g1')), NULL, NULL), NULL::text, 'switch off: Google acceptance is refused');
 RESET ROLE;
 UPDATE organization_settings SET google_sign_in_allowed = true WHERE tenant_id = :A;
@@ -88,16 +92,16 @@ SET ROLE acube_auth;
 SELECT pg_temp.assert_eq((SELECT user_id::text || ' ' || email FROM app.auth_invitation_google_context(repeat('91', 32))),
   :g1 || ' Gita.G@tenant-a.example', 'the acceptance context names the invitee and email');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.auth_invitation_google_context(repeat('9f', 32))), 0::bigint, 'an unknown invitation has no context');
-SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', 'someone.else@tenant-a.example',
+SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', 'someone.else@tenant-a.example', 'tenant-a.example',
   pg_temp.asrt(:g1, 'google', '-', 'link_google', pg_temp.gctx(:ISS, 'google-subject-g1')), NULL, NULL), NULL::text,
   'another address at the same domain is refused (AUTH-003)');
-SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', NULL,
+SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', NULL, 'tenant-a.example',
   pg_temp.asrt(:g1, 'google', '-', 'link_google', pg_temp.gctx(:ISS, 'google-subject-g1')), NULL, NULL), NULL::text,
   'no email is refused');
-SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('92', 32), :ISS, 'google-subject-b', 'gopal@tenant-a.example',
+SELECT pg_temp.assert_eq(app.auth_accept_invitation_google(repeat('92', 32), :ISS, 'google-subject-b', 'gopal@tenant-a.example', 'tenant-a.example',
   pg_temp.asrt(:g2, 'google', '-', 'link_google', pg_temp.gctx(:ISS, 'google-subject-b')), NULL, NULL), NULL::text,
   'an identity linked in another company is refused');
-SELECT pg_temp.assert_true(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', 'gita.g@TENANT-A.example',
+SELECT pg_temp.assert_true(app.auth_accept_invitation_google(repeat('91', 32), :ISS, 'google-subject-g1', 'gita.g@TENANT-A.example', 'tenant-a.example',
   pg_temp.asrt(:g1, 'google', '-', 'link_google', pg_temp.gctx(:ISS, 'google-subject-g1')), NULL, NULL) ~ '^[0-9a-f]{64}$',
   'the invitation''s email in another case is accepted');
 RESET ROLE;
@@ -106,15 +110,15 @@ SELECT pg_temp.assert_eq((SELECT status || ' ' || x.email_at_link FROM users u J
 SELECT pg_temp.assert_eq((SELECT count(*) FROM users WHERE id = :g2 AND status = 'invited'), 1::bigint, 'Gopal is still invited');
 
 -- 5. Linking from a signed-in session records the email at link, audits and tells the person.
-SELECT pg_temp.assert_eq(pg_temp.as_app(repeat('a', 64), format($q$SELECT app.app_link_google(%L, 'google-subject-b', 'x@tenant-b.example', NULL)::text$q$, :ISS)),
+SELECT pg_temp.assert_eq(pg_temp.as_app(repeat('a', 64), format($q$SELECT app.app_link_google(%L, 'google-subject-b', 'x@tenant-a.example', 'tenant-a.example', NULL)::text$q$, :ISS)),
   'false', 'Asha cannot take Tenant B''s identity');
 UPDATE organization_settings SET google_sign_in_allowed = false WHERE tenant_id = :A;
-SELECT pg_temp.assert_eq(pg_temp.as_app(repeat('a', 64), format($q$SELECT app.app_link_google(%L, 'google-subject-a1', 'asha.g@example.com',
+SELECT pg_temp.assert_eq(pg_temp.as_app(repeat('a', 64), format($q$SELECT app.app_link_google(%L, 'google-subject-a1', 'asha.g@tenant-a.example', 'tenant-a.example',
   pg_temp.asrt(%L, 'google', '-', 'link_google', pg_temp.gctx(%L, 'google-subject-a1')))::text$q$, :ISS, :a1, :ISS)), 'false', 'switch off: no link');
 UPDATE organization_settings SET google_sign_in_allowed = true WHERE tenant_id = :A;
-SELECT pg_temp.assert_eq(pg_temp.as_app(repeat('a', 64), format($q$SELECT app.app_link_google(%L, 'google-subject-a1', 'asha.g@example.com',
+SELECT pg_temp.assert_eq(pg_temp.as_app(repeat('a', 64), format($q$SELECT app.app_link_google(%L, 'google-subject-a1', 'asha.g@tenant-a.example', 'tenant-a.example',
   pg_temp.asrt(%L, 'google', '-', 'link_google', pg_temp.gctx(%L, 'google-subject-a1')))::text$q$, :ISS, :a1, :ISS)), 'true', 'Asha links her Google account');
-SELECT pg_temp.assert_eq((SELECT email_at_link FROM external_identities WHERE user_id = :a1), 'asha.g@example.com', 'the email at link is kept');
+SELECT pg_temp.assert_eq((SELECT email_at_link FROM external_identities WHERE user_id = :a1), 'asha.g@tenant-a.example', 'the email at link is kept');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM audit_events WHERE tenant_id = :A AND action = 'auth.identity_linked' AND entity_id = :a1), 1::bigint, 'the link is audited');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE recipient_user_id = :a1 AND notification_type = 'security.google_linked'), 1::bigint,
   'Asha is told her account was linked');

@@ -118,6 +118,7 @@ _settingsA: &settingsA
   keepSignedInDays: 30
   trustedDeviceDays: 30
   googleSignInAllowed: true
+  googleSignInDomains: [acube.example]
   updatedAt: "2026-12-05T00:00:00Z"
 
 settings:
@@ -860,7 +861,7 @@ integrations:
                   status: available
                   reason: in_use
                   source: AUTH-002
-                  google: { configured: true, allowed: true, linkedUsers: 2 }
+                  google: { configured: true, allowed: true, linkedUsers: 2, domains: [acube.example] }
                 - key: email_delivery
                   name: Email delivery
                   category: notifications

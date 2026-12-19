@@ -5,6 +5,7 @@ package org_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 
@@ -414,5 +415,66 @@ func TestGoogleSignInSwitch(t *testing.T) {
 	}
 	if n := e.Count(`SELECT count(*) FROM organization_settings WHERE tenant_id = $1 AND NOT google_sign_in_allowed`, apitest.TenantA); n != 1 {
 		t.Fatal("a branch-scoped manager changed the switch")
+	}
+}
+
+// D-36b (owner, 2026-12-20): the company's own Google domains, empty by default, set as a whole
+// list by an all-branch settings manager: trimmed and lowered, never a personal Google domain,
+// never a repeat or a name that is not a domain, and audited with the other settings.
+func TestGoogleSignInDomains(t *testing.T) {
+	e := apitest.New(t)
+	s := admin(e)
+	type settings struct{ GoogleSignInDomains []string }
+	w := e.Do(http.MethodGet, "/api/v1/organization/settings", s, nil)
+	if got := apitest.JSON[settings](t, w, 200); got.GoogleSignInDomains == nil || len(got.GoogleSignInDomains) != 0 {
+		t.Fatalf("default %+v", got)
+	}
+	etag := w.Header().Get("ETag")
+	for name, tc := range map[string]struct {
+		domains []string
+		code    string
+	}{
+		"gmail":      {[]string{"acube.example", "gmail.com"}, "not_allowed"},
+		"googlemail": {[]string{"GoogleMail.com"}, "not_allowed"},
+		"not domain": {[]string{"not a domain"}, "invalid"},
+		"no dot":     {[]string{"localhost"}, "invalid"},
+		"repeat":     {[]string{"acube.example", "ACUBE.example"}, "invalid"},
+	} {
+		r := e.Do(http.MethodPatch, "/api/v1/organization/settings", s, map[string]any{"googleSignInDomains": tc.domains}, "If-Match", etag)
+		if r.Code != 422 || !strings.Contains(r.Body.String(), `"pointer":"/googleSignInDomains"`) || !strings.Contains(r.Body.String(), `"code":"`+tc.code+`"`) {
+			t.Errorf("%s: %d %s", name, r.Code, r.Body.String())
+		}
+	}
+	u := e.Do(http.MethodPatch, "/api/v1/organization/settings", s, map[string]any{"googleSignInDomains": []string{" Acube.Example ", "acube-labs.example"}}, "If-Match", etag)
+	if got := apitest.JSON[settings](t, u, 200); strings.Join(got.GoogleSignInDomains, ",") != "acube.example,acube-labs.example" {
+		t.Fatalf("after %+v", got)
+	}
+	if n := e.Count(`SELECT count(*) FROM organization_settings WHERE tenant_id = $1 AND google_sign_in_domains = '{acube.example,acube-labs.example}'`, apitest.TenantA); n != 1 {
+		t.Fatal("not stored")
+	}
+	if n := e.Count(`SELECT count(*) FROM organization_settings WHERE tenant_id = $1 AND cardinality(google_sign_in_domains) = 0`, apitest.TenantB); n != 1 {
+		t.Fatal("company B changed")
+	}
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE tenant_id = $1 AND action = 'organization.settings_updated'`, apitest.TenantA); n < 1 {
+		t.Fatal("not audited")
+	}
+	// A branch-scoped settings manager cannot change the list.
+	id := e.User(apitest.TenantA, "branchdom@tenant-a.example", "Branch Domains A")
+	e.GrantIn(id, []string{"00000000-0000-7000-8000-0000000000a2"}, "organization.settings.view", "organization.settings.manage")
+	bs := e.SignIn("branchdom@tenant-a.example")
+	if g := e.Do(http.MethodGet, "/api/v1/organization/settings", bs, nil); g.Code == 200 {
+		apitest.Status(t, e.Do(http.MethodPatch, "/api/v1/organization/settings", bs, map[string]any{"googleSignInDomains": []string{}}, "If-Match", g.Header().Get("ETag")), 403, "branch-scoped manager")
+	}
+	// The integrations card shows the list.
+	type card struct {
+		Key    string
+		Reason string
+		Google *struct{ Domains []string }
+	}
+	type list struct{ Data []card }
+	for _, c := range apitest.JSON[list](t, e.Do(http.MethodGet, "/api/v1/integrations", s, nil), 200).Data {
+		if c.Key == "google_sign_in" && (c.Google == nil || len(c.Google.Domains) != 2) {
+			t.Fatalf("card %+v", c)
+		}
 	}
 }

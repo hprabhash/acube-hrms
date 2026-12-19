@@ -1835,7 +1835,7 @@ Object.assign(LISTS, {
   // IMP-151: the Integrations catalogue in its true state (e2e/integrations-page.spec.ts), with
   // four-digit counts for the layout.
   "/api/v1/integrations": { data: [
-    { key: "google_sign_in", name: "Google sign-in", category: "sign_in", status: "available", reason: "in_use", source: "AUTH-002", google: { configured: true, allowed: true, linkedUsers: 1248 } },
+    { key: "google_sign_in", name: "Google sign-in", category: "sign_in", status: "available", reason: "in_use", source: "AUTH-002", google: { configured: true, allowed: true, linkedUsers: 1248, domains: ["acubetech.example"] } },
     { key: "email_delivery", name: "Email delivery", category: "notifications", status: "available", reason: "console_demo", source: "KL-28",
       email: { delivery: "console", days: 7, deliveries: { queued: 3, accepted: 1284, delivered: 0, bounced: 0, failed: 12, suppressed: 407, suppressedBy: { companySwitch: 0, templateSwitch: 18, preference: 389, notConfigured: 0, sendingOff: 0 } } } },
     { key: "bank_advice", name: "Bank advice file", category: "payroll", status: "available", reason: "generic_export", source: "PAY-011", bankAdvice: { format: "generic", canOpenRuns: true } },
@@ -3052,6 +3052,8 @@ Object.assign(LISTS, {
     absoluteSessionHours: 12,
     keepSignedInDays: 30,
     trustedDeviceDays: 30,
+    googleSignInAllowed: true,
+    googleSignInDomains: ["acubetech.example"],
     updatedAt: "2026-12-05T00:00:00Z",
   },
 });

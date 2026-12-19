@@ -7,7 +7,7 @@ import (
 	oidc "github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity"
 )
 
-// GoogleAccount is what app.find_external_identity returned for a verified Google identity: an
+// GoogleAccount is what app.find_google_account returned for a verified Google identity: an
 // active user, in an active company that allows Google sign-in.
 type GoogleAccount struct {
 	UserID      string

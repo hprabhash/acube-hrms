@@ -2720,6 +2720,9 @@
          "keepSignedInDays": 30,
          "trustedDeviceDays": 30,
          "googleSignInAllowed": true,
+         "googleSignInDomains": [
+          "acube.example"
+         ],
          "updatedAt": "2026-12-05T00:00:00Z"
         }
        }
@@ -2809,6 +2812,9 @@
          "keepSignedInDays": 30,
          "trustedDeviceDays": 30,
          "googleSignInAllowed": true,
+         "googleSignInDomains": [
+          "acube.example"
+         ],
          "updatedAt": "2026-12-05T00:00:00Z"
         }
        }
@@ -3381,7 +3387,10 @@
            "google": {
             "configured": true,
             "allowed": true,
-            "linkedUsers": 2
+            "linkedUsers": 2,
+            "domains": [
+             "acube.example"
+            ]
            }
           },
           {
@@ -49305,6 +49314,12 @@
      }
     }
    },
+   "GoogleDomain": {
+    "type": "string",
+    "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+    "maxLength": 253,
+    "description": "A lower-case host name with at least one dot, such as acube.example."
+   },
    "OrganizationSettings": {
     "type": "object",
     "description": "Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum and maximum values an organization may choose are pending Prompt 06; the contract enforces only the database limits.",
@@ -49321,6 +49336,7 @@
      "keepSignedInDays",
      "trustedDeviceDays",
      "googleSignInAllowed",
+     "googleSignInDomains",
      "updatedAt"
     ],
     "properties": {
@@ -49372,6 +49388,15 @@
      "googleSignInAllowed": {
       "type": "boolean",
       "description": "Whether the company's people may sign in, accept an invitation and link an account with Google (IMP-148; on by default, a recorded default). It takes effect only when Google is configured on the server. Google never grants access by email domain (AUTH-003)."
+     },
+     "googleSignInDomains": {
+      "type": "array",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+       "$ref": "#/components/schemas/GoogleDomain"
+      },
+      "description": "D-36b (owner, 2026-12-20): the company's own email domains. A Google account signs in, links or accepts an invitation only when its verified email is at a listed domain and Google's hosted-domain claim (the company-managed Workspace organization) is listed too; list a Workspace's secondary domains with its primary one. Empty: Google sign-in is unavailable for the company. Personal Google domains (gmail.com, googlemail.com) are never listed. A domain alone never grants access (AUTH-003)."
      },
      "updatedAt": {
       "type": "string",
@@ -49432,6 +49457,16 @@
      "googleSignInAllowed": {
       "type": "boolean",
       "description": "Turning it on or off needs organization.settings.manage for all branches (IMP-148)."
+     },
+     "googleSignInDomains": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 254
+      },
+      "description": "The whole list, replacing the current one (D-36b). Needs organization.settings.manage for all branches. Each is trimmed and lowered; a personal Google domain is 422 `not_allowed`, a name that is not a domain or a repeat is 422 `invalid`, both on `/googleSignInDomains`."
      }
     }
    },
@@ -49881,7 +49916,8 @@
     "required": [
      "configured",
      "allowed",
-     "linkedUsers"
+     "linkedUsers",
+     "domains"
     ],
     "properties": {
      "configured": {
@@ -49896,6 +49932,14 @@
       "type": "integer",
       "minimum": 0,
       "description": "How many of the company's active users have a Google account linked (a count only)."
+     },
+     "domains": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {
+       "$ref": "#/components/schemas/GoogleDomain"
+      },
+      "description": "The company's own Google domains (D-36b), organization settings googleSignInDomains."
      }
     }
    },
@@ -50078,6 +50122,7 @@
        "in_use",
        "operator_setup",
        "company_off",
+       "no_domains",
        "console_demo",
        "smtp_configured",
        "awaiting_test",
@@ -50087,7 +50132,7 @@
        "not_planned",
        "not_in_first_release"
       ],
-      "description": "Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153)."
+      "description": "Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), no_domains (Google sign-in is on but the company lists no domain of its own, D-36b), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153)."
      },
      "source": {
       "type": "string",

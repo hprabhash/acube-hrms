@@ -725,3 +725,13 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R3 (fixed during the unit):** the first draft let a sign-in within 10 minutes skip the password before enrolment. D-04 says the password is always typed again, so only a person without a password (Google only) relies on a recent sign-in.
 - **R4 (fixed during the unit):** the audit rows were first written as unauthenticated, which the audit table's check refuses for these names. They are now written by `app.write_audit` with the person as the actor.
 - **R5 (accepted):** a missing current password in `removeTotp` counts as a wrong one, as an empty attempt is still an attempt. This fails safe.
+
+## Z-03 (D-36b; AUTH-002, AUTH-003), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (fixed during the unit):** the first rule required the hosted-domain claim to equal the email's domain. Google's `hd` names the Workspace organization's primary domain, so a person at a secondary domain carries a different one and would be refused. Both the email's domain and the claim must now be listed. This is equally safe: Google verifies the email, and a Workspace can only use a domain it has verified. Test 128 covers both cases.
+- **R2 (fixed during the unit):** the table check function was at first executable by its owner only. Any write of the settings row by the app role then failed, which made even the old switch return 403. It is now granted to `acube_app`, the only runtime role that writes the row (tenant creation goes through a definer function). Test 10 lists it, and test 128 asserts the grant.
+- **R3 (checked):** the company is never chosen by the domain. Sign-in finds the identity by issuer and subject first and checks that identity's company list. Linking uses the session's company, and an invitation uses its own company. Two companies may list the same domain without effect on each other (test 128).
+- **R4 (checked):** every refusal at sign-in gives the one generic message. Nothing shows whether an account exists, is linked, or which check failed (TestGoogleSignInNeedsACompanyDomain).
+- **R5 (checked):** the list is validated twice, in Go for field errors and in the database check. Changing it needs the all-branch settings scope, like the switch, and is audited as `organization.settings_updated`.

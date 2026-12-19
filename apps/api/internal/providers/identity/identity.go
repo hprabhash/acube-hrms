@@ -56,6 +56,9 @@ type Identity struct {
 	Subject       string
 	Email         string
 	EmailVerified bool
+	// HostedDomain is Google's hd claim: present only for an account managed by a Google
+	// Workspace organization, naming its domain. D-36b checks it against the company's list.
+	HostedDomain string
 }
 
 // Provider is one external sign-in provider.

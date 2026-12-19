@@ -13,8 +13,8 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Unit | Scope | Closes | Status |
 | --- | --- | --- | --- |
 | Z-01 | Reset requests counted per account and address, with an account cap and an alert (D-39) | KL-55 | done (cb4d4b6; alert in Z-09) |
-| Z-02 | Re-authentication failures count toward the lockout; password before enrolment; email on enrolment (D-04) | KL-51, KL-53 | done (this commit) |
-| Z-03 | Google sign-in limited to company domains, configurable per organization (D-36b) | AUTH-002/003 amendment | todo |
+| Z-02 | Re-authentication failures count toward the lockout; password before enrolment; email on enrolment (D-04) | KL-51, KL-53 | done (878278e) |
+| Z-03 | Google sign-in limited to company domains, configurable per organization (D-36b) | AUTH-002/003 amendment | done (this commit) |
 | Z-04 | Atomic reserve-and-refund limit counters; equal sign-in timing; protected job tokens; password rehash stored | KL-35, 40, 46, 47, 50, 54 | todo |
 | Z-05 | "Recover user accounts" permission and the three recovery actions (D-03) | KL-18, KL-24, KL-19 | todo |
 | Z-06 | Reasons for disabling and enabling sign-in (D-06) | KL-6, KL-74 | todo |

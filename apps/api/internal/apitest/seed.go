@@ -22,6 +22,7 @@ func SeedDemo(e *Env) {
 	e.GrantRoleKey(UserA1, "employee")
 	e.owner(TenantA, "owner@tenant-a.example")
 	e.Exec(`UPDATE tenants SET name = 'Acubetech Solutions Pvt Ltd' WHERE id = $1`, TenantA)
+	e.googleDomains()
 	// IMP-174 (owner decision 2026-12-16 item 28): fictional legal details, before payroll so the demo's
 	// payslips print them; the labour welfare fund and shops registrations are left "Not set". None of
 	// these identifiers is real.
@@ -468,6 +469,7 @@ var ReportCodes = []string{"reports.view"}
 // refused (delegation_last_admin). Synthetic data only.
 func SeedBrowser(e *Env) {
 	e.T.Helper()
+	e.googleDomains()
 	for _, t := range []struct{ tenant, email, name, colleague, holder, code, ids string }{
 		{TenantA, "orgadmin@tenant-a.example", "Org Admin A", "chitra@tenant-a.example", "devi@tenant-a.example", "ATS-000900", "a"},
 		{TenantB, "orgadmin@tenant-b.example", "Org Admin B", "chitra@tenant-b.example", "devi@tenant-b.example", "TBX-000900", "b"},
@@ -789,4 +791,11 @@ func (e *Env) owner(tenantID, email string) {
 	id := e.User(tenantID, email, "Company Owner")
 	e.GrantRoleKey(id, "employee")
 	e.GrantRoleKey(id, "org_admin")
+}
+
+// googleDomains lists each fictional company's own domain for Google sign-in (D-36b), as an
+// administrator would; without it Google is unavailable.
+func (e *Env) googleDomains() {
+	e.Exec(`UPDATE organization_settings SET google_sign_in_domains = '{tenant-a.example}' WHERE tenant_id = $1`, TenantA)
+	e.Exec(`UPDATE organization_settings SET google_sign_in_domains = '{tenant-b.example}' WHERE tenant_id = $1`, TenantB)
 }

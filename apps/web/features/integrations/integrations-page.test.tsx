@@ -18,8 +18,10 @@ function api(o: CatalogueOptions = {}, extra?: (c: Call) => Reply | undefined) {
     if (c.url === "/integrations") return [200, catalogue(current)];
     if (c.url === "/organization/settings" && c.method === "GET") return [200, { googleSignInAllowed: current.google !== "off" }, { etag: '"s7"' }];
     if (c.url === "/organization/settings" && c.method === "PATCH") {
-      current = { ...current, google: (c.body as { googleSignInAllowed: boolean }).googleSignInAllowed ? "on" : "off" };
-      return [200, { googleSignInAllowed: current.google === "on" }, { etag: '"s8"' }];
+      const body = c.body as { googleSignInAllowed?: boolean; googleSignInDomains?: string[] };
+      if (body.googleSignInAllowed !== undefined) current = { ...current, google: body.googleSignInAllowed ? "on" : "off" };
+      if (body.googleSignInDomains) current = { ...current, domains: body.googleSignInDomains };
+      return [200, { googleSignInAllowed: current.google !== "off", googleSignInDomains: current.domains ?? ["acube.example"] }, { etag: '"s8"' }];
     }
     return [500];
   });
@@ -124,6 +126,67 @@ describe("IntegrationsPage", () => {
     await user.click(within(await screen.findByRole("article", { name: "Google sign-in" })).getByRole("switch", { name: "Allow Google sign-in" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/changed meanwhile/);
     expect(within(card("Google sign-in")).getByRole("switch", { name: "Allow Google sign-in" }).getAttribute("aria-checked")).toBe("true");
+  });
+
+  // D-36b (owner, 2026-12-20): Google sign-in only for the company's own domains.
+  it("lists the company's Google domains, and adds and removes one with If-Match", async () => {
+    const { api: client, calls } = api();
+    const user = userEvent.setup();
+    render(<IntegrationsPage api={client} />);
+    const g = await screen.findByRole("article", { name: "Google sign-in" });
+    const list = within(g).getByRole("list", { name: "Company domains" });
+    expect(within(list).getByText("acube.example")).toBeTruthy();
+    await user.type(within(g).getByLabelText("Add a company domain"), " NewCo.Example ");
+    await user.click(within(g).getByRole("button", { name: "Add domain" }));
+    expect(await screen.findByRole("status", { name: "Google domains saved" })).toBeTruthy();
+    let patch = calls.filter((c) => c.method === "PATCH").at(-1)!;
+    expect(patch.body).toEqual({ googleSignInDomains: ["acube.example", "newco.example"] });
+    expect(patch.headers.get("if-match")).toBe('"s7"');
+    expect(within(card("Google sign-in")).getByText("newco.example")).toBeTruthy();
+    await user.click(within(card("Google sign-in")).getByRole("button", { name: "Remove acube.example" }));
+    await screen.findByRole("status", { name: "Google domains saved" });
+    patch = calls.filter((c) => c.method === "PATCH").at(-1)!;
+    expect(patch.body).toEqual({ googleSignInDomains: ["newco.example"] });
+  });
+
+  it("refuses a personal Google domain without asking the server", async () => {
+    const { api: client, calls } = api();
+    const user = userEvent.setup();
+    render(<IntegrationsPage api={client} />);
+    const g = await screen.findByRole("article", { name: "Google sign-in" });
+    const field = within(g).getByLabelText("Add a company domain");
+    await user.type(field, "gmail.com");
+    await user.click(within(g).getByRole("button", { name: "Add domain" }));
+    expect(within(g).getByText(/Personal Google accounts such as gmail.com can't be used/)).toBeTruthy();
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    await user.clear(field);
+    await user.type(field, "not a domain");
+    await user.click(within(g).getByRole("button", { name: "Add domain" }));
+    expect(within(g).getByText(/Enter a domain such as yourcompany.com/)).toBeTruthy();
+    expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+  });
+
+  it("shows the server's refusal of a domain on the field", async () => {
+    const { api: client } = api({}, (c) =>
+      c.method === "PATCH"
+        ? [422, { type: "/problems/validation-failed", title: "Invalid", status: 422, code: "validation_failed", errors: [{ pointer: "/googleSignInDomains", code: "not_allowed", message: "x" }] }]
+        : undefined,
+    );
+    const user = userEvent.setup();
+    render(<IntegrationsPage api={client} />);
+    const g = await screen.findByRole("article", { name: "Google sign-in" });
+    await user.type(within(g).getByLabelText("Add a company domain"), "googlemail.co");
+    await user.click(within(g).getByRole("button", { name: "Add domain" }));
+    expect(await within(g).findByText(/such as gmail.com can.t be used/)).toBeTruthy();
+  });
+
+  it("says Google needs a company domain while none is listed", async () => {
+    const { api: client } = api({ domains: [] });
+    render(<IntegrationsPage api={client} />);
+    const g = await screen.findByRole("article", { name: "Google sign-in" });
+    expect(within(g).getByText("Needs a domain")).toBeTruthy();
+    expect(within(g).getByText(/Add your company's email domain/)).toBeTruthy();
+    expect(within(g).queryByRole("list", { name: "Company domains" })).toBeNull();
   });
 
   it("says why the switch or the page is refused", async () => {

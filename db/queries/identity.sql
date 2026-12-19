@@ -18,8 +18,9 @@
 -- name: FindSignInAccount :many
 SELECT * FROM app.find_sign_in_account(@identifier);
 
--- name: FindExternalIdentity :one
-SELECT * FROM app.find_external_identity(@issuer, @subject);
+-- name: FindGoogleAccount :one
+-- D-36b: only an email and a hosted-domain claim at the company's listed domains.
+SELECT * FROM app.find_google_account(@issuer, @subject, @email, sqlc.narg(hosted_domain)::text);
 
 -- name: RecordSignInFailure :exec
 -- Also records auth.sign_in_failed (unauthenticated actor, Gate 1 F2). request_id is the
@@ -61,8 +62,9 @@ SELECT * FROM app.auth_inspect_invitation(@token);
 SELECT app.auth_accept_invitation(@token, @password_hash, sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text) AS session_token;
 
 -- name: AcceptInvitationWithGoogle :one
--- IMP-148: the Google email must be the invitation's (any case), and the company must allow Google.
-SELECT app.auth_accept_invitation_google(@token, @issuer, @subject, @email, @assertion::app.assertion,
+-- IMP-148: the Google email must be the invitation's (any case), and the company must allow Google
+-- and list the email's domain and the hosted domain (D-36b).
+SELECT app.auth_accept_invitation_google(@token, @issuer, @subject, @email, sqlc.narg(hosted_domain)::text, @assertion::app.assertion,
                                          sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text) AS session_token;
 
 -- name: InvitationGoogleContext :one
@@ -143,7 +145,7 @@ SELECT app.app_regenerate_recovery_codes() AS recovery_codes;
 SELECT app.app_forget_trusted_device(@device_id);
 
 -- name: LinkGoogle :one
-SELECT app.app_link_google(@issuer, @subject, sqlc.narg(email)::text, @assertion::app.assertion) AS ok;
+SELECT app.app_link_google(@issuer, @subject, sqlc.narg(email)::text, sqlc.narg(hosted_domain)::text, @assertion::app.assertion) AS ok;
 
 -- name: UnlinkGoogle :one
 -- IMP-148: 'unlinked', or 'refused', 'not_linked' or 'last_method'.

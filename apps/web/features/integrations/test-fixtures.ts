@@ -12,12 +12,16 @@ const notAvailable = [
 export type CatalogueOptions = {
   google?: "on" | "off" | "not_configured";
   linkedUsers?: number;
+  /** D-36b: the company's Google domains; with none, Google is unavailable. */
+  domains?: string[];
   email?: "console" | "none";
   canOpenRuns?: boolean;
 };
 
 export function catalogue(o: CatalogueOptions = {}) {
   const google = o.google ?? "on";
+  const domains = o.domains ?? ["acube.example"];
+  const noDomains = google === "on" && domains.length === 0;
   const email = o.email ?? "console";
   return {
     data: [
@@ -25,10 +29,10 @@ export function catalogue(o: CatalogueOptions = {}) {
         key: "google_sign_in",
         name: "Google sign-in",
         category: "sign_in",
-        status: google === "on" ? "available" : "not_configured",
-        reason: google === "on" ? "in_use" : google === "off" ? "company_off" : "operator_setup",
+        status: google === "on" && !noDomains ? "available" : "not_configured",
+        reason: noDomains ? "no_domains" : google === "on" ? "in_use" : google === "off" ? "company_off" : "operator_setup",
         source: "AUTH-002",
-        google: { configured: google !== "not_configured", allowed: google !== "off", linkedUsers: o.linkedUsers ?? 2 },
+        google: { configured: google !== "not_configured", allowed: google !== "off", linkedUsers: o.linkedUsers ?? 2, domains },
       },
       {
         key: "email_delivery",

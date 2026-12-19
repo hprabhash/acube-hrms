@@ -1806,6 +1806,7 @@ const (
 	Deferred          IntegrationReason = "deferred"
 	GenericExport     IntegrationReason = "generic_export"
 	InUse             IntegrationReason = "in_use"
+	NoDomains         IntegrationReason = "no_domains"
 	NotInFirstRelease IntegrationReason = "not_in_first_release"
 	NotPlanned        IntegrationReason = "not_planned"
 	OperatorSetup     IntegrationReason = "operator_setup"
@@ -1828,6 +1829,8 @@ func (e IntegrationReason) Valid() bool {
 	case GenericExport:
 		return true
 	case InUse:
+		return true
+	case NoDomains:
 		return true
 	case NotInFirstRelease:
 		return true
@@ -7633,6 +7636,9 @@ type Form130DraftRequest struct {
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
 type Gender string
 
+// GoogleDomain A lower-case host name with at least one dot, such as acube.example.
+type GoogleDomain = string
+
 // GoogleIdentity The caller's Google link (IMP-148). The Google subject is never shown.
 type GoogleIdentity struct {
 	// Available Google is configured on the server and allowed by the company, so linking is offered.
@@ -7654,6 +7660,9 @@ type GoogleIntegration struct {
 
 	// Configured Whether the operator has set up the Google client. Without it the company switch is not offered.
 	Configured bool `json:"configured"`
+
+	// Domains The company's own Google domains (D-36b), organization settings googleSignInDomains.
+	Domains []GoogleDomain `json:"domains"`
 
 	// LinkedUsers How many of the company's active users have a Google account linked (a count only).
 	LinkedUsers int `json:"linkedUsers"`
@@ -7919,7 +7928,7 @@ type Integration struct {
 	Key        IntegrationKey         `json:"key"`
 	Name       string                 `json:"name"`
 
-	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
+	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), no_domains (Google sign-in is on but the company lists no domain of its own, D-36b), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
 	Reason IntegrationReason `json:"reason"`
 
 	// Source The requirement or decision behind the status, such as AUTH-015 or BR-INT-001.
@@ -7935,7 +7944,7 @@ type IntegrationCategory string
 // IntegrationKey defines model for Integration.Key.
 type IntegrationKey string
 
-// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
+// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), no_domains (Google sign-in is on but the company lists no domain of its own, D-36b), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
 type IntegrationReason string
 
 // IntegrationStatus available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason.
@@ -9616,18 +9625,21 @@ type OrganizationSettings struct {
 	AbsoluteSessionHours int `json:"absoluteSessionHours"`
 
 	// GoogleSignInAllowed Whether the company's people may sign in, accept an invitation and link an account with Google (IMP-148; on by default, a recorded default). It takes effect only when Google is configured on the server. Google never grants access by email domain (AUTH-003).
-	GoogleSignInAllowed          bool      `json:"googleSignInAllowed"`
-	IdleTimeoutMinutes           int       `json:"idleTimeoutMinutes"`
-	IdleTimeoutPrivilegedMinutes int       `json:"idleTimeoutPrivilegedMinutes"`
-	KeepSignedInDays             int       `json:"keepSignedInDays"`
-	LockoutDurationMinutes       int       `json:"lockoutDurationMinutes"`
-	LockoutThreshold             int       `json:"lockoutThreshold"`
-	LockoutWindowMinutes         int       `json:"lockoutWindowMinutes"`
-	OtpLockMinutes               int       `json:"otpLockMinutes"`
-	OtpMaxAttempts               int       `json:"otpMaxAttempts"`
-	PasswordMinLength            int       `json:"passwordMinLength"`
-	TrustedDeviceDays            int       `json:"trustedDeviceDays"`
-	UpdatedAt                    time.Time `json:"updatedAt"`
+	GoogleSignInAllowed bool `json:"googleSignInAllowed"`
+
+	// GoogleSignInDomains D-36b (owner, 2026-12-20): the company's own email domains. A Google account signs in, links or accepts an invitation only when its verified email is at a listed domain and Google's hosted-domain claim (the company-managed Workspace organization) is listed too; list a Workspace's secondary domains with its primary one. Empty: Google sign-in is unavailable for the company. Personal Google domains (gmail.com, googlemail.com) are never listed. A domain alone never grants access (AUTH-003).
+	GoogleSignInDomains          []GoogleDomain `json:"googleSignInDomains"`
+	IdleTimeoutMinutes           int            `json:"idleTimeoutMinutes"`
+	IdleTimeoutPrivilegedMinutes int            `json:"idleTimeoutPrivilegedMinutes"`
+	KeepSignedInDays             int            `json:"keepSignedInDays"`
+	LockoutDurationMinutes       int            `json:"lockoutDurationMinutes"`
+	LockoutThreshold             int            `json:"lockoutThreshold"`
+	LockoutWindowMinutes         int            `json:"lockoutWindowMinutes"`
+	OtpLockMinutes               int            `json:"otpLockMinutes"`
+	OtpMaxAttempts               int            `json:"otpMaxAttempts"`
+	PasswordMinLength            int            `json:"passwordMinLength"`
+	TrustedDeviceDays            int            `json:"trustedDeviceDays"`
+	UpdatedAt                    time.Time      `json:"updatedAt"`
 }
 
 // OrganizationSettingsPatch defines model for OrganizationSettingsPatch.
@@ -9635,17 +9647,20 @@ type OrganizationSettingsPatch struct {
 	AbsoluteSessionHours *int `json:"absoluteSessionHours,omitempty"`
 
 	// GoogleSignInAllowed Turning it on or off needs organization.settings.manage for all branches (IMP-148).
-	GoogleSignInAllowed          *bool `json:"googleSignInAllowed,omitempty"`
-	IdleTimeoutMinutes           *int  `json:"idleTimeoutMinutes,omitempty"`
-	IdleTimeoutPrivilegedMinutes *int  `json:"idleTimeoutPrivilegedMinutes,omitempty"`
-	KeepSignedInDays             *int  `json:"keepSignedInDays,omitempty"`
-	LockoutDurationMinutes       *int  `json:"lockoutDurationMinutes,omitempty"`
-	LockoutThreshold             *int  `json:"lockoutThreshold,omitempty"`
-	LockoutWindowMinutes         *int  `json:"lockoutWindowMinutes,omitempty"`
-	OtpLockMinutes               *int  `json:"otpLockMinutes,omitempty"`
-	OtpMaxAttempts               *int  `json:"otpMaxAttempts,omitempty"`
-	PasswordMinLength            *int  `json:"passwordMinLength,omitempty"`
-	TrustedDeviceDays            *int  `json:"trustedDeviceDays,omitempty"`
+	GoogleSignInAllowed *bool `json:"googleSignInAllowed,omitempty"`
+
+	// GoogleSignInDomains The whole list, replacing the current one (D-36b). Needs organization.settings.manage for all branches. Each is trimmed and lowered; a personal Google domain is 422 `not_allowed`, a name that is not a domain or a repeat is 422 `invalid`, both on `/googleSignInDomains`.
+	GoogleSignInDomains          *[]string `json:"googleSignInDomains,omitempty"`
+	IdleTimeoutMinutes           *int      `json:"idleTimeoutMinutes,omitempty"`
+	IdleTimeoutPrivilegedMinutes *int      `json:"idleTimeoutPrivilegedMinutes,omitempty"`
+	KeepSignedInDays             *int      `json:"keepSignedInDays,omitempty"`
+	LockoutDurationMinutes       *int      `json:"lockoutDurationMinutes,omitempty"`
+	LockoutThreshold             *int      `json:"lockoutThreshold,omitempty"`
+	LockoutWindowMinutes         *int      `json:"lockoutWindowMinutes,omitempty"`
+	OtpLockMinutes               *int      `json:"otpLockMinutes,omitempty"`
+	OtpMaxAttempts               *int      `json:"otpMaxAttempts,omitempty"`
+	PasswordMinLength            *int      `json:"passwordMinLength,omitempty"`
+	TrustedDeviceDays            *int      `json:"trustedDeviceDays,omitempty"`
 }
 
 // PageInfo defines model for PageInfo.

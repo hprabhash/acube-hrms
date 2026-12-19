@@ -26,7 +26,7 @@ const (
 	ashaSubject  = "google-subject-asha"
 )
 
-var asha = googlefake.User{Subject: ashaSubject, Email: "asha@tenant-a.example", EmailVerified: true}
+var asha = googlefake.User{Subject: ashaSubject, Email: "asha@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"}
 
 func (e *env) startGoogle(origin string) *Google {
 	t := e.t
@@ -164,8 +164,8 @@ func TestAnUnknownGoogleIdentityNeverSignsIn(t *testing.T) {
 	users := e.count(`SELECT count(*) FROM users`)
 	links := e.count(`SELECT count(*) FROM external_identities`) // the fixtures link Bala in company B
 	for _, u := range []googlefake.User{
-		{Subject: "someone-new", Email: "asha@tenant-a.example", EmailVerified: true},                 // an existing user's email
-		{Subject: "someone-else", Email: "newcomer@tenant-a.example", EmailVerified: true},            // the company's domain
+		{Subject: "someone-new", Email: "asha@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"},                 // an existing user's email
+		{Subject: "someone-else", Email: "newcomer@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"},            // the company's domain
 		{Subject: "hosted", Email: "x@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"}, // a hosted domain
 	} {
 		w := e.googleSignIn(u, googlefake.None)
@@ -291,7 +291,7 @@ func TestGoogleRespectsTheAccountAndTheCompany(t *testing.T) {
 func TestGoogleSignInStaysInTheLinkedCompany(t *testing.T) {
 	e := newGoogleEnv(t)
 	// The fixtures link Bala as google-subject-b.
-	w := e.googleSignIn(googlefake.User{Subject: "google-subject-b", Email: "bala@tenant-b.example", EmailVerified: true}, googlefake.None)
+	w := e.googleSignIn(googlefake.User{Subject: "google-subject-b", Email: "bala@tenant-b.example", EmailVerified: true, HD: "tenant-b.example"}, googlefake.None)
 	c := cookie(w, "__Host-acube_session")
 	if c == nil {
 		t.Fatalf("no session: %s", location(w))
@@ -395,7 +395,7 @@ func TestAcceptAnInvitationWithGoogle(t *testing.T) {
 		t.Fatalf("invitation cookie %+v", ic)
 	}
 	to, st := e.googleStart("intent=accept_invitation", withCookie(inviteCookie, ic.Value))
-	u := googlefake.User{Subject: "google-subject-invitee", Email: "INVITEE@tenant-a.example", EmailVerified: true}
+	u := googlefake.User{Subject: "google-subject-invitee", Email: "INVITEE@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"}
 	code, state, _ := e.google.Grant(to, u, googlefake.None)
 	w = e.callback(state, code, st)
 	if location(w) != "/" || cookie(w, "__Host-acube_session") == nil {
@@ -422,12 +422,12 @@ func TestGoogleAcceptanceRefusals(t *testing.T) {
 	tok := e.invite(invitee, "invitee@tenant-a.example", strings.Repeat("a1", 32))
 	ic := cookie(e.public("/api/v1/auth/invitations/inspect", map[string]any{"token": tok}), inviteCookie)
 	to, st := e.googleStart("intent=accept_invitation", withCookie(inviteCookie, ic.Value))
-	code, state, _ := e.google.Grant(to, googlefake.User{Subject: "s-other", Email: "someone@tenant-a.example", EmailVerified: true}, googlefake.None)
+	code, state, _ := e.google.Grant(to, googlefake.User{Subject: "s-other", Email: "someone@tenant-a.example", EmailVerified: true, HD: "tenant-a.example"}, googlefake.None)
 	if w := e.callback(state, code, st); location(w) != "/sign-in?error=google" || cookie(w, "__Host-acube_session") != nil {
 		t.Fatalf("another email: %s", location(w))
 	}
 	to, st = e.googleStart("intent=accept_invitation", withCookie(inviteCookie, ic.Value))
-	code, state, _ = e.google.Grant(to, googlefake.User{Subject: "s-unv", Email: "invitee@tenant-a.example", EmailVerified: false}, googlefake.None)
+	code, state, _ = e.google.Grant(to, googlefake.User{Subject: "s-unv", Email: "invitee@tenant-a.example", EmailVerified: false, HD: "tenant-a.example"}, googlefake.None)
 	if w := e.callback(state, code, st); location(w) != "/sign-in?error=google" {
 		t.Fatalf("unverified: %s", location(w))
 	}
@@ -530,7 +530,7 @@ func TestLinkGoogleRefusals(t *testing.T) {
 	w = e.write(http.MethodPost, "/api/v1/me/google-identity/link", tok, map[string]any{"method": "password", "currentPassword": goodPass})
 	_ = json.Unmarshal(w.Body.Bytes(), &start)
 	sc = cookie(w, stateCookie)
-	code, state, _ = e.google.Grant(start.RedirectURL, googlefake.User{Subject: "google-subject-b", Email: "bala@tenant-b.example", EmailVerified: true}, googlefake.None)
+	code, state, _ = e.google.Grant(start.RedirectURL, googlefake.User{Subject: "google-subject-b", Email: "bala@tenant-b.example", EmailVerified: true, HD: "tenant-b.example"}, googlefake.None)
 	if w := e.callback(state, code, sc.Value, withCookie("__Host-acube_session", tok)); location(w) != "/me/profile/security?google=error" {
 		t.Fatalf("another company's identity: %s", location(w))
 	}

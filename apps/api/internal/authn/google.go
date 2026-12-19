@@ -310,12 +310,15 @@ func (h *Handlers) CompleteGoogleSignIn(ctx context.Context, req api.CompleteGoo
 
 func (h *Handlers) googleSignIn(ctx context.Context, w http.ResponseWriter, r *http.Request, id oidc.Identity, returnTo string) (api.CompleteGoogleSignInResponseObject, error) {
 	reqID := httpx.RequestIDFrom(ctx)
-	acct, err := h.Auth.FindGoogleAccount(ctx, id.Issuer, id.Subject)
+	// D-36b: only a Workspace account at one of the company's own domains (the database checks
+	// the email and hosted domain against the list of the company the identity belongs to).
+	acct, err := h.Auth.FindGoogleAccount(ctx, id.Issuer, id.Subject, id.Email, id.HostedDomain)
 	if err != nil {
 		return nil, err
 	}
 	if acct == nil {
-		// Never provisioned, never matched by email (BR-AUTH-003). No account: nothing recorded.
+		// Never provisioned, never matched by email (BR-AUTH-003), or outside the company's
+		// domains (D-36b). No account: nothing recorded, and one generic message.
 		h.googleRefused(ctx, "callback", "unknown_identity")
 		return callbackRedirect(signInFailed), nil
 	}
@@ -376,7 +379,7 @@ func (h *Handlers) googleAccept(ctx context.Context, w http.ResponseWriter, r *h
 		return nil, err
 	}
 	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
-	sessionToken, err := h.Auth.AcceptInvitationGoogle(ctx, tok, id.Issuer, id.Subject, id.Email, x, client.String(), r.UserAgent())
+	sessionToken, err := h.Auth.AcceptInvitationGoogle(ctx, tok, id.Issuer, id.Subject, id.Email, id.HostedDomain, x, client.String(), r.UserAgent())
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +406,7 @@ func (h *Handlers) googleLink(ctx context.Context, r *http.Request, id oidc.Iden
 		if err != nil {
 			return err
 		}
-		ok, err := db.LinkGoogle(ctx, tx, id.Issuer, id.Subject, id.Email, x)
+		ok, err := db.LinkGoogle(ctx, tx, id.Issuer, id.Subject, id.Email, id.HostedDomain, x)
 		if err == nil && !ok {
 			return refusal{p: httpx.Conflict("not_linked", "Not linked")}
 		}

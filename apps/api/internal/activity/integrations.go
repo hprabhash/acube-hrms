@@ -65,13 +65,14 @@ func (h *Handlers) ListIntegrations(ctx context.Context, _ api.ListIntegrationsR
 	return api.ListIntegrations200JSONResponse{Body: out}, nil
 }
 
-// googleCard: available only when the operator has set up the Google client and the company
-// allows it; the linked-user count is a count only.
+// googleCard: available only when the operator has set up the Google client, the company allows
+// it and lists at least one of its own domains (D-36b); the linked-user count is a count only.
 func (h *Handlers) googleCard(ctx context.Context, tx db.Tx) (api.Integration, error) {
 	c := api.Integration{Key: api.IntegrationKeyGoogleSignIn, Name: "Google sign-in", Category: api.IntegrationCategorySignIn, Source: "AUTH-002"}
 	g := api.GoogleIntegration{Configured: h.Auth.Google != nil}
-	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT google_sign_in_allowed FROM organization_settings), true), app.google_linked_user_count()`).
-		Scan(&g.Allowed, &g.LinkedUsers); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT google_sign_in_allowed FROM organization_settings), true),
+		coalesce((SELECT google_sign_in_domains FROM organization_settings), '{}'), app.google_linked_user_count()`).
+		Scan(&g.Allowed, &g.Domains, &g.LinkedUsers); err != nil {
 		return c, err
 	}
 	switch {
@@ -79,6 +80,8 @@ func (h *Handlers) googleCard(ctx context.Context, tx db.Tx) (api.Integration, e
 		c.Status, c.Reason = api.NotConfigured, api.OperatorSetup
 	case !g.Allowed:
 		c.Status, c.Reason = api.NotConfigured, api.CompanyOff
+	case len(g.Domains) == 0: // D-36b: no company domain listed, so nobody signs in with Google
+		c.Status, c.Reason = api.NotConfigured, api.NoDomains
 	default:
 		c.Status, c.Reason = api.Available, api.InUse
 	}

@@ -58,7 +58,7 @@ Tags: **L** legal compliance, **S** security, **F** financial correctness, **A**
 | D-34 | Availability, backup and recovery targets | A | NFR-005 | Answered | 99.5%, RPO 15 min, RTO 4 h, quarterly drills (2026-12-20) |
 | D-35 | Hosting provider, region and budget | A F | BR-INFRA-001 | Answered | AWS Mumbai; prepared locally; nothing created or deployed without a go-ahead (2026-12-20) |
 | D-36 | Microsoft 365 sign-in, and Teams or Slack delivery: build or drop | A P | AUTH-015, NOTIF-004 | Answered | Both dropped for this release (2026-12-20) |
-| D-36b | Google sign-in limited to company domains | S | AUTH-002, AUTH-003 | Answered | Per-organization allowed domains; never gmail.com (owner instruction, 2026-12-20) |
+| D-36b | Google sign-in limited to company domains | S | AUTH-002, AUTH-003 | Answered; built (Z-03) | Per-organization allowed domains; never gmail.com (owner instruction, 2026-12-20) |
 | D-37 | Legacy data migration: scope, data and role mapping | A | BR-REF-001, BR-REF-003, BR-MIG-001, MIG-002 to MIG-004, PAY-013 | Answered | General CSV import, strictly validated; no other legacy migration (2026-12-20) |
 | D-38 | Onboarding payroll and tax items, and a payroll preview with verified examples | L F | HR-007, PAY-006 | Covered by D-10 | Statutory onboarding items (PF Form 11, nominations, regime choice, previous-employer salary) follow the approved research; the preview's verified examples come from the adviser lock |
 

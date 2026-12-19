@@ -10401,6 +10401,8 @@ export type components = {
          * @enum {string}
          */
         readonly Gender: "female" | "male" | "other";
+        /** @description A lower-case host name with at least one dot, such as acube.example. */
+        readonly GoogleDomain: string;
         /** @description The caller's Google link (IMP-148). The Google subject is never shown. */
         readonly GoogleIdentity: {
             /** @description Google is configured on the server and allowed by the company, so linking is offered. */
@@ -10418,6 +10420,8 @@ export type components = {
             readonly allowed: boolean;
             /** @description Whether the operator has set up the Google client. Without it the company switch is not offered. */
             readonly configured: boolean;
+            /** @description The company's own Google domains (D-36b), organization settings googleSignInDomains. */
+            readonly domains: readonly components["schemas"]["GoogleDomain"][];
             /** @description How many of the company's active users have a Google account linked (a count only). */
             readonly linkedUsers: number;
         };
@@ -10623,10 +10627,10 @@ export type components = {
             readonly key: "google_sign_in" | "email_delivery" | "bank_advice" | "microsoft_sign_in" | "microsoft_teams" | "slack" | "essl_biometric" | "hdfc_salary_file" | "traces" | "jira_cloud";
             readonly name: string;
             /**
-             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
+             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in, or email sending, off), no_domains (Google sign-in is on but the company lists no domain of its own, D-36b), console_demo (email goes to the demo console, no provider is connected), smtp_configured (email goes through the operator's SMTP server and the company's sending is on, IMP-172), awaiting_test (SMTP is set up but no test email to it has been accepted), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
              * @enum {string}
              */
-            readonly reason: "in_use" | "operator_setup" | "company_off" | "console_demo" | "smtp_configured" | "awaiting_test" | "generic_export" | "deferred" | "blocked" | "not_planned" | "not_in_first_release";
+            readonly reason: "in_use" | "operator_setup" | "company_off" | "no_domains" | "console_demo" | "smtp_configured" | "awaiting_test" | "generic_export" | "deferred" | "blocked" | "not_planned" | "not_in_first_release";
             /** @description The requirement or decision behind the status, such as AUTH-015 or BR-INT-001. */
             readonly source: string;
             /**
@@ -11902,6 +11906,8 @@ export type components = {
             readonly absoluteSessionHours: number;
             /** @description Whether the company's people may sign in, accept an invitation and link an account with Google (IMP-148; on by default, a recorded default). It takes effect only when Google is configured on the server. Google never grants access by email domain (AUTH-003). */
             readonly googleSignInAllowed: boolean;
+            /** @description D-36b (owner, 2026-12-20): the company's own email domains. A Google account signs in, links or accepts an invitation only when its verified email is at a listed domain and Google's hosted-domain claim (the company-managed Workspace organization) is listed too; list a Workspace's secondary domains with its primary one. Empty: Google sign-in is unavailable for the company. Personal Google domains (gmail.com, googlemail.com) are never listed. A domain alone never grants access (AUTH-003). */
+            readonly googleSignInDomains: readonly components["schemas"]["GoogleDomain"][];
             readonly idleTimeoutMinutes: number;
             readonly idleTimeoutPrivilegedMinutes: number;
             readonly keepSignedInDays: number;
@@ -11919,6 +11925,8 @@ export type components = {
             readonly absoluteSessionHours?: number;
             /** @description Turning it on or off needs organization.settings.manage for all branches (IMP-148). */
             readonly googleSignInAllowed?: boolean;
+            /** @description The whole list, replacing the current one (D-36b). Needs organization.settings.manage for all branches. Each is trimmed and lowered; a personal Google domain is 422 `not_allowed`, a name that is not a domain or a repeat is 422 `invalid`, both on `/googleSignInDomains`. */
+            readonly googleSignInDomains?: readonly string[];
             readonly idleTimeoutMinutes?: number;
             readonly idleTimeoutPrivilegedMinutes?: number;
             readonly keepSignedInDays?: number;
@@ -26479,7 +26487,10 @@ export interface operations {
                      *           "google": {
                      *             "configured": true,
                      *             "allowed": true,
-                     *             "linkedUsers": 2
+                     *             "linkedUsers": 2,
+                     *             "domains": [
+                     *               "acube.example"
+                     *             ]
                      *           }
                      *         },
                      *         {
@@ -33542,6 +33553,9 @@ export interface operations {
                      *       "keepSignedInDays": 30,
                      *       "trustedDeviceDays": 30,
                      *       "googleSignInAllowed": true,
+                     *       "googleSignInDomains": [
+                     *         "acube.example"
+                     *       ],
                      *       "updatedAt": "2026-12-05T00:00:00Z"
                      *     }
                      */
@@ -33597,6 +33611,9 @@ export interface operations {
                      *       "keepSignedInDays": 30,
                      *       "trustedDeviceDays": 30,
                      *       "googleSignInAllowed": true,
+                     *       "googleSignInDomains": [
+                     *         "acube.example"
+                     *       ],
                      *       "updatedAt": "2026-12-05T00:00:00Z"
                      *     }
                      */

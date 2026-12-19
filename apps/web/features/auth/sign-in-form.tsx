@@ -35,7 +35,8 @@ function problemFor(o: { kind: string; minutes?: number }, invalid: string): Pro
 
 const GOOGLE_FAILED: Problem = {
   title: "Couldn't sign you in with Google",
-  detail: "Sign in with your password, or ask your HR team to check Google sign-in for your account.",
+  detail:
+    "Only Google accounts managed by your company can be used. Sign in with your password, or ask your HR team to check Google sign-in for your account.",
 };
 
 export function SignInForm({

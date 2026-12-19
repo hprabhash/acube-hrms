@@ -44,7 +44,7 @@ const (
 )
 
 // User is a person at the fake provider. HD is the hosted-domain claim Google adds for
-// Workspace accounts; ACUBE never uses it for access (AUTH-003).
+// Workspace accounts; ACUBE checks it against the company's domain list (D-36b), never alone.
 type User struct {
 	Subject       string
 	Email         string
@@ -200,6 +200,7 @@ var page = template.Must(template.New("authorize").Parse(`<!doctype html>
 {{range $k, $v := .}}<input type="hidden" name="{{$k}}" value="{{index $v 0}}">{{end}}
 <label>Email <input name="fake_email" type="email" required></label>
 <label><input name="fake_verified" type="checkbox" value="1" checked> Email verified</label>
+<label><input name="fake_workspace" type="checkbox" value="1" checked> Managed by a company (Google Workspace)</label>
 <button type="submit">Continue</button>
 </form></main></body></html>`))
 
@@ -222,7 +223,13 @@ func (s *Server) authorizeSubmit(w http.ResponseWriter, r *http.Request) {
 	for _, k := range []string{"response_type", "client_id", "redirect_uri", "scope", "state", "nonce", "code_challenge", "code_challenge_method", "prompt"} {
 		q.Set(k, r.PostForm.Get(k))
 	}
-	code, err := s.issue(q, User{Subject: SubjectFor(email), Email: email, EmailVerified: r.PostForm.Get("fake_verified") == "1"}, None)
+	u := User{Subject: SubjectFor(email), Email: email, EmailVerified: r.PostForm.Get("fake_verified") == "1"}
+	if r.PostForm.Get("fake_workspace") == "1" {
+		if at := strings.LastIndex(email, "@"); at >= 0 {
+			u.HD = strings.ToLower(email[at+1:]) // a Workspace account names its own domain
+		}
+	}
+	code, err := s.issue(q, u, None)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

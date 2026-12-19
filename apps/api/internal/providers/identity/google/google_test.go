@@ -123,8 +123,10 @@ func complete(t *testing.T, f *googlefake.Server, p *google.Provider, u googlefa
 
 var gita = googlefake.User{Subject: "1001", Email: "gita@tenant-a.example", EmailVerified: true}
 
-// AUTH-003: the hosted-domain claim never decides anything; the identity is the subject.
-func TestTheHostedDomainIsNeverUsed(t *testing.T) {
+// AUTH-003 and D-36b (owner, 2026-12-20): the identity is still the issuer and subject; the
+// hosted-domain claim is carried through as it came, for the company's domain check, and an
+// account without it (a personal account) carries none. The claim alone never decides access.
+func TestTheHostedDomainIsCarriedNotTrusted(t *testing.T) {
 	f := start(t)
 	p := adapter(t, f, []string{redirect})
 	withHD := gita
@@ -137,8 +139,11 @@ func TestTheHostedDomainIsNeverUsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a != b || a.Issuer != google.Issuer || a.Subject != "1001" {
-		t.Fatalf("with hd %+v, without %+v", a, b)
+	if a.Issuer != google.Issuer || a.Subject != "1001" || a.HostedDomain != "tenant-a.example" {
+		t.Fatalf("with hd %+v", a)
+	}
+	if b.Issuer != a.Issuer || b.Subject != a.Subject || b.Email != a.Email || b.HostedDomain != "" {
+		t.Fatalf("without hd %+v", b)
 	}
 }
 

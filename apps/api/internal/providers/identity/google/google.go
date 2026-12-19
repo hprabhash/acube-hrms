@@ -274,6 +274,7 @@ type claims struct {
 	Email         string          `json:"email"`
 	EmailVerified json.RawMessage `json:"email_verified"`
 	Nonce         string          `json:"nonce"`
+	Hd            string          `json:"hd"`
 	Exp           json.Number     `json:"exp"`
 	Iat           json.Number     `json:"iat"`
 }
@@ -318,10 +319,10 @@ func (p *Provider) verify(ctx context.Context, d *discovery, raw, nonce string) 
 	if c.Nonce == "" || subtle.ConstantTimeCompare([]byte(c.Nonce), []byte(nonce)) != 1 {
 		return identity.Identity{}, invalid("token nonce")
 	}
-	if c.Sub == "" || len(c.Sub) > 255 || len(c.Email) > 320 {
+	if c.Sub == "" || len(c.Sub) > 255 || len(c.Email) > 320 || len(c.Hd) > 253 {
 		return identity.Identity{}, invalid("token subject")
 	}
-	return identity.Identity{Issuer: Issuer, Subject: c.Sub, Email: c.Email, EmailVerified: verified(c.EmailVerified)}, nil
+	return identity.Identity{Issuer: Issuer, Subject: c.Sub, Email: c.Email, EmailVerified: verified(c.EmailVerified), HostedDomain: c.Hd}, nil
 }
 
 func decodeSegment(seg string, v any) error {

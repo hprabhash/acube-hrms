@@ -4915,7 +4915,7 @@ Built to the IMP-146 and IMP-147 spec on the BR-ATT-001 provisional defaults (de
    - code exchange with the PKCE verifier and the client secret;
    - ID token checks: signature, issuer (normalised to `https://accounts.google.com`, because of the 00004 CHECK), audience equal to the client ID, expiry, nonce, and `email_verified` true;
    - scopes `openid email` and `prompt=select_account`;
-   - the `hd` claim is never used for access (AUTH-003);
+   - the `hd` claim is never used for access (AUTH-003); *amended by D-36b (2026-12-20, Z-03): the claim is now required and checked against the company's listed domains, in addition to the link, never in place of it;*
    - vendor types stay inside the adapter.
 2. **Fake OIDC provider for tests.**
    - A local deterministic OIDC server (`httptest`: discovery, JWKS, token and an auto-consent authorize page) runs the `identitytest` suite against the real adapter in CI.
@@ -5041,7 +5041,7 @@ The authn handlers, the signer's two Google methods and the database layer were 
     - unexpired, with `iat` at most 5 minutes ahead;
     - for the nonce, compared in constant time;
     - for a subject of 1-255 characters, with `email_verified` true or "true".
-  - **Recording:** the identity is always recorded under `https://accounts.google.com` (the 00004 CHECK), even against the test provider. `hd` is never read (AUTH-003). Errors never carry the secret, code, token or verifier.
+  - **Recording:** the identity is always recorded under `https://accounts.google.com` (the 00004 CHECK), even against the test provider. `hd` is never read (amended by D-36b, Z-03: now checked against the company's domain list as well as the link) (AUTH-003). Errors never carry the secret, code, token or verifier.
 - **Test provider `googlefake`:** a local OpenID provider on `httptest`, with its own RSA keys. It serves:
   - discovery and JWKS;
   - a token endpoint with client authentication, and single-use codes bound to the redirect and the PKCE challenge;

@@ -7,6 +7,8 @@ package org
 import (
 	"context"
 	"errors"
+	"regexp"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -59,10 +61,10 @@ func loadSettings(ctx context.Context, tx db.Tx, b db.Binding, lock bool) (setti
 	var s settingsRow
 	err := tx.QueryRow(ctx, `SELECT password_min_length, lockout_threshold, lockout_window_minutes, lockout_duration_minutes,
 		otp_max_attempts, otp_lock_minutes, idle_timeout_privileged_minutes, idle_timeout_minutes, absolute_session_hours,
-		keep_signed_in_days, trusted_device_days, google_sign_in_allowed, updated_at FROM organization_settings WHERE tenant_id = $1::uuid`+q, b.TenantID).
+		keep_signed_in_days, trusted_device_days, google_sign_in_allowed, google_sign_in_domains, updated_at FROM organization_settings WHERE tenant_id = $1::uuid`+q, b.TenantID).
 		Scan(&s.v.PasswordMinLength, &s.v.LockoutThreshold, &s.v.LockoutWindowMinutes, &s.v.LockoutDurationMinutes,
 			&s.v.OtpMaxAttempts, &s.v.OtpLockMinutes, &s.v.IdleTimeoutPrivilegedMinutes, &s.v.IdleTimeoutMinutes,
-			&s.v.AbsoluteSessionHours, &s.v.KeepSignedInDays, &s.v.TrustedDeviceDays, &s.v.GoogleSignInAllowed, &s.version)
+			&s.v.AbsoluteSessionHours, &s.v.KeepSignedInDays, &s.v.TrustedDeviceDays, &s.v.GoogleSignInAllowed, &s.v.GoogleSignInDomains, &s.version)
 	s.v.UpdatedAt = s.version
 	return s, err
 }
@@ -144,6 +146,30 @@ func (h *Handlers) UpdateOrganizationSettings(ctx context.Context, req api.Updat
 				return module.Refuse(httpx.Forbidden())
 			}
 			if _, err := tx.Exec(ctx, `UPDATE organization_settings SET google_sign_in_allowed = $2 WHERE tenant_id = $1::uuid`, b.TenantID, *p.GoogleSignInAllowed); err != nil {
+				return err
+			}
+		}
+		// D-36b: the company's own Google domains, as a whole list, by an all-branch manager too.
+		if p.GoogleSignInDomains != nil {
+			domains, code := googleDomains(*p.GoogleSignInDomains)
+			if code != "" {
+				msg := "Enter domains such as yourcompany.com, each once."
+				if code == "not_allowed" {
+					msg = "Personal Google domains such as gmail.com can't be used."
+				}
+				return module.Invalid("/googleSignInDomains", code, msg)
+			}
+			var all bool
+			if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, settingsManage).Scan(&all); err != nil {
+				return err
+			}
+			if !all {
+				return module.Refuse(httpx.Forbidden())
+			}
+			if _, err := tx.Exec(ctx, `UPDATE organization_settings SET google_sign_in_domains = $2 WHERE tenant_id = $1::uuid`, b.TenantID, domains); err != nil {
+				if db.SQLState(err) == db.StateCheck {
+					return module.Invalid("/googleSignInDomains", "invalid", "Enter domains such as yourcompany.com, each once.")
+				}
 				return err
 			}
 		}
@@ -553,4 +579,33 @@ func (h *Handlers) UpdateDesignation(ctx context.Context, req api.UpdateDesignat
 
 func sameRef(a, b *openapi_types.UUID) bool {
 	return (a == nil && b == nil) || (a != nil && b != nil && *a == *b)
+}
+
+var (
+	googleHost     = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$`)
+	consumerGoogle = map[string]bool{"gmail.com": true, "googlemail.com": true}
+)
+
+// googleDomains trims and lowers a typed list (D-36b). The refusal code is "not_allowed" for a
+// personal Google domain and "invalid" for a name that is not a domain or a repeat; the database
+// checks the same rules again.
+func googleDomains(in []string) ([]string, string) {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	code := ""
+	for _, d := range in {
+		d = strings.ToLower(strings.TrimSpace(d))
+		switch {
+		case consumerGoogle[d]:
+			return nil, "not_allowed"
+		case len(d) > 253 || !googleHost.MatchString(d) || seen[d]:
+			code = "invalid"
+		}
+		seen[d] = true
+		out = append(out, d)
+	}
+	if code == "" && len(out) > 20 {
+		code = "invalid"
+	}
+	return out, code
 }
