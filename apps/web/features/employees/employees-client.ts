@@ -84,6 +84,14 @@ export const revealEmployeePan = (api: ApiClient, employeeId: string, reason: st
 
 export const addBankAccount = (api: ApiClient, employeeId: string, body: BankAccountCreate) =>
   call<BankAccount>(() => api.POST("/employees/{employeeId}/bank-accounts", { params: { path: { employeeId } }, body }));
+/** HR changes an account after adding it (IMP-220, KL-83): primary, verified, closed. */
+export type BankAction = "primary" | "verify" | "close";
+export const changeBankAccount = (api: ApiClient, employeeId: string, accountId: string, action: BankAction, reason?: string) => {
+  const params = { path: { employeeId, accountId } };
+  if (action === "primary") return call<undefined>(() => api.POST("/employees/{employeeId}/bank-accounts/{accountId}/primary", { params }));
+  if (action === "verify") return call<undefined>(() => api.POST("/employees/{employeeId}/bank-accounts/{accountId}/verify", { params }));
+  return call<undefined>(() => api.POST("/employees/{employeeId}/bank-accounts/{accountId}/close", { params, body: { reason: reason ?? "" } }));
+};
 export const inviteEmployee = (api: ApiClient, employeeId: string) =>
   call<Invitation>(() => api.POST("/employees/{employeeId}/invitation", { params: { path: { employeeId } } }));
 

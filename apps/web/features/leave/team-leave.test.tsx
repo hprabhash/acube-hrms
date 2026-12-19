@@ -32,6 +32,45 @@ const wfh = (id: string, who: ReturnType<typeof person>, startDate: string, endD
 });
 
 describe("TeamLeave", () => {
+  it("shows who is away each day this week, leave and work from home apart (KL-99)", async () => {
+    const { api, calls } = routedApi((c) =>
+      c.url === "/leave/requests"
+        ? [
+            200,
+            page([
+              req("r1", person("1", "Divya Natarajan"), "2026-12-14", "2026-12-15", "approved", "2"),
+              req("r2", person("2", "Ravi Kumar"), "2026-12-16", "2026-12-16", "pending"),
+            ]),
+          ]
+        : c.url === "/leave/work-from-home"
+          ? [200, page([wfh("w1", person("3", "Meena Krishnan"), "2026-12-17", "2026-12-18", "approved", 2)])]
+          : [500],
+    );
+    const { container } = render(<TeamLeave api={api} today="2026-12-16" />);
+    const week = await screen.findByRole("region", { name: "Who's away this week" });
+    expect(week.textContent).toMatch(/Your team · Mon 14 – Fri 18 Dec/);
+    const days = within(within(week).getByRole("list", { name: "Days this week" })).getAllByRole("listitem");
+    expect(days.map((d) => d.textContent)).toEqual([
+      "Mon14Divya Natarajan on leave",
+      "Tue15Divya Natarajan on leave",
+      "Wed16Nobody away",
+      "Thu17Meena Krishnan working from home",
+      "Fri18Meena Krishnan working from home",
+    ]);
+    expect(days[2]!.getAttribute("aria-current")).toBe("date");
+    const q = new URLSearchParams(calls.find((c) => c.url === "/leave/requests")!.search);
+    expect(q.get("from")).toBe("2026-12-14");
+    // Leave that ended before today shows in the strip, not in the lists.
+    expect(within(screen.getByRole("region", { name: /^Away today/ })).queryByText("Divya Natarajan")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("shows next week's days at the weekend", async () => {
+    const { api } = routedApi((c) => (c.url === "/leave/requests" || c.url === "/leave/work-from-home" ? [200, page([])] : [500]));
+    render(<TeamLeave api={api} today="2026-12-12" />);
+    expect((await screen.findByRole("region", { name: "Who's away next week" })).textContent).toMatch(/Mon 14 – Fri 18 Dec/);
+  });
+
   it("shows who is away today and who is coming up", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/leave/requests"

@@ -147,6 +147,7 @@ roles:
                       branchIds: []
                   mayAssign: []
                   version: 1
+                  holders: 42
 
 users:
   get:
@@ -823,6 +824,7 @@ role-permissions:
                 - { code: projects.view, scope: all, branchIds: [] }
               mayAssign: []
               version: 3
+              holders: 4
       "202":
         description: A second approval is needed; a request was created.
         headers: *requestId
@@ -904,7 +906,7 @@ role-change-request-approve:
     x-acube-authorization: *rolesAssign
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
-    x-acube-audit: role_change.approved
+    x-acube-audit: role_change.applied
     requestBody:
       required: true
       content:

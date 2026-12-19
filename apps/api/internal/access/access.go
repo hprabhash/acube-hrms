@@ -189,11 +189,14 @@ func (h *Handlers) ListRoles(ctx context.Context, _ api.ListRolesRequestObject) 
 	return api.ListRoles200JSONResponse{Body: api.RoleList{Data: out}}, nil
 }
 
-// loadRoles reads the company's roles with their use and may-assign codes, or one role.
+// loadRoles reads the company's roles with their use and may-assign codes and how many accounts
+// (not disabled) hold each (KL-78), or one role.
 func loadRoles(ctx context.Context, tx db.Tx, only *openapi_types.UUID) ([]api.Role, error) {
 	rows, err := tx.Query(ctx, `SELECT r.id, r.key, r.name, r.is_system, r.permission_version,
 		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'use'), '{}'),
-		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'may_assign'), '{}')
+		coalesce(array_agg(rp.permission_code ORDER BY rp.permission_code COLLATE "C") FILTER (WHERE rp.grant_kind = 'may_assign'), '{}'),
+		(SELECT count(*) FROM user_roles ur JOIN users u ON u.tenant_id = ur.tenant_id AND u.id = ur.user_id
+		  WHERE ur.tenant_id = r.tenant_id AND ur.role_id = r.id AND u.status <> 'disabled')
 		FROM roles r LEFT JOIN role_permissions rp ON rp.tenant_id = r.tenant_id AND rp.role_id = r.id
 		WHERE $1::uuid IS NULL OR r.id = $1
 		GROUP BY r.id ORDER BY r.name, r.id`, only)
@@ -205,7 +208,7 @@ func loadRoles(ctx context.Context, tx db.Tx, only *openapi_types.UUID) ([]api.R
 	for rows.Next() {
 		var r api.Role
 		var use []string
-		if err := rows.Scan(&r.Id, &r.Key, &r.Name, &r.IsSystem, &r.Version, &use, &r.MayAssign); err != nil {
+		if err := rows.Scan(&r.Id, &r.Key, &r.Name, &r.IsSystem, &r.Version, &use, &r.MayAssign, &r.Holders); err != nil {
 			return nil, err
 		}
 		r.Permissions = make([]api.PermissionGrant, 0, len(use))

@@ -39,9 +39,10 @@ func (h *Handlers) GetMyProfile(ctx context.Context, _ api.GetMyProfileRequestOb
 func (h *Handlers) ListMyBankAccounts(ctx context.Context, _ api.ListMyBankAccountsRequestObject) (api.ListMyBankAccountsResponseObject, error) {
 	out := []api.BankAccount{}
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		rows, err := tx.Query(ctx, `SELECT a.id, a.account_holder_name, a.account_number_last4, a.ifsc, a.is_primary, a.verified_at, a.bank_name, a.branch_name, a.account_type
+		rows, err := tx.Query(ctx, `SELECT a.id, a.account_holder_name, a.account_number_last4, a.ifsc, a.is_primary, a.verified_at, a.bank_name, a.branch_name, a.account_type,
+			a.closed_at, a.close_reason
 			FROM employee_bank_accounts a JOIN employees e ON e.tenant_id = a.tenant_id AND e.id = a.employee_id
-			WHERE e.user_id = $1 ORDER BY a.is_primary DESC, a.created_at, a.id`, b.UserID)
+			WHERE e.user_id = $1 ORDER BY a.is_primary DESC, a.closed_at IS NOT NULL, a.created_at, a.id`, b.UserID)
 		if err != nil {
 			return err
 		}
@@ -61,11 +62,12 @@ func (h *Handlers) ListMyBankAccounts(ctx context.Context, _ api.ListMyBankAccou
 	return api.ListMyBankAccounts200JSONResponse{Body: api.BankAccountList{Data: out}}, nil
 }
 
-// scanBank reads an account's masked columns and the IMP-142 bank, branch and account type.
+// scanBank reads an account's masked columns, the IMP-142 bank, branch and account type, and
+// when and why it was closed (IMP-220).
 func scanBank(row interface{ Scan(...any) error }) (api.BankAccount, error) {
 	var a api.BankAccount
 	var kind *string
-	err := row.Scan(&a.Id, &a.AccountHolderName, &a.AccountNumberLast4, &a.Ifsc, &a.IsPrimary, &a.VerifiedAt, &a.BankName, &a.BranchName, &kind)
+	err := row.Scan(&a.Id, &a.AccountHolderName, &a.AccountNumberLast4, &a.Ifsc, &a.IsPrimary, &a.VerifiedAt, &a.BankName, &a.BranchName, &kind, &a.ClosedAt, &a.CloseReason)
 	if kind != nil {
 		a.AccountType = module.Ptr(api.AccountType(*kind))
 	}

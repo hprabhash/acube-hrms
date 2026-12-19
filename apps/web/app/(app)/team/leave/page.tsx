@@ -18,7 +18,7 @@ export default async function TeamLeavePage() {
       <PageMain>
         <PageHeader
           title="Team leave"
-          description="Your direct reports away today and with leave coming up in the next 60 days. A month calendar is not built yet."
+          description="Your direct reports away this week, away today, and with leave or work from home coming up in the next 60 days."
         />
         {allowed ? (
           <TeamLeaveScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />

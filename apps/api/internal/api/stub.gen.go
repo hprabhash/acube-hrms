@@ -344,6 +344,18 @@ func (Unserved) AddEmployeeBankAccount(context.Context, AddEmployeeBankAccountRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) CloseBankAccount(context.Context, CloseBankAccountRequestObject) (CloseBankAccountResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetPrimaryBankAccount(context.Context, SetPrimaryBankAccountRequestObject) (SetPrimaryBankAccountResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyBankAccount(context.Context, VerifyBankAccountRequestObject) (VerifyBankAccountResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeeDocuments(context.Context, ListEmployeeDocumentsRequestObject) (ListEmployeeDocumentsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

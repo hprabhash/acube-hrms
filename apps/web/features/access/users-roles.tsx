@@ -227,7 +227,9 @@ export function RolesPanel({ api, canEdit = false }: { api: ApiClient; canEdit?:
                 <Avatar name={r.name} />
                 <span className="grid min-w-0 flex-1">
                   <span className="text-[14px] font-medium break-words text-ac-fg">{r.name}</span>
-                  <span className="text-[12px] text-ac-muted">Version {r.version}</span>
+                  <span data-holders className="text-[12px] text-ac-muted">
+                    Version {r.version} · {r.holders === 0 ? "nobody yet" : `${r.holders} ${r.holders === 1 ? "person" : "people"}`}
+                  </span>
                 </span>
                 {r.isSystem && <Tag>Default</Tag>}
               </button>

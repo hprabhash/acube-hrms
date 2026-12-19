@@ -73,3 +73,18 @@ test("without the permission, the page says so", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access");
   await expectClean(page);
 });
+
+// PORT-003: the published holidays download as an iCalendar file.
+test("my holidays download as a calendar file", async ({ page }) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/holidays?year=2026");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Republic Day").first()).toBeVisible({ timeout: 15_000 });
+  const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "Add to calendar" }).click()]);
+  expect(download.suggestedFilename()).toBe("Holidays_2026.ics");
+  const path = await download.path();
+  const text = (await import("node:fs")).readFileSync(path!, "utf8");
+  expect(text.startsWith("BEGIN:VCALENDAR\r\n")).toBe(true);
+  expect(text).toContain("SUMMARY:Republic Day\r\n");
+  await expect(main.getByRole("status")).toContainText("Holidays_2026.ics downloaded");
+});

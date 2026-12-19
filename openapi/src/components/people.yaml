@@ -343,7 +343,7 @@ BankAccount:
   type: object
   description: Masked. The full account number is never returned (HR-009, SEC-004).
   required:
-    [id, accountHolderName, accountNumberLast4, ifsc, isPrimary, verifiedAt]
+    [id, accountHolderName, accountNumberLast4, ifsc, isPrimary, verifiedAt, closedAt, closeReason]
   properties:
     id:
       type: string
@@ -370,6 +370,23 @@ BankAccount:
       oneOf:
         - $ref: "./profile-changes.yaml#/AccountType"
         - type: "null"
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When HR closed the account (IMP-220). A closed account is kept and never paid.
+    closeReason:
+      type: [string, "null"]
+      maxLength: 200
+BankAccountClose:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Why the account is closed. No account or ID numbers.
 BankAccountCreate:
   type: object
   additionalProperties: false

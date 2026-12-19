@@ -569,7 +569,10 @@ SELECT pg_temp.assert_eq(
   -- 00098 (IMP-218, 2026-12-19): +1. list_role_change_requests (definer, EXECUTE for acube_app: the bound
   -- company's role-change requests for access.roles.assign). Verified: without it, the fingerprint equals
   -- the previous value 532 ea6be358db8e0eebf5c5840ed887e431. 532 to 533.
-  '533 a6ed45aa47abe6836fbc7641bad669f0', 'app function catalogue fingerprint');
+  -- 00099 (IMP-220, 2026-12-19): +1. employee_bank_accounts_guard (definer trigger function, no EXECUTE for
+  -- any runtime role: own-record writes, closed accounts, verification once, the recorded actor). Verified:
+  -- without it, the fingerprint equals the previous value 533 a6ed45aa47abe6836fbc7641bad669f0. 533 to 534.
+  '534 e60d7e94ca1ccb5d2da7940f69a10f6a', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

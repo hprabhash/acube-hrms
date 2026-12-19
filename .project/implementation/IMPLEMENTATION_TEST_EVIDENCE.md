@@ -2995,3 +2995,71 @@ RED first:
 | Web | `vitest run features/access/` | 49 passed |
 | Web | `tsc`, `pnpm run lint` | clean |
 | E2E (real API) | `e2e/real-api/security-requests.spec.ts` | 4 passed (2 journeys × 2 projects) |
+
+### IMP-219: role holder counts (KL-78, 2026-12-19)
+
+- **RED first:**
+  - Go: `TestPermissionsAndRoles` reported "employee holders 0, want 1".
+  - Web: the roles list test found no count.
+- **Go assertions:**
+  - The count matches a direct SQL count.
+  - A grant raises it.
+  - Disabling the account lowers it.
+- **Contract:** additive (`holders` is required in the response only).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Go | `go test -tags integration ./internal/access/` | ok |
+| Web | `vitest run features/access/` | 49 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+
+### IMP-220: bank account changes (KL-83, 2026-12-19)
+
+- **RED first:**
+  - Database: test 122 failed with 42703 (no columns) before 00099.
+  - Go: `TestBankAccountChanges` failed with 404.
+  - Web: two tests in `employees.test.tsx` and one in `my-profile.test.tsx` failed.
+- **Test fixes on the way:**
+  - The database test's session token must be hex: `app.token_hash` gives NULL otherwise.
+  - The HR employee must be active.
+  - Role keys allow no digits.
+- **Intended test updates:**
+  - Test 10: fingerprint 533 to 534 for the trigger function.
+  - Test 16: three new application audit names.
+- **Mock e2e:** the first run found label-content-name-mismatch on the new buttons. They were relabelled ("Make primary: account ending 5544"). That run also had three desktop-light timeouts with 6 workers (KL-73); the rerun with `--workers=3` passed.
+- **Full database gate:** with 00098, ALL DATABASE TESTS PASSED (132 PASS lines); with 00099, ALL DATABASE TESTS PASSED (133 PASS lines).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | tests 122, 05, 10, 16, 50, 51 and 90 with 00099 | pass |
+| Contract | `bash openapi/scripts/check.sh` (now including the audit-name check) | ALL CONTRACT CHECKS PASSED |
+| CI-only checks | `check-queries`, `check-permission-codes`, `check-sqlc`, `go vet` (with and without integration) | pass |
+| Go | `go test -tags integration ./internal/employees/ ./internal/payroll/ ./internal/authn/ ./internal/access/` | ok |
+| Web | `vitest run features/employees/`, `features/access/` | 78 and 49 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (mock) | `e2e/employees-pages.spec.ts --workers=3` | 42 passed |
+| E2E (real API) | `e2e/real-api/employees.spec.ts` | 2 passed |
+
+### IMP-221: who's away this week (KL-99, 2026-12-19)
+
+- **RED first:** three logic tests (`teamWeek`, the window start, `awayOn`) and two UI tests (the strip; next week at the weekend) failed before the code.
+- **Visual check:** the mobile-light screenshot was looked at by eye.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web | `vitest run features/leave/team-leave*.test.*` | 8 + 8 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (mock) | `e2e/team-leave-pages.spec.ts --workers=3` | 12 passed |
+
+### IMP-222: holidays as a calendar file (PORT-003, 2026-12-19)
+
+- **RED first:** `ics.test.ts` failed because the module was missing, and the `MyHolidays` download test found no button.
+- **What the logic tests cover:** all-day events with an exclusive DTEND, the year boundary, RFC 5545 escaping, folding at 75 octets without splitting a Tamil character, and the empty year.
+- **Mock e2e:** downloads the file and reads it.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web | `vitest run features/organization/ics.test.ts features/organization/holidays.test.tsx` | 6 + 11 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (mock) | `e2e/organisation-pages.spec.ts --workers=3` | 78 passed |

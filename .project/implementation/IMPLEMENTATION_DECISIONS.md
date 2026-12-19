@@ -6237,3 +6237,38 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
   - **Decision (owner autonomy, recorded):** the standard roles (`is_system`) may be edited. RBAC-002 makes them the company's only roles, since custom roles are a later decision (ADR-008), and RBAC-003 asks that org admins "see and adjust" the matrix. The design's "System role · can't be edited" would leave nothing editable.
   - Every safety rule stays in the database: a holder may not edit their own role, D-12 all-branch scope, may-assign coverage, the last administrator, and the recovery restriction.
   - Not built: creating custom roles (ADR-008).
+
+### IMP-219 and IMP-220: role holder counts, and bank account changes (KL-78, KL-83), as built
+
+- **IMP-219.**
+  - `Role.holders` counts the accounts that hold the role, in any branch, without disabled accounts. It is read by the roles list for `access.roles.view`.
+  - It is shown in the Roles list as the design's people count.
+- **IMP-220.**
+  - **Operations:** `POST /employees/{employeeId}/bank-accounts/{accountId}/primary`, `/verify` and `/close` (with `{reason}`), each 204. Refusals:
+    - 403 `own_record`;
+    - 404 for an account of another employee or outside scope;
+    - 409 `already_primary`, `already_verified`, `account_closed` or `primary_account`;
+    - 422 when the reason is missing.
+  - **00099:**
+    - adds `verified_by`, `closed_at`, `closed_by` and `close_reason`;
+    - checks that a closed account is never primary and has a reason;
+    - adds a guard trigger with the same rules for any bound writer. Nobody bound writes their own record's accounts; a closed account is final; verification is set once; the recorded actor is the current user.
+  - **A security change to the existing add operation:** HR can no longer add an account to their own record. Before, HR could add a primary account to their own record and redirect their own salary.
+  - **Web:**
+    - Bank & IDs has Make primary, Mark verified and Close (with a reason), each confirmed in a dialog. Closed accounts show "Closed" and the reason, in HR's list and in the employee's own.
+    - The buttons' accessible names start with their visible text ("Make primary: account ending 5544"), as axe's label-content-name-mismatch rule requires.
+- **Fixed on the way:**
+  - The IMP-218 contract named the approve operation's audit `role_change.approved`, but the database writes `role_change.applied`. `check-audit-actions.mjs` caught it. It ran only in CI, which has never run here, so it is now part of `openapi/scripts/check.sh`.
+  - The other CI-only checks (`check-queries`, `check-permission-codes`, `check-sqlc`, `go vet` with and without the integration tag) were run locally and pass.
+
+### IMP-221 and IMP-222: the team week strip and holidays as a calendar file, as built
+
+- **IMP-221 (KL-99):**
+  - The 2026-12-12 export draws "Who's away this week" (Leave.dc.html L1337-1340), not a month grid. It is built on Team leave above the lists.
+  - The days are Monday to Friday as drawn, or the coming week on a Saturday or Sunday.
+  - A dot means approved leave or approved work from home; pending requests stay in the lists only.
+  - The loaded window starts at the week's Monday when that is earlier than today.
+- **IMP-222 (PORT-003):**
+  - "Add to calendar" on My holidays builds an RFC 5545 file in the browser from `GET /me/holidays`, so no new endpoint is needed: that list is already only the published holidays of the employee's branch and the company calendar.
+  - Each holiday is an all-day, transparent (free) event with a stable UID from its ID, so importing the file again updates events rather than duplicating them.
+  - The file name is `Holidays_<year>.ics`; the design adds the branch, which the list doesn't carry.

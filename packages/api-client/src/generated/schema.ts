@@ -1415,6 +1415,75 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/bank-accounts/{accountId}/close": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly accountId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Close a bank account
+         * @description Closes a wrong or closed account with a reason (IMP-220, KL-83). It is kept, shown as closed and never paid. The primary account is not closed (`409 primary_account`): make another account primary first. A closed account does not change again.
+         */
+        readonly post: operations["closeBankAccount"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/bank-accounts/{accountId}/primary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly accountId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Make a bank account the primary one
+         * @description Salary is paid to the primary account (IMP-220, KL-83). The account must be open; the previous primary stays open as a non-primary account. A computed payroll run must then be computed again (IMP-101). Nobody changes their own record's accounts here (`403 own_record`): the employee asks through a profile change (IMP-142).
+         */
+        readonly post: operations["setPrimaryBankAccount"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/bank-accounts/{accountId}/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly accountId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Mark a bank account verified
+         * @description HR records that it has seen proof of the account, such as a cancelled cheque or a bank statement (IMP-220, KL-83; no penny-drop check is made). Recorded once with who verified it, and never undone; a closed account is not verified (`409`).
+         */
+        readonly post: operations["verifyBankAccount"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/documents": {
         readonly parameters: {
             readonly query?: never;
@@ -9009,12 +9078,22 @@ export type components = {
             /** @description Null for accounts added before IMP-142. */
             readonly bankName?: string | null;
             readonly branchName?: string | null;
+            /**
+             * Format: date-time
+             * @description When HR closed the account (IMP-220). A closed account is kept and never paid.
+             */
+            readonly closedAt: string | null;
+            readonly closeReason: string | null;
             /** Format: uuid */
             readonly id: string;
             readonly ifsc: string;
             readonly isPrimary: boolean;
             /** Format: date-time */
             readonly verifiedAt: string | null;
+        };
+        readonly BankAccountClose: {
+            /** @description Why the account is closed. No account or ID numbers. */
+            readonly reason: string;
         };
         readonly BankAccountCreate: {
             readonly accountHolderName: string;
@@ -13182,6 +13261,8 @@ export type components = {
         /** @enum {string} */
         readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
         readonly Role: {
+            /** @description How many sign-in accounts hold the role, in any branch, not counting disabled accounts (04-01; KL-78). */
+            readonly holders: number;
             /** Format: uuid */
             readonly id: string;
             readonly isSystem: boolean;
@@ -19693,7 +19774,9 @@ export interface operations {
                      *           "accountNumberLast4": "4321",
                      *           "ifsc": "TEST0000001",
                      *           "isPrimary": true,
-                     *           "verifiedAt": null
+                     *           "verifiedAt": null,
+                     *           "closedAt": null,
+                     *           "closeReason": null
                      *         }
                      *       ]
                      *     }
@@ -19750,7 +19833,9 @@ export interface operations {
                      *       "accountNumberLast4": "4321",
                      *       "ifsc": "TEST0000001",
                      *       "isPrimary": true,
-                     *       "verifiedAt": null
+                     *       "verifiedAt": null,
+                     *       "closedAt": null,
+                     *       "closeReason": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["BankAccount"];
@@ -19761,6 +19846,79 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly closeBankAccount: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly accountId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Account closed at the bank."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BankAccountClose"];
+            };
+        };
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setPrimaryBankAccount: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly accountId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyBankAccount: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly accountId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -28660,7 +28818,9 @@ export interface operations {
                      *           "accountNumberLast4": "4321",
                      *           "ifsc": "TEST0000001",
                      *           "isPrimary": true,
-                     *           "verifiedAt": null
+                     *           "verifiedAt": null,
+                     *           "closedAt": null,
+                     *           "closeReason": null
                      *         }
                      *       ]
                      *     }
@@ -42624,7 +42784,8 @@ export interface operations {
                      *             }
                      *           ],
                      *           "mayAssign": [],
-                     *           "version": 1
+                     *           "version": 1,
+                     *           "holders": 42
                      *         }
                      *       ]
                      *     }
@@ -42694,7 +42855,8 @@ export interface operations {
                      *         }
                      *       ],
                      *       "mayAssign": [],
-                     *       "version": 3
+                     *       "version": 3,
+                     *       "holders": 4
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Role"];

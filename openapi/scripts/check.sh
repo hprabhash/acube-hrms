@@ -34,6 +34,9 @@ echo "PASS @acube/api-client type-checks with TypeScript 7"
 echo "== go server types"
 bash openapi/scripts/check-go-codegen.sh
 
+echo "== audit action names (contract against the database's lists)"
+node db/scripts/check-audit-actions.mjs
+
 echo "== breaking changes"
 bash openapi/scripts/check-breaking.sh --self-test
 bash openapi/scripts/check-breaking.sh "${BASE_REF:-origin/develop}"

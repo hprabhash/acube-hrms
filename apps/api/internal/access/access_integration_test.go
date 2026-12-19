@@ -88,6 +88,7 @@ func TestPermissionsAndRoles(t *testing.T) {
 		ID, Key, Name string
 		IsSystem      bool
 		Version       int64
+		Holders       int
 		MayAssign     []string
 		Permissions   []struct {
 			Code, Scope string
@@ -117,9 +118,33 @@ func TestPermissionsAndRoles(t *testing.T) {
 		t.Fatal("tenant B's role listed for tenant A")
 	}
 
+	// Holders (KL-78): accounts holding the role that are not disabled, this company only.
+	holders := func(key string) int {
+		for _, r := range apitest.JSON[struct{ Data []role }](t, e.Do(http.MethodGet, "/api/v1/roles", s, nil), 200).Data {
+			if r.Key == key {
+				return r.Holders
+			}
+		}
+		t.Fatalf("no role %s", key)
+		return 0
+	}
+	want := e.Count(`SELECT count(*) FROM user_roles ur JOIN users u ON u.tenant_id = ur.tenant_id AND u.id = ur.user_id
+		JOIN roles r ON r.tenant_id = ur.tenant_id AND r.id = ur.role_id WHERE r.tenant_id = $1 AND r.key = 'employee' AND u.status <> 'disabled'`, apitest.TenantA)
+	if got := holders("employee"); got != want || emp.Holders != want {
+		t.Fatalf("employee holders %d, want %d", got, want)
+	}
+
 	// Without access.roles.view: 403 for both.
 	other := e.User(apitest.TenantA, "nobody@tenant-a.example", "Nobody")
 	e.GrantRoleKey(other, "employee")
+	if got := holders("employee"); got != want+1 {
+		t.Fatalf("employee holders after a grant %d, want %d", got, want+1)
+	}
+	e.Exec(`UPDATE users SET status = 'disabled', disabled_at = now() WHERE id = $1`, other)
+	if got := holders("employee"); got != want {
+		t.Fatalf("employee holders after disabling %d, want %d", got, want)
+	}
+	e.Exec(`UPDATE users SET status = 'active', disabled_at = NULL WHERE id = $1`, other)
 	n := e.SignIn("nobody@tenant-a.example")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/roles", n, nil), 403, "roles without access.roles.view")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/permissions", n, nil), 403, "permissions without access.roles.view")

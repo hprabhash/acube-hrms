@@ -371,6 +371,8 @@ employee-bank-accounts:
                   ifsc: TEST0000001
                   isPrimary: true
                   verifiedAt: null
+                  closedAt: null
+                  closeReason: null
       "404": *r404
   post:
     operationId: addEmployeeBankAccount
@@ -414,6 +416,8 @@ employee-bank-accounts:
               ifsc: TEST0000001
               isPrimary: true
               verifiedAt: null
+              closedAt: null
+              closeReason: null
       "404": *r404
       "409": *r409
       "422": *r422
@@ -843,4 +847,100 @@ employee-pan-reveal:
               $ref: "../components/people.yaml#/PanRevealed"
             example: { pan: ABCPN3412K }
       "404": *r404
+      "422": *r422
+
+_bankAccountParams: &bankAccountParams
+  - name: employeeId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: accountId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+employee-bank-account-primary:
+  parameters: *bankAccountParams
+  post:
+    operationId: setPrimaryBankAccount
+    tags: [People]
+    summary: Make a bank account the primary one
+    description: >-
+      Salary is paid to the primary account (IMP-220, KL-83). The account must be open; the
+      previous primary stays open as a non-primary account. A computed payroll run must then be
+      computed again (IMP-101). Nobody changes their own record's accounts here (`403
+      own_record`): the employee asks through a profile change (IMP-142).
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope, and not the caller's own record.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.bank_account_primary_set
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+employee-bank-account-verify:
+  parameters: *bankAccountParams
+  post:
+    operationId: verifyBankAccount
+    tags: [People]
+    summary: Mark a bank account verified
+    description: >-
+      HR records that it has seen proof of the account, such as a cancelled cheque or a bank
+      statement (IMP-220, KL-83; no penny-drop check is made). Recorded once with who verified it,
+      and never undone; a closed account is not verified (`409`).
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope, and not the caller's own record.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.bank_account_verified
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+employee-bank-account-close:
+  parameters: *bankAccountParams
+  post:
+    operationId: closeBankAccount
+    tags: [People]
+    summary: Close a bank account
+    description: >-
+      Closes a wrong or closed account with a reason (IMP-220, KL-83). It is kept, shown as closed
+      and never paid. The primary account is not closed (`409 primary_account`): make another
+      account primary first. A closed account does not change again.
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope, and not the caller's own record.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.bank_account_closed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/people.yaml#/BankAccountClose"
+          example:
+            reason: Account closed at the bank.
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
       "422": *r422

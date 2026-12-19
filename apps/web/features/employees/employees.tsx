@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, listDesignations } from "@/features/organization/org-client";
 import {
   addBankAccount,
+  changeBankAccount,
   changePosition,
   getEmployeePan,
   getEmployeePtExemption,
@@ -44,6 +45,7 @@ import {
   listPositions,
   updateEmployee,
   type BankAccount,
+  type BankAction,
   type DirectorySort,
   type Employee,
   type EmployeeCreate,
@@ -57,6 +59,7 @@ import {
   type EmployeeSummary,
   type Position,
 } from "./employees-client";
+import { BankStatus } from "./bank-status";
 import { PersonPicker } from "./person-picker";
 import { addressLine, dash, validateContact } from "./profile-changes-logic";
 
@@ -942,6 +945,7 @@ function invitationProblem(f: Fail): string {
 function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; employee: Employee; canManage: boolean; onAdded: (text: string) => void }) {
   const [state, reload] = useLoad(() => listBankAccounts(api, employee.id), [api, employee.id]);
   const [adding, setAdding] = useState(false);
+  const [acting, setActing] = useState<{ account: BankAccount; action: BankAction } | null>(null);
   return (
     <section aria-labelledby="bank-h" className={cn(cardClass, "min-w-0")}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
@@ -974,7 +978,7 @@ function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; e
           <table aria-label="Bank accounts" className="w-full min-w-[560px] border-collapse text-[13px]">
             <thead className="bg-ac-surface-2">
               <tr>
-                {["Account", "Holder", "IFSC", "Status"].map((h) => (
+                {["Account", "Holder", "IFSC", "Status", ...(canManage ? ["Actions"] : [])].map((h) => (
                   <th key={h} scope="col" className={thClass}>
                     {h}
                   </th>
@@ -992,16 +996,50 @@ function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; e
                   <td className={cn(tdClass, "break-words text-ac-fg")}>{a.accountHolderName}</td>
                   <td className={cn(tdClass, "font-mono text-ac-fg")}>{a.ifsc}</td>
                   <td className={tdClass}>
-                    <span className="flex flex-wrap gap-1.5">
-                      {a.isPrimary && <StatusPill status="active" label="Primary" />}
-                      <StatusPill status={a.verifiedAt ? "approved" : "past"} label={a.verifiedAt ? "Verified" : "Not verified"} />
-                    </span>
+                    <BankStatus account={a} />
                   </td>
+                  {canManage && (
+                    <td className={tdClass}>
+                      {!a.closedAt && (
+                        <span className="flex flex-wrap gap-1.5">
+                          {!a.isPrimary && (
+                            <button type="button" className={smallButtonClass} aria-label={`Make primary: account ending ${a.accountNumberLast4}`} onClick={() => setActing({ account: a, action: "primary" })}>
+                              Make primary
+                            </button>
+                          )}
+                          {!a.verifiedAt && (
+                            <button type="button" className={smallButtonClass} aria-label={`Mark verified: account ending ${a.accountNumberLast4}`} onClick={() => setActing({ account: a, action: "verify" })}>
+                              Mark verified
+                            </button>
+                          )}
+                          {!a.isPrimary && (
+                            <button type="button" className={smallButtonClass} aria-label={`Close account ending ${a.accountNumberLast4}`} onClick={() => setActing({ account: a, action: "close" })}>
+                              Close
+                            </button>
+                          )}
+                        </span>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </ScrollRegion>
+      )}
+      {acting && (
+        <BankActionDialog
+          api={api}
+          employee={employee}
+          account={acting.account}
+          action={acting.action}
+          onClose={() => setActing(null)}
+          onDone={(text) => {
+            setActing(null);
+            reload();
+            onAdded(text);
+          }}
+        />
       )}
       {adding && (
         <BankDialog
@@ -1017,6 +1055,88 @@ function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; e
         />
       )}
     </section>
+  );
+}
+
+const smallButtonClass = cn(buttonClass, "h-8 px-2.5 text-[12px]");
+
+const BANK_ACTION = {
+  primary: {
+    title: (n: string) => `Make account ending ${n} primary?`,
+    body: "Salary is paid to the primary account. The current primary stays as a non-primary account. A payroll run already computed must be computed again.",
+    submit: "Make primary",
+    done: (n: string) => `Account ending ${n} is now the primary account. Salary is paid to it from the next payroll run.`,
+  },
+  verify: {
+    title: (n: string) => `Mark account ending ${n} verified?`,
+    body: "Confirm you have seen proof of this account, such as a cancelled cheque or a bank statement. This is recorded with your name and can't be undone.",
+    submit: "Mark verified",
+    done: (n: string) => `Account ending ${n} marked verified.`,
+  },
+  close: {
+    title: (n: string) => `Close account ending ${n}?`,
+    body: "A closed account is kept on record but never paid, and can't be reopened. Add the correct account if one is needed.",
+    submit: "Close account",
+    done: (n: string) => `Account ending ${n} closed.`,
+  },
+} as const;
+
+const BANK_REFUSAL: Record<string, string> = {
+  own_record: "You can't change bank accounts on your own record. Ask for the change from My profile.",
+  primary_account: "Make another account primary before closing this one.",
+  already_primary: "This account is already the primary one.",
+  already_verified: "This account is already verified.",
+  account_closed: "This account is closed and can't change.",
+};
+
+/** Confirms one change to an account (IMP-220, KL-83); closing asks for a reason. */
+function BankActionDialog({
+  api,
+  employee,
+  account,
+  action,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  employee: Employee;
+  account: BankAccount;
+  action: BankAction;
+  onClose: () => void;
+  onDone: (text: string) => void;
+}) {
+  const words = BANK_ACTION[action];
+  const n = account.accountNumberLast4;
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    if (action === "close" && !reason.trim()) return setError("Say why the account is closed.");
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await changeBankAccount(api, employee.id, account.id, action, reason.trim());
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(words.done(n));
+    const code = r.kind === "forbidden" || r.kind === "conflict" ? r.code : undefined;
+    setProblem((code && BANK_REFUSAL[code]) || failMessage(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={words.title(n)}
+      description={words.body}
+      submitLabel={words.submit}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+      tone={action === "close" ? "danger" : undefined}
+    >
+      {action === "close" && <TextField label="Reason" value={reason} maxLength={200} error={error} onChange={(e) => setReason(e.target.value)} />}
+    </FormDialog>
   );
 }
 

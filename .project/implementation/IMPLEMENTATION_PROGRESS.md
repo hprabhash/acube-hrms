@@ -392,3 +392,7 @@
 - IMP-216 (2026-12-19, KL-75): Users & roles > Signed in now: `GET /live-sessions` (users.view scope, through definer app.list_live_sessions, 00096; sessions stay own-rows for the app role), the tab with sign-out per person. Done.
 - IMP-217 (2026-12-19, KL-75, KL-21): account-action requests: definer `app.list_account_action_requests` (00097, U-18 kept), `GET /account-action-requests` with approve (targetState), reject and cancel; Security requests lists them beside role grants; the real-API journey re-enables a protected account through a second administrator. Done.
 - IMP-218 (2026-12-19, KL-75, RBAC-003): role editing (`PUT /roles/{roleId}/permissions`), role-change requests (definer `app.list_role_change_requests`, 00098) decided in Security requests; real-API journey. Done.
+- IMP-219 (2026-12-19, KL-78): `Role.holders`, the number of accounts holding a role, not counting disabled ones; shown in the Roles list as the design's people count. Done.
+- IMP-220 (2026-12-19, KL-83, HR-009): bank accounts made primary, verified and closed by HR (00099 with a guard trigger; nobody changes their own record's accounts, adding included). Done.
+- IMP-221 (2026-12-19, KL-99): "Who's away this week" strip on Team leave (Leave.dc.html), approved leave and work from home per weekday. Done.
+- IMP-222 (2026-12-19, PORT-003): My holidays "Add to calendar" downloads the year's published holidays as an RFC 5545 .ics file, built in the browser. Done.

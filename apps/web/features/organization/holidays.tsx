@@ -4,7 +4,7 @@
 // holidays and is published once; a published calendar is read-only and visible to
 // employees. Dates are calendar dates, shown without time-zone shifts.
 import { useMemo, useState } from "react";
-import { CalendarDays, Plus, Send } from "lucide-react";
+import { CalendarDays, CalendarPlus, Plus, Send } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Busy, EmptyState, ErrorState, LoadingRows, SelectField, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
@@ -13,6 +13,8 @@ import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { addHoliday, createCalendar, listBranches, listCalendars, listMyHolidays, publishCalendar, type Calendar, type Holiday } from "./org-client";
 import { RecordEditor } from "./record-editor";
+import { holidaysIcs, icsFileName } from "./ics";
+import { saveFile } from "@/lib/save-file";
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", { ...opts, timeZone: "UTC" });
@@ -227,21 +229,38 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
 
 export function MyHolidays({ api, year, today }: { api: ApiClient; year: number; today: string }) {
   const [state, reload] = useLoad(() => listMyHolidays(api, year), [api, year]);
+  const [saved, setSaved] = useState("");
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading holidays" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   if (state.data.length === 0)
     return <EmptyState title={`No holidays published for ${year}`}>Your organisation has not published a holiday calendar for this year yet.</EmptyState>;
   const next = state.data.find((h) => h.date >= today);
+  const holidays = state.data;
+  // PORT-003: the published list as an .ics file, made in the browser (the design's "Add to calendar").
+  const addToCalendar = () => {
+    const name = icsFileName(year);
+    saveFile(name, new Blob([holidaysIcs(holidays, { year, stamp: new Date().toISOString() })], { type: "text/calendar;charset=utf-8" }));
+    setSaved(`${name} downloaded. Open it to add every holiday to Outlook or Google Calendar.`);
+  };
   return (
     <div className="grid gap-4">
-      {next && (
-        <p className={cn(cardClass, "flex items-center gap-3 px-4 py-3 text-[13px] text-ac-fg")}>
-          <CalendarDays aria-hidden="true" className="size-4 text-ac-primary" />
-          <span>
-            Next: <strong className="font-semibold">{next.name}</strong> on {longDate.format(day(next.date))}
-          </span>
-        </p>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        {next && (
+          <p className={cn(cardClass, "flex min-w-0 flex-1 items-center gap-3 px-4 py-3 text-[13px] text-ac-fg")}>
+            <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-ac-primary" />
+            <span>
+              Next: <strong className="font-semibold">{next.name}</strong> on {longDate.format(day(next.date))}
+            </span>
+          </p>
+        )}
+        <button type="button" className={cn(buttonClass, "ml-auto")} onClick={addToCalendar}>
+          <CalendarPlus aria-hidden="true" className="size-4" />
+          Add to calendar
+        </button>
+      </div>
+      <p role="status" className={cn("text-[13px] text-ac-fg", saved && "rounded-lg bg-ac-success-soft px-4 py-3")}>
+        {saved}
+      </p>
       <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "divide-y divide-ac-border overflow-hidden")}>
         {state.data.map((h) => (
           <HolidayRow key={h.id} h={h} />

@@ -11,6 +11,8 @@ test("team leave", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("region", { name: /^Coming up/ })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: /^Away today/ })).toBeVisible();
+  // KL-99: the week strip, five days.
+  await expect(main.getByRole("region", { name: /^Who's away (this|next) week$/ }).getByRole("listitem")).toHaveCount(5);
   await expect(main.getByRole("status")).toHaveCount(0);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-team-leave.png`, fullPage: true });

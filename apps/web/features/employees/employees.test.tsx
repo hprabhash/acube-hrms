@@ -576,6 +576,74 @@ describe("EmployeeProfile", () => {
     expect(posted).toEqual({ accountHolderName: "Divya N", accountNumber: "000987654321", ifsc: "ICIC0000001", isPrimary: false });
   });
 
+  it("makes an account primary, marks one verified and closes one with a reason (IMP-220, KL-83)", async () => {
+    const user = userEvent.setup();
+    const calls: { url: string; body: unknown }[] = [];
+    type Acct = { id: string; accountHolderName: string; accountNumberLast4: string; ifsc: string; isPrimary: boolean; verifiedAt: string | null; closedAt: string | null; closeReason: string | null };
+    let accounts: Acct[] = [
+      { id: "a1", accountHolderName: "Divya Natarajan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null, closedAt: null, closeReason: null },
+      { id: "a2", accountHolderName: "Divya Natarajan", accountNumberLast4: "5544", ifsc: "SBIN0000001", isPrimary: false, verifiedAt: null, closedAt: null, closeReason: null },
+      { id: "a0", accountHolderName: "Divya Natarajan", accountNumberLast4: "1111", ifsc: "SBIN0000001", isPrimary: false, verifiedAt: null, closedAt: "2026-11-02T05:00:00Z", closeReason: "Wrong IFSC" },
+    ];
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts" && c.method === "GET") return [200, { data: accounts }];
+      if (c.method === "POST" && c.url.startsWith("/employees/e-d/bank-accounts/")) {
+        calls.push({ url: c.url, body: c.body });
+        if (c.url.endsWith("/a2/primary")) accounts = accounts.map((a) => ({ ...a, isPrimary: a.id === "a2" }));
+        if (c.url.endsWith("/a1/verify")) accounts = accounts.map((a) => (a.id === "a1" ? { ...a, verifiedAt: "2026-12-19T05:00:00Z" } : a));
+        if (c.url.endsWith("/a1/close")) return [409, { status: 409, code: "primary_account" }];
+        return [204];
+      }
+      return undefined;
+    });
+    const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const table = await screen.findByRole("table", { name: "Bank accounts" });
+    const closed = within(table).getByRole("row", { name: /1111/ });
+    expect(closed.textContent).toMatch(/Closed/);
+    expect(closed.textContent).toMatch(/Wrong IFSC/);
+    expect(within(closed).queryByRole("button")).toBeNull();
+    expect(within(table).queryByRole("button", { name: "Close account ending 6789" })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(within(table).getByRole("button", { name: "Make primary: account ending 5544" }));
+    let dialog = screen.getByRole("dialog", { name: "Make account ending 5544 primary?" });
+    await user.click(within(dialog).getByRole("button", { name: "Make primary" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Account ending 5544 is now the primary account. Salary is paid to it from the next payroll run.");
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Bank accounts" })).getByRole("row", { name: /5544/ }).textContent).toMatch(/Primary/));
+
+    await user.click(screen.getByRole("button", { name: "Mark verified: account ending 6789" }));
+    dialog = screen.getByRole("dialog", { name: "Mark account ending 6789 verified?" });
+    await user.click(within(dialog).getByRole("button", { name: "Mark verified" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Account ending 6789 marked verified.");
+
+    await user.click(await screen.findByRole("button", { name: "Close account ending 6789" }));
+    dialog = screen.getByRole("dialog", { name: "Close account ending 6789?" });
+    await user.click(within(dialog).getByRole("button", { name: "Close account" }));
+    expect(within(dialog).getByText("Say why the account is closed.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Reason"), "Account closed at the bank");
+    await user.click(within(dialog).getByRole("button", { name: "Close account" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("Make another account primary before closing this one.");
+    expect(calls.map((c) => c.url)).toEqual(["/employees/e-d/bank-accounts/a2/primary", "/employees/e-d/bank-accounts/a1/verify", "/employees/e-d/bank-accounts/a1/close"]);
+    expect(calls[2]!.body).toEqual({ reason: "Account closed at the bank" });
+  });
+
+  it("explains that HR can't change bank accounts on their own record", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts" && c.method === "GET")
+        return [200, { data: [{ id: "a2", accountHolderName: "D", accountNumberLast4: "5544", ifsc: "SBIN0000001", isPrimary: false, verifiedAt: null, closedAt: null, closeReason: null }] }];
+      if (c.method === "POST") return [403, { status: 403, code: "own_record" }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    await user.click(await screen.findByRole("button", { name: "Mark verified: account ending 5544" }));
+    const dialog = screen.getByRole("dialog", { name: "Mark account ending 5544 verified?" });
+    await user.click(within(dialog).getByRole("button", { name: "Mark verified" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("You can't change bank accounts on your own record. Ask for the change from My profile.");
+  });
+
   it("offers the first account as primary, and hides bank accounts without the permission", async () => {
     const user = userEvent.setup();
     const { api } = profileServer((c) => (c.url === "/employees/e-d/bank-accounts" ? [200, { data: [] }] : undefined));

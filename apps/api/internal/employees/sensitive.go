@@ -50,8 +50,9 @@ func (h *Handlers) ListEmployeeBankAccounts(ctx context.Context, req api.ListEmp
 		if err := covered(ctx, tx, bankView, req.EmployeeId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, account_holder_name, account_number_last4, ifsc, is_primary, verified_at, bank_name, branch_name, account_type
-			FROM employee_bank_accounts WHERE employee_id = $1 ORDER BY is_primary DESC, created_at, id`, req.EmployeeId)
+		rows, err := tx.Query(ctx, `SELECT id, account_holder_name, account_number_last4, ifsc, is_primary, verified_at, bank_name, branch_name, account_type,
+			closed_at, close_reason
+			FROM employee_bank_accounts WHERE employee_id = $1 ORDER BY is_primary DESC, closed_at IS NOT NULL, created_at, id`, req.EmployeeId)
 		if err != nil {
 			return err
 		}
@@ -87,6 +88,9 @@ func (h *Handlers) AddEmployeeBankAccount(ctx context.Context, req api.AddEmploy
 			return err
 		}
 		if err := covered(ctx, tx, bankManage, req.EmployeeId); err != nil {
+			return err
+		}
+		if err := notOwn(ctx, tx, b, req.EmployeeId); err != nil {
 			return err
 		}
 		holder := strings.TrimSpace(in.AccountHolderName)

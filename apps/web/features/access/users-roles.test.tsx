@@ -14,20 +14,21 @@ const permissions = [
   { code: "projects.master.view", description: "View clients and projects", sensitive: false, scopes: ["all"] },
 ];
 const roles = [
-  { id: "r-emp", key: "employee", name: "Employee", isSystem: true, version: 1, mayAssign: [], permissions: [{ code: "holidays.view", scope: "all", branchIds: [] }] },
+  { id: "r-emp", key: "employee", name: "Employee", isSystem: true, version: 1, holders: 12, mayAssign: [], permissions: [{ code: "holidays.view", scope: "all", branchIds: [] }] },
   {
     id: "r-hr",
     key: "hr",
     name: "HR",
     isSystem: true,
     version: 4,
+    holders: 1,
     mayAssign: ["holidays.view"],
     permissions: [
       { code: "employees.records.view", scope: "all", branchIds: [] },
       { code: "holidays.view", scope: "all", branchIds: [] },
     ],
   },
-  { id: "r-pm", key: "project_manager", name: "Project manager", isSystem: true, version: 2, mayAssign: [], permissions: [{ code: "projects.master.view", scope: "all", branchIds: [] }] },
+  { id: "r-pm", key: "project_manager", name: "Project manager", isSystem: true, version: 2, holders: 0, mayAssign: [], permissions: [{ code: "projects.master.view", scope: "all", branchIds: [] }] },
 ];
 const asha = { id: "u-asha", email: "asha@acube.example", displayName: "Asha A", status: "active", disabledAt: null, twoStepEnabled: true, employee: { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" } };
 const chitra = { id: "u-chitra", email: "chitra@acube.example", displayName: "Chitra C", status: "active", disabledAt: null, twoStepEnabled: false, employee: null };
@@ -82,6 +83,12 @@ describe("RolesPanel", () => {
     const { container } = render(<RolesPanel api={api} />);
     const list = await screen.findByRole("list", { name: "Roles" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    // KL-78: how many accounts hold each role.
+    expect(within(list).getAllByRole("listitem").map((li) => li.querySelector("[data-holders]")?.textContent)).toEqual([
+      "Version 1 · 12 people",
+      "Version 4 · 1 person",
+      "Version 2 · nobody yet",
+    ]);
     await user.click(within(list).getByRole("button", { name: /HR/ }));
     const table = screen.getByRole("table", { name: "Permissions in the HR role" });
     const row = within(table).getByRole("row", { name: /holidays\.view/ });

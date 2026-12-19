@@ -1258,6 +1258,8 @@ paths:
                     ifsc: TEST0000001
                     isPrimary: true
                     verifiedAt: null
+                    closedAt: null
+                    closeReason: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -3423,6 +3425,7 @@ paths:
                         branchIds: []
                     mayAssign: []
                     version: 1
+                    holders: 42
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4232,6 +4235,7 @@ paths:
                     branchIds: []
                 mayAssign: []
                 version: 3
+                holders: 4
         "202":
           description: A second approval is needed; a request was created.
           headers:
@@ -4357,7 +4361,7 @@ paths:
         resourceCheck: The request must be in the caller's organization. Who may decide is the database's approver rule (an all-branch administrator signed in with two-step, neither requester nor target, not restricted); cancelling is for the requester only.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: internal
-      x-acube-audit: role_change.approved
+      x-acube-audit: role_change.applied
       requestBody:
         required: true
         content:
@@ -5213,6 +5217,8 @@ paths:
                     ifsc: TEST0000001
                     isPrimary: true
                     verifiedAt: null
+                    closedAt: null
+                    closeReason: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -5275,6 +5281,159 @@ paths:
                 ifsc: TEST0000001
                 isPrimary: true
                 verifiedAt: null
+                closedAt: null
+                closeReason: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/bank-accounts/{accountId}/primary:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: setPrimaryBankAccount
+      tags:
+        - People
+      summary: Make a bank account the primary one
+      description: "Salary is paid to the primary account (IMP-220, KL-83). The account must be open; the previous primary stays open as a non-primary account. A computed payroll run must then be computed again (IMP-101). Nobody changes their own record's accounts here (`403 own_record`): the employee asks through a profile change (IMP-142)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope, and not the caller's own record.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.bank_account_primary_set
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/bank-accounts/{accountId}/verify:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: verifyBankAccount
+      tags:
+        - People
+      summary: Mark a bank account verified
+      description: HR records that it has seen proof of the account, such as a cancelled cheque or a bank statement (IMP-220, KL-83; no penny-drop check is made). Recorded once with who verified it, and never undone; a closed account is not verified (`409`).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope, and not the caller's own record.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.bank_account_verified
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/bank-accounts/{accountId}/close:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: closeBankAccount
+      tags:
+        - People
+      summary: Close a bank account
+      description: "Closes a wrong or closed account with a reason (IMP-220, KL-83). It is kept, shown as closed and never paid. The primary account is not closed (`409 primary_account`): make another account primary first. A closed account does not change again."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope, and not the caller's own record.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.bank_account_closed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BankAccountClose"
+            example:
+              reason: Account closed at the bank.
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -33641,6 +33800,8 @@ components:
         - ifsc
         - isPrimary
         - verifiedAt
+        - closedAt
+        - closeReason
       properties:
         id:
           type: string
@@ -33673,6 +33834,17 @@ components:
           oneOf:
             - $ref: "#/components/schemas/AccountType"
             - type: "null"
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When HR closed the account (IMP-220). A closed account is kept and never paid.
+        closeReason:
+          type:
+            - string
+            - "null"
+          maxLength: 200
     BankAccountList:
       type: object
       required:
@@ -35206,6 +35378,7 @@ components:
         - permissions
         - mayAssign
         - version
+        - holders
       properties:
         id:
           type: string
@@ -35233,6 +35406,10 @@ components:
           format: int64
           minimum: 1
           description: The role's permission version, raised by every change to its codes (v16 11.7).
+        holders:
+          type: integer
+          minimum: 0
+          description: How many sign-in accounts hold the role, in any branch, not counting disabled accounts (04-01; KL-78).
     RoleList:
       type: object
       required:
@@ -36258,6 +36435,17 @@ components:
           type: boolean
           default: false
           description: Making this account primary clears the flag on the others.
+    BankAccountClose:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Why the account is closed. No account or ID numbers.
     EmployeePan:
       type: object
       description: The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or with one marked inoperative, salary tax is deducted at the higher no-PAN rate.

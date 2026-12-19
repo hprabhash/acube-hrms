@@ -78,6 +78,19 @@ describe("MyBankAccounts", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("shows a closed account as closed, with HR's reason (IMP-220)", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/me/bank-accounts"
+        ? [200, { data: [{ id: "a0", accountHolderName: "Divya Natarajan", accountNumberLast4: "1111", ifsc: "TEST0001234", isPrimary: false, verifiedAt: "2026-10-01T05:00:00Z", closedAt: "2026-11-02T05:00:00Z", closeReason: "Wrong IFSC" }] }]
+        : [200, { data: [] }],
+    );
+    render(<MyBankAccounts api={api} />);
+    const row = within(await screen.findByRole("table", { name: "My bank accounts" })).getAllByRole("row")[1]!;
+    expect(row.textContent).toMatch(/Closed/);
+    expect(row.textContent).toMatch(/Wrong IFSC/);
+    expect(row.textContent).not.toMatch(/Verified/);
+  });
+
   it("shows an empty state", async () => {
     const { api } = routedApi(() => [200, { data: [] }]);
     render(<MyBankAccounts api={api} />);

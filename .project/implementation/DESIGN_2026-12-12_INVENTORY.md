@@ -46,7 +46,7 @@ Status:
 | Holidays | `/holidays`, `/organisation/holidays` | Built | |
 | Attendance | `/attendance` | Built | |
 | AttendanceAdmin | `/hr/attendance` | Built | |
-| Leave | `/leave`, `/hr/leave`, `/team/leave` | Built | Team calendar is lists (KL-99) |
+| Leave | `/leave`, `/hr/leave`, `/team/leave` | Built | Team leave has the design's "Who's away this week" strip (IMP-221) above the away-today, coming-up and work-from-home lists. Weekdays are Monday to Friday as drawn, not the company's weekly offs. The design places the strip beside the employee's own leave; here it is on Team leave, where the manager's reports are known (KL-99) |
 | Approvals | `/team/approvals` | Built | |
 | Timesheet | `/timesheets`, `/hr/timesheets` | Built | |
 | MyProjects | `/me/projects` | Built | |

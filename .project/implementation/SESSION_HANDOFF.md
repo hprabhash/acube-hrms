@@ -5,6 +5,19 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-19, evening):** the IMP-219 to IMP-222 commit, after `ef5bca3` (IMP-218).
+  - Done since `1351245`:
+    - IMP-218 (KL-75, RBAC-003): role editing and role-change requests in Security requests (00098);
+    - IMP-219 (KL-78): role holder counts;
+    - IMP-220 (KL-83, resolved): HR makes bank accounts primary, verifies and closes them. 00099 adds a guard trigger: nobody bound writes their own record's accounts, adding included;
+    - IMP-221 (KL-99, partly): "Who's away this week" on Team leave;
+    - IMP-222 (PORT-003): holidays as an `.ics` file.
+  - `openapi/scripts/check.sh` now runs `check-audit-actions.mjs`, which caught the wrong IMP-218 audit name.
+  - Last migration is 00099. Catalogue fingerprint `534 e60d7e94ca1ccb5d2da7940f69a10f6a`. The last database test is 122. The Go test template is at version 99.
+  - Next:
+    1. The final gates of section 3: full Go package by package, full web suite, mock e2e, and the real API in batches.
+    2. The perf and security pass (NFR-004 is "Not started" in the matrix), and item 20's final test, traceability and issues reports.
+    3. Still open, recorded: KL-80 and RBAC-006 (team scope for record reads); KL-75 "Sign everyone out"; KL-128 team view; KL-61 and KL-68 need the owner.
 - **HEAD (2026-12-19, later):** `1351245`.
   - Done since `3aba3d7`:
     - IMP-213 (KL-129): delegated and escalated steps on team claims and the PM dashboard;

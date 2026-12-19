@@ -415,6 +415,8 @@ me-bank-accounts:
                   ifsc: TEST0000001
                   isPrimary: true
                   verifiedAt: null
+                  closedAt: null
+                  closeReason: null
 
 me-assignments:
   get:

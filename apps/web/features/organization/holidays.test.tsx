@@ -1,7 +1,7 @@
 // Holiday calendar (03-08 HR editor; HR-015) and My holidays (01-06; PORT-003).
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { HolidayCalendarEditor, MyHolidays } from "./holidays";
@@ -155,6 +155,32 @@ describe("MyHolidays", () => {
     expect(container.textContent).toMatch("Next: Independence Day on Saturday, 15 August 2026");
     expect(calls[0]).toMatchObject({ url: "/me/holidays", search: "?year=2026" });
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("downloads the year's holidays as a calendar file (PORT-003)", async () => {
+    const user = userEvent.setup();
+    const blobs: Blob[] = [];
+    const create = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => {
+      blobs.push(b as Blob);
+      return "blob:holidays";
+    });
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    try {
+      const { api } = routedApi(() => [200, { data: published.holidays }]);
+      render(<MyHolidays api={api} year={2026} today="2026-03-01" />);
+      await user.click(await screen.findByRole("button", { name: "Add to calendar" }));
+      expect((await screen.findByRole("status")).textContent).toBe("Holidays_2026.ics downloaded. Open it to add every holiday to Outlook or Google Calendar.");
+      expect(blobs[0]!.type).toBe("text/calendar;charset=utf-8");
+      const text = await blobs[0]!.text();
+      expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+      expect(click).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(revoke).toHaveBeenCalledWith("blob:holidays"), { timeout: 3000 });
+    } finally {
+      create.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+    }
   });
 
   it("explains an empty year", async () => {

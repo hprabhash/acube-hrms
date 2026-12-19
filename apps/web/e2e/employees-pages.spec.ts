@@ -56,6 +56,13 @@ test("bank accounts and the add dialog", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Add bank account" }).getByLabel("IFSC")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-bank-account.png` });
+  await page.keyboard.press("Escape");
+  // IMP-220 (KL-83): a closed account with its reason, and the close dialog.
+  await expect(main.getByRole("table", { name: "Bank accounts" }).getByRole("row", { name: /1111/ })).toContainText("Closed");
+  await main.getByRole("button", { name: "Close account ending 0042" }).click();
+  await expect(page.getByRole("dialog", { name: "Close account ending 0042?" }).getByLabel("Reason")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-close-bank-account.png` });
 });
 
 test("my profile: overview and bank accounts", async ({ page }, info) => {

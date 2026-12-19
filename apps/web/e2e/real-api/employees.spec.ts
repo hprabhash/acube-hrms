@@ -98,6 +98,25 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await expect(accounts).toContainText("6789");
   await expect(accounts).not.toContainText("000123456789");
 
+  // IMP-220 (KL-83): a second account becomes primary, the first is verified, then closed.
+  await main.getByRole("button", { name: "Add bank account" }).click();
+  await bank.getByLabel("Account number", { exact: true }).fill("99887766");
+  await bank.getByLabel("Confirm account number").fill("99887766");
+  await bank.getByLabel("IFSC").fill("ICIC0000001");
+  await bank.getByRole("button", { name: "Add account" }).click();
+  await expect(main.getByRole("status")).toContainText("Account ending 7766 added");
+  await accounts.getByRole("button", { name: "Make primary: account ending 7766" }).click();
+  await page.getByRole("dialog", { name: "Make account ending 7766 primary?" }).getByRole("button", { name: "Make primary" }).click();
+  await expect(main.getByRole("status")).toContainText("Account ending 7766 is now the primary account");
+  await accounts.getByRole("button", { name: "Mark verified: account ending 6789" }).click();
+  await page.getByRole("dialog", { name: "Mark account ending 6789 verified?" }).getByRole("button", { name: "Mark verified" }).click();
+  await expect(main.getByRole("status")).toContainText("Account ending 6789 marked verified");
+  await accounts.getByRole("button", { name: "Close account ending 6789" }).click();
+  const closing = page.getByRole("dialog", { name: "Close account ending 6789?" });
+  await closing.getByLabel("Reason").fill("Account closed at the bank");
+  await closing.getByRole("button", { name: "Close account" }).click();
+  await expect(accounts.getByRole("row", { name: /6789/ })).toContainText("Account closed at the bank");
+
   // PAN (IMP-096): stored encrypted, shown masked, revealed for a reason.
   const ids = main.getByRole("region", { name: "Statutory IDs" });
   await expect(ids).toContainText("Not on file");

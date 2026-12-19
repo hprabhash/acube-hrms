@@ -29,7 +29,7 @@ PermissionList:
         $ref: "#/Permission"
 Role:
   type: object
-  required: [id, key, name, isSystem, permissions, mayAssign, version]
+  required: [id, key, name, isSystem, permissions, mayAssign, version, holders]
   properties:
     id:
       type: string
@@ -61,6 +61,10 @@ Role:
       format: int64
       minimum: 1
       description: The role's permission version, raised by every change to its codes (v16 11.7).
+    holders:
+      type: integer
+      minimum: 0
+      description: How many sign-in accounts hold the role, in any branch, not counting disabled accounts (04-01; KL-78).
 RoleList:
   type: object
   required: [data]

@@ -30,6 +30,7 @@ import {
   thClass,
 } from "./employees";
 import { myMonth } from "@/features/attendance/attendance-client";
+import { BankStatus } from "./bank-status";
 import { listMyChangeRequests } from "./profile-changes-client";
 import {
   BankChangeDrawer,
@@ -267,15 +268,7 @@ export function MyBankAccounts({ api }: { api: ApiClient }) {
                       {a.ifsc}
                     </td>
                     <td className={tdClass}>
-                      <span className="flex flex-wrap gap-1.5">
-                        {a.isPrimary && (
-                          <StatusPill status="active" label="Primary" />
-                        )}
-                        <StatusPill
-                          status={a.verifiedAt ? "approved" : "past"}
-                          label={a.verifiedAt ? "Verified" : "Not verified"}
-                        />
-                      </span>
+                      <BankStatus account={a} />
                     </td>
                   </tr>
                 ))}

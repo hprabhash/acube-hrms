@@ -219,6 +219,12 @@ paths:
     $ref: paths/people.yaml#/employee-positions
   /employees/{employeeId}/bank-accounts:
     $ref: paths/people.yaml#/employee-bank-accounts
+  /employees/{employeeId}/bank-accounts/{accountId}/primary:
+    $ref: paths/people.yaml#/employee-bank-account-primary
+  /employees/{employeeId}/bank-accounts/{accountId}/verify:
+    $ref: paths/people.yaml#/employee-bank-account-verify
+  /employees/{employeeId}/bank-accounts/{accountId}/close:
+    $ref: paths/people.yaml#/employee-bank-account-close
   /employees/{employeeId}/pan:
     $ref: paths/people.yaml#/employee-pan
   /employees/{employeeId}/pan/reveal:

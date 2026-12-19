@@ -31,3 +31,8 @@ func (x problem) VisitSetEmployeePanResponse(w http.ResponseWriter) error       
 func (x problem) VisitRevealEmployeePanResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error { return x.Write(w) }
+
+// Bank account changes (IMP-220).
+func (x problem) VisitSetPrimaryBankAccountResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitVerifyBankAccountResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitCloseBankAccountResponse(w http.ResponseWriter) error      { return x.Write(w) }
