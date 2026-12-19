@@ -286,7 +286,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'employee.updated,first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
   'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
-  'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved event names');
+  'user.action_refused,user.all_sessions_revoked,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved event names');
 -- Every event name a database function writes is reserved (no function writes an unlisted one).
 SELECT pg_temp.assert_eq((SELECT string_agg(DISTINCT m[1], ',') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'app',
     regexp_matches(p.prosrc, 'app\.write_audit\([^;]*?''([a-z_]+(\.[a-z_]+)+)''', 'g') AS m

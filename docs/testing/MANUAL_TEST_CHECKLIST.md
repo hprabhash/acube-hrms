@@ -1,5 +1,7 @@
 # Manual test checklist (demo build, 2026-12-12)
 
+> **Superseded (2026-12-19)** by [the owner acceptance guide](OWNER_ACCEPTANCE_GUIDE.md), which covers every module built since. Kept as history.
+
 Use this with [the local demo guide](../development/LOCAL_DEMO.md), which covers start-up, accounts and passwords. Each row has an action and its expected result. Tick it, or note what you saw. Everything runs on synthetic data, and the rules marked PROVISIONAL are defaults awaiting the owner's decision (`.project/BUSINESS_RULE_DECISIONS.md`). A pass here means the screen behaves as built. It does not mean the rule is right, and it does not mean the product is ready for production.
 
 Accounts (demo password `Correct-Horse-Battery-9`): Asha A, organisation admin (`asha@tenant-a.example`); Priya Venkatesh, Asha's manager; Arjun Subramanian and Meena Krishnan, employees (`…@acubetech.example`); Bala B, another company (`bala@tenant-b.example`).

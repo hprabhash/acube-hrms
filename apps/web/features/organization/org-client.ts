@@ -48,6 +48,11 @@ export const createCalendar = (api: ApiClient, body: Schemas["HolidayCalendarCre
   call<Calendar>(() => api.POST("/holiday-calendars", { body }));
 export const addHoliday = (api: ApiClient, calendarId: string, body: Schemas["HolidayCreate"]) =>
   call<Calendar>(() => api.POST("/holiday-calendars/{calendarId}/holidays", { params: { path: { calendarId } }, body }));
+// IMP-223: a draft calendar's holiday is corrected or removed; the answer is the calendar.
+export const changeHoliday = (api: ApiClient, calendarId: string, holidayId: string, body: Schemas["HolidayCreate"]) =>
+  call<Calendar>(() => api.PUT("/holiday-calendars/{calendarId}/holidays/{holidayId}", { params: { path: { calendarId, holidayId } }, body }));
+export const removeHoliday = (api: ApiClient, calendarId: string, holidayId: string) =>
+  call<Calendar>(() => api.DELETE("/holiday-calendars/{calendarId}/holidays/{holidayId}", { params: { path: { calendarId, holidayId } } }));
 export const publishCalendar = (api: ApiClient, calendarId: string) =>
   call<Calendar>(() => api.POST("/holiday-calendars/{calendarId}/publish", { params: { path: { calendarId } } }));
 

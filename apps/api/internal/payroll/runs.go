@@ -107,10 +107,6 @@ func readRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.PayrollR
 	return r, err
 }
 
-func people(id openapi_types.UUID, code, name string) api.RunPeople {
-	return api.RunPeople{Id: id, Code: code, Name: name}
-}
-
 // detail adds the review: problems blocking approval, counts and statutory dues.
 func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDetail, error) {
 	d := api.PayrollRunDetail{

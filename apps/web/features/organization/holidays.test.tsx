@@ -33,6 +33,20 @@ function server(initial: Cal[], branches = [{ id: "b1", code: "CHN", name: "Chen
       cals = [...cals, cal];
       return [201, cal];
     }
+    const one = c.url.match(/^\/holiday-calendars\/([^/]+)\/holidays\/([^/]+)$/);
+    if (one) {
+      const cal = cals.find((x) => x.id === one[1])!;
+      if (cal.status === "published") return [409, { status: 409, code: "calendar_published" }];
+      if (!cal.holidays.some((x) => x.id === one[2])) return [404, { status: 404 }];
+      if (c.method === "DELETE") {
+        cal.holidays = cal.holidays.filter((x) => x.id !== one[2]);
+        return [200, cal];
+      }
+      const h = c.body as { date: string; name: string };
+      if (cal.holidays.some((x) => x.date === h.date && x.id !== one[2])) return [409, { status: 409, code: "date_taken" }];
+      cal.holidays = cal.holidays.map((x) => (x.id === one[2] ? { id: x.id, ...h } : x)).sort((a, b) => a.date.localeCompare(b.date));
+      return [200, cal];
+    }
     const m = c.url.match(/^\/holiday-calendars\/([^/]+)\/(holidays|publish)$/);
     if (m && c.method === "POST") {
       const cal = cals.find((x) => x.id === m[1])!;
@@ -80,6 +94,45 @@ describe("HolidayCalendarEditor", () => {
     expect(await screen.findByText(/Published/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add holiday" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Publish/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
+  });
+
+  // IMP-223 (KL-71): a draft's holiday can be corrected or removed.
+  it("corrects a draft holiday's name and date", async () => {
+    const user = userEvent.setup();
+    const a = server([{ ...draft, holidays: [...draft.holidays, { id: "h4", date: "2027-08-14", name: "Independance Day" }] }]);
+    editor(a);
+    await user.click(await screen.findByRole("button", { name: "Edit Independance Day" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit holiday" });
+    expect((within(dialog).getByLabelText("Name") as HTMLInputElement).value).toBe("Independance Day");
+    await user.clear(within(dialog).getByLabelText("Name"));
+    await user.type(within(dialog).getByLabelText("Name"), "Independence Day");
+    await user.clear(within(dialog).getByLabelText("Date"));
+    await user.type(within(dialog).getByLabelText("Date"), "2027-01-26");
+    await user.click(within(dialog).getByRole("button", { name: "Save holiday" }));
+    expect(await within(dialog).findByText("This date already has a holiday.")).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText("Date"));
+    await user.type(within(dialog).getByLabelText("Date"), "2027-08-15");
+    await user.click(within(dialog).getByRole("button", { name: "Save holiday" }));
+    expect(await screen.findByText("Sunday, 15 August 2027")).toBeTruthy();
+    expect(screen.getByText("Independence Day")).toBeTruthy();
+    const put = a.calls.filter((c) => c.method === "PUT").at(-1)!;
+    expect(put.url).toBe("/holiday-calendars/c27/holidays/h4");
+    expect(put.body).toEqual({ date: "2027-08-15", name: "Independence Day" });
+  });
+
+  it("removes a draft holiday after confirming", async () => {
+    const user = userEvent.setup();
+    const a = server([draft]);
+    editor(a);
+    await user.click(await screen.findByRole("button", { name: "Remove Republic Day" }));
+    const dialog = screen.getByRole("dialog", { name: "Remove Republic Day?" });
+    expect(within(dialog).getByText(/Tuesday, 26 January 2027/)).toBeTruthy();
+    expect(await axeViolations(dialog)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Remove" }));
+    expect(await screen.findByText("No holidays yet")).toBeTruthy();
+    expect(a.calls.some((c) => c.method === "DELETE" && c.url === "/holiday-calendars/c27/holidays/h3")).toBe(true);
   });
 
   it("adds a holiday to the draft and refuses a date outside the year", async () => {

@@ -88,3 +88,21 @@ test("my holidays download as a calendar file", async ({ page }) => {
   expect(text).toContain("SUMMARY:Republic Day\r\n");
   await expect(main.getByRole("status")).toContainText("Holidays_2026.ics downloaded");
 });
+
+// IMP-223 (KL-71): a draft calendar's holiday opens to correct or remove, and both dialogs fit.
+test("a draft holiday's edit and remove dialogs", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/organisation/holidays?year=2026");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Edit Republic Day" }).click({ timeout: 15_000 });
+  const edit = page.getByRole("dialog", { name: "Edit holiday" });
+  await expect(edit.getByLabel("Name")).toHaveValue("Republic Day");
+  await expect(edit.getByLabel("Date")).toHaveValue("2026-01-26");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-holiday-edit.png` });
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await main.getByRole("button", { name: "Remove Republic Day" }).click();
+  const remove = page.getByRole("dialog", { name: "Remove Republic Day?" });
+  await expect(remove).toContainText("Monday, 26 January 2026");
+  await expectClean(page);
+});

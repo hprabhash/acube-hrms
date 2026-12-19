@@ -496,6 +496,14 @@ func (Unserved) AddHoliday(context.Context, AddHolidayRequestObject) (AddHoliday
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemoveHoliday(context.Context, RemoveHolidayRequestObject) (RemoveHolidayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeHoliday(context.Context, ChangeHolidayRequestObject) (ChangeHolidayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) PublishHolidayCalendar(context.Context, PublishHolidayCalendarRequestObject) (PublishHolidayCalendarResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -757,6 +765,10 @@ func (Unserved) CloseLeaveYear(context.Context, CloseLeaveYearRequestObject) (Cl
 }
 
 func (Unserved) ListLiveSessions(context.Context, ListLiveSessionsRequestObject) (ListLiveSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SignOutEveryone(context.Context, SignOutEveryoneRequestObject) (SignOutEveryoneResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

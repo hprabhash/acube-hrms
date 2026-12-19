@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -266,4 +267,78 @@ func (h *Handlers) ListMyHolidays(ctx context.Context, req api.ListMyHolidaysReq
 		return p, err
 	}
 	return api.ListMyHolidays200JSONResponse{Body: api.HolidayList{Data: out}}, nil
+}
+
+// IMP-223 (KL-71): HR corrects or removes a holiday while its calendar is a draft. draft locks
+// the calendar first, so a publish cannot slip in between; row-level security also limits
+// holiday writes to drafts and to holders of holidays.calendar.manage.
+
+func (h *Handlers) ChangeHoliday(ctx context.Context, req api.ChangeHolidayRequestObject) (api.ChangeHolidayResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("org: no body")
+	}
+	var c api.HolidayCalendar
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, calendarManage); err != nil {
+			return err
+		}
+		year, err := draft(ctx, tx, req.CalendarId)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(req.Body.Name) == "" {
+			return module.Invalid("/name", "required", "Enter the holiday's name.")
+		}
+		if req.Body.Date.Year() != year {
+			return module.Invalid("/date", "wrong_year", "The date must be in the calendar's year.")
+		}
+		tag, err := tx.Exec(ctx, `UPDATE holidays SET holiday_date = $3, name = btrim($4) WHERE id = $1 AND holiday_calendar_id = $2`,
+			req.HolidayId, req.CalendarId, req.Body.Date.Time, req.Body.Name)
+		if db.SQLState(err) == db.StateUnique {
+			return module.Conflict("date_taken", "This date already has a holiday")
+		}
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return module.NotFound()
+		}
+		if err := audit(ctx, tx, b, "holiday.changed", "holiday", req.HolidayId.String()); err != nil {
+			return err
+		}
+		c, err = one(ctx, tx, req.CalendarId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ChangeHoliday200JSONResponse{Body: c}, nil
+}
+
+func (h *Handlers) RemoveHoliday(ctx context.Context, req api.RemoveHolidayRequestObject) (api.RemoveHolidayResponseObject, error) {
+	var c api.HolidayCalendar
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, calendarManage); err != nil {
+			return err
+		}
+		if _, err := draft(ctx, tx, req.CalendarId); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM holidays WHERE id = $1 AND holiday_calendar_id = $2`, req.HolidayId, req.CalendarId)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return module.NotFound()
+		}
+		if err := audit(ctx, tx, b, "holiday.removed", "holiday", req.HolidayId.String()); err != nil {
+			return err
+		}
+		c, err = one(ctx, tx, req.CalendarId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RemoveHoliday200JSONResponse{Body: c}, nil
 }

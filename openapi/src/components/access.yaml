@@ -424,6 +424,19 @@ LiveSession:
     ip: { type: [string, "null"], description: "The address the session was opened from, when known." }
     userAgent: { type: [string, "null"], maxLength: 512 }
     current: { type: boolean, description: True for the caller's own session. }
+SignOutEveryoneResult:
+  type: object
+  additionalProperties: false
+  required: [signedOut, skipped]
+  properties:
+    signedOut:
+      type: integer
+      minimum: 0
+      description: Other people whose live sessions ended.
+    skipped:
+      type: integer
+      minimum: 0
+      description: Other people with live sessions the caller may not sign out (more access, or restricted).
 LiveSessionList:
   type: object
   required: [data, total]

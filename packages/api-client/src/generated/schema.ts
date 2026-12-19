@@ -2030,6 +2030,33 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/holiday-calendars/{calendarId}/holidays/{holidayId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly calendarId: string;
+                readonly holidayId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Correct a holiday
+         * @description Changes a holiday's date or name. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken).
+         */
+        readonly put: operations["changeHoliday"];
+        readonly post?: never;
+        /**
+         * Remove a holiday
+         * @description Only draft calendars can change (409 calendar_published).
+         */
+        readonly delete: operations["removeHoliday"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/holiday-calendars/{calendarId}/publish": {
         readonly parameters: {
             readonly query?: never;
@@ -3169,6 +3196,26 @@ export type paths = {
         readonly get: operations["listLiveSessions"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/live-sessions/sign-out-all": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Sign everyone out
+         * @description Incident response (design 04-04, "Sign everyone out"; IMP-224, KL-75). Ends the live sessions of every other person the caller dominates and is not restricted towards, under the rules of `DELETE /users/{userId}/sessions`; anyone else is skipped and counted. Then ends the caller's own sessions, this one included, so the next request is unauthenticated. Needs users.manage for all branches (403 otherwise). Each person signed out is audited as user.sessions_revoked.
+         */
+        readonly post: operations["signOutEveryone"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -14007,6 +14054,12 @@ export type components = {
             readonly password: string;
         };
         readonly SignInResult: components["schemas"]["SignedIn"] | components["schemas"]["TwoStepRequired"];
+        readonly SignOutEveryoneResult: {
+            /** @description Other people whose live sessions ended. */
+            readonly signedOut: number;
+            /** @description Other people with live sessions the caller may not sign out (more access, or restricted). */
+            readonly skipped: number;
+        };
         /**
          * @description `second_half`: the first day starts after the midday break.
          * @enum {string}
@@ -21830,6 +21883,109 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly changeHoliday: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly calendarId: string;
+                readonly holidayId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "date": "2026-01-26",
+                 *       "name": "Republic Day"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["HolidayCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The calendar with the changed holiday. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c5",
+                     *       "branch": null,
+                     *       "year": 2026,
+                     *       "status": "draft",
+                     *       "publishedAt": null,
+                     *       "holidays": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000c3",
+                     *           "date": "2026-01-26",
+                     *           "name": "Example holiday"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HolidayCalendar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeHoliday: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly calendarId: string;
+                readonly holidayId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The calendar without the holiday. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000c5",
+                     *       "branch": null,
+                     *       "year": 2026,
+                     *       "status": "draft",
+                     *       "publishedAt": null,
+                     *       "holidays": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000c3",
+                     *           "date": "2026-01-26",
+                     *           "name": "Example holiday"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HolidayCalendar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly publishHolidayCalendar: {
         readonly parameters: {
             readonly query?: never;
@@ -27149,6 +27305,37 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LiveSessionList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly signOutEveryone: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description How many people were signed out and skipped. The caller is signed out too. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "signedOut": 42,
+                     *       "skipped": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SignOutEveryoneResult"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

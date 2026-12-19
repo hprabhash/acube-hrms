@@ -35,7 +35,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'employee.updated,first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
   'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
-  'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved database event names');
+  'user.action_refused,user.all_sessions_revoked,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved database event names');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.application_audit_actions),
   -- 00081 (IMP-170): aadhaar.settings_updated, employee.aadhaar_removed, employee.aadhaar_set.
   'aadhaar.settings_updated,'
@@ -62,7 +62,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'file.download_link_issued,file.scan_pending,file.upload_completed,file.upload_rejected,file.upload_started,'
   -- 00067 (IMP-144): grade.created and grade.updated.
   'grade.created,grade.updated,helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
-  'holiday.added,holiday_calendar.created,holiday_calendar.published,'
+  'holiday.added,holiday.changed,holiday.removed,holiday_calendar.created,holiday_calendar.published,'
   -- 00072 (IMP-154): leave.policy_updated, leave.year_closed, wfh.cancelled and wfh.requested.
   'leave.balance_adjusted,leave.cancelled,leave.policy_updated,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,leave.year_closed,' ||
   -- 00077 (IMP-164): loan.settings_updated.

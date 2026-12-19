@@ -50,6 +50,9 @@ export const signOutEverywhere = (api: ApiClient, userId: string) =>
 export type LiveSession = Schemas["LiveSession"];
 export type LiveSessionList = Schemas["LiveSessionList"];
 export const listLiveSessions = (api: ApiClient) => call<LiveSessionList>(() => api.GET("/live-sessions"));
+// IMP-224: "Sign everyone out" (incident response); the caller is signed out too.
+export type SignOutEveryoneResult = Schemas["SignOutEveryoneResult"];
+export const signOutEveryone = (api: ApiClient) => call<SignOutEveryoneResult>(() => api.POST("/live-sessions/sign-out-all"));
 
 // Security requests for role grants (04-04; IMP-199, KL-75).
 export type GrantRequest = Schemas["RoleGrantRequest"];

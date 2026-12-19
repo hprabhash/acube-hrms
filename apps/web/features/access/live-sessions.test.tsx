@@ -102,4 +102,27 @@ describe("LiveSessionsPanel", () => {
     await userEvent.click(retry);
     expect(await screen.findByText("Nobody in your scope is signed in right now.")).toBeTruthy();
   });
+
+  // IMP-224 (KL-75; design 04-04): "Sign everyone out" for incident response, all-branch only.
+  it("signs everyone out after confirming, including the viewer, and reports the counts", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server([[CHITRA, ME]], (c) => (c.method === "POST" && c.url === "/live-sessions/sign-out-all" ? [200, { signedOut: 4, skipped: 1 }] : undefined));
+    render(<LiveSessionsPanel api={api} timeZone="Asia/Kolkata" canManage canSignOutAll />);
+    await screen.findByRole("table", { name: "Signed in now" });
+    await user.click(screen.getByRole("button", { name: "Sign everyone out" }));
+    const dialog = screen.getByRole("dialog", { name: "Sign everyone out?" });
+    expect(within(dialog).getByText(/including yours/)).toBeTruthy();
+    expect(await axeViolations(dialog)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Sign everyone out" }));
+    expect(await screen.findByText("Everyone was signed out, including you: 4 people signed out, 1 skipped because they hold access you may not remove.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe("/sign-in");
+    expect(calls.filter((c) => c.url === "/live-sessions/sign-out-all")).toHaveLength(1);
+  });
+
+  it("offers Sign everyone out only with users.manage for all branches", async () => {
+    const { api } = server([[CHITRA, ME]]);
+    render(<LiveSessionsPanel api={api} timeZone="Asia/Kolkata" canManage />);
+    await screen.findByRole("table", { name: "Signed in now" });
+    expect(screen.queryByRole("button", { name: "Sign everyone out" })).toBeNull();
+  });
 });

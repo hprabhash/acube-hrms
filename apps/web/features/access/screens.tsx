@@ -34,6 +34,6 @@ export function SecurityRequestsScreen({ csrfToken, timeZone, grants, actions }:
   return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} grants={grants} actions={actions} changes={grants} />;
 }
 
-export function LiveSessionsScreen({ csrfToken, timeZone, canManage }: { csrfToken: string; timeZone: string; canManage: boolean }) {
-  return <LiveSessionsPanel api={useApi(csrfToken)} timeZone={timeZone} canManage={canManage} />;
+export function LiveSessionsScreen({ csrfToken, timeZone, canManage, canSignOutAll }: { csrfToken: string; timeZone: string; canManage: boolean; canSignOutAll: boolean }) {
+  return <LiveSessionsPanel api={useApi(csrfToken)} timeZone={timeZone} canManage={canManage} canSignOutAll={canSignOutAll} />;
 }

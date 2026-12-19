@@ -396,3 +396,6 @@
 - IMP-220 (2026-12-19, KL-83, HR-009): bank accounts made primary, verified and closed by HR (00099 with a guard trigger; nobody changes their own record's accounts, adding included). Done.
 - IMP-221 (2026-12-19, KL-99): "Who's away this week" strip on Team leave (Leave.dc.html), approved leave and work from home per weekday. Done.
 - IMP-222 (2026-12-19, PORT-003): My holidays "Add to calendar" downloads the year's published holidays as an RFC 5545 .ics file, built in the browser. Done.
+- IMP-223 (2026-12-19, KL-71, HR-015): HR corrects or removes a holiday in a draft calendar (`PUT`/`DELETE /holiday-calendars/{calendarId}/holidays/{holidayId}`, audit names in 00100); Edit and Remove on each draft row. Done.
+- IMP-224 (2026-12-19, KL-75): "Sign everyone out" for incident response (`POST /live-sessions/sign-out-all`, `app.admin_revoke_all_sessions`, 00101): all-branch users.manage only, per-person rules, the caller last. Done.
+- Final-phase work (2026-12-19): owner acceptance guide (`docs/testing/OWNER_ACCEPTANCE_GUIDE.md`, replaces the 2026-12-12 checklist); stale matrix rows corrected; staticcheck findings fixed; dependency audit recorded.

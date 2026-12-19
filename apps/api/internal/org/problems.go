@@ -35,3 +35,5 @@ func (x problem) VisitUpdateMasterValueResponse(w http.ResponseWriter) error { r
 func (x problem) VisitListGradesResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitCreateGradeResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitUpdateGradeResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitChangeHolidayResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitRemoveHolidayResponse(w http.ResponseWriter) error     { return x.Write(w) }

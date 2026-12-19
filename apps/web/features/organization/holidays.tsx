@@ -4,14 +4,14 @@
 // holidays and is published once; a published calendar is read-only and visible to
 // employees. Dates are calendar dates, shown without time-zone shifts.
 import { useMemo, useState } from "react";
-import { CalendarDays, CalendarPlus, Plus, Send } from "lucide-react";
+import { CalendarDays, CalendarPlus, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { Busy, EmptyState, ErrorState, LoadingRows, SelectField, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, LoadingRows, SelectField, StatusPill, buttonClass, cardClass, dangerClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { addHoliday, createCalendar, listBranches, listCalendars, listMyHolidays, publishCalendar, type Calendar, type Holiday } from "./org-client";
+import { addHoliday, changeHoliday, createCalendar, listBranches, listCalendars, listMyHolidays, publishCalendar, removeHoliday, type Calendar, type Holiday } from "./org-client";
 import { RecordEditor } from "./record-editor";
 import { holidaysIcs, icsFileName } from "./ics";
 import { saveFile } from "@/lib/save-file";
@@ -48,22 +48,36 @@ function DateTile({ iso }: { iso: string }) {
   );
 }
 
-function HolidayRow({ h }: { h: Holiday }) {
+type RowActions = { onEdit: (h: Holiday) => void; onRemove: (h: Holiday) => void };
+
+function HolidayRow({ h, actions }: { h: Holiday; actions?: RowActions }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <DateTile iso={h.date} />
-      <div className="grid min-w-0 gap-0.5">
+      <div className="grid min-w-0 flex-1 gap-0.5">
         <span className="truncate text-[14px] font-semibold text-ac-fg">{h.name}</span>
         <span className="text-[13px] text-ac-muted">
           {longDate.format(day(h.date))}
           {isWeekend(h.date) && <span className="text-ac-warning"> · falls on a weekend, no extra day off</span>}
         </span>
       </div>
+      {actions && (
+        <div className="flex shrink-0 gap-1">
+          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Edit ${h.name}`} onClick={() => actions.onEdit(h)}>
+            <Pencil aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">Edit</span>
+          </button>
+          <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Remove ${h.name}`} onClick={() => actions.onRemove(h)}>
+            <Trash2 aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">Remove</span>
+          </button>
+        </div>
+      )}
     </li>
   );
 }
 
-function MonthList({ year, holidays }: { year: number; holidays: readonly Holiday[] }) {
+function MonthList({ year, holidays, actions }: { year: number; holidays: readonly Holiday[]; actions?: RowActions }) {
   return (
     <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "overflow-hidden")}>
       {byMonth(holidays).map(([month, hs]) => (
@@ -76,7 +90,7 @@ function MonthList({ year, holidays }: { year: number; holidays: readonly Holida
           </h3>
           <ul className="divide-y divide-ac-border border-b border-ac-border">
             {hs.map((h) => (
-              <HolidayRow key={h.id} h={h} />
+              <HolidayRow key={h.id} h={h} actions={actions} />
             ))}
           </ul>
         </li>
@@ -92,6 +106,8 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const [branches] = useLoad(() => listBranches(api), [api]);
   const [adding, setAdding] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [editing, setEditing] = useState<Holiday | null>(null);
+  const [removing, setRemoving] = useState<Holiday | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -175,7 +191,11 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
           {cal.holidays.length === 0 ? (
             <EmptyState title="No holidays yet">Add the holidays this calendar observes, then publish it.</EmptyState>
           ) : (
-            <MonthList year={year} holidays={cal.holidays} />
+            <MonthList
+              year={year}
+              holidays={cal.holidays}
+              actions={cal.status === "draft" ? { onEdit: setEditing, onRemove: setRemoving } : undefined}
+            />
           )}
           {cal.status === "draft" && (
             <RecordEditor<Calendar>
@@ -195,6 +215,50 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
               onSaved={reload}
             />
           )}
+          {cal.status === "draft" && (
+            <RecordEditor<Calendar>
+              open={editing !== null}
+              onOpenChange={(o) => !o && setEditing(null)}
+              title="Edit holiday"
+              submitLabel="Save holiday"
+              editing
+              conflictField="date"
+              conflictMessages={{ calendar_published: "This calendar is already published." }}
+              fields={[
+                { name: "name", label: "Name", required: true, maxLength: 200 },
+                { name: "date", label: "Date", required: true, inputType: "date", hint: `A date in ${year}.` },
+              ]}
+              initial={{ name: editing?.name ?? "", date: editing?.date ?? "" }}
+              save={(v) => changeHoliday(api, cal.id, editing!.id, { date: v.date!, name: v.name!.trim() })}
+              onSaved={reload}
+            />
+          )}
+          <Dialog open={removing !== null} onOpenChange={(o) => !busy && !o && setRemoving(null)}>
+            <DialogContent>
+              <DialogTitle>Remove {removing?.name}?</DialogTitle>
+              <DialogDescription>
+                {removing && longDate.format(day(removing.date))} will no longer be a holiday in this draft. You can add it again before publishing.
+              </DialogDescription>
+              <div className="flex justify-end gap-2">
+                <button type="button" className={buttonClass} disabled={busy} onClick={() => setRemoving(null)}>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className={dangerClass}
+                  disabled={busy}
+                  onClick={async () => {
+                    await act(() => removeHoliday(api, cal.id, removing!.id));
+                    setRemoving(null);
+                  }}
+                >
+                  <Busy busy={busy} label="Removing…">
+                    Remove
+                  </Busy>
+                </button>
+              </div>
+            </DialogContent>
+          </Dialog>
           <Dialog open={confirming} onOpenChange={(o) => !busy && setConfirming(o)}>
             <DialogContent>
               <DialogTitle>Publish the {year} calendar?</DialogTitle>

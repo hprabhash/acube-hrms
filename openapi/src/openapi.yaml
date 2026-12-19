@@ -163,6 +163,8 @@ paths:
     $ref: paths/organization.yaml#/holiday-calendars
   /holiday-calendars/{calendarId}/holidays:
     $ref: paths/organization.yaml#/holiday-calendar-holidays
+  /holiday-calendars/{calendarId}/holidays/{holidayId}:
+    $ref: paths/organization.yaml#/holiday-calendar-holiday
   /holiday-calendars/{calendarId}/publish:
     $ref: paths/organization.yaml#/holiday-calendar-publish
   /permissions:
@@ -185,6 +187,8 @@ paths:
     $ref: paths/access.yaml#/user-role
   /live-sessions:
     $ref: paths/access.yaml#/live-sessions
+  /live-sessions/sign-out-all:
+    $ref: paths/access.yaml#/live-sessions-sign-out-all
   /account-action-requests:
     $ref: paths/access.yaml#/account-action-requests
   /account-action-requests/{requestId}/approve:

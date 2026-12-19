@@ -5,6 +5,22 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-19, night):** the IMP-223 and IMP-224 commit, after `6ecafd6` (IMP-219 to IMP-222).
+  - Done:
+    - IMP-223 (KL-71, partly): HR corrects or removes a draft calendar's holiday (00100 adds the audit names).
+    - IMP-224 (KL-75, resolved but for the network column): "Sign everyone out" (00101, `app.admin_revoke_all_sessions`).
+    - `docs/testing/OWNER_ACCEPTANCE_GUIDE.md`: the owner's acceptance checklist, which replaces MANUAL_TEST_CHECKLIST.
+    - Stale matrix rows corrected: PLAT-005, LRN-001, MIG-001, MIG-003, SCOPE-003, HR-001 and HR-009.
+    - staticcheck findings fixed.
+  - **Open items:** classified by a subagent (`kl_classified.csv` in the session scratchpad; not in the repository). None is critical or high; KL-68 was checked by hand: privileged permissions need a two-step session.
+  - **Last state:** migration 00101; catalogue fingerprint `535 b8c693aa23873546d8367ee506d6fba3`; last database test 123; Go template at version 101.
+  - **Written but not yet run:**
+    - `apps/api/internal/perf/perf_integration_test.go` (build tags `integration perf`, NFR-04b API p95);
+    - `apps/web/e2e/perf-vitals.spec.ts` (NFR-04a web vitals).
+  - **Next:**
+    1. Run both perf tests and record NFR-004.
+    2. The final gates (full web suite, full mock e2e with `--workers=3`, real API in batches).
+    3. Write the final reports: test, traceability and issues.
 - **HEAD (2026-12-19, evening):** the IMP-219 to IMP-222 commit, after `ef5bca3` (IMP-218).
   - Done since `1351245`:
     - IMP-218 (KL-75, RBAC-003): role editing and role-change requests in Security requests (00098);

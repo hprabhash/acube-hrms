@@ -120,10 +120,25 @@ test("an organisation admin publishes a holiday calendar that employees then see
   await dialog.getByRole("button", { name: "Add holiday" }).click();
   await expect(main.getByText("Saturday, 26 January 2030")).toBeVisible();
   await expect(main.getByText(/falls on a weekend/)).toBeVisible();
+  // IMP-223: a mistyped holiday is corrected, and a wrong one removed, before publishing.
+  await main.getByRole("button", { name: "Add holiday" }).click();
+  await dialog.getByLabel("Name").fill("Independance Day");
+  await dialog.getByLabel("Date").fill("2030-08-14");
+  await dialog.getByRole("button", { name: "Add holiday" }).click();
+  await main.getByRole("button", { name: "Edit Independance Day" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit holiday" });
+  await edit.getByLabel("Name").fill("Independence Day");
+  await edit.getByLabel("Date").fill("2030-08-15");
+  await edit.getByRole("button", { name: "Save holiday" }).click();
+  await expect(main.getByText("Thursday, 15 August 2030")).toBeVisible();
+  await main.getByRole("button", { name: "Remove Independence Day" }).click();
+  await page.getByRole("dialog", { name: "Remove Independence Day?" }).getByRole("button", { name: "Remove" }).click();
+  await expect(main.getByText("Independence Day")).toHaveCount(0);
   await main.getByRole("button", { name: "Publish 2030" }).click();
   await page.getByRole("dialog", { name: "Publish the 2030 calendar?" }).getByRole("button", { name: "Publish" }).click();
   await expect(main.getByText(/2030 calendar · Whole organisation · 1 holiday · published /)).toBeVisible();
   await expect(main.getByRole("button", { name: "Add holiday" })).toHaveCount(0);
+  await expect(main.getByRole("button", { name: /^Edit / })).toHaveCount(0);
 
   await page.goto("/holidays?year=2030");
   await expect(page.getByRole("main").getByRole("list", { name: "Holidays in 2030" })).toContainText("Republic Day");

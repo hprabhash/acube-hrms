@@ -404,7 +404,7 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 			return err
 		}
 		kind := string(in.ChangeType)
-		args := map[string]any{}
+		var args map[string]any
 		switch in.ChangeType {
 		case api.ChangeTypeBankAccount:
 			if in.BankAccount == nil || in.Pan != nil {

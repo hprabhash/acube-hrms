@@ -508,6 +508,38 @@ live-sessions:
                   current: false
               total: 1
 
+live-sessions-sign-out-all:
+  post:
+    operationId: signOutEveryone
+    tags: [Access]
+    summary: Sign everyone out
+    description: >-
+      Incident response (design 04-04, "Sign everyone out"; IMP-224, KL-75). Ends the live sessions
+      of every other person the caller dominates and is not restricted towards, under the rules of
+      `DELETE /users/{userId}/sessions`; anyone else is skipped and counted. Then ends the caller's
+      own sessions, this one included, so the next request is unauthenticated. Needs users.manage
+      for all branches (403 otherwise). Each person signed out is audited as user.sessions_revoked.
+    security: *unsafe
+    x-acube-authorization:
+      permission: users.manage
+      scopes: [all]
+      resourceCheck: Only the caller's organization's sessions.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: user.all_sessions_revoked
+    responses:
+      <<: *guarded
+      "200":
+        description: How many people were signed out and skipped. The caller is signed out too.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/SignOutEveryoneResult"
+            example:
+              signedOut: 42
+              skipped: 1
+
 role-grant-requests:
   get:
     operationId: listRoleGrantRequests

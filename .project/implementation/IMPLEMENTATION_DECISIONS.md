@@ -6272,3 +6272,28 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
   - "Add to calendar" on My holidays builds an RFC 5545 file in the browser from `GET /me/holidays`, so no new endpoint is needed: that list is already only the published holidays of the employee's branch and the company calendar.
   - Each holiday is an all-day, transparent (free) event with a stable UID from its ID, so importing the file again updates events rather than duplicating them.
   - The file name is `Holidays_<year>.ics`; the design adds the branch, which the list doesn't carry.
+
+### IMP-223: correct or remove a draft calendar's holiday (KL-71, HR-015)
+
+- `PUT` and `DELETE /holiday-calendars/{calendarId}/holidays/{holidayId}` change a holiday while its calendar is a draft, and answer with the calendar, as adding does.
+- The rules are those of adding:
+  - the date stays in the calendar's year (422 `wrong_year`);
+  - one holiday per date (409 `date_taken`);
+  - a published calendar takes no change (409 `calendar_published`);
+  - the calendar is locked first, so a publish cannot slip in between.
+- Row-level security already limited holiday writes to drafts and to holders of `holidays.calendar.manage`. Migration 00100 only adds the audit names `holiday.changed` and `holiday.removed`.
+- On the HR editor, each draft row has Edit and Remove; on a phone the words are hidden and the accessible name keeps the holiday's name. Remove asks first, with the date in words, in the danger style. A published calendar's rows have neither.
+- Not built, still in KL-71: holiday types, optional holidays and tentative dates need the owner's policy; copying last year's holidays is left out because lunar festival dates move every year, so a copied date would be wrong.
+
+### IMP-224: Sign everyone out (KL-75; design 04-04)
+
+- The 2026-12-12 export's "Signed in now" has "Sign everyone out", with the toast "Everyone was signed out. Including you. Use this after a security incident." It is built as `POST /live-sessions/sign-out-all` over `app.admin_revoke_all_sessions()` (migration 00101).
+- The design says nothing about who may use it or whom it reaches. Under the owner's autonomy directive, the security-first default is applied and recorded here (the candidate's security decisions win over the export):
+  - **Who:** only a holder of `users.manage` for all branches (42501 otherwise). A branch-scoped holder still signs people out one by one, so their reach never grows through the bulk action.
+  - **Whom:** each other person under exactly the rules of signing one person out. The caller must dominate them and not be restricted towards them. Anyone else (for example a company owner holding more access) keeps their sessions, and is skipped and counted. One person's refusal does not stop the rest.
+  - **Which sessions:** live ones only (not revoked, not past their idle or absolute expiry), as "Signed in now" shows them.
+  - **The caller:** signed out last, the current session included, as the design says.
+  - **Audit and notices:** `user.sessions_revoked` per person (as signing one out writes), then `user.all_sessions_revoked` on the caller with the two counts. Admins are notified once.
+- **Refusal rows:** signing one person out records a refused attempt as `security.action_refused`. The bulk action does not write one per skipped person: it is not an attempt on them, and the summary row carries the count.
+- **Screen:** the button sits beside Refresh, only for an all-branch holder. It asks first, in the danger style, saying it includes you. Afterwards the panel shows the counts and a "Sign in again" link, rather than redirecting, so the administrator can read what happened.
+- **Tests:** database test 123 (RED before 00101); Go `TestSignEveryoneOut`; vitest `live-sessions.test.tsx` (RED first); and a mock e2e dialog check.

@@ -4894,6 +4894,191 @@
     }
    }
   },
+  "/holiday-calendars/{calendarId}/holidays/{holidayId}": {
+   "parameters": [
+    {
+     "name": "calendarId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "holidayId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "changeHoliday",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Correct a holiday",
+    "description": "Changes a holiday's date or name. Only draft calendars can change (409 calendar_published); the date stays in the calendar's year, one holiday per date (409 date_taken).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "holidays.calendar.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The calendar must belong to the caller's organization and hold the holiday."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "holiday.changed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HolidayCreate"
+       },
+       "example": {
+        "date": "2026-01-26",
+        "name": "Republic Day"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The calendar with the changed holiday.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HolidayCalendar"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000c5",
+         "branch": null,
+         "year": 2026,
+         "status": "draft",
+         "publishedAt": null,
+         "holidays": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000c3",
+           "date": "2026-01-26",
+           "name": "Example holiday"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "removeHoliday",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Remove a holiday",
+    "description": "Only draft calendars can change (409 calendar_published).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "holidays.calendar.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The calendar must belong to the caller's organization and hold the holiday."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "holiday.removed",
+    "responses": {
+     "200": {
+      "description": "The calendar without the holiday.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HolidayCalendar"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000c5",
+         "branch": null,
+         "year": 2026,
+         "status": "draft",
+         "publishedAt": null,
+         "holidays": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000c3",
+           "date": "2026-01-26",
+           "name": "Example holiday"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/holiday-calendars/{calendarId}/publish": {
    "parameters": [
     {
@@ -5873,6 +6058,65 @@
           }
          ],
          "total": 1
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/live-sessions/sign-out-all": {
+   "post": {
+    "operationId": "signOutEveryone",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Sign everyone out",
+    "description": "Incident response (design 04-04, \"Sign everyone out\"; IMP-224, KL-75). Ends the live sessions of every other person the caller dominates and is not restricted towards, under the rules of `DELETE /users/{userId}/sessions`; anyone else is skipped and counted. Then ends the caller's own sessions, this one included, so the next request is unauthenticated. Needs users.manage for all branches (403 otherwise). Each person signed out is audited as user.sessions_revoked.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "users.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "Only the caller's organization's sessions."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "user.all_sessions_revoked",
+    "responses": {
+     "200": {
+      "description": "How many people were signed out and skipped. The caller is signed out too.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SignOutEveryoneResult"
+        },
+        "example": {
+         "signedOut": 42,
+         "skipped": 1
         }
        }
       }
@@ -50867,6 +51111,26 @@
       "type": "integer",
       "minimum": 0,
       "description": "Every live session in the caller's scope; data holds the 200 most recently active."
+     }
+    }
+   },
+   "SignOutEveryoneResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "signedOut",
+     "skipped"
+    ],
+    "properties": {
+     "signedOut": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Other people whose live sessions ended."
+     },
+     "skipped": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Other people with live sessions the caller may not sign out (more access, or restricted)."
      }
     }
    },

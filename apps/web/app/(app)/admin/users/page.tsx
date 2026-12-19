@@ -45,7 +45,9 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 actions={can("users.manage")}
               />
             ) : tab === "sessions" ? (
-              <LiveSessionsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canManage={can("users.manage")} />
+              <LiveSessionsScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canManage={can("users.manage")}
+                canSignOutAll={session.permissions.some((p) => p.code === "users.manage" && p.scope === "all")}
+              />
             ) : (
               <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} assignScope={assignScope} initialUserId={initialUserId} />
             )}

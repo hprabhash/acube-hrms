@@ -42,3 +42,4 @@ func (x problem) VisitApproveRoleChangeRequestResponse(w http.ResponseWriter) er
 }
 func (x problem) VisitRejectRoleChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitCancelRoleChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSignOutEveryoneResponse(w http.ResponseWriter) error         { return x.Write(w) }

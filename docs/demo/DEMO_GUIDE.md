@@ -49,7 +49,14 @@ Unless a person is named, sign in as Asha.
 - **Dashboard:** your leave balance, this week's hours, Check in or Check out, the next holiday and your notifications.
 - **Notifications:** the bell shows a spread of leave, payroll, asset, announcement and help desk notices. Asha also has security notices.
 - **Security requests** (Kavitha Rao; Users & roles, then Security requests): the company owner has asked for HR for Meena Krishnan. A sensitive grant needs a second organisation administrator, signed in with two-step verification, who neither asked for it nor is the person concerned. Review shows who asked, the branches, why it needs approval and the role version the approval binds. Approve grants it; Reject needs a reason. As Asha you see the request but cannot decide it.
-- **Holidays:** the published 2026 calendar. The 2027 draft can be edited under Organisation › Holiday calendar.
+- **Users & roles (Asha):**
+  - **Signed in now** lists everyone's live sessions. "Sign out" ends all of one person's sessions. **Sign everyone out** (incident response) ends every session Asha may end, her own included, and reports who was skipped: try it last.
+  - **Roles** shows how many people hold each role. **Edit permissions** opens a role's every permission, with Use and May assign apart.
+    - Removing a permission, or adding one that isn't sensitive, applies at once.
+    - Adding a permission Asha may not assign herself (for example `employees.records.view` to Project manager) is refused: "The role holds a permission you may not assign".
+    - You cannot edit a role you hold yourself.
+  - **Disable** an account in People, then **Enable** it again. For a protected account, such as an HR holder, re-enabling becomes a request for a second administrator.
+- **Holidays:** the published 2026 calendar. **Add to calendar** downloads `Holidays_2026.ics` for Outlook or Google Calendar. The 2027 draft can be edited under Organisation › Holiday calendar.
 - **My profile:**
   - Bank & IDs shows a masked PAN and bank account, the UAN and, for Asha, Arjun and Meena, the Aadhaar last four digits (`XXXX XXXX 1357`, `2468`, `5678`).
   - Security lets you manage sessions, change your password and set up two-step verification.
@@ -72,6 +79,7 @@ Unless a person is named, sign in as Asha.
   - Meena's **"Absent?"** day: no punches and no leave.
   - Confirm one as loss of pay or dismiss it with a reason. You cannot decide your own flag.
 - **Corrections:** Arjun's late-evening correction is waiting for Asha. Asha's own missing day is waiting for Priya.
+- **Team leave (Priya, Team › Leave):** "Who's away this week" shows a dot for each person on approved leave or working from home each weekday, above the away-today, coming-up and work-from-home lists.
 
 ### Approvals settings and delegation
 
@@ -119,6 +127,7 @@ Unless a person is named, sign in as Asha.
 - **Employees:**
   - 13 demo people, plus joiners and leavers.
   - A profile's **Bank & IDs** tab shows the UAN, the ESI number (Nithya) and the Aadhaar last four digits with the consent date. Record a missing one: the consent box is required, and only 4 digits are accepted.
+  - On **Bank & IDs**, add a second account to someone else's record, then use **Make primary**, **Mark verified** and **Close** (closing needs a reason, and the primary cannot be closed). These actions are refused on your own record: there you ask through My profile.
 - **Company legal details (Administration › Settings › Organisation):** a fictional legal name, PAN, TAN, GSTIN, EPF and ESI codes and the signatory. The labour welfare fund and shops registrations are deliberately "Not set".
 - **Email sending (Administration › Integrations):** **off**. Leave it off. The demo prints mail to the terminal and never sends email.
 - **Onboarding, exits and settlements, documents, help desk and announcements:** unchanged. See LOCAL_DEMO.md.

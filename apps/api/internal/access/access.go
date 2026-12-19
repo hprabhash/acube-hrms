@@ -629,3 +629,20 @@ func (h *Handlers) RevokeUserRole(ctx context.Context, req api.RevokeUserRoleReq
 	}
 	return api.RevokeUserRole204Response{}, nil
 }
+
+// SignOutEveryone is "Sign everyone out" (IMP-224, KL-75; design 04-04): the database function
+// holds the rules (all-branch users.manage, dominance and restriction per person, the caller
+// last) and refuses a branch-scoped holder with 42501, answered as 403.
+func (h *Handlers) SignOutEveryone(ctx context.Context, _ api.SignOutEveryoneRequestObject) (api.SignOutEveryoneResponseObject, error) {
+	var out api.SignOutEveryoneResult
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := module.Need(ctx, tx, usersManage); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `SELECT signed_out, skipped FROM app.admin_revoke_all_sessions()`).Scan(&out.SignedOut, &out.Skipped)
+	})
+	if x, ok, err := answer(ctx, err); ok || err != nil {
+		return x, err
+	}
+	return api.SignOutEveryone200JSONResponse{Body: out}, nil
+}

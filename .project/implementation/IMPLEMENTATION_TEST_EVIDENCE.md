@@ -3063,3 +3063,33 @@ RED first:
 | Web | `vitest run features/organization/ics.test.ts features/organization/holidays.test.tsx` | 6 + 11 passed |
 | Web | `tsc`, `pnpm run lint` | clean |
 | E2E (mock) | `e2e/organisation-pages.spec.ts --workers=3` | 78 passed |
+
+### IMP-223 and IMP-224: draft holiday changes and Sign everyone out (2026-12-19)
+
+- **RED first:**
+  - `TestHolidayChanges` failed (403: the audit names were not registered and the operations did not exist).
+  - Database test 123 failed with 42883: the function did not exist.
+  - The two holiday UI tests and the Sign-everyone-out UI test failed before the code.
+- **Test 123 corrected, not weakened:**
+  - Its first expectations were wrong about the fixtures. The fixtures' Asha has a live session and no roles, so she is dominated and signed out.
+  - Bala holds `users.manage`, which the caller may not assign, so she is skipped.
+  - The function's behaviour was right. The test now names both.
+- **The catalogue fingerprint moved 534 to 535** (the one new function). Without it the previous value holds, checked by dropping the function in a scratch database.
+- **The full Go suite** (run before these migrations) had 62 packages passing. Its only two failures were this unit's new tests, which needed 00100 and 00101 in the template, and a demo test's wrong holder-count guess, now compared with the database. All three pass now.
+- **`TestDemoAccessSteps`** now asserts what the demo guide says: adding a sensitive permission Asha may not assign is refused (`delegation_missing_may_assign`). This corrected a wrong line in the guide.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED (134) |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| CI-only checks | `check-queries`, `check-permission-codes`, `check-audit-actions`, `check-sqlc`, `go vet` (both builds) | pass |
+| Go (full suite, before 00100 and 00101) | all 77 packages, one by one | 62 ok, 2 waiting for this unit's migrations, the rest without tests |
+| Go | `TestHolidayChanges`, `TestHolidayCalendars`, `TestSignEveryoneOut`, `TestLiveSessions`, `TestDemoAccessSteps` | ok |
+| Go static | `staticcheck ./...` | two findings fixed (a dead value, an unused function); the rest are in generated code or a deliberate test of a bidi character |
+| Web | `vitest run features/access/ features/organization/` | 153 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (mock) | `e2e/organisation-pages.spec.ts e2e/access-pages.spec.ts --workers=3` | 120 passed |
+| E2E (real API) | `e2e/real-api/organisation.spec.ts` | 8 passed |
+| Dependencies | `pnpm audit --prod` | no known vulnerabilities |
+| Dependencies | `pnpm audit` (all) | 10 advisories (4 high, 6 moderate), all in development-only lint tooling (ESLint and its plugins); not shipped. Updating them needs the owner's approval |
+

@@ -64,3 +64,15 @@ test("the signed in now tab (IMP-216)", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-sessions.png`, fullPage: true });
 });
+
+// IMP-224: "Sign everyone out" asks first, saying it includes you; the dialog fits.
+test("sign everyone out asks first", async ({ page }) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=sessions");
+  await page.getByRole("main").getByRole("button", { name: "Sign everyone out" }).click({ timeout: 15_000 });
+  const dialog = page.getByRole("dialog", { name: "Sign everyone out?" });
+  await expect(dialog).toContainText("including yours");
+  await expectClean(page);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+});
