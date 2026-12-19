@@ -8168,6 +8168,36 @@ type LegalDetailsPut struct {
 // LineCalc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
 type LineCalc string
 
+// LiveSession defines model for LiveSession.
+type LiveSession struct {
+	// CreatedAt When they signed in.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Current True for the caller's own session.
+	Current bool               `json:"current"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Ip The address the session was opened from, when known.
+	Ip *string `json:"ip"`
+
+	// LastSeenAt Their last request on this session.
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	User       struct {
+		DisplayName string             `json:"displayName"`
+		Email       string             `json:"email"`
+		UserId      openapi_types.UUID `json:"userId"`
+	} `json:"user"`
+	UserAgent *string `json:"userAgent"`
+}
+
+// LiveSessionList defines model for LiveSessionList.
+type LiveSessionList struct {
+	Data []LiveSession `json:"data"`
+
+	// Total Every live session in the caller's scope; data holds the 200 most recently active.
+	Total int `json:"total"`
+}
+
 // Loan defines model for Loan.
 type Loan struct {
 	// AnnualRateBp Interest a year in basis points (600 is 6%); 0 when interest-free.
@@ -15956,6 +15986,9 @@ type ServerInterface interface {
 	// CloseLeaveYear Preview or close a leave year
 	// (POST /leave/year-closings)
 	CloseLeaveYear(w http.ResponseWriter, r *http.Request)
+	// ListLiveSessions Who is signed in now
+	// (GET /live-sessions)
+	ListLiveSessions(w http.ResponseWriter, r *http.Request)
 	// GetLoanSettings Loan and advance settings
 	// (GET /loan-settings)
 	GetLoanSettings(w http.ResponseWriter, r *http.Request)
@@ -17851,6 +17884,12 @@ func (_ Unimplemented) ListLeaveYearClosings(w http.ResponseWriter, r *http.Requ
 // CloseLeaveYear Preview or close a leave year
 // (POST /leave/year-closings)
 func (_ Unimplemented) CloseLeaveYear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLiveSessions Who is signed in now
+// (GET /live-sessions)
+func (_ Unimplemented) ListLiveSessions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25871,6 +25910,20 @@ func (siw *ServerInterfaceWrapper) CloseLeaveYear(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseLeaveYear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLiveSessions operation middleware
+func (siw *ServerInterfaceWrapper) ListLiveSessions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLiveSessions(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34339,6 +34392,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/users/{userId}/roles/{userRoleId}", wrapper.RevokeUserRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/live-sessions", wrapper.ListLiveSessions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/role-grant-requests", wrapper.ListRoleGrantRequests)
@@ -74862,6 +74918,172 @@ type CloseLeaveYeardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CloseLeaveYeardefaultApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveSessionsRequestObject struct {
+}
+
+type ListLiveSessionsResponseObject interface {
+	VisitListLiveSessionsResponse(w http.ResponseWriter) error
+}
+
+type ListLiveSessions200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListLiveSessions200JSONResponse struct {
+	Body    LiveSessionList
+	Headers ListLiveSessions200ResponseHeaders
+}
+
+func (response ListLiveSessions200JSONResponse) VisitListLiveSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveSessions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLiveSessions401ApplicationProblemPlusJSONResponse) VisitListLiveSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveSessions403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListLiveSessions403ApplicationProblemPlusJSONResponse) VisitListLiveSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveSessions429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListLiveSessions429ApplicationProblemPlusJSONResponse) VisitListLiveSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveSessionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListLiveSessionsdefaultApplicationProblemPlusJSONResponse) VisitListLiveSessionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -129922,6 +130144,9 @@ type StrictServerInterface interface {
 	// CloseLeaveYear Preview or close a leave year
 	// (POST /leave/year-closings)
 	CloseLeaveYear(ctx context.Context, request CloseLeaveYearRequestObject) (CloseLeaveYearResponseObject, error)
+	// ListLiveSessions Who is signed in now
+	// (GET /live-sessions)
+	ListLiveSessions(ctx context.Context, request ListLiveSessionsRequestObject) (ListLiveSessionsResponseObject, error)
 	// GetLoanSettings Loan and advance settings
 	// (GET /loan-settings)
 	GetLoanSettings(ctx context.Context, request GetLoanSettingsRequestObject) (GetLoanSettingsResponseObject, error)
@@ -136002,6 +136227,30 @@ func (sh *strictHandler) CloseLeaveYear(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CloseLeaveYearResponseObject); ok {
 		if err := validResponse.VisitCloseLeaveYearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLiveSessions operation middleware
+func (sh *strictHandler) ListLiveSessions(w http.ResponseWriter, r *http.Request) {
+	var request ListLiveSessionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLiveSessions(ctx, request.(ListLiveSessionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLiveSessions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLiveSessionsResponseObject); ok {
+		if err := validResponse.VisitListLiveSessionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

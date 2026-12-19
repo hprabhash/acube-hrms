@@ -3834,3 +3834,37 @@ createServer((req, res) => {
   const answer = path === "/api/v1/me/notifications" ? notificationsFor(req.url ?? "", dated) : dated;
   res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : mine ? ONB_MINE : answer));
 }).listen(port, "127.0.0.1");
+
+// Signed in now (IMP-216, KL-75): live sessions with worst-case names, an IPv6 address and a missing device.
+LISTS["/api/v1/live-sessions"] = {
+  data: [
+    {
+      id: id(9301),
+      user: { userId: id(701), displayName: "Karthik Raman", email: "karthik@ats.example" },
+      createdAt: "2026-12-19T03:10:00Z",
+      lastSeenAt: "2026-12-19T04:42:00Z",
+      ip: "2001:db8:85a3:0000:0000:8a2e:0370:7334",
+      userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      current: false,
+    },
+    {
+      id: id(9302),
+      user: { userId: id(9310), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan", email: "meenakshi.sundaram.ramachandran.venkataraghavan@ats.example" },
+      createdAt: "2026-12-19T02:00:00Z",
+      lastSeenAt: "2026-12-19T04:40:00Z",
+      ip: null,
+      userAgent: null,
+      current: false,
+    },
+    {
+      id: id(9303),
+      user: { userId: id(9311), displayName: "Asha Admin", email: "asha@ats.example" },
+      createdAt: "2026-12-19T01:00:00Z",
+      lastSeenAt: "2026-12-19T04:30:00Z",
+      ip: "203.0.113.24",
+      userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      current: true,
+    },
+  ],
+  total: 3,
+};

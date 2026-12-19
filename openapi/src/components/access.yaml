@@ -259,6 +259,36 @@ RequestPerson:
   properties:
     userId: { type: string, format: uuid }
     displayName: { type: string }
+LiveSession:
+  type: object
+  required: [id, user, createdAt, lastSeenAt, ip, userAgent, current]
+  properties:
+    id: { type: string, format: uuid }
+    user:
+      type: object
+      required: [userId, displayName, email]
+      properties:
+        userId: { type: string, format: uuid }
+        displayName: { type: string }
+        email: { type: string }
+    createdAt: { type: string, format: date-time, description: When they signed in. }
+    lastSeenAt: { type: string, format: date-time, description: Their last request on this session. }
+    ip: { type: [string, "null"], description: "The address the session was opened from, when known." }
+    userAgent: { type: [string, "null"], maxLength: 512 }
+    current: { type: boolean, description: True for the caller's own session. }
+LiveSessionList:
+  type: object
+  required: [data, total]
+  properties:
+    data:
+      type: array
+      maxItems: 200
+      items:
+        $ref: "#/LiveSession"
+    total:
+      type: integer
+      minimum: 0
+      description: Every live session in the caller's scope; data holds the 200 most recently active.
 RoleGrantRequestList:
   type: object
   required: [data]

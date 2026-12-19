@@ -2935,3 +2935,24 @@ RED first:
 | --- | --- | --- |
 | Web | `npx vitest run` (full) | 149 files, 1513 tests passed |
 | Web | `tsc --noEmit` and `pnpm run lint` | clean |
+
+### IMP-216: Signed in now (KL-75, 2026-12-19)
+
+- **RED first:**
+  - Go: `TestListLiveSessions` failed with 404 before the handler, then returned only the caller's session. Sessions are own-rows for acube_app, so a definer function was needed.
+  - Database: `119_live_sessions.sql` failed because `app.list_live_sessions()` did not exist.
+  - Web: `live-sessions.test.tsx` failed because the module was missing.
+- **Catalogue (test 10):**
+  - `list_live_sessions` added to the acube_app grant list;
+  - fingerprint 530 to 531 (`19ba9368cfd0dae1f82b8a305d28a1ec`); without the function it equals the previous value.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` (full) | ALL DATABASE TESTS PASSED (131 PASS lines) |
+| Go | `go test -tags integration ./internal/access/` | ok |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Web | `vitest run features/access/` | 39 passed |
+| Web | `tsc`, `pnpm run lint` | clean |
+| E2E (mock) | `playwright test e2e/access-pages.spec.ts` | the new tab passed at all 6 sizes; axe first caught a label-content-name mismatch on "Sign out", which was fixed |
+
+"The grant dialog fits" (unchanged) failed once on desktop-light in the parallel run and passed alone: a timing flake under load.

@@ -53,3 +53,14 @@ test("without the permission, the page says so", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access to users and roles");
   await expectClean(page);
 });
+
+test("the signed in now tab (IMP-216)", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=sessions");
+  const table = page.getByRole("main").getByRole("table", { name: "Signed in now" });
+  await expect(table).toContainText(LONG, { timeout: 15_000 });
+  await expect(table).toContainText("This session");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-sessions.png`, fullPage: true });
+});

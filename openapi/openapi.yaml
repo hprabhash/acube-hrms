@@ -3910,6 +3910,53 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /live-sessions:
+    get:
+      operationId: listLiveSessions
+      tags:
+        - Access
+      summary: Who is signed in now
+      description: 'Live sessions of the organization''s sign-in accounts (design 04-04, "Signed in now"; IMP-216, KL-75): not revoked, not past their idle or absolute expiry. Most recently active first, at most 200, within the caller''s users.view scope. The caller''s own session is marked. Ending them is `DELETE /users/{userId}/sessions`, which signs the person out everywhere.'
+      x-acube-authorization:
+        permission: users.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Only accounts in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Live sessions.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveSessionList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000d1
+                    user:
+                      userId: 00000000-0000-7000-8000-0000000000a3
+                      displayName: Karthik Raman
+                      email: karthik@tenant-a.example
+                    createdAt: "2026-12-19T03:10:00Z"
+                    lastSeenAt: "2026-12-19T04:42:00Z"
+                    ip: 203.0.113.24
+                    userAgent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36
+                    current: false
+                total: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /role-grant-requests:
     get:
       operationId: listRoleGrantRequests
@@ -34807,6 +34854,70 @@ components:
           items:
             type: string
             format: uuid
+    LiveSession:
+      type: object
+      required:
+        - id
+        - user
+        - createdAt
+        - lastSeenAt
+        - ip
+        - userAgent
+        - current
+      properties:
+        id:
+          type: string
+          format: uuid
+        user:
+          type: object
+          required:
+            - userId
+            - displayName
+            - email
+          properties:
+            userId:
+              type: string
+              format: uuid
+            displayName:
+              type: string
+            email:
+              type: string
+        createdAt:
+          type: string
+          format: date-time
+          description: When they signed in.
+        lastSeenAt:
+          type: string
+          format: date-time
+          description: Their last request on this session.
+        ip:
+          type:
+            - string
+            - "null"
+          description: The address the session was opened from, when known.
+        userAgent:
+          type:
+            - string
+            - "null"
+          maxLength: 512
+        current:
+          type: boolean
+          description: True for the caller's own session.
+    LiveSessionList:
+      type: object
+      required:
+        - data
+        - total
+      properties:
+        data:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/LiveSession"
+        total:
+          type: integer
+          minimum: 0
+          description: Every live session in the caller's scope; data holds the 200 most recently active.
     RequestPerson:
       type: object
       required:

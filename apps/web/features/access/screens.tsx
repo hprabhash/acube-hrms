@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { PeoplePanel, RolesPanel, type AssignScope } from "./users-roles";
 import { SecurityRequestsPanel } from "./security-requests";
+import { LiveSessionsPanel } from "./live-sessions";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -30,4 +31,8 @@ export function PeopleScreen({
 
 export function SecurityRequestsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
   return <SecurityRequestsPanel api={useApi(csrfToken)} timeZone={timeZone} />;
+}
+
+export function LiveSessionsScreen({ csrfToken, timeZone, canManage }: { csrfToken: string; timeZone: string; canManage: boolean }) {
+  return <LiveSessionsPanel api={useApi(csrfToken)} timeZone={timeZone} canManage={canManage} />;
 }

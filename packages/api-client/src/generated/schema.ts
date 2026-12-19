@@ -3000,6 +3000,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/live-sessions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Who is signed in now
+         * @description Live sessions of the organization's sign-in accounts (design 04-04, "Signed in now"; IMP-216, KL-75): not revoked, not past their idle or absolute expiry. Most recently active first, at most 200, within the caller's users.view scope. The caller's own session is marked. Ending them is `DELETE /users/{userId}/sessions`, which signs the person out everywhere.
+         */
+        readonly get: operations["listLiveSessions"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/loan-settings": {
         readonly parameters: {
             readonly query?: never;
@@ -10648,6 +10668,36 @@ export type components = {
          * @enum {string}
          */
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
+        readonly LiveSession: {
+            /**
+             * Format: date-time
+             * @description When they signed in.
+             */
+            readonly createdAt: string;
+            /** @description True for the caller's own session. */
+            readonly current: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description The address the session was opened from, when known. */
+            readonly ip: string | null;
+            /**
+             * Format: date-time
+             * @description Their last request on this session.
+             */
+            readonly lastSeenAt: string;
+            readonly user: {
+                readonly displayName: string;
+                readonly email: string;
+                /** Format: uuid */
+                readonly userId: string;
+            };
+            readonly userAgent: string | null;
+        };
+        readonly LiveSessionList: {
+            readonly data: readonly components["schemas"]["LiveSession"][];
+            /** @description Every live session in the caller's scope; data holds the 200 most recently active. */
+            readonly total: number;
+        };
         readonly Loan: {
             /** @description Interest a year in basis points (600 is 6%); 0 when interest-free. */
             readonly annualRateBp: number;
@@ -26468,6 +26518,51 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listLiveSessions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Live sessions. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000d1",
+                     *           "user": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a3",
+                     *             "displayName": "Karthik Raman",
+                     *             "email": "karthik@tenant-a.example"
+                     *           },
+                     *           "createdAt": "2026-12-19T03:10:00Z",
+                     *           "lastSeenAt": "2026-12-19T04:42:00Z",
+                     *           "ip": "203.0.113.24",
+                     *           "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36",
+                     *           "current": false
+                     *         }
+                     *       ],
+                     *       "total": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LiveSessionList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

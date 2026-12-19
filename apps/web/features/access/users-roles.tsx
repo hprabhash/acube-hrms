@@ -894,7 +894,7 @@ function GrantDialog({
   );
 }
 
-function ConfirmDialog({
+export function ConfirmDialog({
   title,
   description,
   submitLabel,

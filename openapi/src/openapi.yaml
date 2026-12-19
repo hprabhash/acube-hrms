@@ -183,6 +183,8 @@ paths:
     $ref: paths/access.yaml#/user-roles
   /users/{userId}/roles/{userRoleId}:
     $ref: paths/access.yaml#/user-role
+  /live-sessions:
+    $ref: paths/access.yaml#/live-sessions
   /role-grant-requests:
     $ref: paths/access.yaml#/role-grant-requests
   /role-grant-requests/{requestId}/approve:

@@ -42,6 +42,11 @@ export const enableUser = (api: ApiClient, userId: string) =>
 export const signOutEverywhere = (api: ApiClient, userId: string) =>
   call<undefined>(() => api.DELETE("/users/{userId}/sessions", { params: { path: { userId } } }));
 
+// Signed in now (04-04; IMP-216, KL-75): live sessions within users.view scope.
+export type LiveSession = Schemas["LiveSession"];
+export type LiveSessionList = Schemas["LiveSessionList"];
+export const listLiveSessions = (api: ApiClient) => call<LiveSessionList>(() => api.GET("/live-sessions"));
+
 // Security requests for role grants (04-04; IMP-199, KL-75).
 export type GrantRequest = Schemas["RoleGrantRequest"];
 export const listGrantRequests = async (api: ApiClient, status: "pending" | "all") =>

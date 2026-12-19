@@ -338,3 +338,71 @@ func TestPrivilegedNeedsTwoStep(t *testing.T) {
 	s := e.SignIn("asha@tenant-a.example")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/users", s, nil), 403, "unverified administrator")
 }
+
+// IMP-216 (KL-75; design 04-04 "Signed in now"): live sessions within users.view scope, newest
+// activity first, without revoked or expired ones, another company's or out-of-branch people.
+func TestListLiveSessions(t *testing.T) {
+	e := apitest.New(t)
+	adm := admin(e)
+	chitra := e.User(apitest.TenantA, "chitra@tenant-a.example", "Chitra C")
+	e.GrantRoleKey(chitra, "employee")
+	e.SignIn("chitra@tenant-a.example")
+	gone := e.User(apitest.TenantA, "gone@tenant-a.example", "Gone G")
+	e.GrantRoleKey(gone, "employee")
+	e.SignIn("gone@tenant-a.example")
+	apitest.Status(t, e.Do(http.MethodDelete, "/api/v1/users/"+gone+"/sessions", adm, nil), 204, "sign Gone out")
+	// An idle-expired session is not live.
+	e.Exec(`INSERT INTO sessions (tenant_id, user_id, token_hash, last_seen_at, idle_expires_at, absolute_expires_at)
+	        VALUES ($1, $2, sha256(convert_to('expired-token', 'UTF8')), now() - interval '2 hours', now() - interval '1 hour', now() + interval '1 day')`, apitest.TenantA, chitra)
+	e.Exec(`UPDATE sessions SET ip = '203.0.113.24', user_agent = 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0', last_seen_at = now() + interval '1 minute'
+	        WHERE user_id = $1 AND revoked_at IS NULL AND idle_expires_at > now()`, chitra)
+	e.User(apitest.TenantB, "other@tenant-b.example", "Other B")
+	e.SignIn("other@tenant-b.example")
+
+	type live struct {
+		ID   string `json:"id"`
+		User struct {
+			UserID, DisplayName, Email string
+		} `json:"user"`
+		IP        *string `json:"ip"`
+		UserAgent *string `json:"userAgent"`
+		Current   bool    `json:"current"`
+	}
+	type page struct {
+		Data  []live `json:"data"`
+		Total int    `json:"total"`
+	}
+	got := apitest.JSON[page](t, e.Do(http.MethodGet, "/api/v1/live-sessions", adm, nil), 200)
+	names := []string{}
+	for _, x := range got.Data {
+		names = append(names, x.User.DisplayName)
+	}
+	if !slices.Equal(names, []string{"Chitra C", "Asha A"}) || got.Total != 2 {
+		t.Fatalf("live sessions %v total %d", names, got.Total)
+	}
+	if c := got.Data[0]; c.Current || c.IP == nil || *c.IP != "203.0.113.24" || c.UserAgent == nil || c.User.Email != "chitra@tenant-a.example" {
+		t.Fatalf("Chitra's session %+v", c)
+	}
+	if !got.Data[1].Current {
+		t.Fatalf("the caller's own session is not marked current: %+v", got.Data[1])
+	}
+
+	// Branch scope: a branch-limited viewer sees only people of their branch.
+	in := e.User(apitest.TenantA, "in@tenant-a.example", "In branch")
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, joining_date)
+	        VALUES ($1, $2, 'ATS-000051', 'In', 'Branch', '2026-01-01') RETURNING id)
+	        INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	        SELECT $1, id, '2026-01-01', $3, '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4' FROM x`,
+		apitest.TenantA, in, branchA2)
+	e.GrantRoleKey(in, "employee")
+	e.SignIn("in@tenant-a.example")
+	viewer := e.User(apitest.TenantA, "viewer@tenant-a.example", "Viewer V")
+	e.Exec(`INSERT INTO roles (tenant_id, key, name) VALUES ($1, 'user_viewer', 'User viewer')`, apitest.TenantA)
+	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) SELECT $1, id, 'users.view', 'use' FROM roles WHERE tenant_id = $1 AND key = 'user_viewer'`, apitest.TenantA)
+	e.GrantRoleKey(viewer, "user_viewer", branchA2)
+	scoped := apitest.JSON[page](t, e.Do(http.MethodGet, "/api/v1/live-sessions", e.SignIn("viewer@tenant-a.example"), nil), 200)
+	if len(scoped.Data) != 1 || scoped.Data[0].User.DisplayName != "In branch" || scoped.Total != 1 {
+		t.Fatalf("branch viewer saw %+v", scoped)
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/live-sessions", e.SignIn("chitra@tenant-a.example"), nil), 403, "without users.view")
+}

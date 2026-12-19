@@ -728,6 +728,10 @@ func (Unserved) CloseLeaveYear(context.Context, CloseLeaveYearRequestObject) (Cl
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListLiveSessions(context.Context, ListLiveSessionsRequestObject) (ListLiveSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetLoanSettings(context.Context, GetLoanSettingsRequestObject) (GetLoanSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

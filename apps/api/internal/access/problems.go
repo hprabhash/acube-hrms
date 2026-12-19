@@ -15,6 +15,7 @@ func (x problem) VisitListUserRolesResponse(w http.ResponseWriter) error        
 func (x problem) VisitGrantUserRoleResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitRevokeUserRoleResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitListRoleGrantRequestsResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListLiveSessionsResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitApproveRoleGrantRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitRejectRoleGrantRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitCancelRoleGrantRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
