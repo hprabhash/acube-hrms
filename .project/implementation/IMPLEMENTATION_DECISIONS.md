@@ -6332,3 +6332,41 @@ A read-only Claude reviewer stood in for Codex (unavailable until 11 Jan 2027) o
   - Two fixes, each RED first in `dashboard.test.tsx`: the placeholders now use the tile's box and line heights, and on a phone the role line reserves two lines when the user has an employee record.
   - After the fixes, every page and size is within target (CLS at most 0.065).
   - Results: `docs/testing/PERFORMANCE_REPORT.md`.
+
+### IMP-226: a closed payroll month computes with the settings it closed under (KL-121)
+
+- **The defect:** an off-cycle run in a closed month read the payroll settings as they are now. With the company's default tax regime changed after November closed, recomputing November's ₹10,00,000 bonus moved its TDS from ₹2,85,000 to ₹2,89,780. The Go test showed this before the fix.
+- **Why not "the version on the month's last day":** a version's effective date is `greatest(today, closed_through + 1)`, so versions saved just before and just after a close can carry the same date.
+- **The rule, following 00085's pattern for statutory outputs:** each run records, at approval, the payroll settings version then in force (`payroll_runs.payroll_settings_version`, set by the database only). A computation for a closed month uses the payroll and statutory-output settings recorded on the monthly run that closed it: the earliest approved or paid regular run of that month or later. While the month is open, the current settings apply as before, so open-month behaviour is unchanged.
+- **Code:** migration 00103 (column, trigger, `app.payroll_settings_for_period`, for all-branch run makers). `loadSettings` takes the month, and so do its callers: computation, settlements, and the tax-certificate draft's default regime, read for the tax year's last day.
+- **Tests:**
+  - Go `TestClosedMonthUsesItsSettings`, red first: both recomputing and a new run in November keep the TDS.
+  - Database test 125, red first, covers:
+    - the recording at approval, and that the app cannot write the column;
+    - open and closed months, including an earlier month closed by a later run;
+    - other roles and other companies get nothing;
+    - a run from before 00103 uses the version saved by its approval.
+- **Still open (KL-121):**
+  - salary component definitions are read as they are now;
+  - a user-chosen future date;
+  - period locks other than the payroll month;
+  - the lock notice on the owning screens.
+
+### IMP-227: an approved correction sends a confirmed loss-of-pay day back to HR (KL-127)
+
+- **The defect:** when HR confirmed an "Absent?" or half-day flag as loss of pay and a correction for that day was approved later, payroll kept counting the day. HR had to notice and re-decide by hand.
+- **Decision (recommended default, owner autonomy directive of 2026-12-13):** this mirrors the existing rule that approved leave or work from home stops a confirmed flag counting. A database trigger on `attendance_corrections` (migration 00104) fires when a correction becomes approved. It returns a `confirmed_lop` flag on the same person's same day to `open` and clears the decision, so payroll stops counting it as it does any open flag. The trigger audits this as `attendance_flag.reopened`: `system` with no bound user, otherwise the approver. HR's next list brings the day up to date: the flag is removed if the corrected day no longer qualifies, and kept for a new decision if it still does.
+- **Left alone:**
+  - a dismissed flag;
+  - other days' flags and other people's flags;
+  - any flag in an approved payroll month. It is frozen; the correction stands and the approved payroll is unchanged.
+- **Tests:**
+  - Go `TestCorrectionReopensConfirmedFlag`, red first: one day's loss of pay goes to none after the correction. An already computed run is refused approval with `leave_changed` until recomputed, and the flag disappears from HR's list.
+  - Database test 126, red first: only the right flag reopens, and it is audited.
+- **Still open (KL-127):** a dismissed flag whose day later qualifies as the other kind is not raised again, and the `leave_changed` wording speaks of leave only.
+
+### IMP-228: password-reset requests take the same time (KL-56)
+
+- **The issue:** a reset request for an existing account issued a token, queued an email and wrote an audit row; an unknown identifier did none of it. The response was always 202 with no body, but the time taken could hint that an account exists.
+- **The fix:** every reset request is answered no sooner than `authn.ResetResponseFloor` (300 ms) after it arrives, or sooner if the client goes away. The database work takes a few milliseconds, well inside the floor. A queue was the alternative, but it would add a worker path for little gain.
+- **Test:** `TestPasswordResetTakesTheSameTime`, red first: known and unknown identifiers both take at least the floor, and the floor stays at least 200 ms. The existing reset and limit tests still pass.

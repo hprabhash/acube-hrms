@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 	"github.com/ProtonMail/go-crypto/openpgp/armor"
@@ -82,6 +83,26 @@ func TestRequestPasswordReset(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.password_reset_requested' AND entity_id = $1 AND request_id IS NOT NULL`, userA1); n != 1 {
 		t.Fatalf("%d audit rows (one, written by the database only: KL-43)", n)
+	}
+}
+
+// KL-56 (IMP-228): a request for an account does more database work than one for an unknown
+// identifier; both answer no sooner than ResetResponseFloor after they arrive, so the time
+// taken does not tell whether the account exists.
+func TestPasswordResetTakesTheSameTime(t *testing.T) {
+	e := newEnv(t)
+	e.mailerKey()
+	for _, id := range []string{"Asha@Tenant-A.example", "nobody@nowhere.example"} {
+		start := time.Now()
+		if w := e.public("/api/v1/auth/password-reset", map[string]any{"identifier": id}); w.Code != 202 {
+			t.Fatalf("%s: %d", id, w.Code)
+		}
+		if took := time.Since(start); took < ResetResponseFloor {
+			t.Fatalf("%s answered after %v, before the floor %v", id, took, ResetResponseFloor)
+		}
+	}
+	if ResetResponseFloor < 200*time.Millisecond {
+		t.Fatalf("the floor %v is too short to cover the database work", ResetResponseFloor)
 	}
 }
 

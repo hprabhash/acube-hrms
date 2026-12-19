@@ -8,6 +8,7 @@ package payroll
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -1127,7 +1128,7 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 	if err != nil {
 		return err
 	}
-	s, err := loadSettings(ctx, tx)
+	s, err := loadSettings(ctx, tx, period)
 	if err != nil {
 		return err
 	}
@@ -1146,12 +1147,40 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 	return err
 }
 
-// loadSettings reads the company's payroll settings for a computation.
-func loadSettings(ctx context.Context, tx db.Tx) (payrun.Settings, error) {
+// loadSettings reads the company's payroll settings for a computation in a month. For a closed
+// month they are the settings recorded on the monthly run that closed it, so a change saved
+// afterwards never alters a later computation for that month (KL-121, IMP-226); for an open
+// month they are the current settings.
+func loadSettings(ctx context.Context, tx db.Tx, period time.Time) (payrun.Settings, error) {
 	var s payrun.Settings
 	var basis, regime string
 	var pt, lwf *string
 	var epsAge *int
+	var closed []byte
+	if err := tx.QueryRow(ctx, `SELECT app.payroll_settings_for_period($1)`, period).Scan(&closed); err != nil {
+		return s, err
+	}
+	if closed != nil {
+		var v struct {
+			Basis            *string `json:"payable_days_basis"`
+			PF               *bool   `json:"pf_enabled"`
+			ESI              *bool   `json:"esi_enabled"`
+			PT               *string `json:"pt_code"`
+			LWF              *string `json:"lwf_state"`
+			Regime           *string `json:"default_regime"`
+			StatutoryOutputs *struct {
+				EPSAgeLimit *int `json:"eps_age_limit"`
+			} `json:"statutory_outputs"`
+		}
+		if err := json.Unmarshal(closed, &v); err != nil {
+			return s, fmt.Errorf("payroll: a closed month's settings: %w", err)
+		}
+		if v.Basis == nil || v.PF == nil || v.ESI == nil || v.Regime == nil || v.StatutoryOutputs == nil || v.StatutoryOutputs.EPSAgeLimit == nil {
+			return s, errors.New("payroll: a closed month's recorded settings are incomplete")
+		}
+		basis, s.PF, s.ESI, pt, lwf, regime, epsAge = *v.Basis, *v.PF, *v.ESI, v.PT, v.LWF, *v.Regime, v.StatutoryOutputs.EPSAgeLimit
+		return finishSettings(s, basis, regime, pt, lwf, epsAge)
+	}
 	// IMP-191: the EPS age limit is a statutory output setting (area statutory_outputs).
 	err := tx.QueryRow(ctx, `SELECT payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime,
 		(SELECT o.eps_age_limit FROM statutory_output_settings o WHERE o.tenant_id = app.current_tenant_id())
@@ -1163,6 +1192,10 @@ func loadSettings(ctx context.Context, tx db.Tx) (payrun.Settings, error) {
 	if err != nil {
 		return s, err
 	}
+	return finishSettings(s, basis, regime, pt, lwf, epsAge)
+}
+
+func finishSettings(s payrun.Settings, basis, regime string, pt, lwf *string, epsAge *int) (payrun.Settings, error) {
 	if epsAge == nil {
 		return s, errors.New("payroll: the EPS age limit could not be read")
 	}

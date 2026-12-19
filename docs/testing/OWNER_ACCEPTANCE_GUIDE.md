@@ -85,6 +85,7 @@ Cross-cutting checks apply to every screen. Do them on at least a phone width (o
 - [ ] **AT-060** Attendance: Check in, then Check out. *Expect:* the calendar marks weekends, holidays and leave; late check-ins are marked for shift workers.
 - [ ] **AT-061** Request a correction for a past day. As the manager: approve it.
 - [ ] **AT-062** People › Attendance corrections › Flags: confirm Farhan's half day as loss of pay, and dismiss Meena's "Absent?" day with a reason. *Expect:* you cannot decide your own flag.
+- [ ] **AT-064** For a day confirmed as loss of pay in an open month: the person requests a correction, and the manager approves it. *Expect:* the flag goes back to HR (or disappears if the corrected day no longer qualifies), and payroll stops counting it (IMP-227).
 - [ ] **AT-063** Attendance settings and shifts: the "General (9 to 6)" shift.
 
 ## 8. Timesheets and projects (provisional rules)
@@ -136,6 +137,7 @@ Cross-cutting checks apply to every screen. Do them on at least a phone width (o
 - [ ] **AT-134** Salary structures; a person's salary. *Expect:* nobody records their own salary.
 - [ ] **AT-135** As Arjun: Payslips. Open November and Download PDF. *Expect:* the fictional legal details on the payslip.
 - [ ] **AT-136** Payroll reports: the salary register, cost by department, salary structure, year to date and gratuity liability.
+- [ ] **AT-137** An off-cycle run (a bonus) in a month whose monthly run is approved. Compute it; change the default tax regime in Payroll settings; compute it again. *Expect:* the TDS does not change, because a closed month keeps the settings it closed under (IMP-226).
 
 ## 15. Tax declarations, loans and reimbursements (provisional)
 

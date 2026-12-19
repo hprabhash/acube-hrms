@@ -12,7 +12,7 @@
 \set a1 '''00000000-0000-7000-8000-0000000000a1'''
 
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.database_audit_actions),
-  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,'
+  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,attendance_flag.reopened,'
   'auth.identity_linked,auth.identity_unlinked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_reset_completed,'
   -- 00055 (IMP-124, AUTH-013): auth.session_ended_exited and auth.sign_in_refused_exited.
   'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'

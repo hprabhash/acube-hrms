@@ -417,7 +417,7 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 			in.Age = statutory.AgeOn(*born, end.AddDate(0, 0, -1))
 		}
 		// The regime and deductions: the latest submitted declaration with the proofs as at March, else the company's default.
-		settings, err := loadSettings(ctx, tx)
+		settings, err := loadSettings(ctx, tx, end.AddDate(0, 0, -1))
 		if err != nil {
 			return err
 		}

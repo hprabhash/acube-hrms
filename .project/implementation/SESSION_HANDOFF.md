@@ -5,6 +5,16 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-19, after midnight):** the IMP-226 and IMP-227 commit, after `ae12356` (IMP-225).
+  - Done:
+    - IMP-226 (KL-121): 00103; a closed month's computation uses the settings recorded on the run that closed it.
+    - IMP-227 (KL-127): 00104; an approved correction sends a confirmed loss-of-pay flag back to HR.
+    - The limitation triage of KL-27, 36, 91, 92, 93, 94 and 109, each checked in code.
+  - **Last state:** migration 00104; catalogue fingerprint `541 3df899dc77e908ff95a1e1eff2e092f0`; last database test 126; Go template at version 104.
+  - **Next:**
+    1. KL-56, the reset-timing side channel (low).
+    2. The full mock e2e with `--workers=3`, and the real API in batches.
+    3. The final reports: test, traceability and the unresolved-issues register.
 - **HEAD (2026-12-19, late night):** the IMP-225 commit (NFR-004), after the IMP-223 and IMP-224 commit.
   - Done:
     - Migration 00102 adds three set functions (`bound_user_employees`, `bound_user_reports` and `bound_user_covered_employees`) and rewrites 18 select policies so scope checks run once per statement.

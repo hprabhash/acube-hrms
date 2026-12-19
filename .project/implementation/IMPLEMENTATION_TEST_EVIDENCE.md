@@ -3107,3 +3107,15 @@ RED first:
 | Web vitals (`e2e/perf-vitals.spec.ts`, production build, 1 worker, 2 runs) | 24 of 24 passed. Before the fix, the mobile dashboard measured CLS 0.126 to 0.147. |
 | Mock e2e dashboard specs | 12 passed. |
 | Review | A read-only database review subagent (Codex unavailable) found no access change and no critical, high or medium issue. It found three low test gaps, all closed in test 124. |
+
+### IMP-226 and IMP-227: closed-month payroll settings and corrections after a loss-of-pay decision (2026-12-19)
+
+| Check | Result |
+| --- | --- |
+| Go `TestClosedMonthUsesItsSettings` | Red first: TDS moved from 285000.00 to 289780.00 after the regime change. Green with 00103. |
+| Go `TestCorrectionReopensConfirmedFlag` | Red first: "the confirmed flag did not go back to HR". Green with 00104. |
+| Database tests 125 and 126 | Each red without its migration, green with it. |
+| Database tests 10, 14 and 16 | Lists updated. Fingerprint 541 verified: without 00104's function it is 540, and without 00103's two functions it is 538. |
+| Go packages payroll, attendance and approvals; `go vet` with and without `integration` | All ok. |
+| CI-only checks and data dictionary | All PASS (75 reserved names, 50 documented database-only). |
+| Full web unit suite, run before these units (no web change since) | 151 files, 1,549 tests passed. |

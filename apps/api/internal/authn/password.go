@@ -50,6 +50,7 @@ func (x problemResponse) VisitRevokeMyOtherSessionsResponse(w http.ResponseWrite
 // the response never reveals an account. Both limits count every request; a limited request
 // is answered the same and reaches no account (docs/api/README.md Â§4).
 func (h *Handlers) RequestPasswordReset(ctx context.Context, req api.RequestPasswordResetRequestObject) (api.RequestPasswordResetResponseObject, error) {
+	defer waitUntil(ctx, time.Now().Add(ResetResponseFloor))
 	_, r, ok := httpx.Exchange(ctx)
 	if !ok || req.Body == nil {
 		return nil, errors.New("authn: no request exchange")
@@ -69,6 +70,27 @@ func (h *Handlers) RequestPasswordReset(ctx context.Context, req api.RequestPass
 		}
 	}
 	return api.RequestPasswordReset202Response{}, nil
+}
+
+// ResetResponseFloor is the soonest a reset request is answered (KL-56, IMP-228). A request for
+// an account issues a token, queues an email and writes an audit row; one for an unknown
+// identifier or a limited request does none of it. Answering every request no sooner than this
+// after it arrived keeps the time taken from telling whether an account exists. The database work
+// takes a few milliseconds, well inside it.
+const ResetResponseFloor = 300 * time.Millisecond
+
+// waitUntil returns at the deadline, or sooner if the request is cancelled.
+func waitUntil(ctx context.Context, deadline time.Time) {
+	d := time.Until(deadline)
+	if d <= 0 {
+		return
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-t.C:
+	case <-ctx.Done():
+	}
 }
 
 // newPasswordProblem applies BR-SEC-001 to a new password: the company minimum (12 or more),

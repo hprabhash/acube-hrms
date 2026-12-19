@@ -140,7 +140,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	}
 	w.in = *in
 
-	ps, err := loadSettings(ctx, tx)
+	ps, err := loadSettings(ctx, tx, w.period)
 	if err != nil {
 		return nil, err
 	}
@@ -799,7 +799,7 @@ func (h *Handlers) CreateSettlement(ctx context.Context, req api.CreateSettlemen
 		if err := validEntries(sepType, e, "/"); err != nil {
 			return err
 		}
-		if _, err := loadSettings(ctx, tx); err != nil {
+		if _, err := loadSettings(ctx, tx, period); err != nil {
 			return err
 		}
 		var run openapi_types.UUID
