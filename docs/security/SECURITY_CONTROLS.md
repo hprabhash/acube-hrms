@@ -256,11 +256,11 @@ The contract has one file purpose today, `employee_document`. The owner approved
 | Pre-signed URLs           | Upload: 15 minutes, as in the contract example. Download: 5 minutes, single object, for an authorized user only                                                                              |
 | Quarantine and rejection  | New objects go under a `quarantine/` prefix and move to the final key only when `ready`. Rejected objects are deleted. How long rejected-file metadata is kept waits for BR-DATA-001         |
 
-## 11. Exports (D11): proposal for the owner's approval
+## 11. Exports (D11): approved (D-08, 2026-12-20) and enforced
 
-The contract has one export today, the audit export (`startAuditExport`, permission `audit.export`, background job). **None of these values is approved or enforced.**
+The owner approved this proposal as written on 2026-12-20 (D-08, `.project/BUSINESS_RULE_DECISIONS.md`). The export job enforces it (migration 00112, IMP-230), and the audit export (`startAuditExport`, permission `audit.export`) runs on it. The values are approved security parameters: `export_max_rows`, `export_daily_starts` and `export_file_seconds` (`db/security/install-approved-parameters.sql`). The payroll and report exports follow in Z-09b (KL-27).
 
-| Item             | Proposed                                                                                                                                                                |
+| Item             | Approved                                                                                                                                                                |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Permission       | An explicit export permission per export (`audit.export` today); never implied by a view permission                                                                     |
 | Execution        | Background job (ADR-009), audited at start and on download                                                                                                              |

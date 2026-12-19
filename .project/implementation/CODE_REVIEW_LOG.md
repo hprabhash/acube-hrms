@@ -793,3 +793,21 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R6 (checked):** `second_admin_expiry_purge` takes the tenant row lock itself, because `lock_company_for_change` needs a bound session. It is granted only to `acube_worker` (test 133) and validates its limit.
 - **R7 (accepted):** `account_changed` is detected at approval only (IMP-229 #8). Detecting it on every account change would need triggers on four tables, for a request that can never be approved anyway.
 - **R8 (checked):** the Go conflict words map only `clearance_pending`; other conflicts keep their generic titles (TestOutcomeWords).
+
+## Z-09a (D-08; KL-90 audit export, KL-27 exports), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (checked):** the export cannot be reached through its job arguments alone. `export_bound` takes the export from the table under the job binding, and requires the token's company, person and kind (test 134: another company's export is refused under a valid binding).
+- **R2 (checked):** `start_export` checks `audit.export` for all branches, and `issue_job_token` checks the permission again. `bind_job` checks it a third time when the job runs, so a grant removed in between stops the export.
+- **R3 (accepted):** the object is written before the transaction that records it commits. A failed commit deletes it, but a worker crash between the write and the commit leaves an unreferenced object. It has a random key and no file row, so no link can be issued for it. The window is one commit long.
+- **R4 (checked):** CSV cells go through `reports.CSVField`, so formula-like names are neutralised (`TestAuditCSV`), and details stay one JSON field.
+- **R5 (checked):** `export` is not an upload purpose (`TestExportFilesAreDownloadOnly`), so nobody can upload a file that the export read rule would then serve.
+- **R6 (checked):** the start uses the contract's `export` rate limit (10 an hour per session), on top of the daily starts.
+- **R7 (checked):** an export that never ran cannot hold a company's place for ever. The purge closes it after two job-token lifetimes, and the start does the same before checking.
+- **R8 (fixed):** a failure recorded after the job's own transaction rolled back found the export still `queued`, so `export_job_fail` would have refused it. `export_bound` now accepts queued or running for a failure (test 134).
+- **R9 (fixed):** `go build ./cmd/...` left an `api.exe` in `apps/api`; it was deleted, not committed.
+- **R10 (fixed):** the stale-export close required `job_token_seconds`, so in a database without the approved values the whole maintenance purge failed (the jobs integration test caught it). The close now does nothing without the parameter: no token, and so no export, can exist then (test 134).
+- **R11 (fixed):** making `fileId` nullable after deletion was reported as a breaking contract change. It stays required, and the download link answers 404 once the file is deleted.
+- **R12 (fixed):** the demo and the browser tests serve the API without a worker, so Export CSV would have waited for ever there (a dead button). `apitest.StartWorker` runs only the export handler (`jobs.NewHandlerClient`: no purge and no periodic job, so seeded data is not changed). `ServeUntilStopped` starts it, and the journeys' administrator and the demo's Asha now hold `audit.export`, as the Organization admin role does.
+- **R13 (fixed):** the architecture test keeps pgx inside the data-access and queue layers. The export job code moved from `internal/exports` to `internal/platform/jobs/exports`.

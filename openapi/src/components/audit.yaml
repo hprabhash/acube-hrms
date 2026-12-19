@@ -50,7 +50,9 @@ AuditExportRequest:
   type: object
   additionalProperties: false
   required: [from, to]
-  description: Export limits (RPT-004) are not decided yet.
+  description: >-
+    The period to export, at most export_max_rows events (owner decision D-08: 100,000); an export
+    over the limit fails with the code too_many_rows. Optionally one action and one entity type.
   properties:
     from:
       type: string
@@ -88,13 +90,24 @@ Operation:
       description: For a successful export, the file to download.
       oneOf:
         - type: object
-          required: [fileId]
+          required: [fileId, rowCount, expiresAt]
           properties:
             fileId:
               type: string
               format: uuid
+              description: The CSV file, downloaded through getDownloadLink by the starter only; once it is deleted (expiresAt) the link answers 404.
+            rowCount:
+              type: integer
+              minimum: 0
+            expiresAt:
+              type: string
+              format: date-time
+              description: When the file is deleted (owner decision D-08, 24 hours after the export).
         - type: "null"
     error:
+      description: >-
+        For a failed export: the code too_many_rows (more events than the limit; narrow the period)
+        or failed (the export could not be made; start it again).
       oneOf:
         - $ref: "./common.yaml#/schemas/Problem"
         - type: "null"

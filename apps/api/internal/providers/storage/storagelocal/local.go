@@ -259,6 +259,17 @@ func (s *Store) Delete(ctx context.Context, k storage.Key) error {
 	return nil
 }
 
+// Put implements storage.Storage.
+func (s *Store) Put(ctx context.Context, k storage.Key, contentType string, size int64, sum [32]byte, body io.Reader) error {
+	if err := unavailable(ctx); err != nil {
+		return err
+	}
+	if !k.Valid() || size < 1 || len(contentType) < 3 || len(contentType) > 255 {
+		return fmt.Errorf("%w: key, size or content type", storage.ErrInvalidRequest)
+	}
+	return s.write(k, contentType, size, sum, body)
+}
+
 var errMismatch = errors.New("storagelocal: body differs from the signed size or checksum")
 
 // write stores exactly size bytes with the checksum, atomically: the metadata

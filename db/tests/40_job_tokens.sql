@@ -23,8 +23,10 @@ $$;
 SELECT pg_temp.running(repeat('f', 64), 'p09_probe');
 SELECT pg_temp.jobid(repeat('f', 64), 'p09_probe') AS jf \gset
 
--- The catalogue ships empty and nothing but the owner may change it.
-SELECT pg_temp.assert_eq((SELECT count(*) FROM app.job_kinds), 0::bigint, 'the job kind catalogue ships empty');
+-- The catalogue holds only reviewed kinds (00112: the audit export, Z-09a) and nothing but the owner
+-- may change it.
+SELECT pg_temp.assert_eq((SELECT string_agg(kind || '/' || purpose || '/' || permission_code, ',' ORDER BY kind, purpose) FROM app.job_kinds),
+  'export_run/audit_export/audit.export', 'the job kind catalogue holds only reviewed kinds');
 SELECT pg_temp.assert_eq((SELECT string_agg(r || ':' || c, ',') FROM unnest(ARRAY['acube_app', 'acube_worker', 'acube_auth', 'acube_platform', 'acube_mailer']) r,
    unnest(ARRAY['app.job_kinds', 'app.job_tokens', 'app.job_bindings']) c
    WHERE has_table_privilege(r, c, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')), NULL::text, 'no runtime role touches the job tables');

@@ -1,9 +1,11 @@
 "use client";
 // The audit log (15-03; AUD-001): every recorded change in the company, newest first,
 // filtered by action, record type and business-day range, with an event's details. It needs
-// audit.view for all branches (IMP-065). Records are append-only; export waits (KL-90).
-import { useState, type FormEvent } from "react";
-import { Lock } from "lucide-react";
+// audit.view for all branches (IMP-065). Records are append-only. With audit.export, the filtered
+// period (the last 30 days when none is chosen) is exported to CSV in the background (Z-09a; owner
+// decision D-08): the file is the starter's alone, through a 5-minute link, for 24 hours.
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Download, Lock } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -11,7 +13,18 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { listAuditEvents, nextDay, zonedMidnight, type AuditEvent, type AuditQuery } from "./activity-client";
+import { isWebUrl } from "@/features/files/file-parts";
+import { downloadLink } from "@/features/files/documents-client";
+import {
+  getOperation,
+  listAuditEvents,
+  nextDay,
+  startAuditExport,
+  zonedMidnight,
+  type AuditEvent,
+  type AuditQuery,
+  type Operation,
+} from "./activity-client";
 
 const ACTION_RE = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
 const ENTITY_RE = /^[a-z][a-z_]{1,49}$/;
@@ -35,13 +48,59 @@ function detailText(v: unknown): string {
   return String(v);
 }
 
-export function AuditLog({ api, timeZone }: { api: ApiClient; timeZone: string }) {
+/** Today's date (YYYY-MM-DD) in the time zone, and the date `days` before it. */
+function zonedDate(at: Date, timeZone: string, days = 0) {
+  const d = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+  const [y, m, day] = d.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, day! - days)).toISOString().slice(0, 10);
+}
+
+/** Why an export did not start or did not finish, in words (D-08). */
+function exportProblem(code: string | undefined): string {
+  switch (code) {
+    case "export_running":
+      return "Another export is running in your company. Try again when it finishes.";
+    case "export_limit":
+      return "You have reached today's export limit. Try again tomorrow.";
+    case "too_many_rows":
+      return "This period has more than 100,000 events. Choose a shorter period and export again.";
+    default:
+      return "The export could not be made. Export again.";
+  }
+}
+
+type ExportState = { kind: "idle" } | { kind: "working" } | { kind: "ready"; op: Operation } | { kind: "problem"; message: string };
+
+export function AuditLog({
+  api,
+  timeZone,
+  canExport = false,
+  pollMs = 2000,
+  openUrl = (url) => window.location.assign(url),
+  now = () => new Date(),
+}: {
+  api: ApiClient;
+  timeZone: string;
+  /** audit.export for all branches (D-08: never implied by audit.view). */
+  canExport?: boolean;
+  pollMs?: number;
+  openUrl?: (url: string) => void;
+  now?: () => Date;
+}) {
   const [draft, setDraft] = useState<Filters>(NONE);
   const [applied, setApplied] = useState<Filters>(NONE);
   const [errors, setErrors] = useState<Partial<Record<keyof Filters, string>>>({});
   const [more, setMore] = useState<{ key: Filters; items: AuditEvent[]; cursor: string | null } | null>(null);
   const [open, setOpen] = useState<AuditEvent | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [exp, setExp] = useState<ExportState>({ kind: "idle" });
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const query = (f: Filters): AuditQuery => ({
     ...(f.action ? { action: f.action } : {}),
@@ -77,6 +136,37 @@ export function AuditLog({ api, timeZone }: { api: ApiClient; timeZone: string }
     setMore((m) => ({ key: applied, items: [...(m?.key === applied ? m.items : []), ...r.data.data], cursor: r.data.nextCursor }));
   }
 
+  async function startExport() {
+    const q = query(applied);
+    const body = {
+      from: q.from ?? zonedMidnight(zonedDate(now(), timeZone, 29), timeZone).toISOString(),
+      to: q.to ?? zonedMidnight(nextDay(zonedDate(now(), timeZone)), timeZone).toISOString(),
+      ...(q.action ? { action: q.action } : {}),
+      ...(q.entityType ? { entityType: q.entityType } : {}),
+    };
+    setExp({ kind: "working" });
+    const r = await startAuditExport(api, body);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setExp({ kind: "problem", message: r.kind === "conflict" ? exportProblem(r.code) : failMessage(r) });
+    let op = r.data;
+    while (alive.current && (op.status === "queued" || op.status === "running")) {
+      await new Promise((done) => setTimeout(done, pollMs));
+      const s = await getOperation(api, op.id);
+      if (s.kind === "signed_out") return goToSignIn();
+      if (s.kind !== "ok") return setExp({ kind: "problem", message: failMessage(s) });
+      op = s.data;
+    }
+    if (!alive.current) return;
+    if (op.status === "succeeded" && op.result?.fileId) return setExp({ kind: "ready", op });
+    setExp({ kind: "problem", message: exportProblem((op.error as { code?: string } | null)?.code) });
+  }
+  async function download(fileId: string) {
+    const r = await downloadLink(api, fileId);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok" && isWebUrl(r.data.url)) return openUrl(r.data.url);
+    setExp({ kind: "problem", message: r.kind === "not_found" ? "This export has been deleted. Export again." : failMessage(r.kind === "ok" ? { kind: "error" } : r) });
+  }
+
   const extra = more?.key === applied ? more : null;
   const items = state.kind === "ok" ? [...state.data.data, ...(extra?.items ?? [])] : [];
   const cursor = state.kind === "ok" ? (extra ? extra.cursor : state.data.nextCursor) : null;
@@ -98,8 +188,40 @@ export function AuditLog({ api, timeZone }: { api: ApiClient; timeZone: string }
               Clear filters
             </button>
           )}
+          {canExport && (
+            <button type="button" className={cn(buttonClass, "gap-1.5")} onClick={startExport} disabled={exp.kind === "working"}>
+              <Download aria-hidden className="size-4" />
+              Export CSV
+            </button>
+          )}
         </div>
       </form>
+      {exp.kind === "working" && (
+        <p role="status" className="text-[13px] text-ac-muted">
+          Exporting audit log{filtered ? " for these filters" : " for the last 30 days"}…
+        </p>
+      )}
+      {exp.kind === "ready" && exp.op.result && (
+        <div role="status" className={cn(cardClass, "flex flex-wrap items-center justify-between gap-3 p-4")}>
+          <div className="grid gap-0.5">
+            <p className="text-[14px] font-semibold">Audit export ready</p>
+            <p className="text-[13px] text-ac-muted">
+              {exp.op.result.rowCount.toLocaleString("en-IN")} {exp.op.result.rowCount === 1 ? "event" : "events"}. Only you can download it; it is deleted after 24 hours.
+            </p>
+          </div>
+          {exp.op.result.fileId && (
+            <button type="button" className={cn(primaryClass, "gap-1.5")} onClick={() => download(exp.op.result!.fileId!)}>
+              <Download aria-hidden className="size-4" />
+              Download CSV
+            </button>
+          )}
+        </div>
+      )}
+      {exp.kind === "problem" && (
+        <p role="alert" className="text-[13px] text-ac-error">
+          {exp.message}
+        </p>
+      )}
       {problem && (
         <p role="alert" className="text-[13px] text-ac-error">
           {problem}

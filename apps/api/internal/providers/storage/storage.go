@@ -147,6 +147,9 @@ type Storage interface {
 	Copy(ctx context.Context, src, dst Key) error
 	// Delete is idempotent.
 	Delete(ctx context.Context, k Key) error
+	// Put writes an object the server made (an export, Z-09a): exactly size bytes with the
+	// SHA-256 checksum, or nothing.
+	Put(ctx context.Context, k Key, contentType string, size int64, sum [32]byte, body io.Reader) error
 }
 
 // CheckCopy enforces the same-company rule for adapters.

@@ -370,7 +370,7 @@ func (h *Handlers) GetDownloadLink(ctx context.Context, req api.GetDownloadLinkR
 		} else if err != nil {
 			return err
 		}
-		pol, ok := Policies[f.purpose]
+		ttl, ok := DownloadTTL(f.purpose)
 		if !ok {
 			return module.NotFound()
 		}
@@ -378,7 +378,7 @@ func (h *Handlers) GetDownloadLink(ctx context.Context, req api.GetDownloadLinkR
 		if err != nil {
 			return err
 		}
-		link, err := h.Store.PresignGet(ctx, key, pol.DownloadTTL, f.name)
+		link, err := h.Store.PresignGet(ctx, key, ttl, f.name)
 		if err != nil {
 			return storageRefusal(err)
 		}

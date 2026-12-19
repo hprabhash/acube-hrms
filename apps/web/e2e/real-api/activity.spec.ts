@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // The audit log and notifications against the real API (15-03, 01-05; AUD-001, NOTIF-001,
 // NOTIF-003): an administrator with audit.view for all branches adds a client, finds the
 // client.created event in the audit log and opens it, then sees the bell, the inbox and the
-// mandatory preferences in My profile. Each browser project works in its own company. The
+// mandatory preferences in My profile. With audit.export it exports the log to CSV and downloads it (Z-09a). Each browser project works in its own company. The
 // administrator is Pranav Projects (projects@), an account of his own (IMP-184, KL-115). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 const admin = (project: string) => (project.startsWith("desktop") ? "projects@tenant-a.example" : "projects@tenant-b.example");
@@ -48,6 +48,18 @@ test("an administrator finds a change in the audit log and reads their notificat
   await main.getByLabel("Action").fill("payroll.locked");
   await main.getByRole("button", { name: "Apply" }).click();
   await expect(main.getByText("No events match these filters")).toBeVisible();
+  await main.getByRole("button", { name: "Clear filters" }).click();
+  await expect(events).toBeVisible();
+
+  // Z-09a (D-08): the client.created events export to CSV in the background; the file is theirs to
+  // download.
+  await main.getByLabel("Action").fill("client.created");
+  await main.getByRole("button", { name: "Apply" }).click();
+  await expect(first).toContainText("client.created", { timeout: 15_000 });
+  await main.getByRole("button", { name: "Export CSV" }).click();
+  await expect(main.getByText("Audit export ready")).toBeVisible({ timeout: 30_000 });
+  const [csv] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "Download CSV" }).click()]);
+  expect(csv.suggestedFilename()).toMatch(/^audit-log-\d{4}-\d{2}-\d{2}\.csv$/);
   await main.getByRole("button", { name: "Clear filters" }).click();
   await expect(events).toBeVisible();
 

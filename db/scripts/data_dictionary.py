@@ -38,7 +38,7 @@ GROUPS = [
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients"),
     ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings"),
     ("Data retention and erasure", "retention_settings retention_runs erasure_requests"),
-    ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates email_sender_settings email_test_sends audit_events"),
+    ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates email_sender_settings email_test_sends audit_events export_jobs"),
 ]
 
 # Data classes of NON_FUNCTIONAL_REQUIREMENTS.md. Sensitive: credentials, secrets,
@@ -51,7 +51,7 @@ _SENSITIVE = (
     "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
 _PERSONAL = (
-    "employees employee_positions users sessions external_identities invitations audit_events notifications "
+    "employees employee_positions users sessions external_identities invitations audit_events export_jobs notifications "
     "notification_deliveries email_test_sends notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "

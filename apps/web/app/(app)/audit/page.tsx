@@ -15,7 +15,7 @@ export default async function AuditPage() {
       <AppHeader title="Audit log" />
       <PageMain>
         <PageHeader title="Audit log" description={`Every recorded security and administrative change in ${session.organization.name}.`} />
-        {can("audit.view") ? <AuditScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} /> : <NoAccess what="the audit log" />}
+        {can("audit.view") ? <AuditScreen csrfToken={session.csrfToken} timeZone={session.organization.timezone} canExport={can("audit.export")} /> : <NoAccess what="the audit log" />}
       </PageMain>
     </>
   );

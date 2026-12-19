@@ -13,6 +13,14 @@ export type AuditQuery = { from?: string; to?: string; action?: string; entityTy
 export const listAuditEvents = async (api: ApiClient, q: AuditQuery = {}) =>
   page<AuditEvent>(await call(() => api.GET("/audit-events", { params: { query: { limit: 50, ...q } } })));
 
+// ---- Export (Z-09a; owner decision D-08) ----
+export type Operation = Schemas["Operation"];
+export type AuditExportRequest = Schemas["AuditExportRequest"];
+export const startAuditExport = (api: ApiClient, body: AuditExportRequest) =>
+  call<Operation>(() => api.POST("/audit-events/exports", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const getOperation = (api: ApiClient, operationId: string) =>
+  call<Operation>(() => api.GET("/operations/{operationId}", { params: { path: { operationId } } }));
+
 /** The UTC instant of midnight starting `date` (YYYY-MM-DD) in the time zone. */
 export function zonedMidnight(date: string, timeZone: string): Date {
   const [y, m, d] = date.split("-").map(Number);

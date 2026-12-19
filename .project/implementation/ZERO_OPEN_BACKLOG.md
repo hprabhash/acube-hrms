@@ -19,8 +19,12 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-05 | "Recover user accounts" permission and the three recovery actions (D-03) | KL-18, KL-24, KL-19 | done (8102594) |
 | Z-06 | Reasons for disabling and enabling sign-in (D-06) | KL-6, KL-74 | done (4a0df7a) |
 | Z-07 | Branch-scoped first invitations (D-05) | KL-10 | done (e1b50a6) |
-| Z-08 | The ten admin safeguard edge rules (D-07), the refusal reason enum and lazy expiry | KL-7, 8, 9, 12 to 17, 20, 22, 23 | done (this commit) |
-| Z-09 | Export limits and server exports; security alerts (D-08); audit export | KL-27, KL-90 | todo |
+| Z-08 | The ten admin safeguard edge rules (D-07), the refusal reason enum and lazy expiry | KL-7, 8, 9, 12 to 17, 20, 22, 23 | done (52a3bc6) |
+| Z-09 | Export limits and server exports; security alerts (D-08); audit export. Split into four parts: | KL-27, KL-90 | in progress |
+| Z-09a | The export job (D-08 limits: separate permission, 100,000 rows, one running per company, 10 starts a person a day, background job audited at start and download, private file for the starter through a 5-minute link, deleted after 24 hours) and the audit-log export on it (`startAuditExport`, `getOperation`) | KL-90 (audit export) | done (this commit) |
+| Z-09b | The other exports (saved reports, bank advice, statutory files) moved onto the export job, each with its own export permission | KL-27 (exports) | todo |
+| Z-09c | Security alerts (D-08 thresholds as platform settings): company lockouts, platform lockouts, authorization denials, unknown-account sign-ins, export volume, tenant-binding refusals | KL-27 (alerts) | todo |
+| Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | todo |
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |
 | Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | todo |
 | Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | todo |

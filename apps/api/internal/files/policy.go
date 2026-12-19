@@ -74,6 +74,20 @@ var Policies = map[string]Policy{
 	},
 }
 
+// ServerFiles are purposes the server writes and nobody uploads, with their download link
+// lifetime: an export (Z-09a, owner decision D-08: a 5-minute link, only for the person who
+// started it, until the file is deleted).
+var ServerFiles = map[string]time.Duration{"export": 5 * time.Minute}
+
+// DownloadTTL is how long a download link of a purpose lasts, and whether it has links at all.
+func DownloadTTL(purpose string) (time.Duration, bool) {
+	if p, ok := Policies[purpose]; ok {
+		return p.DownloadTTL, true
+	}
+	ttl, ok := ServerFiles[purpose]
+	return ttl, ok
+}
+
 // CheckName refuses a file name that is empty after trimming, too long, not UTF-8, or holds
 // control or bidirectional characters (which can disguise an extension) or path separators.
 // The name is metadata only; it never reaches a storage key.

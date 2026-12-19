@@ -15,6 +15,6 @@ export function HeaderBell() {
   return <BellScreen />;
 }
 
-export function AuditScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
-  return <AuditLog api={useApi(csrfToken)} timeZone={timeZone} />;
+export function AuditScreen({ csrfToken, timeZone, canExport }: { csrfToken: string; timeZone: string; canExport: boolean }) {
+  return <AuditLog api={useApi(csrfToken)} timeZone={timeZone} canExport={canExport} />;
 }

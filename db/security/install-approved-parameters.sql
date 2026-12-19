@@ -35,7 +35,11 @@ BEGIN
       ('invitation_max_seconds',           604800, date '2026-12-10', 'Owner approval A12 (D21), 2026-12-10'),
       ('email_verification_seconds',        86400, date '2026-12-10', 'Owner approval A13 (D21), 2026-12-10'),
       ('first_admin_reissue_min_seconds',    3600, date '2026-12-10', 'Owner approval A14 (D21), 2026-12-10'),
-      ('job_token_seconds',                  3600, date '2026-12-10', 'Owner approval A15 (P09 job tokens), 2026-12-10')
+      ('job_token_seconds',                  3600, date '2026-12-10', 'Owner approval A15 (P09 job tokens), 2026-12-10'),
+      -- D-08: export limits (owner decision of 2026-12-20, BUSINESS_RULE_DECISIONS; Z-09a).
+      ('export_max_rows',                  100000, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20'),
+      ('export_daily_starts',                  10, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20'),
+      ('export_file_seconds',               86400, date '2026-12-20', 'Owner approval D-08 (export limits), 2026-12-20')
     ) AS v(key, value, approved_on, approval)
   LOOP
     SELECT p.value INTO stored FROM app.security_parameters p WHERE p.key = r.key;

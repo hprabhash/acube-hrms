@@ -131,6 +131,44 @@ func Run(t *testing.T, newStorage Factory) {
 		}
 	})
 
+	t.Run("a server-side write stores exactly that object (exports, Z-09a)", func(t *testing.T) {
+		s, _ := newStorage(t)
+		csv := []byte("occurred_at,action\n2026-12-20T00:00:00Z,auth.signed_out\n")
+		csum := sha256.Sum256(csv)
+		k, err := storage.FileKey(tenant, "export", "0193a1b2-0000-7000-8000-0000000000f9")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Put(ctx, k, "text/csv", int64(len(csv)), csum, bytes.NewReader(csv)); err != nil {
+			t.Fatal(err)
+		}
+		if info, err := s.Head(ctx, k); err != nil || info.Size != int64(len(csv)) || info.ContentType != "text/csv" || info.SHA256 != csum {
+			t.Fatalf("head = %+v, %v", info, err)
+		}
+		r, err := s.Open(ctx, k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := io.ReadAll(r)
+		r.Close()
+		if !bytes.Equal(got, csv) {
+			t.Fatalf("read %q", got)
+		}
+		other, _ := storage.FileKey(tenant, "export", "0193a1b2-0000-7000-8000-0000000000fa")
+		if err := s.Put(ctx, other, "text/csv", int64(len(csv))+1, csum, bytes.NewReader(csv)); err == nil {
+			t.Fatal("a body shorter than its declared size was stored")
+		}
+		if err := s.Put(ctx, other, "text/csv", int64(len(csv)), sum, bytes.NewReader(csv)); err == nil {
+			t.Fatal("a body with another checksum was stored")
+		}
+		if _, err := s.Head(ctx, other); !errors.Is(err, storage.ErrNotFound) {
+			t.Fatalf("a refused write left an object: %v", err)
+		}
+		if err := s.Put(ctx, storage.Key{}, "text/csv", int64(len(csv)), csum, bytes.NewReader(csv)); !errors.Is(err, storage.ErrInvalidRequest) {
+			t.Fatalf("an invalid key = %v, want ErrInvalidRequest", err)
+		}
+	})
+
 	t.Run("copy, delete and missing objects", func(t *testing.T) {
 		s, up := newStorage(t)
 		src := key(t, "0193a1b2-0000-7000-8000-0000000000f5")

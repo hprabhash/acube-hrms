@@ -700,7 +700,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Export the audit log
-         * @description Starts a background export to CSV (ADR-009). Poll the operation; the result is a file to download.
+         * @description Starts a background export to CSV (ADR-009; owner decision D-08). Poll the operation; the result is a file only the starter may download, through a 5-minute link, until it is deleted 24 hours later. Needs audit.export, never implied by audit.view. One export runs at a time in a company (409 export_running) and a person starts at most 10 a day (409 export_limit). The start is audited (audit.export_started), as is each download link (file.download_link_issued).
          */
         readonly post: operations["startAuditExport"];
         readonly delete?: never;
@@ -9183,7 +9183,7 @@ export type components = {
             readonly data: readonly components["schemas"]["AuditEvent"][];
             readonly page: components["schemas"]["PageInfo"];
         };
-        /** @description Export limits (RPT-004) are not decided yet. */
+        /** @description The period to export, at most export_max_rows events (owner decision D-08: 100,000); an export over the limit fails with the code too_many_rows. Optionally one action and one entity type. */
         readonly AuditExportRequest: {
             readonly action?: string;
             readonly entityType?: string;
@@ -11977,6 +11977,7 @@ export type components = {
             readonly completedAt: string | null;
             /** Format: date-time */
             readonly createdAt: string;
+            /** @description For a failed export: the code too_many_rows (more events than the limit; narrow the period) or failed (the export could not be made; start it again). */
             readonly error: components["schemas"]["Problem"] | null;
             /** Format: uuid */
             readonly id: string;
@@ -11984,8 +11985,17 @@ export type components = {
             readonly kind: "audit_export";
             /** @description For a successful export, the file to download. */
             readonly result: {
-                /** Format: uuid */
+                /**
+                 * Format: date-time
+                 * @description When the file is deleted (owner decision D-08, 24 hours after the export).
+                 */
+                readonly expiresAt: string;
+                /**
+                 * Format: uuid
+                 * @description The CSV file, downloaded through getDownloadLink by the starter only; once it is deleted (expiresAt) the link answers 404.
+                 */
                 readonly fileId: string;
+                readonly rowCount: number;
             } | null;
             /** @enum {string} */
             readonly status: "queued" | "running" | "succeeded" | "failed";
@@ -33535,7 +33545,9 @@ export interface operations {
                      *       "createdAt": "2026-12-06T06:00:00Z",
                      *       "completedAt": "2026-12-06T06:01:00Z",
                      *       "result": {
-                     *         "fileId": "00000000-0000-7000-8000-0000000000d3"
+                     *         "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *         "rowCount": 412,
+                     *         "expiresAt": "2026-12-07T06:01:00Z"
                      *       },
                      *       "error": null
                      *     }

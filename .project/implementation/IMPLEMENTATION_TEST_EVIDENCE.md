@@ -3284,3 +3284,33 @@ See `docs/testing/TEST_REPORT.md`.
 - **Real-API browser specs:**
   - `e2e/real-api/security-requests.spec.ts`: 4 passed (desktop-light, mobile-dark).
   - `e2e/real-api/access.spec.ts`: 2 passed.
+
+## Z-09a (D-08; KL-90 audit export, KL-27 part), 2026-12-20
+
+- **Red first:**
+  - Database test 134 against 111 failed at its first check: no `export_run` job kind.
+  - Go storage contract: `s.Put undefined`.
+  - `TestExportFilesAreDownloadOnly`: `undefined: DownloadTTL`.
+  - `TestAuditCSV`: `undefined: auditRow`.
+  - Web: three new audit log checks failed (Export CSV, the 30-day default, the refusal words).
+  - `TestAuditExport` and `TestAuditExportDailyLimit`, with the handlers removed: 404 instead of 403 or 202. A first red run used the wrong path (`/audit-exports`; the contract's is `/audit-events/exports`), so it was repeated on the right path.
+  - `TestAuditExportRunsOnTheServedWorker`: `e.StartWorker undefined`.
+- **Found by the gates and fixed:**
+  - The jobs integration test failed: the purge needed `job_token_seconds` (CODE_REVIEW_LOG Z-09a R10). Test 134 now covers the purge without it.
+  - The breaking-change check refused a nullable `fileId` (R11).
+  - The full database suite failed test 38, because the installed parameters changed. The D-08 values were added to it, and their approval text now starts "Owner approval", as the test requires.
+- **Green, with 00112:**
+  - Database tests 134, 10 (fingerprint `570 6636877b292f7f623700680f0f261237`), 38, 39 and 40. The 00112 Down section restores `bound_user_reads_file` exactly (same md5) and drops every export function.
+  - The full database suite: 144 PASS lines, failing only test 38 before the fix above; test 38 then passed alone.
+  - Data dictionary (`export_jobs` classified Personal), `test_data_dictionary`, and the sqlc, query, permission-code and audit-action checks.
+  - Go:
+    - `go vet ./...` and `go vet -tags integration ./...`.
+    - Packages exports, files, storage, storagelocal, `platform/jobs`, `cmd/api`, serve and apitest.
+    - `TestAuditExport`, `TestAuditExportDailyLimit` and `TestAuditExportRunsOnTheServedWorker`.
+  - Contract: `openapi/scripts/check.sh` passes, with 470 operations.
+  - Web: `features/activity` (7 tests); tsc and lint clean.
+  - Real-API `e2e/real-api/activity.spec.ts`, with the new export-and-download journey: 2 passed (desktop-light, mobile-dark). The served API now runs the export worker (`apitest.StartWorker`), so the demo's Export CSV finishes too.
+- **Full Go suite** (`go test -tags integration -count=1 -p 2 ./...`):
+  - 64 packages passed.
+  - `archtest` failed: `internal/exports` imported pgx, which only the data-access and queue layers may use. The package moved to `internal/platform/jobs/exports` (CODE_REVIEW_LOG Z-09a R13).
+  - After the move, these passed: archtest, `cmd/api`, activity (all its tests), apitest, `platform/jobs` and `platform/jobs/exports`. `go vet` is clean.

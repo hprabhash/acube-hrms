@@ -41,9 +41,10 @@ type purgeWorker struct {
 	log  *slog.Logger
 }
 
-// The owner-defined purges granted to acube_worker alone (00010, 00012), and the durable close of
-// expired second-admin requests (00111, KL-16: counts companies).
-var purges = []string{"app.rate_limit_purge", "app.assertion_purge", "app.job_token_purge", "app.second_admin_expiry_purge"}
+// The owner-defined purges granted to acube_worker alone (00010, 00012), the durable close of
+// expired second-admin requests (00111, KL-16: counts companies) and the deletion of expired export
+// files (00112, Z-09a, D-08: 24 hours; it also closes exports that never ran).
+var purges = []string{"app.rate_limit_purge", "app.assertion_purge", "app.job_token_purge", "app.second_admin_expiry_purge", "app.export_expiry_purge"}
 
 func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[purgeArgs]) error {
 	counts, err := Purge(ctx, w.pool)
@@ -51,14 +52,14 @@ func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[purgeArgs]) error {
 		return err
 	}
 	w.log.Info("maintenance purge", "rate_limit_windows", counts[0], "consumed_assertions", counts[1], "job_tokens", counts[2],
-		"second_admin_companies", counts[3])
+		"second_admin_companies", counts[3], "expired_exports", counts[4])
 	return nil
 }
 
 // Purge runs each purge until a call removes less than a full batch, and returns how many
 // rows each removed.
-func Purge(ctx context.Context, pool *pgxpool.Pool) ([4]int, error) {
-	var counts [4]int
+func Purge(ctx context.Context, pool *pgxpool.Pool) ([5]int, error) {
+	var counts [5]int
 	for i, fn := range purges {
 		for {
 			var n int
@@ -247,6 +248,20 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 		cfg.PeriodicJobs = append(cfg.PeriodicJobs, river.NewPeriodicJob(river.PeriodicInterval(SweepInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return sweepArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}))
 	}
+	return river.NewClient(riverpgxv5.New(pool), cfg)
+}
+
+// NewHandlerClient builds a River client over an acube_worker pool that runs only the given handlers on
+// the default queue: no maintenance purge and no periodic job. The served demo and the browser tests
+// use it, so their exports finish (Z-09a) without the periodic jobs changing their seeded data.
+func NewHandlerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Handler) (*river.Client[pgx.Tx], error) {
+	cfg := BaseConfig(log)
+	workers := river.NewWorkers()
+	for _, h := range handlers {
+		Register(workers, h)
+	}
+	cfg.Workers = workers
+	cfg.Queues = map[string]river.QueueConfig{DefaultQueue: {MaxWorkers: DefaultConcurrency}}
 	return river.NewClient(riverpgxv5.New(pool), cfg)
 }
 

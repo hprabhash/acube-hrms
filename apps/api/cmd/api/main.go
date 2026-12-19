@@ -31,9 +31,11 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs/exports"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/queue"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
@@ -96,7 +98,13 @@ func runWorker(ctx context.Context, getenv config.Lookup, stderr io.Writer) erro
 	if err != nil {
 		return err
 	}
-	client, err := jobs.NewWorkerClientWith(pool, log, opts)
+	// Exports (Z-09a, D-08) write their files to storage: without storage their jobs wait and the
+	// maintenance purge closes them as failed after two job-token lifetimes.
+	var handlers []queue.Handler
+	if opts.Storage != nil {
+		handlers = append(handlers, exports.NewHandler(pool, opts.Storage, log))
+	}
+	client, err := jobs.NewWorkerClientWith(pool, log, opts, handlers...)
 	if err != nil {
 		return fmt.Errorf("worker: %w", err)
 	}

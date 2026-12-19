@@ -68,6 +68,8 @@ func ServeConfig(t *testing.T, addr, origin, secret, ttlText string, ttl time.Du
 // the database.
 func ServeUntilStopped(t *testing.T, e *Env, o ServeOptions) {
 	t.Helper()
+	// Exports started in the demo or a browser journey finish as they would with the worker (Z-09a).
+	e.StartWorker()
 	stop := make(chan struct{})
 	var once sync.Once
 	mux := http.NewServeMux()

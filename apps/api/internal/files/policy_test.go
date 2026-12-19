@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
@@ -114,5 +115,21 @@ func TestContentMatchesOnlyTheDeclaredSignature(t *testing.T) {
 		if got := ContentMatches(c.declared, c.body); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// Z-09a (D-08): an export file is made by the server, never uploaded, and its link lasts 5 minutes.
+func TestExportFilesAreDownloadOnly(t *testing.T) {
+	if _, ok := Policies["export"]; ok {
+		t.Fatal("export must not be an upload purpose")
+	}
+	if ttl, ok := DownloadTTL("export"); !ok || ttl != 5*time.Minute {
+		t.Fatalf("DownloadTTL(export) = %v, %v", ttl, ok)
+	}
+	if ttl, ok := DownloadTTL("tax_proof"); !ok || ttl != 5*time.Minute {
+		t.Fatalf("DownloadTTL(tax_proof) = %v, %v", ttl, ok)
+	}
+	if _, ok := DownloadTTL("nothing"); ok {
+		t.Fatal("an unknown purpose has a download link")
 	}
 }

@@ -437,9 +437,9 @@ var EmployeeAdminCodes = []string{"employees.directory.view", "employees.records
 var ProjectAdminCodes = []string{"projects.master.view", "projects.master.manage", "projects.assignments.view",
 	"projects.assignments.manage", "projects.billing.view", "projects.billing.manage"}
 
-// AuditCodes let the journeys' administrator and the demo's Asha read the audit log (S4), for
-// all branches, as the Organization admin role does.
-var AuditCodes = []string{"audit.view"}
+// AuditCodes let the journeys' administrator and the demo's Asha read and export the audit log (S4,
+// Z-09a), for all branches, as the Organization admin role does.
+var AuditCodes = []string{"audit.view", "audit.export"}
 
 // LeaveCodes let the journeys' administrator and the demo's Asha run leave and decide approvals
 // (S10, S7), for all branches.

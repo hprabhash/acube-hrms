@@ -6167,7 +6167,7 @@ type AuditEventPage struct {
 	Page PageInfo     `json:"page"`
 }
 
-// AuditExportRequest Export limits (RPT-004) are not decided yet.
+// AuditExportRequest The period to export, at most export_max_rows events (owner decision D-08: 100,000); an export over the limit fails with the code too_many_rows. Optionally one action and one entity type.
 type AuditExportRequest struct {
 	Action     *string   `json:"action,omitempty"`
 	EntityType *string   `json:"entityType,omitempty"`
@@ -9763,15 +9763,22 @@ type OnboardingWithdraw struct {
 
 // Operation A background job started by an API call (ADR-009), visible only to the user who started it.
 type Operation struct {
-	CompletedAt *time.Time         `json:"completedAt"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	Error       *Problem           `json:"error"`
-	Id          openapi_types.UUID `json:"id"`
-	Kind        OperationKind      `json:"kind"`
+	CompletedAt *time.Time `json:"completedAt"`
+	CreatedAt   time.Time  `json:"createdAt"`
+
+	// Error For a failed export: the code too_many_rows (more events than the limit; narrow the period) or failed (the export could not be made; start it again).
+	Error *Problem           `json:"error"`
+	Id    openapi_types.UUID `json:"id"`
+	Kind  OperationKind      `json:"kind"`
 
 	// Result For a successful export, the file to download.
 	Result *struct {
-		FileId openapi_types.UUID `json:"fileId"`
+		// ExpiresAt When the file is deleted (owner decision D-08, 24 hours after the export).
+		ExpiresAt time.Time `json:"expiresAt"`
+
+		// FileId The CSV file, downloaded through getDownloadLink by the starter only; once it is deleted (expiresAt) the link answers 404.
+		FileId   openapi_types.UUID `json:"fileId"`
+		RowCount int                `json:"rowCount"`
 	} `json:"result"`
 	Status OperationStatus `json:"status"`
 }
