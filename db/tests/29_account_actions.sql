@@ -3,7 +3,7 @@
 -- D.8, E.2 #1-#2, F.2-F.3; decision IMP-021).
 -- * admin_request_account_action: an unprotected target is executed now; a protected one gets
 --   a pending request bound to the 11.13 digest. Recorded refusals: self, dominance,
---   restricted actor. Actions without an approved permission code fail closed (ACB02).
+--   restricted actor. The recoveries use users.recovery.manage (00108, D-03; test 130).
 -- * Approval re-checks the approver, the digests and the requester, then executes atomically;
 --   rejection and cancellation.
 -- * A successful recovery adds a restriction row (baseline captured once) and invalidates
@@ -82,8 +82,9 @@ BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('d1', 32)) \gset
 SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, NULL)', :'p1', 'bogus'), '22023', 'an unknown action');
 SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', :'p1', 'reactivate', '{"x":1}'), '22023', 'reactivate takes no change');
-SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', :'p1', 'change_email', '{"email":"n@xi.example"}'), 'ACB02',
-  'an action without an approved permission code fails closed (KL-16)');
+-- 00108 (D-03, KL-18): the three recoveries now have their code; test 130 covers them.
+SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, %L)', :'p1', 'change_email', '{"email":"no-at-sign"}'), '22023',
+  'an email recovery checks its address');
 SELECT pg_temp.assert_fails(format('SELECT app.admin_request_account_action(%L, %L, NULL)', '00000000-0000-7000-8000-000000000aff', 'reactivate'), 'ACB04', 'an unknown target');
 SELECT pg_temp.res(app.admin_request_account_action(:'x1', 'reactivate', NULL)) AS self_r \gset
 SELECT pg_temp.res(app.admin_request_account_action(:'e1', 'reactivate', NULL)) AS noop_r \gset

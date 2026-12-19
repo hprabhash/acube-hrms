@@ -49,7 +49,13 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
                 canSignOutAll={session.permissions.some((p) => p.code === "users.manage" && p.scope === "all")}
               />
             ) : (
-              <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} assignScope={assignScope} initialUserId={initialUserId} />
+              <PeopleScreen
+                csrfToken={session.csrfToken}
+                selfId={session.user.id}
+                assignScope={assignScope}
+                initialUserId={initialUserId}
+                canRecover={can("users.recovery.manage")}
+              />
             )}
           </>
         ) : (

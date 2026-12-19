@@ -38,7 +38,10 @@ import {
   getUser,
   revokeRole,
   signOutEverywhere,
+  forgetTrustedBrowsers,
+  recoverAccount,
   changeRolePermissions,
+  type Recovery,
   type Account,
   type Grant,
   type Permission,
@@ -373,12 +376,15 @@ export function PeoplePanel({
   selfId,
   assignScope = ANY_SCOPE,
   initialUserId,
+  canRecover = false,
 }: {
   api: ApiClient;
   selfId: string;
   assignScope?: AssignScope;
   /** A person to open at once, from a link (?user=<id>, KL-76). */
   initialUserId?: string;
+  /** The caller holds users.recovery.manage ("Recover user accounts", D-03). */
+  canRecover?: boolean;
 }) {
   const [query, setQuery] = useState<{ q?: string; status?: UserStatus }>({});
   const [text, setText] = useState("");
@@ -578,6 +584,7 @@ export function PeoplePanel({
           account={open}
           self={open.id === selfId}
           assignScope={assignScope}
+          canRecover={canRecover}
           dir={dir.kind === "ok" ? dir.data : { roles: null, perms: null, branches: null }}
           onAccount={(a) => setChanged((c) => ({ ...c, [a.id]: a }))}
         />
@@ -586,13 +593,14 @@ export function PeoplePanel({
   );
 }
 
-type Dialog = { kind: "grant" } | { kind: "revoke"; grant: Grant } | { kind: "disable" } | { kind: "signout" } | null;
+type Dialog = { kind: "grant" } | { kind: "revoke"; grant: Grant } | { kind: "disable" } | { kind: "signout" } | { kind: "devices" } | { kind: "recover" } | null;
 
 function PersonAccess({
   api,
   account,
   self,
   assignScope,
+  canRecover,
   dir,
   onAccount,
 }: {
@@ -600,6 +608,7 @@ function PersonAccess({
   account: Account;
   self: boolean;
   assignScope: AssignScope;
+  canRecover: boolean;
   dir: Directory;
   onAccount: (a: Account) => void;
 }) {
@@ -669,6 +678,16 @@ function PersonAccess({
                   Disable sign-in
                 </button>
               </>
+            )}
+            {account.status !== "invited" && (
+              <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "devices" })}>
+                Forget trusted browsers
+              </button>
+            )}
+            {canRecover && account.status !== "invited" && (
+              <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "recover" })}>
+                Recover account
+              </button>
             )}
             {account.status === "disabled" && (
               <>
@@ -870,6 +889,31 @@ function PersonAccess({
           onDone={() => {
             setDialog(null);
             setMessage(`${name} is signed out of every session.`);
+          }}
+        />
+      )}
+      {dialog?.kind === "devices" && (
+        <ConfirmDialog
+          title={`Forget ${name}'s trusted browsers?`}
+          description="Every browser they chose to trust stops skipping two-step verification. Their sessions stay signed in."
+          submitLabel="Forget trusted browsers"
+          run={() => forgetTrustedBrowsers(api, account.id)}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            setMessage(`${name}'s trusted browsers were forgotten. Their next sign-in asks for two-step verification again.`);
+          }}
+        />
+      )}
+      {dialog?.kind === "recover" && (
+        <RecoverDialog
+          api={api}
+          account={account}
+          onClose={() => setDialog(null)}
+          onDone={(text, a) => {
+            setDialog(null);
+            if (a) onAccount(a);
+            setMessage(text);
           }}
         />
       )}
@@ -1107,6 +1151,123 @@ function DisableDialog({ api, account, onClose, onDone }: { api: ApiClient; acco
           </span>
         </div>
       </div>
+    </FormDialog>
+  );
+}
+
+const RECOVERIES: readonly { action: Recovery["action"]; label: string; hint: string }[] = [
+  { action: "change_email", label: "Change sign-in email", hint: "For someone who lost access to their email. Both the old and the new address are told." },
+  { action: "reset_authenticator", label: "Reset authenticator app", hint: "For a lost phone. They set up two-step verification again at their next sign-in." },
+  { action: "unlink_google", label: "Unlink Google account", hint: "They sign in with their password instead, or reset it." },
+];
+
+/** Account recovery (owner decision D-03): one of three, with every rule checked by the server. */
+function RecoverDialog({
+  api,
+  account,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  account: Account;
+  onClose: () => void;
+  onDone: (text: string, account?: Account) => void;
+}) {
+  const [action, setAction] = useState<Recovery["action"] | null>(null);
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = account.displayName;
+  const done: Record<Recovery["action"], string> = {
+    change_email: `${name}'s sign-in email was changed. The old and the new address were both emailed, and every session was signed out.`,
+    reset_authenticator: `${name}'s authenticator app was reset. They set it up again at their next sign-in; every session was signed out.`,
+    unlink_google: `${name}'s Google account was unlinked. Every session was signed out, and they were emailed.`,
+  };
+  async function submit() {
+    if (!action) return setError("Choose what to recover.");
+    const address = email.trim();
+    if (action === "change_email" && !address) return setError("Enter the new email address.");
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await recoverAccount(api, account.id, action === "change_email" ? { action, email: address } : { action });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      if (isPending(r.data)) return onDone(`Recovering ${name}'s account needs a second approval. A request was created under Security requests.`);
+      return onDone(done[action], r.data);
+    }
+    setProblem(
+      r.kind === "forbidden"
+        ? refusalMessage(r.code)
+        : r.kind === "conflict"
+          ? conflictMessage(r.code, "There is nothing to recover: the account has no such sign-in method, or already uses that address.")
+          : r.kind === "invalid"
+            ? "That address can't be used. Check it: it may be malformed, or belong to someone else."
+            : failMessage(r),
+    );
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Recover ${name}'s account`}
+      description="They are signed out everywhere at once and emailed. An administrator's account, or one with sensitive permissions, needs a second administrator to approve. You can't act on this account again until they sign in and confirm."
+      submitLabel="Recover account"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+      tone="danger"
+    >
+      <fieldset className="grid gap-2" aria-describedby={error ? "recover-e" : undefined}>
+        <legend className="mb-1 text-[13px] font-medium text-ac-fg">What to recover</legend>
+        {RECOVERIES.map((x) => (
+          <label key={x.action} className="flex cursor-pointer items-start gap-2 rounded-lg border border-ac-border p-3 text-[13px] has-[:checked]:border-ac-primary">
+            <input
+              type="radio"
+              name="recovery"
+              value={x.action}
+              checked={action === x.action}
+              onChange={() => setAction(x.action)}
+              aria-labelledby={`recover-${x.action}-l`}
+              aria-describedby={`recover-${x.action}-h`}
+              className="mt-0.5"
+            />
+            <span className="grid gap-0.5">
+              <span id={`recover-${x.action}-l`} className="font-medium text-ac-fg">
+                {x.label}
+              </span>
+              <span id={`recover-${x.action}-h`} className="text-ac-muted">
+                {x.hint}
+              </span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {action === "change_email" && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="recover-email" className="text-[13px] text-ac-fg">
+            New sign-in email
+          </Label>
+          <input
+            id="recover-email"
+            type="email"
+            autoComplete="off"
+            value={email}
+            maxLength={320}
+            onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "recover-e" : undefined}
+            className={inputClass}
+          />
+        </div>
+      )}
+      {error && (
+        <p id="recover-e" className="text-[12px] text-ac-error">
+          {error}
+        </p>
+      )}
     </FormDialog>
   );
 }

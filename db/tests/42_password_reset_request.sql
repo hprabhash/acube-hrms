@@ -80,8 +80,8 @@ RESET ROLE;
 UPDATE tenants SET status = 'active', suspended_at = NULL WHERE id = :A;
 INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
   ('00000000-0000-7000-8000-0000000000a9', :A, 'recoverer@tenant-a.example', 'Recoverer', 'active');
-INSERT INTO recovery_restrictions (tenant_id, target_user_id, actor_user_id, action, baseline_epoch) VALUES
-  (:A, :a1, '00000000-0000-7000-8000-0000000000a9', 'change_email', 0);
+INSERT INTO recovery_restrictions (tenant_id, target_user_id, actor_user_id, action, baseline_epoch, set_email) VALUES
+  (:A, :a1, '00000000-0000-7000-8000-0000000000a9', 'change_email', 0, 'a1-set@tenant-a.example');
 SET ROLE acube_auth;
 SELECT app.auth_request_password_reset('Asha@tenant-a.example', 'req-10');
 RESET ROLE;

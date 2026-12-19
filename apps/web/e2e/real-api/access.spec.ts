@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // Users & roles against the real API (04-01 to 04-03; AUTH-013, RBAC-001 to RBAC-006): an
 // administrator reads the roles, finds a colleague, grants Project manager for one branch, is
 // refused a role whose permissions they may not assign, revokes the grant, signs the colleague
-// out everywhere, and disables and enables their sign-in; the disabled colleague can't sign
+// out everywhere, forgets their trusted browsers, tries a recovery with nothing to recover (Z-05),
+// and disables and enables their sign-in; the disabled colleague can't sign
 // in. Each project works in its own company (seeded by apitest.SeedBrowser). Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 
@@ -87,6 +88,19 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   await panel.getByRole("button", { name: "Sign out everywhere" }).click();
   await page.getByRole("dialog", { name: "Sign Chitra C out everywhere?" }).getByRole("button", { name: "Sign out everywhere" }).click();
   await expect(panel.getByRole("status")).toContainText("signed out of every session");
+
+  // Forget the colleague's trusted browsers (KL-19); recovering the account (D-03) answers that
+  // there is no authenticator to reset (Recover user accounts: Organization admin by default).
+  await panel.getByRole("button", { name: "Forget trusted browsers" }).click();
+  await page.getByRole("dialog", { name: "Forget Chitra C's trusted browsers?" }).getByRole("button", { name: "Forget trusted browsers" }).click();
+  await expect(panel.getByRole("status")).toContainText("trusted browsers were forgotten");
+  await panel.getByRole("button", { name: "Recover account" }).click();
+  dialog = page.getByRole("dialog", { name: "Recover Chitra C's account" });
+  await dialog.getByRole("radio", { name: "Reset authenticator app" }).check();
+  await dialog.getByRole("button", { name: "Recover account" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("nothing to recover");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
 
   // Disable sign-in with a reason: the colleague can't sign in.
   await panel.getByRole("button", { name: "Disable sign-in" }).click();

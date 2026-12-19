@@ -64,7 +64,8 @@ INSERT INTO expected_use VALUES
   ('org_admin', 'access.roles.assign'), ('org_admin', 'access.roles.view'), ('org_admin', 'audit.export'), ('org_admin', 'audit.view'),
   ('org_admin', 'employees.invitations.create'), ('org_admin', 'holidays.view'), ('org_admin', 'organization.settings.manage'),
   ('org_admin', 'organization.settings.view'), ('org_admin', 'organization.structure.view'), ('org_admin', 'projects.billing.manage'),
-  ('org_admin', 'projects.billing.view'), ('org_admin', 'users.manage'), ('org_admin', 'users.view');
+  ('org_admin', 'projects.billing.view'), ('org_admin', 'users.manage'), ('org_admin', 'users.view'),
+  ('org_admin', 'users.recovery.manage'); -- 00108 (D-03, Z-05): Recover user accounts, Organization admin only
 SELECT pg_temp.assert_eq((SELECT count(*) FROM ((SELECT role_key, permission_code FROM app.default_role_permissions WHERE grant_kind = 'use' EXCEPT SELECT * FROM expected_use)
                                                UNION ALL (SELECT * FROM expected_use EXCEPT SELECT role_key, permission_code FROM app.default_role_permissions WHERE grant_kind = 'use')) d),
   0::bigint, 'default use rights equal the pinned set');

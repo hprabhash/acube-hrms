@@ -181,6 +181,10 @@ paths:
     $ref: paths/access.yaml#/user-enable
   /users/{userId}/sessions:
     $ref: paths/access.yaml#/user-sessions
+  /users/{userId}/trusted-devices:
+    $ref: paths/access.yaml#/user-trusted-devices
+  /users/{userId}/recovery:
+    $ref: paths/access.yaml#/user-recovery
   /users/{userId}/roles:
     $ref: paths/access.yaml#/user-roles
   /users/{userId}/roles/{userRoleId}:
@@ -901,6 +905,11 @@ x-acube-permission-catalogue:
     {
       description: Disable and enable sign-in and revoke sessions.,
       matrix: "Users: enable/disable sign-in, sessions (E)",
+    }
+  users.recovery.manage:
+    {
+      description: "Recover user accounts: change a person's sign-in email, reset their authenticator app or unlink their Google account; an administrator's or a sensitive holder's account needs a second administrator (owner decision D-03). Sensitive.",
+      matrix: "Users: recover accounts (Organization admin only, D-03)",
     }
   employees.directory.view:
     {

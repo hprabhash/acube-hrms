@@ -88,6 +88,9 @@ export const ACTION: Record<ActionRequest["action"], string> = {
   contain_revoke_devices: "Forget trusted devices (containment)",
 };
 
+/** The account recoveries (D-03): each signs the person out and emails them. */
+const RECOVERY: ReadonlySet<ActionRequest["action"]> = new Set(["change_email", "reset_authenticator", "unlink_google"]);
+
 /** Why an account action lost its binding, in words (v16 11.16). */
 export function actionInvalidationText(r: Pick<ActionRequest, "invalidationCause" | "target">): string {
   const again = "Ask for a new request if it's still needed.";
@@ -170,6 +173,9 @@ function actionItem(r: ActionRequest): Item {
     facts: [
       ["Person", `${name} · ${r.target.email}`],
       ["Action", what],
+      // Z-05 (D-03): the address an email recovery asks for, and what every recovery does.
+      ...(r.newEmail ? [["New sign-in email", r.newEmail] as [string, string]] : []),
+      ...(RECOVERY.has(r.action) ? [["Effect", `${name} is signed out everywhere and emailed. The requester can't act on this account again until ${name} signs in and confirms.`] as [string, string]] : []),
     ],
     invalidation: actionInvalidationText(r),
     binding: { title: `Approval is bound to ${name}'s access as it was when asked`, body: "If their roles or sign-in change before you approve, the request becomes invalid." },

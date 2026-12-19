@@ -22,7 +22,7 @@ Tags: **L** legal compliance, **S** security, **F** financial correctness, **A**
 | D-01 | Can managers see their direct reports' employee records, and which parts? | S A | KL-80, RBAC-006 | Answered | A: automatic limited view of current direct reports (2026-12-20) |
 | D-02 | The default roles and their permissions | S A | KL-11 | Answered | The 8 roles as built; HR sets salaries, does not run payroll (2026-12-20) |
 | D-02b | Whether companies may create their own roles | S A | KL-78 | Answered | Yes: org admin creates; second admin approves sensitive permissions (2026-12-20) |
-| D-03 | Who may change a user's sign-in email, reset their authenticator or unlink their Google account | S | KL-18 | Answered | New "Recover user accounts" permission, org admin only, second admin for admin targets (2026-12-20) |
+| D-03 | Who may change a user's sign-in email, reset their authenticator or unlink their Google account | S | KL-18 | Answered; built (Z-05) | New "Recover user accounts" permission, org admin only, second admin for admin targets (2026-12-20) |
 | D-04 | How failed re-checks of a password or code count toward locking an account | S | KL-51, KL-53 | Answered | Close both: shared lockout; password before enrolment; owner emailed (2026-12-20) |
 | D-05 | Linking a new user invitation to an employee record | S A | KL-10 | Answered | Branch HR may send first invitations for their branch, work email only, Employee role only (2026-12-20) |
 | D-06 | Keeping the reason when an account is disabled | S | KL-6, KL-74 | Answered | Fixed reason list in audit, optional private note (2026-12-20) |

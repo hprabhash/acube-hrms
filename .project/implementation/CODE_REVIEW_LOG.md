@@ -747,3 +747,15 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
   - The marker row that stops the password triggers is written only inside `auth_rehash_password`, in its own transaction, in a table no runtime role can touch. A caller cannot use it to change a password without the revocations.
 - **R4 (checked):** the refusal floor applies only to refused password sign-ins. A correct password is not held back (tested), and a rate-limited 429 is not held either, since it reveals nothing about the account. The wait ends early if the request is cancelled.
 - **R5 (accepted):** a compromised worker can still mark a queued job as running, since River needs that right. It then runs exactly the job the token was issued for, for that company and user, which is what a worker is for. It can no longer use a token outside its job.
+
+## Z-05 (D-03; KL-18, KL-19, KL-24), 2026-12-20: self-review
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
+
+- **R1 (fixed during the unit):** the old-address notice was first queued whatever the mailer key state. With no active key the encryption failed and the whole recovery returned 500 (seen in the Go test before it installed a key). The notice is now queued only while a key is active, as `app.notify` does; database test 130 covers both cases.
+- **R2 (fixed during the unit):** the approver's `mayDecide` in the request list did not check the action's own permission, so an administrator without "Recover user accounts" would have been offered Approve and then refused. The list now also needs the action's code.
+- **R3 (fixed during the unit):** a branch-scoped grant of the new permission would have reached people in every branch, because the account-action workflow checked only that the code was held. A recovery now also needs `app.current_user_covers_user`.
+- **R4 (accepted):** an address already in use is refused with the same 22023 as a malformed one, and only after the permission, self and dominance checks. Sign-in emails are unique across companies (a person belongs to one company), so the refusal can show that an address exists somewhere. Invitations behave the same way already. Only a holder of a sensitive permission can ask.
+- **R5 (checked):** a pending email change checks the address again at approval. An address taken while the request waited is refused, and nothing changes (test 130).
+- **R6 (checked):** an email change voids unused password-reset links, which were sent to the old address, so the old mailbox cannot take the account back. The old-address notice carries no link and never names the new address.
+- **R7 (checked):** the database requires `set_email` on every `change_email` restriction row, and the guard trigger now freezes it. Tests 32, 33 and 42, which wrote such rows directly, now supply the address; their assertions are unchanged.

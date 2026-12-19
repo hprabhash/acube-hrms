@@ -139,8 +139,9 @@ SELECT pg_temp.assert_eq(:'ex'::text || ' ' || pg_temp.att() || ' ' || (SELECT a
 
 -- A further recovery invalidates the attempt; the new attempt knows of the email recovery.
 SELECT pg_temp.sign_in(:'k1') AS s6 \gset
-INSERT INTO recovery_restrictions (tenant_id, target_user_id, actor_user_id, action, baseline_epoch)
-SELECT :'tx', :'k1', :'w2', 'change_email', baseline_epoch FROM recovery_restrictions WHERE id = '00000000-0000-7000-8000-000000000d31';
+-- 00108 (KL-24): a change_email restriction records the address it set.
+INSERT INTO recovery_restrictions (tenant_id, target_user_id, actor_user_id, action, baseline_epoch, set_email)
+SELECT :'tx', :'k1', :'w2', 'change_email', baseline_epoch, 'k1-set@example.test' FROM recovery_restrictions WHERE id = '00000000-0000-7000-8000-000000000d31';
 SELECT pg_temp.assert_eq(pg_temp.att() || ' ' || (SELECT details ->> 'cause' FROM audit_events WHERE action = 'clearance.invalidated' ORDER BY occurred_at DESC LIMIT 1),
   'cancelled,cancelled,invalidated,expired,invalidated recovery', 'a recovery ends the attempt');
 SELECT pg_temp.sign_in(:'k1') AS s7 \gset

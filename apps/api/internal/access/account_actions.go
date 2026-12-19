@@ -34,7 +34,7 @@ func (h *Handlers) ListAccountActionRequests(ctx context.Context, req api.ListAc
 		}
 		rows, err := tx.Query(ctx, `SELECT id, action, target_user_id, target_name, target_email, requested_by, requested_by_name,
 		  requested_at, status, decided_by, decided_by_name, decided_at, decision_reason, invalidation_cause, target_state,
-		  may_decide, may_cancel, viewer_role
+		  may_decide, may_cancel, viewer_role, new_email
 		  FROM app.list_account_action_requests($1)`, status)
 		if err != nil {
 			return module.Translate(err)
@@ -50,7 +50,7 @@ func (h *Handlers) ListAccountActionRequests(ctx context.Context, req api.ListAc
 			)
 			if err := rows.Scan(&r.Id, &action, &r.Target.UserId, &r.Target.DisplayName, &r.Target.Email, &r.RequestedBy.UserId,
 				&r.RequestedBy.DisplayName, &r.RequestedAt, &st, &decidedBy, &decidedByName, &decidedAt, &r.DecisionReason, &cause,
-				&r.TargetState, &r.MayDecide, &r.MayCancel, &viewer); err != nil {
+				&r.TargetState, &r.MayDecide, &r.MayCancel, &viewer, &r.NewEmail); err != nil {
 				return module.Translate(err)
 			}
 			r.Action = api.AccountActionRequestAction(action)

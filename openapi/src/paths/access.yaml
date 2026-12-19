@@ -83,6 +83,10 @@ _usersManage: &usersManage
   permission: users.manage
   scopes: [branch, all]
   resourceCheck: The user must be in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches.
+_usersRecover: &usersRecover
+  permission: users.recovery.manage
+  scopes: [branch, all]
+  resourceCheck: The user must be in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches (app.current_user_covers_user).
 
 permissions:
   get:
@@ -319,6 +323,83 @@ user-sessions:
       <<: *guarded
       "204": *r204
       "404": *r404
+
+user-trusted-devices:
+  parameters: *userParam
+  delete:
+    operationId: revokeUserDevices
+    tags: [Access]
+    summary: Forget a user's trusted browsers
+    description: >-
+      Ends every trusted browser of the user at once, so their next sign-in asks for two-step
+      verification again (KL-19). Refusals are `403` with `delegation_self`, `not_dominant` or
+      `restricted_actor` (an administrator whose recovery of this account is still open, v16
+      11.17), recorded in the audit log.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: user.trusted_devices_revoked
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+
+user-recovery:
+  parameters: *userParam
+  post:
+    operationId: recoverUserAccount
+    tags: [Access]
+    summary: Recover a user's account
+    description: >-
+      Changes the user's sign-in email, resets their authenticator app, or unlinks their Google
+      account (owner decision D-03, v16 11.13). Needs "Recover user accounts". The user's sessions
+      and trusted browsers end at once, and they are emailed; an email change tells both the old
+      and the new address, and voids reset links sent to the old one. The administrator stays
+      restricted for this account until the user signs in again and confirms (v16 11.17). For an
+      administrator, or someone holding sensitive permissions, a second administrator must approve
+      first, so a request is created instead (`202`). Refusals are `403` with `delegation_self`,
+      `not_dominant` or `restricted_actor`; nothing to change is `409 no_change`; an address that is
+      malformed or already in use is `422`. An invited user is not recovered: send a new invitation.
+    security: *unsafe
+    x-acube-authorization: *usersRecover
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: user.email_changed / user.authenticator_reset / user.google_unlinked / account_action.requested
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/AccountRecovery"
+          example:
+            action: change_email
+            email: asha.new@tenant-a.example
+    responses:
+      <<: *guarded
+      "200":
+        description: Done.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserAccount"
+            example:
+              <<: *userA
+              email: asha.new@tenant-a.example
+      "202":
+        description: A second approval is needed; a request was created.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/PendingRequest"
+            example:
+              requestId: 00000000-0000-7000-8000-0000000217a2
+              status: pending
+      "404": *r404
+      "409": *r409
+      "422": *r422
 
 user-roles:
   parameters: *userParam
@@ -719,6 +800,22 @@ account-action-requests:
                   mayDecide: true
                   mayCancel: false
                   viewerRole: other
+                  newEmail: null
+                - id: 00000000-0000-7000-8000-0000000217a2
+                  action: change_email
+                  target: { userId: 00000000-0000-7000-8000-0000000000a4, displayName: Meera Iyer, email: meera@tenant-a.example }
+                  requestedBy: { userId: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+                  requestedAt: "2026-12-20T05:10:00Z"
+                  status: pending
+                  decidedBy: null
+                  decidedAt: null
+                  decisionReason: null
+                  invalidationCause: null
+                  targetState: 3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=
+                  mayDecide: true
+                  mayCancel: false
+                  viewerRole: other
+                  newEmail: meera.iyer@tenant-a.example
       "422": *r422
 
 account-action-request-approve:

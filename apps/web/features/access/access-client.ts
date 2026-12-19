@@ -45,6 +45,13 @@ export const enableUser = (api: ApiClient, userId: string) =>
   call<Account | Pending>(() => api.POST("/users/{userId}/enable", { params: { path: { userId } } }));
 export const signOutEverywhere = (api: ApiClient, userId: string) =>
   call<undefined>(() => api.DELETE("/users/{userId}/sessions", { params: { path: { userId } } }));
+/** Ends every trusted browser of a person (KL-19): their next sign-in asks for two-step again. */
+export const forgetTrustedBrowsers = (api: ApiClient, userId: string) =>
+  call<undefined>(() => api.DELETE("/users/{userId}/trusted-devices", { params: { path: { userId } } }));
+/** One account recovery (D-03): the account (200) or a request for a second approval (202). */
+export type Recovery = Schemas["AccountRecovery"];
+export const recoverAccount = (api: ApiClient, userId: string, body: Recovery) =>
+  call<Account | Pending>(() => api.POST("/users/{userId}/recovery", { params: { path: { userId } }, body }));
 
 // Signed in now (04-04; IMP-216, KL-75): live sessions within users.view scope.
 export type LiveSession = Schemas["LiveSession"];

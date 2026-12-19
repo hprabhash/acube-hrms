@@ -352,7 +352,7 @@ AccountActionRequest:
     The viewer facts come from the database; the decision operations check every rule again.
   required:
     [id, action, target, requestedBy, requestedAt, status, decidedBy, decidedAt, decisionReason,
-     invalidationCause, targetState, mayDecide, mayCancel, viewerRole]
+     invalidationCause, targetState, mayDecide, mayCancel, viewerRole, newEmail]
   properties:
     id: { type: string, format: uuid }
     action:
@@ -388,6 +388,9 @@ AccountActionRequest:
     viewerRole:
       type: string
       enum: [requester, target, other]
+    newEmail:
+      type: [string, "null"]
+      description: For change_email, the address asked for (D-03); otherwise null.
 AccountActionRequestList:
   type: object
   required: [data]
@@ -483,3 +486,19 @@ GrantInvalidationCause:
   type: string
   description: Why a request lost its binding (v16 11.7, r5 D.8).
   enum: [role_changed, requester_not_entitled, target_removed, branch_removed, recovery, acceptance_check_failed]
+AccountRecovery:
+  type: object
+  description: >-
+    One account recovery (owner decision D-03): change_email needs the new sign-in address;
+    reset_authenticator and unlink_google take nothing else.
+  required: [action]
+  additionalProperties: false
+  properties:
+    action:
+      type: string
+      enum: [change_email, reset_authenticator, unlink_google]
+    email:
+      type: string
+      format: email
+      minLength: 3
+      maxLength: 320

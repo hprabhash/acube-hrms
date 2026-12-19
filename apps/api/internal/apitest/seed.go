@@ -422,8 +422,9 @@ func seedDemoPeople(e *Env) {
 var OrgAdminCodes = []string{"organization.structure.view", "organization.structure.manage", "organization.settings.view",
 	"organization.settings.manage", "holidays.calendar.manage", "holidays.view"}
 
-// AccessAdminCodes are the users and roles permissions of the browser journeys' administrator.
-var AccessAdminCodes = []string{"users.view", "users.manage", "access.roles.view", "access.roles.assign"}
+// AccessAdminCodes are the users and roles permissions of the browser journeys' administrator,
+// with "Recover user accounts" (D-03), which the Organization admin role holds by default.
+var AccessAdminCodes = []string{"users.view", "users.manage", "users.recovery.manage", "access.roles.view", "access.roles.assign"}
 
 // EmployeeAdminCodes are the employee-record, invitation and bank permissions of the
 // journeys' administrator and the demo's Asha (S6a, S6b). The bank codes are sensitive; the

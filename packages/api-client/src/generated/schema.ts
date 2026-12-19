@@ -8063,6 +8063,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/users/{userId}/recovery": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Recover a user's account
+         * @description Changes the user's sign-in email, resets their authenticator app, or unlinks their Google account (owner decision D-03, v16 11.13). Needs "Recover user accounts". The user's sessions and trusted browsers end at once, and they are emailed; an email change tells both the old and the new address, and voids reset links sent to the old one. The administrator stays restricted for this account until the user signs in again and confirms (v16 11.17). For an administrator, or someone holding sensitive permissions, a second administrator must approve first, so a request is created instead (`202`). Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor`; nothing to change is `409 no_change`; an address that is malformed or already in use is `422`. An invited user is not recovered: send a new invitation.
+         */
+        readonly post: operations["recoverUserAccount"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/users/{userId}/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -8129,6 +8151,28 @@ export type paths = {
          * @description Revokes all of the user's sessions immediately. Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor`, recorded in the audit log.
          */
         readonly delete: operations["revokeUserSessions"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/users/{userId}/trusted-devices": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Forget a user's trusted browsers
+         * @description Ends every trusted browser of the user at once, so their next sign-in asks for two-step verification again (KL-19). Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor` (an administrator whose recovery of this account is still open, v16 11.17), recorded in the audit log.
+         */
+        readonly delete: operations["revokeUserDevices"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -8327,6 +8371,8 @@ export type components = {
             readonly mayCancel: boolean;
             /** @description The caller may approve or reject it. */
             readonly mayDecide: boolean;
+            /** @description For change_email, the address asked for (D-03); otherwise null. */
+            readonly newEmail: string | null;
             /** Format: date-time */
             readonly requestedAt: string;
             readonly requestedBy: components["schemas"]["RequestPerson"];
@@ -8345,6 +8391,13 @@ export type components = {
         };
         readonly AccountActionRequestList: {
             readonly data: readonly components["schemas"]["AccountActionRequest"][];
+        };
+        /** @description One account recovery (owner decision D-03): change_email needs the new sign-in address; reset_authenticator and unlink_google take nothing else. */
+        readonly AccountRecovery: {
+            /** @enum {string} */
+            readonly action: "change_email" | "reset_authenticator" | "unlink_google";
+            /** Format: email */
+            readonly email?: string;
         };
         /** @enum {string} */
         readonly AccountType: "savings" | "current" | "salary";
@@ -16007,7 +16060,32 @@ export interface operations {
                      *           "targetState": "3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=",
                      *           "mayDecide": true,
                      *           "mayCancel": false,
-                     *           "viewerRole": "other"
+                     *           "viewerRole": "other",
+                     *           "newEmail": null
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000217a2",
+                     *           "action": "change_email",
+                     *           "target": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a4",
+                     *             "displayName": "Meera Iyer",
+                     *             "email": "meera@tenant-a.example"
+                     *           },
+                     *           "requestedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "requestedAt": "2026-12-20T05:10:00Z",
+                     *           "status": "pending",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "decisionReason": null,
+                     *           "invalidationCause": null,
+                     *           "targetState": "3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=",
+                     *           "mayDecide": true,
+                     *           "mayCancel": false,
+                     *           "viewerRole": "other",
+                     *           "newEmail": "meera.iyer@tenant-a.example"
                      *         }
                      *       ]
                      *     }
@@ -45092,6 +45170,77 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly recoverUserAccount: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "action": "change_email",
+                 *       "email": "asha.new@tenant-a.example"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AccountRecovery"];
+            };
+        };
+        readonly responses: {
+            /** @description Done. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a1",
+                     *       "email": "asha.new@tenant-a.example",
+                     *       "displayName": "Asha A",
+                     *       "status": "active",
+                     *       "disabledAt": null,
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "twoStepEnabled": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["UserAccount"];
+                };
+            };
+            /** @description A second approval is needed; a request was created. */
+            readonly 202: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "requestId": "00000000-0000-7000-8000-0000000217a2",
+                     *       "status": "pending"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PendingRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listUserRoles: {
         readonly parameters: {
             readonly query?: never;
@@ -45236,6 +45385,25 @@ export interface operations {
         };
     };
     readonly revokeUserSessions: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly userId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly revokeUserDevices: {
         readonly parameters: {
             readonly query?: never;
             readonly header?: never;

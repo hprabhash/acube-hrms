@@ -156,6 +156,9 @@ func (s *ConsoleSender) Send(_ context.Context, m email.Message) (email.Result, 
 	case "notification":
 		// IMP-135: the subject and the sign-in link only; the body (intro and title) is not printed.
 		line = fmt.Sprintf("notification for %s: %q %s%s", m.To.Email, m.Data["subject"], s.Origin, m.Data["link"])
+	case "email_changed_notice":
+		// Z-05 (D-03): the old address is told its sign-in email was changed; no link.
+		line = fmt.Sprintf("sign-in email change notice for %s", m.To.Email)
 	case "template_test":
 		// IMP-150: a test of a template, to the administrator who sent it; the subject only.
 		line = fmt.Sprintf("template test for %s: %q", m.To.Email, m.Data["subject"])

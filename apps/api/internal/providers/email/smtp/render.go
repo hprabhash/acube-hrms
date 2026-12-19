@@ -84,6 +84,15 @@ func Render(m email.Message, origin string) (Rendered, error) {
 			Body: "A new invitation to be your company's first administrator was sent to you in a separate email. " +
 				"Earlier invitation links no longer work." + footer,
 		}, nil
+	case "email_changed_notice":
+		// Z-05 (D-03): sent to the old address when an administrator changed the sign-in email.
+		// No link, and the new address is never named.
+		return Rendered{
+			Subject: "Your HR portal sign-in email was changed",
+			Body: "An administrator of your company changed the email you use to sign in to the HR portal. " +
+				"This address no longer signs in, and every session was signed out.\n\n" +
+				"If you did not expect this, contact your administrator at once." + footer,
+		}, nil
 	case "notification", "template_test", "email_test":
 		subject := strings.TrimSpace(spaceRE.ReplaceAllString(m.Data["subject"], " "))
 		intro := strings.TrimSpace(m.Data["intro"])

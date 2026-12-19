@@ -3183,3 +3183,26 @@ See `docs/testing/TEST_REPORT.md`.
   - The full database suite (`db/scripts/test.sh`, 140 files): ALL DATABASE TESTS PASSED.
   - The data dictionary was regenerated (00107).
   - The full Go integration suite (`go test -tags integration -count=1 -p 2 -timeout 30m ./...`): all 64 packages ok, against the template at version 107.
+
+## Z-05 (D-03; KL-18, KL-19, KL-24), 2026-12-20
+
+- **Red first:**
+  - Database: test 130 failed before 00108 ("Recover user accounts is a sensitive company permission": got NULL).
+  - Go integration: TestAccountRecovery and TestForgetTrustedBrowsers got 404 (operation not served) before the handlers.
+  - Web: four new users-roles tests failed (no "Forget trusted browsers" or "Recover account"), and the security-requests test failed with no "New sign-in email".
+  - Go unit: the render test failed before the `email_changed_notice` template.
+- **Green:**
+  - Database tests 130, 10, 14, 16, 28, 29, 30, 32, 33, 42, 84 and 120 against 00108.
+  - Go: TestAccountRecovery and TestForgetTrustedBrowsers; the smtp render test; vet with and without the integration tag.
+  - Web: users-roles.test.tsx (29) and security-requests.test.tsx (17); tsc and eslint clean.
+  - Real API: e2e/real-api/access.spec.ts on desktop-light and mobile-dark (2 passed). The first run failed because the browser journeys' test role lacked the new code. It was added to `apitest.AccessAdminCodes`, as the Organization admin role holds it.
+  - The permission-code, audit-name, query and contract checks.
+- **Changed tests:**
+  - Test 29 asserted ACB02 for `change_email` (no approved code). It now asserts a malformed address is refused; test 130 covers the recoveries.
+  - Tests 32, 33 and 42 wrote `change_email` restriction rows without an address, which the new required `set_email` refuses. Each now supplies one. In test 33 it is the same address its request names, so its Step B refusal is unchanged.
+  - Test 84 lists the two new mandatory security emails. Tests 10, 14 and 16 list the new function, permission and audit names.
+  - Test 25 pins every default use right; it now lists the Organization admin's `users.recovery.manage`.
+- **Full runs:**
+  - `bash db/scripts/test.sh`: 130 test files (129 passed) and 11 structural checks; the migrations went up, down to zero and up again, and every Down guard refused a non-test database. Test 25 failed on the first run (its pinned default rights did not yet list the new right). It was fixed and then passed alone against the same template.
+  - Data dictionary regenerated; `check-sqlc.sh`: 141 queries type-check.
+  - Full Go integration suite (`go test -tags integration -count=1 -p 2 ./...`): 63 packages passed. `internal/access` failed in TestPermissionsAndRoles, which pins the catalogue at 55 codes and the Organization admin's may-assign list at 55. Both now pin 56 and assert that `users.recovery.manage` is sensitive. The package was then rerun alone and passed.

@@ -124,8 +124,10 @@ SET session_replication_role = replica;
 INSERT INTO account_action_requests (id, tenant_id, actor_user_id, target_user_id, action, change, target_rights_digest, status, decided_by, decided_at)
 VALUES ('00000000-0000-7000-8000-000000000e41', :'tx', :'v2', :'m1', 'change_email', '{"email":"Old-Recovered@sigma.example"}', decode(repeat('00', 32), 'hex'), 'approved', :'v1', now());
 SET session_replication_role = origin;
-INSERT INTO recovery_restrictions (id, tenant_id, target_user_id, actor_user_id, account_action_request_id, action, baseline_epoch)
-SELECT '00000000-0000-7000-8000-000000000e32', :'tx', :'m1', :'v2', '00000000-0000-7000-8000-000000000e41', 'change_email', credential_epoch FROM users WHERE id = :'m1';
+-- 00108 (KL-24): the restriction keeps the address the recovery set; Step B reads it there.
+INSERT INTO recovery_restrictions (id, tenant_id, target_user_id, actor_user_id, account_action_request_id, action, baseline_epoch, set_email)
+SELECT '00000000-0000-7000-8000-000000000e32', :'tx', :'m1', :'v2', '00000000-0000-7000-8000-000000000e41', 'change_email', credential_epoch,
+       'Old-Recovered@sigma.example' FROM users WHERE id = :'m1';
 SELECT pg_temp.sign_in(:'m1') AS s2 \gset
 SELECT id AS a2 FROM clearance_attempts WHERE target_user_id = :'m1' AND status = 'pending' \gset
 SELECT pg_temp.assert_eq((SELECT email_changed_by_recovery FROM clearance_attempts WHERE id = :'a2')::text, 'true', 'the attempt knows of the email recovery');

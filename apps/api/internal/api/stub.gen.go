@@ -1860,6 +1860,10 @@ func (Unserved) EnableUser(context.Context, EnableUserRequestObject) (EnableUser
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RecoverUserAccount(context.Context, RecoverUserAccountRequestObject) (RecoverUserAccountResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListUserRoles(context.Context, ListUserRolesRequestObject) (ListUserRolesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1873,5 +1877,9 @@ func (Unserved) RevokeUserRole(context.Context, RevokeUserRoleRequestObject) (Re
 }
 
 func (Unserved) RevokeUserSessions(context.Context, RevokeUserSessionsRequestObject) (RevokeUserSessionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RevokeUserDevices(context.Context, RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

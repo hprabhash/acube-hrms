@@ -111,6 +111,7 @@ var descriptions = map[string]string{
 	"access.roles.assign":           "Grant and remove roles",
 	"users.view":                    "View sign-in accounts",
 	"users.manage":                  "Disable and enable sign-in, and sign people out",
+	"users.recovery.manage":         "Recover accounts: change a sign-in email, reset an authenticator, unlink Google",
 	"employees.directory.view":      "See the employee directory",
 	"employees.records.view":        "View employee records",
 	"employees.records.manage":      "Edit employee records",

@@ -59,34 +59,34 @@ func (e AccessoryOutcome) Valid() bool {
 
 // Defines values for AccountActionRequestAction.
 const (
-	ChangeEmail           AccountActionRequestAction = "change_email"
-	ClearProtection       AccountActionRequestAction = "clear_protection"
-	ContainDisable        AccountActionRequestAction = "contain_disable"
-	ContainRevokeDevices  AccountActionRequestAction = "contain_revoke_devices"
-	ContainRevokeSessions AccountActionRequestAction = "contain_revoke_sessions"
-	Reactivate            AccountActionRequestAction = "reactivate"
-	ResetAuthenticator    AccountActionRequestAction = "reset_authenticator"
-	UnlinkGoogle          AccountActionRequestAction = "unlink_google"
+	AccountActionRequestActionChangeEmail           AccountActionRequestAction = "change_email"
+	AccountActionRequestActionClearProtection       AccountActionRequestAction = "clear_protection"
+	AccountActionRequestActionContainDisable        AccountActionRequestAction = "contain_disable"
+	AccountActionRequestActionContainRevokeDevices  AccountActionRequestAction = "contain_revoke_devices"
+	AccountActionRequestActionContainRevokeSessions AccountActionRequestAction = "contain_revoke_sessions"
+	AccountActionRequestActionReactivate            AccountActionRequestAction = "reactivate"
+	AccountActionRequestActionResetAuthenticator    AccountActionRequestAction = "reset_authenticator"
+	AccountActionRequestActionUnlinkGoogle          AccountActionRequestAction = "unlink_google"
 )
 
 // Valid indicates whether the value is a known member of the AccountActionRequestAction enum.
 func (e AccountActionRequestAction) Valid() bool {
 	switch e {
-	case ChangeEmail:
+	case AccountActionRequestActionChangeEmail:
 		return true
-	case ClearProtection:
+	case AccountActionRequestActionClearProtection:
 		return true
-	case ContainDisable:
+	case AccountActionRequestActionContainDisable:
 		return true
-	case ContainRevokeDevices:
+	case AccountActionRequestActionContainRevokeDevices:
 		return true
-	case ContainRevokeSessions:
+	case AccountActionRequestActionContainRevokeSessions:
 		return true
-	case Reactivate:
+	case AccountActionRequestActionReactivate:
 		return true
-	case ResetAuthenticator:
+	case AccountActionRequestActionResetAuthenticator:
 		return true
-	case UnlinkGoogle:
+	case AccountActionRequestActionUnlinkGoogle:
 		return true
 	default:
 		return false
@@ -156,6 +156,27 @@ func (e AccountActionRequestViewerRole) Valid() bool {
 	case AccountActionRequestViewerRoleRequester:
 		return true
 	case AccountActionRequestViewerRoleTarget:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccountRecoveryAction.
+const (
+	AccountRecoveryActionChangeEmail        AccountRecoveryAction = "change_email"
+	AccountRecoveryActionResetAuthenticator AccountRecoveryAction = "reset_authenticator"
+	AccountRecoveryActionUnlinkGoogle       AccountRecoveryAction = "unlink_google"
+)
+
+// Valid indicates whether the value is a known member of the AccountRecoveryAction enum.
+func (e AccountRecoveryAction) Valid() bool {
+	switch e {
+	case AccountRecoveryActionChangeEmail:
+		return true
+	case AccountRecoveryActionResetAuthenticator:
+		return true
+	case AccountRecoveryActionUnlinkGoogle:
 		return true
 	default:
 		return false
@@ -5099,7 +5120,10 @@ type AccountActionRequest struct {
 	MayCancel bool `json:"mayCancel"`
 
 	// MayDecide The caller may approve or reject it.
-	MayDecide   bool                       `json:"mayDecide"`
+	MayDecide bool `json:"mayDecide"`
+
+	// NewEmail For change_email, the address asked for (D-03); otherwise null.
+	NewEmail    *string                    `json:"newEmail"`
 	RequestedAt time.Time                  `json:"requestedAt"`
 	RequestedBy RequestPerson              `json:"requestedBy"`
 	Status      AccountActionRequestStatus `json:"status"`
@@ -5130,6 +5154,15 @@ type AccountActionRequestViewerRole string
 type AccountActionRequestList struct {
 	Data []AccountActionRequest `json:"data"`
 }
+
+// AccountRecovery One account recovery (owner decision D-03): change_email needs the new sign-in address; reset_authenticator and unlink_google take nothing else.
+type AccountRecovery struct {
+	Action AccountRecoveryAction `json:"action"`
+	Email  *openapi_types.Email  `json:"email,omitempty"`
+}
+
+// AccountRecoveryAction defines model for AccountRecovery.Action.
+type AccountRecoveryAction string
 
 // AccountType defines model for AccountType.
 type AccountType string
@@ -15791,6 +15824,9 @@ type ReopenTimesheetWeekJSONRequestBody = TimesheetReopen
 // DisableUserJSONRequestBody defines body for DisableUser for application/json ContentType.
 type DisableUserJSONRequestBody = DisableUserRequest
 
+// RecoverUserAccountJSONRequestBody defines body for RecoverUserAccount for application/json ContentType.
+type RecoverUserAccountJSONRequestBody = AccountRecovery
+
 // GrantUserRoleJSONRequestBody defines body for GrantUserRole for application/json ContentType.
 type GrantUserRoleJSONRequestBody = UserRoleCreate
 
@@ -17286,6 +17322,9 @@ type ServerInterface interface {
 	// EnableUser Enable sign-in
 	// (POST /users/{userId}/enable)
 	EnableUser(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// RecoverUserAccount Recover a user's account
+	// (POST /users/{userId}/recovery)
+	RecoverUserAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// ListUserRoles A user's roles
 	// (GET /users/{userId}/roles)
 	ListUserRoles(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
@@ -17298,6 +17337,9 @@ type ServerInterface interface {
 	// RevokeUserSessions Sign a user out everywhere
 	// (DELETE /users/{userId}/sessions)
 	RevokeUserSessions(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// RevokeUserDevices Forget a user's trusted browsers
+	// (DELETE /users/{userId}/trusted-devices)
+	RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -20081,6 +20123,12 @@ func (_ Unimplemented) EnableUser(w http.ResponseWriter, r *http.Request, userId
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RecoverUserAccount Recover a user's account
+// (POST /users/{userId}/recovery)
+func (_ Unimplemented) RecoverUserAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListUserRoles A user's roles
 // (GET /users/{userId}/roles)
 func (_ Unimplemented) ListUserRoles(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
@@ -20102,6 +20150,12 @@ func (_ Unimplemented) RevokeUserRole(w http.ResponseWriter, r *http.Request, us
 // RevokeUserSessions Sign a user out everywhere
 // (DELETE /users/{userId}/sessions)
 func (_ Unimplemented) RevokeUserSessions(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevokeUserDevices Forget a user's trusted browsers
+// (DELETE /users/{userId}/trusted-devices)
+func (_ Unimplemented) RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34949,6 +35003,32 @@ func (siw *ServerInterfaceWrapper) EnableUser(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// RecoverUserAccount operation middleware
+func (siw *ServerInterfaceWrapper) RecoverUserAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecoverUserAccount(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUserRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListUserRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -35077,6 +35157,32 @@ func (siw *ServerInterfaceWrapper) RevokeUserSessions(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RevokeUserSessions(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevokeUserDevices operation middleware
+func (siw *ServerInterfaceWrapper) RevokeUserDevices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", chi.URLParam(r, "userId"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevokeUserDevices(w, r, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35412,6 +35518,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/users/{userId}/sessions", wrapper.RevokeUserSessions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/users/{userId}/trusted-devices", wrapper.RevokeUserDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/users/{userId}/recovery", wrapper.RecoverUserAccount)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/users/{userId}/roles", wrapper.ListUserRoles)
@@ -133173,6 +133285,279 @@ func (response EnableUserdefaultApplicationProblemPlusJSONResponse) VisitEnableU
 	return err
 }
 
+type RecoverUserAccountRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+	Body   *RecoverUserAccountJSONRequestBody
+}
+
+type RecoverUserAccountResponseObject interface {
+	VisitRecoverUserAccountResponse(w http.ResponseWriter) error
+}
+
+type RecoverUserAccount200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RecoverUserAccount200JSONResponse struct {
+	Body    UserAccount
+	Headers RecoverUserAccount200ResponseHeaders
+}
+
+func (response RecoverUserAccount200JSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount202ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RecoverUserAccount202JSONResponse struct {
+	Body    PendingRequest
+	Headers RecoverUserAccount202ResponseHeaders
+}
+
+func (response RecoverUserAccount202JSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecoverUserAccount401ApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecoverUserAccount403ApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecoverUserAccount404ApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RecoverUserAccount409ApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RecoverUserAccount422ApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccount429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RecoverUserAccount429ApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecoverUserAccountdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RecoverUserAccountdefaultApplicationProblemPlusJSONResponse) VisitRecoverUserAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListUserRolesRequestObject struct {
 	UserId openapi_types.UUID `json:"userId"`
 }
@@ -134021,6 +134406,184 @@ type RevokeUserSessionsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response RevokeUserSessionsdefaultApplicationProblemPlusJSONResponse) VisitRevokeUserSessionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserDevicesRequestObject struct {
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+type RevokeUserDevicesResponseObject interface {
+	VisitRevokeUserDevicesResponse(w http.ResponseWriter) error
+}
+
+type RevokeUserDevices204Response = NoContentResponse
+
+func (response RevokeUserDevices204Response) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RevokeUserDevices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeUserDevices401ApplicationProblemPlusJSONResponse) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserDevices403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeUserDevices403ApplicationProblemPlusJSONResponse) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserDevices404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeUserDevices404ApplicationProblemPlusJSONResponse) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserDevices429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RevokeUserDevices429ApplicationProblemPlusJSONResponse) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevokeUserDevicesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevokeUserDevicesdefaultApplicationProblemPlusJSONResponse) VisitRevokeUserDevicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -135432,6 +135995,9 @@ type StrictServerInterface interface {
 	// EnableUser Enable sign-in
 	// (POST /users/{userId}/enable)
 	EnableUser(ctx context.Context, request EnableUserRequestObject) (EnableUserResponseObject, error)
+	// RecoverUserAccount Recover a user's account
+	// (POST /users/{userId}/recovery)
+	RecoverUserAccount(ctx context.Context, request RecoverUserAccountRequestObject) (RecoverUserAccountResponseObject, error)
 	// ListUserRoles A user's roles
 	// (GET /users/{userId}/roles)
 	ListUserRoles(ctx context.Context, request ListUserRolesRequestObject) (ListUserRolesResponseObject, error)
@@ -135444,6 +136010,9 @@ type StrictServerInterface interface {
 	// RevokeUserSessions Sign a user out everywhere
 	// (DELETE /users/{userId}/sessions)
 	RevokeUserSessions(ctx context.Context, request RevokeUserSessionsRequestObject) (RevokeUserSessionsResponseObject, error)
+	// RevokeUserDevices Forget a user's trusted browsers
+	// (DELETE /users/{userId}/trusted-devices)
+	RevokeUserDevices(ctx context.Context, request RevokeUserDevicesRequestObject) (RevokeUserDevicesResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -148665,6 +149234,39 @@ func (sh *strictHandler) EnableUser(w http.ResponseWriter, r *http.Request, user
 	}
 }
 
+// RecoverUserAccount operation middleware
+func (sh *strictHandler) RecoverUserAccount(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request RecoverUserAccountRequestObject
+
+	request.UserId = userId
+
+	var body RecoverUserAccountJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecoverUserAccount(ctx, request.(RecoverUserAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecoverUserAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecoverUserAccountResponseObject); ok {
+		if err := validResponse.VisitRecoverUserAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListUserRoles operation middleware
 func (sh *strictHandler) ListUserRoles(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	var request ListUserRolesRequestObject
@@ -148771,6 +149373,32 @@ func (sh *strictHandler) RevokeUserSessions(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RevokeUserSessionsResponseObject); ok {
 		if err := validResponse.VisitRevokeUserSessionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevokeUserDevices operation middleware
+func (sh *strictHandler) RevokeUserDevices(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request RevokeUserDevicesRequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevokeUserDevices(ctx, request.(RevokeUserDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevokeUserDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevokeUserDevicesResponseObject); ok {
+		if err := validResponse.VisitRevokeUserDevicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

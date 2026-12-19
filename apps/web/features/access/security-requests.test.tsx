@@ -206,6 +206,7 @@ const action = (over: Req = {}) => ({
   mayDecide: true,
   mayCancel: false,
   viewerRole: "other",
+  newEmail: null,
   ...over,
 });
 
@@ -248,6 +249,17 @@ describe("SecurityRequestsPanel: account actions", () => {
     expect((await screen.findByRole("status")).textContent).toBe("Approved. Karthik Raman can sign in again.");
     expect(calls.find((c) => c.method === "POST")!.body).toEqual({ targetState: "c3RhdGU=" });
     expect(calls.some((c) => c.url === "/role-grant-requests")).toBe(false);
+  });
+
+  // Z-05 (D-03): an email recovery shows the address asked for; approving tells both addresses.
+  it("shows the new sign-in email an email recovery asks for", async () => {
+    const { api } = both([], [action({ action: "change_email", newEmail: "karthik.r@acube.example" })]);
+    render(<SecurityRequestsPanel api={api} timeZone="Asia/Kolkata" grants={false} actions />);
+    await userEvent.click(await screen.findByRole("button", { name: "Review Change the sign-in email for Karthik Raman" }));
+    const sheet = await screen.findByRole("dialog", { name: "Change the sign-in email for Karthik Raman" });
+    expect(within(sheet).getByText("New sign-in email")).toBeTruthy();
+    expect(within(sheet).getByText("karthik.r@acube.example")).toBeTruthy();
+    expect(within(sheet).getByText(/signed out everywhere and emailed/)).toBeTruthy();
   });
 
   it("explains a stale state and an invalidated request in account terms", async () => {

@@ -5769,6 +5769,186 @@
     }
    }
   },
+  "/users/{userId}/trusted-devices": {
+   "parameters": [
+    {
+     "name": "userId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "delete": {
+    "operationId": "revokeUserDevices",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Forget a user's trusted browsers",
+    "description": "Ends every trusted browser of the user at once, so their next sign-in asks for two-step verification again (KL-19). Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor` (an administrator whose recovery of this account is still open, v16 11.17), recorded in the audit log.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "users.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The user must be in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "user.trusted_devices_revoked",
+    "responses": {
+     "204": {
+      "$ref": "#/components/responses/NoContent"
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/users/{userId}/recovery": {
+   "parameters": [
+    {
+     "name": "userId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "recoverUserAccount",
+    "tags": [
+     "Access"
+    ],
+    "summary": "Recover a user's account",
+    "description": "Changes the user's sign-in email, resets their authenticator app, or unlinks their Google account (owner decision D-03, v16 11.13). Needs \"Recover user accounts\". The user's sessions and trusted browsers end at once, and they are emailed; an email change tells both the old and the new address, and voids reset links sent to the old one. The administrator stays restricted for this account until the user signs in again and confirms (v16 11.17). For an administrator, or someone holding sensitive permissions, a second administrator must approve first, so a request is created instead (`202`). Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor`; nothing to change is `409 no_change`; an address that is malformed or already in use is `422`. An invited user is not recovered: send a new invitation.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "users.recovery.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The user must be in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches (app.current_user_covers_user)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "user.email_changed / user.authenticator_reset / user.google_unlinked / account_action.requested",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AccountRecovery"
+       },
+       "example": {
+        "action": "change_email",
+        "email": "asha.new@tenant-a.example"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/UserAccount"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000a1",
+         "email": "asha.new@tenant-a.example",
+         "displayName": "Asha A",
+         "status": "active",
+         "disabledAt": null,
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "twoStepEnabled": false
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "A second approval is needed; a request was created.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PendingRequest"
+        },
+        "example": {
+         "requestId": "00000000-0000-7000-8000-0000000217a2",
+         "status": "pending"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/users/{userId}/roles": {
    "parameters": [
     {
@@ -6234,7 +6414,32 @@
            "targetState": "3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=",
            "mayDecide": true,
            "mayCancel": false,
-           "viewerRole": "other"
+           "viewerRole": "other",
+           "newEmail": null
+          },
+          {
+           "id": "00000000-0000-7000-8000-0000000217a2",
+           "action": "change_email",
+           "target": {
+            "userId": "00000000-0000-7000-8000-0000000000a4",
+            "displayName": "Meera Iyer",
+            "email": "meera@tenant-a.example"
+           },
+           "requestedBy": {
+            "userId": "00000000-0000-7000-8000-0000000000a1",
+            "displayName": "Asha A"
+           },
+           "requestedAt": "2026-12-20T05:10:00Z",
+           "status": "pending",
+           "decidedBy": null,
+           "decidedAt": null,
+           "decisionReason": null,
+           "invalidationCause": null,
+           "targetState": "3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q2+7w3q0=",
+           "mayDecide": true,
+           "mayCancel": false,
+           "viewerRole": "other",
+           "newEmail": "meera.iyer@tenant-a.example"
           }
          ]
         }
@@ -51020,6 +51225,30 @@
      }
     }
    },
+   "AccountRecovery": {
+    "type": "object",
+    "description": "One account recovery (owner decision D-03): change_email needs the new sign-in address; reset_authenticator and unlink_google take nothing else.",
+    "required": [
+     "action"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "change_email",
+       "reset_authenticator",
+       "unlink_google"
+      ]
+     },
+     "email": {
+      "type": "string",
+      "format": "email",
+      "minLength": 3,
+      "maxLength": 320
+     }
+    }
+   },
    "UserRole": {
     "type": "object",
     "required": [
@@ -51244,7 +51473,8 @@
      "targetState",
      "mayDecide",
      "mayCancel",
-     "viewerRole"
+     "viewerRole",
+     "newEmail"
     ],
     "properties": {
      "id": {
@@ -51356,6 +51586,13 @@
        "target",
        "other"
       ]
+     },
+     "newEmail": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "For change_email, the address asked for (D-03); otherwise null."
      }
     }
    },
@@ -72752,6 +72989,10 @@
   "users.manage": {
    "description": "Disable and enable sign-in and revoke sessions.",
    "matrix": "Users: enable/disable sign-in, sessions (E)"
+  },
+  "users.recovery.manage": {
+   "description": "Recover user accounts: change a person's sign-in email, reset their authenticator app or unlink their Google account; an administrator's or a sensitive holder's account needs a second administrator (owner decision D-03). Sensitive.",
+   "matrix": "Users: recover accounts (Organization admin only, D-03)"
   },
   "employees.directory.view": {
    "description": "See the employee directory.",

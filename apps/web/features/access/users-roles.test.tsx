@@ -377,6 +377,98 @@ describe("PeoplePanel", () => {
     expect(calls.some((c) => c.method === "DELETE" && c.url === "/users/u-chitra/sessions")).toBe(true);
   });
 
+  // Z-05 (D-03, KL-19): forgetting trusted browsers and the three account recoveries.
+  it("forgets a person's trusted browsers after confirming, and shows a refusal", async () => {
+    let refuse = true;
+    const { api, calls } = server({
+      on: (c) => (c.url.endsWith("/trusted-devices") ? (refuse ? [403, { status: 403, code: "restricted_actor" }] : [204]) : undefined),
+    });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Forget trusted browsers" }));
+    let dialog = screen.getByRole("dialog", { name: "Forget Chitra C's trusted browsers?" });
+    await user.click(within(dialog).getByRole("button", { name: "Forget trusted browsers" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/recovery is open/);
+    refuse = false;
+    await user.click(within(dialog).getByRole("button", { name: "Forget trusted browsers" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/two-step verification again/);
+    expect(calls.filter((c) => c.method === "DELETE" && c.url === "/users/u-chitra/trusted-devices")).toHaveLength(2);
+    dialog = screen.queryByRole("dialog", { name: "Forget Chitra C's trusted browsers?" }) as HTMLElement;
+    expect(dialog).toBeNull();
+  });
+
+  it("offers account recovery only with Recover user accounts, never on yourself or an invited person", async () => {
+    const { api } = server();
+    const { unmount } = render(<PeoplePanel api={api} selfId="u-asha" />);
+    let opened = await openPerson("Chitra C");
+    await within(opened.panel).findByRole("button", { name: "Disable sign-in" });
+    expect(within(opened.panel).queryByRole("button", { name: "Recover account" })).toBeNull();
+    unmount();
+    render(<PeoplePanel api={api} selfId="u-asha" canRecover />);
+    opened = await openPerson("Asha A");
+    expect(within(opened.panel).queryByRole("button", { name: "Recover account" })).toBeNull();
+    await opened.user.click(screen.getByRole("button", { name: "Open Dev D" }));
+    const devPanel = await screen.findByRole("region", { name: "Dev D's access" });
+    expect(within(devPanel).queryByRole("button", { name: "Recover account" })).toBeNull();
+  });
+
+  it("changes a sign-in email: the address is checked, a refusal is shown, and the new address is shown", async () => {
+    let answer: Reply = [422, { status: 422, code: "validation_failed", errors: [{ pointer: "/email", code: "invalid" }] }];
+    const { api, calls } = server({ on: (c) => (c.url.endsWith("/recovery") ? answer : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" canRecover />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Recover account" }));
+    const dialog = screen.getByRole("dialog", { name: "Recover Chitra C's account" });
+    expect(within(dialog).getByText(/signed out everywhere/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("radio", { name: "Change sign-in email" }));
+    await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
+    expect(within(dialog).getByText("Enter the new email address.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("New sign-in email"), "chitra.new@acube.example");
+    await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/can't be used/);
+    answer = [200, { ...chitra, email: "chitra.new@acube.example" }];
+    await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/sign-in email was changed.*old and the new address/);
+    expect(within(panel).getByText(/chitra\.new@acube\.example/)).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith("/recovery")).at(-1)?.body).toEqual({ action: "change_email", email: "chitra.new@acube.example" });
+  });
+
+  it("resets an authenticator or unlinks Google; a protected person's recovery waits for a second administrator", async () => {
+    let answer: Reply = [202, { requestId: "req-9", status: "pending" }];
+    const { api, calls } = server({ on: (c) => (c.url.endsWith("/recovery") ? answer : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" canRecover />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Recover account" }));
+    let dialog = screen.getByRole("dialog", { name: "Recover Chitra C's account" });
+    await user.click(within(dialog).getByRole("radio", { name: "Reset authenticator app" }));
+    await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/needs a second approval/);
+    answer = [409, { status: 409, code: "no_change" }];
+    await user.click(within(panel).getByRole("button", { name: "Recover account" }));
+    dialog = screen.getByRole("dialog", { name: "Recover Chitra C's account" });
+    await user.click(within(dialog).getByRole("radio", { name: "Unlink Google account" }));
+    await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/nothing to recover/i);
+    answer = [200, chitra];
+    await user.click(within(dialog).getByRole("button", { name: "Recover account" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/Google account was unlinked/);
+    expect(calls.filter((c) => c.url.endsWith("/recovery")).map((c) => c.body)).toEqual([
+      { action: "reset_authenticator" },
+      { action: "unlink_google" },
+      { action: "unlink_google" },
+    ]);
+  });
+
+  it("the recovery dialog has no accessibility violations", async () => {
+    const { api } = server();
+    render(<PeoplePanel api={api} selfId="u-asha" canRecover />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Recover account" }));
+    const dialog = screen.getByRole("dialog", { name: "Recover Chitra C's account" });
+    await user.click(within(dialog).getByRole("radio", { name: "Change sign-in email" }));
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
   // Review CL-S3-1 findings.
   it("tells a stale request apart from a repeat (409 codes)", async () => {
     const { api } = server({ on: (c) => (c.method === "POST" ? [409, { status: 409, code: "invalidated" }] : undefined) });

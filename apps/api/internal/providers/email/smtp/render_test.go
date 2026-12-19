@@ -30,6 +30,13 @@ func TestRenderAccountEmails(t *testing.T) {
 	if err != nil || !strings.Contains(r.Body, "no longer work") {
 		t.Fatalf("notice: %v %+v", err, r)
 	}
+	// Z-05 (D-03): the notice to the old address after an administrator changed the sign-in
+	// email. It carries no link and never names the new address.
+	r, err = smtp.Render(email.Message{Template: "email_changed_notice", Data: map[string]string{"notice": "email_changed"}}, origin)
+	if err != nil || !strings.Contains(r.Body, "changed the email you use to sign in") || !strings.Contains(r.Body, "contact your administrator") ||
+		strings.Contains(r.Body, "http") || !strings.Contains(r.Subject, "sign-in email was changed") {
+		t.Fatalf("email change notice: %v %+v", err, r)
+	}
 	for _, tok := range []string{"", "short", "has space " + token, token + "\r\nX: y", strings.Repeat("a", 600)} {
 		if _, err := smtp.Render(email.Message{Template: "password_reset", Data: map[string]string{"token": tok}}, origin); !errors.Is(err, email.ErrPermanent) {
 			t.Fatalf("token %q: %v", tok, err)

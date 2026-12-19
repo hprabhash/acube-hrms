@@ -58,6 +58,8 @@ const designSensitive = new Set([
   // Appraisals (IMP-182): appraisals.manage reads confidential appraisals and ratings (00088 seeds it
   // sensitive; this list had not been updated, found while running IMP-185's gates).
   "appraisals.manage",
+  // Account recovery (Z-05): owner decision D-03 makes "Recover user accounts" sensitive.
+  "users.recovery.manage",
 ]);
 
 const failures = [];
