@@ -36,3 +36,6 @@ func (x problem) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) erro
 func (x problem) VisitSetPrimaryBankAccountResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitVerifyBankAccountResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitCloseBankAccountResponse(w http.ResponseWriter) error      { return x.Write(w) }
+
+func (x problem) VisitListMyTeamResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetMyTeamMemberResponse(w http.ResponseWriter) error { return x.Write(w) }

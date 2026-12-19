@@ -6562,3 +6562,24 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db test 140, red first: before 00118 every row was claimed;
   - TestMailSkipsDisabledUsersAndSuspendedCompanies, over SMTP;
   - integrations-page.test, red first: the card's reasons.
+
+## IMP-238 — Z-11: the manager's team view (owner decision D-01, 2026-12-20; KL-80, RBAC-006); DECIDED, with DEFAULTS as marked
+
+- **Who.** A reporting manager sees their **current direct reports**, with no grant: the reporting line in effect on the company's date (`employee_positions`, `effective_to` exclusive), as `app.bound_user_manages_employee` reads it. Indirect reports are not included. A former manager loses access on the day the line changes; a future manager has none yet. A leaver (`exited`) is left out; a joiner before their first day is shown as onboarding (DEFAULT: they will report to the manager).
+- **Database (migration 00119).**
+  - `app.my_team()` and `app.my_team_member(uuid)` return the limited view: name, employee ID, designation, department, branch, work email and phone, joining date and status.
+  - `app.bound_user_manages_team()` feeds the session's `managesTeam`.
+  - The `leave_adjustments` and `leave_year_closing_lines` read policies now include the bound user's direct reports (`app.bound_user_reports()`), as `leave_requests` already did, so a manager's balance read counts the report's adjustments and carried-forward days.
+- **API.** `listMyTeam` (`/team/members`) and `getMyTeamMember` (`/team/members/{employeeId}`; 404 for anyone else). `listEmployeeLeaveBalances` lets the reporting manager read a direct report's balances; `listEmployeeAttendanceDays` already did. The full record (`getEmployee`) stays behind `employees.records.view`.
+- **Not shown (D-01).** Pay, bank, tax and statutory numbers, Aadhaar, personal contact details, documents, family and nominees. The view's columns are fixed in the database function (test 141 pins its signature).
+- **DEFAULTS.**
+  - **Photo:** the system keeps no photos, so initials stand in for one, as on the Employees list.
+  - **Work phone:** the record's `mobile_phone`, the only phone it holds.
+  - **Reporting line:** shown by the page itself, since every person listed reports to the viewer.
+  - **Logging:** reads are not audited, as other record reads are not (`getEmployee` has `x-acube-audit: none`), which is what D-01 asks.
+- **Web.** "My team" heads the Team menu for a person with a current direct report (`when: "manager"`, from `session.managesTeam`). Its list follows the design's Employees list scoped to the manager (Employees.dc.html, `roleId === "manager"`). A report's page shows their card, their leave balances for the year and their attendance month (the existing month calendar and day panel, without the shift panel, which needs attendance permissions).
+- **Tests:**
+  - db test 141 (red first: `app.my_team()` did not exist): the signature, direct only, the line on the company's date, the joiner and the leaver, another company, no session, and the leave adjustment policy;
+  - TestTheManagersTeamView (red first on the policy: the manager saw an adjustment as 0): list, card, 404s, 403 on the full record, balances, attendance and `managesTeam`;
+  - navigation.test and my-team.test (red first), and e2e `team-members.spec.ts` at every size and theme.
+

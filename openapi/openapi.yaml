@@ -131,6 +131,7 @@ paths:
                       idleExpiresAt: "2026-12-06T12:30:00Z"
                       absoluteExpiresAt: "2026-12-06T16:00:00Z"
                       csrfToken: csrf-example-a1
+                      managesTeam: false
                 twoStep:
                   value:
                     outcome: two_step_required
@@ -223,6 +224,7 @@ paths:
                   idleExpiresAt: "2026-12-06T12:30:00Z"
                   absoluteExpiresAt: "2026-12-06T16:00:00Z"
                   csrfToken: csrf-example-a1
+                  managesTeam: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "422":
@@ -306,6 +308,7 @@ paths:
                 idleExpiresAt: "2026-12-06T12:30:00Z"
                 absoluteExpiresAt: "2026-12-06T16:00:00Z"
                 csrfToken: csrf-example-a1
+                managesTeam: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -604,6 +607,7 @@ paths:
                   idleExpiresAt: "2026-12-06T12:30:00Z"
                   absoluteExpiresAt: "2026-12-06T16:00:00Z"
                   csrfToken: csrf-example-a1
+                  managesTeam: false
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -8853,13 +8857,14 @@ paths:
       tags:
         - Leave
       summary: An employee's leave balances
-      description: One line per active leave type, and per inactive type the employee used in the year.
+      description: One line per active leave type, and per inactive type the employee used in the year. For the employee's reporting manager (D-01) too.
       x-acube-authorization:
         permission: leave.view
         scopes:
+          - team
           - branch
           - all
-        resourceCheck: Employees whose current branch is within the caller's grant; others return 404.
+        resourceCheck: The caller manages the employee now (D-01), or the grant's branches cover them; otherwise 404.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: personal
       x-acube-audit: none
@@ -15345,6 +15350,100 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /team/members:
+    get:
+      operationId: listMyTeam
+      tags:
+        - People
+      summary: My team
+      description: "The caller's current direct reports, in a limited view (D-01): name, employee ID, job title, department, branch, work email and phone, joining date and status. Never pay, bank, tax or statutory numbers, Aadhaar, personal contact details, documents or family. Indirect reports are not included. Empty for someone who manages no one."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: The caller's current direct reports, from the reporting line in effect on the company's date (owner decision D-01); no grant is needed and none widens it. Anyone else is 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The team.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMemberList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000a5
+                    employeeCode: ATS-000001
+                    displayName: Asha A
+                    jobTitle: Engineer
+                    department: Engineering
+                    branch: Head office A
+                    workEmail: asha@tenant-a.example
+                    workPhone: +91 98450 00001
+                    joiningDate: "2026-03-01"
+                    status: active
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /team/members/{employeeId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getMyTeamMember
+      tags:
+        - People
+      summary: One of my direct reports
+      description: One current direct report's limited view (D-01). Their leave balances and attendance month are read through listEmployeeLeaveBalances and listEmployeeAttendanceDays, which the reporting manager may call.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: The caller's current direct reports, from the reporting line in effect on the company's date (owner decision D-01); no grant is needed and none widens it. Anyone else is 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The direct report.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamMember"
+              example:
+                id: 00000000-0000-7000-8000-0000000000a5
+                employeeCode: ATS-000001
+                displayName: Asha A
+                jobTitle: Engineer
+                department: Engineering
+                branch: Head office A
+                workEmail: asha@tenant-a.example
+                workPhone: +91 98450 00001
+                joiningDate: "2026-03-01"
+                status: active
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -33724,6 +33823,7 @@ components:
         - idleExpiresAt
         - absoluteExpiresAt
         - csrfToken
+        - managesTeam
       properties:
         user:
           $ref: "#/components/schemas/AccountUser"
@@ -33759,6 +33859,9 @@ components:
         csrfToken:
           type: string
           description: Send as the `X-CSRF-Token` header on every request that changes data.
+        managesTeam:
+          type: boolean
+          description: The user has a current direct report (the reporting line on the company's date), for the "My team" menu (owner decision D-01). Every team call checks again.
     SignedIn:
       type: object
       required:
@@ -42987,6 +43090,60 @@ components:
             type: string
             format: uuid
           description: The claimant's own ready claim_bill uploads (IMP-166). Required above the company's bill threshold (422 /billFileIds bill_required); each file belongs to one claim.
+    TeamMember:
+      type: object
+      description: A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or statutory number, Aadhaar, personal contact, document or family field exists here.
+      additionalProperties: false
+      required:
+        - id
+        - employeeCode
+        - displayName
+        - jobTitle
+        - department
+        - branch
+        - workEmail
+        - workPhone
+        - joiningDate
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeCode:
+          type: string
+        displayName:
+          type: string
+        jobTitle:
+          type: string
+          description: The designation.
+        department:
+          type: string
+        branch:
+          type: string
+        workEmail:
+          type:
+            - string
+            - "null"
+        workPhone:
+          type:
+            - string
+            - "null"
+          description: The phone on the employee record.
+        joiningDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/EmployeeStatus"
+          description: Never exited; a joiner before their first day is onboarding.
+    TeamMemberList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TeamMember"
     TeamReimbursements:
       type: object
       required:

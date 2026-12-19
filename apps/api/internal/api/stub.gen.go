@@ -1800,6 +1800,14 @@ func (Unserved) RateAppraisal(context.Context, RateAppraisalRequestObject) (Rate
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyTeam(context.Context, ListMyTeamRequestObject) (ListMyTeamResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyTeamMember(context.Context, GetMyTeamMemberRequestObject) (GetMyTeamMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTeamReimbursements(context.Context, ListTeamReimbursementsRequestObject) (ListTeamReimbursementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

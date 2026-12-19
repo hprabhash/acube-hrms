@@ -1,6 +1,7 @@
 // The nav icons named in features/shell/navigation.ts (nav-icons.csv), 16px,
 // stroke 1.75 (design-implementation-guide §1.5).
 import {
+  UsersRound,
   Briefcase,
   Building2,
   Folder,
@@ -129,6 +130,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   Award,
   Star,
   Eraser,
+  UsersRound,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {

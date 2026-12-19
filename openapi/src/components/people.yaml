@@ -620,3 +620,31 @@ EmployeeSignInStatus:
     The employee's sign-in account: none (no account yet), invited (an invitation was sent and not
     yet accepted), active (they sign in) or disabled. HR offers to send or re-send an invitation
     only for none and invited (KL-84).
+TeamMember:
+  type: object
+  description: >-
+    A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or
+    statutory number, Aadhaar, personal contact, document or family field exists here.
+  additionalProperties: false
+  required: [id, employeeCode, displayName, jobTitle, department, branch, workEmail, workPhone, joiningDate, status]
+  properties:
+    id: { type: string, format: uuid }
+    employeeCode: { type: string }
+    displayName: { type: string }
+    jobTitle: { type: string, description: The designation. }
+    department: { type: string }
+    branch: { type: string }
+    workEmail: { type: [string, "null"] }
+    workPhone: { type: [string, "null"], description: The phone on the employee record. }
+    joiningDate: { type: string, format: date }
+    status:
+      $ref: "#/EmployeeStatus"
+      description: Never exited; a joiner before their first day is onboarding.
+TeamMemberList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TeamMember"

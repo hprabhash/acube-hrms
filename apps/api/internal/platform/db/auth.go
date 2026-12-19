@@ -157,6 +157,7 @@ type SessionView struct {
 	OrganizationName, Timezone string
 	Permissions                []Grant
 	TwoStepEnabled             bool
+	ManagesTeam                bool // a current direct report (D-01, app.bound_user_manages_team)
 	IdleExpiresAt              time.Time
 	AbsoluteExpiresAt          time.Time
 }
@@ -212,6 +213,9 @@ func LoadSession(ctx context.Context, tx Tx, b Binding) (SessionView, error) {
 		return SessionView{}, fmt.Errorf("db: load session grants: %w", err)
 	}
 	v.Permissions = mergeGrants(grants)
+	if err := tx.QueryRow(ctx, `SELECT app.bound_user_manages_team()`).Scan(&v.ManagesTeam); err != nil {
+		return SessionView{}, fmt.Errorf("db: load session team: %w", err)
+	}
 	return v, nil
 }
 

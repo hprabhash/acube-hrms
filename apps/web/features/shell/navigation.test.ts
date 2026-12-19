@@ -218,6 +218,17 @@ describe("buildMenu", () => {
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-onboarding")?.href).toBe("/onboarding");
   });
 
+  it("shows My team in Team to a reporting manager only, with no grant (D-01, Z-11)", () => {
+    const team = (managesTeam?: boolean) =>
+      (buildMenu([], ALL_ROUTES, managesTeam === undefined ? undefined : { managesTeam }).find((s) => s.id === "team")?.items ?? []).map((i) => i.id);
+    expect(team()).not.toContain("my-team");
+    expect(team(false)).not.toContain("my-team");
+    expect(team(true)).toEqual(["my-team"]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-team")).toMatchObject({ label: "My team", href: "/team/members", icon: "UsersRound" });
+    // The item comes first in Team, before Approvals.
+    expect(buildMenu(["approvals.decide"].map(grant), ALL_ROUTES, { managesTeam: true }).find((s) => s.id === "team")!.items[0]!.id).toBe("my-team");
+  });
+
   it("counts unread announcements on the reader's item only (IMP-116)", () => {
     const items = MENU.flatMap((s) => s.items);
     expect(items.filter((i) => i.count).map((i) => [i.id, i.count])).toEqual([["my-announcements", "announcements"]]);

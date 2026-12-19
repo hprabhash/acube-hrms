@@ -119,6 +119,7 @@ Session:
       idleExpiresAt,
       absoluteExpiresAt,
       csrfToken,
+      managesTeam,
     ]
   properties:
     user:
@@ -153,6 +154,11 @@ Session:
     csrfToken:
       type: string
       description: Send as the `X-CSRF-Token` header on every request that changes data.
+    managesTeam:
+      type: boolean
+      description: >-
+        The user has a current direct report (the reporting line on the company's date), for the
+        "My team" menu (owner decision D-01). Every team call checks again.
 PermissionGrant:
   type: object
   required: [code, scope, branchIds]

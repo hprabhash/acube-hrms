@@ -878,3 +878,12 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R1 (checked):** the skip runs inside the claim, so a message queued before a suspension or a disable is still caught at send time (KL-44's case). A leased row is left to its lease.
 - **R2 (checked):** 00118 was generated from 00108's claim and 00082's summary, so their other steps are unchanged. The Down restores both from the same text.
 - **R3 (noted):** TestMailSkipsDisabledUsersAndSuspendedCompanies was first run with 00118 in place. The red-first evidence is test 140's.
+
+### Z-11 (manager team view, D-01), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** the view's columns are fixed in `app.my_team`'s result type, pinned by test 141, and the contract's `TeamMember` has `additionalProperties: false`. No forbidden field can reach the page without a migration and a contract change.
+- **R2 (checked):** the reporting line is the one `bound_user_manages_employee` reads, with the same exclusive `effective_to`. Test 141 covers a line that changed today and one that changes tomorrow.
+- **R3 (fixed while testing):** the manager could read a report's balance, but the row policies hid the report's adjustments and carried-forward lines, so the balance was wrong (an adjustment counted as 0). 00119 widens both read policies to direct reports, as `leave_requests` already was. Found by TestTheManagersTeamView.
+- **R4 (fixed while testing):** the first contract enum left out `onboarding`, which a joiner who reports to the manager would have returned. `TeamMember.status` now uses the shared `EmployeeStatus`; test 141 covers a joiner and a leaver.
+- **R5 (noted):** a manager without `leave.view` who asks for someone else's balances gets 403, not 404, as before this change: the permission check comes first.
+

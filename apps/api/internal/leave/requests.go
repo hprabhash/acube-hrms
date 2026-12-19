@@ -228,8 +228,15 @@ func (h *Handlers) ListMyLeaveBalances(ctx context.Context, req api.ListMyLeaveB
 func (h *Handlers) ListEmployeeLeaveBalances(ctx context.Context, req api.ListEmployeeLeaveBalancesRequestObject) (api.ListEmployeeLeaveBalancesResponseObject, error) {
 	var out api.LeaveBalanceList
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := coveredEmployee(ctx, tx, readCodes, req.EmployeeId); err != nil {
+		// The reporting manager reads a direct report's balances too (D-01, Z-11).
+		var manages bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_manages_employee($1)`, req.EmployeeId).Scan(&manages); err != nil {
 			return err
+		}
+		if !manages {
+			if err := coveredEmployee(ctx, tx, readCodes, req.EmployeeId); err != nil {
+				return err
+			}
 		}
 		year, err := yearOf(ctx, tx, req.Params.Year)
 		if err != nil {

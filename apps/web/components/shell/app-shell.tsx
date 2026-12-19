@@ -22,7 +22,7 @@ export async function AppShell({
   const jar = await cookies();
   // The collapse state is remembered (spec §22); expanded on a first visit.
   const open = jar.get("sidebar_state")?.value !== "false";
-  const menu = buildMenu(session.permissions);
+  const menu = buildMenu(session.permissions, undefined, { managesTeam: session.managesTeam });
   return (
     <SidebarProvider defaultOpen={open} className="min-h-svh p-2 max-md:p-0">
       <ShellProvider
@@ -35,7 +35,7 @@ export async function AppShell({
           hasEmployee: session.employee != null,
         }}
       >
-        <LiveSidebar menu={menu} joinerMenu={session.employee ? buildMenu(session.permissions, undefined, { joining: true }) : undefined} organization={session.organization.name} />
+        <LiveSidebar menu={menu} joinerMenu={session.employee ? buildMenu(session.permissions, undefined, { joining: true, managesTeam: session.managesTeam }) : undefined} organization={session.organization.name} />
         <SidebarInset className="acube-panel">
           <ConnectionGate>{children}</ConnectionGate>
         </SidebarInset>

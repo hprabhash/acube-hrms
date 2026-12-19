@@ -1615,7 +1615,7 @@ export type paths = {
         };
         /**
          * An employee's leave balances
-         * @description One line per active leave type, and per inactive type the employee used in the year.
+         * @description One line per active leave type, and per inactive type the employee used in the year. For the employee's reporting manager (D-01) too.
          */
         readonly get: operations["listEmployeeLeaveBalances"];
         readonly put?: never;
@@ -7748,6 +7748,48 @@ export type paths = {
          * @description The appraiser's rating on the cycle's scale (422 /rating beyond it) with comments of 1 to 4,000 characters (422 /comments); the appraisal goes to HR. The appraiser changes it until HR signs off (409 already_signed_off). Before the self-review is in and its due date has passed: 409 self_review_pending. A closed cycle: 409 cycle_closed. No pay effect.
          */
         readonly put: operations["rateAppraisal"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/team/members": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My team
+         * @description The caller's current direct reports, in a limited view (D-01): name, employee ID, job title, department, branch, work email and phone, joining date and status. Never pay, bank, tax or statutory numbers, Aadhaar, personal contact details, documents or family. Indirect reports are not included. Empty for someone who manages no one.
+         */
+        readonly get: operations["listMyTeam"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/team/members/{employeeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * One of my direct reports
+         * @description One current direct report's limited view (D-01). Their leave balances and attendance month are read through listEmployeeLeaveBalances and listEmployeeAttendanceDays, which the reporting manager may call.
+         */
+        readonly get: operations["getMyTeamMember"];
+        readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -13971,6 +14013,8 @@ export type components = {
             readonly employee: components["schemas"]["PersonRef"] | null;
             /** Format: date-time */
             readonly idleExpiresAt: string;
+            /** @description The user has a current direct report (the reporting line on the company's date), for the "My team" menu (owner decision D-01). Every team call checks again. */
+            readonly managesTeam: boolean;
             /** @description The user's only organization (BR-AUTH-002). There is no organization switching. */
             readonly organization: {
                 readonly name: string;
@@ -14698,6 +14742,27 @@ export type components = {
          * @enum {string}
          */
         readonly TaxTreatment: "exempt" | "old_regime" | "taxable";
+        /** @description A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or statutory number, Aadhaar, personal contact, document or family field exists here. */
+        readonly TeamMember: {
+            readonly branch: string;
+            readonly department: string;
+            readonly displayName: string;
+            readonly employeeCode: string;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description The designation. */
+            readonly jobTitle: string;
+            /** Format: date */
+            readonly joiningDate: string;
+            /** @description Never exited; a joiner before their first day is onboarding. */
+            readonly status: components["schemas"]["EmployeeStatus"];
+            readonly workEmail: string | null;
+            /** @description The phone on the employee record. */
+            readonly workPhone: string | null;
+        };
+        readonly TeamMemberList: {
+            readonly data: readonly components["schemas"]["TeamMember"][];
+        };
         readonly TeamReimbursements: {
             readonly claims: readonly {
                 readonly approval: {
@@ -18082,7 +18147,8 @@ export interface operations {
                      *         "twoStepEnabled": false,
                      *         "idleExpiresAt": "2026-12-06T12:30:00Z",
                      *         "absoluteExpiresAt": "2026-12-06T16:00:00Z",
-                     *         "csrfToken": "csrf-example-a1"
+                     *         "csrfToken": "csrf-example-a1",
+                     *         "managesTeam": false
                      *       }
                      *     }
                      */
@@ -18301,7 +18367,8 @@ export interface operations {
                      *       "twoStepEnabled": false,
                      *       "idleExpiresAt": "2026-12-06T12:30:00Z",
                      *       "absoluteExpiresAt": "2026-12-06T16:00:00Z",
-                     *       "csrfToken": "csrf-example-a1"
+                     *       "csrfToken": "csrf-example-a1",
+                     *       "managesTeam": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Session"];
@@ -18449,7 +18516,8 @@ export interface operations {
                      *         "twoStepEnabled": false,
                      *         "idleExpiresAt": "2026-12-06T12:30:00Z",
                      *         "absoluteExpiresAt": "2026-12-06T16:00:00Z",
-                     *         "csrfToken": "csrf-example-a1"
+                     *         "csrfToken": "csrf-example-a1",
+                     *         "managesTeam": false
                      *       }
                      *     }
                      */
@@ -43878,6 +43946,89 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyTeam: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The team. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a5",
+                     *           "employeeCode": "ATS-000001",
+                     *           "displayName": "Asha A",
+                     *           "jobTitle": "Engineer",
+                     *           "department": "Engineering",
+                     *           "branch": "Head office A",
+                     *           "workEmail": "asha@tenant-a.example",
+                     *           "workPhone": "+91 98450 00001",
+                     *           "joiningDate": "2026-03-01",
+                     *           "status": "active"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TeamMemberList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyTeamMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The direct report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000a5",
+                     *       "employeeCode": "ATS-000001",
+                     *       "displayName": "Asha A",
+                     *       "jobTitle": "Engineer",
+                     *       "department": "Engineering",
+                     *       "branch": "Head office A",
+                     *       "workEmail": "asha@tenant-a.example",
+                     *       "workPhone": "+91 98450 00001",
+                     *       "joiningDate": "2026-03-01",
+                     *       "status": "active"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TeamMember"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

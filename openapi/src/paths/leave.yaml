@@ -531,8 +531,11 @@ employee-leave-balances:
     operationId: listEmployeeLeaveBalances
     tags: [Leave]
     summary: An employee's leave balances
-    description: One line per active leave type, and per inactive type the employee used in the year.
-    x-acube-authorization: *view
+    description: One line per active leave type, and per inactive type the employee used in the year. For the employee's reporting manager (D-01) too.
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [team, branch, all]
+      resourceCheck: The caller manages the employee now (D-01), or the grant's branches cover them; otherwise 404.
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
     x-acube-audit: none

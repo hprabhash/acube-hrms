@@ -950,3 +950,73 @@ employee-bank-account-close:
       "404": *r404
       "409": *r409
       "422": *r422
+
+_teamView: &teamView
+  permission: self
+  scopes: [team]
+  resourceCheck: >-
+    The caller's current direct reports, from the reporting line in effect on the company's date
+    (owner decision D-01); no grant is needed and none widens it. Anyone else is 404.
+
+team-members:
+  get:
+    operationId: listMyTeam
+    tags: [People]
+    summary: My team
+    description: >-
+      The caller's current direct reports, in a limited view (D-01): name, employee ID, job title,
+      department, branch, work email and phone, joining date and status. Never pay, bank, tax or
+      statutory numbers, Aadhaar, personal contact details, documents or family. Indirect reports
+      are not included. Empty for someone who manages no one.
+    x-acube-authorization: *teamView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The team.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/TeamMemberList"
+            example:
+              data:
+                - &teamMemberA
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                  jobTitle: Engineer
+                  department: Engineering
+                  branch: Head office A
+                  workEmail: asha@tenant-a.example
+                  workPhone: "+91 98450 00001"
+                  joiningDate: "2026-03-01"
+                  status: active
+
+team-member:
+  parameters: *employeeParam
+  get:
+    operationId: getMyTeamMember
+    tags: [People]
+    summary: One of my direct reports
+    description: >-
+      One current direct report's limited view (D-01). Their leave balances and attendance month are
+      read through listEmployeeLeaveBalances and listEmployeeAttendanceDays, which the reporting
+      manager may call.
+    x-acube-authorization: *teamView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The direct report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/TeamMember"
+            example: *teamMemberA
+      "404": *r404

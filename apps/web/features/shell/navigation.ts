@@ -66,7 +66,8 @@ export type IconName =
   | "FileCheck"
   | "Award"
   | "Star"
-  | "Eraser";
+  | "Eraser"
+  | "UsersRound";
 
 export interface MenuItem {
   id: string;
@@ -85,8 +86,9 @@ export interface MenuItem {
    * Shown only while the signed-in person's own record is joining (IMP-122: the joiner's
    * Onboarding). The session carries no employee status, so the sidebar asks the API
    * (features/onboarding/joining.ts) and builds the menu with `joining`.
+   * "manager": shown to someone with a current direct report (the session's managesTeam; D-01).
    */
-  when?: "joining";
+  when?: "joining" | "manager";
 }
 
 export interface MenuSection {
@@ -242,6 +244,14 @@ export const MENU: MenuSection[] = [
     id: "team",
     label: "Team",
     items: [
+      {
+        // The manager's team view (D-01, Z-11): direct reports, no grant needed.
+        id: "my-team",
+        label: "My team",
+        href: "/team/members",
+        icon: "UsersRound",
+        when: "manager",
+      },
       {
         id: "approvals",
         label: "Approvals",
@@ -620,6 +630,7 @@ export const MENU: MenuSection[] = [
  */
 export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/",
+  "/team/members",
   "/holidays",
   "/me/profile",
   "/organisation/structure",
@@ -690,7 +701,7 @@ export const ALL_ROUTES: ReadonlySet<string> = new Set(
 export function buildMenu(
   grants: readonly Schemas["PermissionGrant"][],
   built: ReadonlySet<string> = BUILT_ROUTES,
-  { joining = false }: { joining?: boolean } = {},
+  { joining = false, managesTeam = false }: { joining?: boolean; managesTeam?: boolean } = {},
 ): MenuSection[] {
   const codes = new Set(grants.map((g) => g.code));
   const allCodes = new Set(grants.filter((g) => g.scope === "all").map((g) => g.code));
@@ -700,6 +711,7 @@ export function buildMenu(
     const items = section.items.filter((i) => {
       if (seen.has(i.href) || !built.has(i.href)) return false;
       if (i.when === "joining" && !joining) return false;
+      if (i.when === "manager" && !managesTeam) return false;
       const held = i.allBranches ? allCodes : codes;
       const allowed =
         (!i.anyOf || i.anyOf.some((c) => held.has(c))) &&

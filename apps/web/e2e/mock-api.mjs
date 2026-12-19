@@ -104,6 +104,7 @@ const base = (name, email) => ({
   idleExpiresAt: "2026-12-10T12:00:00Z",
   absoluteExpiresAt: "2026-12-10T20:00:00Z",
   csrfToken: "e2e-csrf-token",
+  managesTeam: false,
 });
 export const SESSIONS = {
   // A line manager with an employee record (Team leave needs both; IMP-073).
@@ -111,6 +112,8 @@ export const SESSIONS = {
     ...base("Meena Subramaniam", "meena@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0110", employeeCode: "ATS-000110", displayName: "Meena Subramaniam" },
     permissions: ["approvals.decide"].map(grant),
+    // D-01 (Z-11): she has direct reports, so My team shows.
+    managesTeam: true,
   },
   "e2e-employee": {
     ...base("Divya Natarajan", "divya@ats.example"),
@@ -291,6 +294,10 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const TEAM_MEMBERS = [
+  { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer", jobTitle: "Senior Software Engineer", department: "Platform Engineering", branch: "Chennai HQ", workEmail: "meenakshi.iyer@ats.example", workPhone: "+91 98410 00802", joiningDate: "2021-07-12", status: "active" },
+  { id: id(803), employeeCode: "ATS-000103", displayName: "Arjun Subramanian", jobTitle: "QA Engineer", department: "Quality Engineering", branch: "Coimbatore", workEmail: "arjun@ats.example", workPhone: null, joiningDate: "2026-09-01", status: "probation" },
+];
 // Data retention and erasure (IMP-186): every category off, the statutory ones kept, the Aadhaar rule
 // fixed; one pending erasure request with a long name. Fictional.
 const RETENTION_SOURCE = "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely by default; provisional, legal adviser to confirm";
@@ -3024,6 +3031,9 @@ Object.assign(LISTS, {
   ...Object.fromEntries(
     CORRECTIONS.map((c) => [`/api/v1/attendance/corrections/${c.id}`, c]),
   ),
+  // The manager's team view (D-01, Z-11): Meena's direct reports, in the limited view.
+  "/api/v1/team/members": { data: TEAM_MEMBERS },
+  ...Object.fromEntries(TEAM_MEMBERS.map((m) => [`/api/v1/team/members/${m.id}`, m])),
   [`/api/v1/employees/${id(802)}/leave/balances`]: {
     year: 2026,
     data: LEAVE_BALANCES,
