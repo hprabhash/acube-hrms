@@ -1,0 +1,68 @@
+# Owner decision queue
+
+This tracker is for the zero-open-items mandate of 2026-12-20. It was started at commit `02360db`.
+
+- **How the queue runs:** decisions are asked one at a time, in the order below. Each answer is recorded at once, here and in `.project/BUSINESS_RULE_DECISIONS.md`, with its ID, the value chosen, the rationale, the date and the requirements it affects.
+- **Resuming:** after an interruption, start from the first row whose status is not "Answered".
+- **Sources reconciled on 2026-12-20:**
+  - the "Waiting for an owner decision" section of `docs/testing/UNRESOLVED_ISSUES.md` (65 KL rows, recounted);
+  - the 14 rows of `.project/BUSINESS_RULE_DECISIONS.md` that are not approved;
+  - the blocked and deferred rows of `docs/testing/TRACEABILITY_REPORT.md`;
+  - the 44 provisional-default areas of `BUSINESS_RULE_DECISIONS.md`.
+- **Order:** access and security first, because later rules depend on who may see what. Then payroll, tax and other statutory rules, then legal retention, then everyday HR policies, then platform, hosting and migration.
+- **Records to correct, not questions:**
+  - BR-ORG-003 (the ISO chip): decided by the owner on 2026-12-12, in the approval log; its "Open" status is stale.
+  - BR-LRN-001: not needed, since learning platforms were dropped on 2026-12-16.
+  - BR-ORG-001, BR-AUTH-003, BR-SEC-001, BR-PRJ-001 and BR-SEC-TOTP: approved; their status text quotes the approval.
+
+Tags: **L** legal compliance, **S** security, **F** financial correctness, **A** architecture, **P** product policy.
+
+| # | Decision | Tags | Items it closes or unblocks | Status | Answer (date) |
+| --- | --- | --- | --- | --- | --- |
+| D-01 | Can managers see their direct reports' employee records, and which parts? | S A | KL-80, RBAC-006 | Answered | A: automatic limited view of current direct reports (2026-12-20) |
+| D-02 | The default roles and their permissions | S A | KL-11 | Answered | The 8 roles as built; HR sets salaries, does not run payroll (2026-12-20) |
+| D-02b | Whether companies may create their own roles | S A | KL-78 | Answered | Yes: org admin creates; second admin approves sensitive permissions (2026-12-20) |
+| D-03 | Who may change a user's sign-in email, reset their authenticator or unlink their Google account | S | KL-18 | Answered | New "Recover user accounts" permission, org admin only, second admin for admin targets (2026-12-20) |
+| D-04 | How failed re-checks of a password or code count toward locking an account | S | KL-51, KL-53 | Answered | Close both: shared lockout; password before enrolment; owner emailed (2026-12-20) |
+| D-05 | Linking a new user invitation to an employee record | S A | KL-10 | Answered | Branch HR may send first invitations for their branch, work email only, Employee role only (2026-12-20) |
+| D-06 | Keeping the reason when an account is disabled | S | KL-6, KL-74 | Answered | Fixed reason list in audit, optional private note (2026-12-20) |
+| D-07 | Edge rules for platform administrators: second admin, clearance, grant requests and the notices sent | S | KL-7, 8, 9, 12, 13, 14, 15, 17, 22, 23 | Answered | All ten rules as recommended (2026-12-20) |
+| D-08 | Limits on uploads and exports, and security alert thresholds and recipients | S | KL-27 | Answered | Export limits and alert rules as recommended (2026-12-20) |
+| D-09 | Whether email is sent to suspended companies and disabled users | S P | KL-44 | Answered | Skip mail to disabled users and suspended companies; security and suspension notices still sent (2026-12-20) |
+| D-10 | Approving the statutory values: PF, ESI, professional tax, LWF and TDS rates and ceilings, with their sources | L F | BR-PAY-001, KL-101 | Answered | Owner approves researched values; all configurable in UI; adviser confirms and locks at their UAT (2026-12-20) |
+| D-11 | PF wage ceiling mechanics: EPS membership, split months, higher-wage contributions | L F | KL-162, 163, 170, 177, 178, 179 | Covered by D-10 | Researched rules, configurable, adviser lock; no separate question |
+| D-12 | Gratuity rules | L F | KL-103 | Covered by D-10 | Researched rules, configurable, adviser lock; no separate question |
+| D-13 | Income-tax deductions and proofs counted in TDS (80DD, 80DDB, 80E, 80G, 80TTA, professional tax) | L F | KL-104, 112, 156, 164 | Covered by D-10 | Researched rules, configurable, adviser lock; no separate question |
+| D-14 | What the full and final settlement includes | L F | KL-111 | Answered | Six settlement rules; read-only former-employee access for 12 months (2026-12-20) |
+| D-15 | Statutory file formats (ECR, ESI, Form 130), and their scope | L F | KL-153, 154, 155 | Covered by D-10 | Researched rules, configurable, adviser lock; no separate question |
+| D-16 | Payroll calculation details: loss of pay in a revised month, rounding, pay date, salary template, CTC | F | KL-101, 139 | Answered | Eight correction and pay-date rules as recommended (2026-12-20) |
+| D-16b | What CTC includes, and what happens to CTC salaries when a statutory rate or ceiling changes | F | KL-140, KL-143 | Answered | EDLI and admin charges outside CTC; CTC fixed after payroll confirms; disability ESI ceiling (2026-12-20) |
+| D-17 | Loan and advance rules | F P | KL-105, 142, LOAN-003 | Answered | Seven rules as recommended (2026-12-20) |
+| D-18 | Reimbursement rules | F P | KL-106, 144 | Answered | Nine rules as recommended (2026-12-20) |
+| D-19 | Data retention and erasure periods | L S | KL-173, 175 | Answered | Owner-approved as built; legal adviser confirms and locks; reminder while unset (2026-12-20) |
+| D-20 | Leave rules: accrual, carry-forward, encashment, compensatory off, statutory leave | L P | KL-91, 125 | Answered | Seven leave rules as recommended (2026-12-20) |
+| D-21 | Approval steps: an HR second step, bulk approval, notices | P | KL-92 | Answered | Optional HR step per type, off by default; bulk approve or reject (2026-12-20) |
+| D-22 | Geofence and biometric devices | P S | ATT-002, ATT-006 | Answered | Geofence optional, off by default; biometric base built, off by default (2026-12-20) |
+| D-22b | Remaining attendance rules: early leave, missed punches, overtime, rosters, export | P L | KL-93, KL-119 | Answered | Eight rules as recommended (2026-12-20) |
+| D-23 | Timesheet rules: daily limit, approver, who owns the settings | P | KL-94, 134 | Answered | Five rules as recommended (2026-12-20) |
+| D-24 | Report definitions and the reports to add | P | KL-96, 180 | Answered | Nine rules; 300 ms for up to 2,000 employees and 5 years of data (2026-12-20) |
+| D-25 | Holiday types, optional holidays, copying from last year | P | KL-71 | Answered | Five holiday rules; 2 optional holidays a year (2026-12-20) |
+| D-26 | Project rules: assignments on closed projects or for leavers, non-billable rates, income | P F | KL-89, PRJ-008 | Answered | Nine project and income rules (2026-12-20) |
+| D-27 | Asset rules: recovering lost items, manager and finance steps | P F | KL-95 | Answered | Ten features built; depreciation, purchasing, extra approval and pay recovery dropped (2026-12-20) |
+| D-28 | Identity numbers: the Aadhaar notice, checking legal details, bank account length | L S | KL-85, 146, 149 | Answered | Four rules as recommended (2026-12-20) |
+| D-29 | Policy acknowledgements: due dates, escalation, email | P | KL-151, 152 | Answered | Seven policy rules; 14-day due date (2026-12-20) |
+| D-30 | Scheduled reports: whether the email carries the file | S P | KL-159 | Answered | Middle path: names in email; aggregate-only attachments after org admin opt-in (2026-12-20) |
+| D-31 | Appraisal cycles: who is included, joiners and leavers during a cycle | P | KL-165 | Answered | Seven rules; 90 days minimum service (2026-12-20) |
+| D-32 | Employee ID format: prefix changes, legacy codes, after 999999 | P A | BR-HR-001, HR-003 | Answered | Five ID rules (2026-12-20) |
+| D-33 | Trial and licence limits for companies | P F | PLAT-003 | Answered | Five trial and seat rules (2026-12-20) |
+| D-34 | Availability, backup and recovery targets | A | NFR-005 | Answered | 99.5%, RPO 15 min, RTO 4 h, quarterly drills (2026-12-20) |
+| D-35 | Hosting provider, region and budget | A F | BR-INFRA-001 | Answered | AWS Mumbai; prepared locally; nothing created or deployed without a go-ahead (2026-12-20) |
+| D-36 | Microsoft 365 sign-in, and Teams or Slack delivery: build or drop | A P | AUTH-015, NOTIF-004 | Answered | Both dropped for this release (2026-12-20) |
+| D-36b | Google sign-in limited to company domains | S | AUTH-002, AUTH-003 | Answered | Per-organization allowed domains; never gmail.com (owner instruction, 2026-12-20) |
+| D-37 | Legacy data migration: scope, data and role mapping | A | BR-REF-001, BR-REF-003, BR-MIG-001, MIG-002 to MIG-004, PAY-013 | Answered | General CSV import, strictly validated; no other legacy migration (2026-12-20) |
+| D-38 | Onboarding payroll and tax items, and a payroll preview with verified examples | L F | HR-007, PAY-006 | Covered by D-10 | Statutory onboarding items (PF Form 11, nominations, regime choice, previous-employer salary) follow the approved research; the preview's verified examples come from the adviser lock |
+
+**Phase 1 is complete (2026-12-20).** Every owner decision is answered or covered. Implementation follows `.project/implementation/ZERO_OPEN_BACKLOG.md`.
+| D-39 | Password reset requests: stop someone blocking another person's reset | S | KL-55 (accepted residual) | Answered | Per account and address, 3 an hour; 10 an hour per account; alert (2026-12-20) |
+
+**Accepted residuals KL-35, KL-40, KL-47, KL-50 and KL-54** need no owner decision. They are engineering fixes within the approved rules: atomic reserve-and-refund counters, protecting job tokens in the worker, equal sign-in timing.
