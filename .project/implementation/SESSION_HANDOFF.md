@@ -5,6 +5,21 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD (2026-12-19):** `3aba3d7`.
+  - Done since `7ee56f2`:
+    - database tests renumbered (`105_role_grant_request_list` became 115, `106_trusted_device_user_agent` became 116);
+    - IMP-208 (KL-124, partly): work-from-home notices; migration 00093 adds `wfh.approved` and `wfh.rejected`;
+    - IMP-209 (KL-128, partly): attendance flag decision notices; migration 00094;
+    - IMP-210 (KL-136): timesheet reminders skip a week with no working day left; migration 00095;
+    - IMP-211 (KL-150, partly): legal details on the settlement statement;
+    - IMP-212 (KL-167): appraiser picker over the directory, and `appraiserCannotSignIn` for HR.
+  - Full database gate with 00093 to 00095: ALL DATABASE TESTS PASSED (129 PASS lines). The catalogue fingerprint is unchanged (`530 3afffc219e1149048f8ff993cdd70e48`). The last database test is 118.
+  - Next:
+    1. KL-129: delegated and escalated steps on team reimbursements and the dashboard counts.
+    2. The rest of KL-81, KL-124 (HR list, team view), KL-128 (team view) and KL-75.
+    3. KL-61 and KL-68 need the owner.
+    4. The final gates as in section 3, the perf and security pass, and item 20's reports.
+  - The local PostgreSQL server had stopped on 2026-12-19, probably under memory pressure; it was started again with `db/scripts/local-db.sh start`.
 - **HEAD (2026-12-18, evening):** `7ee56f2`.
   - Done since `d7c82df`:
     - IMP-195: clean-install check passed;
