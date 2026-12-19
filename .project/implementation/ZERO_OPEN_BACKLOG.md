@@ -1,0 +1,84 @@
+# Zero-open-items backlog
+
+This is the implementation plan for the owner's mandate of 2026-12-20. Its inputs are the decisions D-01 to D-39 in `.project/BUSINESS_RULE_DECISIONS.md`, the open rows of `.project/implementation/KNOWN_LIMITATIONS.md` and the partly built rows of the requirements matrix.
+
+**How it runs:**
+- Work goes in units, in this order, each test-first: a RED test, then GREEN, then review, then a local commit.
+- A unit closes its KL rows with evidence in `IMPLEMENTATION_TEST_EVIDENCE.md`.
+- Status is one of `todo`, `doing` or `done (commit)`.
+- **Resuming:** take the first unit that is not done.
+
+## A. Security and access
+
+| Unit | Scope | Closes | Status |
+| --- | --- | --- | --- |
+| Z-01 | Reset requests counted per account and address, with an account cap and an alert (D-39) | KL-55 | todo |
+| Z-02 | Re-authentication failures count toward the lockout; password before enrolment; email on enrolment (D-04) | KL-51, KL-53 | todo |
+| Z-03 | Google sign-in limited to company domains, configurable per organization (D-36b) | AUTH-002/003 amendment | todo |
+| Z-04 | Atomic reserve-and-refund limit counters; equal sign-in timing; protected job tokens; password rehash stored | KL-35, 40, 46, 47, 50, 54 | todo |
+| Z-05 | "Recover user accounts" permission and the three recovery actions (D-03) | KL-18, KL-24, KL-19 | todo |
+| Z-06 | Reasons for disabling and enabling sign-in (D-06) | KL-6, KL-74 | todo |
+| Z-07 | Branch-scoped first invitations (D-05) | KL-10 | todo |
+| Z-08 | The ten admin safeguard edge rules (D-07), the refusal reason enum and lazy expiry | KL-7, 8, 9, 12 to 17, 20, 22, 23 | todo |
+| Z-09 | Export limits and server exports; security alerts (D-08); audit export | KL-27, KL-90 | todo |
+| Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | todo |
+| Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | todo |
+| Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | todo |
+| Z-13 | Privileged invitee taken straight into enrolment; QR code at enrolment | KL-68, KL-62 | todo |
+
+## B. Payroll and money
+
+| Unit | Scope | Closes | Status |
+| --- | --- | --- | --- |
+| Z-20 | Statutory values: every value configurable in the UI, adviser confirm-and-lock, labels (D-10) | KL-153, BR-PAY-001 | todo |
+| Z-21 | Statutory gaps under the research: higher-wage PF flag, EPS derivation, PF ceiling across runs, ESI contribution period, 80DD/80DDB/80E/80G/80TTA research and TDS, Form 130 by the declaration in force | KL-101 (part), 104, 112, 156, 162, 163, 164, 170, 177, 178, 179 | todo |
+| Z-22 | Gratuity: 4 years and 240 days, fixed-term staff, coverage, forfeiture, nominations, interest | KL-103 | todo |
+| Z-23 | Payroll corrections: late unpaid leave, back-dated decreases, arrears split, revision parts, pay date on a holiday (D-16) | KL-101, KL-139 | todo |
+| Z-24 | CTC under statutory change: bulk revision proposal; disability ESI ceiling (D-16b) | KL-140, KL-143 | todo |
+| Z-25 | Loans: reducing-balance schedule, recovery at exit (D-17); cheap-loan perquisite | KL-105, KL-142, LOAN-003 | todo |
+| Z-26 | Claims: per-type limits and thresholds, send back, bill removal, billable to project, leavers (D-18) | KL-106, KL-144 | todo |
+| Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | todo |
+| Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker, check digits (D-28) | KL-149, 154, 155, 157, 158 | todo |
+| Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | todo |
+
+## C. Time, leave and people
+
+| Unit | Scope | Closes | Status |
+| --- | --- | --- | --- |
+| Z-30 | Leave: compensatory off, documents, notice, recount, advance accrual, proration (D-20) | KL-91, KL-125 | todo |
+| Z-31 | Approvals: HR second step, bulk approve and reject, delegation end, notices, working days (D-21) | KL-92, 129 to 131, 133 | todo |
+| Z-32 | Attendance: early leave, missed check-out, overtime, rosters, midnight corrections, team view, export, flag notices (D-22b) | KL-93, 119, 126 to 128 | todo |
+| Z-33 | Geofence and the biometric device base, off by default (D-22) | ATT-002, ATT-006 | todo |
+| Z-34 | Timesheets: PM view and query, withdraw, settings permission, export, hour rules (D-23) | KL-94, 134 to 137, 87 | todo |
+| Z-35 | Holidays: types, optional, tentative, copy, branches (D-25) | KL-71 | todo |
+| Z-36 | Projects: assignment checks, income (D-26) | KL-89, PRJ-008 | todo |
+| Z-37 | Assets: the ten features (D-27); partial accessory returns | KL-95, KL-145 | todo |
+| Z-38 | Policies: due dates, audiences, effective date, email, lock (D-29) | KL-151, KL-152 | todo |
+| Z-39 | Appraisals: eligibility, joiners, manager change, nudges, closing (D-31) | KL-165, 166, 168, 169 | todo |
+| Z-40 | Reports: definitions, new reports, scopes, exports, drill-down, schedules, 300 ms (D-24, D-30) | KL-96, 159 to 161, 180 | todo |
+| Z-41 | Employee IDs (D-32); master data CTC bands; profile change rules | BR-HR-001, KL-117, KL-118 | todo |
+| Z-42 | Data retention: adviser lock, reminder, erasure leftovers, defence checks (D-19) | KL-173 to 176, KL-146 | todo |
+| Z-43 | General CSV imports, strictly validated (D-37) | MIG-002 to MIG-004, PAY-013 | todo |
+| Z-44 | Help desk: attachments, notifications, internal notes, satisfaction | KL-109 | todo |
+| Z-45 | Notifications: email for every type, mark all read | KL-108, KL-148, KL-130 | todo |
+
+## D. Platform, design and operations
+
+| Unit | Scope | Closes | Status |
+| --- | --- | --- | --- |
+| Z-50 | Trial and seat limits (D-33) | PLAT-003 | todo |
+| Z-51 | Design gaps: shell search and help, signed-out screens, branch cards, dashboard and people overview cards, team leave calendar | KL-36, 72, 97 to 100 | todo |
+| Z-52 | Policy settings: future-dated changes | KL-121 | todo |
+| Z-53 | Idempotency store inside the handler's transaction; River insert restriction | KL-114, KL-39 | todo |
+| Z-54 | Backup and point-in-time restore scripts, runbook and first drill (D-34) | NFR-005 | todo |
+| Z-55 | AWS Mumbai infrastructure-as-code, pipeline and runbooks, prepared only (D-35); vendor adapters (SES, S3, River, ClamAV) behind contracts | KL-4, 5, 28, 49, 57, 171, 172 | todo |
+| Z-56 | Test and tooling gaps: TypeScript lint, race tests, real sessions in browser tests, a privileged admin in journeys, security scanners | KL-26, 29, 30, 32, 33, 37, 43, 45, 61, 73, 79, 102 | todo |
+| Z-90 | Final verification, reports and handover | all | todo |
+
+**External steps:** none of these can be completed here. They are recorded as waiting on the named party, not claimed as done.
+- The payroll adviser's confirm-and-lock (D-10).
+- The legal adviser's lock (D-19).
+- A real biometric device (D-22).
+- An AWS account and the go-ahead (D-35).
+- A Google OAuth client.
+- GitHub CI runs, which need a push.
