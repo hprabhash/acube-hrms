@@ -8,12 +8,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 
-const saved = vi.hoisted(() => ({ files: [] as { name: string; type: string; bytes: Uint8Array }[] }));
-vi.mock("./statutory-files", () => ({
-  saveBytes: (name: string, bytes: Uint8Array, type: string) => saved.files.push({ name, type, bytes }),
-}));
+// Owner decision D-08: each file is a private export file of the person who made it, opened through
+// a short download link; `opened` records the links the screen opened.
+const saved = { files: [] as string[] };
+const openUrl = (url: string) => {
+  saved.files.push(url);
+};
 
-import { contentBytes, form130Years, outputRefusal, savedLine } from "./statutory-outputs-client";
+import { form130Years, outputRefusal, savedLine } from "./statutory-outputs-client";
 import { checkValues } from "./statutory-outputs";
 import { StatutoryFilings, StatutoryOutputSettingsForm } from "./statutory-outputs";
 
@@ -27,12 +29,13 @@ const ecrFormat = {
   provisional: true,
   unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)"],
 };
-const b64 = (s: string) => btoa(s);
 const file = (over: Record<string, unknown> = {}) => ({
   kind: "ecr",
   fileName: "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
   mediaType: "text/plain",
-  content: b64("100100100101#~#Asha Rao#~#60000#~#25000#~#25000#~#25000#~#3000#~#2083#~#917#~#2#~#0\n"),
+  exportId: "x1",
+  fileId: "f1",
+  expiresAt: "2026-12-18T10:00:00Z",
   notice: NOTICE,
   format: ecrFormat,
   rows: 1,
@@ -69,19 +72,19 @@ function server(on?: (c: Call) => Reply | undefined) {
     if (special) return special;
     if (c.url === "/payroll/runs" && c.method === "GET") return [200, { data: runs }];
     if (c.url === "/payroll/reports/year-to-date/employees") return [200, { data: people }];
+    const link = c.url.match(/^\/files\/([^/]+)\/download-link$/);
+    if (link) return [200, { url: `https://files.example/${link[1]}?sig=1`, expiresAt: "2026-12-17T10:05:00Z" }];
     return [500];
   });
 }
 
 describe("statutory output rules", () => {
-  it("decodes a file's content to its bytes", () => {
-    expect(new TextDecoder().decode(contentBytes(b64("a#~#b\n")))).toBe("a#~#b\n");
-  });
-
   it("names the refusals in plain words", () => {
     expect(outputRefusal("not_approved")).toMatch(/approved payroll runs only/);
     expect(outputRefusal("no_pay")).toMatch(/no approved pay in this tax year/);
     expect(outputRefusal("form130_from_2026")).toMatch(/Form No\. 130 applies from tax year 2026-27\. For an earlier year the certificate is Form 16/);
+    expect(outputRefusal("export_running")).toBe("Another export is running in your company. Try again when it finishes.");
+    expect(outputRefusal("export_limit")).toBe("You have reached today's export limit. Try again tomorrow.");
     expect(outputRefusal("something_else")).toBe("");
   });
 
@@ -134,7 +137,7 @@ describe("StatutoryFilings", () => {
   it("says verify before filing, lists approved runs only, and saves an ECR with its warnings and format", async () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) => (c.url === "/payroll/runs/r-nov/ecr" && c.method === "POST" ? [200, file()] : undefined));
-    const { container } = render(<StatutoryFilings api={api} today="2026-12-17" />);
+    const { container } = render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     const note = await screen.findByRole("note", { name: "Verify before filing" });
     expect(note.textContent).toMatch(/check every figure and the format with your CA/);
     expect(note.textContent).toMatch(/not a compliance claim/i);
@@ -146,12 +149,12 @@ describe("StatutoryFilings", () => {
 
     await user.click(within(table).getByRole("button", { name: "ECR for November 2026 (download)" }));
     expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/ecr")).toHaveLength(1);
-    expect(saved.files).toHaveLength(1);
-    expect(saved.files[0]?.name).toBe("ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt");
-    expect(saved.files[0]?.type).toBe("text/plain");
-    expect(new TextDecoder().decode(saved.files[0]?.bytes)).toMatch(/^100100100101#~#Asha Rao/);
+    await waitFor(() => expect(saved.files).toEqual(["https://files.example/f1?sig=1"]));
     const result = await screen.findByRole("region", { name: "Last file" });
     expect(result.textContent).toContain("ECR saved as ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
+    expect(result.textContent).toContain("Only you can download it; it is deleted after 24 hours.");
+    await user.click(within(result).getByRole("button", { name: "Download again" }));
+    expect(saved.files).toHaveLength(2);
     expect(within(result).getByRole("heading", { name: "To check before filing (1)" })).toBeTruthy();
     expect(result.textContent).toContain("Pavithra Payroll has no UAN recorded");
     expect(result.textContent).toContain("Source: EPFO, Introduction: Electronic Challan cum Return Version II");
@@ -166,7 +169,7 @@ describe("StatutoryFilings", () => {
     const { api } = server((c) =>
       c.url === "/payroll/runs/r-oct/pt-register" ? [409, { type: "about:blank", title: "Not approved", status: 409, code: "not_approved" }] : undefined,
     );
-    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     await user.click(await screen.findByRole("button", { name: "PT register for October 2026 (download)" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/Nothing was saved\. Statutory files are made from approved payroll runs only/);
     expect(saved.files).toHaveLength(0);
@@ -179,18 +182,17 @@ describe("StatutoryFilings", () => {
       kind: "esi_upload",
       fileName: "ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv",
       mediaType: "text/csv",
-      content: b64("IP Number,IP Name,No of Days for which wages paid/payable during the month,Total Monthly Wages,Reason Code for Zero workings days,Last Working Day\r\n3100000003,Esha Iyer,30,18000.00,0,\r\n"),
+      fileId: "f2",
       warnings: [],
       format: { ...ecrFormat, key: "esic_mc_upload_v1", name: "ESIC monthly contribution upload: the template's six columns", tag: "S" },
     });
     const { api, calls } = server((c) => (c.url === "/payroll/runs/r-nov/esi-upload" && c.method === "POST" ? [200, upload] : undefined));
-    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     const table = await screen.findByRole("table", { name: "Approved payroll runs" });
     expect(within(table).getByRole("button", { name: "ESI contribution register for November 2026 (download)" })).toBeTruthy();
     await user.click(within(table).getByRole("button", { name: "ESI upload for November 2026 (download)" }));
     expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/esi-upload")).toHaveLength(1);
-    expect(saved.files[0]?.name).toBe("ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv");
-    expect(new TextDecoder().decode(saved.files[0]?.bytes)).toMatch(/^IP Number,IP Name,No of Days/);
+    await waitFor(() => expect(saved.files).toEqual(["https://files.example/f2?sig=1"]));
     expect((await screen.findByRole("region", { name: "Last file" })).textContent).toContain(
       "ESI upload saved as ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv: 1 insured person.",
     );
@@ -199,10 +201,10 @@ describe("StatutoryFilings", () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) =>
       c.url === "/payroll/form130-draft/2026" && c.method === "POST"
-        ? [200, file({ kind: "form130_draft", fileName: "Form130_PartBC_DRAFT_2026-27_ATS-000077_VERIFY-BEFORE-FILING.pdf", mediaType: "application/pdf", content: b64("%PDF-1.4"), warnings: [], format: { ...ecrFormat, key: "form130_bc_draft_v1", name: "Form No. 130 Parts B and C, draft computation" } })]
+        ? [200, file({ kind: "form130_draft", fileName: "Form130_PartBC_DRAFT_2026-27_ATS-000077_VERIFY-BEFORE-FILING.pdf", mediaType: "application/pdf", fileId: "f3", warnings: [], format: { ...ecrFormat, key: "form130_bc_draft_v1", name: "Form No. 130 Parts B and C, draft computation" } })]
         : undefined,
     );
-    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     const form = await screen.findByRole("region", { name: "Form 130 Part B/C draft" });
     expect(form.textContent).toMatch(/not the certificate/);
     const years = within(form).getByLabelText("Tax year") as HTMLSelectElement;
@@ -213,15 +215,55 @@ describe("StatutoryFilings", () => {
     await user.click(within(form).getByRole("button", { name: "Draft Form 130" }));
     await waitFor(() => expect(saved.files).toHaveLength(1));
     expect(calls.find((c) => c.url === "/payroll/form130-draft/2026")?.body).toEqual({ employeeId: "e2" });
-    expect(saved.files[0]?.type).toBe("application/pdf");
+    expect(saved.files).toEqual(["https://files.example/f3?sig=1"]);
     expect((await screen.findByRole("region", { name: "Last file" })).textContent).toContain(
       "Form 130 Part B/C draft saved as Form130_PartBC_DRAFT_2026-27_ATS-000077_VERIFY-BEFORE-FILING.pdf.",
     );
   });
 
+  // D-08: an export refused by the limits makes no file and says why.
+  it.each([
+    [[409, { code: "export_running" }], /Another export is running in your company/],
+    [[409, { code: "export_limit" }], /today's export limit/],
+    [[422, { code: "validation_failed", errors: [{ pointer: "", code: "too_many_rows", message: "x" }] }], /more than 100,000 rows/],
+    [[403, { code: "forbidden" }], /You need the statutory files export permission/],
+  ] as [[number, unknown], RegExp][])("says why an export was refused (%j)", async (reply, words) => {
+    const user = userEvent.setup();
+    const { api } = server((c) => (c.url === "/payroll/runs/r-nov/ecr" && c.method === "POST" ? reply : undefined));
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    await user.click(await screen.findByRole("button", { name: "ECR for November 2026 (download)" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(words);
+    expect(saved.files).toHaveLength(0);
+  });
+
+  // A file with no line (nobody has a UAN) is not kept: the warnings say who is left out.
+  it("says when there was nothing to put in the file", async () => {
+    const user = userEvent.setup();
+    const none = file({ rows: 0, exportId: undefined, fileId: undefined, expiresAt: undefined });
+    const { api, calls } = server((c) => (c.url === "/payroll/runs/r-nov/ecr" && c.method === "POST" ? [200, none] : undefined));
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    await user.click(await screen.findByRole("button", { name: "ECR for November 2026 (download)" }));
+    const result = await screen.findByRole("region", { name: "Last file" });
+    expect(result.textContent).toContain("No ECR was saved: nobody paid in this run can be in it. The list below says why.");
+    expect(result.textContent).toContain("Pavithra Payroll has no UAN recorded");
+    expect(within(result).queryByRole("button", { name: "Download again" })).toBeNull();
+    expect(calls.some((c) => c.url.includes("download-link"))).toBe(false);
+    expect(saved.files).toHaveLength(0);
+  });
+
+  // D-08: making the files needs payroll.filings.export; without it the screen offers none.
+  it("offers no file without the export permission", async () => {
+    const { api } = server();
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport={false} openUrl={openUrl} />);
+    const table = await screen.findByRole("table", { name: "Approved payroll runs" });
+    expect(within(table).queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Draft Form 130" })).toBeNull();
+    expect(screen.getByText(/Making these files needs the statutory files export permission/)).toBeTruthy();
+  });
+
   it("says when there are no approved runs yet", async () => {
     const { api } = server((c) => (c.url === "/payroll/runs" ? [200, { data: [run("r-dec", "2026-12", "draft")] }] : undefined));
-    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     expect(await screen.findByText("No approved payroll runs yet")).toBeTruthy();
   });
 });
@@ -412,13 +454,13 @@ describe("the ECR's government EPS base", () => {
     const user = userEvent.setup();
     let totals: Record<string, string> = { gross: "60000.00", epsGovtWages: "15000.00" };
     const { api } = server((c) => (c.url === "/payroll/runs/r-nov/ecr" && c.method === "POST" ? [200, file({ totals })] : undefined));
-    const { unmount } = render(<StatutoryFilings api={api} today="2026-12-17" />);
+    const { unmount } = render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     await user.click(await screen.findByRole("button", { name: "ECR for November 2026 (download)" }));
     const result = await screen.findByRole("region", { name: "Last file" });
     expect(result.textContent).toContain("Central Government's EPS base (1.16%): ₹15,000. For reconciliation only; not charged to anyone.");
     unmount();
     totals = { gross: "60000.00" };
-    render(<StatutoryFilings api={api} today="2026-12-17" />);
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
     await user.click(await screen.findByRole("button", { name: "ECR for November 2026 (download)" }));
     expect((await screen.findByRole("region", { name: "Last file" })).textContent).not.toContain("EPS base");
   });

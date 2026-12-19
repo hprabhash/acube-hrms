@@ -53,7 +53,7 @@ func TestEPSMembershipAndAgeInTheRun(t *testing.T) {
 		return r.ID
 	}
 	ecr := func(run string) statutoryFile {
-		return apitest.JSON[statutoryFile](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+run+"/ecr", pay, nil), 200)
+		return exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+run+"/ecr", pay, nil))
 	}
 	// Fields: 0 UAN, 1 name, 2 gross, 3 EPF wages, 4 EPS wages, 5 EDLI wages, 6 employee share, 7 EPS, 8 employer EPF, 9 NCP, 10 refunds.
 	nov := period("2026-11", "2026-11-30")

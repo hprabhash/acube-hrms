@@ -3337,3 +3337,36 @@ See `docs/testing/TEST_REPORT.md`.
   - Contract: `openapi/scripts/check.sh`, ALL CONTRACT CHECKS PASSED.
   - Web: `features/reports` and `features/activity` (42 tests); tsc and lint clean.
   - Real-API `saved-reports.spec.ts` (export, then the download through the link): 2 passed. `reports.spec.ts`: 2 passed.
+
+## Z-09b2 (D-08; KL-27 part): the payroll files under the export rules, 2026-12-20
+
+- **Red first:**
+  - Database test 136 failed before 00114 and passed with it.
+  - Go: the handlers' tests were rewritten for the new contract first. Their red step was a compile failure, not a failing assertion, because the contract types changed with them. Two cases found later were red as assertions:
+    - the empty ECR: `TestStatutoryOutputs` "status 500, want 200";
+    - the export ID in the bank advice audit: "0 bank advice audit events name their export, want 2".
+  - Web:
+    - `statutory-outputs.test.tsx`: 10 failed and 10 passed. The empty-file test then failed on its own (1 failed, 20 passed).
+    - `bank-advice.test.tsx` and `hold-release.test.tsx`: 7 failed and 9 passed.
+    - `settlements.test.tsx`: 2 failed and 13 passed.
+    - `settlement-logic.test.ts`: 1 failed (the export-limit wording).
+- **Found by the gates and fixed:**
+  - The statutory filings browser journey found a 500 for an ECR with no member line (CODE_REVIEW_LOG Z-09b2 R2).
+  - The full database suite failed test 58 (R10) and test 113, an existing time-of-day flake (R9).
+  - `needAll` with two codes meant either one (R1).
+- **Green with 00114:**
+  - Database:
+    - Tests 10, 25, 58, 113, 134, 135 and 136 pass alone.
+    - 00114 Up, Down and Up on a clone.
+    - The full suite: `ALL DATABASE TESTS PASSED`, 147 PASS lines (`db/scripts/test.sh`).
+    - The data dictionary was regenerated to migration 00114. The 00113 changes were not in it before.
+    - The sqlc check (141 queries), query check, permission-code check (62 codes, 23 sensitive) and audit-action check all pass.
+  - Go:
+    - `go vet ./...` and `go vet -tags integration ./...`.
+    - Packages payroll, serve, apitest, isolation, reports, `platform/jobs/exports` and archtest. The payroll package includes `TestPayrollBankAdvice`, `TestStatutoryOutputs`, `TestAdviceCSV` and the hold-release, settlement, EPS and PF tests.
+  - Contract: `openapi/scripts/check.sh`, ALL CONTRACT CHECKS PASSED.
+  - Web:
+    - `features/payroll`, `features/activity`, `features/files` and `features/reports`: 385 tests.
+    - tsc and lint are clean.
+    - The mocked browser specs `payroll-pages`, `statutory-filings` and `settlements-pages`: 84 passed with one worker. With several workers, unrelated pages timed out under the machine's low memory.
+  - Real-API `payroll.spec.ts`, `statutory-filings.spec.ts` and `settlements.spec.ts`: 6 passed, desktop-light and mobile-dark. They cover the bank advice through the link with the full account number in the file only, batch 2 after a release, the empty ECR, the PT register, the ESI upload, the Form 130 PDF and the settlement bank advice.

@@ -122,7 +122,17 @@ export const SESSIONS = {
   "e2e-payroll": {
     ...base("Lakshmi Sundaram", "lakshmi@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0163", employeeCode: "ATS-000063", displayName: "Lakshmi Sundaram" },
-    permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.manage", "payroll.settings.manage", "employees.bank.view"].map(grant),
+    // The payroll role's defaults, with its files' export codes (D-08, 00114).
+    permissions: [
+      "payroll.runs.view",
+      "payroll.runs.manage",
+      "payroll.runs.approve",
+      "payroll.salary.manage",
+      "payroll.settings.manage",
+      "payroll.bank_advice.export",
+      "payroll.filings.export",
+      "employees.bank.view",
+    ].map(grant),
   },
   // HR who writes announcements (IMP-116), with an employee record of their own.
   "e2e-hr": {

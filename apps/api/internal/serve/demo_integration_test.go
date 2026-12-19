@@ -5,7 +5,6 @@ package serve_test
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"io"
 	"log/slog"
 	"net/http"
@@ -566,9 +565,10 @@ func TestSeedDemoPayroll(t *testing.T) {
 	if sep.PfWages.Epf != "19666.67" || len(sep.PfWages.Parts) != 2 || sep.PfWages.Parts[0].Ceiling != "15000.00" || sep.PfWages.Parts[1].Ceiling != "25000.00" || sep.PfWages.Parts[1].From != "2026-09-17" {
 		t.Fatalf("Asha's September PF wages: %+v", sep.PfWages)
 	}
-	ecr := apitest.JSON[struct{ Content string }](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-09"]+"/ecr", asha, nil), 200)
-	if text, err := base64.StdEncoding.DecodeString(ecr.Content); err != nil || !strings.HasPrefix(string(text), "100100100101#~#Asha A#~#") {
-		t.Fatalf("September ECR: %q %v", text, err)
+	// The ECR is a private export file of Asha's (D-08).
+	ecr := apitest.JSON[struct{ FileID string }](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-09"]+"/ecr", asha, nil), 200)
+	if text := string(e.Download(asha, ecr.FileID)); !strings.HasPrefix(text, "100100100101#~#Asha A#~#") {
+		t.Fatalf("September ECR: %q", text)
 	}
 	type totals struct {
 		Employees int

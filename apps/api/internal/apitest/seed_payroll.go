@@ -42,7 +42,8 @@ var demoSalaries = []struct {
 // for approval. Synthetic data only.
 func seedDemoPayroll(e *Env) {
 	e.T.Helper()
-	e.Grant(UserA1, "payroll.settings.manage", "payroll.salary.manage", "payroll.runs.view", "payroll.runs.manage")
+	e.Grant(UserA1, "payroll.settings.manage", "payroll.salary.manage", "payroll.runs.view", "payroll.runs.manage",
+		"payroll.bank_advice.export", "payroll.filings.export")
 	lakshmi := e.User(TenantA, demoApproverEmail, "Lakshmi Sundaram")
 	e.GrantRoleKey(lakshmi, "employee")
 	e.Grant(lakshmi, "payroll.runs.view", "payroll.runs.approve")

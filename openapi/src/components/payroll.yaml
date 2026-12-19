@@ -1017,13 +1017,16 @@ PayrollRunVarianceCategory:
       $ref: "#/SignedRupees"
 BankAdvice:
   type: object
-  required: [reference, sequence, runId, period, payDate, createdAt, createdBy, count, total, payments]
+  required: [reference, sequence, runId, period, payDate, createdAt, createdBy, count, total, fileName, exportId, fileId, expiresAt]
   description: >-
     One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a
     provisional generic layout until the bank's own file format is decided (BR-INT-001).
     Batch 1 pays each line's net pay, except held salaries, into the employee's primary
     account; a later batch pays the salaries released since (IMP-090). A batch, once made,
-    always returns the same reference, accounts and amounts.
+    always returns the same reference, accounts and amounts. Its payments, with full account
+    numbers, are only in the CSV file (owner decision D-08): a private export file of the person who
+    exported it (one line a payment: batch reference, payment date, employee code, beneficiary name,
+    account number, IFSC, amount, narration).
   properties:
     reference:
       type: string
@@ -1054,31 +1057,22 @@ BankAdvice:
       minimum: 0
     total:
       $ref: "#/Rupees"
-    payments:
-      type: array
-      items:
-        $ref: "#/BankPayment"
-      description: By employee code.
-BankPayment:
-  type: object
-  required: [employee, accountHolderName, accountNumber, ifsc, netPay]
-  properties:
-    employee:
-      $ref: "#/RunPeople"
-    accountHolderName:
+    fileName:
       type: string
-    accountNumber:
+      description: The CSV file's name.
+    exportId:
       type: string
-      pattern: "^[0-9]{4,34}$"
+      format: uuid
+      description: The export (owner decision D-08).
+    fileId:
+      type: string
+      format: uuid
       description: >-
-        In full, as the one approved exception to write-only account numbers (Q-28).
-        Sensitive (HR-009); never logged.
-    ifsc:
+        The file, private to the person who exported it: download it through getFileDownloadLink's
+        5-minute link; it is deleted at expiresAt (24 hours).
+    expiresAt:
       type: string
-      pattern: "^[A-Z]{4}0[A-Z0-9]{6}$"
-    netPay:
-      $ref: "#/Rupees"
-      description: The line's net pay, paid to this account.
+      format: date-time
 VariablePay:
   type: object
   required: [id, employee, component, value, note, createdAt]

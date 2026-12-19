@@ -245,13 +245,16 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM audit_before b WHERE NOT EXISTS (
 SELECT pg_temp.assert_eq((SELECT pg_temp.as_role('acube_owner', format(:held, :B))), (SELECT concat_ws(' ', punches, leave, weeks, tickets, notes, docs) FROM held_before WHERE tenant_id = :B),
   'company B loses nothing');
 SELECT pg_temp.assert_eq((SELECT passes FROM retention_runs WHERE tenant_id = :A AND run_on = ((now() + interval '8 days') AT TIME ZONE 'Asia/Kolkata')::date), 1, 'that day''s run is its own record');
--- The batch limit: a run that hits it is not complete and the next pass that day goes on.
+-- The batch limit: a run that hits it is not complete and the next pass that day goes on. Both
+-- passes are at midday and 1 pm in Kolkata nine days on, so they fall on one company day whatever
+-- the time the test runs (an hour after now crossed midnight after 11 pm IST).
+\set day9 '((date_trunc(''day'', now() AT TIME ZONE ''Asia/Kolkata'') + interval ''9 days 12 hours'') AT TIME ZONE ''Asia/Kolkata'')'
 INSERT INTO notifications (tenant_id, recipient_user_id, notification_type, category, title, link_path, created_at)
 SELECT :A, :uAsha, 'loan.approved', 'payroll', 'Your loan was approved', '/me/payroll', now() - interval '3 years' FROM generate_series(1, 3);
-SELECT pg_temp.assert_eq(pg_temp.as_role('acube_worker', format($q$SELECT (app.retention_run_company(%L, now() + interval '9 days', 2) ->> 'notifications')$q$, :A)), '2', 'two at a time');
-SELECT pg_temp.assert_eq((SELECT complete FROM retention_runs WHERE tenant_id = :A AND run_on = ((now() + interval '9 days') AT TIME ZONE 'Asia/Kolkata')::date), false, 'the run is not complete');
-SELECT pg_temp.assert_eq(pg_temp.as_role('acube_worker', format($q$SELECT (app.retention_run_company(%L, now() + interval '9 days 1 hour', 2) ->> 'notifications')$q$, :A)), '1', 'the next pass takes the rest');
-SELECT pg_temp.assert_eq((SELECT concat_ws(' ', complete::text, passes, counts ->> 'notifications') FROM retention_runs WHERE tenant_id = :A AND run_on = ((now() + interval '9 days') AT TIME ZONE 'Asia/Kolkata')::date), 'true 2 3',
+SELECT pg_temp.assert_eq(pg_temp.as_role('acube_worker', format($q$SELECT (app.retention_run_company(%L, %s, 2) ->> 'notifications')$q$, :A, :'day9')), '2', 'two at a time');
+SELECT pg_temp.assert_eq((SELECT complete FROM retention_runs WHERE tenant_id = :A AND run_on = ((:day9) AT TIME ZONE 'Asia/Kolkata')::date), false, 'the run is not complete');
+SELECT pg_temp.assert_eq(pg_temp.as_role('acube_worker', format($q$SELECT (app.retention_run_company(%L, %s + interval '1 hour', 2) ->> 'notifications')$q$, :A, :'day9')), '1', 'the next pass takes the rest');
+SELECT pg_temp.assert_eq((SELECT concat_ws(' ', complete::text, passes, counts ->> 'notifications') FROM retention_runs WHERE tenant_id = :A AND run_on = ((:day9) AT TIME ZONE 'Asia/Kolkata')::date), 'true 2 3',
   'complete after two passes, the counts added up');
 -- A month whose payroll is still open before a later approved month keeps its attendance.
 INSERT INTO payroll_runs (tenant_id, period, pay_date) VALUES

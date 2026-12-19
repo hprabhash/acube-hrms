@@ -24,10 +24,16 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/structure"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 // Handlers serves the payroll operations.
-type Handlers struct{ module.Base }
+// Handlers serve payroll. Store keeps the payroll files people export (owner decision D-08,
+// Z-09b2); without it those exports answer 503.
+type Handlers struct {
+	module.Base
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 

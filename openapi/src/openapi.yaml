@@ -1087,6 +1087,16 @@ x-acube-permission-catalogue:
       description: "Open payroll runs, record their inputs (never one's own), compute them and mark them paid, all branches (IMP-079, provisional name). Sensitive.",
       matrix: "Payroll runs (C E X a for payroll)",
     }
+  payroll.bank_advice.export:
+    {
+      description: "Export a run's bank advice as a private CSV file with full account numbers, under the export limits; never implied by payroll.runs.manage (owner decision D-08). Sensitive.",
+      matrix: "Payroll: bank advice export (X for payroll)",
+    }
+  payroll.filings.export:
+    {
+      description: "Export a run's statutory files (ECR, ESI upload and register, professional tax register) and the Form 130 draft as private files, under the export limits; never implied by payroll.runs.manage (owner decision D-08). Sensitive.",
+      matrix: "Payroll: statutory files export (X for payroll)",
+    }
   payroll.runs.approve:
     {
       description: "Approve a computed payroll run, which locks the month; never one the caller last computed (IMP-079, X-35, provisional name). Sensitive.",

@@ -108,7 +108,7 @@ func TestPFCeilingPerMemberPerMonth(t *testing.T) {
 			}
 		}
 	}
-	f := apitest.JSON[statutoryFile](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oc+"/ecr", pay, nil), 200)
+	f := exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oc+"/ecr", pay, nil))
 	if strings.Contains(string(f.Content), "100100100101") {
 		t.Errorf("Asha is in the off-cycle run's ECR: %q", f.Content)
 	}
@@ -299,7 +299,7 @@ func TestEPSCutoffDayAndLinesApprovedBefore00087(t *testing.T) {
 
 	// The ECR falls back to what it printed then: EPS wages the PF wages where EPS was charged, else 0;
 	// EDLI wages the PF wages. Fields: 3 EPF wages, 4 EPS wages, 5 EDLI wages, 7 EPS.
-	f := apitest.JSON[statutoryFile](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oct+"/ecr", pay, nil), 200)
+	f := exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oct+"/ecr", pay, nil))
 	if l := ecrLine(t, f, "100100100177"); l[7] == "0" || l[4] != l[3] || l[5] != l[3] {
 		t.Errorf("Pavithra, in EPS: %q", l)
 	}

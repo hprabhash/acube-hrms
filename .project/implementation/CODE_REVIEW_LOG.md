@@ -820,3 +820,16 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R4 (checked):** `record_export` checks the export's permission itself (ACB04 without it), so a handler that forgot `module.Need` still could not record one. It takes the company and person only from the session binding. The checks it shares with `start_export` (one running export, daily starts) count both kinds.
 - **R5 (checked):** `reports.view` alone gives no export, no audit row and no file (`TestSavedReportExport`, test 135).
 - **R6 (removed dead code):** `decodeExport` and `downloadBytes` had no callers left. Their unit assertion went with them; no live behaviour lost a test.
+
+### Z-09b2 (payroll files under D-08), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (fixed):** `payroll.needAll(codes...)` passes when the caller holds any one of the codes, so a single call with both codes would have let `payroll.runs.manage` alone export. Each code is now checked by its own call, and the tests check that run management alone gets 403.
+- **R2 (fixed):** the browser journey found a 500 for an ECR with no member line. Files must have content (`files_check`), so an empty file is not kept, and the answer carries the warnings without a file (IMP-232 item 5). Pinned by test 136 and `TestStatutoryOutputs`.
+- **R3 (fixed):** the bank advice audit did not name its export, unlike the other exports. It now does, and `TestPayrollBankAdvice` checks it.
+- **R4 (checked):** the bank advice answer no longer has account numbers. `adviceOf` in the test fails if one appears in the JSON. The audit records hold no number or pay.
+- **R5 (checked):** a refused export (limit, running, rows) returns an error inside the transaction, so the batch it would have recorded rolls back. A retry still makes the same batch, because the batch is fixed by the first export that succeeds.
+- **R6 (checked):** another company's user who holds both codes gets 404 for every file. `record_export` takes the company and person from the session binding only.
+- **R7 (accepted, recorded):** the Form 130 draft is one export an employee, so year-end drafting hits the daily starts. This is recorded for the owner (IMP-232 item 10).
+- **R8 (removed dead code):** `bankAdviceCsv`, `contentBytes`, `statutory-files.ts` and the `BankPayment` uses. The bank advice CSV's tests moved to Go (`TestAdviceCSV`).
+- **R9 (fixed, existing flake):** the full database suite failed test 113, retention erasure, at 23:41 IST. Its two batch-limit passes ran at "now + 9 days" and "now + 9 days 1 hour", which after 11 pm IST fall on different company days. The passes are now anchored to midday and 1 pm Kolkata nine days on. The test passed alone at the same hour. The cause is the time of day, not 00114: the failing check counts retention passes by company day, and only the anchoring changed between the failing and the passing run.
+- **R10 (fixed):** the full database suite failed test 58, which pins the payroll setup codes' default holders and sensitivity. Its holders check now leaves out the two export codes, because tests 25 and 136 pin their holders. Its sensitivity check now includes them.

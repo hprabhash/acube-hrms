@@ -16,6 +16,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,17 +27,28 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/csvfile"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs/exports"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 var errBankScope = module.Refuse(httpx.Refused("bank_scope",
 	"Your access to bank details does not cover everyone paid in this run, so nothing was exported."))
 
+// codeBankAdviceExport is the bank advice's own export permission (owner decision D-08).
+const codeBankAdviceExport = "payroll.bank_advice.export"
+
 func (h *Handlers) ExportPayrollBankAdvice(ctx context.Context, req api.ExportPayrollBankAdviceRequestObject) (api.ExportPayrollBankAdviceResponseObject, error) {
 	var out api.BankAdvice
-	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+	err := module.Translate(h.Auth.Session(ctx, db.Write, ratelimit.Export, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		// D-08: the bank advice is an export with its own permission, never implied by run management.
 		if err := needAll(ctx, tx, codeRunsManage); err != nil {
+			return err
+		}
+		if err := needAll(ctx, tx, codeBankAdviceExport); err != nil {
 			return err
 		}
 		// Locking the run makes concurrent first exports wait for one another.
@@ -51,15 +63,85 @@ func (h *Handlers) ExportPayrollBankAdvice(ctx context.Context, req api.ExportPa
 		if err != nil {
 			return err
 		}
-		if out, err = h.readAdvice(ctx, tx, b, adviceID); err != nil {
+		a, pays, err := h.readAdvice(ctx, tx, b, adviceID)
+		if err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "payroll_run.bank_advice_exported", "payroll_run", req.RunId.String())
-	})
+		content, err := adviceCSV(a, pays)
+		if err != nil {
+			return err
+		}
+		// The file's name: a settlement run's names its employee; any other run's, its period and
+		// an off-cycle run's name (as the web named them before D-08).
+		var label, settled *string
+		if err := tx.QueryRow(ctx, `SELECT r.label, e.employee_code FROM payroll_runs r
+			LEFT JOIN exit_cases c ON r.kind = 'settlement' AND c.tenant_id = r.tenant_id AND c.id = r.exit_case_id
+			LEFT JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
+			WHERE r.id = $1`, req.RunId).Scan(&label, &settled); err != nil {
+			return err
+		}
+		name := "payroll-bank-advice-" + fileStem(a.Period, label)
+		if settled != nil {
+			name = "settlement-bank-advice-" + *settled
+		}
+		if a.Sequence > 1 {
+			name += "-batch-" + strconv.Itoa(a.Sequence)
+		}
+		name += ".csv"
+		// The batch stays recorded only if the export is: a refused export rolls it back.
+		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "bank_advice", name, "text/csv", content, len(pays),
+			map[string]any{"run_id": req.RunId.String(), "reference": a.Reference, "sequence": a.Sequence})
+		if errors.Is(err, storage.ErrUnavailable) {
+			return module.Refuse(httpx.Unavailable())
+		}
+		if err != nil {
+			return err
+		}
+		if err := exports.Refusal(outcome, "payments"); err != nil {
+			return err
+		}
+		a.FileName, a.ExportId, a.FileId, a.ExpiresAt = exports.SafeName(name), uuid.MustParse(m.ExportID), uuid.MustParse(m.FileID), m.ExpiresAt
+		out = a
+		return db.RecordAuditDetails(ctx, tx, b, "payroll_run.bank_advice_exported", "payroll_run", req.RunId.String(), httpx.RequestIDFrom(ctx),
+			map[string]string{"exportId": m.ExportID})
+	}))
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err
 	}
 	return api.ExportPayrollBankAdvice200JSONResponse{Body: out}, nil
+}
+
+// bankPay is one payment of a batch, its account number opened.
+type bankPay struct {
+	code, holder, number, ifsc, net string
+}
+
+// adviceCSV is the batch's file: one line a payment, by employee code, after the bank advice's
+// header (the provisional generic layout, BR-INT-001). Its payments must add up to the batch.
+func adviceCSV(a api.BankAdvice, pays []bankPay) ([]byte, error) {
+	total, err := ParseDecimal(a.Total)
+	if err != nil {
+		return nil, err
+	}
+	var sum int64
+	rows := make([][]string, 0, len(pays))
+	month, err := time.Parse("2006-01", a.Period)
+	if err != nil {
+		return nil, err
+	}
+	narration := "Salary " + month.Format("January 2006")
+	for _, p := range pays {
+		v, err := ParseDecimal(p.net)
+		if err != nil {
+			return nil, err
+		}
+		sum += v
+		rows = append(rows, []string{a.Reference, a.PayDate.Format("2006-01-02"), p.code, p.holder, p.number, p.ifsc, p.net, narration})
+	}
+	if len(pays) != a.Count || sum != total {
+		return nil, fmt.Errorf("bank advice %s: %d payments of %d, summing to %d paise, not %d", a.Reference, len(pays), a.Count, sum, total)
+	}
+	return csvfile.Bytes([]string{"Batch reference", "Payment date", "Employee code", "Beneficiary name", "Account number", "IFSC", "Amount", "Narration"}, rows), nil
 }
 
 // nextAdvice returns the batch this export answers with. When someone due is in no batch yet
@@ -149,8 +231,9 @@ func nextAdvice(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 }
 
 // readAdvice reads the recorded batch and opens each account number.
-func (h *Handlers) readAdvice(ctx context.Context, tx db.Tx, b db.Binding, id uuid.UUID) (api.BankAdvice, error) {
-	a := api.BankAdvice{Payments: []api.BankPayment{}}
+func (h *Handlers) readAdvice(ctx context.Context, tx db.Tx, b db.Binding, id uuid.UUID) (api.BankAdvice, []bankPay, error) {
+	var a api.BankAdvice
+	pays := []bankPay{}
 	var payDate time.Time
 	if err := tx.QueryRow(ctx, `SELECT a.reference, a.sequence, a.run_id, to_char(r.period, 'YYYY-MM'), r.pay_date, a.created_at, u.display_name,
 		(SELECT count(*)::int FROM payroll_bank_advice_payments p WHERE p.advice_id = a.id),
@@ -159,40 +242,39 @@ func (h *Handlers) readAdvice(ctx context.Context, tx db.Tx, b db.Binding, id uu
 		JOIN payroll_runs r ON r.tenant_id = a.tenant_id AND r.id = a.run_id
 		JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.created_by
 		WHERE a.id = $1`, id).Scan(&a.Reference, &a.Sequence, &a.RunId, &a.Period, &payDate, &a.CreatedAt, &a.CreatedBy, &a.Count, &a.Total); err != nil {
-		return a, err
+		return a, nil, err
 	}
 	a.PayDate = openapi_types.Date{Time: payDate}
-	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, ba.id, ba.account_holder_name,
-		ba.account_number_ciphertext, ba.ifsc, p.amount::text
+	rows, err := tx.Query(ctx, `SELECT e.employee_code, ba.id, ba.account_holder_name, ba.account_number_ciphertext, ba.ifsc, p.amount::text
 		FROM payroll_bank_advice_payments p
 		JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id
 		JOIN employee_bank_accounts ba ON ba.tenant_id = p.tenant_id AND ba.id = p.bank_account_id
 		WHERE p.advice_id = $1 ORDER BY e.employee_code`, id)
 	if err != nil {
-		return a, err
+		return a, nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var p api.BankPayment
+		var p bankPay
 		var account uuid.UUID
 		var sealed []byte
-		if err := rows.Scan(&p.Employee.Id, &p.Employee.Code, &p.Employee.Name, &account, &p.AccountHolderName, &sealed, &p.Ifsc, &p.NetPay); err != nil {
-			return a, err
+		if err := rows.Scan(&p.code, &account, &p.holder, &sealed, &p.ifsc, &p.net); err != nil {
+			return a, nil, err
 		}
 		number, err := h.Auth.Fields.Open(employees.BankAccountContext(b.TenantID, account.String()), sealed)
 		if err != nil {
-			return a, fmt.Errorf("bank advice: an account number does not open: %w", err)
+			return a, nil, fmt.Errorf("bank advice: an account number does not open: %w", err)
 		}
-		p.AccountNumber = string(number)
-		a.Payments = append(a.Payments, p)
+		p.number = string(number)
+		pays = append(pays, p)
 	}
 	if err := rows.Err(); err != nil {
-		return a, err
+		return a, nil, err
 	}
 	// The policies hide accounts outside the caller's bank-detail access: then a retry by
 	// someone else must not export part of the batch.
-	if len(a.Payments) != a.Count {
-		return a, errBankScope
+	if len(pays) != a.Count {
+		return a, nil, errBankScope
 	}
-	return a, nil
+	return a, pays, nil
 }

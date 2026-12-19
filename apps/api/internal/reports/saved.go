@@ -733,7 +733,7 @@ func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedRep
 		}
 		header, rows := Table(r)
 		name := exportName(r)
-		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "saved_report", name, CSV(header, rows), len(rows),
+		outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "saved_report", name, "text/csv", CSV(header, rows), len(rows),
 			map[string]any{"saved_report_id": req.SavedReportId.String(), "from": r.From.Format("2006-01-02"), "to": r.To.Format("2006-01-02")})
 		if errors.Is(err, storage.ErrUnavailable) {
 			return module.Refuse(httpx.Unavailable())
@@ -741,13 +741,8 @@ func (h *Handlers) ExportSavedReport(ctx context.Context, req api.ExportSavedRep
 		if err != nil {
 			return err
 		}
-		switch outcome {
-		case exports.Running:
-			return module.Conflict(exports.Running, "Another export is running in your company. Try again when it finishes.")
-		case exports.Limit:
-			return module.Conflict(exports.Limit, "You have reached today's export limit. Try again tomorrow.")
-		case exports.TooManyRows:
-			return module.Invalid("", exports.TooManyRows, "This report has more rows than an export may hold. Choose a shorter period.")
+		if err := exports.Refusal(outcome, "rows"); err != nil {
+			return err
 		}
 		out = api.SavedReportExport{ExportId: uuid.MustParse(m.ExportID), FileId: uuid.MustParse(m.FileID), FileName: name, Rows: len(rows), ExpiresAt: m.ExpiresAt}
 		// Who exported what and when, never the figures.

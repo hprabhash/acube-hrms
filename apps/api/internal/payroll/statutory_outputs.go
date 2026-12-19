@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -29,6 +30,9 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs/exports"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 func (x problem) VisitExportPayrollEcrResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -70,10 +74,14 @@ func apiFormat(f filings.Format) api.StatutoryFormat {
 		Provisional: f.Provisional, Unverified: append([]string{}, f.Unverified...)}
 }
 
-func apiFile(kind api.StatutoryFileKind, f filings.File, d legaldetails.Details, version int) api.StatutoryFile {
-	out := api.StatutoryFile{Kind: kind, FileName: f.Name, MediaType: api.StatutoryFileMediaType(f.MediaType), Content: f.Content,
+func apiFile(kind api.StatutoryFileKind, f filings.File, m exports.Made, d legaldetails.Details, version int) api.StatutoryFile {
+	out := api.StatutoryFile{Kind: kind, FileName: exports.SafeName(f.Name), MediaType: api.StatutoryFileMediaType(f.MediaType),
 		Notice: f.Notice, Format: apiFormat(f.Format), Rows: f.Rows, Warnings: []api.StatutoryWarning{}, Totals: map[string]api.Rupees{},
 		Issuer: d.OnDocument(), SettingsVersion: version}
+	if m.FileID != "" { // kept; a file with no line is not (keepFile)
+		x, file, at := uuid.MustParse(m.ExportID), uuid.MustParse(m.FileID), m.ExpiresAt
+		out.ExportId, out.FileId, out.ExpiresAt = &x, &file, &at
+	}
 	for _, w := range f.Warnings {
 		out.Warnings = append(out.Warnings, api.StatutoryWarning{Code: api.StatutoryWarningCode(w.Code), EmployeeCode: w.EmployeeCode, Message: w.Message})
 	}
@@ -81,6 +89,35 @@ func apiFile(kind api.StatutoryFileKind, f filings.File, d legaldetails.Details,
 		out.Totals[k] = v.String()
 	}
 	return out
+}
+
+// codeFilingsExport is the statutory files' own export permission (owner decision D-08).
+const codeFilingsExport = "payroll.filings.export"
+
+// keepFile keeps a statutory file as a private export file of the caller's (owner decision D-08):
+// refused while another export runs, past the daily starts or over the row limit. A file with no
+// line (an ECR when no one paid has a UAN) is not kept, and is no export: the zero Made, whose
+// answer carries the warnings without a file.
+func (h *Handlers) keepFile(ctx context.Context, tx db.Tx, b db.Binding, f filings.File, params map[string]any) (exports.Made, error) {
+	if len(f.Content) == 0 {
+		return exports.Made{}, nil
+	}
+	outcome, m, err := exports.Record(ctx, tx, h.Store, b.TenantID, "statutory_file", f.Name, f.MediaType, f.Content, f.Rows, params)
+	if errors.Is(err, storage.ErrUnavailable) {
+		return m, module.Refuse(httpx.Unavailable())
+	}
+	if err != nil {
+		return m, err
+	}
+	return m, exports.Refusal(outcome, "rows")
+}
+
+// withExport adds the export to an audit record's details, when a file was kept.
+func withExport(details map[string]string, m exports.Made) map[string]string {
+	if m.ExportID != "" {
+		details["exportId"] = m.ExportID
+	}
+	return details
 }
 
 // outputSettings is app.statutory_output_settings_for_run (migration 00085). A version recorded before
@@ -132,6 +169,9 @@ func tenthsOf(s string) (int64, error) {
 func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (approvedRun, error) {
 	r := approvedRun{id: id}
 	if err := needAll(ctx, tx, codeRunsManage); err != nil {
+		return r, err
+	}
+	if err := needAll(ctx, tx, codeFilingsExport); err != nil {
 		return r, err
 	}
 	var status string
@@ -249,7 +289,7 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 func (h *Handlers) runOutput(ctx context.Context, id openapi_types.UUID, kind api.StatutoryFileKind, action string,
 	write func(tx db.Tx, r approvedRun) (filings.File, error)) (api.StatutoryFile, error) {
 	var out api.StatutoryFile
-	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+	err := module.Translate(h.Auth.Session(ctx, db.Write, ratelimit.Export, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		r, err := loadApprovedRun(ctx, tx, id)
 		if err != nil {
 			return err
@@ -258,11 +298,15 @@ func (h *Handlers) runOutput(ctx context.Context, id openapi_types.UUID, kind ap
 		if err != nil {
 			return err
 		}
-		out = apiFile(kind, f, r.details, r.settings.Version)
+		m, err := h.keepFile(ctx, tx, b, f, map[string]any{"kind": string(kind), "run_id": id.String()})
+		if err != nil {
+			return err
+		}
+		out = apiFile(kind, f, m, r.details, r.settings.Version)
 		return db.RecordAuditDetails(ctx, tx, b, action, "payroll_run", id.String(), httpx.RequestIDFrom(ctx),
-			map[string]string{"period": r.period.Format("2006-01"), "rows": strconv.Itoa(f.Rows), "format": f.Format.Key,
-				"settingsVersion": strconv.Itoa(r.settings.Version)})
-	})
+			withExport(map[string]string{"period": r.period.Format("2006-01"), "rows": strconv.Itoa(f.Rows), "format": f.Format.Key,
+				"settingsVersion": strconv.Itoa(r.settings.Version)}, m))
+	}))
 	return out, err
 }
 
@@ -333,8 +377,11 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		return nil, errors.New("payroll: no body")
 	}
 	var out api.StatutoryFile
-	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+	err := module.Translate(h.Auth.Session(ctx, db.Write, ratelimit.Export, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		if err := needAll(ctx, tx, codeRunsManage); err != nil {
+			return err
+		}
+		if err := needAll(ctx, tx, codeFilingsExport); err != nil {
 			return err
 		}
 		if req.TaxYear < 2000 || req.TaxYear > 2100 {
@@ -459,10 +506,14 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 			return err
 		}
 		f := filings.Form130PDF(in, c, now)
-		out = apiFile(api.Form130Draft, f, details, 0)
+		m, err := h.keepFile(ctx, tx, b, f, map[string]any{"kind": string(api.Form130Draft), "tax_year": req.TaxYear, "employee_id": emp.String()})
+		if err != nil {
+			return err
+		}
+		out = apiFile(api.Form130Draft, f, m, details, 0)
 		return db.RecordAuditDetails(ctx, tx, b, "payroll.tax_certificate_draft_exported", "employee", emp.String(), httpx.RequestIDFrom(ctx),
-			map[string]string{"taxYear": strconv.Itoa(req.TaxYear), "format": f.Format.Key})
-	})
+			withExport(map[string]string{"taxYear": strconv.Itoa(req.TaxYear), "format": f.Format.Key}, m))
+	}))
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err
 	}

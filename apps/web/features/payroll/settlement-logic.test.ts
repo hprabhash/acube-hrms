@@ -133,6 +133,10 @@ describe("settlement logic", () => {
       "Your access to bank details does not cover everyone paid in this run. Ask your organisation administrator.",
     );
     expect(settlementRefusal({ kind: "not_found" })).toBe("This settlement is no longer there, or isn't yours to see. Refresh the page.");
+    // D-08: the export limits on the bank advice.
+    expect(settlementRefusal({ kind: "conflict", code: "export_running" })).toBe("Another export is running in your company. Try again when it finishes.");
+    expect(settlementRefusal({ kind: "conflict", code: "export_limit" })).toBe("You have reached today's export limit. Try again tomorrow.");
+    expect(settlementRefusal({ kind: "invalid", fields: { "": "too_many_rows" } })).toMatch(/more than 100,000 payments/);
     expect(detailOf().runStatus).toBe("computed");
   });
 

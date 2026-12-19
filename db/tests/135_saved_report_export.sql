@@ -1,5 +1,6 @@
 -- Migration 00113 (Z-09b1; owner decision D-08; KL-27, KL-96): the saved-report export has its
--- own permission and is recorded as a private export file under the export limits.
+-- own permission and is recorded as a private export file under the export limits. The calls use
+-- the content-type form of app.record_export (00114).
 \i db/tests/_assertions.sql
 \i db/tests/_mailer_key.sql
 
@@ -51,21 +52,21 @@ INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_
 -- reports.view alone records nothing.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('c2', 32)) \gset
-SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('saved_report', %L, 'leave-2026-12-01-to-2026-12-31.csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
+SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('saved_report', %L, 'leave-2026-12-01-to-2026-12-31.csv', 'text/csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
   'ACB04', 'reports.view alone cannot export');
 ROLLBACK;
-SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('saved_report', %L, 'a.csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
+SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('saved_report', %L, 'a.csv', 'text/csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
   'ACB04', 'without a session nothing is recorded');
 
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('c1', 32)) \gset
-SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('audit_export', %L, 'a.csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
+SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('audit_export', %L, 'a.csv', 'text/csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
   'ACB04', 'the audit export is not recorded this way');
-SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('saved_report', %L, '../a.csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
+SELECT pg_temp.assert_fails(format($$SELECT * FROM app.record_export('saved_report', %L, '../a.csv', 'text/csv', 10, sha256('x'), 3, '{}')$$, :'f1'),
   '22023', 'a bad name is refused');
-SELECT outcome AS big FROM app.record_export('saved_report', :'f1', 'a.csv', 10, sha256('x'), 101, '{}') \gset
+SELECT outcome AS big FROM app.record_export('saved_report', :'f1', 'a.csv', 'text/csv', 10, sha256('x'), 101, '{}') \gset
 SELECT pg_temp.assert_eq(:'big'::text, 'too_many_rows'::text, 'over the row limit nothing is recorded');
-SELECT outcome AS o1, export_id AS x1 FROM app.record_export('saved_report', :'f1', 'leave-2026-12-01-to-2026-12-31.csv', 120, sha256('x'), 3,
+SELECT outcome AS o1, export_id AS x1 FROM app.record_export('saved_report', :'f1', 'leave-2026-12-01-to-2026-12-31.csv', 'text/csv', 120, sha256('x'), 3,
   '{"saved_report_id":"00000000-0000-7000-8000-000000000f99"}') \gset
 SELECT pg_temp.assert_eq((SELECT status || '|' || row_count || '|' || (file_id = :'f1') FROM app.get_export(:'x1')), 'succeeded|3|true',
   'the starter sees the export, already made');
@@ -87,7 +88,7 @@ ROLLBACK;
 INSERT INTO export_jobs (tenant_id, kind, requested_by, params) VALUES (:'tp', 'audit_export', :'p1', '{}');
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('c1', 32)) \gset
-SELECT outcome AS o2 FROM app.record_export('saved_report', :'f2', 'a.csv', 10, sha256('x'), 1, '{}') \gset
+SELECT outcome AS o2 FROM app.record_export('saved_report', :'f2', 'a.csv', 'text/csv', 10, sha256('x'), 1, '{}') \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'o2'::text, 'export_running'::text, 'it waits while another export runs');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM files WHERE id = :'f2'), 0::bigint, 'and records no file');
@@ -96,11 +97,11 @@ DELETE FROM export_jobs WHERE tenant_id = :'tp' AND status = 'queued';
 -- The daily starts: the second is allowed, the third refused.
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT 1 AS bound FROM app.bind_session(repeat('c1', 32)) \gset
-SELECT outcome AS o3 FROM app.record_export('saved_report', :'f2', 'a.csv', 10, sha256('x'), 1, '{}') \gset
-SELECT outcome AS o4 FROM app.record_export('saved_report', :'f3', 'b.csv', 10, sha256('x'), 1, '{}') \gset
+SELECT outcome AS o3 FROM app.record_export('saved_report', :'f2', 'a.csv', 'text/csv', 10, sha256('x'), 1, '{}') \gset
+SELECT outcome AS o4 FROM app.record_export('saved_report', :'f3', 'b.csv', 'text/csv', 10, sha256('x'), 1, '{}') \gset
 COMMIT;
 SELECT pg_temp.assert_eq(:'o3' || '|' || :'o4', 'ok|export_limit', 'the daily starts count saved-report exports');
 
 -- Only the app records exports.
 SELECT pg_temp.assert_eq((SELECT string_agg(r, ',' ORDER BY r) FROM unnest(ARRAY['acube_app', 'acube_worker', 'acube_auth', 'acube_platform', 'acube_mailer']) r
-  WHERE has_function_privilege(r, 'app.record_export(text,uuid,text,bigint,bytea,integer,jsonb)', 'EXECUTE')), 'acube_app', 'only the app records exports');
+  WHERE has_function_privilege(r, 'app.record_export(text,uuid,text,text,bigint,bytea,integer,jsonb)', 'EXECUTE')), 'acube_app', 'only the app records exports');

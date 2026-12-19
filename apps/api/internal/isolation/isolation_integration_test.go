@@ -65,7 +65,8 @@ func stamps(e *apitest.Env) map[string]string {
 func TestEveryModuleIsPerCompany(t *testing.T) {
 	e := apitest.New(t)
 	seedTenantA(e)
-	codes := []string{"payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view", "payroll.salary.manage", "payroll.settings.manage"}
+	codes := []string{"payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view", "payroll.salary.manage", "payroll.settings.manage",
+		"payroll.bank_advice.export", "payroll.filings.export"}
 	for _, set := range [][]string{apitest.OrgAdminCodes, apitest.EmployeeAdminCodes, apitest.ProjectAdminCodes, apitest.LeaveCodes,
 		apitest.AttendanceCodes, apitest.TimesheetCodes, apitest.AssetCodes, apitest.ReportCodes} {
 		codes = append(codes, set...)

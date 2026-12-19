@@ -19,7 +19,6 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { download } from "@/features/reports/reports-client";
 import { TYPE_WORDS, statusWords } from "@/features/exits/exits-logic";
 import { SOFT } from "@/features/helpdesk/helpdesk-parts";
 import {
@@ -34,7 +33,9 @@ import {
   type SettlementCandidate,
   type SettlementDetail,
 } from "./payroll-client";
-import { bankAdviceCsv, money } from "./payroll-logic";
+import { money } from "./payroll-logic";
+import { downloadLink } from "@/features/files/documents-client";
+import { isWebUrl } from "@/features/files/file-parts";
 import { RunStatus } from "./run";
 import { FfChip, OverdueBadge, PdfButton, SettlementStatement } from "./settlement-parts";
 import { dateWords, employerInitiated, INPUT_WORDS, inputErrors, settlementRefusal, startErrors, type StartErrors } from "./settlement-logic";
@@ -343,6 +344,8 @@ export function SettlementPage({
   canManage,
   canApprove,
   canBank,
+  canExportBankAdvice = false,
+  openUrl = (url) => window.location.assign(url),
 }: {
   api: ApiClient;
   runId: string;
@@ -350,6 +353,9 @@ export function SettlementPage({
   canApprove: boolean;
   /** Holds employees.bank.view or .manage: the bank advice needs it for everyone paid (the API's rule). */
   canBank: boolean;
+  /** payroll.bank_advice.export for all branches (D-08). */
+  canExportBankAdvice?: boolean;
+  openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => getSettlement(api, runId), [api, runId]);
   const [busy, setBusy] = useState<"approve" | "paid" | "bank" | null>(null);
@@ -398,14 +404,12 @@ export function SettlementPage({
     if (r.kind === "signed_out") return goToSignIn();
     const failed = "Bank advice wasn't generated. Nothing was exported and no file was sent to the bank.";
     if (r.kind !== "ok") return setProblem(`${failed} ${settlementRefusal(r)}`);
-    try {
-      const later = (r.data.sequence ?? 1) > 1;
-      const file = `settlement-bank-advice-${s.employee.employeeCode}${later ? `-batch-${r.data.sequence}` : ""}.csv`;
-      download(file, bankAdviceCsv(r.data));
-      setNotice(`Bank advice saved as ${file}: ${money(r.data.total)}, batch ${r.data.reference}.`);
-    } catch {
-      setProblem(`${failed} The batch did not add up. Reload the page and try again; if it happens again, tell your administrator.`);
-    }
+    // D-08: the API made the file, a private export file of the caller's, opened through a 5-minute link.
+    setNotice(`Bank advice saved as ${r.data.fileName}: ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`);
+    const l = await downloadLink(api, r.data.fileId);
+    if (l.kind === "signed_out") return goToSignIn();
+    if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
+    setProblem(`The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`);
   }
 
   const [exitWord] = statusWords(s.status);
@@ -439,7 +443,7 @@ export function SettlementPage({
               disabled={!approved}
               describedBy={approved ? undefined : "statement-why"}
             />
-            {canManage && canBank && approved && (
+            {canManage && canBank && canExportBankAdvice && approved && (
               <button
                 type="button"
                 className={buttonClass}

@@ -11526,7 +11526,7 @@ paths:
       tags:
         - Reports
       summary: Export a saved report as CSV
-      description: "Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422 too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures."
+      description: "Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures."
       security:
         - session: []
           csrfToken: []
@@ -26022,21 +26022,21 @@ paths:
       tags:
         - Payroll
       summary: Export the bank advice of a payroll run
-      description: The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. With everyone due pay still on hold there is nothing to export, and no empty batch is recorded (409 all_held). Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.
+      description: "The salary payments of an approved or paid run (409 not_approved), as a CSV file with full account numbers, kept as a private export file of the caller's (owner decision D-08): it needs payroll.bank_advice.export (all branches) besides payroll.runs.manage, and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). It waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows payments it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours. The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. With everyone due pay still on hold there is nothing to export, and no empty batch is recorded (409 all_held). A refused export records no batch. Every export is audited. Full account numbers in the file are the approved exception Q-28 (2026-12-13). This service makes no payment."
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: payroll.runs.manage
+        permission: payroll.bank_advice.export
         scopes:
           - all
-        resourceCheck: All-branch grants only, and employees.bank.view or employees.bank.manage covering every employee paid (403 bank_scope).
-      x-acube-rate-limit: standard-write
+        resourceCheck: All-branch grants only; also payroll.runs.manage, and employees.bank.view or employees.bank.manage covering every employee paid (403 bank_scope).
+      x-acube-rate-limit: export
       x-acube-sensitivity: sensitive
       x-acube-audit: payroll_run.bank_advice_exported
       responses:
         "200":
-          description: The bank advice.
+          description: The bank advice batch and its file.
           headers:
             X-Request-Id:
               $ref: "#/components/headers/RequestId"
@@ -26054,15 +26054,10 @@ paths:
                 createdBy: Payroll person
                 count: 1
                 total: "96800.00"
-                payments:
-                  - employee:
-                      id: 00000000-0000-7000-8000-0000000000a5
-                      code: ATS-000001
-                      name: Asha A
-                    accountHolderName: Asha A
-                    accountNumber: "000123456789"
-                    ifsc: HDFC0001234
-                    netPay: "96800.00"
+                fileName: payroll-bank-advice-2026-11.csv
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                expiresAt: "2026-11-29T10:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -26071,6 +26066,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -26088,16 +26085,16 @@ paths:
       tags:
         - Payroll
       summary: The EPF ECR file of a payroll run
-      description: 'The run''s ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee''s share, the EPS contribution, the employer''s EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line''s own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. In a month whose wage ceiling changed (September 2026), they are the line''s wages split by calendar days (IMP-187), one ECR for the month. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run''s approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.'
+      description: 'The run''s ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee''s share, the EPS contribution, the employer''s EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line''s own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. In a month whose wage ceiling changed (September 2026), they are the line''s wages split by calendar days (IMP-187), one ECR for the month. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run''s approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited. The file is a private export file of the caller''s (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.'
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: payroll.runs.manage
+        permission: payroll.filings.export
         scopes:
           - all
-        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
-      x-acube-rate-limit: standard-write
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage.
+      x-acube-rate-limit: export
       x-acube-sensitivity: sensitive
       x-acube-audit: payroll_run.ecr_exported
       responses:
@@ -26114,7 +26111,9 @@ paths:
                 kind: ecr
                 fileName: ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt
                 mediaType: text/plain
-                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                expiresAt: "2026-12-01T09:00:00Z"
                 notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
                 format:
                   key: epfo_ecr_2_0
@@ -26156,6 +26155,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -26173,16 +26174,16 @@ paths:
       tags:
         - Payroll
       summary: The ESI monthly contribution upload of a payroll run
-      description: 'A CSV in the six columns of the ESIC monthly contribution template (IMP-191; secondary sources only): IP number, IP name, days paid (whole days, a part day rounded up), total monthly wages, reason code for zero working days and last working day, under one heading row. The run''s ESI-covered employees and everyone with an ESI insurance number recorded but no contribution (the reason code left blank with a warning unless they left in the month). Anyone without an ESI number is left out and named in the warnings. The portal takes its own Excel template: copy the rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the name and the answer; provisional. Audited.'
+      description: 'A CSV in the six columns of the ESIC monthly contribution template (IMP-191; secondary sources only): IP number, IP name, days paid (whole days, a part day rounded up), total monthly wages, reason code for zero working days and last working day, under one heading row. The run''s ESI-covered employees and everyone with an ESI insurance number recorded but no contribution (the reason code left blank with a warning unless they left in the month). Anyone without an ESI number is left out and named in the warnings. The portal takes its own Excel template: copy the rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the name and the answer; provisional. Audited. The file is a private export file of the caller''s (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.'
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: payroll.runs.manage
+        permission: payroll.filings.export
         scopes:
           - all
-        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
-      x-acube-rate-limit: standard-write
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage.
+      x-acube-rate-limit: export
       x-acube-sensitivity: sensitive
       x-acube-audit: payroll_run.esi_upload_exported
       responses:
@@ -26199,7 +26200,9 @@ paths:
                 kind: esi_upload
                 fileName: ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv
                 mediaType: text/csv
-                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                expiresAt: "2026-12-01T09:00:00Z"
                 notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
                 format:
                   key: epfo_ecr_2_0
@@ -26238,6 +26241,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -26255,16 +26260,16 @@ paths:
       tags:
         - Payroll
       summary: The ESI contribution register of a payroll run (not an upload file)
-      description: 'A CSV for checking: the ESI upload''s rows (days in whole days, rounded up) with the employee code and each contribution as the run computed it, and the totals; anyone without an ESI number is listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited.'
+      description: 'A CSV for checking: the ESI upload''s rows (days in whole days, rounded up) with the employee code and each contribution as the run computed it, and the totals; anyone without an ESI number is listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited. The file is a private export file of the caller''s (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.'
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: payroll.runs.manage
+        permission: payroll.filings.export
         scopes:
           - all
-        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
-      x-acube-rate-limit: standard-write
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage.
+      x-acube-rate-limit: export
       x-acube-sensitivity: sensitive
       x-acube-audit: payroll_run.esi_register_exported
       responses:
@@ -26281,7 +26286,9 @@ paths:
                 kind: esi_register
                 fileName: ESI_contribution_register_2026-11_VERIFY-BEFORE-FILING.csv
                 mediaType: text/csv
-                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                expiresAt: "2026-12-01T09:00:00Z"
                 notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
                 format:
                   key: epfo_ecr_2_0
@@ -26320,6 +26327,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -26337,16 +26346,16 @@ paths:
       tags:
         - Payroll
       summary: The professional tax monthly register of a payroll run
-      description: 'A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement''s due date (Karnataka s.6A: 20 days after the month, or after the quarter for a quarterly statement, as the settings in force at the run''s approval say, IMP-191); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited.'
+      description: 'A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement''s due date (Karnataka s.6A: 20 days after the month, or after the quarter for a quarterly statement, as the settings in force at the run''s approval say, IMP-191); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited. The file is a private export file of the caller''s (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.'
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: payroll.runs.manage
+        permission: payroll.filings.export
         scopes:
           - all
-        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
-      x-acube-rate-limit: standard-write
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage.
+      x-acube-rate-limit: export
       x-acube-sensitivity: sensitive
       x-acube-audit: payroll_run.pt_register_exported
       responses:
@@ -26363,7 +26372,9 @@ paths:
                 kind: pt_register
                 fileName: PT_register_2026-11_VERIFY-BEFORE-FILING.csv
                 mediaType: text/csv
-                content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                expiresAt: "2026-12-01T09:00:00Z"
                 notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
                 format:
                   key: epfo_ecr_2_0
@@ -26402,6 +26413,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -26421,16 +26434,16 @@ paths:
       tags:
         - Payroll
       summary: A Form 130 Part B/C draft for one employee and tax year
-      description: 'A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee''s approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA''s utility, not here. Audited.'
+      description: 'A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee''s approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA''s utility, not here. Audited. The file is a private export file of the caller''s (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.'
       security:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: payroll.runs.manage
+        permission: payroll.filings.export
         scopes:
           - all
-        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
-      x-acube-rate-limit: standard-write
+        resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage.
+      x-acube-rate-limit: export
       x-acube-sensitivity: sensitive
       x-acube-audit: payroll.tax_certificate_draft_exported
       requestBody:
@@ -26455,7 +26468,9 @@ paths:
                 kind: form130_draft
                 fileName: Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf
                 mediaType: application/pdf
-                content: JVBERi0xLjQK
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                expiresAt: "2026-12-01T09:00:00Z"
                 notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
                 format:
                   key: epfo_ecr_2_0
@@ -47638,29 +47653,6 @@ components:
           items:
             $ref: "#/components/schemas/PayrollRunVarianceCategory"
           description: In this order, every one even when zero.
-    BankPayment:
-      type: object
-      required:
-        - employee
-        - accountHolderName
-        - accountNumber
-        - ifsc
-        - netPay
-      properties:
-        employee:
-          $ref: "#/components/schemas/RunPeople"
-        accountHolderName:
-          type: string
-        accountNumber:
-          type: string
-          pattern: ^[0-9]{4,34}$
-          description: In full, as the one approved exception to write-only account numbers (Q-28). Sensitive (HR-009); never logged.
-        ifsc:
-          type: string
-          pattern: ^[A-Z]{4}0[A-Z0-9]{6}$
-        netPay:
-          $ref: "#/components/schemas/Rupees"
-          description: The line's net pay, paid to this account.
     BankAdvice:
       type: object
       required:
@@ -47673,8 +47665,11 @@ components:
         - createdBy
         - count
         - total
-        - payments
-      description: One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts.
+        - fileName
+        - exportId
+        - fileId
+        - expiresAt
+      description: "One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts. Its payments, with full account numbers, are only in the CSV file (owner decision D-08): a private export file of the person who exported it (one line a payment: batch reference, payment date, employee code, beneficiary name, account number, IFSC, amount, narration)."
       properties:
         reference:
           type: string
@@ -47705,11 +47700,20 @@ components:
           minimum: 0
         total:
           $ref: "#/components/schemas/Rupees"
-        payments:
-          type: array
-          items:
-            $ref: "#/components/schemas/BankPayment"
-          description: By employee code.
+        fileName:
+          type: string
+          description: The CSV file's name.
+        exportId:
+          type: string
+          format: uuid
+          description: The export (owner decision D-08).
+        fileId:
+          type: string
+          format: uuid
+          description: "The file, private to the person who exported it: download it through getFileDownloadLink's 5-minute link; it is deleted at expiresAt (24 hours)."
+        expiresAt:
+          type: string
+          format: date-time
     StatutoryFormat:
       type: object
       required:
@@ -47767,12 +47771,11 @@ components:
           type: string
     StatutoryFile:
       type: object
-      description: One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The content is the file, base64-encoded; the figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified.
+      description: 'One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The file is a private export file of the person who made it (owner decision D-08): fileId, through a 5-minute link, until expiresAt. A file with no line (an ECR when no one paid has a UAN recorded) is not kept: exportId, fileId and expiresAt are absent, rows is 0 and the warnings name who is left out. The figures are the approved runs'', never recomputed. The format is provisional and names its source and what was not verified.'
       required:
         - kind
         - fileName
         - mediaType
-        - content
         - notice
         - format
         - rows
@@ -47798,10 +47801,17 @@ components:
             - text/plain
             - text/csv
             - application/pdf
-        content:
+        exportId:
           type: string
-          contentEncoding: base64
-          description: The file, base64-encoded.
+          format: uuid
+          description: The export (owner decision D-08); absent when the file has no line.
+        fileId:
+          type: string
+          format: uuid
+          description: "The file, private to the person who exported it: download it through getFileDownloadLink's 5-minute link; it is deleted at expiresAt (24 hours). Absent when the file has no line."
+        expiresAt:
+          type: string
+          format: date-time
         notice:
           type: string
           description: '"Verify before filing" and why.'
@@ -51849,6 +51859,12 @@ x-acube-permission-catalogue:
   payroll.runs.manage:
     description: Open payroll runs, record their inputs (never one's own), compute them and mark them paid, all branches (IMP-079, provisional name). Sensitive.
     matrix: Payroll runs (C E X a for payroll)
+  payroll.bank_advice.export:
+    description: Export a run's bank advice as a private CSV file with full account numbers, under the export limits; never implied by payroll.runs.manage (owner decision D-08). Sensitive.
+    matrix: "Payroll: bank advice export (X for payroll)"
+  payroll.filings.export:
+    description: Export a run's statutory files (ECR, ESI upload and register, professional tax register) and the Form 130 draft as private files, under the export limits; never implied by payroll.runs.manage (owner decision D-08). Sensitive.
+    matrix: "Payroll: statutory files export (X for payroll)"
   payroll.runs.approve:
     description: Approve a computed payroll run, which locks the month; never one the caller last computed (IMP-079, X-35, provisional name). Sensitive.
     matrix: Payroll runs (A a for payroll)

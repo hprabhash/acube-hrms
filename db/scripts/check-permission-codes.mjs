@@ -60,6 +60,9 @@ const designSensitive = new Set([
   "appraisals.manage",
   // Account recovery (Z-05): owner decision D-03 makes "Recover user accounts" sensitive.
   "users.recovery.manage",
+  // Payroll file exports (Z-09b2, D-08): the bank advice carries full account numbers, the
+  // statutory files every employee's numbers and pay.
+  "payroll.bank_advice.export", "payroll.filings.export",
 ]);
 
 const failures = [];

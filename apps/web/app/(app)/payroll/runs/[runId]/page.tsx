@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageMain } from "@/components/app/kit";
 import { PayrollRunScreen } from "@/features/payroll/screens";
+import { holdsForAllBranches } from "@/lib/grant-scope";
 import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Payroll run" };
@@ -20,6 +21,7 @@ export default async function PayrollRunRoute({ params }: { params: Promise<{ ru
             runId={runId}
             canManage={can("payroll.runs.manage")}
             canApprove={can("payroll.runs.approve")}
+            canExportBankAdvice={holdsForAllBranches(session.permissions, "payroll.bank_advice.export")}
           />
         ) : (
           <NoAccess what="payroll runs" />

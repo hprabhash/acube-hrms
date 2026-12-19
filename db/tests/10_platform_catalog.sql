@@ -635,7 +635,9 @@ SELECT pg_temp.assert_eq(
   -- bound_user_reads_file is replaced with the same signature (the export branch). 561 to 570.
   -- 00113 (Z-09b, D-08): +1. record_export (definer, EXECUTE for acube_app: an export made in its
   -- request, under the export permission and limits). 570 to 571.
-  '571 ac804780d3380e155f427e642aaf8ff1', 'app function catalogue fingerprint');
+  -- 00114 (Z-09b2, D-08): record_export is dropped and re-created with the content type (same
+  -- count): the payroll files are text, CSV or PDF.
+  '571 6139a942ac20d640396ed928357a9253', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(
@@ -723,8 +725,10 @@ SELECT pg_temp.assert_true(position('current_setting' IN pg_get_functiondef('app
 -- employees.erasure.manage, sensitive (it erases a former employee's personal data): 55 tenant, 20 sensitive.
 -- 00108 (Z-05, D-03) adds users.recovery.manage, sensitive (it changes another user's sign-in): 56 tenant, 21 sensitive.
 -- 00113 (Z-09b, D-08) adds reports.export, not sensitive (the reports are aggregates): 57 tenant.
+-- 00114 (Z-09b2, D-08) adds payroll.bank_advice.export and payroll.filings.export, both sensitive
+-- (account numbers; statutory numbers and pay): 59 tenant, 23 sensitive.
 SELECT pg_temp.assert_eq((SELECT count(*) FILTER (WHERE scope = 'tenant') || ' ' || count(*) FILTER (WHERE scope = 'platform') || ' ' || count(*) FILTER (WHERE sensitive)
-  FROM app.permission_codes), '57 3 21', 'permission catalogue counts');
+  FROM app.permission_codes), '59 3 23', 'permission catalogue counts');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes (code, scope, delegation_policy) VALUES ('x.y', 'tenant', 'admin_assignable')$$, '23502', 'a code without sensitive');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes VALUES ('x.y', 'tenant', 'not_assignable', false)$$, '23514', 'not_assignable tenant code');
 SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r

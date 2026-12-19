@@ -3,6 +3,7 @@
 // amount; screens only show them.
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call, type Result } from "@/lib/api-result";
+import { exportRefusal } from "@/features/files/export-messages";
 
 export type PayrollRun = Schemas["PayrollRun"];
 export type PayrollRunDetail = Schemas["PayrollRunDetail"];
@@ -176,6 +177,10 @@ export const myPayslipPdf = (api: ApiClient, lineId: string) =>
 /** Words for the run refusals the contract defines (409 and 403 codes). */
 export function runRefusal(code: string | undefined): string {
   switch (code) {
+    // D-08: the export limits on the bank advice.
+    case "export_running":
+    case "export_limit":
+      return exportRefusal(code, "payments");
     case "no_settings":
       return "Payroll settings are not saved yet. Save them before opening a run.";
     case "run_exists":

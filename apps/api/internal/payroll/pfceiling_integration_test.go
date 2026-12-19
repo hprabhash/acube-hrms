@@ -86,7 +86,7 @@ func TestPFWageCeilingSplitMonth(t *testing.T) {
 		t.Errorf("September's parts: %+v", p)
 	}
 	// One ECR for the month, on the split wages; the government base only in the totals.
-	f := apitest.JSON[statutoryFile](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+sep+"/ecr", pay, nil), 200)
+	f := exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+sep+"/ecr", pay, nil))
 	if l := ecrLine(t, f, "100100100101"); l[3] != "19667" || l[4] != "19667" || l[5] != "19667" || l[6] != "2360" || l[7] != "1638" || l[8] != "722" {
 		t.Errorf("Asha's September ECR line: %q", l)
 	}

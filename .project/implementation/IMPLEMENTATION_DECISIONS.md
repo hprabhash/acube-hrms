@@ -6424,3 +6424,37 @@ Migration 00112. Z-09 is split into four parts (ZERO_OPEN_BACKLOG): 09a the expo
 5. **Audit:** `report.saved_exported` gains the export's ID. The download is audited by `file.download_link_issued`, as for every export.
 6. **CSV helpers:** move to `internal/platform/csvfile`, shared by the reports and the export job. `reports.CSVField` and `reports.CSV` remain as wrappers.
 7. **Seed:** the journeys' administrator, the demo's Asha and the report journey's reader hold `reports.export`.
+
+## IMP-232 — Z-09b2: the payroll files under the export rules (owner decision D-08, 2026-12-20); DECIDED, with DEFAULTS as marked
+
+1. **Permissions (migration 00114):**
+   - `payroll.bank_advice.export` for the bank advice and `payroll.filings.export` for the statutory files (ECR, ESI upload and register, PT register, Form 130 Part B/C draft). D-08 requires each export to have its own permission, separate from viewing or managing.
+   - Both are sensitive and admin-assignable. The payroll role holds both by default, as it holds run management, and an org admin may assign them. DEFAULT (code names and holders).
+   - A file still needs everything it needed before: all-branch `payroll.runs.manage`, and bank-detail access for the bank advice (Q-28). `app.record_export` checks the export code itself for the whole company, so a branch grant is not enough. A payroll file is company-wide.
+2. **Made in its request, kept like every export (same INTERPRETATION as IMP-231):**
+   - Each file is built in the request under the caller's access. The bank advice opens account numbers with the caller's bank-detail access. It is then kept through `app.record_export` as a private export file of the caller's:
+     - downloaded through the 5-minute link;
+     - deleted after 24 hours;
+     - counted in `export_daily_starts`;
+     - refused while another export of the company runs, and over `export_max_rows`.
+   - A refused bank advice export rolls back the batch it would have recorded, so a retry makes the same batch.
+3. **Content type:** `app.record_export` now names the file's content type: `text/csv`, `text/plain` (the ECR) or `application/pdf` (Form 130). It must agree with the name's extension. The name allows capitals and underscores, as the statutory names use them. `exports.SafeName` turns any other character into a hyphen.
+4. **Contract (changed response, approved under D-08; there are no external clients):**
+   - **BankAdvice** loses `payments`, so the answer no longer carries full account numbers. It gains `fileName`, `exportId`, `fileId` and `expiresAt`. The CSV is made by the API (`adviceCSV`, in the same layout the web made before) and is in the file only.
+   - **StatutoryFile** loses `content` and gains `exportId`, `fileId` and `expiresAt`.
+   - Errors: 409 `export_running` or `export_limit`; 422 `too_many_rows`; 503 without storage.
+   - Rate limit `export`.
+5. **A file with no line is not kept:**
+   - An ECR when no one paid has a UAN recorded would be empty, and a file must have content. The answer then carries the warnings that name who is left out, with `rows` 0 and no `exportId`, `fileId` or `expiresAt`. No export is counted.
+   - The screen says "No ECR was saved: nobody paid in this run can be in it."
+   - This was found by the statutory filings browser journey: its companies record no UAN.
+6. **File names:**
+   - A settlement run's bank advice is named after its employee (`settlement-bank-advice-<code>[-batch-N].csv`). Any other run's is named after its period and the off-cycle run's name. These are the names the web used before; the API now sets them.
+7. **Audit:** `payroll_run.bank_advice_exported` and the statutory files' audit actions now include the export's ID. They still record no number or pay.
+8. **Web:**
+   - The buttons appear only with the export code for all branches. The statutory filings screen otherwise lists the runs without their files and says the permission is needed.
+   - A file opens at once through the download link. "Only you can download it; it is deleted after 24 hours." The statutory screen also offers "Download again".
+   - Refusals are explained in words (`features/files/export-messages.ts`). A bank advice over the row limit cannot be split, so its message asks the platform operator to raise the limit.
+   - `bankAdviceCsv`, `contentBytes` and `statutory-files.ts` are removed, because the API makes the files. Their unit test moved to Go (`TestAdviceCSV`).
+9. **Seed:** Pooja Payroll (the journeys) and the demo's Asha hold both codes.
+10. **For the owner (OPEN QUESTION recorded, not a blocker):** the Form 130 draft is one export per employee. Drafting a whole company at year end would therefore exceed `export_daily_starts` (10 a person a day, D-08) and the export rate limit (10 a session an hour). The limit is a platform parameter and can be raised for that period. A bulk draft, one export for many employees, is not built.

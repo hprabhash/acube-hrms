@@ -6,9 +6,12 @@ StatutoryFile:
   type: object
   description: >-
     One statutory output, generated from approved payroll runs only and marked "Verify before filing"
-    in its name and its notice. The content is the file, base64-encoded; the figures are the approved
-    runs', never recomputed. The format is provisional and names its source and what was not verified.
-  required: [kind, fileName, mediaType, content, notice, format, rows, warnings, totals, issuer, settingsVersion]
+    in its name and its notice. The file is a private export file of the person who made it (owner
+    decision D-08): fileId, through a 5-minute link, until expiresAt. A file with no line (an ECR when
+    no one paid has a UAN recorded) is not kept: exportId, fileId and expiresAt are absent, rows is 0
+    and the warnings name who is left out. The figures are the approved runs', never recomputed. The
+    format is provisional and names its source and what was not verified.
+  required: [kind, fileName, mediaType, notice, format, rows, warnings, totals, issuer, settingsVersion]
   properties:
     kind:
       type: string
@@ -19,10 +22,19 @@ StatutoryFile:
     mediaType:
       type: string
       enum: [text/plain, text/csv, application/pdf]
-    content:
+    exportId:
       type: string
-      contentEncoding: base64
-      description: The file, base64-encoded.
+      format: uuid
+      description: The export (owner decision D-08); absent when the file has no line.
+    fileId:
+      type: string
+      format: uuid
+      description: >-
+        The file, private to the person who exported it: download it through getFileDownloadLink's
+        5-minute link; it is deleted at expiresAt (24 hours). Absent when the file has no line.
+    expiresAt:
+      type: string
+      format: date-time
     notice:
       type: string
       description: '"Verify before filing" and why.'

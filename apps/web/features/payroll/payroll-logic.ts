@@ -367,19 +367,6 @@ export function journalCsv(reg: Schemas["PayrollRegister"]): string {
 
 // ---- The bank advice (PAY-011, IMP-088; owner decision Q-28) ----
 
-/** The bank advice as a generic bulk-upload CSV, one row a payment, account numbers in full
- * (the bank's own format waits on BR-INT-001). The API fixed the batch on its first export;
- * this only lays it out. Throws when the payments do not make the batch's count and total. */
-export function bankAdviceCsv(a: Schemas["BankAdvice"]): string {
-  const total = a.payments.reduce((s, p) => s + paise(p.netPay), 0n);
-  if (a.payments.length !== a.count || total !== paise(a.total)) throw new Error("The bank advice does not add up.");
-  const narration = `Salary ${monthName(a.period)}`;
-  return toCsv(
-    ["Batch reference", "Payment date", "Employee code", "Beneficiary name", "Account number", "IFSC", "Amount", "Narration"],
-    a.payments.map((p) => [a.reference, a.payDate, p.employee.code, p.accountHolderName, p.accountNumber, p.ifsc, p.netPay, narration]),
-  );
-}
-
 // ---- Off-cycle runs (IMP-092) ----
 
 /** "Diwali bonus · November 2026" for an off-cycle run; "November 2026" for the monthly one. */

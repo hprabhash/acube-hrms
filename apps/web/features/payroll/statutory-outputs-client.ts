@@ -4,6 +4,7 @@
 // goes through the shared result mapping (lib/api-result.ts).
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call } from "@/lib/api-result";
+import { exportRefusal } from "@/features/files/export-messages";
 
 export type StatutoryFile = Schemas["StatutoryFile"];
 export type StatutoryOutputSettings = Schemas["StatutoryOutputSettings"];
@@ -27,14 +28,6 @@ export const saveStatutoryOutputSettings = (api: ApiClient, body: Schemas["Statu
     api.PUT("/payroll/statutory-output-settings", { params: { header: { "If-Match": etag } }, body }),
   );
 
-/** The file's content (base64 in the answer) as its bytes. */
-export function contentBytes(base64: string): Uint8Array {
-  const s = atob(base64);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
-}
-
 export const OUTPUT_WORDS: Record<StatutoryFile["kind"], string> = {
   ecr: "ECR",
   esi_upload: "ESI upload",
@@ -53,6 +46,7 @@ const ROW_WORDS: Record<StatutoryFile["kind"], [string, string]> = {
 
 /** "ECR saved as ECR_2026-11_….txt: 2 members." */
 export function savedLine(f: StatutoryFile): string {
+  if (!f.fileId) return `No ${OUTPUT_WORDS[f.kind]} was saved: nobody paid in this run can be in it. The list below says why.`;
   if (f.kind === "form130_draft") return `${OUTPUT_WORDS[f.kind]} saved as ${f.fileName}.`;
   const [one, many] = ROW_WORDS[f.kind];
   return `${OUTPUT_WORDS[f.kind]} saved as ${f.fileName}: ${f.rows} ${f.rows === 1 ? one : many}.`;
@@ -67,6 +61,10 @@ export function outputRefusal(code: string | undefined): string {
       return "This person has no approved pay in this tax year, so there is nothing to draft.";
     case "form130_from_2026":
       return "Form No. 130 applies from tax year 2026-27. For an earlier year the certificate is Form 16 under the Income-tax Act 1961, which is not drafted here.";
+    case "export_running":
+    case "export_limit":
+    case "too_many_rows":
+      return exportRefusal(code, "rows");
     default:
       return "";
   }

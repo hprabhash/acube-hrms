@@ -127,18 +127,20 @@ describe("the run's totals and later bank advice batches", () => {
     const batch2 = {
       reference: "SAL-202611-0B0B0B0B", sequence: 2, runId: "r1", period: "2026-11", payDate: "2026-11-30",
       createdAt: "2026-12-02T07:00:00Z", createdBy: "Pooja Payroll", count: 1, total: "28200.00",
-      payments: [{ employee: nila, accountHolderName: "Nila H", accountNumber: "11112222", ifsc: "HDFC0001234", netPay: "28200.00" }],
+      fileName: "payroll-bank-advice-2026-11-batch-2.csv", exportId: "x2", fileId: "f2", expiresAt: "2026-12-03T07:00:00Z",
     };
+    const opened: string[] = [];
     const { api } = routedApi((c) => {
       if (c.url === "/payroll/runs/r1" && c.method === "GET") return [200, runOf("approved", { released: 1, releasedNet: "28200.00" })];
       if (c.url === "/payroll/runs/r1/lines") return [200, { data: [] }];
       if (c.url === "/payroll/runs/r1/bank-advice") return [200, batch2];
+      if (c.url === "/files/f2/download-link") return [200, { url: "https://files.example/f2?sig=1", expiresAt: "2026-12-02T07:05:00Z" }];
       return [404];
     });
-    render(<PayrollRunPage api={api} runId="r1" canManage canApprove={false} />);
+    render(<PayrollRunPage api={api} runId="r1" canManage canApprove={false} canExportBankAdvice openUrl={(u) => opened.push(u)} />);
     expect(await screen.findByText("To 3 bank accounts · 1 on hold (₹21,800) · 1 released (₹28,200)")).toBeTruthy();
     await userEvent.click(await screen.findByRole("button", { name: "Bank advice (CSV download)" }));
-    expect(saved.files.map((f) => f.name)).toEqual(["payroll-bank-advice-2026-11-batch-2.csv"]);
-    expect(await screen.findByText("Bank advice batch 2 saved as payroll-bank-advice-2026-11-batch-2.csv: 1 payment, ₹28,200, batch SAL-202611-0B0B0B0B.")).toBeTruthy();
+    expect(await screen.findByText("Bank advice batch 2 saved as payroll-bank-advice-2026-11-batch-2.csv: 1 payment, ₹28,200, batch SAL-202611-0B0B0B0B. Only you can download it; it is deleted after 24 hours.")).toBeTruthy();
+    expect(opened).toEqual(["https://files.example/f2?sig=1"]);
   });
 });

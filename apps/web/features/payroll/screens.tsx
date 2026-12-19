@@ -31,13 +31,17 @@ export function PayrollRunScreen({
   runId,
   canManage,
   canApprove,
+  canExportBankAdvice,
 }: {
   csrfToken: string;
   runId: string;
   canManage: boolean;
   canApprove: boolean;
+  canExportBankAdvice: boolean;
 }) {
-  return <PayrollRunPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} />;
+  return (
+    <PayrollRunPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} canExportBankAdvice={canExportBankAdvice} />
+  );
 }
 
 /** Full-and-final settlements beside the runs (IMP-126b). */
@@ -51,14 +55,25 @@ export function SettlementScreen({
   canManage,
   canApprove,
   canBank,
+  canExportBankAdvice,
 }: {
   csrfToken: string;
   runId: string;
   canManage: boolean;
   canApprove: boolean;
   canBank: boolean;
+  canExportBankAdvice: boolean;
 }) {
-  return <SettlementPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} canBank={canBank} />;
+  return (
+    <SettlementPage
+      api={useApi(csrfToken)}
+      runId={runId}
+      canManage={canManage}
+      canApprove={canApprove}
+      canBank={canBank}
+      canExportBankAdvice={canExportBankAdvice}
+    />
+  );
 }
 
 export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {

@@ -5,8 +5,9 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // Needs payroll.spec.ts in the same run: it approves and pays this month's run in each browser
 // company (Kavin K and Nila K). Pooja Payroll (pay@, payroll.runs.manage for all branches) opens
 // Payroll › Statutory filings, reads "Verify before filing", saves the run's PT register and ECR
-// (no UAN is recorded, so the ECR names both people in its warnings), the ESI upload (IMP-191) and a Form 130 Part B/C draft
-// for Kavin; then Payroll › Settings › Statutory outputs changes the NCP rounding and saves it.
+// (no UAN is recorded, so the ECR names both people in its warnings and no empty file is kept), the
+// ESI upload (IMP-191) and a Form 130 Part B/C draft for Kavin, each a private export file opened
+// through a short link (D-08); then Payroll › Settings › Statutory outputs changes the NCP rounding and saves it.
 // Each browser project works in its own company. The data is fictional.
 const PASSWORD = "Correct-Horse-Battery-9";
 
@@ -42,10 +43,12 @@ test("payroll saves the month's statutory files and a Form 130 draft, each marke
   expect(ptText).toContain("Kavin K");
   await expect(main.getByRole("region", { name: "Last file" })).toContainText(/PT register saved as PT_register_/);
 
-  // The ECR: nobody has a UAN recorded, so both are left out and named.
-  const [ecrFile] = await Promise.all([pay.waitForEvent("download"), runs.getByRole("button", { name: new RegExp(`^ECR for ${regular.source.slice(1)}`) }).first().click()]);
-  expect(ecrFile.suggestedFilename()).toMatch(/^ECR_\d{4}-\d{2}_.+_VERIFY-BEFORE-FILING\.txt$/);
+  // The ECR: nobody has a UAN recorded, so both are left out and named, and no empty file is
+  // kept or downloaded (D-08).
+  await runs.getByRole("button", { name: new RegExp(`^ECR for ${regular.source.slice(1)}`) }).first().click();
   const last = main.getByRole("region", { name: "Last file" });
+  await expect(last).toContainText("No ECR was saved: nobody paid in this run can be in it.", { timeout: 15_000 });
+  await expect(last.getByRole("button", { name: "Download again" })).toHaveCount(0);
   await expect(last).toContainText("Kavin K has no UAN recorded");
   await expect(last).toContainText("Provisional");
 

@@ -9,6 +9,7 @@ import { failMessage, type Fail } from "@/lib/api-result";
 import type { Schemas } from "@acube/api-client";
 import { money, isZero } from "./payroll-logic";
 import { runRefusal, type Settlement, type SettlementLine } from "./payroll-client";
+import { exportRefusal } from "@/features/files/export-messages";
 
 type ExitStatus = Schemas["ExitStatus"];
 type RunStatus = Schemas["PayrollRunStatus"];
@@ -131,5 +132,6 @@ export function settlementRefusal(f: Fail): string {
   if (f.kind === "conflict") return (f.code && (CONFLICT[f.code] ?? runRefusal(f.code))) || failMessage(f);
   if (f.kind === "forbidden") return (f.code && (FORBIDDEN[f.code] ?? runRefusal(f.code))) || failMessage(f);
   if (f.kind === "not_found") return "This settlement is no longer there, or isn't yours to see. Refresh the page.";
+  if (f.kind === "invalid" && Object.values(f.fields).includes("too_many_rows")) return exportRefusal("too_many_rows", "payments");
   return failMessage(f);
 }

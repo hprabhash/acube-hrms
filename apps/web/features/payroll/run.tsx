@@ -77,13 +77,15 @@ import {
   type PayrollRunVariance,
 } from "./payroll-client";
 import { download } from "@/features/reports/reports-client";
+import { downloadLink } from "@/features/files/documents-client";
+import { exportRefusal } from "@/features/files/export-messages";
+import { isWebUrl } from "@/features/files/file-parts";
 import { OpenRunDialog } from "./open-run";
 import { afterCutoffKind, afterCutoffReference } from "./pay-cycle-logic";
 import { formatDateTime } from "@/features/security/format";
 import {
   arrearsCalc,
   arrearsTaxYear,
-  bankAdviceCsv,
   changePercent,
   days,
   unpaidLeaveText,
@@ -108,7 +110,12 @@ import {
   type Check as ReviewCheck,
 } from "./payroll-logic";
 
-const refusal = (r: Fail) => ((r.kind === "conflict" || r.kind === "forbidden" ? runRefusal(r.code) : "") || failMessage(r));
+const refusal = (r: Fail) =>
+  (r.kind === "conflict" || r.kind === "forbidden"
+    ? runRefusal(r.code)
+    : r.kind === "invalid" && Object.values(r.fields).includes("too_many_rows")
+      ? exportRefusal("too_many_rows", "payments") // D-08
+      : "") || failMessage(r);
 
 export function RunStatus({ status }: { status: PayrollRun["status"] }) {
   const tone =
@@ -139,11 +146,16 @@ export function PayrollRunPage({
   runId,
   canManage,
   canApprove,
+  canExportBankAdvice = false,
+  openUrl = (url) => window.location.assign(url),
 }: {
   api: ApiClient;
   runId: string;
   canManage: boolean;
   canApprove: boolean;
+  /** payroll.bank_advice.export for all branches (D-08): without it no bank advice is offered. */
+  canExportBankAdvice?: boolean;
+  openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
   const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
@@ -205,14 +217,16 @@ export function PayrollRunPage({
       setProblem(`${failed} ${refusal(r)} You can try Bank advice again.`);
       return;
     }
-    try {
-      const later = (r.data.sequence ?? 1) > 1;
-      const name = `payroll-bank-advice-${fileStem(run)}${later ? `-batch-${r.data.sequence}` : ""}.csv`;
-      download(name, bankAdviceCsv(r.data));
-      setNotice(`Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${name}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}.`);
-    } catch {
-      setProblem(`${failed} The batch did not add up. Reload the page and try again; if it happens again, tell your administrator.`);
-    }
+    // D-08: the API made the file, a private export file of the caller's, opened through a
+    // 5-minute link. The batch is recorded even if the link fails: a retry repeats it.
+    const later = (r.data.sequence ?? 1) > 1;
+    setNotice(
+      `Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${r.data.fileName}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}. Only you can download it; it is deleted after 24 hours.`,
+    );
+    const l = await downloadLink(api, r.data.fileId);
+    if (l.kind === "signed_out") return goToSignIn();
+    if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
+    setProblem(`The bank advice file did not open. ${failMessage(l.kind === "ok" ? { kind: "error" } : l)} You can try Bank advice again: it repeats the same batch.`);
   }
 
   // The register and the journal are both made from the register the API returns.
@@ -352,7 +366,7 @@ export function PayrollRunPage({
                 Journal
               </button>
             )}
-            {canManage && (run.status === "approved" || run.status === "disbursed") && (
+            {canManage && canExportBankAdvice && (run.status === "approved" || run.status === "disbursed") && (
               <button
                 type="button"
                 className={buttonClass}

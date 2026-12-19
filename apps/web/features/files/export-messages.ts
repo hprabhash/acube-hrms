@@ -7,6 +7,9 @@ export function exportRefusal(code: string | undefined, rows: string): string {
     case "export_limit":
       return "You have reached today's export limit. Try again tomorrow.";
     case "too_many_rows":
+      // A run's bank advice cannot be split: the limit (export_max_rows) is a platform setting.
+      if (rows === "payments")
+        return "This run has more than 100,000 payments, over the export row limit. Ask the platform operator to raise the limit, then export again.";
       return `This ${rows === "events" ? "period" : "report"} has more than 100,000 ${rows}. Choose a shorter period and export again.`;
     default:
       return "The export could not be made. Export again.";

@@ -5172,7 +5172,7 @@ export type paths = {
         readonly put?: never;
         /**
          * A Form 130 Part B/C draft for one employee and tax year
-         * @description A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA's utility, not here. Audited.
+         * @description A PDF marked DRAFT and "Verify before filing": the quarterly salary paid and tax deducted (Part B) and the computation of income and tax on the rules the payroll engine deducted TDS with (Part C), from the employee's approved or paid runs of the tax year (409 no_pay when there are none). For the CA to reconcile with Form No. 130 generated from the income-tax portal (Income-tax Rules 2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA's utility, not here. Audited. The file is a private export file of the caller's (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
          */
         readonly post: operations["exportPayrollForm130Draft"];
         readonly delete?: never;
@@ -5532,7 +5532,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Export the bank advice of a payroll run
-         * @description The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. With everyone due pay still on hold there is nothing to export, and no empty batch is recorded (409 all_held). Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.
+         * @description The salary payments of an approved or paid run (409 not_approved), as a CSV file with full account numbers, kept as a private export file of the caller's (owner decision D-08): it needs payroll.bank_advice.export (all branches) besides payroll.runs.manage, and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). It waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows payments it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours. The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. With everyone due pay still on hold there is nothing to export, and no empty batch is recorded (409 all_held). A refused export records no batch. Every export is audited. Full account numbers in the file are the approved exception Q-28 (2026-12-13). This service makes no payment.
          */
         readonly post: operations["exportPayrollBankAdvice"];
         readonly delete?: never;
@@ -5598,7 +5598,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The EPF ECR file of a payroll run
-         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. In a month whose wage ceiling changed (September 2026), they are the line's wages split by calendar days (IMP-187), one ECR for the month. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited.
+         * @description The run's ECR 2.0 member lines (UAN, name, gross, EPF, EPS and EDLI wages, the employee's share, the EPS contribution, the employer's EPF share, NCP days, refunds; #~# between fields; whole rupees; no line end after the last line), for an approved or paid run only (409 not_approved). EPS and EDLI wages are the line's own (IMP-191): 0 EPS wages for a member outside EPS or past the EPS age limit, each capped at the ceiling; a line approved before IMP-191 prints the PF wages as it did. In a month whose wage ceiling changed (September 2026), they are the line's wages split by calendar days (IMP-187), one ECR for the month. NCP days are the calendar days before joining and after leaving plus the loss-of-pay days, half days rounded as the settings in force at the run's approval say (up by default, owner decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before filing"; the format is provisional. Every export is audited. The file is a private export file of the caller's (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
          */
         readonly post: operations["exportPayrollEcr"];
         readonly delete?: never;
@@ -5620,7 +5620,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The ESI contribution register of a payroll run (not an upload file)
-         * @description A CSV for checking: the ESI upload's rows (days in whole days, rounded up) with the employee code and each contribution as the run computed it, and the totals; anyone without an ESI number is listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited.
+         * @description A CSV for checking: the ESI upload's rows (days in whole days, rounded up) with the employee code and each contribution as the run computed it, and the totals; anyone without an ESI number is listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before filing"; provisional. Audited. The file is a private export file of the caller's (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
          */
         readonly post: operations["exportPayrollEsiRegister"];
         readonly delete?: never;
@@ -5642,7 +5642,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The ESI monthly contribution upload of a payroll run
-         * @description A CSV in the six columns of the ESIC monthly contribution template (IMP-191; secondary sources only): IP number, IP name, days paid (whole days, a part day rounded up), total monthly wages, reason code for zero working days and last working day, under one heading row. The run's ESI-covered employees and everyone with an ESI insurance number recorded but no contribution (the reason code left blank with a warning unless they left in the month). Anyone without an ESI number is left out and named in the warnings. The portal takes its own Excel template: copy the rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the name and the answer; provisional. Audited.
+         * @description A CSV in the six columns of the ESIC monthly contribution template (IMP-191; secondary sources only): IP number, IP name, days paid (whole days, a part day rounded up), total monthly wages, reason code for zero working days and last working day, under one heading row. The run's ESI-covered employees and everyone with an ESI insurance number recorded but no contribution (the reason code left blank with a warning unless they left in the month). Anyone without an ESI number is left out and named in the warnings. The portal takes its own Excel template: copy the rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the name and the answer; provisional. Audited. The file is a private export file of the caller's (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
          */
         readonly post: operations["exportPayrollEsiUpload"];
         readonly delete?: never;
@@ -5808,7 +5808,7 @@ export type paths = {
         readonly put?: never;
         /**
          * The professional tax monthly register of a payroll run
-         * @description A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement's due date (Karnataka s.6A: 20 days after the month, or after the quarter for a quarterly statement, as the settings in force at the run's approval say, IMP-191); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited.
+         * @description A CSV of everyone paid in the run with their gross and professional tax, the totals by amount deducted and the statement's due date (Karnataka s.6A: 20 days after the month, or after the quarter for a quarterly statement, as the settings in force at the run's approval say, IMP-191); an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked "Verify before filing"; provisional. Audited. The file is a private export file of the caller's (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
          */
         readonly post: operations["exportPayrollPtRegister"];
         readonly delete?: never;
@@ -7268,7 +7268,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Export a saved report as CSV
-         * @description Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422 too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures.
+         * @description Runs the report as runSavedReport does and makes its table a private CSV export file of the caller's (owner decision D-08): it needs reports.export besides the report's own access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); a table over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Every export is audited with the report, period and row count, never the figures.
          */
         readonly post: operations["exportSavedReport"];
         readonly delete?: never;
@@ -9231,7 +9231,7 @@ export type components = {
         readonly BankAccountList: {
             readonly data: readonly components["schemas"]["BankAccount"][];
         };
-        /** @description One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts. */
+        /** @description One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts. Its payments, with full account numbers, are only in the CSV file (owner decision D-08): a private export file of the person who exported it (one line a payment: batch reference, payment date, employee code, beneficiary name, account number, IFSC, amount, narration). */
         readonly BankAdvice: {
             readonly count: number;
             /**
@@ -9241,10 +9241,22 @@ export type components = {
             readonly createdAt: string;
             /** @description Who first exported it. */
             readonly createdBy: string;
+            /** Format: date-time */
+            readonly expiresAt: string;
+            /**
+             * Format: uuid
+             * @description The export (owner decision D-08).
+             */
+            readonly exportId: string;
+            /**
+             * Format: uuid
+             * @description The file, private to the person who exported it: download it through getFileDownloadLink's 5-minute link; it is deleted at expiresAt (24 hours).
+             */
+            readonly fileId: string;
+            /** @description The CSV file's name. */
+            readonly fileName: string;
             /** Format: date */
             readonly payDate: string;
-            /** @description By employee code. */
-            readonly payments: readonly components["schemas"]["BankPayment"][];
             readonly period: string;
             /** @description The batch reference, the same on every export of this batch. */
             readonly reference: string;
@@ -9283,15 +9295,6 @@ export type components = {
             readonly ifsc: string;
             /** @default false */
             readonly makePrimary?: boolean;
-        };
-        readonly BankPayment: {
-            readonly accountHolderName: string;
-            /** @description In full, as the one approved exception to write-only account numbers (Q-28). Sensitive (HR-009); never logged. */
-            readonly accountNumber: string;
-            readonly employee: components["schemas"]["RunPeople"];
-            readonly ifsc: string;
-            /** @description The line's net pay, paid to this account. */
-            readonly netPay: components["schemas"]["Rupees"];
         };
         readonly Branch: {
             readonly city: string | null;
@@ -14210,10 +14213,20 @@ export type components = {
             readonly employerShare: components["schemas"]["Rupees"];
             readonly total: components["schemas"]["Rupees"];
         };
-        /** @description One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The content is the file, base64-encoded; the figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified. */
+        /** @description One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The file is a private export file of the person who made it (owner decision D-08): fileId, through a 5-minute link, until expiresAt. A file with no line (an ECR when no one paid has a UAN recorded) is not kept: exportId, fileId and expiresAt are absent, rows is 0 and the warnings name who is left out. The figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified. */
         readonly StatutoryFile: {
-            /** @description The file, base64-encoded. */
-            readonly content: string;
+            /** Format: date-time */
+            readonly expiresAt?: string;
+            /**
+             * Format: uuid
+             * @description The export (owner decision D-08); absent when the file has no line.
+             */
+            readonly exportId?: string;
+            /**
+             * Format: uuid
+             * @description The file, private to the person who exported it: download it through getFileDownloadLink's 5-minute link; it is deleted at expiresAt (24 hours). Absent when the file has no line.
+             */
+            readonly fileId?: string;
             /** @description The file's name; always contains VERIFY-BEFORE-FILING. */
             readonly fileName: string;
             readonly format: components["schemas"]["StatutoryFormat"];
@@ -34277,7 +34290,9 @@ export interface operations {
                      *       "kind": "form130_draft",
                      *       "fileName": "Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf",
                      *       "mediaType": "application/pdf",
-                     *       "content": "JVBERi0xLjQK",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
                      *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
                      *       "format": {
                      *         "key": "epfo_ecr_2_0",
@@ -35581,7 +35596,7 @@ export interface operations {
         };
         readonly requestBody?: never;
         readonly responses: {
-            /** @description The bank advice. */
+            /** @description The bank advice batch and its file. */
             readonly 200: {
                 headers: {
                     readonly "X-Request-Id": components["headers"]["RequestId"];
@@ -35599,19 +35614,10 @@ export interface operations {
                      *       "createdBy": "Payroll person",
                      *       "count": 1,
                      *       "total": "96800.00",
-                     *       "payments": [
-                     *         {
-                     *           "employee": {
-                     *             "id": "00000000-0000-7000-8000-0000000000a5",
-                     *             "code": "ATS-000001",
-                     *             "name": "Asha A"
-                     *           },
-                     *           "accountHolderName": "Asha A",
-                     *           "accountNumber": "000123456789",
-                     *           "ifsc": "HDFC0001234",
-                     *           "netPay": "96800.00"
-                     *         }
-                     *       ]
+                     *       "fileName": "payroll-bank-advice-2026-11.csv",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-11-29T10:00:00Z"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["BankAdvice"];
@@ -35621,6 +35627,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -35864,7 +35871,9 @@ export interface operations {
                      *       "kind": "ecr",
                      *       "fileName": "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
                      *       "mediaType": "text/plain",
-                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
                      *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
                      *       "format": {
                      *         "key": "epfo_ecr_2_0",
@@ -35912,6 +35921,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -35939,7 +35949,9 @@ export interface operations {
                      *       "kind": "esi_register",
                      *       "fileName": "ESI_contribution_register_2026-11_VERIFY-BEFORE-FILING.csv",
                      *       "mediaType": "text/csv",
-                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
                      *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
                      *       "format": {
                      *         "key": "epfo_ecr_2_0",
@@ -35981,6 +35993,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -36008,7 +36021,9 @@ export interface operations {
                      *       "kind": "esi_upload",
                      *       "fileName": "ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv",
                      *       "mediaType": "text/csv",
-                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
                      *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
                      *       "format": {
                      *         "key": "epfo_ecr_2_0",
@@ -36050,6 +36065,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -36701,7 +36717,9 @@ export interface operations {
                      *       "kind": "pt_register",
                      *       "fileName": "PT_register_2026-11_VERIFY-BEFORE-FILING.csv",
                      *       "mediaType": "text/csv",
-                     *       "content": "MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
                      *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
                      *       "format": {
                      *         "key": "epfo_ecr_2_0",
@@ -36743,6 +36761,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

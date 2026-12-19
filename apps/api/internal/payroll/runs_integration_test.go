@@ -80,7 +80,11 @@ func runSetup(t *testing.T, ctc string) (e *apitest.Env, pay, chk, fin, a apites
 	t.Helper()
 	e = apitest.New(t)
 	payUser := e.User(apitest.TenantA, "pay@tenant-a.example", "Payroll person")
-	e.Grant(payUser, "payroll.settings.manage", "payroll.salary.manage", "payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve")
+	e.Grant(payUser, "payroll.settings.manage", "payroll.salary.manage", "payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve",
+		"payroll.filings.export", "payroll.bank_advice.export")
+	// Payroll exports the statutory files many times a test; the daily starts (D-08) have tests of
+	// their own (db/tests 134 and 136, TestAuditExportDailyLimit, TestSavedReportExport).
+	e.Exec(`UPDATE app.security_parameters SET value = 1000 WHERE key = 'export_daily_starts'`)
 	e.Grant(e.User(apitest.TenantA, "chk@tenant-a.example", "Checker person"), "payroll.runs.approve")
 	e.Grant(e.User(apitest.TenantA, "fin@tenant-a.example", "Finance person"), "payroll.runs.view")
 	e.Grant(e.User(apitest.TenantA, "hr@tenant-a.example", "HR person"), "payroll.salary.manage")

@@ -6202,7 +6202,7 @@ type BankAccountList struct {
 	Data []BankAccount `json:"data"`
 }
 
-// BankAdvice One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts.
+// BankAdvice One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts. Its payments, with full account numbers, are only in the CSV file (owner decision D-08): a private export file of the person who exported it (one line a payment: batch reference, payment date, employee code, beneficiary name, account number, IFSC, amount, narration).
 type BankAdvice struct {
 	Count int `json:"count"`
 
@@ -6210,12 +6210,19 @@ type BankAdvice struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy Who first exported it.
-	CreatedBy string             `json:"createdBy"`
-	PayDate   openapi_types.Date `json:"payDate"`
+	CreatedBy string    `json:"createdBy"`
+	ExpiresAt time.Time `json:"expiresAt"`
 
-	// Payments By employee code.
-	Payments []BankPayment `json:"payments"`
-	Period   string        `json:"period"`
+	// ExportId The export (owner decision D-08).
+	ExportId openapi_types.UUID `json:"exportId"`
+
+	// FileId The file, private to the person who exported it: download it through getFileDownloadLink's 5-minute link; it is deleted at expiresAt (24 hours).
+	FileId openapi_types.UUID `json:"fileId"`
+
+	// FileName The CSV file's name.
+	FileName string             `json:"fileName"`
+	PayDate  openapi_types.Date `json:"payDate"`
+	Period   string             `json:"period"`
 
 	// Reference The batch reference, the same on every export of this batch.
 	Reference string             `json:"reference"`
@@ -6262,19 +6269,6 @@ type BankChangeInput struct {
 	BranchName    *string     `json:"branchName,omitempty"`
 	Ifsc          string      `json:"ifsc"`
 	MakePrimary   *bool       `json:"makePrimary,omitempty"`
-}
-
-// BankPayment defines model for BankPayment.
-type BankPayment struct {
-	AccountHolderName string `json:"accountHolderName"`
-
-	// AccountNumber In full, as the one approved exception to write-only account numbers (Q-28). Sensitive (HR-009); never logged.
-	AccountNumber string    `json:"accountNumber"`
-	Employee      RunPeople `json:"employee"`
-	Ifsc          string    `json:"ifsc"`
-
-	// NetPay The line's net pay, paid to this account.
-	NetPay Rupees `json:"netPay"`
 }
 
 // Branch defines model for Branch.
@@ -12729,10 +12723,15 @@ type StatutoryDue struct {
 // StatutoryDueCode defines model for StatutoryDue.Code.
 type StatutoryDueCode string
 
-// StatutoryFile One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The content is the file, base64-encoded; the figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified.
+// StatutoryFile One statutory output, generated from approved payroll runs only and marked "Verify before filing" in its name and its notice. The file is a private export file of the person who made it (owner decision D-08): fileId, through a 5-minute link, until expiresAt. A file with no line (an ECR when no one paid has a UAN recorded) is not kept: exportId, fileId and expiresAt are absent, rows is 0 and the warnings name who is left out. The figures are the approved runs', never recomputed. The format is provisional and names its source and what was not verified.
 type StatutoryFile struct {
-	// Content The file, base64-encoded.
-	Content []byte `json:"content"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// ExportId The export (owner decision D-08); absent when the file has no line.
+	ExportId *openapi_types.UUID `json:"exportId,omitempty"`
+
+	// FileId The file, private to the person who exported it: download it through getFileDownloadLink's 5-minute link; it is deleted at expiresAt (24 hours). Absent when the file has no line.
+	FileId *openapi_types.UUID `json:"fileId,omitempty"`
 
 	// FileName The file's name; always contains VERIFY-BEFORE-FILING.
 	FileName string          `json:"fileName"`
@@ -104305,6 +104304,31 @@ func (response ExportPayrollBankAdvice409ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type ExportPayrollBankAdvice422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollBankAdvice422ApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportPayrollBankAdvice429ApplicationProblemPlusJSONResponse struct {
 	TooManyRequestsApplicationProblemPlusJSONResponse
 }
@@ -104956,6 +104980,31 @@ func (response ExportPayrollEcr409ApplicationProblemPlusJSONResponse) VisitExpor
 	return err
 }
 
+type ExportPayrollEcr422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEcr422ApplicationProblemPlusJSONResponse) VisitExportPayrollEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportPayrollEcr429ApplicationProblemPlusJSONResponse struct {
 	TooManyRequestsApplicationProblemPlusJSONResponse
 }
@@ -105173,6 +105222,31 @@ func (response ExportPayrollEsiRegister409ApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type ExportPayrollEsiRegister422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiRegister422ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportPayrollEsiRegister429ApplicationProblemPlusJSONResponse struct {
 	TooManyRequestsApplicationProblemPlusJSONResponse
 }
@@ -105386,6 +105460,31 @@ func (response ExportPayrollEsiUpload409ApplicationProblemPlusJSONResponse) Visi
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollEsiUpload422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollEsiUpload422ApplicationProblemPlusJSONResponse) VisitExportPayrollEsiUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -107320,6 +107419,31 @@ func (response ExportPayrollPtRegister409ApplicationProblemPlusJSONResponse) Vis
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollPtRegister422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollPtRegister422ApplicationProblemPlusJSONResponse) VisitExportPayrollPtRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }

@@ -33,9 +33,9 @@ import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { listRuns, yearToDatePeople, type PayrollRun } from "./payroll-client";
 import { money, runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
 import { taxYearName } from "./report-logic";
-import { saveBytes } from "./statutory-files";
+import { downloadLink } from "@/features/files/documents-client";
+import { isWebUrl } from "@/features/files/file-parts";
 import {
-  contentBytes,
   exportForm130Draft,
   exportRunOutput,
   getStatutoryOutputSettings,
@@ -51,7 +51,13 @@ import {
 } from "./statutory-outputs-client";
 
 const refusal = (r: Fail) =>
-  (r.kind === "conflict" ? outputRefusal(r.code) : r.kind === "invalid" ? outputRefusal(r.fields.taxYear) : "") || failMessage(r);
+  (r.kind === "conflict"
+    ? outputRefusal(r.code)
+    : r.kind === "invalid"
+      ? outputRefusal(r.fields.taxYear ?? r.fields[""])
+      : r.kind === "forbidden"
+        ? "You need the statutory files export permission to make these files. Ask an administrator."
+        : "") || failMessage(r);
 
 const KIND_WORDS: Record<PayrollRun["kind"], string> = { regular: "Monthly", off_cycle: "Off-cycle", settlement: "Settlement" };
 
@@ -85,7 +91,7 @@ function VerifyNote() {
 }
 
 /** What the last file holds: the words, its warnings, its format and source. */
-function LastFile({ file }: { file: StatutoryFile }) {
+function LastFile({ file, onDownload }: { file: StatutoryFile; onDownload: () => void }) {
   return (
     <section aria-labelledby="last-file-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
       <h2 id="last-file-h" className="text-[15px] font-semibold text-ac-fg">
@@ -94,6 +100,15 @@ function LastFile({ file }: { file: StatutoryFile }) {
       <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
         {savedLine(file)}
       </p>
+      {/* D-08: a private export file of the person who made it. */}
+      {file.fileId && (
+        <p className="flex flex-wrap items-center gap-2 text-[12.5px] text-ac-fg">
+          <span>Only you can download it; it is deleted after 24 hours.</span>
+          <button type="button" className="font-medium text-ac-accent underline-offset-2 hover:underline" onClick={onDownload}>
+            Download again
+          </button>
+        </p>
+      )}
       <p className="text-[12.5px] text-ac-fg">{file.notice}</p>
       {file.totals.epsGovtWages !== undefined && (
         <p className="text-[12.5px] text-ac-muted">
@@ -132,20 +147,40 @@ function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
   );
 }
 
-export function StatutoryFilings({ api, today }: { api: ApiClient; today: string }) {
+export function StatutoryFilings({
+  api,
+  today,
+  canExport,
+  openUrl = (url) => window.location.assign(url),
+}: {
+  api: ApiClient;
+  today: string;
+  /** payroll.filings.export for all branches (D-08): without it the screen makes no file. */
+  canExport: boolean;
+  openUrl?: (url: string) => void;
+}) {
   const [state, reload] = useLoad(() => listRuns(api), [api]);
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<StatutoryFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
-  function keep(r: Awaited<ReturnType<typeof exportRunOutput>>, what: string) {
+  // D-08: the file is a private export file of the caller's, opened through a 5-minute link.
+  async function open(f: StatutoryFile) {
+    if (!f.fileId) return; // nothing kept: the file would have no line
+    const l = await downloadLink(api, f.fileId);
+    if (l.kind === "signed_out") return goToSignIn();
+    if (l.kind === "ok" && isWebUrl(l.data.url)) return openUrl(l.data.url);
+    setProblem(l.kind === "not_found" ? "This file has been deleted. Make it again." : failMessage(l.kind === "ok" ? { kind: "error" } : l));
+  }
+
+  async function keep(r: Awaited<ReturnType<typeof exportRunOutput>>, what: string) {
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
       setProblem(`Nothing was saved. ${refusal(r)} You can try ${what} again.`);
       return;
     }
-    saveBytes(r.data.fileName, contentBytes(r.data.content), r.data.mediaType);
     setLast(r.data);
+    await open(r.data);
   }
 
   async function runOutput(run: PayrollRun, what: RunOutput, word: string) {
@@ -153,7 +188,7 @@ export function StatutoryFilings({ api, today }: { api: ApiClient; today: string
     setProblem(null);
     const r = await exportRunOutput(api, run.id, what);
     setBusy(null);
-    keep(r, word);
+    await keep(r, word);
   }
 
   async function form130(year: number, employeeId: string) {
@@ -161,7 +196,7 @@ export function StatutoryFilings({ api, today }: { api: ApiClient; today: string
     setProblem(null);
     const r = await exportForm130Draft(api, year, employeeId);
     setBusy(null);
-    keep(r, "the draft");
+    await keep(r, "the draft");
   }
 
   return (
@@ -176,15 +211,20 @@ export function StatutoryFilings({ api, today }: { api: ApiClient; today: string
           {problem}
         </p>
       )}
-      {last && <LastFile file={last} />}
+      {last && <LastFile file={last} onDownload={() => void open(last)} />}
+      {!canExport && (
+        <p className="rounded-lg border border-ac-border bg-ac-surface px-4 py-3 text-[13px] text-ac-fg">
+          Making these files needs the statutory files export permission. Ask an administrator.
+        </p>
+      )}
       {state.kind === "loading" ? (
         <LoadingRows rows={4} label="Loading the approved payroll runs" />
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : (
-        <ApprovedRuns runs={state.data} busy={busy} onExport={runOutput} />
+        <ApprovedRuns runs={state.data} busy={busy} onExport={canExport ? runOutput : undefined} />
       )}
-      <Form130Draft api={api} today={today} busy={busy === "form130"} disabled={busy !== null} onDraft={form130} />
+      {canExport && <Form130Draft api={api} today={today} busy={busy === "form130"} disabled={busy !== null} onDraft={form130} />}
     </div>
   );
 }
@@ -196,7 +236,8 @@ function ApprovedRuns({
 }: {
   runs: PayrollRun[];
   busy: string | null;
-  onExport: (run: PayrollRun, what: RunOutput, word: string) => void;
+  /** Without it (no export permission) the runs are listed without their files. */
+  onExport?: (run: PayrollRun, what: RunOutput, word: string) => void;
 }) {
   const approved = runs
     .filter((r) => r.status === "approved" || r.status === "disbursed")
@@ -231,9 +272,11 @@ function ApprovedRuns({
               <th scope="col" className={thClass}>
                 Status
               </th>
-              <th scope="col" className={cn(thClass, "text-right")}>
-                Files
-              </th>
+              {onExport && (
+                <th scope="col" className={cn(thClass, "text-right")}>
+                  Files
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -242,24 +285,26 @@ function ApprovedRuns({
                 <td className={cn(tdClass, "font-medium")}>{runName(r)}</td>
                 <td className={tdClass}>{KIND_WORDS[r.kind]}</td>
                 <td className={tdClass}>{STATUS_WORDS[r.status]}</td>
-                <td className={cn(tdClass, "text-right")}>
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {RUN_OUTPUTS.map(([what, word]) => (
-                      <button
-                        key={what}
-                        type="button"
-                        className={buttonClass}
-                        disabled={busy !== null}
-                        aria-busy={busy === `${r.id}:${what}`}
-                        aria-label={`${word} for ${runName(r)} (download)`}
-                        onClick={() => onExport(r, what, word)}
-                      >
-                        <Download aria-hidden="true" className="size-4" />
-                        {word}
-                      </button>
-                    ))}
-                  </div>
-                </td>
+                {onExport && (
+                  <td className={cn(tdClass, "text-right")}>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {RUN_OUTPUTS.map(([what, word]) => (
+                        <button
+                          key={what}
+                          type="button"
+                          className={buttonClass}
+                          disabled={busy !== null}
+                          aria-busy={busy === `${r.id}:${what}`}
+                          aria-label={`${word} for ${runName(r)} (download)`}
+                          onClick={() => onExport(r, what, word)}
+                        >
+                          <Download aria-hidden="true" className="size-4" />
+                          {word}
+                        </button>
+                      ))}
+                    </div>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -621,9 +666,9 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
   );
 }
 
-export function StatutoryFilingsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+export function StatutoryFilingsScreen({ csrfToken, today, canExport }: { csrfToken: string; today: string; canExport: boolean }) {
   const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
-  return <StatutoryFilings api={api} today={today} />;
+  return <StatutoryFilings api={api} today={today} canExport={canExport} />;
 }
 
 export function StatutoryOutputSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {

@@ -32,7 +32,11 @@ export default async function StatutoryFilingsPage() {
           }
         />
         {may ? (
-          <StatutoryFilingsScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+          <StatutoryFilingsScreen
+            csrfToken={session.csrfToken}
+            today={businessDate(session.organization.timezone)}
+            canExport={all("payroll.filings.export")}
+          />
         ) : (
           <NoAccess what="statutory filings" />
         )}

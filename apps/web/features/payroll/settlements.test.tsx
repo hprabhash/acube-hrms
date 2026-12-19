@@ -39,6 +39,7 @@ const cell = (row: HTMLElement, n: number) => within(row).getAllByRole("cell")[n
 beforeEach(() => {
   nav.push.mockReset();
   saved.files = [];
+  opened.length = 0;
 });
 
 describe("PayrollSettlements", () => {
@@ -160,8 +161,21 @@ function pageApi(detail: SettlementDetail | Reply = detailOf(), over: (c: Call) 
   });
 }
 
-const page = (api: ReturnType<typeof pageApi>["api"], canManage = true, canApprove = true, canBank = true) =>
-  render(<SettlementPage api={api} runId="r1" canManage={canManage} canApprove={canApprove} canBank={canBank} />);
+const opened: string[] = [];
+const page = (api: ReturnType<typeof pageApi>["api"], canManage = true, canApprove = true, canBank = true, canExport = true) =>
+  render(
+    <SettlementPage
+      api={api}
+      runId="r1"
+      canManage={canManage}
+      canApprove={canApprove}
+      canBank={canBank}
+      canExportBankAdvice={canExport}
+      openUrl={(u) => {
+        opened.push(u);
+      }}
+    />,
+  );
 
 describe("SettlementPage", () => {
   let clicks: string[];
@@ -264,11 +278,12 @@ describe("SettlementPage", () => {
     const advice = {
       reference: "SAL-202701-0A1B2C3D", runId: "r1", period: "2027-01", payDate: "2027-02-02", createdAt: "2027-02-01T10:00:00Z", createdBy: "Pooja Payroll",
       count: 1, total: "1230767.00",
-      payments: [{ employee: { id: "e-kavya", code: "ATS-000120", name: "Kavya Iyer" }, accountHolderName: "Kavya Iyer", accountNumber: "50100012344321", ifsc: "HDFC0001234", netPay: "1230767.00" }],
+      fileName: "settlement-bank-advice-ATS-000120.csv", exportId: "x1", fileId: "f1", expiresAt: "2027-02-02T10:00:00Z",
     };
     const { api, calls } = pageApi(detailOf({ status: "settled", runStatus: "approved", approvedAt: "2027-02-01T09:00:00Z" }), (c) => {
       if (c.url === "/payroll/settlements/r1" && paid) return [200, detailOf({ status: "closed", runStatus: "disbursed" })];
       if (c.url === "/payroll/runs/r1/bank-advice") return [200, advice];
+      if (c.url === "/files/f1/download-link") return [200, { url: "https://files.example/f1?sig=1", expiresAt: "2027-02-01T10:05:00Z" }];
       if (c.url === "/payroll/runs/r1/disburse") {
         paid = true;
         return [200, {}];
@@ -281,8 +296,10 @@ describe("SettlementPage", () => {
     expect(screen.queryByRole("button", { name: "Compute again" })).toBeNull();
 
     await userEvent.click(screen.getByRole("button", { name: "Bank advice (CSV download)" }));
-    await vi.waitFor(() => expect(saved.files.map((f) => f.name)).toEqual(["settlement-bank-advice-ATS-000120.csv"]));
-    expect(saved.files[0]!.text).toContain("ATS-000120,Kavya Iyer,50100012344321,HDFC0001234,1230767.00");
+    // D-08: the API made the file, a private export file opened through a short link.
+    await vi.waitFor(() => expect(opened).toEqual(["https://files.example/f1?sig=1"]));
+    expect(saved.files).toHaveLength(0);
+    expect(screen.getByText("Bank advice saved as settlement-bank-advice-ATS-000120.csv: ₹12,30,767, batch SAL-202701-0A1B2C3D. Only you can download it; it is deleted after 24 hours.")).toBeTruthy();
 
     await userEvent.click(screen.getByRole("button", { name: "Mark paid" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Mark the settlement for Kavya Iyer paid?" })).getByRole("button", { name: "Mark paid" }));
@@ -298,6 +315,11 @@ describe("SettlementPage", () => {
     await screen.findByRole("button", { name: "Mark paid" });
     expect(screen.queryByRole("button", { name: "Bank advice (CSV download)" })).toBeNull();
     unmount();
+    // D-08: nor without the bank advice export permission.
+    const second = page(pageApi(approved).api, true, true, true, false);
+    await screen.findByRole("button", { name: "Mark paid" });
+    expect(screen.queryByRole("button", { name: "Bank advice (CSV download)" })).toBeNull();
+    second.unmount();
     page(pageApi(approved, (c) => (c.url === "/payroll/runs/r1/bank-advice" ? [403, { code: "bank_scope" }] : undefined)).api);
     await userEvent.click(await screen.findByRole("button", { name: "Bank advice (CSV download)" }));
     expect((await screen.findByRole("alert")).textContent).toContain(

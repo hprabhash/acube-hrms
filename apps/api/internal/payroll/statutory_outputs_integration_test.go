@@ -13,9 +13,12 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll"
 )
 
+// statutoryFile is an exported statutory file. Its content is not in the answer (owner decision
+// D-08): exportedFile reads it through the download link.
 type statutoryFile struct {
 	Kind, FileName, MediaType, Notice string
-	Content                           []byte
+	ExportID, FileID, ExpiresAt       string
+	Content                           []byte `json:"-"`
 	Rows, SettingsVersion             int
 	Format                            struct {
 		Key         string
@@ -25,6 +28,21 @@ type statutoryFile struct {
 	Warnings []struct{ Code, EmployeeCode, Message string }
 	Totals   map[string]string
 	Issuer   struct{ LegalName, EpfEstablishmentCode *string }
+}
+
+// exportedFile reads an exported statutory file as s, who exported it: its description, then its
+// content through the download link.
+func exportedFile(t *testing.T, e *apitest.Env, s apitest.Session, w *httptest.ResponseRecorder) statutoryFile {
+	t.Helper()
+	if strings.Contains(w.Body.String(), `"content"`) {
+		t.Fatalf("the answer carries the file: %.200s", w.Body.String())
+	}
+	f := apitest.JSON[statutoryFile](t, w, 200)
+	if f.ExportID == "" || f.FileID == "" || f.ExpiresAt == "" {
+		t.Fatalf("not an export: %+v", f)
+	}
+	f.Content = e.Download(s, f.FileID)
+	return f
 }
 
 type outputSettings struct {
@@ -105,16 +123,18 @@ func TestStatutoryOutputs(t *testing.T) {
 	// F4: August 2026 is on the ₹15,000 ceiling, November on ₹25,000 (provisional defaults).
 	aug := paid("2026-08", "2026-08-31", 0)
 	nov := paid("2026-11", "2026-11-30", 1.5)
-	if l := ecrLine(t, apitest.JSON[statutoryFile](t, export(aug, "ecr", pay), 200), "100100100101"); l[3] != "15000" || l[6] != "1800" || l[9] != "0" {
+	if l := ecrLine(t, exportedFile(t, e, pay, export(aug, "ecr", pay)), "100100100101"); l[3] != "15000" || l[6] != "1800" || l[9] != "0" {
 		t.Fatalf("August's ECR line for Asha: %q", l)
 	}
 
-	// Who may export: all-branch run managers of the company.
+	// Who may export: all-branch run managers of the company holding payroll.filings.export (D-08).
+	e.Grant(e.User(apitest.TenantA, "runs-only@tenant-a.example", "Runs only"), "payroll.runs.manage")
+	apitest.Status(t, export(nov, "ecr", e.SignIn("runs-only@tenant-a.example")), 403, "payroll.runs.manage alone exports nothing")
 	apitest.Status(t, export(nov, "ecr", fin), 403, "a run viewer exports nothing")
 	apitest.Status(t, export(nov, "pt-register", a), 403, "an employee exports nothing")
 	e.GrantIn(e.User(apitest.TenantA, "branch-pay@tenant-a.example", "Branch payroll"), []string{"00000000-0000-7000-8000-0000000000a2"}, "payroll.runs.manage")
 	apitest.Status(t, export(nov, "esi-register", e.SignIn("branch-pay@tenant-a.example")), 403, "a branch-limited run manager")
-	e.Grant(apitest.UserB1, "payroll.runs.manage")
+	e.Grant(apitest.UserB1, "payroll.runs.manage", "payroll.filings.export")
 	other := e.SignIn("bala@tenant-b.example")
 	for _, kind := range []string{"ecr", "esi-upload", "esi-register", "pt-register"} {
 		if w := export(nov, kind, other); w.Code != 404 || strings.Contains(w.Body.String(), "100100100101") {
@@ -125,7 +145,7 @@ func TestStatutoryOutputs(t *testing.T) {
 	// The settings version in force at the approvals (the baseline, and IMP-191's where the company existed before 00087).
 	baseVersion := int(e.Count(`SELECT max(version) FROM policy_setting_versions WHERE tenant_id = $1 AND area = 'statutory_outputs'`, apitest.TenantA))
 	lines := apitest.JSON[struct{ Data []runLine }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+nov+"/lines", pay, nil), 200).Data
-	ecr := apitest.JSON[statutoryFile](t, export(nov, "ecr", pay), 200)
+	ecr := exportedFile(t, e, pay, export(nov, "ecr", pay))
 	if ecr.Kind != "ecr" || ecr.MediaType != "text/plain" || !strings.Contains(ecr.FileName, "2026-11") || !strings.Contains(ecr.FileName, "VERIFY-BEFORE-FILING") ||
 		!strings.HasPrefix(ecr.Notice, "Verify before filing") || !ecr.Format.Provisional || ecr.Format.Key != "epfo_ecr_2_0" || len(ecr.Format.Unverified) == 0 ||
 		ecr.SettingsVersion != baseVersion || ecr.Issuer.LegalName == nil || *ecr.Issuer.LegalName != "Fictional Example Technologies Private Limited" {
@@ -146,7 +166,7 @@ func TestStatutoryOutputs(t *testing.T) {
 		t.Fatal("a member without a UAN is in the ECR")
 	}
 
-	esi := apitest.JSON[statutoryFile](t, export(nov, "esi-register", pay), 200)
+	esi := exportedFile(t, e, pay, export(nov, "esi-register", pay))
 	covered := 0
 	for _, x := range lines {
 		if x.Esi != "0.00" {
@@ -165,7 +185,7 @@ func TestStatutoryOutputs(t *testing.T) {
 	}
 
 	// IMP-191 (S1, S2): the upload has the ESIC template's six columns, whole days, and only people with an ESI number.
-	up := apitest.JSON[statutoryFile](t, export(nov, "esi-upload", pay), 200)
+	up := exportedFile(t, e, pay, export(nov, "esi-upload", pay))
 	if up.Kind != "esi_upload" || up.MediaType != "text/csv" || up.Format.Key != "esic_mc_upload_v1" || !strings.Contains(up.FileName, "VERIFY-BEFORE-FILING") ||
 		!strings.HasPrefix(string(up.Content), "IP Number,IP Name,No of Days for which wages paid/payable during the month,Total Monthly Wages,Reason Code for Zero workings days,Last Working Day\r\n") ||
 		!strings.Contains(string(up.Content), "3100000003,Esha Iyer,30,") || !strings.Contains(string(up.Content), "3100000004,Gopal Das,0,0.00,,\r\n") ||
@@ -173,7 +193,7 @@ func TestStatutoryOutputs(t *testing.T) {
 		t.Fatalf("ESI upload: %+v\n%s", up, up.Content)
 	}
 
-	pt := apitest.JSON[statutoryFile](t, export(nov, "pt-register", pay), 200)
+	pt := exportedFile(t, e, pay, export(nov, "pt-register", pay))
 	if pt.Kind != "pt_register" || pt.Rows != len(lines)-1 /* not Gopal: nothing paid */ || !strings.Contains(string(pt.Content), "Verify before filing") ||
 		strings.Contains(string(pt.Content), "Gopal") || !strings.Contains(string(pt.Content), "Karnataka (KA)") || !strings.Contains(string(pt.Content), ",200.00\r\n") ||
 		// IMP-191 (P1): by the month's tax, at most Rs 5,000: quarterly, due 20 days after December.
@@ -197,12 +217,16 @@ func TestStatutoryOutputs(t *testing.T) {
 	}
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/payroll/statutory-output-settings", pay, map[string]any{"ecrNcpRounding": "up"}, "If-Match", cur.Version), 412, "a stale version")
 
+	// A new session: the export rate limit (10 a session an hour) has its own tests, and this one
+	// makes more export requests than that.
+	pay = e.SignIn("pay@tenant-a.example")
+
 	// November keeps the version its approval saw; December, approved after, rounds down.
-	if again := apitest.JSON[statutoryFile](t, export(nov, "ecr", pay), 200); again.SettingsVersion != baseVersion || ecrLine(t, again, "100100100101")[9] != "2" {
+	if again := exportedFile(t, e, pay, export(nov, "ecr", pay)); again.SettingsVersion != baseVersion || ecrLine(t, again, "100100100101")[9] != "2" {
 		t.Fatalf("November after the change: %+v", again)
 	}
 	dec := paid("2026-12", "2026-12-31", 1.5)
-	if d := apitest.JSON[statutoryFile](t, export(dec, "ecr", pay), 200); d.SettingsVersion != baseVersion+1 || ecrLine(t, d, "100100100101")[9] != "1" {
+	if d := exportedFile(t, e, pay, export(dec, "ecr", pay)); d.SettingsVersion != baseVersion+1 || ecrLine(t, d, "100100100101")[9] != "1" {
 		t.Fatalf("December, rounded down: %+v", d)
 	}
 
@@ -215,7 +239,7 @@ func TestStatutoryOutputs(t *testing.T) {
 	form := func(year string, employee string, s apitest.Session) *httptest.ResponseRecorder {
 		return e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/"+year, s, map[string]any{"employeeId": employee})
 	}
-	draft := apitest.JSON[statutoryFile](t, form("2026", asha, pay), 200)
+	draft := exportedFile(t, e, pay, form("2026", asha, pay))
 	body := string(draft.Content)
 	if draft.Kind != "form130_draft" || draft.MediaType != "application/pdf" || !strings.HasPrefix(body, "%PDF") || !strings.Contains(body, "DRAFT") ||
 		!strings.Contains(draft.FileName, "2026-27") || !strings.Contains(draft.FileName, "ATS-000001") || !strings.HasPrefix(draft.Notice, "Verify before filing") ||
@@ -239,6 +263,19 @@ func TestStatutoryOutputs(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action LIKE 'payroll%' AND (details::text LIKE '%100100100101%' OR details::text LIKE '%3100000003%' OR details::text LIKE '%25000%')`); n != 0 {
 		t.Fatal("an audit record keeps a number or pay")
 	}
+
+	// A file with no line (nobody in the run has a UAN) is not kept: the answer names who is
+	// left out, with no file to download, and no export is counted (D-08; an empty file is refused).
+	e.Exec(`DELETE FROM employee_statutory_numbers WHERE tenant_id = $1`, apitest.TenantA)
+	before := e.Count(`SELECT count(*) FROM export_jobs WHERE tenant_id = $1`, apitest.TenantA)
+	w = export(aug, "ecr", e.SignIn("pay@tenant-a.example"))
+	empty := apitest.JSON[statutoryFile](t, w, 200)
+	if empty.Rows != 0 || empty.FileID != "" || empty.ExportID != "" || empty.ExpiresAt != "" || len(empty.Warnings) == 0 || empty.Warnings[0].Code != "uan_missing" {
+		t.Fatalf("an ECR with nobody in it: %s", w.Body.String())
+	}
+	if n := e.Count(`SELECT count(*) FROM export_jobs WHERE tenant_id = $1`, apitest.TenantA); n != before {
+		t.Fatalf("an empty ECR was counted as an export: %d, was %d", n, before)
+	}
 }
 
 // IMP-178 (F5): the Form 130 draft computes Part C on the employee's submitted declaration in the old
@@ -261,7 +298,7 @@ func TestForm130DraftOldRegime(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPost, base+"/approve", chk, nil), 200, "approved")
 	line := findLine(t, apitest.JSON[list[runLine]](t, e.Do(http.MethodGet, base+"/lines", pay, nil), 200).Data, "ATS-000001")
 
-	draft := apitest.JSON[statutoryFile](t, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", pay, map[string]any{"employeeId": asha}), 200)
+	draft := exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", pay, map[string]any{"employeeId": asha}))
 	body := string(draft.Content)
 	tds, err := payroll.ParseDecimal(line.Tds)
 	if err != nil {

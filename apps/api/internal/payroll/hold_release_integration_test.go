@@ -23,6 +23,17 @@ type adviceBatch struct {
 	Sequence int
 }
 
+// batchOf is adviceOf with the batch's sequence.
+func batchOf(t *testing.T, e *apitest.Env, s apitest.Session, w *httptest.ResponseRecorder) adviceBatch {
+	t.Helper()
+	body := w.Body.String()
+	seq := apitest.JSON[struct{ Sequence int }](t, w, 200).Sequence
+	w2 := httptest.NewRecorder()
+	w2.Code = 200
+	w2.Body.WriteString(body)
+	return adviceBatch{adviceOf(t, e, s, w2), seq}
+}
+
 // PAY-005 (IMP-090): a salary held in an approved run is released by an approver, with a
 // reason, once the employee has a bank account, and is then paid in the next batch of the
 // run's bank advice. Only salaries released since the last batch are in it; a retry repeats
@@ -63,7 +74,7 @@ func TestHeldSalaryRelease(t *testing.T) {
 	apitest.JSON[runDetail](t, e.Do(http.MethodPost, base+"/approve", chk, nil), 200)
 
 	// Who releases what.
-	e.Grant(e.User(apitest.TenantA, "adv@tenant-a.example", "Advice person"), "payroll.runs.manage", "employees.bank.view")
+	e.Grant(e.User(apitest.TenantA, "adv@tenant-a.example", "Advice person"), "payroll.runs.manage", "employees.bank.view", "payroll.bank_advice.export")
 	adv := e.SignIn("adv@tenant-a.example")
 	apitest.Status(t, release(adv, nila, "Documents received"), 403, "a run manager does not release")
 	apitest.Status(t, release(fin, nila, "Documents received"), 403, "a run viewer does not release")
@@ -77,7 +88,7 @@ func TestHeldSalaryRelease(t *testing.T) {
 	apitest.Status(t, release(chk, "00000000-0000-7000-8000-0000000007ff", "Documents received"), 404, "nobody in the run")
 
 	// The first batch pays everyone not held.
-	first := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	first := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if first.Sequence != 1 || first.Count != 2 {
 		t.Fatalf("first batch: %+v", first)
 	}
@@ -103,13 +114,13 @@ func TestHeldSalaryRelease(t *testing.T) {
 	}
 
 	// The next export is a second batch with Nila alone; a retry repeats it.
-	second := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	second := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if second.Sequence != 2 || second.Reference == first.Reference || second.Count != 1 || len(second.Payments) != 1 ||
 		second.Payments[0].Employee.Code != "ATS-000078" || second.Payments[0].AccountNumber != "11112222" ||
 		second.Payments[0].NetPay != nilaNet || second.Total != nilaNet {
 		t.Fatalf("second batch: %+v", second)
 	}
-	again := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	again := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if again.Sequence != 2 || again.Reference != second.Reference {
 		t.Fatalf("retry: %+v", again)
 	}
@@ -118,7 +129,7 @@ func TestHeldSalaryRelease(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPost, base+"/disburse", pay, nil), 200, "paid")
 	addAccount(ravi, "Ravi Unbanked", "33334444")
 	apitest.Status(t, release(chk, ravi, "Bank account added"), 200, "release Ravi")
-	third := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	third := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if third.Sequence != 3 || third.Count != 1 || third.Payments[0].Employee.Code != "ATS-000079" {
 		t.Fatalf("third batch: %+v", third)
 	}
@@ -154,7 +165,7 @@ func TestHeldSalaryReleaseBatches(t *testing.T) {
 		map[string]any{"effectiveFrom": "2026-04-01", "annualCtc": "360000.00", "structureId": ids["structure"], "reason": "Joining"}), 201, "salary")
 
 	// Everyone held: the payroll person's own salary by a second run manager.
-	e.Grant(e.User(apitest.TenantA, "adv@tenant-a.example", "Advice person"), "payroll.runs.manage", "employees.bank.view")
+	e.Grant(e.User(apitest.TenantA, "adv@tenant-a.example", "Advice person"), "payroll.runs.manage", "employees.bank.view", "payroll.bank_advice.export")
 	adv := e.SignIn("adv@tenant-a.example")
 	run := apitest.JSON[runDetail](t, e.Do(http.MethodPost, "/api/v1/payroll/runs", pay, map[string]any{"period": "2026-11", "payDate": "2026-11-30"}), 201)
 	base := "/api/v1/payroll/runs/" + run.ID
@@ -176,13 +187,13 @@ func TestHeldSalaryReleaseBatches(t *testing.T) {
 	}
 	release(asha)
 	release(nila)
-	first := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	first := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if first.Sequence != 1 || first.Count != 2 || len(first.Payments) != 2 {
 		t.Fatalf("first batch: %+v", first)
 	}
 	// Then the last one alone in batch 2.
 	release(payEmployee)
-	second := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	second := batchOf(t, e, adv, e.Do(http.MethodPost, base+"/bank-advice", adv, nil))
 	if second.Sequence != 2 || second.Count != 1 || second.Payments[0].Employee.Code != "ATS-000077" {
 		t.Fatalf("second batch: %+v", second)
 	}

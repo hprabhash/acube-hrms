@@ -44,9 +44,9 @@ _shared:
         format: uuid
 
 _export: &export
-  permission: payroll.runs.manage
+  permission: payroll.filings.export
   scopes: [all]
-  resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers).
+  resourceCheck: All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage.
 _settingsRead: &settingsRead
   permission: payroll.settings.manage
   scopes: [all]
@@ -71,7 +71,9 @@ _file: &file
   kind: ecr
   fileName: ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt
   mediaType: text/plain
-  content: MTAwMTAwMTAwMTAxI34jQXNoYSBSYW8jfiM2MDAwMCN+IzI1MDAwI34jMjUwMDAjfiMyNTAwMCN+IzMwMDAjfiMyMDgzI34jOTE3I34jMiN+IzAK
+  exportId: 00000000-0000-7000-8000-0000000000cf
+  fileId: 00000000-0000-7000-8000-0000000000d3
+  expiresAt: "2026-12-01T09:00:00Z"
   notice: "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim."
   format:
     key: epfo_ecr_2_0
@@ -123,9 +125,14 @@ run-ecr:
       half days rounded as the settings in force at the run's approval say (up by default, owner
       decision F5). A member without a UAN is left out and named in the warnings. Marked "Verify before
       filing"; the format is provisional. Every export is audited.
+      The file is a private export file of the caller's (owner decision D-08): it needs
+      payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running)
+      while another export of the company runs; a person starts at most export_daily_starts exports a
+      day (409 export_limit); over export_max_rows rows it is refused (422, field error
+      too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
     security: *unsafe
     x-acube-authorization: *export
-    x-acube-rate-limit: standard-write
+    x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll_run.ecr_exported
     responses:
@@ -140,6 +147,7 @@ run-ecr:
             example: *file
       "404": *r404
       "409": *r409
+      "422": *r422
 run-esi-upload:
   parameters:
     - *runId
@@ -156,9 +164,14 @@ run-esi-upload:
       number is left out and named in the warnings. The portal takes its own Excel template: copy the
       rows in. An approved or paid run only (409 not_approved). Marked "Verify before filing" in the
       name and the answer; provisional. Audited.
+      The file is a private export file of the caller's (owner decision D-08): it needs
+      payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running)
+      while another export of the company runs; a person starts at most export_daily_starts exports a
+      day (409 export_limit); over export_max_rows rows it is refused (422, field error
+      too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
     security: *unsafe
     x-acube-authorization: *export
-    x-acube-rate-limit: standard-write
+    x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll_run.esi_upload_exported
     responses:
@@ -178,6 +191,7 @@ run-esi-upload:
               warnings: []
       "404": *r404
       "409": *r409
+      "422": *r422
 run-esi-register:
   parameters:
     - *runId
@@ -191,9 +205,14 @@ run-esi-register:
       listed as "Not set" with a warning. Not the upload file (IMP-191): the ESIC portal computes the
       contributions itself. An approved or paid run only (409 not_approved). Marked "Verify before
       filing"; provisional. Audited.
+      The file is a private export file of the caller's (owner decision D-08): it needs
+      payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running)
+      while another export of the company runs; a person starts at most export_daily_starts exports a
+      day (409 export_limit); over export_max_rows rows it is refused (422, field error
+      too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
     security: *unsafe
     x-acube-authorization: *export
-    x-acube-rate-limit: standard-write
+    x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll_run.esi_register_exported
     responses:
@@ -213,6 +232,7 @@ run-esi-register:
               warnings: []
       "404": *r404
       "409": *r409
+      "422": *r422
 run-pt-register:
   parameters:
     - *runId
@@ -226,9 +246,14 @@ run-pt-register:
       quarter for a quarterly statement, as the settings in force at the run's approval say, IMP-191);
       an approved or paid run only (409 not_approved). Not the prescribed statement form. Marked
       "Verify before filing"; provisional. Audited.
+      The file is a private export file of the caller's (owner decision D-08): it needs
+      payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running)
+      while another export of the company runs; a person starts at most export_daily_starts exports a
+      day (409 export_limit); over export_max_rows rows it is refused (422, field error
+      too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
     security: *unsafe
     x-acube-authorization: *export
-    x-acube-rate-limit: standard-write
+    x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll_run.pt_register_exported
     responses:
@@ -248,6 +273,7 @@ run-pt-register:
               warnings: []
       "404": *r404
       "409": *r409
+      "422": *r422
 form130-draft:
   parameters:
     - name: taxYear
@@ -272,9 +298,14 @@ form130-draft:
       2026 rule 215; owner decision F5); never the certificate. Under the old regime the professional
       tax deducted is taken off salary income (IMP-191). Form 24Q is prepared in the CA's utility, not
       here. Audited.
+      The file is a private export file of the caller's (owner decision D-08): it needs
+      payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running)
+      while another export of the company runs; a person starts at most export_daily_starts exports a
+      day (409 export_limit); over export_max_rows rows it is refused (422, field error
+      too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
     security: *unsafe
     x-acube-authorization: *export
-    x-acube-rate-limit: standard-write
+    x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll.tax_certificate_draft_exported
     requestBody:
@@ -298,7 +329,6 @@ form130-draft:
               kind: form130_draft
               fileName: Form130_PartBC_DRAFT_2026-27_E001_VERIFY-BEFORE-FILING.pdf
               mediaType: application/pdf
-              content: JVBERi0xLjQK
               warnings: []
               settingsVersion: 0
       "404": *r404

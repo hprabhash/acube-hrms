@@ -70,8 +70,9 @@ func TestSeedBrowserLeaverSettles(t *testing.T) {
 			t.Fatalf("%s: approved: %+v", c.domain, st)
 		}
 		Status(t, e.Do(http.MethodGet, base+"/statement", chk, nil), 200, c.domain+": Charan's statement")
-		if got := Status(t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+st.RunId+"/bank-advice", pay, nil), 200, c.domain+": bank advice"); !strings.Contains(got, "Sana S") ||
-			!strings.Contains(got, "50100055556789") {
+		// The bank advice is a private export file of Pooja's (D-08), with the account in full.
+		advice := JSON[struct{ FileID string }](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+st.RunId+"/bank-advice", pay, nil), 200)
+		if got := string(e.Download(pay, advice.FileID)); !strings.Contains(got, "Sana S") || !strings.Contains(got, "50100055556789") {
 			t.Fatalf("%s: bank advice: %s", c.domain, got)
 		}
 		Status(t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+st.RunId+"/disburse", pay, nil), 200, c.domain+": paid")
