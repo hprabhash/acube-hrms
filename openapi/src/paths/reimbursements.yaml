@@ -105,6 +105,7 @@ _type: &type
   active: true
   sortOrder: 7
   businessLimit: { unit: night, perUnit: "4500.00" }
+  billThreshold: "2000.00"
   source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)"
   version: '"1777593600000000"'
 _claim: &claim

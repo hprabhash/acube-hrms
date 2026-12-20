@@ -10077,6 +10077,8 @@ export type components = {
         readonly ClaimTypeCreate: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            /** @description Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply. */
+            readonly billThreshold?: components["schemas"]["NullableRupees"];
             readonly businessLimit?: components["schemas"]["BusinessLimit"];
             /** @description Up to 17 characters: a payslip item is RB_ and the code (IMP-112). */
             readonly code: string;
@@ -10093,6 +10095,8 @@ export type components = {
         readonly ClaimTypeFields: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            /** @description Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply. */
+            readonly billThreshold?: components["schemas"]["NullableRupees"];
             readonly businessLimit?: components["schemas"]["BusinessLimit"];
             readonly group: components["schemas"]["ClaimGroup"];
             readonly limit: components["schemas"]["NullableRupees"];
@@ -10117,6 +10121,8 @@ export type components = {
         readonly ClaimTypeUpdate: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            /** @description Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply. */
+            readonly billThreshold?: components["schemas"]["NullableRupees"];
             readonly businessLimit?: components["schemas"]["BusinessLimit"];
             readonly group: components["schemas"]["ClaimGroup"];
             readonly limit: components["schemas"]["NullableRupees"];
@@ -34094,6 +34100,7 @@ export interface operations {
                      *               "unit": "night",
                      *               "perUnit": "4500.00"
                      *             },
+                     *             "billThreshold": "2000.00",
                      *             "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *             "version": "\"1777593600000000\""
                      *           },
@@ -36645,6 +36652,7 @@ export interface operations {
                      *             "unit": "night",
                      *             "perUnit": "4500.00"
                      *           },
+                     *           "billThreshold": "2000.00",
                      *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *           "version": "\"1777593600000000\""
                      *         }
@@ -36720,6 +36728,7 @@ export interface operations {
                      *         "unit": "night",
                      *         "perUnit": "4500.00"
                      *       },
+                     *       "billThreshold": "2000.00",
                      *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *       "version": "\"1777593600000000\""
                      *     }
@@ -36795,6 +36804,7 @@ export interface operations {
                      *         "unit": "night",
                      *         "perUnit": "4500.00"
                      *       },
+                     *       "billThreshold": "2000.00",
                      *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *       "version": "\"1777593600000000\""
                      *     }
@@ -36854,6 +36864,7 @@ export interface operations {
                      *             "unit": "night",
                      *             "perUnit": "4500.00"
                      *           },
+                     *           "billThreshold": "2000.00",
                      *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *           "version": "\"1777593600000000\""
                      *         }

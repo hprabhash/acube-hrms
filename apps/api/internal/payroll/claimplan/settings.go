@@ -48,6 +48,15 @@ func (s Settings) Offers(t Type) bool { return t.Group != Benefit || s.BenefitTy
 // at it.
 func (s Settings) NeedsUpload(amount Paise) bool { return amount > s.BillThreshold }
 
+// ThresholdFor is the bill threshold a claim of the type follows: the type's own, else the
+// company's (Z-26c; D-18 (3)).
+func (s Settings) ThresholdFor(t Type) Paise {
+	if t.BillThreshold != nil {
+		return *t.BillThreshold
+	}
+	return s.BillThreshold
+}
+
 // ManagerStep reports whether a claim of the type goes to the claimant's approver first.
 func (s Settings) ManagerStep(t Type) bool { return s.ManagerFirst || t.ManagerStep }
 
@@ -64,7 +73,7 @@ func CheckClaim(s Settings, t Type, amount, used Paise, billKept bool, bills int
 	if err := Check(t, amount, used, billKept || bills > 0); err != nil {
 		return err
 	}
-	if s.NeedsUpload(amount) && bills == 0 {
+	if amount > s.ThresholdFor(t) && bills == 0 {
 		return ErrBillUpload
 	}
 	return nil

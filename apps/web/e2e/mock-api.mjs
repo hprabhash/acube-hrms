@@ -440,7 +440,7 @@ const LOAN = (over) => ({
 // Reimbursements (IMP-113): the suggested types' shape, claims in every status.
 const CLAIM_TYPE = (over) => ({
   id: id(1801), code: "FUEL", name: "Fuel & vehicle upkeep", group: "benefit", limit: "1600.00", period: "month", limitNote: "₹1,600 / month",
-  proof: "Fuel or service bills", billRequired: true, managerStep: false, taxTreatment: "exempt", active: true, sortOrder: 1, businessLimit: null,
+  proof: "Fuel or service bills", billRequired: true, managerStep: false, taxTreatment: "exempt", active: true, sortOrder: 1, businessLimit: null, billThreshold: null,
   source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)", version: '"1"', ...over,
 });
 const CLAIM_TYPES = [

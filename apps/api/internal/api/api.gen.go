@@ -7021,6 +7021,9 @@ type ClaimType struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
 
+	// BillThreshold Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply.
+	BillThreshold *NullableRupees `json:"billThreshold"`
+
 	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
 	BusinessLimit *BusinessLimit `json:"businessLimit"`
 	Code          string         `json:"code"`
@@ -7051,6 +7054,9 @@ type ClaimTypeCreate struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
 
+	// BillThreshold Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply.
+	BillThreshold *NullableRupees `json:"billThreshold"`
+
 	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
 	BusinessLimit *BusinessLimit `json:"businessLimit"`
 
@@ -7078,6 +7084,9 @@ type ClaimTypeFields struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
 
+	// BillThreshold Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply.
+	BillThreshold *NullableRupees `json:"billThreshold"`
+
 	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
 	BusinessLimit *BusinessLimit `json:"businessLimit"`
 
@@ -7101,6 +7110,9 @@ type ClaimTypeFields struct {
 type ClaimTypeUpdate struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
+
+	// BillThreshold Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3)); null or left out, the company's claim settings apply.
+	BillThreshold *NullableRupees `json:"billThreshold"`
 
 	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
 	BusinessLimit *BusinessLimit `json:"businessLimit"`

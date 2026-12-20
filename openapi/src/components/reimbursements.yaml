@@ -56,6 +56,11 @@ ClaimTypeFields:
     active: { type: boolean }
     sortOrder: { type: integer, minimum: 0, maximum: 999 }
     businessLimit: { $ref: "#/BusinessLimit" }
+    billThreshold:
+      $ref: "#/NullableRupees"
+      description: >-
+        Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3));
+        null or left out, the company's claim settings apply.
 ClaimTypeUpdate:
   type: object
   additionalProperties: false
@@ -72,7 +77,7 @@ ClaimType:
   allOf:
     - $ref: "#/ClaimTypeFields"
     - type: object
-      required: [id, code, source, version, businessLimit]
+      required: [id, code, source, version, businessLimit, billThreshold]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }

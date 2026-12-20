@@ -119,7 +119,7 @@ func add[S ~[]E, E any](s *S) *E {
 // ---- Claim types ----
 
 const typeCols = `t.id, t.code, t.name, t.claim_group, t.limit_amount::text, t.limit_period, t.limit_note, t.proof,
-	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at, t.rate_unit, t.rate_amount::text`
+	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at, t.rate_unit, t.rate_amount::text, t.bill_threshold::text`
 
 func scanType(row pgx.Row) (api.ClaimType, error) {
 	var t api.ClaimType
@@ -127,7 +127,7 @@ func scanType(row pgx.Row) (api.ClaimType, error) {
 	var group, period, tax string
 	var unit, amount *string
 	err := row.Scan(&t.Id, &t.Code, &t.Name, &group, &t.Limit, &period, &t.LimitNote, &t.Proof, &t.BillRequired, &t.ManagerStep,
-		&tax, &t.Active, &t.SortOrder, &t.Source, &v, &unit, &amount)
+		&tax, &t.Active, &t.SortOrder, &t.Source, &v, &unit, &amount, &t.BillThreshold)
 	t.Group, t.Period, t.TaxTreatment, t.Version = api.ClaimGroup(group), api.ClaimPeriod(period), api.TaxTreatment(tax), module.ETag(v)
 	if unit != nil && amount != nil {
 		t.BusinessLimit = &api.BusinessLimit{Unit: api.ClaimRateUnit(*unit), PerUnit: *amount}
@@ -174,7 +174,27 @@ func planType(t api.ClaimType) (claimplan.Type, error) {
 		}
 		out.Rate = &claimplan.Rate{Unit: claimplan.Unit(t.BusinessLimit.Unit), Amount: a}
 	}
+	if t.BillThreshold != nil {
+		v, err := paise(*t.BillThreshold)
+		if err != nil {
+			return out, err
+		}
+		out.BillThreshold = &v
+	}
 	return out, nil
+}
+
+// thresholdField checks a type's own bill threshold (Z-26c; D-18 (3)): nil keeps the company's.
+func thresholdField(s *string) (*string, error) {
+	if s == nil {
+		return nil, nil
+	}
+	v, err := paise(*s)
+	if err != nil || v < 0 || v > claimplan.MaxAmount {
+		return nil, module.Invalid("/billThreshold", "range", "Enter a bill threshold from zero to ₹10,00,000, or leave it empty for the company's.")
+	}
+	out := v.String()
+	return &out, nil
 }
 
 // rateFields checks a type's business limit (Z-26a; D-18 (1)) and returns its unit and amount for
@@ -294,6 +314,10 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		if err != nil {
 			return err
 		}
+		threshold, err := thresholdField(in.BillThreshold)
+		if err != nil {
+			return err
+		}
 		var taken bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM claim_types WHERE code = $1)`, in.Code).Scan(&taken); err != nil {
 			return err
@@ -303,10 +327,10 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		}
 		var id openapi_types.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO claim_types (tenant_id, code, name, claim_group, limit_amount, limit_period, limit_note, proof,
-			bill_required, manager_step, tax_treatment, active, sort_order, source, rate_unit, rate_amount)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '', $14, $15) RETURNING id`,
+			bill_required, manager_step, tax_treatment, active, sort_order, source, rate_unit, rate_amount, bill_threshold)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '', $14, $15, $16) RETURNING id`,
 			b.TenantID, in.Code, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
-			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate).Scan(&id); err != nil {
+			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate, threshold).Scan(&id); err != nil {
 			return err
 		}
 		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, id)); err != nil {
@@ -354,10 +378,15 @@ func (h *Handlers) UpdateClaimType(ctx context.Context, req api.UpdateClaimTypeR
 		if err != nil {
 			return err
 		}
+		threshold, err := thresholdField(in.BillThreshold)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE claim_types SET name = $2, claim_group = $3, limit_amount = $4, limit_period = $5, limit_note = $6,
-			proof = $7, bill_required = $8, manager_step = $9, tax_treatment = $10, active = $11, sort_order = $12, rate_unit = $13, rate_amount = $14 WHERE id = $1`,
+			proof = $7, bill_required = $8, manager_step = $9, tax_treatment = $10, active = $11, sort_order = $12, rate_unit = $13, rate_amount = $14,
+			bill_threshold = $15 WHERE id = $1`,
 			req.ClaimTypeId, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
-			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate); err != nil {
+			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate, threshold); err != nil {
 			return err
 		}
 		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, req.ClaimTypeId)); err != nil {
@@ -722,7 +751,7 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 		case errors.As(err, &over):
 			return module.Invalid("/value", "over_limit", fmt.Sprintf("Only ₹%s of your %s limit is left this year.", over.Left, t.Name))
 		case errors.Is(err, claimplan.ErrBillUpload):
-			return module.Invalid("/billFileIds", "bill_required", fmt.Sprintf("Upload the bill: a claim above ₹%s needs one.", rules.BillThreshold))
+			return module.Invalid("/billFileIds", "bill_required", fmt.Sprintf("Upload the bill: a %s claim above ₹%s needs one.", t.Name, rules.ThresholdFor(pt)))
 		case err != nil:
 			return err
 		}

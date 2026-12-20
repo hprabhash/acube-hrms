@@ -1153,3 +1153,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Contract.** `sent_back` is a new ClaimStatus value, and `sentBack` and `replaces` are nullable fields that every claim response requires. The breaking-change check (run with the gates) decides whether the enum value needs owner approval.
 - **UI.** "Send back" asks for "What to change". The employee's record shows the note and "Claim again", and the form says which claim it replaces.
 - **Findings.** None open.
+
+## Z-26c: a bill threshold per claim type (IMP-262), self-review 2026-12-20
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **Security.** The column follows the claim types' grants and policies (the settings holder only; db 165 refuses the employee with 42501). The definer guard reads the type in the claim's own tenant.
+- **Correctness.** The type's threshold or the company's (coalesce) in SQL, and ThresholdFor in Go: the same rule. The comparison is strictly above, as before. Its Down restores 00079's guard before dropping the column.
+- **Contract.** `billThreshold` is optional in requests and nullable-required in responses (additive). The contract checks passed.
+- **Findings.** None open.

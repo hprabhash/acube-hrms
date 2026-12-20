@@ -529,8 +529,10 @@ function ClaimForm({
   const rules = mine.rules;
   const ready = files.filter((f) => f.stage === "ready" && f.id);
   const working = files.some((f) => f.stage === "uploading" || f.stage === "checking");
-  const upload = needsUpload(amount, rules.billThreshold);
-  const errors = claimErrors({ type, left: item?.left ?? null, date, amount, purpose, bill, bills: ready.length, threshold: rules.billThreshold }, mine.taxYear);
+  // Z-26c (D-18 (3)): the type's own bill threshold, else the company's.
+  const threshold = type?.billThreshold ?? rules.billThreshold;
+  const upload = needsUpload(amount, threshold);
+  const errors = claimErrors({ type, left: item?.left ?? null, date, amount, purpose, bill, bills: ready.length, threshold }, mine.taxYear);
   // A business limit per km, night or day (Z-26a; D-18 (1)): the quantity, and the excess shown before sending.
   const rate = type?.businessLimit ?? null;
   const allows = rate ? rateAllows(rate.perUnit, qty) : null;
@@ -596,7 +598,7 @@ function ClaimForm({
       if (f.purpose) out.purpose = "Say what it was for, in 3 to 300 characters.";
       if (f.quantity) out.quantity = rate ? `Say how many ${UNIT_WORDS[rate.unit].many}.` : "This type takes no quantity.";
       if (f.billKept) out.bill = `${type.name} needs a bill.`;
-      if (f.billFileIds === "bill_required") out.bill = `Upload the bill: a claim above ${money(rules.billThreshold)} needs one.`;
+      if (f.billFileIds === "bill_required") out.bill = `Upload the bill: a claim above ${money(threshold)} needs one.`;
       else if (f.billFileIds) out.bill = "Attach bills you uploaded for this claim, once they have finished uploading.";
       if (f.projectId) out.project = "Choose a project you are assigned to.";
       if (f.replacesClaimId) return setProblem("This claim can no longer be claimed again. Refresh to see it.");
@@ -750,7 +752,7 @@ function ClaimForm({
                 layout="row"
                 multiple
                 title={upload ? "Upload the bill (required)" : "Upload the bill"}
-                sub={`Required above ${money(rules.billThreshold)}${type ? ` · Proof needed: ${type.proof}` : ""}`}
+                sub={`Required above ${money(threshold)}${type ? ` · Proof needed: ${type.proof}` : ""}`}
                 hint={`${UPLOAD_HINT} · up to five files`}
                 hintId={ids.hint}
                 invalid={!!shown.bill}

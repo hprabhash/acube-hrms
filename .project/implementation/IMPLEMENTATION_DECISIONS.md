@@ -6919,3 +6919,19 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db 164 (red before 00142).
   - Integration TestClaimSendBack (red: 404 before the route, then the checks).
   - Web claim-send-back.test.tsx (red first).
+
+## IMP-262: Z-26c, a bill threshold per claim type (D-18 (3); KL-144); DECIDED
+
+- **Source.** Owner decision D-18 (3), 2026-12-20: a per-type bill threshold, falling back to the company-wide Rs 500.
+- **Built.**
+  - **The column.** `claim_types.bill_threshold` (00143): null means the company's `claim_settings.bill_threshold`, and the value must be from zero to Rs 10,00,000. It is set by the settings holder.
+  - **The database guard.** The upload guard (00079's `reimbursement_claim_settings_guard`, replaced) takes the type's threshold first.
+  - **The API.** It checks the same rule (claimplan `Settings.ThresholdFor`), and the refusal names the type and its threshold. Claim types carry `billThreshold` (null for the company's).
+  - **The screens.** Payroll's "Edit claim type" has "Bill upload above (₹)", where empty means the company's. The claim form asks for an upload above the chosen type's threshold.
+  - **Updates.** Leaving `billThreshold` out of an update returns the type to the company's (the update replaces the whole type).
+- **DEFAULT (engineering, for the owner at UAT).** A threshold of zero means every claim of the type uploads a bill. The threshold applies to claims submitted from the change on (as the company's does, IMP-166).
+- **Tests.**
+  - claimplan TestTypeBillThreshold (red first).
+  - db 165 (red before 00143).
+  - Integration TestClaimTypeBillThreshold (red against the old handler).
+  - Web claim-type-threshold.test.tsx (red first).

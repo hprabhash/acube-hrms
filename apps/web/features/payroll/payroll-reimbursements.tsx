@@ -429,6 +429,7 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
   const [active, setActive] = useState(type.active);
   const [unit, setUnit] = useState<RateUnit | "">(type.businessLimit?.unit ?? "");
   const [rate, setRate] = useState(plainLimit(type.businessLimit?.perUnit ?? null));
+  const [threshold, setThreshold] = useState(plainLimit(type.billThreshold ?? null));
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -443,6 +444,7 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
   if (limitNote.length > 120) errors.limitNote = "Keep the note to 120 characters.";
   if (proof.length > 120) errors.proof = "Keep the proof to 120 characters.";
   if (unit && (!LIMIT.test(rate.trim()) || paise(normalise(rate)) <= 0n)) errors.rate = "Enter a rate more than zero, in rupees.";
+  if (threshold.trim() && !LIMIT.test(threshold.trim())) errors.threshold = "Enter rupees from zero, or leave it empty.";
   const shown = { ...(tried ? errors : {}), ...server };
 
   async function submit() {
@@ -464,6 +466,8 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
       active,
       sortOrder: type.sortOrder,
       ...(unit ? { businessLimit: { unit, perUnit: normalise(rate) } } : {}),
+      // Z-26c (D-18 (3)): the type's own bill threshold; left out, the company's applies.
+      ...(threshold.trim() ? { billThreshold: normalise(threshold) } : {}),
     });
     setBusy(false);
     if (r.kind === "ok") return onDone(r.data);
@@ -474,6 +478,7 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
       if (r.fields.limit) out.limit = "A monthly or yearly limit needs an amount more than zero; actuals have none.";
       if (r.fields.limitNote) out.limitNote = "Keep the note to 120 characters.";
       if (r.fields["businessLimit/perUnit"] || r.fields["businessLimit/unit"]) out.rate = "Enter a rate more than zero, in rupees.";
+      if (r.fields.billThreshold) out.threshold = "Enter rupees from zero, or leave it empty.";
       if (Object.keys(out).length) return setServer(out);
     }
     setProblem(failMessage(r));
@@ -535,6 +540,14 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
           hint={unit ? `A claim above this a ${UNIT_WORDS[unit].one} is flagged; approving it needs a reason.` : undefined}
         />
       </div>
+      <TextField
+        label="Bill upload above (₹)"
+        inputMode="decimal"
+        value={threshold}
+        onChange={(e) => setThreshold(e.target.value)}
+        error={shown.threshold}
+        hint="Empty: the company's threshold applies."
+      />
       <TextField label="Limit note" value={limitNote} maxLength={120} onChange={(e) => setLimitNote(e.target.value)} error={shown.limitNote} hint="Shown with the limit; business notes are not checked." />
       <TextField label="Proof needed" value={proof} maxLength={120} onChange={(e) => setProof(e.target.value)} error={shown.proof} />
       <SelectField
