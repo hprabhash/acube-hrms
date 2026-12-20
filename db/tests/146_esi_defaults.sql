@@ -11,4 +11,5 @@ SELECT pg_temp.assert_eq((SELECT rule->>'lowDailyWage' FROM app.statutory_rule_d
 SELECT pg_temp.assert_eq((SELECT tag || '/' || (source_ref ~ 'S\.O\. 2351\(E\)')::text || '/' || (alternative IS NOT NULL)::text
   FROM app.statutory_rule_defaults WHERE family = 'esi'),
   'C/true/true', 'the source and the other reading');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM app.statutory_rule_defaults)::text, '17', 'every default family version is still there (17 since 00122)');
+-- 00139 (Z-25c, D-17 (7)) adds the loan_perquisite family's default version: 17 since 00122, 18 since 00139.
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.statutory_rule_defaults)::text, '18', 'every default family version is still there (18 since 00139)');

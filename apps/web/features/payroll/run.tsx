@@ -96,6 +96,7 @@ import {
   employedIn,
   fileStem,
   paidToLine,
+  paise,
   pfPartText,
   previousPeriod,
   reviewChecks,
@@ -902,6 +903,7 @@ function LineDetail({ api, runId, line, onClose }: { api: ApiClient; runId: stri
               ]}
               taxable={state.data.taxable}
               projected={state.data.projectedTaxable}
+              perquisite={state.data.loanPerquisite}
             />
             {state.data.pfWages && <PfWages pf={state.data.pfWages} />}
           </>
@@ -953,6 +955,7 @@ export function PayBreakdown({
   employer,
   taxable,
   projected,
+  perquisite,
   parts = [],
 }: {
   items: readonly { code: string; name: string; kind: "earning" | "deduction"; value: string }[];
@@ -964,6 +967,8 @@ export function PayBreakdown({
   employer: [string, string][];
   taxable: string;
   projected: string;
+  /** The month's perquisite on loans from the company: in taxable pay, not paid (Z-25c, D-17 (7)). */
+  perquisite?: string;
 }) {
   const group = (kind: "earning" | "deduction") => items.filter((i) => i.kind === kind);
   const table = (caption: string, rows: { code: string; name: string; value: string }[], total: [string, string]) => (
@@ -1038,7 +1043,8 @@ export function PayBreakdown({
         </table>
       )}
       <p className="text-[12px] text-ac-muted">
-        Taxable pay this month {money(taxable)}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
+        Taxable pay this month {money(taxable)}
+        {perquisite && paise(perquisite) > 0n ? `, which includes ${money(perquisite)} perquisite on loans from the company, taxed and not paid` : ""}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
       </p>
     </div>
   );

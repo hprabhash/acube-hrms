@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00138
+- **Schema version:** migration 00139
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 178 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 615 functions of schema `app`.
@@ -4271,7 +4271,7 @@ One employee's computed pay in one run (IMP-079); the payslip once disbursed.
 
 - **Row-level security:** yes
 - **Data class:** Sensitive
-- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (arrears_earnings, decrease_recovered, deductions, employee_id, error, esi_employee, esi_employer, flags, gross, held, id, leave_adjustment, lop_days, lop_leave_days, lwf_employee, lwf_employer, monthly_earnings, net, paid_days, pan_last5, period_days, pf_admin, pf_ceiling_parts, pf_edli, pf_edli_wages, pf_employee, pf_employer_epf, pf_eps, pf_eps_govt_wages, pf_eps_wages, pf_wages, projected_taxable, pt, reimbursed, run_id, salary_id, taxable, tds, tenant_id, variable_earnings); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (arrears_earnings, decrease_recovered, deductions, employee_id, error, esi_employee, esi_employer, flags, gross, held, id, leave_adjustment, loan_perquisite, lop_days, lop_leave_days, lwf_employee, lwf_employer, monthly_earnings, net, paid_days, pan_last5, period_days, pf_admin, pf_ceiling_parts, pf_edli, pf_edli_wages, pf_employee, pf_employer_epf, pf_eps, pf_eps_govt_wages, pf_eps_wages, pf_wages, projected_taxable, pt, reimbursed, run_id, salary_id, taxable, tds, tenant_id, variable_earnings); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column               | Type                       | Null | Default        | Description                                                                                                                                                                                                                                                               |
 | -------------------- | -------------------------- | ---- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -4316,6 +4316,7 @@ One employee's computed pay in one run (IMP-079); the payslip once disbursed.
 | `pf_ceiling_parts`   | `jsonb`                    | yes  |                | The parts of a wage month whose PF wage ceiling changed in it, as the line charged them (IMP-187): [{from, to, ceiling, wages}], the EPF wages of each side, by calendar days (EPFO FAQ Q7). Null when one ceiling covered the month, and on lines computed before 00090. |
 | `leave_adjustment`   | `numeric(12,2)`            | no   | `0`            | Late unpaid leave of earlier months in gross, below zero when charged (Z-23b).                                                                                                                                                                                            |
 | `decrease_recovered` | `numeric(12,2)`            | no   | `0`            | Back-dated decreases recovered, in gross, zero or below (Z-23c).                                                                                                                                                                                                          |
+| `loan_perquisite`    | `numeric(12,2)`            | no   | `0`            | The month's perquisite on cheap loans, in taxable and not paid (Z-25c).                                                                                                                                                                                                   |
 
 Constraints and indexes:
 
@@ -4338,6 +4339,7 @@ Constraints and indexes:
 - Check `payroll_run_lines_error_check`: `CHECK ((error = ANY (ARRAY['no_salary'::text, 'no_bank'::text, 'negative_net'::text])))`
 - Check `payroll_run_lines_flags_check`: `CHECK ((flags <@ ARRAY['joiner'::text, 'leaver'::text, 'lop'::text, 'held'::text, 'no_pan'::text, 'loan_short'::text, 'eps_enrol'::text, 'eps_check'::text]))`
 - Check `payroll_run_lines_gross_check`: `CHECK ((gross >= (0)::numeric))`
+- Check `payroll_run_lines_loan_perquisite_check`: `CHECK ((loan_perquisite >= (0)::numeric))`
 - Check `payroll_run_lines_lop_days_check`: `CHECK ((lop_days >= (0)::numeric))`
 - Check `payroll_run_lines_lop_leave_days_check`: `CHECK (((lop_leave_days >= (0)::numeric) AND (lop_leave_days <= lop_days)))`
 - Check `payroll_run_lines_monthly_earnings_check`: `CHECK ((monthly_earnings >= (0)::numeric))`
@@ -4919,7 +4921,7 @@ Constraints and indexes:
 - Foreign key `statutory_rule_versions_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
 - Foreign key `statutory_rule_versions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `statutory_rule_versions_check`: `CHECK ((((tag = 'C'::text) = (alternative IS NOT NULL)) AND ((alternative IS NULL) OR ((length(alternative) >= 1) AND (length(alternative) <= 2000)))))`
-- Check `statutory_rule_versions_family_check`: `CHECK ((family ~ '^(pf\|esi\|gratuity\|bonus\|tax\|no_pan\|pt:[A-Z][A-Z-]*\|lwf:[A-Z]+)$'::text))`
+- Check `statutory_rule_versions_family_check`: `CHECK ((family ~ '^(pf\|esi\|gratuity\|bonus\|tax\|no_pan\|loan_perquisite\|pt:[A-Z][A-Z-]*\|lwf:[A-Z]+)$'::text))`
 - Check `statutory_rule_versions_reason_check`: `CHECK (((reason = btrim(reason)) AND ((length(reason) >= 1) AND (length(reason) <= 500))))`
 - Check `statutory_rule_versions_rule_check`: `CHECK ((jsonb_typeof(rule) = 'object'::text))`
 - Check `statutory_rule_versions_source_ref_check`: `CHECK (((source_ref = btrim(source_ref)) AND ((length(source_ref) >= 1) AND (length(source_ref) <= 2000))))`

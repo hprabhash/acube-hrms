@@ -21,6 +21,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"slices"
 	"strings"
@@ -202,7 +203,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err := addClaims(ctx, tx, run, w.period, people); err != nil {
 		return nil, err
 	}
-	loans, err := settlementLoans(ctx, tx, run, w.employee)
+	loans, err := settlementLoans(ctx, tx, run, w.employee, w.lwd)
 	if err != nil {
 		return nil, err
 	}
@@ -457,8 +458,11 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 }
 
 // settlementLoans are the leaver's approved loans and advances with what is left to recover,
-// settled early (IMP-108): the principal still owed.
-func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.UUID) ([]settlement.Loan, error) {
+// settled early (IMP-108): the balance on the reducing-balance schedule and the month's interest up
+// to the last working day (Z-25a, owner decision D-17 (4)).
+func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.UUID, lwd time.Time) ([]settlement.Loan, error) {
+	days := time.Date(lwd.Year(), lwd.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
+	share := big.NewRat(int64(lwd.Day()), int64(days))
 	rows, err := tx.Query(ctx, `SELECT o.id, o.kind, o.principal::text, o.months, o.annual_rate_bp, o.instalment::text, o.total_repayable::text,
 		coalesce((SELECT sum(x.amount) FROM payroll_run_loan_recoveries x JOIN payroll_runs p ON p.tenant_id = x.tenant_id AND p.id = x.run_id
 		   WHERE x.tenant_id = o.tenant_id AND x.loan_id = o.id AND x.run_id <> $1 AND p.status IN ('approved', 'disbursed')), 0)::text
@@ -485,7 +489,7 @@ func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.
 		if err := errors.Join(errs[:]...); err != nil {
 			return nil, err
 		}
-		if due := loanplan.Due(p, done, true); due > 0 {
+		if due := loanplan.DueBy(p, done, share); due > 0 {
 			out = append(out, settlement.Loan{ID: id.String(), Kind: kind, Balance: due})
 		}
 	}
@@ -1046,7 +1050,21 @@ func (h *Handlers) ApproveSettlement(ctx context.Context, req api.ApproveSettlem
 		if err := audit(ctx, tx, b, "payroll_run.approved", "payroll_run", req.RunId.String()); err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "exit.settled", "exit_case", exit.String())
+		if err := audit(ctx, tx, b, "exit.settled", "exit_case", exit.String()); err != nil {
+			return err
+		}
+		// Z-25b (owner decision D-17 (3)): a loan or advance the final pay did not cover is recorded as
+		// owed (the receivable line) and those who manage exits are alerted to recover it.
+		for _, l := range out.Lines {
+			if l.Code == settlement.CodeReceivableLoan {
+				hr, err := module.Holders(ctx, tx, "exits.manage", nil)
+				if err != nil {
+					return err
+				}
+				return module.Notify(ctx, tx, module.Notice{Type: "settlement.loan_owed", Users: module.Without(hr, b.UserID), Email: true})
+			}
+		}
+		return nil
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err

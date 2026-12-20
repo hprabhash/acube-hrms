@@ -462,7 +462,7 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		}
 		in.EmployeeAddress = employeeAddress(address, city, pin)
 		rows, err := tx.Query(ctx, `SELECT to_char(r.period, 'YYYY-MM'), sum(l.gross)::text, sum(l.taxable)::text, sum(l.tds)::text,
-			sum(l.pf_employee)::text, sum(l.pt)::text, bool_or(r.kind = 'regular')
+			sum(l.pf_employee)::text, sum(l.pt)::text, bool_or(r.kind = 'regular'), sum(l.loan_perquisite)::text
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
 			  AND l.error IS DISTINCT FROM 'no_salary'
@@ -473,14 +473,14 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		var regularMonths statutory.Paise
 		for rows.Next() {
 			var m filings.MonthPay
-			var v [5]string
+			var v [6]string
 			var regular bool
-			if err := rows.Scan(&m.Period, &v[0], &v[1], &v[2], &v[3], &v[4], &regular); err != nil {
+			if err := rows.Scan(&m.Period, &v[0], &v[1], &v[2], &v[3], &v[4], &regular, &v[5]); err != nil {
 				rows.Close()
 				return err
 			}
-			var errs [5]error
-			for i, t := range []*statutory.Paise{&m.Gross, &m.Taxable, &m.TDS, &m.PF, &m.PT} {
+			var errs [6]error
+			for i, t := range []*statutory.Paise{&m.Gross, &m.Taxable, &m.TDS, &m.PF, &m.PT, &m.Perquisite} {
 				*t, errs[i] = paise(v[i])
 			}
 			if err := errors.Join(errs[:]...); err != nil {

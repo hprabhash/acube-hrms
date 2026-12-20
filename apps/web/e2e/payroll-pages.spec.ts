@@ -189,6 +189,13 @@ test("loans and advances", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-loans-request.png` });
   await page.keyboard.press("Escape");
+  // Z-25a: a loan's repayment schedule.
+  await main.getByRole("button", { name: /^Repayment schedule of / }).first().click();
+  const schedule = page.getByRole("dialog", { name: /^Repayment schedule of / });
+  await expect(schedule.getByRole("table", { name: "Repayment schedule" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-loans-schedule.png` });
+  await page.keyboard.press("Escape");
 
   await page.goto("/payroll/loans");
   await expect(main.getByRole("table", { name: "Loan requests" })).toBeVisible({ timeout: 15_000 });

@@ -427,7 +427,14 @@ const LOAN_RULE = {
 const LOAN = (over) => ({
   id: id(1790), number: "LN-2026-001", kind: "advance", status: "pending", principal: "30000.00", instalment: "10000.00", interest: "0.00",
   totalRepayable: "30000.00", recovered: "0.00", outstanding: "0.00", months: 3, annualRateBp: 0, recoveries: 0, startPeriod: null, endPeriod: null,
-  settleReason: null, decisionReason: null, purpose: "Medical expense", requestedAt: "2026-11-02T05:30:00Z", decidedAt: null, ...over,
+  settleReason: null, decisionReason: null, purpose: "Medical expense", requestedAt: "2026-11-02T05:30:00Z", decidedAt: null,
+  // Z-25a: the schedule (an interest-free advance of three months).
+  schedule: [
+    { month: 1, period: null, opening: "30000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "20000.00" },
+    { month: 2, period: null, opening: "20000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "10000.00" },
+    { month: 3, period: null, opening: "10000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "0.00" },
+  ],
+  ...over,
 });
 // Reimbursements (IMP-113): the suggested types' shape, claims in every status.
 const CLAIM_TYPE = (over) => ({
@@ -2471,7 +2478,7 @@ Object.assign(LISTS, {
     lines: PAY_PEOPLE.slice(0, 2).map((p, i) => ({
       id: id(1790 + i), employee: p, branch: "Chennai head office", periodDays: 30, paidDays: 30, lopDays: 0, gross: "20000.00", epf: "0.00",
       esi: "0.00", pt: "0.00", lwf: "0.00", tds: "0.00", otherDeductions: "0.00", deductions: "0.00", net: "20000.00", held: false, flags: [],
-      problem: null, taxable: "20000.00", projectedTaxable: "20000.00",
+      problem: null, taxable: "20000.00", projectedTaxable: "20000.00", loanPerquisite: "0.00",
       employer: { epf: "0.00", eps: "0.00", edli: "0.00", pfAdmin: "0.00", esi: "0.00", lwf: "0.00" },
       items: [{ componentId: null, code: "BONUS", name: "Diwali bonus", kind: "earning", value: "20000.00" }],
     })),
@@ -2872,7 +2879,7 @@ Object.assign(LISTS, {
     tds: "6000.00",
     held: false,
     taxable: "98333.00",
-    projectedTaxable: "1180000.00",
+    projectedTaxable: "1180000.00", loanPerquisite: "0.00",
     items: [
       { componentId: id(1750), code: "BASIC", name: "Basic", kind: "earning", value: "39333.00" },
       { componentId: id(1751), code: "HRA", name: "House rent allowance", kind: "earning", value: "19667.00" },

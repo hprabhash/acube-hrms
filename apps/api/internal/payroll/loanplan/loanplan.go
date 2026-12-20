@@ -145,20 +145,76 @@ func (r Rule) Plan(k Kind, principal Paise, months int) (Plan, error) {
 	return p, nil
 }
 
+// Row is one month of a plan's schedule (Z-25a, D-17 (4)).
+type Row struct {
+	Month                                             int
+	Opening, Interest, Principal, Instalment, Closing Paise
+}
+
+// monthlyInterest is a balance's interest for a share of a month at the plan's rate, to the paisa
+// (half up).
+func monthlyInterest(p Plan, balance Paise, share *big.Rat) Paise {
+	if p.RateBP == 0 || balance <= 0 {
+		return 0
+	}
+	x := new(big.Rat).SetFrac64(int64(balance)*int64(p.RateBP), 10000*12)
+	return roundHalfUp(x.Mul(x, share))
+}
+
+// Schedule is the plan month by month on the reducing balance (owner decision D-17 (4)): each
+// instalment pays the month's interest on the balance, then principal. The last instalment is what
+// the plan has left to recover, so the instalments add up to its total and the balance closes at zero.
+func Schedule(p Plan) []Row {
+	rows := make([]Row, 0, p.Months)
+	balance, left := p.Principal, p.Total
+	for m := 1; m <= p.Months && left > 0; m++ {
+		r := Row{Month: m, Opening: balance}
+		if m == p.Months || left <= p.Instalment {
+			r.Instalment, r.Principal = left, balance
+			r.Interest = left - balance
+		} else {
+			r.Instalment = p.Instalment
+			r.Interest = monthlyInterest(p, balance, big.NewRat(1, 1))
+			r.Principal = r.Instalment - r.Interest
+		}
+		r.Closing = balance - r.Principal
+		balance, left = r.Closing, left-r.Instalment
+		rows = append(rows, r)
+	}
+	return rows
+}
+
 // Due is what the next regular run recovers before the cap at net pay: the instalment, or what
-// is left. When settling early, the principal still owed: each recovery counts towards
-// principal and interest in proportion, and interest not yet due is waived.
+// is left. When settling early in a run, the month's interest is charged in full (DueBy).
 func Due(p Plan, recovered Paise, settle bool) Paise {
+	if settle {
+		return DueBy(p, recovered, big.NewRat(1, 1))
+	}
 	left := p.Total - recovered
 	if left <= 0 {
 		return 0
 	}
-	if settle {
-		paid := new(big.Rat).SetFrac64(int64(recovered)*int64(p.Principal), int64(p.Total))
-		owed := p.Principal - roundHalfUp(paid)
-		return max(0, min(owed, left))
-	}
 	return min(p.Instalment, left)
+}
+
+// DueBy is what settles a plan early (owner decision D-17 (4)): the balance of the first instalment
+// not fully recovered, and its month's interest for the share of the month up to the repayment date,
+// less what was recovered of that instalment (it pays the interest first). Never more than the plan
+// has left to recover. Before D-17 each recovery counted towards principal and interest in proportion.
+func DueBy(p Plan, recovered Paise, share *big.Rat) Paise {
+	left := p.Total - recovered
+	if left <= 0 {
+		return 0
+	}
+	before := Paise(0)
+	for _, r := range Schedule(p) {
+		if recovered < before+r.Instalment {
+			owed := r.Opening + monthlyInterest(p, r.Opening, share) - (recovered - before)
+			return max(0, min(owed, left))
+		}
+		before += r.Instalment
+	}
+	return 0
 }
 
 // ceilRupee rounds paise up to the next whole rupee.
@@ -182,4 +238,49 @@ func roundHalfUp(x *big.Rat) Paise {
 	twice.Add(twice, x.Denom())
 	q := new(big.Int).Quo(twice, new(big.Int).Mul(x.Denom(), big.NewInt(2)))
 	return Paise(q.Int64())
+}
+
+// Opening is the principal still owed at the start of the first instalment not fully recovered,
+// the largest balance of its month (Z-25c); zero once the plan is recovered.
+func Opening(p Plan, recovered Paise) Paise {
+	if p.Total-recovered <= 0 {
+		return 0
+	}
+	before := Paise(0)
+	for _, r := range Schedule(p) {
+		if recovered < before+r.Instalment {
+			return r.Opening
+		}
+		before += r.Instalment
+	}
+	return 0
+}
+
+// Balance is one loan's principal owed at the month's start and the rate it is charged.
+type Balance struct {
+	Principal Paise
+	RateBP    statutory.BP
+}
+
+// Perquisite is a month's perquisite on a person's loans from the employer (Z-25c; owner decision
+// D-17 (7); provisional rule, D-10): nothing while their balances in all are at most the rule's
+// threshold, or while no benchmark rate is entered; above it, each loan's balance at the benchmark
+// rate less the rate charged, for a twelfth of a year, to the paisa (half up).
+func Perquisite(rule statutory.LoanPerquisiteRule, loans []Balance) Paise {
+	if rule.Benchmark == nil {
+		return 0
+	}
+	var all, out Paise
+	for _, l := range loans {
+		all += l.Principal
+	}
+	if all <= rule.Threshold {
+		return 0
+	}
+	for _, l := range loans {
+		if gap := int64(*rule.Benchmark - l.RateBP); gap > 0 && l.Principal > 0 {
+			out += Paise((int64(l.Principal)*gap*2 + 120000) / 240000)
+		}
+	}
+	return out
 }

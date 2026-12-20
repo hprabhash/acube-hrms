@@ -939,3 +939,21 @@ func (r *Rules) Bonus(monthlyWages, minimumWage Paise, rate BP, months int64, on
 	base := max(rule.CalculationFloor, minimumWage)
 	return BonusResult{Eligible: true, Amount: pctRupee(base*Paise(months), rate), Version: rule.Version}, nil
 }
+
+// LoanPerquisiteRule values the perquisite of an interest-free or concessional loan from the employer
+// (Z-25c; owner decisions D-17 (7) and D-10): nothing while the loans in all are at most Threshold;
+// above it, the interest at the Benchmark rate on the maximum outstanding monthly balance, less the
+// interest charged. Benchmark is SBI's rate for the loan's kind on 1 April of the tax year; nil until
+// payroll or the adviser enters it, and then no perquisite is valued.
+type LoanPerquisiteRule struct {
+	Version
+	Threshold Paise
+	Benchmark *BP
+}
+
+func (r LoanPerquisiteRule) version() Version { return r.Version }
+
+// LoanPerquisite is the rule in force on a day.
+func (r *Rules) LoanPerquisite(on time.Time) (LoanPerquisiteRule, error) {
+	return pick(r.LoanPerquisiteRules, on)
+}

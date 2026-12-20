@@ -1101,3 +1101,24 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IM
   - Go integration packages, run one at a time after a run was stopped for low memory: payroll, loanplan, structure, payrun, settlement, contract, employees and serve, all ok. TestIdempotentOperationsComeFromTheContract counts confirmCtcReview, an inventory change with a comment.
   - vitest: 161 files, 1685 tests passed. tsc and lint: clean.
   - Mocked e2e payroll setup pages, with the new tab, `--workers=1`: 12 passed.
+
+## Z-25: loans on the reducing balance, recovery at exit and the cheap-loan perquisite (2026-12-20)
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IMP-258, migration 00139).
+
+- **Money arithmetic.** The schedule and the perquisite work in paise with integer or `big.Rat` arithmetic, rounding half up to the paisa; the instalment stays the plan's whole-rupee figure and the last instalment takes what is left, so a schedule always sums to the plan's total (unit tests check rows, the last row and the sum).
+- **Early repayment.** `DueBy` reads the schedule, not the proportional split. What a borrower owes on settling can be higher than before D-17 (interest on the reducing balance is front-loaded); TestDueWhenSettling was updated with a comment naming the decision. Never more than the plan has left.
+- **Settlement.** Interest runs to the last working day as its share of the month's days; the receivable and its alert need no new permission: the alert goes to holders of `exits.manage` other than the approver, and its title carries no amount or name (Go test checks both).
+- **Perquisite.** Valued only with a benchmark rate entered: the default has none, because SBI's rate could not be read from SBI, so nothing is taxed on an invented rate. The threshold is tagged secondary. The family goes through the same versioning, closed-month and confirmation path as the others; the contract's family pattern and the database CHECKs on both tables were widened together. A null benchmark is refused (422), so stored rules hold the key or leave it out.
+- **Found in self-review and fixed.**
+  - Form 130 worked out the earnings not taxable as gross less taxable pay, which the perquisite (taxable, not paid) would have pushed below zero. Part C now shows the perquisites apart, as section 17(2) (TestForm130LoanPerquisite, red first).
+  - The schedule's table scrolled sideways in a container the keyboard could not reach on a phone (axe `scrollable-region-focusable` in the mobile browser runs). It now uses the shared `ScrollRegion`.
+  - The Go template built before the seed lost its `null` made computes fail (500); rebuilt, and the cause confirmed as the stale template only.
+- **Left to Z-25d (recorded in the backlog and IMP-258).** The medical-treatment exemption (Rule 18 diseases; secondary sources) and a settlement's part-month perquisite.
+- **Gates run (2026-12-20).**
+  - The full database suite: 160 of 161 passed. Test 146 failed only on its count of default rule versions (18 with the new family); updated with a comment, it passes alone. 161 passed (red before 00139).
+  - Data dictionary, sqlc, query, permission and audit checks: PASS. Contract checks: PASS.
+  - gofmt and go vet, with and without the integration tag: clean. Go unit tests: all packages ok.
+  - Go integration, one package at a time: payroll (242s, after the template rebuild), loanplan, payrun, statutory, filings, structure, settlement, contract, serve, cmd/api, activity and authn: ok.
+  - vitest: 162 files, 1690 tests passed. tsc and lint: clean.
+  - Browser (mocked API, `--workers=1`): payroll pages, loan settings, statutory rules, settlements and statutory filings, 106 passed and 2 failed (the mobile schedule finding above); after the fix the loans test passed on all 6 projects.

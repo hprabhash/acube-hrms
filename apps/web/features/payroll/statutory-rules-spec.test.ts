@@ -86,6 +86,17 @@ describe("statutory rule families", () => {
     expect(validateRule("tax", { capNps: "50,000" })).toHaveProperty("capNps", "Enter rupees, like 21000.00.");
   });
 
+  it("shows the cheap-loan perquisite, its benchmark rate optional (Z-25c, D-17 (7))", () => {
+    expect(familyTitle("loan_perquisite")).toBe("Perquisite on loans");
+    expect(ruleRows("loan_perquisite", { threshold: "200000.00" })).toEqual([
+      ["No perquisite while the loans in all are at most", "₹2,00,000"],
+      ["Benchmark rate (SBI's on 1 April)", "None set: no perquisite valued"],
+    ]);
+    expect(ruleRows("loan_perquisite", { threshold: "200000.00", benchmarkPercent: "11.00" })).toContainEqual([
+      "Benchmark rate (SBI's on 1 April)", "11.00%"]);
+    expect(validateRule("loan_perquisite", { threshold: "200000.00", benchmarkPercent: "eleven" })).toHaveProperty("benchmarkPercent");
+  });
+
   it("shows the yearly rent above which Form 124 asks for the landlord's PAN, optional (Z-21e)", () => {
     expect(ruleRows("tax", { cap80c: "150000.00", landlordPanAbove: "100000.00" })).toContainEqual([
       "Landlord's PAN asked above this yearly rent (Form 124)", "₹1,00,000"]);

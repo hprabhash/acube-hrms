@@ -20943,6 +20943,7 @@
          "held": false,
          "taxable": "100000.00",
          "projectedTaxable": "1200000.00",
+         "loanPerquisite": "0.00",
          "items": [
           {
            "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -24021,7 +24022,36 @@
            "recovered": "10000.00",
            "outstanding": "20000.00",
            "recoveries": 1,
-           "settleReason": null
+           "settleReason": null,
+           "schedule": [
+            {
+             "month": 1,
+             "period": "2026-12",
+             "opening": "30000.00",
+             "interest": "0.00",
+             "principal": "10000.00",
+             "instalment": "10000.00",
+             "closing": "20000.00"
+            },
+            {
+             "month": 2,
+             "period": "2027-01",
+             "opening": "20000.00",
+             "interest": "0.00",
+             "principal": "10000.00",
+             "instalment": "10000.00",
+             "closing": "10000.00"
+            },
+            {
+             "month": 3,
+             "period": "2027-02",
+             "opening": "10000.00",
+             "interest": "0.00",
+             "principal": "10000.00",
+             "instalment": "10000.00",
+             "closing": "0.00"
+            }
+           ]
           }
          ]
         }
@@ -24125,7 +24155,36 @@
          "recovered": "10000.00",
          "outstanding": "20000.00",
          "recoveries": 1,
-         "settleReason": null
+         "settleReason": null,
+         "schedule": [
+          {
+           "month": 1,
+           "period": "2026-12",
+           "opening": "30000.00",
+           "interest": "0.00",
+           "principal": "10000.00",
+           "instalment": "10000.00",
+           "closing": "20000.00"
+          },
+          {
+           "month": 2,
+           "period": "2027-01",
+           "opening": "20000.00",
+           "interest": "0.00",
+           "principal": "10000.00",
+           "instalment": "10000.00",
+           "closing": "10000.00"
+          },
+          {
+           "month": 3,
+           "period": "2027-02",
+           "opening": "10000.00",
+           "interest": "0.00",
+           "principal": "10000.00",
+           "instalment": "10000.00",
+           "closing": "0.00"
+          }
+         ]
         }
        }
       }
@@ -24308,7 +24367,36 @@
          "recovered": "0.00",
          "outstanding": "0.00",
          "recoveries": 0,
-         "settleReason": null
+         "settleReason": null,
+         "schedule": [
+          {
+           "month": 1,
+           "period": "2026-12",
+           "opening": "30000.00",
+           "interest": "0.00",
+           "principal": "10000.00",
+           "instalment": "10000.00",
+           "closing": "20000.00"
+          },
+          {
+           "month": 2,
+           "period": "2027-01",
+           "opening": "20000.00",
+           "interest": "0.00",
+           "principal": "10000.00",
+           "instalment": "10000.00",
+           "closing": "10000.00"
+          },
+          {
+           "month": 3,
+           "period": "2027-02",
+           "opening": "10000.00",
+           "interest": "0.00",
+           "principal": "10000.00",
+           "instalment": "10000.00",
+           "closing": "0.00"
+          }
+         ]
         }
        }
       }
@@ -36688,7 +36776,36 @@
             "recovered": "10000.00",
             "outstanding": "20000.00",
             "recoveries": 1,
-            "settleReason": null
+            "settleReason": null,
+            "schedule": [
+             {
+              "month": 1,
+              "period": "2026-12",
+              "opening": "30000.00",
+              "interest": "0.00",
+              "principal": "10000.00",
+              "instalment": "10000.00",
+              "closing": "20000.00"
+             },
+             {
+              "month": 2,
+              "period": "2027-01",
+              "opening": "20000.00",
+              "interest": "0.00",
+              "principal": "10000.00",
+              "instalment": "10000.00",
+              "closing": "10000.00"
+             },
+             {
+              "month": 3,
+              "period": "2027-02",
+              "opening": "10000.00",
+              "interest": "0.00",
+              "principal": "10000.00",
+              "instalment": "10000.00",
+              "closing": "0.00"
+             }
+            ]
            }
           }
          ]
@@ -36785,7 +36902,36 @@
           "recovered": "10000.00",
           "outstanding": "20000.00",
           "recoveries": 1,
-          "settleReason": null
+          "settleReason": null,
+          "schedule": [
+           {
+            "month": 1,
+            "period": "2026-12",
+            "opening": "30000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "20000.00"
+           },
+           {
+            "month": 2,
+            "period": "2027-01",
+            "opening": "20000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "10000.00"
+           },
+           {
+            "month": 3,
+            "period": "2027-02",
+            "opening": "10000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "0.00"
+           }
+          ]
          }
         }
        }
@@ -36899,7 +37045,36 @@
           "recovered": "10000.00",
           "outstanding": "20000.00",
           "recoveries": 1,
-          "settleReason": null
+          "settleReason": null,
+          "schedule": [
+           {
+            "month": 1,
+            "period": "2026-12",
+            "opening": "30000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "20000.00"
+           },
+           {
+            "month": 2,
+            "period": "2027-01",
+            "opening": "20000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "10000.00"
+           },
+           {
+            "month": 3,
+            "period": "2027-02",
+            "opening": "10000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "0.00"
+           }
+          ]
          }
         }
        }
@@ -37016,7 +37191,36 @@
           "recovered": "10000.00",
           "outstanding": "20000.00",
           "recoveries": 1,
-          "settleReason": null
+          "settleReason": null,
+          "schedule": [
+           {
+            "month": 1,
+            "period": "2026-12",
+            "opening": "30000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "20000.00"
+           },
+           {
+            "month": 2,
+            "period": "2027-01",
+            "opening": "20000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "10000.00"
+           },
+           {
+            "month": 3,
+            "period": "2027-02",
+            "opening": "10000.00",
+            "interest": "0.00",
+            "principal": "10000.00",
+            "instalment": "10000.00",
+            "closing": "0.00"
+           }
+          ]
          }
         }
        }
@@ -37902,6 +38106,7 @@
          ],
          "taxable": "100000.00",
          "projectedTaxable": "1200000.00",
+         "loanPerquisite": "0.00",
          "employer": {
           "epf": "917.00",
           "eps": "2083.00",
@@ -39945,6 +40150,7 @@
            ],
            "taxable": "100000.00",
            "projectedTaxable": "1200000.00",
+           "loanPerquisite": "0.00",
            "employer": {
             "epf": "917.00",
             "eps": "2083.00",
@@ -62424,6 +62630,7 @@
      "held",
      "taxable",
      "projectedTaxable",
+     "loanPerquisite",
      "items",
      "employer",
      "issuer"
@@ -62499,6 +62706,10 @@
      },
      "projectedTaxable": {
       "$ref": "#/components/schemas/Rupees"
+     },
+     "loanPerquisite": {
+      "$ref": "#/components/schemas/Rupees",
+      "description": "The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one."
      },
      "items": {
       "type": "array",
@@ -64563,6 +64774,48 @@
     ],
     "description": "Pending payroll's decision; active while being recovered; closed once recovered in approved runs."
    },
+   "LoanScheduleRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "month",
+     "period",
+     "opening",
+     "interest",
+     "principal",
+     "instalment",
+     "closing"
+    ],
+    "properties": {
+     "month": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     },
+     "period": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The month it is due (YYYY-MM), counted from the first month recovered; null before approval."
+     },
+     "opening": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "interest": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "principal": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "instalment": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "closing": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
    "Loan": {
     "type": "object",
     "required": [
@@ -64585,7 +64838,8 @@
      "recovered",
      "outstanding",
      "recoveries",
-     "settleReason"
+     "settleReason",
+     "schedule"
     ],
     "properties": {
      "id": {
@@ -64674,6 +64928,14 @@
        "null"
       ],
       "description": "Set when payroll marked the loan to be settled in the next regular run."
+     },
+     "schedule": {
+      "type": "array",
+      "maxItems": 60,
+      "description": "Z-25a (owner decision D-17 (4)): the plan month by month on the reducing balance. Each instalment pays the month's interest on the balance, then principal; the last is what is left, so the instalments add up to the total repayable.",
+      "items": {
+       "$ref": "#/components/schemas/LoanScheduleRow"
+      }
      }
     }
    },
@@ -71829,6 +72091,7 @@
        "items",
        "taxable",
        "projectedTaxable",
+       "loanPerquisite",
        "employer"
       ],
       "properties": {
@@ -71851,6 +72114,10 @@
        "projectedTaxable": {
         "$ref": "#/components/schemas/Rupees",
         "description": "The tax year's projected taxable salary the month's TDS was worked out on."
+       },
+       "loanPerquisite": {
+        "$ref": "#/components/schemas/Rupees",
+        "description": "The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one, and until a benchmark rate is entered."
        },
        "employer": {
         "type": "object",
@@ -72754,9 +73021,9 @@
    },
    "StatutoryRuleFamilyKey": {
     "type": "string",
-    "pattern": "^(pf|esi|gratuity|bonus|tax|no_pan|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$",
+    "pattern": "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$",
     "maxLength": 40,
-    "description": "The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN)."
+    "description": "The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN)."
    },
    "PfRule": {
     "type": "object",
@@ -73170,6 +73437,23 @@
      }
     }
    },
+   "LoanPerquisiteRule": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "threshold"
+    ],
+    "description": "The perquisite of an interest-free or concessional loan from the employer (Z-25c, owner decision D-17 (7)): none while a person's loans in all are at most the threshold; above it, each loan's balance at the benchmark rate less the rate charged.",
+    "properties": {
+     "threshold": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "benchmarkPercent": {
+      "$ref": "#/components/schemas/Percent-2",
+      "description": "The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out until payroll or the adviser enters it, and until then no perquisite is valued."
+     }
+    }
+   },
    "StatutoryRule": {
     "description": "The family's rule. Amounts are rupees and rates percentages, as decimal strings.",
     "oneOf": [
@@ -73196,6 +73480,9 @@
      },
      {
       "$ref": "#/components/schemas/NoPanRule"
+     },
+     {
+      "$ref": "#/components/schemas/LoanPerquisiteRule"
      }
     ]
    },

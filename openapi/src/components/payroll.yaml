@@ -987,7 +987,7 @@ PayrollRunLineDetail:
   allOf:
     - $ref: "#/PayrollRunLine"
     - type: object
-      required: [items, taxable, projectedTaxable, employer]
+      required: [items, taxable, projectedTaxable, loanPerquisite, employer]
       properties:
         items:
           type: array
@@ -1006,6 +1006,11 @@ PayrollRunLineDetail:
         projectedTaxable:
           $ref: "#/Rupees"
           description: The tax year's projected taxable salary the month's TDS was worked out on.
+        loanPerquisite:
+          $ref: "#/Rupees"
+          description: >-
+            The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c,
+            owner decision D-17 (7)). Zero without one, and until a benchmark rate is entered.
         employer:
           type: object
           required: [epf, eps, edli, pfAdmin, esi, lwf]
@@ -1422,7 +1427,7 @@ PayslipList:
       description: Paid months, newest first.
 Payslip:
   type: object
-  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer, issuer]
+  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, loanPerquisite, items, employer, issuer]
   properties:
     lineId:
       type: string
@@ -1468,6 +1473,11 @@ Payslip:
       $ref: "#/Rupees"
     projectedTaxable:
       $ref: "#/Rupees"
+    loanPerquisite:
+      $ref: "#/Rupees"
+      description: >-
+        The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c,
+        owner decision D-17 (7)). Zero without one.
     items:
       type: array
       items:
@@ -2102,7 +2112,7 @@ LoanStatus:
 Loan:
   type: object
   required: [id, number, kind, principal, months, annualRateBp, instalment, interest, totalRepayable, purpose, status, requestedAt,
-    decidedAt, decisionReason, startPeriod, endPeriod, recovered, outstanding, recoveries, settleReason]
+    decidedAt, decisionReason, startPeriod, endPeriod, recovered, outstanding, recoveries, settleReason, schedule]
   properties:
     id: { type: string, format: uuid }
     number: { type: string, example: LN-2026-001 }
@@ -2137,6 +2147,28 @@ Loan:
     settleReason:
       type: [string, "null"]
       description: Set when payroll marked the loan to be settled in the next regular run.
+    schedule:
+      type: array
+      maxItems: 60
+      description: >-
+        Z-25a (owner decision D-17 (4)): the plan month by month on the reducing balance. Each
+        instalment pays the month's interest on the balance, then principal; the last is what is
+        left, so the instalments add up to the total repayable.
+      items: { $ref: "#/LoanScheduleRow" }
+LoanScheduleRow:
+  type: object
+  additionalProperties: false
+  required: [month, period, opening, interest, principal, instalment, closing]
+  properties:
+    month: { type: integer, minimum: 1, maximum: 60 }
+    period:
+      type: [string, "null"]
+      description: The month it is due (YYYY-MM), counted from the first month recovered; null before approval.
+    opening: { $ref: "#/Rupees" }
+    interest: { $ref: "#/Rupees" }
+    principal: { $ref: "#/Rupees" }
+    instalment: { $ref: "#/Rupees" }
+    closing: { $ref: "#/Rupees" }
 LoanRule:
   type: object
   description: The loan policy in force, a provisional default with its source (BR-LOAN-001 open).

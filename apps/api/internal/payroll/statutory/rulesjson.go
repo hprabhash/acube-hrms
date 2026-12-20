@@ -133,6 +133,11 @@ type gratuityJSON struct {
 	TaxFreeCap        string `json:"taxFreeCap"`
 }
 
+type loanPerquisiteJSON struct {
+	Threshold        string  `json:"threshold"`
+	BenchmarkPercent *string `json:"benchmarkPercent,omitempty"`
+}
+
 type bonusJSON struct {
 	EligibleWageLimit string `json:"eligibleWageLimit"`
 	CalculationFloor  string `json:"calculationFloor"`
@@ -390,6 +395,16 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			return nil, err
 		}
 	}
+	for _, l := range r.LoanPerquisiteRules {
+		j := loanPerquisiteJSON{Threshold: rupeesText(l.Threshold)}
+		if l.Benchmark != nil {
+			b := percentText(*l.Benchmark)
+			j.BenchmarkPercent = &b
+		}
+		if err := addVersion(&out, "loan_perquisite", l.Version, j); err != nil {
+			return nil, err
+		}
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Family != out[j].Family {
 			return out[i].Family < out[j].Family
@@ -525,7 +540,7 @@ func regimeOf(j regimeJSON, what string) (RegimeRule, error) {
 	return r, nil
 }
 
-var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
+var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
 
 // ValidFamily says whether a family name is one this API knows.
 func ValidFamily(family string) bool { return familyPattern.MatchString(family) }
@@ -754,6 +769,26 @@ func (r *Rules) add(fv FamilyVersion) error {
 			return err
 		}
 		r.NoPANRules = append(r.NoPANRules, n)
+	case "loan_perquisite":
+		var j loanPerquisiteJSON
+		if err := strict(fv.Rule, &j); err != nil {
+			return err
+		}
+		l := LoanPerquisiteRule{Version: v}
+		if err := rupeesAll([]*Paise{&l.Threshold}, rupeeList{j.Threshold}); err != nil {
+			return err
+		}
+		if j.BenchmarkPercent != nil {
+			b, err := parsePercent(*j.BenchmarkPercent)
+			if err != nil {
+				return err
+			}
+			if b > 10000 {
+				return bad("the benchmark rate is at most 100%%")
+			}
+			l.Benchmark = &b
+		}
+		r.LoanPerquisiteRules = append(r.LoanPerquisiteRules, l)
 	default:
 		return bad("no family %q", fv.Family)
 	}

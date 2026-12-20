@@ -9374,6 +9374,9 @@ type Loan struct {
 	Recoveries  int       `json:"recoveries"`
 	RequestedAt time.Time `json:"requestedAt"`
 
+	// Schedule Z-25a (owner decision D-17 (4)): the plan month by month on the reducing balance. Each instalment pays the month's interest on the balance, then principal; the last is what is left, so the instalments add up to the total repayable.
+	Schedule []LoanScheduleRow `json:"schedule"`
+
 	// SettleReason Set when payroll marked the loan to be settled in the next regular run.
 	SettleReason *string `json:"settleReason"`
 
@@ -9389,6 +9392,15 @@ type Loan struct {
 
 // LoanKind A salary advance (up to one month's net pay, interest-free) or a personal loan.
 type LoanKind string
+
+// LoanPerquisiteRule The perquisite of an interest-free or concessional loan from the employer (Z-25c, owner decision D-17 (7)): none while a person's loans in all are at most the threshold; above it, each loan's balance at the benchmark rate less the rate charged.
+type LoanPerquisiteRule struct {
+	// BenchmarkPercent The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out until payroll or the adviser enters it, and until then no perquisite is valued.
+	BenchmarkPercent *Percent2 `json:"benchmarkPercent,omitempty"`
+
+	// Threshold Indian rupees as a decimal string, like "40000.00".
+	Threshold Rupees `json:"threshold"`
+}
 
 // LoanProduct defines model for LoanProduct.
 type LoanProduct struct {
@@ -9475,6 +9487,28 @@ type LoanRule struct {
 
 	// Version The loans settings version a request made now follows (IMP-164).
 	Version int `json:"version"`
+}
+
+// LoanScheduleRow defines model for LoanScheduleRow.
+type LoanScheduleRow struct {
+	// Closing Indian rupees as a decimal string, like "40000.00".
+	Closing Rupees `json:"closing"`
+
+	// Instalment Indian rupees as a decimal string, like "40000.00".
+	Instalment Rupees `json:"instalment"`
+
+	// Interest Indian rupees as a decimal string, like "40000.00".
+	Interest Rupees `json:"interest"`
+	Month    int    `json:"month"`
+
+	// Opening Indian rupees as a decimal string, like "40000.00".
+	Opening Rupees `json:"opening"`
+
+	// Period The month it is due (YYYY-MM), counted from the first month recovered; null before approval.
+	Period *string `json:"period"`
+
+	// Principal Indian rupees as a decimal string, like "40000.00".
+	Principal Rupees `json:"principal"`
 }
 
 // LoanSettings The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under.
@@ -10912,11 +10946,14 @@ type PayrollRunLineDetail struct {
 	Flags []PayrollRunLineDetailFlags `json:"flags"`
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
-	Gross   Rupees             `json:"gross"`
-	Held    bool               `json:"held"`
-	Id      openapi_types.UUID `json:"id"`
-	Items   []PayslipItem      `json:"items"`
-	LopDays float32            `json:"lopDays"`
+	Gross Rupees             `json:"gross"`
+	Held  bool               `json:"held"`
+	Id    openapi_types.UUID `json:"id"`
+	Items []PayslipItem      `json:"items"`
+
+	// LoanPerquisite The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one, and until a benchmark rate is entered.
+	LoanPerquisite Rupees  `json:"loanPerquisite"`
+	LopDays        float32 `json:"lopDays"`
 
 	// Lwf Indian rupees as a decimal string, like "40000.00".
 	Lwf Rupees `json:"lwf"`
@@ -11213,9 +11250,12 @@ type Payslip struct {
 	Kind PayrollRunKind `json:"kind"`
 
 	// Label The off-cycle run's name; null for the monthly payslip.
-	Label   *string            `json:"label"`
-	LineId  openapi_types.UUID `json:"lineId"`
-	LopDays float32            `json:"lopDays"`
+	Label  *string            `json:"label"`
+	LineId openapi_types.UUID `json:"lineId"`
+
+	// LoanPerquisite The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one.
+	LoanPerquisite Rupees  `json:"loanPerquisite"`
+	LopDays        float32 `json:"lopDays"`
 
 	// Net Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
 	Net      SignedRupees `json:"net"`
@@ -13849,7 +13889,7 @@ type StatutoryRuleConfirmation struct {
 
 // StatutoryRuleFamily defines model for StatutoryRuleFamily.
 type StatutoryRuleFamily struct {
-	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 	Family StatutoryRuleFamilyKey `json:"family"`
 
 	// Locked Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed.
@@ -13859,7 +13899,7 @@ type StatutoryRuleFamily struct {
 	Versions []StatutoryRuleVersion `json:"versions"`
 }
 
-// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 type StatutoryRuleFamilyKey = string
 
 // StatutoryRuleList defines model for StatutoryRuleList.
@@ -17728,6 +17768,32 @@ func (t *StatutoryRule) FromNoPanRule(v NoPanRule) error {
 
 // MergeNoPanRule performs a merge with any union data inside the StatutoryRule, using the provided NoPanRule
 func (t *StatutoryRule) MergeNoPanRule(v NoPanRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLoanPerquisiteRule returns the union data inside the StatutoryRule as a LoanPerquisiteRule
+func (t StatutoryRule) AsLoanPerquisiteRule() (LoanPerquisiteRule, error) {
+	var body LoanPerquisiteRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLoanPerquisiteRule overwrites any union data inside the StatutoryRule as the provided LoanPerquisiteRule
+func (t *StatutoryRule) FromLoanPerquisiteRule(v LoanPerquisiteRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeLoanPerquisiteRule performs a merge with any union data inside the StatutoryRule, using the provided LoanPerquisiteRule
+func (t *StatutoryRule) MergeLoanPerquisiteRule(v LoanPerquisiteRule) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err

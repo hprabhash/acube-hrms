@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
-import { MyLoans } from "./loans";
+import { MyLoans, scheduleCsv } from "./loans";
 
 const rule = {
   effectiveFrom: "2026-04-01",
@@ -42,6 +42,7 @@ const loan = (over: Record<string, unknown> = {}) => ({
   purpose: "Medical expense",
   requestedAt: "2026-12-01T05:30:00Z",
   decidedAt: "2026-12-02T05:30:00Z",
+  schedule: [], // required since Z-25a; the schedule tests give their own
   ...over,
 });
 const mine = (over: Record<string, unknown> = {}) => ({
@@ -398,5 +399,48 @@ describe("MyLoans, gratuity", () => {
     const g = await screen.findByRole("region", { name: "Your gratuity" });
     expect(await within(g).findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("region", { name: "What you can borrow" })).toBeTruthy();
+  });
+});
+
+// Z-25a (owner decision D-17 (4)): the schedule on the reducing balance, seen and downloaded.
+describe("A loan's repayment schedule (Z-25a)", () => {
+  const row = (month: number, period: string | null, opening: string, interest: string, principal: string, instalment: string, closing: string) => ({
+    month, period, opening, interest, principal, instalment, closing,
+  });
+  const personal = loan({
+    kind: "loan",
+    number: "LN-2026-002",
+    principal: "50000.00",
+    instalment: "4304.00",
+    annualRateBp: 600,
+    months: 3,
+    schedule: [
+      row(1, "2026-12", "50000.00", "250.00", "4054.00", "4304.00", "45946.00"),
+      row(2, "2027-01", "45946.00", "229.73", "4074.27", "4304.00", "41871.73"),
+      row(3, "2027-02", "41871.73", "209.36", "41871.73", "42081.09", "0.00"),
+    ],
+  });
+
+  it("shows each month's interest, principal and balance", async () => {
+    const f = setup(mine({ loans: [personal] }));
+    render(<MyLoans api={f.api} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Repayment schedule of LN-2026-002" }));
+    const dialog = screen.getByRole("dialog", { name: "Repayment schedule of LN-2026-002" });
+    const table = within(dialog).getByRole("table", { name: "Repayment schedule" });
+    const first = within(table).getByRole("row", { name: /Dec 2026/ });
+    for (const v of ["₹50,000", "₹250", "₹4,054", "₹4,304", "₹45,946"]) expect(within(first).getByRole("cell", { name: v })).toBeTruthy();
+    expect(within(dialog).getByText(/on the reducing balance/)).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "Download (CSV)" })).toBeTruthy();
+    expect(await axeViolations(dialog)).toEqual([]);
+  });
+
+  it("downloads the schedule as CSV", () => {
+    expect(scheduleCsv(personal as Parameters<typeof scheduleCsv>[0]).split("\r\n")).toEqual([
+      "Month,Due,Opening balance,Interest,Principal,Instalment,Closing balance",
+      "1,2026-12,50000.00,250.00,4054.00,4304.00,45946.00",
+      "2,2027-01,45946.00,229.73,4074.27,4304.00,41871.73",
+      "3,2027-02,41871.73,209.36,41871.73,42081.09,0.00",
+      "",
+    ]);
   });
 });

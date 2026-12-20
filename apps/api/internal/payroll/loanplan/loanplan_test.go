@@ -85,8 +85,10 @@ func TestDue(t *testing.T) {
 func TestDueWhenSettling(t *testing.T) {
 	r := rule(t)
 	p, _ := r.Plan(Loan, statutory.Rupees(100000), 12)
-	// 6 × 8,607 = 51,642 recovered; principal share 51,642 × 1,00,000 ÷ 1,03,280 = 50,001.94.
-	if got := Due(p, statutory.Rupees(8607)*6, true); got != statutory.Paise(4999806) {
+	// Owner decision D-17 (4), 2026-12-20, replaced the proportional basis (principal share of
+	// 51,642 × 1,00,000 ÷ 1,03,280 owed 49,998.06): the reducing balance after six instalments,
+	// 50,745.92, and the month's interest, 253.73 (Z-25a; see z25a_schedule_test.go).
+	if got := Due(p, statutory.Rupees(8607)*6, true); got != statutory.Paise(5099965) {
 		t.Fatalf("settle: %v", got)
 	}
 	adv, _ := r.Plan(Advance, statutory.Rupees(30000), 3)

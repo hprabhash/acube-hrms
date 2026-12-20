@@ -83,6 +83,16 @@ func (x *loanRow) finish() api.Loan {
 	l.Principal, l.Instalment, l.TotalRepayable = x.plan.Principal.String(), x.plan.Instalment.String(), x.plan.Total.String()
 	l.Interest = x.plan.Interest.String()
 	l.Recovered = x.recovered.String()
+	// Z-25a (D-17 (4)): the schedule on the reducing balance, dated from the first month recovered.
+	l.Schedule = []api.LoanScheduleRow{}
+	for _, r := range loanplan.Schedule(x.plan) {
+		row := api.LoanScheduleRow{Month: r.Month, Opening: r.Opening.String(), Interest: r.Interest.String(), Principal: r.Principal.String(),
+			Instalment: r.Instalment.String(), Closing: r.Closing.String()}
+		if x.start != nil && x.stored == "approved" {
+			row.Period = module.Ptr(month(x.start.AddDate(0, r.Month-1, 0)))
+		}
+		l.Schedule = append(l.Schedule, row)
+	}
 	left := max(0, x.plan.Total-x.recovered)
 	l.Outstanding = statutory.Paise(0).String()
 	l.Status = api.LoanStatus(x.stored)
@@ -622,7 +632,11 @@ func (h *Handlers) SettlePayrollLoan(ctx context.Context, req api.SettlePayrollL
 // settling, the principal still owed. Counting later months approved first too is deliberate:
 // the balance is what matters, and settling then waives the interest their recoveries did not
 // cover (Codex review, IMP-108). In loan-number order.
-func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, people map[string]*payrun.Employee) error {
+//
+// Z-25c (owner decision D-17 (7)): with each person's perquisite on their loans for the month, from
+// the principal each owes at the month's start under the company's loan perquisite rule for the
+// month (none before the rule's first version). Advances count with loans: each is a loan.
+func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, people map[string]*payrun.Employee, rules *statutory.Rules) error {
 	rows, err := tx.Query(ctx, `SELECT o.id, o.employee_id, o.kind, o.principal::text, o.months, o.annual_rate_bp, o.instalment::text,
 		o.total_repayable::text, o.settle_reason IS NOT NULL,
 		coalesce((SELECT sum(x.amount) FROM payroll_run_loan_recoveries x JOIN payroll_runs p ON p.tenant_id = x.tenant_id AND p.id = x.run_id
@@ -632,6 +646,7 @@ func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time
 		return err
 	}
 	defer rows.Close()
+	balances := map[*payrun.Employee][]loanplan.Balance{}
 	for rows.Next() {
 		var id, emp openapi_types.UUID
 		var kind, principal, instalment, total, recovered string
@@ -657,6 +672,22 @@ func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time
 		if due := loanplan.Due(p, done, settle); due > 0 {
 			e.Loans = append(e.Loans, payrun.LoanDue{ID: id.String(), Kind: kind, Due: due})
 		}
+		if owed := loanplan.Opening(p, done); owed > 0 {
+			balances[e] = append(balances[e], loanplan.Balance{Principal: owed, RateBP: p.RateBP})
+		}
 	}
-	return rows.Err()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rule, err := rules.LoanPerquisite(period)
+	if errors.Is(err, statutory.ErrNoRule) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for e, list := range balances {
+		e.LoanPerquisite = loanplan.Perquisite(rule, list)
+	}
+	return nil
 }

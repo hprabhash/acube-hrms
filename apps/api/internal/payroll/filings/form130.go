@@ -21,6 +21,8 @@ import (
 type MonthPay struct {
 	Period                      string // "2026-04"
 	Gross, Taxable, TDS, PF, PT statutory.Paise
+	// Perquisite is the month's loan perquisite, in Taxable and not paid (Z-25c).
+	Perquisite statutory.Paise
 }
 
 // Form130Input is what the draft is computed from.
@@ -56,6 +58,7 @@ type Form130Computation struct {
 	Quarters          []Quarter
 	Gross             statutory.Paise // all earnings paid
 	NotTaxable        statutory.Paise // earnings paid that are not taxable (reimbursements and the like)
+	Perquisites       statutory.Paise // taxable and not paid: the loan perquisite (Z-25c), section 17(2)
 	Salary            statutory.Paise // taxable salary paid here and declared from earlier employers
 	StandardDeduction statutory.Paise
 	Section80C        statutory.Paise // under the old regime: declared, plus PF deducted here and earlier, before the cap
@@ -94,11 +97,12 @@ func ComputeForm130(rules *statutory.Rules, in Form130Input) (Form130Computation
 		c.Quarters[q].TDS += m.TDS
 		c.Gross += m.Gross
 		c.Salary += m.Taxable
+		c.Perquisites += m.Perquisite
 		c.TDS += m.TDS
 		c.PT += m.PT
 		pf += m.PF
 	}
-	c.NotTaxable = c.Gross - c.Salary
+	c.NotTaxable = c.Gross - (c.Salary - c.Perquisites)
 	c.Salary += in.PreviousIncome
 	rule, err := rules.TaxRuleOn(start)
 	if err != nil {
@@ -275,6 +279,9 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 
 	s.heading("Part C (draft): computation of income and tax")
 	s.row("Gross salary paid by this employer", money(c.Gross), false)
+	if c.Perquisites > 0 {
+		s.row("Add: value of perquisites, section 17(2) (loans from the employer)", money(c.Perquisites), false)
+	}
 	if in.PreviousIncome > 0 {
 		s.row("Add: salary from earlier employers this year (declared)", money(in.PreviousIncome), false)
 	}

@@ -163,6 +163,10 @@ func payslipPDF(company string, p api.Payslip, generated time.Time) ([]byte, str
 	}
 	s.heading("Tax")
 	s.row("Taxable pay this month", indianRupees(p.Taxable), false)
+	// Z-25c: a cheap loan's perquisite is in the taxable pay and is not paid.
+	if !zeroAmount(p.LoanPerquisite) {
+		s.row("of which, perquisite on loans (not paid)", indianRupees(p.LoanPerquisite), false)
+	}
 	s.row("Income tax deducted (TDS)", indianRupees(p.Tds), false)
 	s.row("Projected taxable salary for the year", indianRupees(p.ProjectedTaxable), false)
 

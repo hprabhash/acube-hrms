@@ -11847,6 +11847,8 @@ export type components = {
             readonly recoveries: number;
             /** Format: date-time */
             readonly requestedAt: string;
+            /** @description Z-25a (owner decision D-17 (4)): the plan month by month on the reducing balance. Each instalment pays the month's interest on the balance, then principal; the last is what is left, so the instalments add up to the total repayable. */
+            readonly schedule: readonly components["schemas"]["LoanScheduleRow"][];
             /** @description Set when payroll marked the loan to be settled in the next regular run. */
             readonly settleReason: string | null;
             /** @description The first month recovered (YYYY-MM), the month of approval. */
@@ -11859,6 +11861,12 @@ export type components = {
          * @enum {string}
          */
         readonly LoanKind: "advance" | "loan";
+        /** @description The perquisite of an interest-free or concessional loan from the employer (Z-25c, owner decision D-17 (7)): none while a person's loans in all are at most the threshold; above it, each loan's balance at the benchmark rate less the rate charged. */
+        readonly LoanPerquisiteRule: {
+            /** @description The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out until payroll or the adviser enters it, and until then no perquisite is valued. */
+            readonly benchmarkPercent?: components["schemas"]["Percent-2"];
+            readonly threshold: components["schemas"]["Rupees"];
+        };
         readonly LoanProduct: {
             readonly available: boolean;
             readonly limit: components["schemas"]["Rupees"];
@@ -11910,6 +11918,16 @@ export type components = {
             readonly source: string;
             /** @description The loans settings version a request made now follows (IMP-164). */
             readonly version: number;
+        };
+        readonly LoanScheduleRow: {
+            readonly closing: components["schemas"]["Rupees"];
+            readonly instalment: components["schemas"]["Rupees"];
+            readonly interest: components["schemas"]["Rupees"];
+            readonly month: number;
+            readonly opening: components["schemas"]["Rupees"];
+            /** @description The month it is due (YYYY-MM), counted from the first month recovered; null before approval. */
+            readonly period: string | null;
+            readonly principal: components["schemas"]["Rupees"];
         };
         /** @description The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under. */
         readonly LoanSettings: {
@@ -12995,6 +13013,8 @@ export type components = {
                 readonly pfAdmin: components["schemas"]["Rupees"];
             };
             readonly items: readonly components["schemas"]["PayslipItem"][];
+            /** @description The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one, and until a benchmark rate is entered. */
+            readonly loanPerquisite: components["schemas"]["Rupees"];
             readonly pfWages?: components["schemas"]["PfWages"];
             /** @description The tax year's projected taxable salary the month's TDS was worked out on. */
             readonly projectedTaxable: components["schemas"]["Rupees"];
@@ -13162,6 +13182,8 @@ export type components = {
             readonly label: string | null;
             /** Format: uuid */
             readonly lineId: string;
+            /** @description The month's perquisite on cheap loans from the employer: in taxable pay and not paid (Z-25c, owner decision D-17 (7)). Zero without one. */
+            readonly loanPerquisite: components["schemas"]["Rupees"];
             readonly lopDays: number;
             readonly net: components["schemas"]["SignedRupees"];
             readonly paidDays: number;
@@ -15207,7 +15229,7 @@ export type components = {
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
-        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"];
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"];
         readonly StatutoryRuleConfirm: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -15227,7 +15249,7 @@ export type components = {
             /** @description Every version, oldest first. */
             readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
         };
-        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
         readonly StatutoryRuleFamilyKey: string;
         readonly StatutoryRuleList: {
             /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */
@@ -32898,7 +32920,36 @@ export interface operations {
                      *           "recovered": "10000.00",
                      *           "outstanding": "20000.00",
                      *           "recoveries": 1,
-                     *           "settleReason": null
+                     *           "settleReason": null,
+                     *           "schedule": [
+                     *             {
+                     *               "month": 1,
+                     *               "period": "2026-12",
+                     *               "opening": "30000.00",
+                     *               "interest": "0.00",
+                     *               "principal": "10000.00",
+                     *               "instalment": "10000.00",
+                     *               "closing": "20000.00"
+                     *             },
+                     *             {
+                     *               "month": 2,
+                     *               "period": "2027-01",
+                     *               "opening": "20000.00",
+                     *               "interest": "0.00",
+                     *               "principal": "10000.00",
+                     *               "instalment": "10000.00",
+                     *               "closing": "10000.00"
+                     *             },
+                     *             {
+                     *               "month": 3,
+                     *               "period": "2027-02",
+                     *               "opening": "10000.00",
+                     *               "interest": "0.00",
+                     *               "principal": "10000.00",
+                     *               "instalment": "10000.00",
+                     *               "closing": "0.00"
+                     *             }
+                     *           ]
                      *         }
                      *       ]
                      *     }
@@ -32966,7 +33017,36 @@ export interface operations {
                      *       "recovered": "10000.00",
                      *       "outstanding": "20000.00",
                      *       "recoveries": 1,
-                     *       "settleReason": null
+                     *       "settleReason": null,
+                     *       "schedule": [
+                     *         {
+                     *           "month": 1,
+                     *           "period": "2026-12",
+                     *           "opening": "30000.00",
+                     *           "interest": "0.00",
+                     *           "principal": "10000.00",
+                     *           "instalment": "10000.00",
+                     *           "closing": "20000.00"
+                     *         },
+                     *         {
+                     *           "month": 2,
+                     *           "period": "2027-01",
+                     *           "opening": "20000.00",
+                     *           "interest": "0.00",
+                     *           "principal": "10000.00",
+                     *           "instalment": "10000.00",
+                     *           "closing": "10000.00"
+                     *         },
+                     *         {
+                     *           "month": 3,
+                     *           "period": "2027-02",
+                     *           "opening": "10000.00",
+                     *           "interest": "0.00",
+                     *           "principal": "10000.00",
+                     *           "instalment": "10000.00",
+                     *           "closing": "0.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Loan"];
@@ -33018,7 +33098,36 @@ export interface operations {
                      *       "recovered": "0.00",
                      *       "outstanding": "0.00",
                      *       "recoveries": 0,
-                     *       "settleReason": null
+                     *       "settleReason": null,
+                     *       "schedule": [
+                     *         {
+                     *           "month": 1,
+                     *           "period": "2026-12",
+                     *           "opening": "30000.00",
+                     *           "interest": "0.00",
+                     *           "principal": "10000.00",
+                     *           "instalment": "10000.00",
+                     *           "closing": "20000.00"
+                     *         },
+                     *         {
+                     *           "month": 2,
+                     *           "period": "2027-01",
+                     *           "opening": "20000.00",
+                     *           "interest": "0.00",
+                     *           "principal": "10000.00",
+                     *           "instalment": "10000.00",
+                     *           "closing": "10000.00"
+                     *         },
+                     *         {
+                     *           "month": 3,
+                     *           "period": "2027-02",
+                     *           "opening": "10000.00",
+                     *           "interest": "0.00",
+                     *           "principal": "10000.00",
+                     *           "instalment": "10000.00",
+                     *           "closing": "0.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Loan"];
@@ -33580,6 +33689,7 @@ export interface operations {
                      *       "held": false,
                      *       "taxable": "100000.00",
                      *       "projectedTaxable": "1200000.00",
+                     *       "loanPerquisite": "0.00",
                      *       "items": [
                      *         {
                      *           "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -37027,7 +37137,36 @@ export interface operations {
                      *             "recovered": "10000.00",
                      *             "outstanding": "20000.00",
                      *             "recoveries": 1,
-                     *             "settleReason": null
+                     *             "settleReason": null,
+                     *             "schedule": [
+                     *               {
+                     *                 "month": 1,
+                     *                 "period": "2026-12",
+                     *                 "opening": "30000.00",
+                     *                 "interest": "0.00",
+                     *                 "principal": "10000.00",
+                     *                 "instalment": "10000.00",
+                     *                 "closing": "20000.00"
+                     *               },
+                     *               {
+                     *                 "month": 2,
+                     *                 "period": "2027-01",
+                     *                 "opening": "20000.00",
+                     *                 "interest": "0.00",
+                     *                 "principal": "10000.00",
+                     *                 "instalment": "10000.00",
+                     *                 "closing": "10000.00"
+                     *               },
+                     *               {
+                     *                 "month": 3,
+                     *                 "period": "2027-02",
+                     *                 "opening": "10000.00",
+                     *                 "interest": "0.00",
+                     *                 "principal": "10000.00",
+                     *                 "instalment": "10000.00",
+                     *                 "closing": "0.00"
+                     *               }
+                     *             ]
                      *           }
                      *         }
                      *       ]
@@ -37087,7 +37226,36 @@ export interface operations {
                      *         "recovered": "10000.00",
                      *         "outstanding": "20000.00",
                      *         "recoveries": 1,
-                     *         "settleReason": null
+                     *         "settleReason": null,
+                     *         "schedule": [
+                     *           {
+                     *             "month": 1,
+                     *             "period": "2026-12",
+                     *             "opening": "30000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "20000.00"
+                     *           },
+                     *           {
+                     *             "month": 2,
+                     *             "period": "2027-01",
+                     *             "opening": "20000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "10000.00"
+                     *           },
+                     *           {
+                     *             "month": 3,
+                     *             "period": "2027-02",
+                     *             "opening": "10000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "0.00"
+                     *           }
+                     *         ]
                      *       }
                      *     }
                      */
@@ -37156,7 +37324,36 @@ export interface operations {
                      *         "recovered": "10000.00",
                      *         "outstanding": "20000.00",
                      *         "recoveries": 1,
-                     *         "settleReason": null
+                     *         "settleReason": null,
+                     *         "schedule": [
+                     *           {
+                     *             "month": 1,
+                     *             "period": "2026-12",
+                     *             "opening": "30000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "20000.00"
+                     *           },
+                     *           {
+                     *             "month": 2,
+                     *             "period": "2027-01",
+                     *             "opening": "20000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "10000.00"
+                     *           },
+                     *           {
+                     *             "month": 3,
+                     *             "period": "2027-02",
+                     *             "opening": "10000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "0.00"
+                     *           }
+                     *         ]
                      *       }
                      *     }
                      */
@@ -37226,7 +37423,36 @@ export interface operations {
                      *         "recovered": "10000.00",
                      *         "outstanding": "20000.00",
                      *         "recoveries": 1,
-                     *         "settleReason": null
+                     *         "settleReason": null,
+                     *         "schedule": [
+                     *           {
+                     *             "month": 1,
+                     *             "period": "2026-12",
+                     *             "opening": "30000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "20000.00"
+                     *           },
+                     *           {
+                     *             "month": 2,
+                     *             "period": "2027-01",
+                     *             "opening": "20000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "10000.00"
+                     *           },
+                     *           {
+                     *             "month": 3,
+                     *             "period": "2027-02",
+                     *             "opening": "10000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "0.00"
+                     *           }
+                     *         ]
                      *       }
                      *     }
                      */
@@ -39231,6 +39457,7 @@ export interface operations {
                      *       ],
                      *       "taxable": "100000.00",
                      *       "projectedTaxable": "1200000.00",
+                     *       "loanPerquisite": "0.00",
                      *       "employer": {
                      *         "epf": "917.00",
                      *         "eps": "2083.00",
@@ -39574,6 +39801,7 @@ export interface operations {
                      *           ],
                      *           "taxable": "100000.00",
                      *           "projectedTaxable": "1200000.00",
+                     *           "loanPerquisite": "0.00",
                      *           "employer": {
                      *             "epf": "917.00",
                      *             "eps": "2083.00",

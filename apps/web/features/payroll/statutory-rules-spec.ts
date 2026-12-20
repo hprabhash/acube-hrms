@@ -23,7 +23,7 @@ export type Field =
   | (Num & { kind: "classes" })
   | (Num & { kind: "group"; fields: Field[] });
 
-export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan";
+export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite";
 type Spec = { title: string; description: string; fields: Field[] };
 
 const regime = (label: string, key: string): Field => ({
@@ -147,6 +147,16 @@ export const SPECS: Record<Kind, Spec> = {
     title: "Tax without a PAN",
     description: "The rate when an employee has no valid PAN.",
     fields: [{ key: "percent", label: "Rate", kind: "percent" }],
+  },
+  // Z-25c (owner decision D-17 (7)): the benchmark rate is entered each tax year; until then none.
+  loan_perquisite: {
+    title: "Perquisite on loans",
+    description:
+      "The taxable value of an interest-free or cheap loan from the company: above the threshold, each loan's balance at the benchmark rate less the rate charged. Taxed in payroll, not paid.",
+    fields: [
+      { key: "threshold", label: "No perquisite while the loans in all are at most", kind: "rupees" },
+      { key: "benchmarkPercent", label: "Benchmark rate (SBI's on 1 April)", kind: "percent", optional: true, none: "None set: no perquisite valued" },
+    ],
   },
 };
 

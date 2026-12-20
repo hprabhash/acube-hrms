@@ -12,6 +12,8 @@ type Rules struct {
 	BonusRules    []BonusRule
 	TaxRules      []TaxRule
 	NoPANRules    []NoPANRule
+	// LoanPerquisiteRules value the cheap-loan perquisite (Z-25c).
+	LoanPerquisiteRules []LoanPerquisiteRule
 }
 
 func d(s string) time.Time {
@@ -180,6 +182,10 @@ func Defaults() *Rules {
 			Version: v("2026-04-01", "Income-tax Act 2025 s.397(2)(b)(i), read: the highest of the rate in the provision, the rates in force and 20%; Rule 162(3)(c), read: the same while a PAN is inoperative. Nil below the taxable limit and no cess at 20% come only from CBDT Circular 08/2013 para 4.8.1 under the 1961 Act, not re-issued under the 2025 Act (none found)", TagConflict,
 				"s.397(2) has no salary carve-out: without a current circular, 20% could apply below the taxable limit"),
 			Rate: 2000,
+		}},
+		LoanPerquisiteRules: []LoanPerquisiteRule{{
+			Version:   v("2026-04-01", "Income-tax Act 2025 s.17 perquisites; Income-tax Rules 2026 r.15 (the table's interest-free or concessional loan entry), read from secondary sources 2026-12-20 (taxscan.in, vialtopartners.com): the interest at SBI's rate for the loan's kind on 1 April of the tax year, on the maximum outstanding monthly balance, less the interest charged; none while the loans in all are at most Rs 2,00,000 (Rs 20,000 before 2026-27). SBI's rate as on 1 April 2026 was not read (sbi.bank.in unavailable): payroll or the adviser enters it", TagSecondary),
+			Threshold: Rupees(200000),
 		}},
 	}
 }

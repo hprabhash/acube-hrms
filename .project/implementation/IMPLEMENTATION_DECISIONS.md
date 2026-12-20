@@ -6854,3 +6854,24 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db 160 (red before 00138); the catalogue fingerprint is 615.
   - Go TestCTCSalaryUsesTheDisabilityESICeiling (seen red with the ceiling off) and TestCTCReviewAfterAStatutoryChange (red before the route existed).
   - Web ctc-review.test.tsx (red first).
+
+## IMP-258: Z-25, loans on the reducing balance, recovery at exit and the cheap-loan perquisite (D-17; KL-105, KL-142, LOAN-003); DECIDED
+
+- **Source.** Owner decision D-17, 2026-12-20 (items 1 to 7). Item (2), payroll alone approves, and items (1), (5) and (6) were already built (IMP-108, IMP-164, IMP-165); this unit builds (3), (4) and (7).
+- **Built.**
+  - **Schedule (D-17 (4)).** `loanplan.Schedule` lays a plan out month by month on the reducing balance: each instalment pays the month's interest on the opening balance (a twelfth of the yearly rate, to the paisa, half up), then principal; the last instalment is what is left, so the schedule sums to the plan's total. Every loan in the API carries `schedule` (month, period once approved, opening, interest, principal, instalment, closing). My loans shows it in a "Repayment schedule" dialog with "Download (CSV)", built in the browser.
+  - **Early repayment (D-17 (4)).** Settling in a run owes the opening balance of the first instalment not fully recovered, plus that month's interest, less what was recovered of it (`loanplan.DueBy`). Before D-17 each recovery counted towards principal and interest in proportion; the unit test was updated with a comment saying so (5099965 paise, was 4999806).
+  - **At exit (D-17 (3)).** The settlement charges interest only to the last working day (its share of the month's days). What the final pay cannot cover stays the settlement's receivable (IMP-125). Approving a settlement with a loan receivable notifies those who manage exits (`settlement.loan_owed`, 00139, position 70), with no amount or name in the title.
+  - **Perquisite (D-17 (7), D-10).** A statutory rule family, `loan_perquisite`, versioned and confirmed like the others: the threshold and an optional benchmark rate. The run gives each person the month's perquisite: when their loans' balances at the month's start add up to more than the threshold, each loan's balance at the benchmark rate less the rate charged, for a twelfth of a year (`loanplan.Perquisite`). It is added to taxable pay, stored on the run line (`loan_perquisite`), never paid, and the payslip (web and PDF) says so when it is not zero. Form 130's Part C adds it as "value of perquisites, section 17(2)", apart from the salary paid; the earnings not taxable stay the earnings paid less the taxable salary paid (found in self-review: without this they went below zero by the perquisite).
+- **DEFAULT (D-10, for the adviser).**
+  - The threshold is ₹2,00,000 from 1 Apr 2026, read from secondary sources only (Income-tax Rules 2026 r.15, as reported by taxscan.in and vialtopartners.com; tag S). It was ₹20,000 before.
+  - **No benchmark rate is set:** SBI's rate as on 1 April 2026 could not be read from SBI (sbi.bank.in timed out and then answered 404). Until payroll or the adviser enters it as a new version, no perquisite is valued. The rules screen says "None set: no perquisite valued".
+  - The month's balance is the principal owed at the month's start (the largest that month). Advances count with loans towards the threshold.
+  - The perquisite is taxed in its month only; the year's projection does not assume the balance stays.
+  - The settlement's share of the month is the last working day over the month's days.
+- **Not built here (Z-25d).** The exemption of a loan for medical treatment of a specified disease, and the perquisite for a settlement's part month (a settlement values none yet); next unit.
+- **Tests.**
+  - Go unit: filings TestForm130LoanPerquisite (red first); loanplan TestSchedule and the rows in z25a_schedule_test.go, TestDueWhenSettling (updated), TestOpening, TestPerquisite; payrun TestLoanPerquisiteIsTaxedNotPaid; statutory TestLoanPerquisiteDefault, TestLoanPerquisiteFamily (red first), TestDefaultsSeed (seed now in 00139).
+  - Go integration: TestLoanOnTheReducingBalance, TestLeaversLoanSettledToTheLastWorkingDay (red before 00139: the notice type did not exist), TestLoanPerquisiteInTheRun (red: 422 before the family, 500 before the column).
+  - db 161 (red before 00139).
+  - Web: loans.test.tsx, the schedule dialog and CSV (red first); statutory-rules-spec.test.ts, the family (red first); loan-perquisite.test.tsx, the payslip (red first). Browser: payroll-pages.spec.ts opens the schedule.

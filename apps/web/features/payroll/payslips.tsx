@@ -221,6 +221,7 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
           ]}
           taxable={p.taxable}
           projected={p.projectedTaxable}
+          perquisite={p.loanPerquisite}
         />
         {/* IMP-175: the company's legal details as of the run's approval; "Not set" until entered. */}
         <section aria-labelledby="slip-employer-h" className="grid gap-3 border-t border-ac-border pt-4">

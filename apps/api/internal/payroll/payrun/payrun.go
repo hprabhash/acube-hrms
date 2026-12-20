@@ -195,8 +195,11 @@ type Employee struct {
 	ESICoveredEarlier bool
 	Declaration       *Declaration // the latest submitted tax declaration, if any (IMP-105)
 	Loans             []LoanDue    // approved loans and advances due this month, in loan-number order (IMP-108)
-	Claims            []ClaimDue   // verified reimbursement claims paid this month (IMP-112)
-	YTD               YTD
+	// LoanPerquisite is the month's perquisite on cheap loans from the employer, taxable and not
+	// paid (Z-25c; owner decision D-17 (7)).
+	LoanPerquisite Paise
+	Claims         []ClaimDue // verified reimbursement claims paid this month (IMP-112)
+	YTD            YTD
 }
 
 // Loan recovery items (IMP-108).
@@ -251,6 +254,7 @@ type Line struct {
 	Segments         []Segment // the part each revision paid: Earlier's, then Salary's (IMP-094)
 	Taxable          Paise
 	ProjectedTaxable Paise
+	LoanPerquisite   Paise // taxable, in Taxable, and not paid (Z-25c)
 	PF               statutory.PFResult
 	// PFParts are the parts of a wage month whose ceiling changed in it, as this line charged them
 	// (IMP-187); nil when one ceiling covered the month. PFBase is the PF wages before the ceiling.
@@ -584,6 +588,10 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		return Line{}, err
 	}
 	l.Taxable += claimsTaxable
+	// Z-25c: the loan perquisite is taxed in its month only; each month adds its own, so the
+	// projection does not assume the balance stays (it falls as the loan is repaid).
+	l.LoanPerquisite = e.LoanPerquisite
+	l.Taxable += e.LoanPerquisite
 
 	future, left := projection(period, e.Exited)
 	l.ProjectedTaxable = e.YTD.Taxable + l.Taxable + regularTaxable*Paise(future)

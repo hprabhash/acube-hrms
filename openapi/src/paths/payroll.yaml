@@ -744,6 +744,7 @@ _runLineDetail: &runLineDetail
     - { componentId: null, code: TDS, name: Income tax (TDS), kind: deduction, value: "12000.00" }
   taxable: "100000.00"
   projectedTaxable: "1200000.00"
+  loanPerquisite: "0.00"
   employer: { epf: "917.00", eps: "2083.00", edli: "125.00", pfAdmin: "0.00", esi: "0.00", lwf: "0.00" }
   pfWages: { epf: "25000.00", eps: "25000.00", edli: "25000.00", epsGovernment: "15000.00", parts: [] }
 _inputs: &inputs
@@ -1485,6 +1486,7 @@ _payslip: &payslip
   held: false
   taxable: "100000.00"
   projectedTaxable: "1200000.00"
+  loanPerquisite: "0.00"
   items:
     - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, kind: earning, value: "40000.00" }
     - { componentId: null, code: EPF, name: Employee provident fund, kind: deduction, value: "3000.00" }

@@ -83,6 +83,10 @@ _loan: &loan
   outstanding: "20000.00"
   recoveries: 1
   settleReason: null
+  schedule:
+    - { month: 1, period: "2026-12", opening: "30000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "20000.00" }
+    - { month: 2, period: "2027-01", opening: "20000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "10000.00" }
+    - { month: 3, period: "2027-02", opening: "10000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "0.00" }
 _payrollLoan: &payrollLoan
   employee: { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
   loan: *loan

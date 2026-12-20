@@ -7,10 +7,10 @@
 # "Owner-approved; awaiting adviser confirmation". No compliance is claimed.
 StatutoryRuleFamilyKey:
   type: string
-  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
+  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
   maxLength: 40
   description: >-
-    The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS,
+    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS,
     TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 StatutoryRuleTag:
   type: string
@@ -158,6 +158,7 @@ StatutoryRule:
     - $ref: "#/BonusRule"
     - $ref: "#/TaxRule"
     - $ref: "#/NoPanRule"
+    - $ref: "#/LoanPerquisiteRule"
 Rupees:
   $ref: "./payroll.yaml#/Rupees"
 Percent:
@@ -424,3 +425,19 @@ NoPanRule:
   properties:
     percent:
       $ref: "#/Percent"
+LoanPerquisiteRule:
+  type: object
+  additionalProperties: false
+  required: [threshold]
+  description: >-
+    The perquisite of an interest-free or concessional loan from the employer (Z-25c, owner decision
+    D-17 (7)): none while a person's loans in all are at most the threshold; above it, each loan's
+    balance at the benchmark rate less the rate charged.
+  properties:
+    threshold:
+      $ref: "#/Rupees"
+    benchmarkPercent:
+      $ref: "#/Percent"
+      description: >-
+        The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out
+        until payroll or the adviser enters it, and until then no perquisite is valued.

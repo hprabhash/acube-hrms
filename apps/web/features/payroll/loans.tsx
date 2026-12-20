@@ -12,6 +12,9 @@ import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { saveFile } from "@/lib/save-file";
+import { ScrollRegion } from "@/features/employees/employees";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Kpi, Kpis } from "./payroll-reports";
 import { cancelLoan, myGratuity, myLoans, quoteLoan, requestLoan, type Loan, type LoanKind } from "./payroll-client";
 import { GratuityEstimator, GratuityPanel, serviceWords, type MyGratuity } from "./gratuity";
@@ -481,6 +484,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
 }
 
 function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Loan) => void }) {
+  const [schedule, setSchedule] = useState<Loan | null>(null);
   return (
     <section aria-labelledby="loans-history-h" className={cn(cardClass, "overflow-hidden shadow-xs")}>
       <div className="grid gap-0.5 px-[18px] pt-3.5 pb-3">
@@ -564,6 +568,16 @@ function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Lo
                       <td className="px-3 py-2.5">
                         <span className="flex flex-wrap items-center gap-2">
                           {loanPill(l.status)}
+                          {l.schedule.length > 0 && l.status !== "rejected" && l.status !== "cancelled" && (
+                            <button
+                              type="button"
+                              aria-label={`Repayment schedule of ${l.number}`}
+                              className={cn(buttonClass, "h-7 px-2 text-[12px]")}
+                              onClick={() => setSchedule(l)}
+                            >
+                              Schedule
+                            </button>
+                          )}
                           {l.status === "pending" && (
                             <button type="button" aria-label={`Cancel request ${l.number}`} className={cn(buttonClass, "h-7 px-2 text-[12px]")} onClick={() => onCancel(l)}>
                               Cancel request
@@ -580,7 +594,83 @@ function History({ loans, onCancel }: { loans: readonly Loan[]; onCancel: (l: Lo
           <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{`Showing ${loans.length} of ${loans.length}`}</p>
         </>
       )}
+      {schedule && <ScheduleDialog loan={schedule} onClose={() => setSchedule(null)} />}
     </section>
+  );
+}
+
+/** A loan's schedule as CSV: one row a month, amounts in rupees with paise (Z-25a). */
+export function scheduleCsv(l: Loan): string {
+  const lines = ["Month,Due,Opening balance,Interest,Principal,Instalment,Closing balance"];
+  for (const r of l.schedule) lines.push([r.month, r.period ?? "", r.opening, r.interest, r.principal, r.instalment, r.closing].join(","));
+  return lines.join("\r\n") + "\r\n";
+}
+
+/** The repayment schedule (Z-25a; owner decision D-17 (4)): each instalment pays the month's interest
+ * on the balance, then principal; settling early charges interest only up to the repayment date. */
+function ScheduleDialog({ loan, onClose }: { loan: Loan; onClose: () => void }) {
+  const th = "px-3 py-2 text-right font-semibold";
+  const td = "px-3 py-2 text-right tabular-nums";
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[720px]">
+        <DialogTitle>Repayment schedule of {loan.number}</DialogTitle>
+        <DialogDescription>
+          {loan.annualRateBp > 0
+            ? `Interest at ${loan.annualRateBp / 100}% a year on the reducing balance: each instalment pays the month's interest, then principal. Repaying early charges interest only up to the repayment date.`
+            : "Interest-free: each instalment repays principal. The last instalment is what is left."}
+        </DialogDescription>
+        <ScrollRegion label="Repayment schedule table">
+          <table aria-label="Repayment schedule" className="w-full min-w-[640px] border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-y border-ac-border bg-ac-surface-2 text-[11px] font-semibold tracking-[.06em] text-ac-muted uppercase">
+                <th scope="col" className="px-3 py-2 font-semibold">
+                  Month
+                </th>
+                <th scope="col" className={th}>
+                  Opening balance
+                </th>
+                <th scope="col" className={th}>
+                  Interest
+                </th>
+                <th scope="col" className={th}>
+                  Principal
+                </th>
+                <th scope="col" className={th}>
+                  Instalment
+                </th>
+                <th scope="col" className={th}>
+                  Closing balance
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {loan.schedule.map((r) => (
+                <tr key={r.month} className="border-b border-ac-border last:border-b-0">
+                  <th scope="row" className="px-3 py-2 font-normal">
+                    {r.period ? shortMonth(r.period) : `Month ${r.month}`}
+                  </th>
+                  <td className={td}>{money(r.opening)}</td>
+                  <td className={td}>{money(r.interest)}</td>
+                  <td className={td}>{money(r.principal)}</td>
+                  <td className={td}>{money(r.instalment)}</td>
+                  <td className={td}>{money(r.closing)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+        <div className="flex justify-end">
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => saveFile(`${loan.number}-schedule.csv`, new Blob([scheduleCsv(loan)], { type: "text/csv;charset=utf-8" }))}
+          >
+            Download (CSV)
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
