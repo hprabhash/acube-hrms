@@ -5,12 +5,20 @@
 # defaults (BR-TAX-001, BR-TAX-002); no compliance is claimed.
 TaxProofSection:
   type: string
-  enum: [c80, hra, home_loan, d80dd, d80ddb, d80e, d80g, d80d_self, d80d_parents, nps]
+  enum: [c80, hra, home_loan, d80dd, d80ddb, d80e, d80g, d80d_self, d80d_parents, nps, previous]
   description: >-
-    c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the
-    rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the
-    s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126);
-    nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+    c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no
+    proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e
+    and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance
+    (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122,
+    Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified
+    amount.
+TaxProofItem:
+  type: string
+  enum: [all, fixedDeposit, tuition, nsc, nss, postOffice, infraBonds, nscInterest, lifeInsurance, elss, nhb, homePrincipal, ppf, pension80ccc]
+  description: >-
+    The 80C item a c80 proof is for, named as in the declaration's section80C (Z-21f). all is a proof
+    of the 80C items as one, kept from before Z-21f; none is submitted again.
 TaxProofStatus:
   type: string
   enum: [submitted, needs_info, verified, rejected]
@@ -23,12 +31,17 @@ TaxProofReviewer:
     name: { type: string }
 TaxProof:
   type: object
-  required: [id, employee, taxYear, section, declared, claimed, verified, status, reason, round, version, submittedAt, reviewedAt, files]
+  required: [id, employee, taxYear, section, item, declared, claimed, verified, status, reason, round, version, submittedAt, reviewedAt, files]
   properties:
     id: { type: string, format: uuid }
     employee: { $ref: "./payroll.yaml#/RunPeople" }
     taxYear: { type: integer, description: "The year the tax year starts (2026 is 2026-27)." }
     section: { $ref: "#/TaxProofSection" }
+    item:
+      description: For c80, the 80C item proved; null for every other section.
+      oneOf:
+        - $ref: "#/TaxProofItem"
+        - type: "null"
     declared: { $ref: "./payroll.yaml#/Rupees" }
     claimed: { $ref: "./payroll.yaml#/Rupees" }
     verified:
@@ -121,9 +134,14 @@ TaxProofParticulars:
         enum: [name, address, relation, pan]
 MyTaxProofItem:
   type: object
-  required: [section, declared, proof]
+  required: [section, item, declared, proof]
   properties:
     section: { $ref: "#/TaxProofSection" }
+    item:
+      description: For c80, the 80C item; null for every other section, and for the one c80 entry listed when no 80C item is declared.
+      oneOf:
+        - $ref: "#/TaxProofItem"
+        - type: "null"
     declared: { $ref: "./payroll.yaml#/Rupees" }
     proof:
       oneOf:
@@ -148,7 +166,10 @@ MyTaxProofs:
       description: The tax year's March run is approved; proofs no longer change.
     items:
       type: array
-      description: Every section, declared or not.
+      description: >-
+        Every section, declared or not; 80C as one entry per declared item (with a proof of the items
+        as one made before Z-21f, if any), or a single entry with no item when none is declared; the
+        previous employer's tax last.
       items: { $ref: "#/MyTaxProofItem" }
 TaxProofSubmit:
   type: object
@@ -156,6 +177,9 @@ TaxProofSubmit:
   required: [section, claimed, fileIds]
   properties:
     section: { $ref: "#/TaxProofSection" }
+    item:
+      $ref: "#/TaxProofItem"
+      description: Required for c80 (an item other than all), and left out for every other section (422 /item).
     claimed: { $ref: "./payroll.yaml#/Rupees" }
     fileIds:
       type: array
@@ -184,12 +208,17 @@ TaxProofReason:
       description: What is missing or wrong, for the employee (3 or more characters).
 TaxProofQueueItem:
   type: object
-  required: [id, employee, branch, section, declared, claimed, verified, status, submittedAt, reviewedAt, files]
+  required: [id, employee, branch, section, item, declared, claimed, verified, status, submittedAt, reviewedAt, files]
   properties:
     id: { type: string, format: uuid }
     employee: { $ref: "./payroll.yaml#/RunPeople" }
     branch: { type: [string, "null"] }
     section: { $ref: "#/TaxProofSection" }
+    item:
+      description: For c80, the 80C item; null otherwise.
+      oneOf:
+        - $ref: "#/TaxProofItem"
+        - type: "null"
     declared: { $ref: "./payroll.yaml#/Rupees" }
     claimed: { $ref: "./payroll.yaml#/Rupees" }
     verified:

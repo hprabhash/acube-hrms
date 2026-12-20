@@ -88,6 +88,7 @@ _proof: &proof
   employee: *person
   taxYear: 2026
   section: c80
+  item: ppf
   declared: "125000.00"
   claimed: "125000.00"
   verified: null
@@ -136,13 +137,14 @@ me-tax-proofs:
               deadlinePassed: false
               yearClosed: false
               items:
-                - { section: c80, declared: "125000.00", proof: *proof }
-                - { section: hra, declared: "216000.00", proof: null }
-                - { section: home_loan, declared: "0.00", proof: null }
-                - { section: d80dd, declared: "0.00", proof: null }
-                - { section: d80ddb, declared: "0.00", proof: null }
-                - { section: d80e, declared: "0.00", proof: null }
-                - { section: d80g, declared: "0.00", proof: null }
+                - { section: c80, item: ppf, declared: "125000.00", proof: *proof }
+                - { section: hra, item: null, declared: "216000.00", proof: null }
+                - { section: home_loan, item: null, declared: "0.00", proof: null }
+                - { section: d80dd, item: null, declared: "0.00", proof: null }
+                - { section: d80ddb, item: null, declared: "0.00", proof: null }
+                - { section: d80e, item: null, declared: "0.00", proof: null }
+                - { section: d80g, item: null, declared: "0.00", proof: null }
+                - { section: previous, item: null, declared: "0.00", proof: null }
       "409": *r409
   post:
     operationId: submitMyTaxProof
@@ -169,7 +171,7 @@ me-tax-proofs:
         application/json:
           schema:
             $ref: "../components/taxproofs.yaml#/TaxProofSubmit"
-          example: { section: c80, claimed: "125000.00", fileIds: [00000000-0000-7000-8000-00000000f901] }
+          example: { section: c80, item: ppf, claimed: "125000.00", fileIds: [00000000-0000-7000-8000-00000000f901] }
     responses:
       <<: *self
       "201":
@@ -227,6 +229,7 @@ tax-proofs:
                   employee: *person
                   branch: Chennai head office
                   section: c80
+                  item: ppf
                   declared: "125000.00"
                   claimed: "125000.00"
                   verified: null

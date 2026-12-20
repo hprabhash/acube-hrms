@@ -24,7 +24,7 @@ import { taxYearName } from "./declaration";
 import { money, paise } from "./payroll-logic";
 import { dayOf, day, Messages, type Flash } from "./reimbursement-parts";
 import { myTaxProofs, submitTaxProof, type MyTaxProofItem } from "./tax-proofs-client";
-import { deadlineWords, itemState, progress, SECTION_WORDS, statusWords, submitRefusal, wholeRupees, type ItemState } from "./tax-proofs-logic";
+import { deadlineWords, itemState, progress, proofWords, statusWords, submitRefusal, wholeRupees, type ItemState } from "./tax-proofs-logic";
 
 const MAX_FILES = 5;
 const DECL = "/me/payroll?tab=decl";
@@ -128,7 +128,7 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
         <div className="grid grid-cols-2 gap-4 max-[1000px]:grid-cols-1">
           {declared.map((item) => (
             <ProofCard
-              key={`${item.section}-${item.proof?.version ?? 0}-${item.proof?.round ?? 0}`}
+              key={`${item.section}-${item.item ?? ""}-${item.proof?.version ?? 0}-${item.proof?.round ?? 0}`}
               api={api}
               taxYear={d.taxYear}
               item={item}
@@ -158,13 +158,13 @@ export function MyTaxProofs({ api, today, putFetch, openUrl = (url) => window.lo
           </header>
           <ul className="divide-y divide-ac-border">
             {other.map((i) => (
-              <li key={i.section} className="flex items-center gap-3 px-5 py-3">
+              <li key={`${i.section}-${i.item ?? ""}`} className="flex items-center gap-3 px-5 py-3">
                 <span aria-hidden="true" className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-ac-surface-2 text-ac-muted">
                   <FileText className="size-[15px]" />
                 </span>
                 <span className="grid min-w-0 flex-1">
-                  <strong className="text-[13px] font-semibold text-ac-fg">{SECTION_WORDS[i.section].label}</strong>
-                  <small className="text-[12px] text-ac-muted">{SECTION_WORDS[i.section].hint}</small>
+                  <strong className="text-[13px] font-semibold text-ac-fg">{proofWords(i.section, i.item).label}</strong>
+                  <small className="text-[12px] text-ac-muted">{proofWords(i.section, i.item).hint}</small>
                 </span>
                 <Pill state="not_declared" />
               </li>
@@ -196,7 +196,7 @@ function ProofCard({
   openUrl: (url: string) => void;
   onSubmitted: (f: Flash) => void;
 }) {
-  const words = SECTION_WORDS[item.section];
+  const words = proofWords(item.section, item.item);
   const state = itemState(item);
   const p = item.proof;
   const [open, setOpen] = useState(state === "not_submitted" || state === "needs_info" || state === "rejected");
@@ -208,7 +208,7 @@ function ProofCard({
   const [fetching, setFetching] = useState<string | null>(null);
   const seq = useRef(0);
   const count = useRef(0);
-  const id = `pf-${item.section}`;
+  const id = `pf-${item.section}${item.item ? `-${item.item}` : ""}`;
   const formOpen = open && !closed && state !== "verified";
 
   const patch = (key: number, x: Partial<Chosen>) => setFiles((fs) => fs.map((f) => (f.key === key ? { ...f, ...x } : f)));
@@ -245,7 +245,7 @@ function ProofCard({
     if (!claimed || !canSubmit) return;
     setBusy(true);
     setProblem(null);
-    const r = await submitTaxProof(api, taxYear, { section: item.section, claimed, fileIds: ready.map((f) => f.id!) });
+    const r = await submitTaxProof(api, taxYear, { section: item.section, ...(item.item ? { item: item.item } : {}), claimed, fileIds: ready.map((f) => f.id!) });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(submitRefusal(r));

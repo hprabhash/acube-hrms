@@ -119,17 +119,23 @@ func applyProofs(ctx context.Context, tx db.Tx, period time.Time, taxYear int, p
 		if verified[emp.String()] == nil {
 			verified[emp.String()] = map[string]statutory.Paise{}
 		}
-		verified[emp.String()][section] = p
+		verified[emp.String()][section] += p // Z-21f: an 80C proof per item; the items add up
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
 	for id, e := range people {
 		d := e.Declaration
-		if d == nil || d.Regime != statutory.RegimeOld {
+		if d == nil {
 			continue
 		}
 		v := verified[id]
+		// Z-21f (DEFAULT, IMP-247): the earlier employer's tax (Form No. 122) counts as verified, under
+		// either regime, like every other proved amount.
+		d.PreviousTDS = min(d.PreviousTDS, v["previous"])
+		if d.Regime != statutory.RegimeOld {
+			continue
+		}
 		d.Section80C = min(d.Section80C, v["c80"])
 		d.HomeLoanInterest = min(d.HomeLoanInterest, v["home_loan"])
 		d.RentMonthly = min(d.RentMonthly*12, v["hra"]) / 12

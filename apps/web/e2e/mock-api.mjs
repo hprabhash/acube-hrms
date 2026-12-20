@@ -3561,7 +3561,7 @@ const TP_LONG = "Venkatanarasimharajuvaripeta Subramaniam Ramachandran Iyengar";
 const tpFile = (n, name) => ({ id: id(2400 + n), purpose: "tax_proof", originalName: name, contentType: "application/pdf", sizeBytes: 48211 + n * 1000, status: "ready", createdAt: "2026-12-10T05:30:00Z" });
 const tpPerson = (n, name) => ({ id: `01937000-0000-7000-8000-0000000d${String(n).padStart(4, "0")}`, code: `ATS-${String(n).padStart(6, "0")}`, name });
 const tpProof = (n, employee, over) => ({
-  id: id(2300 + n), employee, taxYear: 2026, section: "c80", declared: "150000.00", claimed: "150000.00", verified: null, status: "submitted",
+  id: id(2300 + n), employee, taxYear: 2026, section: "c80", item: (over?.section ?? "c80") === "c80" ? "elss" : null, declared: "150000.00", claimed: "150000.00", verified: null, status: "submitted",
   reason: null, round: 1, version: 1, submittedAt: "2026-12-10T05:30:00Z", reviewedAt: null, files: [tpFile(n, "ELSS statement.pdf")], ...over,
 });
 const TP_DIVYA = tpPerson(102, "Divya Natarajan");
@@ -3570,16 +3570,17 @@ const TP_NOTE =
 const TP_MINE = {
   taxYear: 2026, regime: "old", proofsDue: "2027-02-15", deadlinePassed: false, yearClosed: false,
   items: [
-    { section: "c80", declared: "150000.00", proof: tpProof(1, TP_DIVYA, { files: [tpFile(1, "ELSS_statement_and_LIC_premium_receipt_for_Tax_Year_2026-27_self_attested_final_v3.pdf"), tpFile(2, "PPF passbook.pdf")] }) },
-    { section: "hra", declared: "300000.00", proof: tpProof(2, TP_DIVYA, { section: "hra", declared: "300000.00", claimed: "300000.00", status: "needs_info", reason: TP_NOTE, round: 2, version: 3, reviewedAt: "2026-12-12T05:30:00Z", files: [tpFile(3, "Rent receipts April to July.pdf")] }) },
-    { section: "d80d_self", declared: "0.00", proof: null },
-    { section: "d80d_parents", declared: "0.00", proof: null },
-    { section: "home_loan", declared: "200000.00", proof: tpProof(3, TP_DIVYA, { section: "home_loan", declared: "200000.00", claimed: "186400.00", verified: "180000.00", status: "verified", reason: "One instalment falls in the next tax year.", version: 2, reviewedAt: "2026-12-12T05:30:00Z", files: [tpFile(4, "Interest certificate.pdf")] }) },
-    { section: "d80dd", declared: "75000.00", proof: tpProof(4, TP_DIVYA, { section: "d80dd", declared: "75000.00", claimed: "75000.00", status: "rejected", reason: "The certificate is not self-attested.", version: 2, reviewedAt: "2026-12-12T05:30:00Z", files: [tpFile(5, "Disability certificate.png")] }) },
-    { section: "d80ddb", declared: "0.00", proof: null },
-    { section: "d80e", declared: "30000.00", proof: null },
-    { section: "d80g", declared: "0.00", proof: null },
-    { section: "nps", declared: "0.00", proof: null },
+    { section: "c80", item: "elss", declared: "150000.00", proof: tpProof(1, TP_DIVYA, { files: [tpFile(1, "ELSS_statement_and_LIC_premium_receipt_for_Tax_Year_2026-27_self_attested_final_v3.pdf"), tpFile(2, "PPF passbook.pdf")] }) },
+    { section: "hra", item: null, declared: "300000.00", proof: tpProof(2, TP_DIVYA, { section: "hra", item: null, declared: "300000.00", claimed: "300000.00", status: "needs_info", reason: TP_NOTE, round: 2, version: 3, reviewedAt: "2026-12-12T05:30:00Z", files: [tpFile(3, "Rent receipts April to July.pdf")] }) },
+    { section: "d80d_self", item: null, declared: "0.00", proof: null },
+    { section: "d80d_parents", item: null, declared: "0.00", proof: null },
+    { section: "home_loan", item: null, declared: "200000.00", proof: tpProof(3, TP_DIVYA, { section: "home_loan", item: null, declared: "200000.00", claimed: "186400.00", verified: "180000.00", status: "verified", reason: "One instalment falls in the next tax year.", version: 2, reviewedAt: "2026-12-12T05:30:00Z", files: [tpFile(4, "Interest certificate.pdf")] }) },
+    { section: "d80dd", item: null, declared: "75000.00", proof: tpProof(4, TP_DIVYA, { section: "d80dd", item: null, declared: "75000.00", claimed: "75000.00", status: "rejected", reason: "The certificate is not self-attested.", version: 2, reviewedAt: "2026-12-12T05:30:00Z", files: [tpFile(5, "Disability certificate.png")] }) },
+    { section: "d80ddb", item: null, declared: "0.00", proof: null },
+    { section: "d80e", item: null, declared: "30000.00", proof: null },
+    { section: "d80g", item: null, declared: "0.00", proof: null },
+    { section: "nps", item: null, declared: "0.00", proof: null },
+    { section: "previous", item: null, declared: "0.00", proof: null },
   ],
 };
 const TP_ROWS = [
@@ -3592,7 +3593,7 @@ const TP_ROWS = [
   [17, { id: "01937000-0000-7000-8000-0000000d0163", code: "ATS-000063", name: "Lakshmi Sundaram" }, "Chennai HQ", { section: "hra", declared: "240000.00", claimed: "240000.00" }],
 ].map(([n, employee, branch, over]) => ({ proof: tpProof(n, employee, over), branch }));
 const tpRow = ({ proof: p, branch }) => ({
-  id: p.id, employee: p.employee, branch, section: p.section, declared: p.declared, claimed: p.claimed, verified: p.verified, status: p.status,
+  id: p.id, employee: p.employee, branch, section: p.section, item: p.item, declared: p.declared, claimed: p.claimed, verified: p.verified, status: p.status,
   submittedAt: p.submittedAt, reviewedAt: p.reviewedAt, files: p.files.length,
 });
 const tpDetail = ({ proof: p, branch }) => ({

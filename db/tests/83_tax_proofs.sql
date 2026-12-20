@@ -90,14 +90,15 @@ SELECT pg_temp.as_app(:pay, format(:reg, '00000000-0000-7000-8000-000000008310',
 SELECT pg_temp.assert_eq((SELECT count(*)::int FROM files WHERE id::text LIKE '00000000-0000-7000-8000-0000000083%' AND status = 'ready'), 9, 'nine ready files');
 
 -- Submitting: the proof and its files in one transaction. %1$s section, %2$s amount; %1$s file.
-\set submit '$q$INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, claimed_amount) VALUES (''00000000-0000-7000-8000-00000000000a'', ''00000000-0000-7000-8000-0000000000a5'', 2026, %1$L, %2$s) RETURNING concat_ws('' '', status, round, submitted_by)$q$'
+-- Since 00128 (Z-21f) an 80C proof names its item: here PPF, the only 80C item declared (test 150).
+\set submit '$q$INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, item, claimed_amount) VALUES (''00000000-0000-7000-8000-00000000000a'', ''00000000-0000-7000-8000-0000000000a5'', 2026, %1$L, CASE WHEN %1$L = ''c80'' THEN ''ppf'' ELSE '''' END, %2$s) RETURNING concat_ws('' '', status, round, submitted_by)$q$'
 \set attach '$q$INSERT INTO tax_proof_files (tenant_id, proof_id, file_id) SELECT p.tenant_id, p.id, f FROM tax_proofs p, unnest(%2$L::uuid[]) f WHERE p.employee_id = ''00000000-0000-7000-8000-0000000000a5'' AND p.section = %1$L RETURNING concat_ws('' '', round, employee_id)$q$'
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format(:submit, 'c80', 60000)), 'error 42501', 'payroll does not submit Asha''s proof');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:submit, 'home_loan', 1000)), 'error 23514', 'a section not declared has no proof');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:submit, 'c80', 0)), 'error 23514', 'a proof has an amount');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, $q$INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, claimed_amount) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000083b1', 2026, 'c80', 100) RETURNING 'x'$q$),
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, $q$INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, item, claimed_amount) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000083b1', 2026, 'c80', 'ppf', 100) RETURNING 'x'$q$),
   'error 42501', 'never for a colleague');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, $q$INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, claimed_amount, status, verified_amount) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', 2026, 'c80', 100, 'verified', 100) RETURNING 'x'$q$),
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, $q$INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, item, claimed_amount, status, verified_amount) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', 2026, 'c80', 'ppf', 100, 'verified', 100) RETURNING 'x'$q$),
   'error 42501', 'the status is not typed in');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:submit, 'c80', 60000), format(:attach, 'c80', '{00000000-0000-7000-8000-000000008301}')),
   '1 00000000-0000-7000-8000-0000000000a5', 'Asha submits her 80C proof with a file');

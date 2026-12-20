@@ -26,13 +26,46 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
-// proofSections in the order the employee's list shows them.
-var proofSections = []api.TaxProofSection{api.C80, api.Hra, api.HomeLoan, api.D80dSelf, api.D80dParents, api.D80dd, api.D80ddb, api.D80e, api.D80g, api.Nps}
+// proofSections in the order the employee's list shows them; c80 lists its items (Z-21f).
+var proofSections = []api.TaxProofSection{api.C80, api.Hra, api.HomeLoan, api.D80dSelf, api.D80dParents, api.D80dd, api.D80ddb, api.D80e, api.D80g, api.Nps, api.Previous}
+
+// proofItems are the 80C items in the declaration's order, as the contract and the database name them
+// (Z-21f); all is a proof of the items as one, kept from before 00128.
+var proofItems = []struct {
+	api api.TaxProofItem
+	db  string
+}{
+	{api.TaxProofItemFixedDeposit, "fixed_deposit"}, {api.TaxProofItemTuition, "tuition"}, {api.TaxProofItemNsc, "nsc"},
+	{api.TaxProofItemNss, "nss"}, {api.TaxProofItemPostOffice, "post_office"}, {api.TaxProofItemInfraBonds, "infra_bonds"},
+	{api.TaxProofItemNscInterest, "nsc_interest"}, {api.TaxProofItemLifeInsurance, "life_insurance"}, {api.TaxProofItemElss, "elss"},
+	{api.TaxProofItemNhb, "nhb"}, {api.TaxProofItemHomePrincipal, "home_principal"}, {api.TaxProofItemPpf, "ppf"},
+	{api.TaxProofItemPension80ccc, "pension_80ccc"}, {api.TaxProofItemAll, "all"},
+}
+
+// itemOf is the contract's item for a stored one; nil for ”.
+func itemOf(stored string) *api.TaxProofItem {
+	for _, x := range proofItems {
+		if x.db == stored {
+			return module.Ptr(x.api)
+		}
+	}
+	return nil
+}
+
+// storedItem is the database's name of an item.
+func storedItem(i api.TaxProofItem) string {
+	for _, x := range proofItems {
+		if x.api == i {
+			return x.db
+		}
+	}
+	return ""
+}
 
 // proofSelect is a proof as the contract shows it, with the declared amount of the latest
 // submission (row security limits both to what the caller may read).
-const proofSelect = `SELECT p.id, e.id, e.employee_code, ` + personName + `, p.tax_year, p.section,
-	app.tax_proof_declared(p.employee_id, p.tax_year, p.section)::text, p.claimed_amount::text, p.verified_amount::text,
+const proofSelect = `SELECT p.id, e.id, e.employee_code, ` + personName + `, p.tax_year, p.section, p.item,
+	app.tax_proof_declared(p.employee_id, p.tax_year, p.section, p.item)::text, p.claimed_amount::text, p.verified_amount::text,
 	p.status, p.reason, p.round, p.version, p.submitted_at, p.reviewed_at, p.reviewed_by
 	FROM tax_proofs p JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id`
 
@@ -43,10 +76,10 @@ type proofRow struct {
 
 func scanProof(r pgx.Row) (proofRow, error) {
 	var p proofRow
-	var section, status string
-	err := r.Scan(&p.Id, &p.Employee.Id, &p.Employee.Code, &p.Employee.Name, &p.TaxYear, &section, &p.Declared, &p.Claimed, &p.Verified,
+	var section, item, status string
+	err := r.Scan(&p.Id, &p.Employee.Id, &p.Employee.Code, &p.Employee.Name, &p.TaxYear, &section, &item, &p.Declared, &p.Claimed, &p.Verified,
 		&status, &p.Reason, &p.Round, &p.Version, &p.SubmittedAt, &p.ReviewedAt, &p.reviewer)
-	p.Section, p.Status, p.Files = api.TaxProofSection(section), api.TaxProofStatus(status), []api.FileInfo{}
+	p.Section, p.Item, p.Status, p.Files = api.TaxProofSection(section), itemOf(item), api.TaxProofStatus(status), []api.FileInfo{}
 	return p, err
 }
 
@@ -157,16 +190,46 @@ func (h *Handlers) ListMyTaxProofs(ctx context.Context, req api.ListMyTaxProofsR
 		if err != nil {
 			return err
 		}
-		bySection := map[api.TaxProofSection]*api.TaxProof{}
-		for i := range proofs {
-			bySection[proofs[i].Section] = &proofs[i].TaxProof
+		type key struct {
+			section api.TaxProofSection
+			item    string
 		}
-		out.Items = make([]api.MyTaxProofItem, len(proofSections))
-		for i, s := range proofSections {
-			item := &out.Items[i]
-			item.Section, item.Proof = s, bySection[s]
-			if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3)::text`, me, year, string(s)).Scan(&item.Declared); err != nil {
-				return err
+		byKey := map[key]*api.TaxProof{}
+		for i := range proofs {
+			k := key{proofs[i].Section, ""}
+			if proofs[i].Item != nil {
+				k.item = storedItem(*proofs[i].Item)
+			}
+			byKey[k] = &proofs[i].TaxProof
+		}
+		out.Items = []api.MyTaxProofItem{}
+		for _, s := range proofSections {
+			if s != api.C80 {
+				item := api.MyTaxProofItem{Section: s, Proof: byKey[key{s, ""}]}
+				if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3, '')::text`, me, year, string(s)).Scan(&item.Declared); err != nil {
+					return err
+				}
+				out.Items = append(out.Items, item)
+				continue
+			}
+			// 80C: an entry per declared item and per item proved (the latest declaration may have
+			// dropped one), the items-as-one proof from before 00128, else one entry with no item.
+			c80 := 0
+			for _, x := range proofItems {
+				var declared string
+				if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, 'c80', $3)::text`, me, year, x.db).Scan(&declared); err != nil {
+					return err
+				}
+				p := byKey[key{api.C80, x.db}]
+				if d, err := paise(declared); err != nil {
+					return err
+				} else if (d > 0 && x.api != api.TaxProofItemAll) || p != nil {
+					out.Items = append(out.Items, api.MyTaxProofItem{Section: api.C80, Item: module.Ptr(x.api), Declared: declared, Proof: p})
+					c80++
+				}
+			}
+			if c80 == 0 {
+				out.Items = append(out.Items, api.MyTaxProofItem{Section: api.C80, Declared: "0.00"})
 			}
 		}
 		return nil
@@ -196,6 +259,16 @@ func (h *Handlers) SubmitMyTaxProof(ctx context.Context, req api.SubmitMyTaxProo
 		if err != nil || claimed <= 0 {
 			return module.Invalid("/claimed", "required", "Enter the amount your documents support.")
 		}
+		// Z-21f: an 80C proof is for one item; no other section has one.
+		item := ""
+		switch {
+		case in.Section == api.C80 && in.Item == nil:
+			return module.Invalid("/item", "required", "Choose the 80C item this proof is for.")
+		case in.Section == api.C80:
+			item = storedItem(*in.Item)
+		case in.Item != nil:
+			return module.Invalid("/item", "not_allowed", "Only an 80C proof names an item.")
+		}
 		if n := len(in.FileIds); n < 1 || n > files.Policies["tax_proof"].PerRecord {
 			return module.Invalid("/fileIds", "count", "Add one to five files.")
 		}
@@ -205,20 +278,20 @@ func (h *Handlers) SubmitMyTaxProof(ctx context.Context, req api.SubmitMyTaxProo
 			return errYearClosed()
 		}
 		var declared string
-		if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3)::text`, me, year, string(in.Section)).Scan(&declared); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3, $4)::text`, me, year, string(in.Section), item).Scan(&declared); err != nil {
 			return err
 		}
 		if d, err := paise(declared); err != nil {
 			return err
 		} else if d <= 0 {
-			return module.Conflict("not_declared", "Declare this section under the old regime and submit your declaration first.")
+			return module.Conflict("not_declared", "Declare this under the old regime (an earlier employer's tax under either) and submit your declaration first.")
 		}
 		var id openapi_types.UUID
 		var status string
 		exists := false
 		find := func() error {
-			err := tx.QueryRow(ctx, `SELECT id, status FROM tax_proofs WHERE employee_id = $1 AND tax_year = $2 AND section = $3 FOR UPDATE`,
-				me, year, string(in.Section)).Scan(&id, &status)
+			err := tx.QueryRow(ctx, `SELECT id, status FROM tax_proofs WHERE employee_id = $1 AND tax_year = $2 AND section = $3 AND item = $4
+				FOR UPDATE`, me, year, string(in.Section), item).Scan(&id, &status)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			} else if err != nil {
@@ -232,6 +305,10 @@ func (h *Handlers) SubmitMyTaxProof(ctx context.Context, req api.SubmitMyTaxProo
 		}
 		if err := find(); err != nil {
 			return err
+		}
+		// A proof of the 80C items as one is kept from before 00128 and only submitted again.
+		if item == "all" && !exists {
+			return module.Invalid("/item", "required", "Choose the 80C item this proof is for.")
 		}
 		// Each file: a ready tax_proof upload of the caller's, attached to no proof yet.
 		for _, f := range in.FileIds {
@@ -248,8 +325,8 @@ func (h *Handlers) SubmitMyTaxProof(ctx context.Context, req api.SubmitMyTaxProo
 		if !exists {
 			// A first submission of the same section from another device may be under way: then
 			// this one waits for it and submits again over it (Codex, IMP-137).
-			err := tx.QueryRow(ctx, `INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, claimed_amount) VALUES ($1, $2, $3, $4, $5)
-				ON CONFLICT (tenant_id, employee_id, tax_year, section) DO NOTHING RETURNING id`, b.TenantID, me, year, string(in.Section), in.Claimed).Scan(&id)
+			err := tx.QueryRow(ctx, `INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, item, claimed_amount) VALUES ($1, $2, $3, $4, $5, $6)
+				ON CONFLICT (tenant_id, employee_id, tax_year, section, item) DO NOTHING RETURNING id`, b.TenantID, me, year, string(in.Section), item, in.Claimed).Scan(&id)
 			if errors.Is(err, pgx.ErrNoRows) {
 				if err := find(); err != nil {
 					return err
@@ -324,8 +401,8 @@ func (h *Handlers) ListTaxProofs(ctx context.Context, req api.ListTaxProofsReque
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT p.id, e.id, e.employee_code, `+personName+`, br.name, p.section,
-			app.tax_proof_declared(p.employee_id, p.tax_year, p.section)::text, p.claimed_amount::text, p.verified_amount::text, p.status,
+		rows, err := tx.Query(ctx, `SELECT p.id, e.id, e.employee_code, `+personName+`, br.name, p.section, p.item,
+			app.tax_proof_declared(p.employee_id, p.tax_year, p.section, p.item)::text, p.claimed_amount::text, p.verified_amount::text, p.status,
 			p.submitted_at, p.reviewed_at,
 			(SELECT count(*) FROM tax_proof_files x WHERE x.tenant_id = p.tenant_id AND x.proof_id = p.id AND x.round = p.round)::int
 			FROM tax_proofs p JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id
@@ -340,12 +417,12 @@ func (h *Handlers) ListTaxProofs(ctx context.Context, req api.ListTaxProofsReque
 		defer rows.Close()
 		for rows.Next() {
 			var r api.TaxProofQueueItem
-			var sec, st string
-			if err := rows.Scan(&r.Id, &r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &r.Branch, &sec, &r.Declared, &r.Claimed, &r.Verified,
+			var sec, item, st string
+			if err := rows.Scan(&r.Id, &r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &r.Branch, &sec, &item, &r.Declared, &r.Claimed, &r.Verified,
 				&st, &r.SubmittedAt, &r.ReviewedAt, &r.Files); err != nil {
 				return err
 			}
-			r.Section, r.Status = api.TaxProofSection(sec), api.TaxProofStatus(st)
+			r.Section, r.Item, r.Status = api.TaxProofSection(sec), itemOf(item), api.TaxProofStatus(st)
 			out.Data = append(out.Data, r)
 		}
 		if err := rows.Err(); err != nil {
@@ -494,7 +571,7 @@ func proofParticulars(ctx context.Context, tx db.Tx, rules *statutory.Rules, emp
 
 // detailOf is the proof as the detail starts it, before the branch, reviewer, limit and history.
 func detailOf(p api.TaxProof) api.TaxProofDetail {
-	return api.TaxProofDetail{Id: p.Id, Employee: p.Employee, TaxYear: p.TaxYear, Section: p.Section, Declared: p.Declared, Claimed: p.Claimed,
+	return api.TaxProofDetail{Id: p.Id, Employee: p.Employee, TaxYear: p.TaxYear, Section: p.Section, Item: p.Item, Declared: p.Declared, Claimed: p.Claimed,
 		Verified: p.Verified, Status: p.Status, Reason: p.Reason, Round: p.Round, Version: p.Version, SubmittedAt: p.SubmittedAt,
 		ReviewedAt: p.ReviewedAt, Files: p.Files, History: []api.TaxProofEvent{}, EarlierFiles: []api.FileInfo{}}
 }

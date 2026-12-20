@@ -14344,6 +14344,7 @@ paths:
                 yearClosed: false
                 items:
                   - section: c80
+                    item: ppf
                     declared: "125000.00"
                     proof:
                       id: 00000000-0000-7000-8000-00000000f911
@@ -14353,6 +14354,7 @@ paths:
                         name: Asha A
                       taxYear: 2026
                       section: c80
+                      item: ppf
                       declared: "125000.00"
                       claimed: "125000.00"
                       verified: null
@@ -14371,21 +14373,31 @@ paths:
                           status: ready
                           createdAt: "2026-12-10T05:30:00Z"
                   - section: hra
+                    item: null
                     declared: "216000.00"
                     proof: null
                   - section: home_loan
+                    item: null
                     declared: "0.00"
                     proof: null
                   - section: d80dd
+                    item: null
                     declared: "0.00"
                     proof: null
                   - section: d80ddb
+                    item: null
                     declared: "0.00"
                     proof: null
                   - section: d80e
+                    item: null
                     declared: "0.00"
                     proof: null
                   - section: d80g
+                    item: null
+                    declared: "0.00"
+                    proof: null
+                  - section: previous
+                    item: null
                     declared: "0.00"
                     proof: null
         "401":
@@ -14431,6 +14443,7 @@ paths:
               $ref: "#/components/schemas/TaxProofSubmit"
             example:
               section: c80
+              item: ppf
               claimed: "125000.00"
               fileIds:
                 - 00000000-0000-7000-8000-00000000f901
@@ -14456,6 +14469,7 @@ paths:
                   name: Asha A
                 taxYear: 2026
                 section: c80
+                item: ppf
                 declared: "125000.00"
                 claimed: "125000.00"
                 verified: null
@@ -14547,6 +14561,7 @@ paths:
                       name: Asha A
                     branch: Chennai head office
                     section: c80
+                    item: ppf
                     declared: "125000.00"
                     claimed: "125000.00"
                     verified: null
@@ -14602,6 +14617,7 @@ paths:
                   name: Asha A
                 taxYear: 2026
                 section: c80
+                item: ppf
                 declared: "125000.00"
                 claimed: "125000.00"
                 verified: null
@@ -14694,6 +14710,7 @@ paths:
                   name: Asha A
                 taxYear: 2026
                 section: c80
+                item: ppf
                 declared: "125000.00"
                 claimed: "125000.00"
                 verified: "125000.00"
@@ -14776,6 +14793,7 @@ paths:
                   name: Asha A
                 taxYear: 2026
                 section: c80
+                item: ppf
                 declared: "125000.00"
                 claimed: "125000.00"
                 verified: null
@@ -14858,6 +14876,7 @@ paths:
                   name: Asha A
                 taxYear: 2026
                 section: c80
+                item: ppf
                 declared: "125000.00"
                 claimed: "125000.00"
                 verified: null
@@ -14932,6 +14951,7 @@ paths:
                   name: Asha A
                 taxYear: 2026
                 section: c80
+                item: ppf
                 declared: "125000.00"
                 claimed: "125000.00"
                 verified: null
@@ -42765,7 +42785,26 @@ components:
         - d80d_self
         - d80d_parents
         - nps
-      description: c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+        - previous
+      description: c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
+    TaxProofItem:
+      type: string
+      enum:
+        - all
+        - fixedDeposit
+        - tuition
+        - nsc
+        - nss
+        - postOffice
+        - infraBonds
+        - nscInterest
+        - lifeInsurance
+        - elss
+        - nhb
+        - homePrincipal
+        - ppf
+        - pension80ccc
+      description: The 80C item a c80 proof is for, named as in the declaration's section80C (Z-21f). all is a proof of the 80C items as one, kept from before Z-21f; none is submitted again.
     TaxProofStatus:
       type: string
       enum:
@@ -42781,6 +42820,7 @@ components:
         - employee
         - taxYear
         - section
+        - item
         - declared
         - claimed
         - verified
@@ -42802,6 +42842,11 @@ components:
           description: The year the tax year starts (2026 is 2026-27).
         section:
           $ref: "#/components/schemas/TaxProofSection"
+        item:
+          description: For c80, the 80C item proved; null for every other section.
+          oneOf:
+            - $ref: "#/components/schemas/TaxProofItem"
+            - type: "null"
         declared:
           $ref: "#/components/schemas/Rupees"
         claimed:
@@ -42843,11 +42888,17 @@ components:
       type: object
       required:
         - section
+        - item
         - declared
         - proof
       properties:
         section:
           $ref: "#/components/schemas/TaxProofSection"
+        item:
+          description: For c80, the 80C item; null for every other section, and for the one c80 entry listed when no 80C item is declared.
+          oneOf:
+            - $ref: "#/components/schemas/TaxProofItem"
+            - type: "null"
         declared:
           $ref: "#/components/schemas/Rupees"
         proof:
@@ -42885,7 +42936,7 @@ components:
           description: The tax year's March run is approved; proofs no longer change.
         items:
           type: array
-          description: Every section, declared or not.
+          description: Every section, declared or not; 80C as one entry per declared item (with a proof of the items as one made before Z-21f, if any), or a single entry with no item when none is declared; the previous employer's tax last.
           items:
             $ref: "#/components/schemas/MyTaxProofItem"
     TaxProofSubmit:
@@ -42898,6 +42949,9 @@ components:
       properties:
         section:
           $ref: "#/components/schemas/TaxProofSection"
+        item:
+          $ref: "#/components/schemas/TaxProofItem"
+          description: Required for c80 (an item other than all), and left out for every other section (422 /item).
         claimed:
           $ref: "#/components/schemas/Rupees"
         fileIds:
@@ -42944,6 +42998,7 @@ components:
         - employee
         - branch
         - section
+        - item
         - declared
         - claimed
         - verified
@@ -42963,6 +43018,11 @@ components:
             - "null"
         section:
           $ref: "#/components/schemas/TaxProofSection"
+        item:
+          description: For c80, the 80C item; null otherwise.
+          oneOf:
+            - $ref: "#/components/schemas/TaxProofItem"
+            - type: "null"
         declared:
           $ref: "#/components/schemas/Rupees"
         claimed:

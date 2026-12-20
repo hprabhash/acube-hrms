@@ -26,9 +26,9 @@ test("my proofs", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-mine.png`, fullPage: true });
 
-  const c80 = main.getByRole("article", { name: "80C (all except PF)" });
+  const c80 = main.getByRole("article", { name: "80C · Mutual funds (ELSS)" });
   await c80.getByRole("button", { name: "Replace proof" }).click();
-  await expect(c80.getByLabel("Proof amount for 80C (all except PF)")).toHaveValue("150000");
+  await expect(c80.getByLabel("Proof amount for 80C · Mutual funds (ELSS)")).toHaveValue("150000");
   await expect(c80.getByRole("button", { name: "Submit again" })).toBeDisabled();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-mine-replace.png`, fullPage: true });

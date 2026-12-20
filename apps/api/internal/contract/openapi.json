@@ -20864,6 +20864,7 @@
          "items": [
           {
            "section": "c80",
+           "item": "ppf",
            "declared": "125000.00",
            "proof": {
             "id": "00000000-0000-7000-8000-00000000f911",
@@ -20874,6 +20875,7 @@
             },
             "taxYear": 2026,
             "section": "c80",
+            "item": "ppf",
             "declared": "125000.00",
             "claimed": "125000.00",
             "verified": null,
@@ -20898,31 +20900,43 @@
           },
           {
            "section": "hra",
+           "item": null,
            "declared": "216000.00",
            "proof": null
           },
           {
            "section": "home_loan",
+           "item": null,
            "declared": "0.00",
            "proof": null
           },
           {
            "section": "d80dd",
+           "item": null,
            "declared": "0.00",
            "proof": null
           },
           {
            "section": "d80ddb",
+           "item": null,
            "declared": "0.00",
            "proof": null
           },
           {
            "section": "d80e",
+           "item": null,
            "declared": "0.00",
            "proof": null
           },
           {
            "section": "d80g",
+           "item": null,
+           "declared": "0.00",
+           "proof": null
+          },
+          {
+           "section": "previous",
+           "item": null,
            "declared": "0.00",
            "proof": null
           }
@@ -20993,6 +21007,7 @@
        },
        "example": {
         "section": "c80",
+        "item": "ppf",
         "claimed": "125000.00",
         "fileIds": [
          "00000000-0000-7000-8000-00000000f901"
@@ -21029,6 +21044,7 @@
          },
          "taxYear": 2026,
          "section": "c80",
+         "item": "ppf",
          "declared": "125000.00",
          "claimed": "125000.00",
          "verified": null,
@@ -21154,6 +21170,7 @@
            },
            "branch": "Chennai head office",
            "section": "c80",
+           "item": "ppf",
            "declared": "125000.00",
            "claimed": "125000.00",
            "verified": null,
@@ -21233,6 +21250,7 @@
          },
          "taxYear": 2026,
          "section": "c80",
+         "item": "ppf",
          "declared": "125000.00",
          "claimed": "125000.00",
          "verified": null,
@@ -21362,6 +21380,7 @@
          },
          "taxYear": 2026,
          "section": "c80",
+         "item": "ppf",
          "declared": "125000.00",
          "claimed": "125000.00",
          "verified": "125000.00",
@@ -21480,6 +21499,7 @@
          },
          "taxYear": 2026,
          "section": "c80",
+         "item": "ppf",
          "declared": "125000.00",
          "claimed": "125000.00",
          "verified": null,
@@ -21598,6 +21618,7 @@
          },
          "taxYear": 2026,
          "section": "c80",
+         "item": "ppf",
          "declared": "125000.00",
          "claimed": "125000.00",
          "verified": null,
@@ -21703,6 +21724,7 @@
          },
          "taxYear": 2026,
          "section": "c80",
+         "item": "ppf",
          "declared": "125000.00",
          "claimed": "125000.00",
          "verified": null,
@@ -60826,9 +60848,30 @@
      "d80g",
      "d80d_self",
      "d80d_parents",
-     "nps"
+     "nps",
+     "previous"
     ],
-    "description": "c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount."
+    "description": "c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount."
+   },
+   "TaxProofItem": {
+    "type": "string",
+    "enum": [
+     "all",
+     "fixedDeposit",
+     "tuition",
+     "nsc",
+     "nss",
+     "postOffice",
+     "infraBonds",
+     "nscInterest",
+     "lifeInsurance",
+     "elss",
+     "nhb",
+     "homePrincipal",
+     "ppf",
+     "pension80ccc"
+    ],
+    "description": "The 80C item a c80 proof is for, named as in the declaration's section80C (Z-21f). all is a proof of the 80C items as one, kept from before Z-21f; none is submitted again."
    },
    "TaxProofStatus": {
     "type": "string",
@@ -60847,6 +60890,7 @@
      "employee",
      "taxYear",
      "section",
+     "item",
      "declared",
      "claimed",
      "verified",
@@ -60872,6 +60916,17 @@
      },
      "section": {
       "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "item": {
+      "description": "For c80, the 80C item proved; null for every other section.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TaxProofItem"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "declared": {
       "$ref": "#/components/schemas/Rupees"
@@ -60930,12 +60985,24 @@
     "type": "object",
     "required": [
      "section",
+     "item",
      "declared",
      "proof"
     ],
     "properties": {
      "section": {
       "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "item": {
+      "description": "For c80, the 80C item; null for every other section, and for the one c80 entry listed when no 80C item is declared.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TaxProofItem"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "declared": {
       "$ref": "#/components/schemas/Rupees"
@@ -60995,7 +61062,7 @@
      },
      "items": {
       "type": "array",
-      "description": "Every section, declared or not.",
+      "description": "Every section, declared or not; 80C as one entry per declared item (with a proof of the items as one made before Z-21f, if any), or a single entry with no item when none is declared; the previous employer's tax last.",
       "items": {
        "$ref": "#/components/schemas/MyTaxProofItem"
       }
@@ -61013,6 +61080,10 @@
     "properties": {
      "section": {
       "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "item": {
+      "$ref": "#/components/schemas/TaxProofItem",
+      "description": "Required for c80 (an item other than all), and left out for every other section (422 /item)."
      },
      "claimed": {
       "$ref": "#/components/schemas/Rupees"
@@ -61075,6 +61146,7 @@
      "employee",
      "branch",
      "section",
+     "item",
      "declared",
      "claimed",
      "verified",
@@ -61099,6 +61171,17 @@
      },
      "section": {
       "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "item": {
+      "description": "For c80, the 80C item; null otherwise.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TaxProofItem"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "declared": {
       "$ref": "#/components/schemas/Rupees"

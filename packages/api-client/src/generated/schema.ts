@@ -11850,13 +11850,15 @@ export type components = {
         };
         readonly MyTaxProofItem: {
             readonly declared: components["schemas"]["Rupees"];
+            /** @description For c80, the 80C item; null for every other section, and for the one c80 entry listed when no 80C item is declared. */
+            readonly item: components["schemas"]["TaxProofItem"] | null;
             readonly proof: components["schemas"]["TaxProof"] | null;
             readonly section: components["schemas"]["TaxProofSection"];
         };
         readonly MyTaxProofs: {
             /** @description The company's today is after proofsDue. Proofs may still be submitted and verified; runs whose month ends after proofsDue count verified amounts only. */
             readonly deadlinePassed: boolean;
-            /** @description Every section, declared or not. */
+            /** @description Every section, declared or not; 80C as one entry per declared item (with a proof of the items as one made before Z-21f, if any), or a single entry with no item when none is declared; the previous employer's tax last. */
             readonly items: readonly components["schemas"]["MyTaxProofItem"][];
             /**
              * Format: date
@@ -14986,6 +14988,8 @@ export type components = {
             readonly files: readonly components["schemas"]["FileInfo"][];
             /** Format: uuid */
             readonly id: string;
+            /** @description For c80, the 80C item proved; null for every other section. */
+            readonly item: components["schemas"]["TaxProofItem"] | null;
             /** @description Payroll's reason for asking for information, rejecting, or verifying a lower amount. */
             readonly reason: string | null;
             /** Format: date-time */
@@ -15037,6 +15041,11 @@ export type components = {
             readonly status: components["schemas"]["TaxProofStatus"];
             readonly verified: string | null;
         };
+        /**
+         * @description The 80C item a c80 proof is for, named as in the declaration's section80C (Z-21f). all is a proof of the 80C items as one, kept from before Z-21f; none is submitted again.
+         * @enum {string}
+         */
+        readonly TaxProofItem: "all" | "fixedDeposit" | "tuition" | "nsc" | "nss" | "postOffice" | "infraBonds" | "nscInterest" | "lifeInsurance" | "elss" | "nhb" | "homePrincipal" | "ppf" | "pension80ccc";
         readonly TaxProofParticulars: {
             readonly address: string | null;
             /** @description The particulars Form No. 124 asks for that the declaration lacks. */
@@ -15071,6 +15080,8 @@ export type components = {
             readonly files: number;
             /** Format: uuid */
             readonly id: string;
+            /** @description For c80, the 80C item; null otherwise. */
+            readonly item: components["schemas"]["TaxProofItem"] | null;
             /** Format: date-time */
             readonly reviewedAt: string | null;
             readonly section: components["schemas"]["TaxProofSection"];
@@ -15092,10 +15103,10 @@ export type components = {
             readonly name: string;
         };
         /**
-         * @description c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+         * @description c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
          * @enum {string}
          */
-        readonly TaxProofSection: "c80" | "hra" | "home_loan" | "d80dd" | "d80ddb" | "d80e" | "d80g" | "d80d_self" | "d80d_parents" | "nps";
+        readonly TaxProofSection: "c80" | "hra" | "home_loan" | "d80dd" | "d80ddb" | "d80e" | "d80g" | "d80d_self" | "d80d_parents" | "nps" | "previous";
         /**
          * @description submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
          * @enum {string}
@@ -15105,6 +15116,8 @@ export type components = {
             readonly claimed: components["schemas"]["Rupees"];
             /** @description Ready files of purpose tax_proof the caller uploaded and has not attached elsewhere. */
             readonly fileIds: readonly string[];
+            /** @description Required for c80 (an item other than all), and left out for every other section (422 /item). */
+            readonly item?: components["schemas"]["TaxProofItem"];
             readonly section: components["schemas"]["TaxProofSection"];
         };
         readonly TaxProofVerify: {
@@ -32787,6 +32800,7 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "section": "c80",
+                     *           "item": "ppf",
                      *           "declared": "125000.00",
                      *           "proof": {
                      *             "id": "00000000-0000-7000-8000-00000000f911",
@@ -32797,6 +32811,7 @@ export interface operations {
                      *             },
                      *             "taxYear": 2026,
                      *             "section": "c80",
+                     *             "item": "ppf",
                      *             "declared": "125000.00",
                      *             "claimed": "125000.00",
                      *             "verified": null,
@@ -32821,31 +32836,43 @@ export interface operations {
                      *         },
                      *         {
                      *           "section": "hra",
+                     *           "item": null,
                      *           "declared": "216000.00",
                      *           "proof": null
                      *         },
                      *         {
                      *           "section": "home_loan",
+                     *           "item": null,
                      *           "declared": "0.00",
                      *           "proof": null
                      *         },
                      *         {
                      *           "section": "d80dd",
+                     *           "item": null,
                      *           "declared": "0.00",
                      *           "proof": null
                      *         },
                      *         {
                      *           "section": "d80ddb",
+                     *           "item": null,
                      *           "declared": "0.00",
                      *           "proof": null
                      *         },
                      *         {
                      *           "section": "d80e",
+                     *           "item": null,
                      *           "declared": "0.00",
                      *           "proof": null
                      *         },
                      *         {
                      *           "section": "d80g",
+                     *           "item": null,
+                     *           "declared": "0.00",
+                     *           "proof": null
+                     *         },
+                     *         {
+                     *           "section": "previous",
+                     *           "item": null,
                      *           "declared": "0.00",
                      *           "proof": null
                      *         }
@@ -32879,6 +32906,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "section": "c80",
+                 *       "item": "ppf",
                  *       "claimed": "125000.00",
                  *       "fileIds": [
                  *         "00000000-0000-7000-8000-00000000f901"
@@ -32908,6 +32936,7 @@ export interface operations {
                      *       },
                      *       "taxYear": 2026,
                      *       "section": "c80",
+                     *       "item": "ppf",
                      *       "declared": "125000.00",
                      *       "claimed": "125000.00",
                      *       "verified": null,
@@ -40198,6 +40227,7 @@ export interface operations {
                      *           },
                      *           "branch": "Chennai head office",
                      *           "section": "c80",
+                     *           "item": "ppf",
                      *           "declared": "125000.00",
                      *           "claimed": "125000.00",
                      *           "verified": null,
@@ -40246,6 +40276,7 @@ export interface operations {
                      *       },
                      *       "taxYear": 2026,
                      *       "section": "c80",
+                     *       "item": "ppf",
                      *       "declared": "125000.00",
                      *       "claimed": "125000.00",
                      *       "verified": null,
@@ -40331,6 +40362,7 @@ export interface operations {
                      *       },
                      *       "taxYear": 2026,
                      *       "section": "c80",
+                     *       "item": "ppf",
                      *       "declared": "125000.00",
                      *       "claimed": "125000.00",
                      *       "verified": null,
@@ -40402,6 +40434,7 @@ export interface operations {
                      *       },
                      *       "taxYear": 2026,
                      *       "section": "c80",
+                     *       "item": "ppf",
                      *       "declared": "125000.00",
                      *       "claimed": "125000.00",
                      *       "verified": null,
@@ -40464,6 +40497,7 @@ export interface operations {
                      *       },
                      *       "taxYear": 2026,
                      *       "section": "c80",
+                     *       "item": "ppf",
                      *       "declared": "125000.00",
                      *       "claimed": "125000.00",
                      *       "verified": null,
@@ -40535,6 +40569,7 @@ export interface operations {
                      *       },
                      *       "taxYear": 2026,
                      *       "section": "c80",
+                     *       "item": "ppf",
                      *       "declared": "125000.00",
                      *       "claimed": "125000.00",
                      *       "verified": "125000.00",

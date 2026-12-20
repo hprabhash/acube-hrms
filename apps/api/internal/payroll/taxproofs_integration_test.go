@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -20,7 +21,7 @@ import (
 type taxProof struct {
 	ID, Section, Declared, Claimed, Status string
 	Employee                               runPeople
-	Verified, Reason                       *string
+	Verified, Reason, Item                 *string
 	Round, Version                         int
 	Files                                  []struct{ ID, Purpose string }
 }
@@ -58,10 +59,13 @@ const myProofs = "/api/v1/me/tax-proofs?taxYear=2026"
 // a screen sends (IMP-123 stores keys, so reusing one for another body is refused).
 var proofKeys atomic.Int64
 
-// submitProof submits a tax proof as the session.
+// submitProof submits a tax proof as the session; "c80:ppf" names an item (Z-21f).
 func submitProof(e *apitest.Env, s apitest.Session, section, claimed string, files ...string) *httptest.ResponseRecorder {
-	return e.Do(http.MethodPost, myProofs, s, map[string]any{"section": section, "claimed": claimed, "fileIds": files},
-		"Idempotency-Key", fmt.Sprintf("proof-%s-%s-%d", section, claimed, proofKeys.Add(1)))
+	body := map[string]any{"section": section, "claimed": claimed, "fileIds": files}
+	if sec, item, ok := strings.Cut(section, ":"); ok {
+		body["section"], body["item"] = sec, item
+	}
+	return e.Do(http.MethodPost, myProofs, s, body, "Idempotency-Key", fmt.Sprintf("proof-%s-%s-%d", section, claimed, proofKeys.Add(1)))
 }
 
 // TAX-002, IMP-137: an employee proves each declared section with files; payroll verifies (at most
@@ -73,7 +77,8 @@ func TestTaxProofs(t *testing.T) {
 
 	// Before any declaration, nothing is declared.
 	m := apitest.JSON[myTaxProofs](t, e.Do(http.MethodGet, myProofs, a, nil), 200)
-	if m.TaxYear != 2026 || m.Regime != nil || len(m.Items) != 10 || m.Items[3].Section != "d80d_self" || m.Items[9].Section != "nps" || m.Items[0].Section != "c80" || m.Items[0].Declared != "0.00" || m.Items[0].Proof != nil {
+	// Z-21f: the earlier employer's tax (Form No. 122) is listed last.
+	if m.TaxYear != 2026 || m.Regime != nil || len(m.Items) != 11 || m.Items[3].Section != "d80d_self" || m.Items[9].Section != "nps" || m.Items[10].Section != "previous" || m.Items[0].Section != "c80" || m.Items[0].Declared != "0.00" || m.Items[0].Proof != nil {
 		t.Fatalf("before declaring: %+v", m)
 	}
 	problem(t, e.Do(http.MethodGet, myProofs, chk, nil), 409, "no_employee_record")
@@ -95,12 +100,12 @@ func TestTaxProofs(t *testing.T) {
 		"contentType": "application/pdf", "sizeBytes": 10, "checksumSha256": apitest.Checksum([]byte("0123456789"))}), 403, "no employee record, no proof upload")
 
 	problem(t, submitProof(e, a, "home_loan", "1000.00", f1), 409, "not_declared")
-	problem(t, submitProof(e, a, "c80", "0.00", f1), 422, "/claimed")
-	problem(t, submitProof(e, a, "c80", "100000.00", doc), 422, "/fileIds")
-	problem(t, submitProof(e, a, "c80", "100000.00", theirs), 422, "/fileIds")
-	apitest.Status(t, submitProof(e, a, "c80", "100000.00"), 422, "at least one file")
+	problem(t, submitProof(e, a, "c80:ppf", "0.00", f1), 422, "/claimed")
+	problem(t, submitProof(e, a, "c80:ppf", "100000.00", doc), 422, "/fileIds")
+	problem(t, submitProof(e, a, "c80:ppf", "100000.00", theirs), 422, "/fileIds")
+	apitest.Status(t, submitProof(e, a, "c80:ppf", "100000.00"), 422, "at least one file")
 
-	p := apitest.JSON[taxProof](t, submitProof(e, a, "c80", "100000.00", f1), 201)
+	p := apitest.JSON[taxProof](t, submitProof(e, a, "c80:ppf", "100000.00", f1), 201)
 	if p.Status != "submitted" || p.Round != 1 || p.Declared != "100000.00" || p.Claimed != "100000.00" || p.Verified != nil || len(p.Files) != 1 || p.Files[0].ID != f1 {
 		t.Fatalf("submitted: %+v", p)
 	}
@@ -157,7 +162,7 @@ func TestTaxProofs(t *testing.T) {
 		t.Fatalf("Asha sees the request: %+v", m.Items[0])
 	}
 
-	p = apitest.JSON[taxProof](t, submitProof(e, a, "c80", "90000.00", f3), 201)
+	p = apitest.JSON[taxProof](t, submitProof(e, a, "c80:ppf", "90000.00", f3), 201)
 	if p.Status != "submitted" || p.Round != 2 || p.Reason != nil || len(p.Files) != 1 || p.Files[0].ID != f3 {
 		t.Fatalf("submitted again: %+v", p)
 	}
@@ -167,7 +172,7 @@ func TestTaxProofs(t *testing.T) {
 	if p.Status != "verified" || *p.Verified != "80000.00" {
 		t.Fatalf("verified: %+v", p)
 	}
-	problem(t, submitProof(e, a, "c80", "90000.00", f1), 409, "verified")
+	problem(t, submitProof(e, a, "c80:ppf", "90000.00", f1), 409, "verified")
 	problem(t, e.Do(http.MethodPost, base+"/verify", hr, nil), 409, "state")
 	p = apitest.JSON[taxProof](t, e.Do(http.MethodPost, base+"/undo", pay, nil), 200)
 	if p.Status != "submitted" || p.Verified != nil {
@@ -196,7 +201,7 @@ func TestTaxProofs(t *testing.T) {
 	own["section80C"].(map[string]any)["ppf"] = "50000.00"
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/me/tax-declaration?taxYear=2026", pay, own), 200, "payroll's own declaration")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/tax-declaration/submit?taxYear=2026", pay, nil), 200, "submitted")
-	mine := apitest.JSON[taxProof](t, submitProof(e, pay, "c80", "50000.00", theirs), 201)
+	mine := apitest.JSON[taxProof](t, submitProof(e, pay, "c80:ppf", "50000.00", theirs), 201)
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/tax-proofs/"+mine.ID+"/verify", pay, nil), 403, "never one's own")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/tax-proofs/"+mine.ID+"/verify", hr, nil), 200, "someone else verifies it")
 
@@ -236,7 +241,9 @@ func TestTaxProofsInTDS(t *testing.T) {
 	// November and four months to March: salary ₹5,00,000 plus ₹10,00,000 earlier, ₹1,00,000 tax
 	// deducted there. IMP-191 (F1): less the year's professional tax under the old regime, November to
 	// March at Karnataka's ₹200 a month and ₹300 in February: ₹1,100.
-	want := func(c80 st.Paise, hraExempt st.Paise) string {
+	// Z-21f (IMP-247): once proofs are due, the earlier employer's tax counts only as verified; earlier
+	// is the tax deducted before November.
+	want := func(c80 st.Paise, hraExempt st.Paise, earlier st.Paise) string {
 		t.Helper()
 		r, err := st.Defaults().AnnualTax(st.TaxInput{Regime: st.RegimeOld, GrossSalary: st.Rupees(1500000), TaxYearStart: time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
 			ProfessionalTax: st.Rupees(1100),
@@ -244,7 +251,7 @@ func TestTaxProofsInTDS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return st.MonthlyTDS(r.Total, st.Rupees(100000), 5).String()
+		return st.MonthlyTDS(r.Total, earlier, 5).String()
 	}
 	changed := func(want []string) {
 		t.Helper()
@@ -255,7 +262,7 @@ func TestTaxProofsInTDS(t *testing.T) {
 
 	// No window: the declared amounts (80C ₹1,00,000 and the HRA exemption ₹1,00,000).
 	got, epf := tds()
-	if w := want(st.Rupees(100000)+5*epf, st.Rupees(100000)); got != w {
+	if w := want(st.Rupees(100000)+5*epf, st.Rupees(100000), st.Rupees(100000)); got != w {
 		t.Fatalf("declared: TDS %s, want %s", got, w)
 	}
 	// Proofs due before November ends: nothing is proved, so only Provident Fund counts.
@@ -263,7 +270,7 @@ func TestTaxProofsInTDS(t *testing.T) {
 		map[string]any{"opensOn": "2026-04-01", "closesOn": "2026-10-15", "proofsDue": "2026-10-31"}), 200, "window")
 	changed([]string{"declarations"})
 	unproved, _ := tds()
-	if w := want(5*epf, 0); unproved != w {
+	if w := want(5*epf, 0, 0); unproved != w {
 		t.Fatalf("unproved: TDS %s, want %s", unproved, w)
 	}
 	m := apitest.JSON[myTaxProofs](t, e.Do(http.MethodGet, myProofs, a, nil), 200)
@@ -272,7 +279,7 @@ func TestTaxProofsInTDS(t *testing.T) {
 	}
 	// A late proof may still be submitted; under review it counts for nothing.
 	f := e.UploadFor(a, "tax_proof", "PPF passbook.pdf", "application/pdf", apitest.SamplePDF("PPF passbook (sample)"))
-	p := apitest.JSON[taxProof](t, submitProof(e, a, "c80", "100000.00", f), 201)
+	p := apitest.JSON[taxProof](t, submitProof(e, a, "c80:ppf", "100000.00", f), 201)
 	changed([]string{"declarations"})
 	if got, _ := tds(); got != unproved {
 		t.Fatalf("under review: TDS %s, want %s", got, unproved)
@@ -281,8 +288,8 @@ func TestTaxProofsInTDS(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/tax-proofs/"+p.ID+"/verify", hr,
 		map[string]any{"verified": "80000.00", "reason": "The passbook shows ₹80,000 this year"}), 200, "verify")
 	changed([]string{"declarations"})
-	if got, _ := tds(); got != want(st.Rupees(80000)+5*epf, 0) {
-		t.Fatalf("verified: TDS %s, want %s", got, want(st.Rupees(80000)+5*epf, 0))
+	if got, _ := tds(); got != want(st.Rupees(80000)+5*epf, 0, 0) {
+		t.Fatalf("verified: TDS %s, want %s", got, want(st.Rupees(80000)+5*epf, 0, 0))
 	}
 	changed([]string{})
 }
@@ -310,7 +317,7 @@ func TestTaxProofsConcurrentFirstSubmissions(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			codes[i] = e.Do(http.MethodPost, myProofs, sessions[i], map[string]any{"section": "c80", "claimed": "100000.00", "fileIds": []string{files[i]}},
+			codes[i] = e.Do(http.MethodPost, myProofs, sessions[i], map[string]any{"section": "c80", "item": "ppf", "claimed": "100000.00", "fileIds": []string{files[i]}},
 				"Idempotency-Key", fmt.Sprintf("race-%d", i)).Code
 		}()
 	}

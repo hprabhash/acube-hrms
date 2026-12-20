@@ -21,6 +21,7 @@ const row = (id: string, name: string, over: Partial<Row>): Row => ({
   employee: { id: `e-${id}`, code: `ATS-0000${id.slice(1)}`, name },
   branch: "Chennai HQ",
   section: "c80",
+  item: null,
   declared: "150000.00",
   claimed: "150000.00",
   verified: null,
@@ -51,6 +52,7 @@ const detail = (r: Row, over: Partial<Detail> = {}): Detail => ({
   employee: r.employee,
   taxYear: 2026,
   section: r.section,
+  item: r.item,
   declared: r.declared,
   claimed: r.claimed,
   verified: r.verified,
@@ -180,6 +182,15 @@ describe("TaxProofVerification", () => {
     expect(within(box).getByText("Form 124 asks for these and the declaration lacks them: address, PAN.")).toBeTruthy();
     expect(within(sheet).getByRole("button", { name: "Verify ₹1,80,000" })).toBeTruthy();
     expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("names an 80C proof by its item and the earlier employer's tax, in the table and the sheet (Z-21f)", async () => {
+    const queue: Queue = { ...QUEUE, data: [row("p7", "Ravi Shankar", { item: "ppf" }), row("p8", "Asha Rao", { section: "previous", declared: "100000.00", claimed: "100000.00" })] };
+    render(<TaxProofVerification api={fake(undefined, queue).api} canDecide selfId={SELF} today="2026-12-15" />);
+    expect(within(await screen.findByRole("table", { name: "Proofs" })).getByText("80C · Public Provident Fund (PPF)")).toBeTruthy();
+    expect(within(table()).getByText("Previous employer's tax (Form 122)")).toBeTruthy();
+    const sheet = await openSheet("Ravi Shankar", "80C · Public Provident Fund (PPF)");
+    expect(within(sheet).getByRole("heading", { name: "80C · Public Provident Fund (PPF)" })).toBeTruthy();
   });
 
   it("verifies at the lower of proof and declared in one click", async () => {

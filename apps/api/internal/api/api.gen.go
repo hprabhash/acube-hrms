@@ -4383,6 +4383,60 @@ func (e TaxProofEventAction) Valid() bool {
 	}
 }
 
+// Defines values for TaxProofItem.
+const (
+	TaxProofItemAll           TaxProofItem = "all"
+	TaxProofItemElss          TaxProofItem = "elss"
+	TaxProofItemFixedDeposit  TaxProofItem = "fixedDeposit"
+	TaxProofItemHomePrincipal TaxProofItem = "homePrincipal"
+	TaxProofItemInfraBonds    TaxProofItem = "infraBonds"
+	TaxProofItemLifeInsurance TaxProofItem = "lifeInsurance"
+	TaxProofItemNhb           TaxProofItem = "nhb"
+	TaxProofItemNsc           TaxProofItem = "nsc"
+	TaxProofItemNscInterest   TaxProofItem = "nscInterest"
+	TaxProofItemNss           TaxProofItem = "nss"
+	TaxProofItemPension80ccc  TaxProofItem = "pension80ccc"
+	TaxProofItemPostOffice    TaxProofItem = "postOffice"
+	TaxProofItemPpf           TaxProofItem = "ppf"
+	TaxProofItemTuition       TaxProofItem = "tuition"
+)
+
+// Valid indicates whether the value is a known member of the TaxProofItem enum.
+func (e TaxProofItem) Valid() bool {
+	switch e {
+	case TaxProofItemAll:
+		return true
+	case TaxProofItemElss:
+		return true
+	case TaxProofItemFixedDeposit:
+		return true
+	case TaxProofItemHomePrincipal:
+		return true
+	case TaxProofItemInfraBonds:
+		return true
+	case TaxProofItemLifeInsurance:
+		return true
+	case TaxProofItemNhb:
+		return true
+	case TaxProofItemNsc:
+		return true
+	case TaxProofItemNscInterest:
+		return true
+	case TaxProofItemNss:
+		return true
+	case TaxProofItemPension80ccc:
+		return true
+	case TaxProofItemPostOffice:
+		return true
+	case TaxProofItemPpf:
+		return true
+	case TaxProofItemTuition:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaxProofParticularsMissing.
 const (
 	TaxProofParticularsMissingAddress  TaxProofParticularsMissing = "address"
@@ -4437,6 +4491,7 @@ const (
 	HomeLoan    TaxProofSection = "home_loan"
 	Hra         TaxProofSection = "hra"
 	Nps         TaxProofSection = "nps"
+	Previous    TaxProofSection = "previous"
 )
 
 // Valid indicates whether the value is a known member of the TaxProofSection enum.
@@ -4461,6 +4516,8 @@ func (e TaxProofSection) Valid() bool {
 	case Hra:
 		return true
 	case Nps:
+		return true
+	case Previous:
 		return true
 	default:
 		return false
@@ -9538,10 +9595,13 @@ type MyReimbursements struct {
 // MyTaxProofItem defines model for MyTaxProofItem.
 type MyTaxProofItem struct {
 	// Declared Indian rupees as a decimal string, like "40000.00".
-	Declared Rupees    `json:"declared"`
-	Proof    *TaxProof `json:"proof"`
+	Declared Rupees `json:"declared"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+	// Item For c80, the 80C item; null for every other section, and for the one c80 entry listed when no 80C item is declared.
+	Item  *TaxProofItem `json:"item"`
+	Proof *TaxProof     `json:"proof"`
+
+	// Section c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 }
 
@@ -9550,7 +9610,7 @@ type MyTaxProofs struct {
 	// DeadlinePassed The company's today is after proofsDue. Proofs may still be submitted and verified; runs whose month ends after proofsDue count verified amounts only.
 	DeadlinePassed bool `json:"deadlinePassed"`
 
-	// Items Every section, declared or not.
+	// Items Every section, declared or not; 80C as one entry per declared item (with a proof of the items as one made before Z-21f, if any), or a single entry with no item when none is declared; the previous employer's tax last.
 	Items []MyTaxProofItem `json:"items"`
 
 	// ProofsDue The window's proofs_due date, if a window is set.
@@ -13759,6 +13819,9 @@ type TaxProof struct {
 	Files []FileInfo         `json:"files"`
 	Id    openapi_types.UUID `json:"id"`
 
+	// Item For c80, the 80C item proved; null for every other section.
+	Item *TaxProofItem `json:"item"`
+
 	// Reason Payroll's reason for asking for information, rejecting, or verifying a lower amount.
 	Reason     *string    `json:"reason"`
 	ReviewedAt *time.Time `json:"reviewedAt"`
@@ -13766,7 +13829,7 @@ type TaxProof struct {
 	// Round Each submission is a round.
 	Round int `json:"round"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+	// Section c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 
 	// Status submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13819,6 +13882,9 @@ type TaxProofDetail struct {
 	History []TaxProofEvent    `json:"history"`
 	Id      openapi_types.UUID `json:"id"`
 
+	// Item For c80, the 80C item proved; null for every other section.
+	Item *TaxProofItem `json:"item"`
+
 	// Particulars For house rent and home-loan interest: the Form No. 124 particulars of the latest submitted declaration and those still missing (Z-21e); null for the other sections. Shown to the reviewer; a missing particular does not block a decision.
 	Particulars *TaxProofParticulars `json:"particulars"`
 
@@ -13830,7 +13896,7 @@ type TaxProofDetail struct {
 	// Round Each submission is a round.
 	Round int `json:"round"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+	// Section c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 
 	// Status submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13862,6 +13928,9 @@ type TaxProofEvent struct {
 
 // TaxProofEventAction defines model for TaxProofEvent.Action.
 type TaxProofEventAction string
+
+// TaxProofItem The 80C item a c80 proof is for, named as in the declaration's section80C (Z-21f). all is a proof of the 80C items as one, kept from before Z-21f; none is submitted again.
+type TaxProofItem string
 
 // TaxProofParticulars defines model for TaxProofParticulars.
 type TaxProofParticulars struct {
@@ -13910,11 +13979,14 @@ type TaxProofQueueItem struct {
 	Employee RunPeople `json:"employee"`
 
 	// Files Files in the current round.
-	Files      int                `json:"files"`
-	Id         openapi_types.UUID `json:"id"`
-	ReviewedAt *time.Time         `json:"reviewedAt"`
+	Files int                `json:"files"`
+	Id    openapi_types.UUID `json:"id"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+	// Item For c80, the 80C item; null otherwise.
+	Item       *TaxProofItem `json:"item"`
+	ReviewedAt *time.Time    `json:"reviewedAt"`
+
+	// Section c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 
 	// Status submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13936,7 +14008,7 @@ type TaxProofReviewer struct {
 	Name string             `json:"name"`
 }
 
-// TaxProofSection c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+// TaxProofSection c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
 type TaxProofSection string
 
 // TaxProofStatus submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13950,7 +14022,10 @@ type TaxProofSubmit struct {
 	// FileIds Ready files of purpose tax_proof the caller uploaded and has not attached elsewhere.
 	FileIds []openapi_types.UUID `json:"fileIds"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
+	// Item Required for c80 (an item other than all), and left out for every other section (422 /item).
+	Item *TaxProofItem `json:"item,omitempty"`
+
+	// Section c80 is an 80C item, named by the proof's item (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21); previous the tax an earlier employer this year deducted (Form No. 122, Z-21f), proved under either regime. Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 }
 

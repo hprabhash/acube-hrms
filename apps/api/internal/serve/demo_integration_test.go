@@ -400,9 +400,10 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatalf("Arjun's documents: %+v", arjunDocs)
 	}
 
-	// Demo tax proofs (IMP-137): five, in every state, each with its generated files; the computed
-	// December run is not stale (proofs are due after it).
-	if got := e.Count(`SELECT (string_agg(section || ':' || status || ':' || coalesce(verified_amount::text, '-'), ',' ORDER BY employee_id, section) = 'c80:verified:125000.00,hra:needs_info:-,c80:submitted:-,d80e:verified:25000.00,hra:rejected:-')::int
+	// Demo tax proofs (IMP-137): eight, in every state, each with its generated files, the 80C ones
+	// per item (Z-21f); the computed December run is not stale (proofs are due after it).
+	if got := e.Count(`SELECT (string_agg(section || '/' || item || ':' || status || ':' || coalesce(verified_amount::text, '-'), ',' ORDER BY employee_id, section, item) =
+		'c80/elss:verified:40000.00,c80/life_insurance:verified:25000.00,c80/ppf:verified:60000.00,hra/:needs_info:-,c80/ppf:submitted:-,c80/tuition:submitted:-,d80e/:verified:25000.00,hra/:rejected:-')::int
 		FROM tax_proofs WHERE tenant_id = $1`, apitest.TenantA); got != 1 {
 		t.Fatal("demo tax proofs are not in every state")
 	}

@@ -1,7 +1,8 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // Tax proofs against the real API (TAX-002; IMP-137, IMP-138): Tara declares PPF under the old
-// regime and submits her declaration; on the Proofs tab she uploads a proof of 80C and submits it;
+// regime and submits her declaration; on the Proofs tab she uploads a proof of her PPF (an 80C item,
+// Z-21f) and submits it;
 // Pooja Payroll asks her for more; Tara submits again with a lower amount and another file; Pooja
 // opens the documents, downloads the file and verifies the lower of the proof and the declared
 // amount; Tara sees it verified. The uploads go through the web origin to the local storage
@@ -44,9 +45,9 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
 
   // The Proofs tab: 80C is declared and not submitted; she uploads and submits ₹50,000.
   await tm.getByRole("navigation", { name: "My payroll" }).getByRole("link", { name: "Proofs" }).click();
-  const c80 = tm.getByRole("article", { name: "80C (all except PF)" });
+  const c80 = tm.getByRole("article", { name: "80C · Public Provident Fund (PPF)" });
   await expect(c80.getByText("Not submitted")).toBeVisible({ timeout: 15_000 });
-  await c80.getByLabel("Proof amount for 80C (all except PF)").fill("50000");
+  await c80.getByLabel("Proof amount for 80C · Public Provident Fund (PPF)").fill("50000");
   const first = `ppf-passbook-${run}.pdf`;
   await c80.getByLabel(/Upload documents/).setInputFiles({ name: first, mimeType: "application/pdf", buffer: samplePdf("PPF passbook") });
   await expect(c80.getByText("Ready to submit", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
@@ -58,8 +59,8 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   const pay = await as(browser, `pay@${domain}`);
   const pm = pay.getByRole("main");
   await pay.goto("/payroll/proofs");
-  await pm.getByRole("button", { name: "Review Tara T 80C (all except PF)" }).click({ timeout: 15_000 });
-  let sheet = pay.getByRole("dialog", { name: "80C (all except PF)" });
+  await pm.getByRole("button", { name: "Review Tara T 80C · Public Provident Fund (PPF)" }).click({ timeout: 15_000 });
+  let sheet = pay.getByRole("dialog", { name: "80C · Public Provident Fund (PPF)" });
   await expect(sheet.getByText("Submitted ₹50,000 · round 1")).toBeVisible({ timeout: 15_000 });
   await sheet.getByRole("button", { name: "Ask for info" }).click();
   const ask = pay.getByRole("dialog", { name: "Ask Tara T for more" });
@@ -70,7 +71,7 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   // Tara reads the note and submits again: ₹48,000 with another file.
   await tara.reload();
   await expect(c80.getByText("The passbook page with the April deposit is missing.")).toBeVisible({ timeout: 15_000 });
-  await c80.getByLabel("Proof amount for 80C (all except PF)").fill("48000");
+  await c80.getByLabel("Proof amount for 80C · Public Provident Fund (PPF)").fill("48000");
   const second = `ppf-passbook-april-${run}.pdf`;
   await c80.getByLabel(/Upload documents/).setInputFiles({ name: second, mimeType: "application/pdf", buffer: samplePdf("PPF passbook, April") });
   await expect(c80.getByText("Ready to submit", { exact: true }).first()).toBeVisible({ timeout: 30_000 });
@@ -79,8 +80,8 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
 
   // Pooja checks the new round's file and verifies the lower of the proof and the declared amount.
   await pay.reload();
-  await pm.getByRole("button", { name: "Review Tara T 80C (all except PF)" }).click({ timeout: 15_000 });
-  sheet = pay.getByRole("dialog", { name: "80C (all except PF)" });
+  await pm.getByRole("button", { name: "Review Tara T 80C · Public Provident Fund (PPF)" }).click({ timeout: 15_000 });
+  sheet = pay.getByRole("dialog", { name: "80C · Public Provident Fund (PPF)" });
   await expect(sheet.getByText("Submitted again ₹48,000 · round 2")).toBeVisible({ timeout: 15_000 });
   await expect(sheet.getByText("Proof is lower than declared")).toBeVisible();
   await sheet.getByRole("tab", { name: "Documents" }).click();
@@ -95,5 +96,5 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   await tara.reload();
   await expect(c80.getByText("Verified. Ask payroll to undo it if you need to change it.")).toBeVisible({ timeout: 15_000 });
   await expect(c80).toContainText("₹48,000");
-  await expect(c80.getByLabel("Proof amount for 80C (all except PF)")).toHaveCount(0);
+  await expect(c80.getByLabel("Proof amount for 80C · Public Provident Fund (PPF)")).toHaveCount(0);
 });

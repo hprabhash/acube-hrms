@@ -101,7 +101,7 @@ func TestForm124Particulars(t *testing.T) {
 		t.Fatalf("lender complete: %+v", p)
 	}
 	// Other sections have none.
-	if p := got(apitest.JSON[taxProof](t, submitProof(e, a, "c80", "100000.00", e.UploadFor(a, "tax_proof", "PPF.pdf", "application/pdf", apitest.SamplePDF("PPF (sample)"))), 201).ID); p != nil {
+	if p := got(apitest.JSON[taxProof](t, submitProof(e, a, "c80:ppf", "100000.00", e.UploadFor(a, "tax_proof", "PPF.pdf", "application/pdf", apitest.SamplePDF("PPF (sample)"))), 201).ID); p != nil {
 		t.Fatalf("80C: %+v", p)
 	}
 }

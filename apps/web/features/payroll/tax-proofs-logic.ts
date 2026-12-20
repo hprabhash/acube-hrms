@@ -24,8 +24,38 @@ export const SECTION_WORDS: Record<Section, { label: string; hint: string }> = {
   d80e: { label: "80E", hint: "Lender's interest certificate for the education loan" },
   d80g: { label: "80G", hint: "Donation receipts with the trust's PAN" },
   nps: { label: "NPS 80CCD(1B)", hint: "NPS contribution statement (Tier I)" },
+  previous: { label: "Previous employer's tax (Form 122)", hint: "Your earlier employer's Form 130 or salary statement for this year" },
 };
 export const SECTIONS = Object.keys(SECTION_WORDS) as Section[];
+
+// The declaration's 80C items, in its order; an 80C proof is for one of them (Z-21f).
+export const ITEMS_80C: { key: keyof Schemas["TaxDeclarationValues"]["section80C"]; label: string; hint?: string }[] = [
+  { key: "fixedDeposit", label: "5-year fixed deposit in a scheduled bank" },
+  {
+    key: "tuition",
+    label: "Children's tuition fees",
+    hint: "Up to 2 children",
+  },
+  { key: "nsc", label: "National Savings Certificate (NSC)" },
+  { key: "nss", label: "National Savings Scheme (NSS)" },
+  { key: "postOffice", label: "Post Office savings scheme" },
+  { key: "infraBonds", label: "Infrastructure bonds" },
+  { key: "nscInterest", label: "Interest on NSC reinvested" },
+  { key: "lifeInsurance", label: "Life insurance premium" },
+  { key: "elss", label: "Mutual funds (ELSS)" },
+  { key: "nhb", label: "NHB scheme" },
+  { key: "homePrincipal", label: "Principal repayment on housing loan" },
+  { key: "ppf", label: "Public Provident Fund (PPF)" },
+  { key: "pension80ccc", label: "80CCC · Contribution to pension fund" },
+];
+
+/** The words of a proof: an 80C proof by its item, the earlier employer's tax, or the section (Z-21f). */
+export function proofWords(section: Section, item: Schemas["TaxProofItem"] | null | undefined): { label: string; hint: string } {
+  if (section !== "c80" || !item) return SECTION_WORDS[section];
+  if (item === "all") return { label: "80C · all items as one", hint: "A proof of every 80C item together, from before proofs were per item" };
+  const it = ITEMS_80C.find((x) => x.key === item);
+  return { label: `80C · ${it?.label ?? item}`, hint: it?.hint ?? "Statement, receipt or certificate for this item" };
+}
 
 const STATUS: Record<ItemState, [string, Tone]> = {
   submitted: ["Under review", "info"],

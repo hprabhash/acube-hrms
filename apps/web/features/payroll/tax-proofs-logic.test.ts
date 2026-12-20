@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@acube/api-client";
 import {
+  proofWords,
   deadlineWords,
   eventWords,
   inSegment,
@@ -25,6 +26,7 @@ const proof = (over: Partial<Proof> = {}): Proof => ({
   employee: { id: "e1", code: "ATS-000001", name: "Asha A" },
   taxYear: 2026,
   section: "c80",
+  item: "ppf",
   declared: "150000.00",
   claimed: "150000.00",
   verified: null,
@@ -37,7 +39,7 @@ const proof = (over: Partial<Proof> = {}): Proof => ({
   files: [],
   ...over,
 });
-const item = (section: Item["section"], declared: string, p: Proof | null = null): Item => ({ section, declared, proof: p });
+const item = (section: Item["section"], declared: string, p: Proof | null = null): Item => ({ section, item: section === "c80" ? "ppf" : null, declared, proof: p });
 
 describe("itemState and progress", () => {
   it("names each item's state from its declared amount and proof", () => {
@@ -78,6 +80,13 @@ describe("statusWords", () => {
     expect(SECTION_WORDS.nps.label).toBe("NPS 80CCD(1B)");
     expect(Object.values(SECTION_WORDS).some((w) => "tds" in w)).toBe(false);
   });
+  it("names an 80C proof by its item and the earlier employer's tax (Z-21f)", () => {
+    expect(proofWords("c80", "ppf").label).toBe("80C · Public Provident Fund (PPF)");
+    expect(proofWords("c80", "all").label).toBe("80C · all items as one");
+    expect(proofWords("c80", null).label).toBe("80C (all except PF)");
+    expect(proofWords("hra", null)).toEqual(SECTION_WORDS.hra);
+    expect(proofWords("previous", null).label).toBe("Previous employer's tax (Form 122)");
+  });
 });
 
 describe("deadlineWords", () => {
@@ -112,6 +121,7 @@ describe("the queue", () => {
   const row: Schemas["TaxProofQueueItem"] = {
     id: "p1",
     employee: { id: "e1", code: "ATS-000042", name: "Farhan Ahmed" },
+    item: null,
     branch: "Coimbatore",
     section: "hra",
     declared: "216000.00",

@@ -32,29 +32,11 @@ import {
   type TaxEstimate,
 } from "./payroll-client";
 import { money, paise, rupees } from "./payroll-logic";
+import { ITEMS_80C } from "./tax-proofs-logic";
 
 type V = TaxDeclarationValues;
-type C80 = keyof V["section80C"];
 
-export const ITEMS_80C: { key: C80; label: string; hint?: string }[] = [
-  { key: "fixedDeposit", label: "5-year fixed deposit in a scheduled bank" },
-  {
-    key: "tuition",
-    label: "Children's tuition fees",
-    hint: "Up to 2 children",
-  },
-  { key: "nsc", label: "National Savings Certificate (NSC)" },
-  { key: "nss", label: "National Savings Scheme (NSS)" },
-  { key: "postOffice", label: "Post Office savings scheme" },
-  { key: "infraBonds", label: "Infrastructure bonds" },
-  { key: "nscInterest", label: "Interest on NSC reinvested" },
-  { key: "lifeInsurance", label: "Life insurance premium" },
-  { key: "elss", label: "Mutual funds (ELSS)" },
-  { key: "nhb", label: "NHB scheme" },
-  { key: "homePrincipal", label: "Principal repayment on housing loan" },
-  { key: "ppf", label: "Public Provident Fund (PPF)" },
-  { key: "pension80ccc", label: "80CCC · Contribution to pension fund" },
-];
+export { ITEMS_80C }; // Z-21f: shared with the proof cards; the list lives in tax-proofs-logic.
 type Other = Required<V["otherDeductions"]>;
 type OtherAmount = "d80dSelf" | "d80dParents" | "d80dd" | "d80ddb" | "d80e" | "d80g" | "nps";
 type OtherFlag = "d80dParentsSenior" | "d80ddSevere" | "d80ddbSenior";

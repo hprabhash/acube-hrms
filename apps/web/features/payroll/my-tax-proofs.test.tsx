@@ -27,6 +27,7 @@ const proof = (over: Partial<Proof>): Proof => ({
   employee: { id: "e1", code: "ATS-000102", name: "Divya Natarajan" },
   taxYear: 2026,
   section: "c80",
+  item: "elss",
   declared: "150000.00",
   claimed: "150000.00",
   verified: null,
@@ -46,13 +47,13 @@ const MINE: Mine = {
   deadlinePassed: false,
   yearClosed: false,
   items: [
-    { section: "c80", declared: "150000.00", proof: proof({}) },
-    { section: "hra", declared: "300000.00", proof: proof({ id: "p2", section: "hra", declared: "300000.00", claimed: "300000.00", status: "needs_info", reason: "Two of the twelve rent receipts are missing.", files: [file("f2", "rent.pdf")] }) },
-    { section: "home_loan", declared: "200000.00", proof: proof({ id: "p3", section: "home_loan", declared: "200000.00", claimed: "186400.00", status: "verified", verified: "180000.00", reason: "One instalment falls in the next tax year." }) },
-    { section: "d80dd", declared: "75000.00", proof: proof({ id: "p4", section: "d80dd", declared: "75000.00", claimed: "75000.00", status: "rejected", reason: "The certificate is not self-attested." }) },
-    { section: "d80ddb", declared: "0.00", proof: null },
-    { section: "d80e", declared: "30000.00", proof: null },
-    { section: "d80g", declared: "0.00", proof: null },
+    { section: "c80", item: "elss", declared: "150000.00", proof: proof({}) },
+    { section: "hra", item: null, declared: "300000.00", proof: proof({ id: "p2", section: "hra", item: null, declared: "300000.00", claimed: "300000.00", status: "needs_info", reason: "Two of the twelve rent receipts are missing.", files: [file("f2", "rent.pdf")] }) },
+    { section: "home_loan", item: null, declared: "200000.00", proof: proof({ id: "p3", section: "home_loan", item: null, declared: "200000.00", claimed: "186400.00", status: "verified", verified: "180000.00", reason: "One instalment falls in the next tax year." }) },
+    { section: "d80dd", item: null, declared: "75000.00", proof: proof({ id: "p4", section: "d80dd", item: null, declared: "75000.00", claimed: "75000.00", status: "rejected", reason: "The certificate is not self-attested." }) },
+    { section: "d80ddb", item: null, declared: "0.00", proof: null },
+    { section: "d80e", item: null, declared: "30000.00", proof: null },
+    { section: "d80g", item: null, declared: "0.00", proof: null },
   ],
 };
 
@@ -82,7 +83,7 @@ describe("MyTaxProofs", () => {
     expect(screen.getByText("Proofs due 15 Feb 2027 · 62 days left")).toBeTruthy();
     expect(screen.getByText(/After 15 Feb 2027, payroll counts only verified amounts/)).toBeTruthy();
 
-    const c80 = card("80C (all except PF)");
+    const c80 = card("80C · Mutual funds (ELSS)");
     expect(within(c80).getByText("Under review")).toBeTruthy();
     expect(within(c80).getByText("₹1,50,000")).toBeTruthy();
     expect(within(c80).getByText("–")).toBeTruthy();
@@ -116,10 +117,30 @@ describe("MyTaxProofs", () => {
     expect(within(loan).getByText("Verified. Ask payroll to undo it if you need to change it.")).toBeTruthy();
     expect(within(card("80DD")).getByText("The certificate is not self-attested.")).toBeTruthy();
     // Under review: the form is behind "Replace proof".
-    const c80 = card("80C (all except PF)");
+    const c80 = card("80C · Mutual funds (ELSS)");
     expect(within(c80).queryByLabelText(/Proof amount/)).toBeNull();
     await userEvent.click(within(c80).getByRole("button", { name: "Replace proof" }));
-    expect((within(c80).getByLabelText("Proof amount for 80C (all except PF)") as HTMLInputElement).value).toBe("150000");
+    expect((within(c80).getByLabelText("Proof amount for 80C · Mutual funds (ELSS)") as HTMLInputElement).value).toBe("150000");
+  });
+
+  it("draws a card per declared 80C item and one for the earlier employer's tax, each submitted with its item (Z-21f)", async () => {
+    const mine: Mine = { ...MINE, items: [
+      { section: "c80", item: "elss", declared: "50000.00", proof: null },
+      { section: "c80", item: "ppf", declared: "100000.00", proof: null },
+      { section: "previous", item: null, declared: "100000.00", proof: null },
+    ] };
+    const { api, calls } = fake((c) => (c.url === "/me/tax-proofs" && c.method === "POST" ? [201, proof({ id: "p9", item: "ppf", declared: "100000.00", claimed: "100000.00" })] : undefined), mine);
+    render(<MyTaxProofs api={api} today="2026-12-15" putFetch={stored()} />);
+    const ppf = await screen.findByRole("article", { name: "80C · Public Provident Fund (PPF)" });
+    expect(within(card("80C · Mutual funds (ELSS)")).getByText("₹50,000")).toBeTruthy();
+    expect(within(card("Previous employer's tax (Form 122)")).getByText("₹1,00,000")).toBeTruthy();
+    await userEvent.type(within(ppf).getByLabelText("Proof amount for 80C · Public Provident Fund (PPF)"), "100000");
+    await userEvent.upload(within(ppf).getByLabelText(/Upload documents/), new File(["%PDF"], "ppf.pdf", { type: "application/pdf" }));
+    const submit = within(ppf).getByRole("button", { name: "Submit proof" });
+    await waitFor(() => expect((submit as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(submit);
+    await waitFor(() => expect(calls.some((c) => c.url === "/me/tax-proofs" && c.method === "POST")).toBe(true));
+    expect(calls.find((c) => c.url === "/me/tax-proofs" && c.method === "POST")!.body).toEqual({ section: "c80", item: "ppf", claimed: "100000.00", fileIds: ["f9"] });
   });
 
   it("uploads a file, then submits the amount with it", async () => {
@@ -181,7 +202,7 @@ describe("MyTaxProofs", () => {
   it("downloads a file of the current round", async () => {
     const open = vi.fn();
     render(<MyTaxProofs api={fake().api} today="2026-12-15" openUrl={open} />);
-    const c80 = await screen.findByRole("article", { name: "80C (all except PF)" });
+    const c80 = await screen.findByRole("article", { name: "80C · Mutual funds (ELSS)" });
     await userEvent.click(within(c80).getByRole("button", { name: "Download ELSS statement.pdf" }));
     await waitFor(() => expect(open).toHaveBeenCalledWith("http://web.test/api/storage/local?k=f1"));
   });

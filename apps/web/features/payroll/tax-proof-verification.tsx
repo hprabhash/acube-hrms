@@ -38,7 +38,7 @@ import {
   type TaxProofDetail,
   type TaxProofQueueItem,
 } from "./tax-proofs-client";
-import { daysBetween, eventWords, inSegment, matches, plural, proofRefusal, SECTION_WORDS, SECTIONS, SEGMENTS, statusWords, verifyCap, wholeRupees, type Section, type Segment } from "./tax-proofs-logic";
+import { daysBetween, eventWords, inSegment, matches, plural, proofRefusal, proofWords, SECTION_WORDS, SECTIONS, SEGMENTS, statusWords, verifyCap, wholeRupees, type Section, type Segment } from "./tax-proofs-logic";
 
 type Row = TaxProofQueueItem;
 type Props = {
@@ -252,7 +252,7 @@ function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, s
             </thead>
             <tbody>
               {shown.map((r) => {
-                const label = SECTION_WORDS[r.section].label;
+                const label = proofWords(r.section, r.item).label;
                 const lower = paise(r.claimed) < paise(r.declared);
                 return (
                   <tr key={r.id} className="border-b border-ac-border last:border-b-0 hover:bg-ac-hover">
@@ -380,7 +380,7 @@ function ProofSheet({
   const [tab, setTab] = useState<Tab>("proof");
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  const label = SECTION_WORDS[row.section].label;
+  const label = proofWords(row.section, row.item).label;
   const cap = verifyCap(row);
   const status = state.kind === "ok" ? state.data.status : row.status;
 
@@ -656,7 +656,7 @@ function ReasonDialog({ api, kind, row, onClose, onDone }: { api: ApiClient; kin
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const label = SECTION_WORDS[row.section].label;
+  const label = proofWords(row.section, row.item).label;
   async function submit() {
     setTried(true);
     setProblem(null);
@@ -693,7 +693,7 @@ function LowerDialog({ api, row, onClose, onDone }: { api: ApiClient; row: Row; 
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const label = SECTION_WORDS[row.section].label;
+  const label = proofWords(row.section, row.item).label;
   const value = wholeRupees(amount);
   const amountError = !value ? "Enter an amount above nil, in whole rupees, or reject the proof." : paise(value) > paise(cap) ? `Verify at most ${money(cap)}, the lower of the proof and the declared amount.` : undefined;
   const reasonNeeded = !!value && paise(value) < paise(cap);
