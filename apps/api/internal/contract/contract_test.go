@@ -237,9 +237,9 @@ func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	// createSalaryStructureFromTemplate the 48th; IMP-168: createAccessory and issueAccessory the 49th and 50th; IMP-176:
 	// createPolicyDocument and publishPolicyVersion the 51st and 52nd; IMP-180: createSavedReport the 53rd;
 	// IMP-182: openAppraisalCycle the 54th; IMP-185: createErasureRequest the 55th; IMP-239 (Z-12):
-	// createRole the 56th.
-	if len(c.idempotent) != 60 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 60 (59 tenant creates, with createRole since IMP-239 and the statutory rule version, rule confirmation and format confirmation since Z-20, and createTenant)", len(c.idempotent))
+	// createRole the 56th. Z-22c (IMP-251): addMyFamilyMember and addEmployeeFamilyMember.
+	if len(c.idempotent) != 62 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 62 (61 tenant creates, with createRole since IMP-239, the statutory rule version, rule confirmation and format confirmation since Z-20 and the two family member adds since Z-22c, and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string

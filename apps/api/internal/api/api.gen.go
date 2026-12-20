@@ -771,6 +771,42 @@ func (e BankAdviceIntegrationFormat) Valid() bool {
 	}
 }
 
+// Defines values for BloodGroup.
+const (
+	BloodGroupA   BloodGroup = "A+"
+	BloodGroupA1  BloodGroup = "A-"
+	BloodGroupAB  BloodGroup = "AB+"
+	BloodGroupAB1 BloodGroup = "AB-"
+	BloodGroupB   BloodGroup = "B+"
+	BloodGroupB1  BloodGroup = "B-"
+	BloodGroupO   BloodGroup = "O+"
+	BloodGroupO1  BloodGroup = "O-"
+)
+
+// Valid indicates whether the value is a known member of the BloodGroup enum.
+func (e BloodGroup) Valid() bool {
+	switch e {
+	case BloodGroupA:
+		return true
+	case BloodGroupA1:
+		return true
+	case BloodGroupAB:
+		return true
+	case BloodGroupAB1:
+		return true
+	case BloodGroupB:
+		return true
+	case BloodGroupB1:
+		return true
+	case BloodGroupO:
+		return true
+	case BloodGroupO1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeStatus.
 const (
 	ChangeStatusApproved  ChangeStatus = "approved"
@@ -1638,6 +1674,36 @@ func (e ExitTermsTier) Valid() bool {
 	}
 }
 
+// Defines values for FamilyRelation.
+const (
+	FamilyRelationChild   FamilyRelation = "child"
+	FamilyRelationFather  FamilyRelation = "father"
+	FamilyRelationMother  FamilyRelation = "mother"
+	FamilyRelationOther   FamilyRelation = "other"
+	FamilyRelationSibling FamilyRelation = "sibling"
+	FamilyRelationSpouse  FamilyRelation = "spouse"
+)
+
+// Valid indicates whether the value is a known member of the FamilyRelation enum.
+func (e FamilyRelation) Valid() bool {
+	switch e {
+	case FamilyRelationChild:
+		return true
+	case FamilyRelationFather:
+		return true
+	case FamilyRelationMother:
+		return true
+	case FamilyRelationOther:
+		return true
+	case FamilyRelationSibling:
+		return true
+	case FamilyRelationSpouse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileInfoRejectionReason.
 const (
 	RejectedChecksumMismatch FileInfoRejectionReason = "checksum_mismatch"
@@ -2403,6 +2469,27 @@ func (e NightConsentCreateAction) Valid() bool {
 	case Give:
 		return true
 	case Revoke:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NominationPurpose.
+const (
+	NominationPurposeEpf            NominationPurpose = "epf"
+	NominationPurposeGratuity       NominationPurpose = "gratuity"
+	NominationPurposeGroupInsurance NominationPurpose = "group_insurance"
+)
+
+// Valid indicates whether the value is a known member of the NominationPurpose enum.
+func (e NominationPurpose) Valid() bool {
+	switch e {
+	case NominationPurposeEpf:
+		return true
+	case NominationPurposeGratuity:
+		return true
+	case NominationPurposeGroupInsurance:
 		return true
 	default:
 		return false
@@ -6613,6 +6700,9 @@ type BankChangeInput struct {
 	MakePrimary   *bool       `json:"makePrimary,omitempty"`
 }
 
+// BloodGroup defines model for BloodGroup.
+type BloodGroup string
+
 // BonusRule defines model for BonusRule.
 type BonusRule struct {
 	// CalculationFloor Indian rupees as a decimal string, like "40000.00".
@@ -8148,6 +8238,60 @@ type ExitTermsTier string
 // ExternalKey 2 to 10 capital letters, digits or underscores, starting with a letter; unique in the company.
 type ExternalKey = string
 
+// Family defines model for Family.
+type Family struct {
+	// CanVerify The caller may verify the nominations (HR managing the records; never the employee).
+	CanVerify  bool               `json:"canVerify"`
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Members    []FamilyMember     `json:"members"`
+
+	// Nominations One for each purpose, in the order EPF, gratuity, group insurance.
+	Nominations []Nomination `json:"nominations"`
+}
+
+// FamilyMember defines model for FamilyMember.
+type FamilyMember struct {
+	Address    *string            `json:"address"`
+	BirthDate  openapi_types.Date `json:"birthDate"`
+	BloodGroup *BloodGroup        `json:"bloodGroup"`
+	FullName   string             `json:"fullName"`
+	Gender     *Gender            `json:"gender"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Minor Under 18 on the company's today; a nominee who is a minor needs a guardian.
+	Minor       bool    `json:"minor"`
+	Mobile      *string `json:"mobile"`
+	Nationality *string `json:"nationality"`
+
+	// NominatedFor The purposes this member is nominated for; a nominee is not removed (409 nominated).
+	NominatedFor []NominationPurpose `json:"nominatedFor"`
+	Profession   *string             `json:"profession"`
+	Relation     FamilyRelation      `json:"relation"`
+
+	// Version Send it back as If-Match ("1") to change or remove the member.
+	Version int `json:"version"`
+}
+
+// FamilyMemberWrite defines model for FamilyMemberWrite.
+type FamilyMemberWrite struct {
+	Address *string `json:"address"`
+
+	// BirthDate On or before the company's today (422 /birthDate).
+	BirthDate  openapi_types.Date `json:"birthDate"`
+	BloodGroup *BloodGroup        `json:"bloodGroup"`
+	FullName   string             `json:"fullName"`
+	Gender     *Gender            `json:"gender"`
+
+	// Mobile Digits, spaces, brackets and hyphens, 6 to 20, with an optional leading + (422 /mobile).
+	Mobile      *string        `json:"mobile"`
+	Nationality *string        `json:"nationality"`
+	Profession  *string        `json:"profession"`
+	Relation    FamilyRelation `json:"relation"`
+}
+
+// FamilyRelation defines model for FamilyRelation.
+type FamilyRelation string
+
 // FeedAnnouncement A published post addressed to the caller.
 type FeedAnnouncement struct {
 	Audience    AnnouncementAudience `json:"audience"`
@@ -8321,6 +8465,20 @@ type GratuityForfeiture struct {
 
 // GratuityForfeitureGround SS Code s.53(6): damage (an act, wilful omission or negligence causing damage or loss to the employer's property; forfeited to the extent of the loss), misconduct (riotous or disorderly conduct or violence) or moral_turpitude (an offence involving moral turpitude in the course of employment).
 type GratuityForfeitureGround string
+
+// GratuityNominee defines model for GratuityNominee.
+type GratuityNominee struct {
+	FullName         string  `json:"fullName"`
+	GuardianName     *string `json:"guardianName"`
+	GuardianRelation *string `json:"guardianRelation"`
+
+	// Minor A minor's share is deposited with the authority, not paid to them (Central Rules r.31).
+	Minor    bool           `json:"minor"`
+	Relation FamilyRelation `json:"relation"`
+
+	// SharePercent A share from 0.01 to 100 as a decimal string, like "60.00".
+	SharePercent Share `json:"sharePercent"`
+}
 
 // GratuityReport defines model for GratuityReport.
 type GratuityReport struct {
@@ -9820,6 +9978,61 @@ type NightSafeguardsPut struct {
 type NoPanRule struct {
 	// Percent A percentage from 0 to 100 as a decimal string, like "50.00".
 	Percent Percent2 `json:"percent"`
+}
+
+// Nomination defines model for Nomination.
+type Nomination struct {
+	// Nominees Empty when there is no nomination for the purpose.
+	Nominees []Nominee `json:"nominees"`
+
+	// Purpose EPF, gratuity (SS Code s.55, Form III) or group insurance.
+	Purpose     NominationPurpose `json:"purpose"`
+	SubmittedAt *time.Time        `json:"submittedAt"`
+
+	// SubmittedBy The name of who saved it.
+	SubmittedBy *string    `json:"submittedBy"`
+	VerifiedAt  *time.Time `json:"verifiedAt"`
+	VerifiedBy  *string    `json:"verifiedBy"`
+
+	// VerifyBy While unverified, the day HR is to verify and return the form by: 30 days after it was submitted (Central Rules r.32(3); a provisional default for all three purposes).
+	VerifyBy *openapi_types.Date `json:"verifyBy"`
+}
+
+// NominationPurpose EPF, gratuity (SS Code s.55, Form III) or group insurance.
+type NominationPurpose string
+
+// NominationWrite defines model for NominationWrite.
+type NominationWrite struct {
+	// Nominees The whole nomination for the purpose, replacing the one before: each member once, the shares adding up to 100 (422 /nominees). An empty list removes the nomination.
+	Nominees []NomineeWrite `json:"nominees"`
+}
+
+// Nominee defines model for Nominee.
+type Nominee struct {
+	FamilyMemberId   openapi_types.UUID `json:"familyMemberId"`
+	FullName         string             `json:"fullName"`
+	GuardianName     *string            `json:"guardianName"`
+	GuardianRelation *string            `json:"guardianRelation"`
+	Minor            bool               `json:"minor"`
+	Relation         FamilyRelation     `json:"relation"`
+
+	// SharePercent A share from 0.01 to 100 as a decimal string, like "60.00".
+	SharePercent Share `json:"sharePercent"`
+}
+
+// NomineeWrite defines model for NomineeWrite.
+type NomineeWrite struct {
+	// FamilyMemberId One of the employee's own family members (422 /nominees/{i}/familyMemberId).
+	FamilyMemberId openapi_types.UUID `json:"familyMemberId"`
+
+	// GuardianName Required for a nominee under 18 (422 /nominees/{i}/guardianName).
+	GuardianName *string `json:"guardianName"`
+
+	// GuardianRelation The guardian's relation to the nominee; required with a guardian (422 /nominees/{i}/guardianRelation).
+	GuardianRelation *string `json:"guardianRelation"`
+
+	// SharePercent A share from 0.01 to 100 as a decimal string, like "60.00".
+	SharePercent Share `json:"sharePercent"`
 }
 
 // Notification defines model for Notification.
@@ -12972,6 +13185,9 @@ type Settlement struct {
 	// GratuityInterest Simple interest on gratuity paid after its due date (SS Code s.56(4)), at the company's rate.
 	GratuityInterest Rupees `json:"gratuityInterest"`
 
+	// GratuityNominees On a death, the employee's gratuity nominees with their shares, to whom the gratuity is paid (SS Code s.53(2), s.55; Z-22c); a minor's share is deposited with the authority. Empty on any other exit, or when there is no nomination (the gratuity then goes to the heirs).
+	GratuityNominees []GratuityNominee `json:"gratuityNominees"`
+
 	// GratuityReview Gratuity turns on the fifth-year rule and attendance cannot show the days.
 	GratuityReview       bool    `json:"gratuityReview"`
 	GratuityReviewReason *string `json:"gratuityReviewReason"`
@@ -13072,6 +13288,9 @@ type SettlementDetail struct {
 
 	// GratuityInterest Simple interest on gratuity paid after its due date (SS Code s.56(4)), at the company's rate.
 	GratuityInterest Rupees `json:"gratuityInterest"`
+
+	// GratuityNominees On a death, the employee's gratuity nominees with their shares, to whom the gratuity is paid (SS Code s.53(2), s.55; Z-22c); a minor's share is deposited with the authority. Empty on any other exit, or when there is no nomination (the gratuity then goes to the heirs).
+	GratuityNominees []GratuityNominee `json:"gratuityNominees"`
 
 	// GratuityReview Gratuity turns on the fifth-year rule and attendance cannot show the days.
 	GratuityReview       bool    `json:"gratuityReview"`
@@ -13201,6 +13420,9 @@ type SettlementSummary struct {
 	// Status submitted (the employee resigned), accepted (their manager's step approved), confirmed (HR set the final terms; the employee is on notice), clearing (a team has acted), settling, settled and closed (the settlement, IMP-125), withdrawn (by the employee while submitted), cancelled (by HR while accepted, confirmed or clearing, before the final LWD has passed; the employee is back in the status they had before notice).
 	Status ExitStatus `json:"status"`
 }
+
+// Share A share from 0.01 to 100 as a decimal string, like "60.00".
+type Share = string
 
 // Shift defines model for Shift.
 type Shift struct {
@@ -15520,6 +15742,24 @@ type AttachEmployeeDocumentParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// AddEmployeeFamilyMemberParams defines parameters for AddEmployeeFamilyMember.
+type AddEmployeeFamilyMemberParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveEmployeeFamilyMemberParams defines parameters for RemoveEmployeeFamilyMember.
+type RemoveEmployeeFamilyMemberParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// UpdateEmployeeFamilyMemberParams defines parameters for UpdateEmployeeFamilyMember.
+type UpdateEmployeeFamilyMemberParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListLeaveAdjustmentsParams defines parameters for ListLeaveAdjustments.
 type ListLeaveAdjustmentsParams struct {
 	// Year The policy year (January to December). Default the current year in the company's time zone.
@@ -15881,6 +16121,24 @@ type AttachMyDocumentParams struct {
 type ResignMyExitParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// AddMyFamilyMemberParams defines parameters for AddMyFamilyMember.
+type AddMyFamilyMemberParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RemoveMyFamilyMemberParams defines parameters for RemoveMyFamilyMember.
+type RemoveMyFamilyMemberParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// UpdateMyFamilyMemberParams defines parameters for UpdateMyFamilyMember.
+type UpdateMyFamilyMemberParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
 }
 
 // EstimateMyGratuityParams defines parameters for EstimateMyGratuity.
@@ -16626,6 +16884,15 @@ type AttachEmployeeDocumentJSONRequestBody = EmployeeDocumentCreate
 // RejectEmployeeDocumentJSONRequestBody defines body for RejectEmployeeDocument for application/json ContentType.
 type RejectEmployeeDocumentJSONRequestBody = EmployeeDocumentReject
 
+// AddEmployeeFamilyMemberJSONRequestBody defines body for AddEmployeeFamilyMember for application/json ContentType.
+type AddEmployeeFamilyMemberJSONRequestBody = FamilyMemberWrite
+
+// UpdateEmployeeFamilyMemberJSONRequestBody defines body for UpdateEmployeeFamilyMember for application/json ContentType.
+type UpdateEmployeeFamilyMemberJSONRequestBody = FamilyMemberWrite
+
+// SaveEmployeeNominationJSONRequestBody defines body for SaveEmployeeNomination for application/json ContentType.
+type SaveEmployeeNominationJSONRequestBody = NominationWrite
+
 // AdjustLeaveBalanceJSONRequestBody defines body for AdjustLeaveBalance for application/json ContentType.
 type AdjustLeaveBalanceJSONRequestBody = LeaveAdjustmentCreate
 
@@ -16790,6 +17057,15 @@ type AttachMyDocumentJSONRequestBody = EmployeeDocumentCreate
 
 // ResignMyExitJSONRequestBody defines body for ResignMyExit for application/json ContentType.
 type ResignMyExitJSONRequestBody = ExitResign
+
+// AddMyFamilyMemberJSONRequestBody defines body for AddMyFamilyMember for application/json ContentType.
+type AddMyFamilyMemberJSONRequestBody = FamilyMemberWrite
+
+// UpdateMyFamilyMemberJSONRequestBody defines body for UpdateMyFamilyMember for application/json ContentType.
+type UpdateMyFamilyMemberJSONRequestBody = FamilyMemberWrite
+
+// SaveMyNominationJSONRequestBody defines body for SaveMyNomination for application/json ContentType.
+type SaveMyNominationJSONRequestBody = NominationWrite
 
 // UnlinkMyGoogleIdentityJSONRequestBody defines body for UnlinkMyGoogleIdentity for application/json ContentType.
 type UnlinkMyGoogleIdentityJSONRequestBody = ReauthRequest
@@ -17667,6 +17943,24 @@ type ServerInterface interface {
 	// VerifyEmployeeDocument Verify a document
 	// (POST /employees/{employeeId}/documents/{documentId}/verify)
 	VerifyEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID)
+	// GetEmployeeFamily An employee's family and nominations
+	// (GET /employees/{employeeId}/family)
+	GetEmployeeFamily(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// AddEmployeeFamilyMember Add a family member for an employee
+	// (POST /employees/{employeeId}/family/members)
+	AddEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params AddEmployeeFamilyMemberParams)
+	// RemoveEmployeeFamilyMember Remove an employee's family member
+	// (DELETE /employees/{employeeId}/family/members/{memberId})
+	RemoveEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, memberId openapi_types.UUID, params RemoveEmployeeFamilyMemberParams)
+	// UpdateEmployeeFamilyMember Change an employee's family member
+	// (PUT /employees/{employeeId}/family/members/{memberId})
+	UpdateEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, memberId openapi_types.UUID, params UpdateEmployeeFamilyMemberParams)
+	// SaveEmployeeNomination Save an employee's nomination for a purpose
+	// (PUT /employees/{employeeId}/family/nominations/{purpose})
+	SaveEmployeeNomination(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, purpose NominationPurpose)
+	// VerifyEmployeeNomination Verify a filed nomination
+	// (POST /employees/{employeeId}/family/nominations/{purpose}/verify)
+	VerifyEmployeeNomination(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, purpose NominationPurpose)
 	// InviteEmployee Invite to sign in
 	// (POST /employees/{employeeId}/invitation)
 	InviteEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
@@ -18084,6 +18378,21 @@ type ServerInterface interface {
 	// WithdrawMyExit Withdraw my resignation
 	// (POST /me/exit/withdraw)
 	WithdrawMyExit(w http.ResponseWriter, r *http.Request)
+	// GetMyFamily My family and nominations
+	// (GET /me/family)
+	GetMyFamily(w http.ResponseWriter, r *http.Request)
+	// AddMyFamilyMember Add a family member
+	// (POST /me/family/members)
+	AddMyFamilyMember(w http.ResponseWriter, r *http.Request, params AddMyFamilyMemberParams)
+	// RemoveMyFamilyMember Remove a family member
+	// (DELETE /me/family/members/{memberId})
+	RemoveMyFamilyMember(w http.ResponseWriter, r *http.Request, memberId openapi_types.UUID, params RemoveMyFamilyMemberParams)
+	// UpdateMyFamilyMember Change a family member
+	// (PUT /me/family/members/{memberId})
+	UpdateMyFamilyMember(w http.ResponseWriter, r *http.Request, memberId openapi_types.UUID, params UpdateMyFamilyMemberParams)
+	// SaveMyNomination Save my nomination for a purpose
+	// (PUT /me/family/nominations/{purpose})
+	SaveMyNomination(w http.ResponseWriter, r *http.Request, purpose NominationPurpose)
 	// UnlinkMyGoogleIdentity Unlink my Google account
 	// (DELETE /me/google-identity)
 	UnlinkMyGoogleIdentity(w http.ResponseWriter, r *http.Request)
@@ -19394,6 +19703,42 @@ func (_ Unimplemented) VerifyEmployeeDocument(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetEmployeeFamily An employee's family and nominations
+// (GET /employees/{employeeId}/family)
+func (_ Unimplemented) GetEmployeeFamily(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddEmployeeFamilyMember Add a family member for an employee
+// (POST /employees/{employeeId}/family/members)
+func (_ Unimplemented) AddEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params AddEmployeeFamilyMemberParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveEmployeeFamilyMember Remove an employee's family member
+// (DELETE /employees/{employeeId}/family/members/{memberId})
+func (_ Unimplemented) RemoveEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, memberId openapi_types.UUID, params RemoveEmployeeFamilyMemberParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateEmployeeFamilyMember Change an employee's family member
+// (PUT /employees/{employeeId}/family/members/{memberId})
+func (_ Unimplemented) UpdateEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, memberId openapi_types.UUID, params UpdateEmployeeFamilyMemberParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveEmployeeNomination Save an employee's nomination for a purpose
+// (PUT /employees/{employeeId}/family/nominations/{purpose})
+func (_ Unimplemented) SaveEmployeeNomination(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, purpose NominationPurpose) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyEmployeeNomination Verify a filed nomination
+// (POST /employees/{employeeId}/family/nominations/{purpose}/verify)
+func (_ Unimplemented) VerifyEmployeeNomination(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, purpose NominationPurpose) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // InviteEmployee Invite to sign in
 // (POST /employees/{employeeId}/invitation)
 func (_ Unimplemented) InviteEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
@@ -20225,6 +20570,36 @@ func (_ Unimplemented) ResignMyExit(w http.ResponseWriter, r *http.Request, para
 // WithdrawMyExit Withdraw my resignation
 // (POST /me/exit/withdraw)
 func (_ Unimplemented) WithdrawMyExit(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyFamily My family and nominations
+// (GET /me/family)
+func (_ Unimplemented) GetMyFamily(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddMyFamilyMember Add a family member
+// (POST /me/family/members)
+func (_ Unimplemented) AddMyFamilyMember(w http.ResponseWriter, r *http.Request, params AddMyFamilyMemberParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveMyFamilyMember Remove a family member
+// (DELETE /me/family/members/{memberId})
+func (_ Unimplemented) RemoveMyFamilyMember(w http.ResponseWriter, r *http.Request, memberId openapi_types.UUID, params RemoveMyFamilyMemberParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMyFamilyMember Change a family member
+// (PUT /me/family/members/{memberId})
+func (_ Unimplemented) UpdateMyFamilyMember(w http.ResponseWriter, r *http.Request, memberId openapi_types.UUID, params UpdateMyFamilyMemberParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveMyNomination Save my nomination for a purpose
+// (PUT /me/family/nominations/{purpose})
+func (_ Unimplemented) SaveMyNomination(w http.ResponseWriter, r *http.Request, purpose NominationPurpose) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25058,6 +25433,278 @@ func (siw *ServerInterfaceWrapper) VerifyEmployeeDocument(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetEmployeeFamily operation middleware
+func (siw *ServerInterfaceWrapper) GetEmployeeFamily(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmployeeFamily(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddEmployeeFamilyMember operation middleware
+func (siw *ServerInterfaceWrapper) AddEmployeeFamilyMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddEmployeeFamilyMemberParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddEmployeeFamilyMember(w, r, employeeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveEmployeeFamilyMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveEmployeeFamilyMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", chi.URLParam(r, "memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveEmployeeFamilyMemberParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveEmployeeFamilyMember(w, r, employeeId, memberId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateEmployeeFamilyMember operation middleware
+func (siw *ServerInterfaceWrapper) UpdateEmployeeFamilyMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", chi.URLParam(r, "memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateEmployeeFamilyMemberParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateEmployeeFamilyMember(w, r, employeeId, memberId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveEmployeeNomination operation middleware
+func (siw *ServerInterfaceWrapper) SaveEmployeeNomination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "purpose" -------------
+	var purpose NominationPurpose
+
+	err = runtime.BindStyledParameterWithOptions("simple", "purpose", chi.URLParam(r, "purpose"), &purpose, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveEmployeeNomination(w, r, employeeId, purpose)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmployeeNomination operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmployeeNomination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "purpose" -------------
+	var purpose NominationPurpose
+
+	err = runtime.BindStyledParameterWithOptions("simple", "purpose", chi.URLParam(r, "purpose"), &purpose, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmployeeNomination(w, r, employeeId, purpose)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // InviteEmployee operation middleware
 func (siw *ServerInterfaceWrapper) InviteEmployee(w http.ResponseWriter, r *http.Request) {
 
@@ -29532,6 +30179,195 @@ func (siw *ServerInterfaceWrapper) WithdrawMyExit(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.WithdrawMyExit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyFamily operation middleware
+func (siw *ServerInterfaceWrapper) GetMyFamily(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyFamily(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddMyFamilyMember operation middleware
+func (siw *ServerInterfaceWrapper) AddMyFamilyMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddMyFamilyMemberParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddMyFamilyMember(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveMyFamilyMember operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMyFamilyMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", chi.URLParam(r, "memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RemoveMyFamilyMemberParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMyFamilyMember(w, r, memberId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyFamilyMember operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyFamilyMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "memberId" -------------
+	var memberId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "memberId", chi.URLParam(r, "memberId"), &memberId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "memberId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateMyFamilyMemberParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyFamilyMember(w, r, memberId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveMyNomination operation middleware
+func (siw *ServerInterfaceWrapper) SaveMyNomination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "purpose" -------------
+	var purpose NominationPurpose
+
+	err = runtime.BindStyledParameterWithOptions("simple", "purpose", chi.URLParam(r, "purpose"), &purpose, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "purpose", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveMyNomination(w, r, purpose)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37398,6 +38234,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/me/aadhaar", wrapper.SetMyAadhaar)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/family", wrapper.GetMyFamily)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/family/members", wrapper.AddMyFamilyMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/me/family/members/{memberId}", wrapper.RemoveMyFamilyMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/family/members/{memberId}", wrapper.UpdateMyFamilyMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/family/nominations/{purpose}", wrapper.SaveMyNomination)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/assignments", wrapper.ListMyAssignments)
 	})
 	r.Group(func(r chi.Router) {
@@ -37645,6 +38496,24 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/employees/{employeeId}/aadhaar", wrapper.SetEmployeeAadhaar)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employees/{employeeId}/family", wrapper.GetEmployeeFamily)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/{employeeId}/family/members", wrapper.AddEmployeeFamilyMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/employees/{employeeId}/family/members/{memberId}", wrapper.RemoveEmployeeFamilyMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/employees/{employeeId}/family/members/{memberId}", wrapper.UpdateEmployeeFamilyMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/employees/{employeeId}/family/nominations/{purpose}", wrapper.SaveEmployeeNomination)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/{employeeId}/family/nominations/{purpose}/verify", wrapper.VerifyEmployeeNomination)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}/pt-exemption", wrapper.GetEmployeePtExemption)
@@ -58055,6 +58924,1389 @@ type VerifyEmployeeDocumentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response VerifyEmployeeDocumentdefaultApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeFamilyRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type GetEmployeeFamilyResponseObject interface {
+	VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error
+}
+
+type GetEmployeeFamily200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetEmployeeFamily200JSONResponse struct {
+	Body    Family
+	Headers GetEmployeeFamily200ResponseHeaders
+}
+
+func (response GetEmployeeFamily200JSONResponse) VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeFamily401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeFamily401ApplicationProblemPlusJSONResponse) VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeFamily403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeFamily403ApplicationProblemPlusJSONResponse) VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeFamily404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeFamily404ApplicationProblemPlusJSONResponse) VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeFamily429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeeFamily429ApplicationProblemPlusJSONResponse) VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeeFamilydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetEmployeeFamilydefaultApplicationProblemPlusJSONResponse) VisitGetEmployeeFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMemberRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Params     AddEmployeeFamilyMemberParams
+	Body       *AddEmployeeFamilyMemberJSONRequestBody
+}
+
+type AddEmployeeFamilyMemberResponseObject interface {
+	VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error
+}
+
+type AddEmployeeFamilyMember201ResponseHeaders struct {
+	Location   *string
+	XRequestId *string
+}
+
+type AddEmployeeFamilyMember201JSONResponse struct {
+	Body    Family
+	Headers AddEmployeeFamilyMember201ResponseHeaders
+}
+
+func (response AddEmployeeFamilyMember201JSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddEmployeeFamilyMember401ApplicationProblemPlusJSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMember403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddEmployeeFamilyMember403ApplicationProblemPlusJSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddEmployeeFamilyMember404ApplicationProblemPlusJSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMember422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AddEmployeeFamilyMember422ApplicationProblemPlusJSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AddEmployeeFamilyMember429ApplicationProblemPlusJSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddEmployeeFamilyMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AddEmployeeFamilyMemberdefaultApplicationProblemPlusJSONResponse) VisitAddEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMemberRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	MemberId   openapi_types.UUID `json:"memberId"`
+	Params     RemoveEmployeeFamilyMemberParams
+}
+
+type RemoveEmployeeFamilyMemberResponseObject interface {
+	VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveEmployeeFamilyMember204Response = NoContentResponse
+
+func (response RemoveEmployeeFamilyMember204Response) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveEmployeeFamilyMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember401ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMember403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember403ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember404ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMember409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember409ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMember412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember412ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMember428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember428ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveEmployeeFamilyMember429ApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveEmployeeFamilyMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveEmployeeFamilyMemberdefaultApplicationProblemPlusJSONResponse) VisitRemoveEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMemberRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	MemberId   openapi_types.UUID `json:"memberId"`
+	Params     UpdateEmployeeFamilyMemberParams
+	Body       *UpdateEmployeeFamilyMemberJSONRequestBody
+}
+
+type UpdateEmployeeFamilyMemberResponseObject interface {
+	VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error
+}
+
+type UpdateEmployeeFamilyMember200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type UpdateEmployeeFamilyMember200JSONResponse struct {
+	Body    Family
+	Headers UpdateEmployeeFamilyMember200ResponseHeaders
+}
+
+func (response UpdateEmployeeFamilyMember200JSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember401ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember403ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember404ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember412ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember422ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember428ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateEmployeeFamilyMember429ApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateEmployeeFamilyMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateEmployeeFamilyMemberdefaultApplicationProblemPlusJSONResponse) VisitUpdateEmployeeFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNominationRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Purpose    NominationPurpose  `json:"purpose"`
+	Body       *SaveEmployeeNominationJSONRequestBody
+}
+
+type SaveEmployeeNominationResponseObject interface {
+	VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error
+}
+
+type SaveEmployeeNomination200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SaveEmployeeNomination200JSONResponse struct {
+	Body    Family
+	Headers SaveEmployeeNomination200ResponseHeaders
+}
+
+func (response SaveEmployeeNomination200JSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNomination401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveEmployeeNomination401ApplicationProblemPlusJSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNomination403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SaveEmployeeNomination403ApplicationProblemPlusJSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNomination404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SaveEmployeeNomination404ApplicationProblemPlusJSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNomination422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SaveEmployeeNomination422ApplicationProblemPlusJSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNomination429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SaveEmployeeNomination429ApplicationProblemPlusJSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveEmployeeNominationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SaveEmployeeNominationdefaultApplicationProblemPlusJSONResponse) VisitSaveEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNominationRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Purpose    NominationPurpose  `json:"purpose"`
+}
+
+type VerifyEmployeeNominationResponseObject interface {
+	VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmployeeNomination200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type VerifyEmployeeNomination200JSONResponse struct {
+	Body    Family
+	Headers VerifyEmployeeNomination200ResponseHeaders
+}
+
+func (response VerifyEmployeeNomination200JSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNomination401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeNomination401ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNomination403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeNomination403ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNomination404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeNomination404ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNomination409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeNomination409ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNomination429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeNomination429ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeNominationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response VerifyEmployeeNominationdefaultApplicationProblemPlusJSONResponse) VisitVerifyEmployeeNominationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -87993,6 +90245,1041 @@ type WithdrawMyExitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response WithdrawMyExitdefaultApplicationProblemPlusJSONResponse) VisitWithdrawMyExitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyFamilyRequestObject struct {
+}
+
+type GetMyFamilyResponseObject interface {
+	VisitGetMyFamilyResponse(w http.ResponseWriter) error
+}
+
+type GetMyFamily200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyFamily200JSONResponse struct {
+	Body    Family
+	Headers GetMyFamily200ResponseHeaders
+}
+
+func (response GetMyFamily200JSONResponse) VisitGetMyFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyFamily401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyFamily401ApplicationProblemPlusJSONResponse) VisitGetMyFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyFamily404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyFamily404ApplicationProblemPlusJSONResponse) VisitGetMyFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyFamily429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyFamily429ApplicationProblemPlusJSONResponse) VisitGetMyFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyFamilydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyFamilydefaultApplicationProblemPlusJSONResponse) VisitGetMyFamilyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyFamilyMemberRequestObject struct {
+	Params AddMyFamilyMemberParams
+	Body   *AddMyFamilyMemberJSONRequestBody
+}
+
+type AddMyFamilyMemberResponseObject interface {
+	VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error
+}
+
+type AddMyFamilyMember201ResponseHeaders struct {
+	Location   *string
+	XRequestId *string
+}
+
+type AddMyFamilyMember201JSONResponse struct {
+	Body    Family
+	Headers AddMyFamilyMember201ResponseHeaders
+}
+
+func (response AddMyFamilyMember201JSONResponse) VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyFamilyMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddMyFamilyMember401ApplicationProblemPlusJSONResponse) VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyFamilyMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddMyFamilyMember404ApplicationProblemPlusJSONResponse) VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyFamilyMember422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AddMyFamilyMember422ApplicationProblemPlusJSONResponse) VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyFamilyMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AddMyFamilyMember429ApplicationProblemPlusJSONResponse) VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddMyFamilyMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AddMyFamilyMemberdefaultApplicationProblemPlusJSONResponse) VisitAddMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMemberRequestObject struct {
+	MemberId openapi_types.UUID `json:"memberId"`
+	Params   RemoveMyFamilyMemberParams
+}
+
+type RemoveMyFamilyMemberResponseObject interface {
+	VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error
+}
+
+type RemoveMyFamilyMember204Response = NoContentResponse
+
+func (response RemoveMyFamilyMember204Response) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type RemoveMyFamilyMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyFamilyMember401ApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyFamilyMember404ApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMember409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyFamilyMember409ApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMember412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyFamilyMember412ApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMember428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyFamilyMember428ApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyFamilyMember429ApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyFamilyMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveMyFamilyMemberdefaultApplicationProblemPlusJSONResponse) VisitRemoveMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMemberRequestObject struct {
+	MemberId openapi_types.UUID `json:"memberId"`
+	Params   UpdateMyFamilyMemberParams
+	Body     *UpdateMyFamilyMemberJSONRequestBody
+}
+
+type UpdateMyFamilyMemberResponseObject interface {
+	VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyFamilyMember200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type UpdateMyFamilyMember200JSONResponse struct {
+	Body    Family
+	Headers UpdateMyFamilyMember200ResponseHeaders
+}
+
+func (response UpdateMyFamilyMember200JSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyFamilyMember401ApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyFamilyMember404ApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMember412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyFamilyMember412ApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMember422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyFamilyMember422ApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMember428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyFamilyMember428ApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyFamilyMember429ApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyFamilyMemberdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateMyFamilyMemberdefaultApplicationProblemPlusJSONResponse) VisitUpdateMyFamilyMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyNominationRequestObject struct {
+	Purpose NominationPurpose `json:"purpose"`
+	Body    *SaveMyNominationJSONRequestBody
+}
+
+type SaveMyNominationResponseObject interface {
+	VisitSaveMyNominationResponse(w http.ResponseWriter) error
+}
+
+type SaveMyNomination200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SaveMyNomination200JSONResponse struct {
+	Body    Family
+	Headers SaveMyNomination200ResponseHeaders
+}
+
+func (response SaveMyNomination200JSONResponse) VisitSaveMyNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyNomination401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveMyNomination401ApplicationProblemPlusJSONResponse) VisitSaveMyNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyNomination404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SaveMyNomination404ApplicationProblemPlusJSONResponse) VisitSaveMyNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyNomination422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SaveMyNomination422ApplicationProblemPlusJSONResponse) VisitSaveMyNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyNomination429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SaveMyNomination429ApplicationProblemPlusJSONResponse) VisitSaveMyNominationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveMyNominationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SaveMyNominationdefaultApplicationProblemPlusJSONResponse) VisitSaveMyNominationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -140019,6 +143306,24 @@ type StrictServerInterface interface {
 	// VerifyEmployeeDocument Verify a document
 	// (POST /employees/{employeeId}/documents/{documentId}/verify)
 	VerifyEmployeeDocument(ctx context.Context, request VerifyEmployeeDocumentRequestObject) (VerifyEmployeeDocumentResponseObject, error)
+	// GetEmployeeFamily An employee's family and nominations
+	// (GET /employees/{employeeId}/family)
+	GetEmployeeFamily(ctx context.Context, request GetEmployeeFamilyRequestObject) (GetEmployeeFamilyResponseObject, error)
+	// AddEmployeeFamilyMember Add a family member for an employee
+	// (POST /employees/{employeeId}/family/members)
+	AddEmployeeFamilyMember(ctx context.Context, request AddEmployeeFamilyMemberRequestObject) (AddEmployeeFamilyMemberResponseObject, error)
+	// RemoveEmployeeFamilyMember Remove an employee's family member
+	// (DELETE /employees/{employeeId}/family/members/{memberId})
+	RemoveEmployeeFamilyMember(ctx context.Context, request RemoveEmployeeFamilyMemberRequestObject) (RemoveEmployeeFamilyMemberResponseObject, error)
+	// UpdateEmployeeFamilyMember Change an employee's family member
+	// (PUT /employees/{employeeId}/family/members/{memberId})
+	UpdateEmployeeFamilyMember(ctx context.Context, request UpdateEmployeeFamilyMemberRequestObject) (UpdateEmployeeFamilyMemberResponseObject, error)
+	// SaveEmployeeNomination Save an employee's nomination for a purpose
+	// (PUT /employees/{employeeId}/family/nominations/{purpose})
+	SaveEmployeeNomination(ctx context.Context, request SaveEmployeeNominationRequestObject) (SaveEmployeeNominationResponseObject, error)
+	// VerifyEmployeeNomination Verify a filed nomination
+	// (POST /employees/{employeeId}/family/nominations/{purpose}/verify)
+	VerifyEmployeeNomination(ctx context.Context, request VerifyEmployeeNominationRequestObject) (VerifyEmployeeNominationResponseObject, error)
 	// InviteEmployee Invite to sign in
 	// (POST /employees/{employeeId}/invitation)
 	InviteEmployee(ctx context.Context, request InviteEmployeeRequestObject) (InviteEmployeeResponseObject, error)
@@ -140436,6 +143741,21 @@ type StrictServerInterface interface {
 	// WithdrawMyExit Withdraw my resignation
 	// (POST /me/exit/withdraw)
 	WithdrawMyExit(ctx context.Context, request WithdrawMyExitRequestObject) (WithdrawMyExitResponseObject, error)
+	// GetMyFamily My family and nominations
+	// (GET /me/family)
+	GetMyFamily(ctx context.Context, request GetMyFamilyRequestObject) (GetMyFamilyResponseObject, error)
+	// AddMyFamilyMember Add a family member
+	// (POST /me/family/members)
+	AddMyFamilyMember(ctx context.Context, request AddMyFamilyMemberRequestObject) (AddMyFamilyMemberResponseObject, error)
+	// RemoveMyFamilyMember Remove a family member
+	// (DELETE /me/family/members/{memberId})
+	RemoveMyFamilyMember(ctx context.Context, request RemoveMyFamilyMemberRequestObject) (RemoveMyFamilyMemberResponseObject, error)
+	// UpdateMyFamilyMember Change a family member
+	// (PUT /me/family/members/{memberId})
+	UpdateMyFamilyMember(ctx context.Context, request UpdateMyFamilyMemberRequestObject) (UpdateMyFamilyMemberResponseObject, error)
+	// SaveMyNomination Save my nomination for a purpose
+	// (PUT /me/family/nominations/{purpose})
+	SaveMyNomination(ctx context.Context, request SaveMyNominationRequestObject) (SaveMyNominationResponseObject, error)
 	// UnlinkMyGoogleIdentity Unlink my Google account
 	// (DELETE /me/google-identity)
 	UnlinkMyGoogleIdentity(ctx context.Context, request UnlinkMyGoogleIdentityRequestObject) (UnlinkMyGoogleIdentityResponseObject, error)
@@ -143885,6 +147205,190 @@ func (sh *strictHandler) VerifyEmployeeDocument(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyEmployeeDocumentResponseObject); ok {
 		if err := validResponse.VisitVerifyEmployeeDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEmployeeFamily operation middleware
+func (sh *strictHandler) GetEmployeeFamily(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request GetEmployeeFamilyRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEmployeeFamily(ctx, request.(GetEmployeeFamilyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEmployeeFamily")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEmployeeFamilyResponseObject); ok {
+		if err := validResponse.VisitGetEmployeeFamilyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddEmployeeFamilyMember operation middleware
+func (sh *strictHandler) AddEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params AddEmployeeFamilyMemberParams) {
+	var request AddEmployeeFamilyMemberRequestObject
+
+	request.EmployeeId = employeeId
+	request.Params = params
+
+	var body AddEmployeeFamilyMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddEmployeeFamilyMember(ctx, request.(AddEmployeeFamilyMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddEmployeeFamilyMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddEmployeeFamilyMemberResponseObject); ok {
+		if err := validResponse.VisitAddEmployeeFamilyMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveEmployeeFamilyMember operation middleware
+func (sh *strictHandler) RemoveEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, memberId openapi_types.UUID, params RemoveEmployeeFamilyMemberParams) {
+	var request RemoveEmployeeFamilyMemberRequestObject
+
+	request.EmployeeId = employeeId
+	request.MemberId = memberId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveEmployeeFamilyMember(ctx, request.(RemoveEmployeeFamilyMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveEmployeeFamilyMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveEmployeeFamilyMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveEmployeeFamilyMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateEmployeeFamilyMember operation middleware
+func (sh *strictHandler) UpdateEmployeeFamilyMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, memberId openapi_types.UUID, params UpdateEmployeeFamilyMemberParams) {
+	var request UpdateEmployeeFamilyMemberRequestObject
+
+	request.EmployeeId = employeeId
+	request.MemberId = memberId
+	request.Params = params
+
+	var body UpdateEmployeeFamilyMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateEmployeeFamilyMember(ctx, request.(UpdateEmployeeFamilyMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateEmployeeFamilyMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateEmployeeFamilyMemberResponseObject); ok {
+		if err := validResponse.VisitUpdateEmployeeFamilyMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveEmployeeNomination operation middleware
+func (sh *strictHandler) SaveEmployeeNomination(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, purpose NominationPurpose) {
+	var request SaveEmployeeNominationRequestObject
+
+	request.EmployeeId = employeeId
+	request.Purpose = purpose
+
+	var body SaveEmployeeNominationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveEmployeeNomination(ctx, request.(SaveEmployeeNominationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveEmployeeNomination")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveEmployeeNominationResponseObject); ok {
+		if err := validResponse.VisitSaveEmployeeNominationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmployeeNomination operation middleware
+func (sh *strictHandler) VerifyEmployeeNomination(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, purpose NominationPurpose) {
+	var request VerifyEmployeeNominationRequestObject
+
+	request.EmployeeId = employeeId
+	request.Purpose = purpose
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyEmployeeNomination(ctx, request.(VerifyEmployeeNominationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmployeeNomination")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmployeeNominationResponseObject); ok {
+		if err := validResponse.VisitVerifyEmployeeNominationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -147846,6 +151350,157 @@ func (sh *strictHandler) WithdrawMyExit(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(WithdrawMyExitResponseObject); ok {
 		if err := validResponse.VisitWithdrawMyExitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyFamily operation middleware
+func (sh *strictHandler) GetMyFamily(w http.ResponseWriter, r *http.Request) {
+	var request GetMyFamilyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyFamily(ctx, request.(GetMyFamilyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyFamily")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyFamilyResponseObject); ok {
+		if err := validResponse.VisitGetMyFamilyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddMyFamilyMember operation middleware
+func (sh *strictHandler) AddMyFamilyMember(w http.ResponseWriter, r *http.Request, params AddMyFamilyMemberParams) {
+	var request AddMyFamilyMemberRequestObject
+
+	request.Params = params
+
+	var body AddMyFamilyMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddMyFamilyMember(ctx, request.(AddMyFamilyMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddMyFamilyMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddMyFamilyMemberResponseObject); ok {
+		if err := validResponse.VisitAddMyFamilyMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMyFamilyMember operation middleware
+func (sh *strictHandler) RemoveMyFamilyMember(w http.ResponseWriter, r *http.Request, memberId openapi_types.UUID, params RemoveMyFamilyMemberParams) {
+	var request RemoveMyFamilyMemberRequestObject
+
+	request.MemberId = memberId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMyFamilyMember(ctx, request.(RemoveMyFamilyMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMyFamilyMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMyFamilyMemberResponseObject); ok {
+		if err := validResponse.VisitRemoveMyFamilyMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyFamilyMember operation middleware
+func (sh *strictHandler) UpdateMyFamilyMember(w http.ResponseWriter, r *http.Request, memberId openapi_types.UUID, params UpdateMyFamilyMemberParams) {
+	var request UpdateMyFamilyMemberRequestObject
+
+	request.MemberId = memberId
+	request.Params = params
+
+	var body UpdateMyFamilyMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMyFamilyMember(ctx, request.(UpdateMyFamilyMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyFamilyMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyFamilyMemberResponseObject); ok {
+		if err := validResponse.VisitUpdateMyFamilyMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveMyNomination operation middleware
+func (sh *strictHandler) SaveMyNomination(w http.ResponseWriter, r *http.Request, purpose NominationPurpose) {
+	var request SaveMyNominationRequestObject
+
+	request.Purpose = purpose
+
+	var body SaveMyNominationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveMyNomination(ctx, request.(SaveMyNominationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveMyNomination")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveMyNominationResponseObject); ok {
+		if err := validResponse.VisitSaveMyNominationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

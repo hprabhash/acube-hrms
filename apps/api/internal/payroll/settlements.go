@@ -747,7 +747,7 @@ func settlementDetail(ctx context.Context, tx db.Tx, run openapi_types.UUID) (ap
 		EarnedLeaveDays: s.EarnedLeaveDays, EarnedLeaveEntered: s.EarnedLeaveEntered, CapBase: s.CapBase, Cap: s.Cap, Due: s.Due,
 		GratuityReview: s.GratuityReview, GratuityReviewReason: s.GratuityReviewReason, MonthPaidByRun: s.MonthPaidByRun, Lines: s.Lines,
 		EmploymentType: s.EmploymentType, GratuityDaysEntered: s.GratuityDaysEntered, GratuityDaysCounted: s.GratuityDaysCounted,
-		GratuityForfeiture: s.GratuityForfeiture, GratuityInterest: s.GratuityInterest,
+		GratuityForfeiture: s.GratuityForfeiture, GratuityInterest: s.GratuityInterest, GratuityNominees: s.GratuityNominees,
 		LettersAvailable: s.LettersAvailable, RunStatus: r.Status, PayDate: r.PayDate, YouComputed: r.YouComputed, ComputedAt: r.ComputedAt,
 		ApprovedAt: r.ApprovedAt, DisbursedAt: r.DisbursedAt, Problems: []api.SettlementDetailProblems{}}
 	var lineErr *string

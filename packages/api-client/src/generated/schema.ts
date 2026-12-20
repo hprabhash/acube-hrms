@@ -1556,6 +1556,123 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/family": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's family and nominations
+         * @description The employee's family members and their nominations, with whether the caller may verify them.
+         */
+        readonly get: operations["getEmployeeFamily"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/family/members": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a family member for an employee
+         * @description As addMyFamilyMember, by HR managing the employee's records.
+         */
+        readonly post: operations["addEmployeeFamilyMember"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/family/members/{memberId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly memberId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change an employee's family member
+         * @description As updateMyFamilyMember, by HR managing the employee's records.
+         */
+        readonly put: operations["updateEmployeeFamilyMember"];
+        readonly post?: never;
+        /**
+         * Remove an employee's family member
+         * @description As removeMyFamilyMember, by HR managing the employee's records.
+         */
+        readonly delete: operations["removeEmployeeFamilyMember"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/family/nominations/{purpose}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly purpose: components["schemas"]["NominationPurpose"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Save an employee's nomination for a purpose
+         * @description As saveMyNomination, by HR managing the employee's records.
+         */
+        readonly put: operations["saveEmployeeNomination"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/family/nominations/{purpose}/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly purpose: components["schemas"]["NominationPurpose"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Verify a filed nomination
+         * @description HR records that it verified the nomination form and returned the duplicate (Central Rules r.32(3)). No nomination for the purpose is 409 no_nomination; one already verified is 409 verified.
+         */
+        readonly post: operations["verifyEmployeeNomination"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/invitation": {
         readonly parameters: {
             readonly query?: never;
@@ -3838,6 +3955,94 @@ export type paths = {
          * @description While it is submitted (409 not_withdrawable once accepted or confirmed; 404 with no open exit). The manager's step is cancelled.
          */
         readonly post: operations["withdrawMyExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/family": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My family and nominations
+         * @description The caller's family members and their nominations for EPF, gratuity and group insurance.
+         */
+        readonly get: operations["getMyFamily"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/family/members": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a family member
+         * @description Adds a member of the caller's family, used for nominations, insurance and emergencies. A date of birth after today is 422 /birthDate; a phone number in another form is 422 /mobile.
+         */
+        readonly post: operations["addMyFamilyMember"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/family/members/{memberId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly memberId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a family member
+         * @description Replaces the member's details with the version read (If-Match); a stale version is 412.
+         */
+        readonly put: operations["updateMyFamilyMember"];
+        readonly post?: never;
+        /**
+         * Remove a family member
+         * @description Removes a member who is nominated for nothing (409 nominated), with the version read (If-Match).
+         */
+        readonly delete: operations["removeMyFamilyMember"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/family/nominations/{purpose}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly purpose: components["schemas"]["NominationPurpose"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Save my nomination for a purpose
+         * @description Replaces the caller's nomination for EPF, gratuity or group insurance among their own family members: each once, the shares adding up to 100 (422 /nominees), a guardian with a relation for a nominee under 18 (422 /nominees/{i}/guardianName). An empty list removes it. Saving files it again for HR to verify.
+         */
+        readonly put: operations["saveMyNomination"];
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9555,6 +9760,8 @@ export type components = {
             /** @default false */
             readonly makePrimary?: boolean;
         };
+        /** @enum {string} */
+        readonly BloodGroup: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
         readonly BonusRule: {
             readonly calculationFloor: components["schemas"]["Rupees"];
             readonly eligibleWageLimit: components["schemas"]["Rupees"];
@@ -10757,6 +10964,53 @@ export type components = {
         };
         /** @description 2 to 10 capital letters, digits or underscores, starting with a letter; unique in the company. */
         readonly ExternalKey: string;
+        readonly Family: {
+            /** @description The caller may verify the nominations (HR managing the records; never the employee). */
+            readonly canVerify: boolean;
+            /** Format: uuid */
+            readonly employeeId: string;
+            readonly members: readonly components["schemas"]["FamilyMember"][];
+            /** @description One for each purpose, in the order EPF, gratuity, group insurance. */
+            readonly nominations: readonly components["schemas"]["Nomination"][];
+        };
+        readonly FamilyMember: {
+            readonly address: string | null;
+            /** Format: date */
+            readonly birthDate: string;
+            readonly bloodGroup: components["schemas"]["BloodGroup"] | null;
+            readonly fullName: string;
+            readonly gender: components["schemas"]["Gender"] | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Under 18 on the company's today; a nominee who is a minor needs a guardian. */
+            readonly minor: boolean;
+            readonly mobile: string | null;
+            readonly nationality: string | null;
+            /** @description The purposes this member is nominated for; a nominee is not removed (409 nominated). */
+            readonly nominatedFor: readonly components["schemas"]["NominationPurpose"][];
+            readonly profession: string | null;
+            readonly relation: components["schemas"]["FamilyRelation"];
+            /** @description Send it back as If-Match ("1") to change or remove the member. */
+            readonly version: number;
+        };
+        readonly FamilyMemberWrite: {
+            readonly address?: string | null;
+            /**
+             * Format: date
+             * @description On or before the company's today (422 /birthDate).
+             */
+            readonly birthDate: string;
+            readonly bloodGroup?: components["schemas"]["BloodGroup"] | null;
+            readonly fullName: string;
+            readonly gender?: components["schemas"]["Gender"] | null;
+            /** @description Digits, spaces, brackets and hyphens, 6 to 20, with an optional leading + (422 /mobile). */
+            readonly mobile?: string | null;
+            readonly nationality?: string | null;
+            readonly profession?: string | null;
+            readonly relation: components["schemas"]["FamilyRelation"];
+        };
+        /** @enum {string} */
+        readonly FamilyRelation: "spouse" | "child" | "father" | "mother" | "sibling" | "other";
         /** @description A published post addressed to the caller. */
         readonly FeedAnnouncement: {
             readonly audience: components["schemas"]["AnnouncementAudience"];
@@ -10904,6 +11158,15 @@ export type components = {
          * @enum {string}
          */
         readonly GratuityForfeitureGround: "damage" | "misconduct" | "moral_turpitude";
+        readonly GratuityNominee: {
+            readonly fullName: string;
+            readonly guardianName: string | null;
+            readonly guardianRelation: string | null;
+            /** @description A minor's share is deposited with the authority, not paid to them (Central Rules r.31). */
+            readonly minor: boolean;
+            readonly relation: components["schemas"]["FamilyRelation"];
+            readonly sharePercent: components["schemas"]["Share"];
+        };
         readonly GratuityReport: {
             /** Format: date */
             readonly asOf: string;
@@ -12016,6 +12279,54 @@ export type components = {
         };
         readonly NightSafeguardsPut: {
             readonly items: readonly components["schemas"]["SafeguardItem"][];
+        };
+        readonly Nomination: {
+            /** @description Empty when there is no nomination for the purpose. */
+            readonly nominees: readonly components["schemas"]["Nominee"][];
+            readonly purpose: components["schemas"]["NominationPurpose"];
+            /** Format: date-time */
+            readonly submittedAt: string | null;
+            /** @description The name of who saved it. */
+            readonly submittedBy: string | null;
+            /** Format: date-time */
+            readonly verifiedAt: string | null;
+            readonly verifiedBy: string | null;
+            /**
+             * Format: date
+             * @description While unverified, the day HR is to verify and return the form by: 30 days after it was submitted (Central Rules r.32(3); a provisional default for all three purposes).
+             */
+            readonly verifyBy: string | null;
+        };
+        /**
+         * @description EPF, gratuity (SS Code s.55, Form III) or group insurance.
+         * @enum {string}
+         */
+        readonly NominationPurpose: "epf" | "gratuity" | "group_insurance";
+        readonly NominationWrite: {
+            /** @description The whole nomination for the purpose, replacing the one before: each member once, the shares adding up to 100 (422 /nominees). An empty list removes the nomination. */
+            readonly nominees: readonly components["schemas"]["NomineeWrite"][];
+        };
+        readonly Nominee: {
+            /** Format: uuid */
+            readonly familyMemberId: string;
+            readonly fullName: string;
+            readonly guardianName: string | null;
+            readonly guardianRelation: string | null;
+            readonly minor: boolean;
+            readonly relation: components["schemas"]["FamilyRelation"];
+            readonly sharePercent: components["schemas"]["Share"];
+        };
+        readonly NomineeWrite: {
+            /**
+             * Format: uuid
+             * @description One of the employee's own family members (422 /nominees/{i}/familyMemberId).
+             */
+            readonly familyMemberId: string;
+            /** @description Required for a nominee under 18 (422 /nominees/{i}/guardianName). */
+            readonly guardianName?: string | null;
+            /** @description The guardian's relation to the nominee; required with a guardian (422 /nominees/{i}/guardianRelation). */
+            readonly guardianRelation?: string | null;
+            readonly sharePercent: components["schemas"]["Share"];
         };
         readonly NoPanRule: {
             readonly percent: components["schemas"]["Percent-2"];
@@ -14436,6 +14747,8 @@ export type components = {
             readonly gratuityForfeiture: components["schemas"]["GratuityForfeiture"] | null;
             /** @description Simple interest on gratuity paid after its due date (SS Code s.56(4)), at the company's rate. */
             readonly gratuityInterest: components["schemas"]["Rupees"];
+            /** @description On a death, the employee's gratuity nominees with their shares, to whom the gratuity is paid (SS Code s.53(2), s.55; Z-22c); a minor's share is deposited with the authority. Empty on any other exit, or when there is no nomination (the gratuity then goes to the heirs). */
+            readonly gratuityNominees: readonly components["schemas"]["GratuityNominee"][];
             /** @description Gratuity turns on the fifth-year rule and attendance cannot show the days. */
             readonly gratuityReview: boolean;
             readonly gratuityReviewReason: string | null;
@@ -14568,6 +14881,8 @@ export type components = {
             readonly runStatus: components["schemas"]["PayrollRunStatus"];
             readonly status: components["schemas"]["ExitStatus"];
         };
+        /** @description A share from 0.01 to 100 as a decimal string, like "60.00". */
+        readonly Share: string;
         readonly Shift: {
             readonly active: boolean;
             /** @description The branches whose default it is. */
@@ -21165,6 +21480,747 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getEmployeeFamily: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addEmployeeFamilyMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fullName": "Meena Kumar",
+                 *       "relation": "child",
+                 *       "birthDate": "2018-06-10",
+                 *       "gender": "female",
+                 *       "bloodGroup": null,
+                 *       "profession": null,
+                 *       "nationality": "Indian",
+                 *       "mobile": null,
+                 *       "address": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FamilyMemberWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Added; the family and nominations. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateEmployeeFamilyMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly memberId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fullName": "Meena Kumar",
+                 *       "relation": "child",
+                 *       "birthDate": "2018-06-10",
+                 *       "gender": "female",
+                 *       "bloodGroup": null,
+                 *       "profession": null,
+                 *       "nationality": "Indian",
+                 *       "mobile": null,
+                 *       "address": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FamilyMemberWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed; the family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeEmployeeFamilyMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+                readonly memberId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly saveEmployeeNomination: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly purpose: components["schemas"]["NominationPurpose"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "nominees": [
+                 *         {
+                 *           "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                 *           "sharePercent": "60.00"
+                 *         },
+                 *         {
+                 *           "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                 *           "sharePercent": "40.00",
+                 *           "guardianName": "Arun Kumar",
+                 *           "guardianRelation": "Father"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NominationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved; the family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyEmployeeNomination: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly purpose: components["schemas"]["NominationPurpose"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Verified; the family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly inviteEmployee: {
         readonly parameters: {
             readonly query?: never;
@@ -25579,6 +26635,7 @@ export interface operations {
                      *       "gratuityDaysEntered": null,
                      *       "gratuityForfeiture": null,
                      *       "gratuityInterest": "0.00",
+                     *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -30566,6 +31623,604 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyFamily: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addMyFamilyMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fullName": "Meena Kumar",
+                 *       "relation": "child",
+                 *       "birthDate": "2018-06-10",
+                 *       "gender": "female",
+                 *       "bloodGroup": null,
+                 *       "profession": null,
+                 *       "nationality": "Indian",
+                 *       "mobile": null,
+                 *       "address": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FamilyMemberWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Added; the family and nominations. */
+            readonly 201: {
+                headers: {
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMyFamilyMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly memberId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fullName": "Meena Kumar",
+                 *       "relation": "child",
+                 *       "birthDate": "2018-06-10",
+                 *       "gender": "female",
+                 *       "bloodGroup": null,
+                 *       "profession": null,
+                 *       "nationality": "Indian",
+                 *       "mobile": null,
+                 *       "address": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FamilyMemberWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed; the family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMyFamilyMember: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly memberId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly saveMyNomination: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly purpose: components["schemas"]["NominationPurpose"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "nominees": [
+                 *         {
+                 *           "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                 *           "sharePercent": "60.00"
+                 *         },
+                 *         {
+                 *           "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                 *           "sharePercent": "40.00",
+                 *           "guardianName": "Arun Kumar",
+                 *           "guardianRelation": "Father"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NominationWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved; the family and nominations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "members": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f1",
+                     *           "fullName": "Arun Kumar",
+                     *           "relation": "spouse",
+                     *           "birthDate": "1992-02-03",
+                     *           "gender": "male",
+                     *           "bloodGroup": "O+",
+                     *           "profession": "Architect",
+                     *           "nationality": "Indian",
+                     *           "mobile": "+91 98400 65432",
+                     *           "address": "Velachery, Chennai",
+                     *           "minor": false,
+                     *           "nominatedFor": [
+                     *             "epf",
+                     *             "gratuity"
+                     *           ],
+                     *           "version": 2
+                     *         },
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000154f2",
+                     *           "fullName": "Meena Kumar",
+                     *           "relation": "child",
+                     *           "birthDate": "2018-06-10",
+                     *           "gender": "female",
+                     *           "bloodGroup": null,
+                     *           "profession": null,
+                     *           "nationality": "Indian",
+                     *           "mobile": null,
+                     *           "address": null,
+                     *           "minor": true,
+                     *           "nominatedFor": [
+                     *             "epf"
+                     *           ],
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "nominations": [
+                     *         {
+                     *           "purpose": "epf",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "60.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             },
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f2",
+                     *               "fullName": "Meena Kumar",
+                     *               "relation": "child",
+                     *               "sharePercent": "40.00",
+                     *               "minor": true,
+                     *               "guardianName": "Arun Kumar",
+                     *               "guardianRelation": "Father"
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-20T10:00:00Z",
+                     *           "submittedBy": "Asha A",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": "2027-01-19"
+                     *         },
+                     *         {
+                     *           "purpose": "gratuity",
+                     *           "nominees": [
+                     *             {
+                     *               "familyMemberId": "00000000-0000-7000-8000-0000000154f1",
+                     *               "fullName": "Arun Kumar",
+                     *               "relation": "spouse",
+                     *               "sharePercent": "100.00",
+                     *               "minor": false,
+                     *               "guardianName": null,
+                     *               "guardianRelation": null
+                     *             }
+                     *           ],
+                     *           "submittedAt": "2026-12-18T10:00:00Z",
+                     *           "submittedBy": "Hema HR",
+                     *           "verifiedAt": "2026-12-19T09:00:00Z",
+                     *           "verifiedBy": "Hema HR",
+                     *           "verifyBy": null
+                     *         },
+                     *         {
+                     *           "purpose": "group_insurance",
+                     *           "nominees": [],
+                     *           "submittedAt": null,
+                     *           "submittedBy": null,
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "verifyBy": null
+                     *         }
+                     *       ],
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Family"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -39055,6 +40710,7 @@ export interface operations {
                      *       "gratuityDaysEntered": null,
                      *       "gratuityForfeiture": null,
                      *       "gratuityInterest": "0.00",
+                     *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -39199,6 +40855,7 @@ export interface operations {
                      *       "gratuityDaysEntered": null,
                      *       "gratuityForfeiture": null,
                      *       "gratuityInterest": "0.00",
+                     *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -39342,6 +40999,7 @@ export interface operations {
                      *       "gratuityDaysEntered": null,
                      *       "gratuityForfeiture": null,
                      *       "gratuityInterest": "0.00",
+                     *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -39496,6 +41154,7 @@ export interface operations {
                      *       "gratuityDaysEntered": null,
                      *       "gratuityForfeiture": null,
                      *       "gratuityInterest": "0.00",
+                     *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {

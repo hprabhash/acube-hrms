@@ -207,3 +207,41 @@ func TestSettlementGratuityInputs(t *testing.T) {
 		t.Fatalf("resignation: %s", b)
 	}
 }
+
+// Z-22c, IMP-251: on a death, the settlement shows the gratuity nominees with their shares, a minor's
+// with the guardian (SS Code s.53(2), s.55); on any other exit, none.
+func TestSettlementGratuityNominees(t *testing.T) {
+	e, pay, _, _, _, _ := runSetup(t, "1200000.00")
+	hrUser := e.User(apitest.TenantA, "st-hr@tenant-a.example", "Hema HR")
+	e.Exec(`UPDATE employees SET joining_date = '2020-01-06' WHERE id = $1`, asha)
+	e.Exec(`INSERT INTO employee_family_members (id, tenant_id, employee_id, full_name, relation, birth_date, created_by, updated_by) VALUES
+		('00000000-0000-7000-8000-0000000154f1', $1, $2, 'Arun Kumar', 'spouse', '1992-02-03', $3, $3),
+		('00000000-0000-7000-8000-0000000154f2', $1, $2, 'Meena Kumar', 'child', '2018-06-10', $3, $3)`, apitest.TenantA, asha, hrUser)
+	e.Exec(`INSERT INTO employee_nominations (tenant_id, employee_id, purpose, family_member_id, share_percent, guardian_name, guardian_relation, created_by) VALUES
+		($1, $2, 'gratuity', '00000000-0000-7000-8000-0000000154f1', 60, NULL, NULL, $3),
+		($1, $2, 'gratuity', '00000000-0000-7000-8000-0000000154f2', 40, 'Arun Kumar', 'Father', $3)`, apitest.TenantA, asha, hrUser)
+	e.Exec(`INSERT INTO exit_cases (id, tenant_id, employee_id, separation_type, reason, submitted_on, requested_lwd, notice_days, policy_lwd,
+		final_lwd, shortfall_days, waived_days, recovery_consent, status, created_by, confirmed_by, confirmed_at, updated_by) VALUES
+		($1, $2, $3, 'death', 'Died in service', '2026-11-20', '2026-11-20', 0, '2026-11-20', '2026-11-20', 0, 0, false, 'clearing', $4, $4, now(), $4)`,
+		ashaTermination, apitest.TenantA, asha, hrUser)
+	type nominee struct {
+		FullName, Relation, SharePercent string
+		Minor                            bool
+		GuardianName                     *string
+	}
+	type withNominees struct {
+		RunId            string
+		GratuityNominees []nominee
+	}
+	st := apitest.JSON[withNominees](t, e.Do(http.MethodPost, "/api/v1/payroll/settlements", pay,
+		map[string]any{"exitId": ashaTermination, "payDate": "2026-12-16", "earnedLeaveDays": "0"}), 201)
+	if len(st.GratuityNominees) != 2 || st.GratuityNominees[0].FullName != "Arun Kumar" || st.GratuityNominees[0].SharePercent != "60.00" ||
+		st.GratuityNominees[0].Minor || !st.GratuityNominees[1].Minor || st.GratuityNominees[1].GuardianName == nil {
+		t.Fatalf("nominees: %+v", st.GratuityNominees)
+	}
+	e.Exec(`UPDATE exit_cases SET separation_type = 'resignation' WHERE id = $1`, ashaTermination)
+	again := apitest.JSON[withNominees](t, e.Do(http.MethodPost, "/api/v1/payroll/settlements/"+st.RunId+"/compute", pay, map[string]any{}), 200)
+	if again.GratuityNominees == nil || len(again.GratuityNominees) != 0 {
+		t.Fatalf("on a resignation: %+v", again.GratuityNominees)
+	}
+}

@@ -75,6 +75,28 @@ func Read(ctx context.Context, tx db.Tx, by string, id openapi_types.UUID, today
 		Letters: openapi_types.Date{Time: dueL}, SettlementOverdue: !paid && today.After(dueS),
 		GratuityOverdue: gratuity && !paid && today.After(dueG)}
 	x.LettersAvailable = !today.Before(lwd)
+	// On a death, the gratuity is paid to the nominees (SS Code s.53(2), s.55; Z-22c).
+	x.GratuityNominees = []api.GratuityNominee{}
+	if sepType == "death" {
+		rows, err := tx.Query(ctx, `SELECT full_name, relation, share_percent::text, minor, guardian_name, guardian_relation FROM app.gratuity_nominees($1)`, x.Employee.Id)
+		if err != nil {
+			return x, false, err
+		}
+		for rows.Next() {
+			var n api.GratuityNominee
+			var relation string
+			if err := rows.Scan(&n.FullName, &relation, &n.SharePercent, &n.Minor, &n.GuardianName, &n.GuardianRelation); err != nil {
+				rows.Close()
+				return x, false, err
+			}
+			n.Relation = api.FamilyRelation(relation)
+			x.GratuityNominees = append(x.GratuityNominees, n)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return x, false, err
+		}
+	}
 	rows, err := tx.Query(ctx, `SELECT position, code, label, kind, value::text, wage, basis FROM settlement_lines
 		WHERE run_id = $1 ORDER BY position`, x.RunId)
 	if err != nil {

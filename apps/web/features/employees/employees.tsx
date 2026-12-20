@@ -617,7 +617,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment" | "bank" | "leave" | "attendance" | "documents" | "separation";
+type Tab = "overview" | "employment" | "bank" | "family" | "leave" | "attendance" | "documents" | "separation";
 
 /** The employee's sign-in account as HR sees it (KL-84). An invitation is offered only before acceptance. */
 const SIGN_IN_TEXT: Record<Employee["signInStatus"], string> = {
@@ -639,6 +639,7 @@ export function EmployeeProfile({
   documents,
   separation,
   aadhaar,
+  family,
 }: {
   api: ApiClient;
   employeeId: string;
@@ -656,6 +657,8 @@ export function EmployeeProfile({
   separation?: (person: { id: string; name: string }) => ReactNode;
   /** The Aadhaar last 4 digits on the Overview (IMP-171), for employee records holders. */
   aadhaar?: (person: { id: string; name: string }) => ReactNode;
+  /** The Family tab (Z-22c, IMP-251): members and nominations, for employee records holders. */
+  family?: (person: { id: string; name: string }) => ReactNode;
 }) {
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
@@ -668,6 +671,7 @@ export function EmployeeProfile({
     { id: "overview", label: "Overview" },
     { id: "employment", label: "Employment" },
     ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs" }] : []),
+    ...(family ? [{ id: "family" as const, label: "Family" }] : []),
     ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
     ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
     ...(documents ? [{ id: "documents" as const, label: "Documents" }] : []),
@@ -814,6 +818,8 @@ export function EmployeeProfile({
             <Overview x={x} />
             {aadhaar?.({ id: x.id, name: x.displayName })}
           </div>
+        ) : tab === "family" && family ? (
+          family({ id: x.id, name: x.displayName })
         ) : tab === "leave" && leave ? (
           leave({ id: x.id, name: x.displayName })
         ) : tab === "attendance" && attendance ? (

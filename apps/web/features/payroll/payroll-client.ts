@@ -302,6 +302,7 @@ export const addSuggestedClaimTypes = (api: ApiClient) => call<Schemas["ClaimTyp
 
 // ---- Full-and-final settlements (HR-011; IMP-125, IMP-126b) ----
 export type Settlement = Schemas["Settlement"];
+export type GratuityNominee = Schemas["GratuityNominee"];
 export type SettlementDetail = Schemas["SettlementDetail"];
 export type SettlementLine = Schemas["SettlementLine"];
 export type SettlementSummary = Schemas["SettlementSummary"];

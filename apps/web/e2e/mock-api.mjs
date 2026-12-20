@@ -10,6 +10,10 @@ import { createServer } from "node:http";
 import process from "node:process";
 
 // IMP-171: the owner's default Aadhaar notice (migration 00081), as the API answers it.
+const FAMILY_MEMBER = (id_, fullName, relation, birthDate, over = {}, nominatedFor = []) => ({
+  id: id_, fullName, relation, birthDate, gender: null, bloodGroup: null, profession: null, nationality: null, mobile: null, address: null, minor: false, nominatedFor, version: 1, ...over,
+});
+const NOMINEE = (familyMemberId, fullName, relation, sharePercent) => ({ familyMemberId, fullName, relation, sharePercent, minor: false, guardianName: null, guardianRelation: null });
 const AADHAAR_NOTICE = {
   text: "Why we ask: payroll and statutory identity checks. Your UAN carries the link to your PF account. Giving it is voluntary. If you prefer not to, HR records another identity document instead.\n\nWhat we keep: only the last 4 digits of your Aadhaar number, and a copy of the card only if HR needs one. The full number is never stored.\n\nHow long: until one year after you leave the company; then it is deleted.\n\nWho sees it: HR with access to employee records. Never your manager, and never in exports, notifications or search.",
   version: 1,
@@ -2012,6 +2016,39 @@ Object.assign(LISTS, {
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
   // IMP-179: the UAN recorded, no ESI number (fictional).
   [`/api/v1/employees/${id(802)}/statutory-numbers`]: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, pfHigherWages: "none", epsHigherPension: false, epsDeferred: false, updatedAt: "2026-12-17T05:00:00Z" },
+  // Z-22c: family members and nominations (e2e/family.spec.ts). HR's view of the long-named person has
+  // a long-named member, a minor with a guardian and a filed nomination to verify; the caller's own
+  // family has one member and no nomination yet. Fictional people only.
+  [`/api/v1/employees/${id(802)}/family`]: {
+    employeeId: id(802),
+    members: [
+      FAMILY_MEMBER("0190a0a0-0000-7000-8000-000000000f01", "Venkatanarasimharajuvaripeta Lakshmi Narayanan", "spouse", "1988-04-12", { bloodGroup: "B+", profession: "Civil engineer", nationality: "Indian", mobile: "+91 98400 11223" }, ["epf", "gratuity"]),
+      FAMILY_MEMBER("0190a0a0-0000-7000-8000-000000000f02", "Anika Lakshmi", "child", "2017-09-30", { minor: true }, ["gratuity"]),
+    ],
+    nominations: [
+      { purpose: "epf", nominees: [NOMINEE("0190a0a0-0000-7000-8000-000000000f01", "Venkatanarasimharajuvaripeta Lakshmi Narayanan", "spouse", "100.00")], submittedAt: "2026-12-18T05:00:00Z", submittedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan", verifiedAt: "2026-12-19T05:00:00Z", verifiedBy: "Hema HR", verifyBy: null },
+      {
+        purpose: "gratuity",
+        nominees: [
+          NOMINEE("0190a0a0-0000-7000-8000-000000000f01", "Venkatanarasimharajuvaripeta Lakshmi Narayanan", "spouse", "60.00"),
+          { ...NOMINEE("0190a0a0-0000-7000-8000-000000000f02", "Anika Lakshmi", "child", "40.00"), minor: true, guardianName: "Venkatanarasimharajuvaripeta Lakshmi Narayanan", guardianRelation: "Father" },
+        ],
+        submittedAt: "2026-12-19T05:00:00Z",
+        submittedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+        verifiedAt: null,
+        verifiedBy: null,
+        verifyBy: "2027-01-18",
+      },
+      { purpose: "group_insurance", nominees: [], submittedAt: null, submittedBy: null, verifiedAt: null, verifiedBy: null, verifyBy: null },
+    ],
+    canVerify: true,
+  },
+  "/api/v1/me/family": {
+    employeeId: id(1),
+    members: [FAMILY_MEMBER("0190a0a0-0000-7000-8000-000000000f03", "Arun Kumar", "spouse", "1992-02-03", { bloodGroup: "O+", profession: "Architect", nationality: "Indian", mobile: "+91 98400 65432" }, [])],
+    nominations: ["epf", "gratuity", "group_insurance"].map((purpose) => ({ purpose, nominees: [], submittedAt: null, submittedBy: null, verifiedAt: null, verifiedBy: null, verifyBy: null })),
+    canVerify: false,
+  },
   // IMP-171: the Aadhaar last 4 digits (e2e/aadhaar.spec.ts). HR's view of the long-named person is on
   // file and masked; the caller's own is not on file yet. The notice is the owner's default (F6).
   [`/api/v1/employees/${id(802)}/aadhaar`]: {

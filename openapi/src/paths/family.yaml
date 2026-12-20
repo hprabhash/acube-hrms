@@ -1,0 +1,459 @@
+# Family members and nominations (Z-22c; KL-103 and KL-117 in part; owner decisions D-10 and D-38;
+# Profile.dc.html "Family members" and "Nominations"). The employee and HR managing their records keep
+# the family and nominate them, saved at once as the design does; records viewers read them; HR
+# verifies each filed nomination (Central Rules r.32, Form III). Provisional defaults; no compliance is
+# claimed.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  employeeParam: &employeeParam
+    name: employeeId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  memberParam: &memberParam
+    name: memberId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  purposeParam: &purposeParam
+    name: purpose
+    in: path
+    required: true
+    schema:
+      $ref: "../components/family.yaml#/NominationPurpose"
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own employee record; without one, 404.
+_view: &view
+  permission: employees.records.view
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope; employees.records.manage also reads.
+_manage: &manage
+  permission: employees.records.manage
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope.
+_verify: &verify
+  permission: employees.records.manage
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope, and never the caller's own record (403 own_record).
+
+_member: &member
+  id: 00000000-0000-7000-8000-0000000154f1
+  fullName: Arun Kumar
+  relation: spouse
+  birthDate: "1992-02-03"
+  gender: male
+  bloodGroup: O+
+  profession: Architect
+  nationality: Indian
+  mobile: "+91 98400 65432"
+  address: Velachery, Chennai
+  minor: false
+  nominatedFor: [epf, gratuity]
+  version: 2
+_child: &child
+  id: 00000000-0000-7000-8000-0000000154f2
+  fullName: Meena Kumar
+  relation: child
+  birthDate: "2018-06-10"
+  gender: female
+  bloodGroup: null
+  profession: null
+  nationality: Indian
+  mobile: null
+  address: null
+  minor: true
+  nominatedFor: [epf]
+  version: 1
+_family: &family
+  employeeId: 00000000-0000-7000-8000-0000000000a5
+  members: [*member, *child]
+  nominations:
+    - purpose: epf
+      nominees:
+        - { familyMemberId: 00000000-0000-7000-8000-0000000154f1, fullName: Arun Kumar, relation: spouse, sharePercent: "60.00", minor: false, guardianName: null, guardianRelation: null }
+        - { familyMemberId: 00000000-0000-7000-8000-0000000154f2, fullName: Meena Kumar, relation: child, sharePercent: "40.00", minor: true, guardianName: Arun Kumar, guardianRelation: Father }
+      submittedAt: "2026-12-20T10:00:00Z"
+      submittedBy: Asha A
+      verifiedAt: null
+      verifiedBy: null
+      verifyBy: "2027-01-19"
+    - purpose: gratuity
+      nominees:
+        - { familyMemberId: 00000000-0000-7000-8000-0000000154f1, fullName: Arun Kumar, relation: spouse, sharePercent: "100.00", minor: false, guardianName: null, guardianRelation: null }
+      submittedAt: "2026-12-18T10:00:00Z"
+      submittedBy: Hema HR
+      verifiedAt: "2026-12-19T09:00:00Z"
+      verifiedBy: Hema HR
+      verifyBy: null
+    - { purpose: group_insurance, nominees: [], submittedAt: null, submittedBy: null, verifiedAt: null, verifiedBy: null, verifyBy: null }
+  canVerify: false
+_memberWrite: &memberWrite
+  fullName: Meena Kumar
+  relation: child
+  birthDate: "2018-06-10"
+  gender: female
+  bloodGroup: null
+  profession: null
+  nationality: Indian
+  mobile: null
+  address: null
+_nominationWrite: &nominationWrite
+  nominees:
+    - { familyMemberId: 00000000-0000-7000-8000-0000000154f1, sharePercent: "60.00" }
+    - { familyMemberId: 00000000-0000-7000-8000-0000000154f2, sharePercent: "40.00", guardianName: Arun Kumar, guardianRelation: Father }
+
+me-family:
+  get:
+    operationId: getMyFamily
+    tags: [My account]
+    summary: My family and nominations
+    description: The caller's family members and their nominations for EPF, gratuity and group insurance.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+me-family-members:
+  post:
+    operationId: addMyFamilyMember
+    tags: [My account]
+    summary: Add a family member
+    description: >-
+      Adds a member of the caller's family, used for nominations, insurance and emergencies. A date of
+      birth after today is 422 /birthDate; a phone number in another form is 422 /mobile.
+    security: *unsafe
+    parameters: [*idempotencyKey]
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.family_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/family.yaml#/FamilyMemberWrite"
+          example: *memberWrite
+    responses:
+      <<: *self
+      "201":
+        description: Added; the family and nominations.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "422": *r422
+me-family-member:
+  parameters: [*memberParam]
+  put:
+    operationId: updateMyFamilyMember
+    tags: [My account]
+    summary: Change a family member
+    description: Replaces the member's details with the version read (If-Match); a stale version is 412.
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.family_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/family.yaml#/FamilyMemberWrite"
+          example: *memberWrite
+    responses:
+      <<: *self
+      "200":
+        description: Changed; the family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+  delete:
+    operationId: removeMyFamilyMember
+    tags: [My account]
+    summary: Remove a family member
+    description: Removes a member who is nominated for nothing (409 nominated), with the version read (If-Match).
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.family_removed
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "428": *r428
+me-nomination:
+  parameters: [*purposeParam]
+  put:
+    operationId: saveMyNomination
+    tags: [My account]
+    summary: Save my nomination for a purpose
+    description: >-
+      Replaces the caller's nomination for EPF, gratuity or group insurance among their own family
+      members: each once, the shares adding up to 100 (422 /nominees), a guardian with a relation for a
+      nominee under 18 (422 /nominees/{i}/guardianName). An empty list removes it. Saving files it again
+      for HR to verify.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.nomination_saved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/family.yaml#/NominationWrite"
+          example: *nominationWrite
+    responses:
+      <<: *self
+      "200":
+        description: Saved; the family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "422": *r422
+
+employee-family:
+  parameters: [*employeeParam]
+  get:
+    operationId: getEmployeeFamily
+    tags: [People]
+    summary: An employee's family and nominations
+    description: The employee's family members and their nominations, with whether the caller may verify them.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+employee-family-members:
+  parameters: [*employeeParam]
+  post:
+    operationId: addEmployeeFamilyMember
+    tags: [People]
+    summary: Add a family member for an employee
+    description: As addMyFamilyMember, by HR managing the employee's records.
+    security: *unsafe
+    parameters: [*idempotencyKey]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.family_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/family.yaml#/FamilyMemberWrite"
+          example: *memberWrite
+    responses:
+      <<: *guarded
+      "201":
+        description: Added; the family and nominations.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "422": *r422
+employee-family-member:
+  parameters: [*employeeParam, *memberParam]
+  put:
+    operationId: updateEmployeeFamilyMember
+    tags: [People]
+    summary: Change an employee's family member
+    description: As updateMyFamilyMember, by HR managing the employee's records.
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.family_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/family.yaml#/FamilyMemberWrite"
+          example: *memberWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed; the family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+  delete:
+    operationId: removeEmployeeFamilyMember
+    tags: [People]
+    summary: Remove an employee's family member
+    description: As removeMyFamilyMember, by HR managing the employee's records.
+    security: *unsafe
+    parameters: [*ifMatch]
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.family_removed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "428": *r428
+employee-nomination:
+  parameters: [*employeeParam, *purposeParam]
+  put:
+    operationId: saveEmployeeNomination
+    tags: [People]
+    summary: Save an employee's nomination for a purpose
+    description: As saveMyNomination, by HR managing the employee's records.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.nomination_saved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/family.yaml#/NominationWrite"
+          example: *nominationWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved; the family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "422": *r422
+employee-nomination-verify:
+  parameters: [*employeeParam, *purposeParam]
+  post:
+    operationId: verifyEmployeeNomination
+    tags: [People]
+    summary: Verify a filed nomination
+    description: >-
+      HR records that it verified the nomination form and returned the duplicate (Central Rules r.32(3)).
+      No nomination for the purpose is 409 no_nomination; one already verified is 409 verified.
+    security: *unsafe
+    x-acube-authorization: *verify
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.nomination_verified
+    responses:
+      <<: *guarded
+      "200":
+        description: Verified; the family and nominations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/family.yaml#/Family"
+            example: *family
+      "404": *r404
+      "409": *r409

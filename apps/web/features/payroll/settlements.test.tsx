@@ -317,6 +317,31 @@ describe("SettlementPage", () => {
     });
   });
 
+  it("shows the gratuity nominees and their shares on a death, a minor's with the guardian (Z-22c)", async () => {
+    const nominees = [
+      { fullName: "Arun Kumar", relation: "spouse" as const, sharePercent: "60.00", minor: false, guardianName: null, guardianRelation: null },
+      { fullName: "Meena Kumar", relation: "child" as const, sharePercent: "40.00", minor: true, guardianName: "Arun Kumar", guardianRelation: "Father" },
+    ];
+    const { container } = page(pageApi(detailOf({ separationType: "death", gratuityNominees: nominees })).api);
+    const box = await screen.findByRole("region", { name: "Gratuity nominees" });
+    expect(within(box).getByText("Arun Kumar · Spouse")).toBeTruthy();
+    expect(within(box).getByText("60%")).toBeTruthy();
+    expect(within(box).getByText("Meena Kumar · Child")).toBeTruthy();
+    expect(within(box).getByText("40% · under 18, guardian Arun Kumar (Father)")).toBeTruthy();
+    expect(within(box).getByText(/paid to the nominees in these shares\. A minor's share is deposited with the competent authority/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says on a death when no gratuity nominee is on file, and shows nothing otherwise (Z-22c)", async () => {
+    const { unmount } = page(pageApi(detailOf({ separationType: "death", gratuityNominees: [] })).api);
+    const box = await screen.findByRole("region", { name: "Gratuity nominees" });
+    expect(within(box).getByText(/No gratuity nominee is on file/)).toBeTruthy();
+    unmount();
+    page(pageApi(detailOf()).api);
+    await screen.findByRole("heading", { level: 1, name: "Settlement · Kavya Iyer" });
+    expect(screen.queryByRole("region", { name: "Gratuity nominees" })).toBeNull();
+  });
+
   it("offers a forfeiture only on a termination (Z-22a)", async () => {
     page(pageApi(detailOf()).api);
     await userEvent.click(await screen.findByRole("button", { name: "Compute again" }));

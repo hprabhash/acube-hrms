@@ -115,6 +115,14 @@ paths:
     $ref: paths/me.yaml#/me-bank-accounts
   /me/aadhaar:
     $ref: paths/aadhaar.yaml#/me-aadhaar
+  /me/family:
+    $ref: paths/family.yaml#/me-family
+  /me/family/members:
+    $ref: paths/family.yaml#/me-family-members
+  /me/family/members/{memberId}:
+    $ref: paths/family.yaml#/me-family-member
+  /me/family/nominations/{purpose}:
+    $ref: paths/family.yaml#/me-nomination
   /me/assignments:
     $ref: paths/me.yaml#/me-assignments
   /me/holidays:
@@ -245,6 +253,16 @@ paths:
     $ref: paths/people.yaml#/employee-pan-reveal
   /employees/{employeeId}/aadhaar:
     $ref: paths/aadhaar.yaml#/employee-aadhaar
+  /employees/{employeeId}/family:
+    $ref: paths/family.yaml#/employee-family
+  /employees/{employeeId}/family/members:
+    $ref: paths/family.yaml#/employee-family-members
+  /employees/{employeeId}/family/members/{memberId}:
+    $ref: paths/family.yaml#/employee-family-member
+  /employees/{employeeId}/family/nominations/{purpose}:
+    $ref: paths/family.yaml#/employee-nomination
+  /employees/{employeeId}/family/nominations/{purpose}/verify:
+    $ref: paths/family.yaml#/employee-nomination-verify
   /employees/{employeeId}/pt-exemption:
     $ref: paths/people.yaml#/employee-pt-exemption
   /employees/{employeeId}/statutory-numbers:

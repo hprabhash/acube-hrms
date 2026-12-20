@@ -372,6 +372,30 @@ func (Unserved) VerifyEmployeeDocument(context.Context, VerifyEmployeeDocumentRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeeFamily(context.Context, GetEmployeeFamilyRequestObject) (GetEmployeeFamilyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddEmployeeFamilyMember(context.Context, AddEmployeeFamilyMemberRequestObject) (AddEmployeeFamilyMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveEmployeeFamilyMember(context.Context, RemoveEmployeeFamilyMemberRequestObject) (RemoveEmployeeFamilyMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateEmployeeFamilyMember(context.Context, UpdateEmployeeFamilyMemberRequestObject) (UpdateEmployeeFamilyMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SaveEmployeeNomination(context.Context, SaveEmployeeNominationRequestObject) (SaveEmployeeNominationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyEmployeeNomination(context.Context, VerifyEmployeeNominationRequestObject) (VerifyEmployeeNominationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) InviteEmployee(context.Context, InviteEmployeeRequestObject) (InviteEmployeeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -925,6 +949,26 @@ func (Unserved) ResignMyExit(context.Context, ResignMyExitRequestObject) (Resign
 }
 
 func (Unserved) WithdrawMyExit(context.Context, WithdrawMyExitRequestObject) (WithdrawMyExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyFamily(context.Context, GetMyFamilyRequestObject) (GetMyFamilyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddMyFamilyMember(context.Context, AddMyFamilyMemberRequestObject) (AddMyFamilyMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveMyFamilyMember(context.Context, RemoveMyFamilyMemberRequestObject) (RemoveMyFamilyMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMyFamilyMember(context.Context, UpdateMyFamilyMemberRequestObject) (UpdateMyFamilyMemberResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SaveMyNomination(context.Context, SaveMyNominationRequestObject) (SaveMyNominationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

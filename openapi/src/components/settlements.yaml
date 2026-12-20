@@ -47,7 +47,7 @@ Settlement:
   required: [runId, exitId, employee, separationType, status, lastWorkingDay, fixedGross, gross, deductions, net, receivable,
     shortfallDays, shortfallValue, noticePayDays, noticePayInLieuDays, earnedLeaveDays, earnedLeaveEntered, capBase, cap, due,
     gratuityReview, gratuityReviewReason, employmentType, gratuityDaysCounted, gratuityDaysEntered, gratuityForfeiture,
-    gratuityInterest, monthPaidByRun, lines, lettersAvailable]
+    gratuityInterest, gratuityNominees, monthPaidByRun, lines, lettersAvailable]
   properties:
     runId: { type: string, format: uuid }
     exitId: { type: string, format: uuid }
@@ -90,6 +90,13 @@ Settlement:
     gratuityInterest:
       $ref: "./payroll.yaml#/Rupees"
       description: Simple interest on gratuity paid after its due date (SS Code s.56(4)), at the company's rate.
+    gratuityNominees:
+      type: array
+      items: { $ref: "./family.yaml#/GratuityNominee" }
+      description: >-
+        On a death, the employee's gratuity nominees with their shares, to whom the gratuity is paid (SS Code
+        s.53(2), s.55; Z-22c); a minor's share is deposited with the authority. Empty on any other exit, or
+        when there is no nomination (the gratuity then goes to the heirs).
     monthPaidByRun:
       type: [string, "null"]
       format: uuid

@@ -112,5 +112,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000217a2` | A request to change Meera Iyer's sign-in email (D-03, Z-05) | asked by Asha A, waiting for a second administrator |
 | `00000000-0000-7000-8000-0000000217b1` | An entry in a person's sign-in status history: disabled for long leave (D-06, Z-06) | recorded by Asha A, with a note |
 | `00000000-0000-7000-8000-0000000218a1` | A request to give the Project manager role records viewing (IMP-218) | asked by Asha A, waiting for a second administrator |
+| `00000000-0000-7000-8000-0000000154f1` | Asha A's family member Arun Kumar, spouse (Z-22c) | nominated for EPF (60%) and gratuity (100%) |
+| `00000000-0000-7000-8000-0000000154f2` | Asha A's family member Meena Kumar, child under 18 (Z-22c) | nominated for EPF (40%), guardian Arun Kumar |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

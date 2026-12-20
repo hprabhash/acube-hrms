@@ -1060,6 +1060,17 @@ describe("EmployeeProfile", () => {
     expect(within(details).getByText("Employment type").nextSibling?.textContent).toBe("Contract (fixed-term), ends 11 Jul 2027");
   });
 
+  it("adds a Family tab when the caller sees the person's records (Z-22c)", async () => {
+    const { api } = profileServer();
+    const { rerender } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    await screen.findByRole("tab", { name: "Employment" });
+    expect(screen.queryByRole("tab", { name: "Family" })).toBeNull();
+    rerender(<EmployeeProfile api={api} employeeId="e-d" canManage={false} family={(p) => <p>Family of {p.name}</p>} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Family" }));
+    expect(await screen.findByText(/^Family of /)).toBeTruthy();
+  });
+
   it("shows the recorded gender among the personal details", async () => {
     const { api } = profileServer();
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);

@@ -1,0 +1,212 @@
+# Family members and nominations (Z-22c; KL-103 and KL-117 in part; owner decisions D-10 and D-38): the
+# design's Profile "Family" tab. The employee and HR managing their records keep the family and
+# nominate them for EPF, gratuity and group insurance, each purpose's shares adding up to 100% (SS Code
+# s.55; Central Rules r.32, Form III), with a guardian for a nominee under 18. HR verifies each filed
+# nomination. Provisional defaults; no compliance is claimed.
+FamilyRelation:
+  type: string
+  enum: [spouse, child, father, mother, sibling, other]
+BloodGroup:
+  type: string
+  enum: [A+, A-, B+, B-, AB+, AB-, O+, O-]
+NominationPurpose:
+  type: string
+  enum: [epf, gratuity, group_insurance]
+  description: EPF, gratuity (SS Code s.55, Form III) or group insurance.
+Share:
+  type: string
+  pattern: "^\\d{1,3}(\\.\\d{1,2})?$"
+  description: A share from 0.01 to 100 as a decimal string, like "60.00".
+FamilyMemberWrite:
+  type: object
+  additionalProperties: false
+  required: [fullName, relation, birthDate]
+  properties:
+    fullName:
+      type: string
+      minLength: 1
+      maxLength: 120
+    relation:
+      $ref: "#/FamilyRelation"
+    birthDate:
+      type: string
+      format: date
+      description: On or before the company's today (422 /birthDate).
+    gender:
+      oneOf:
+        - $ref: "./people.yaml#/Gender"
+        - type: "null"
+    bloodGroup:
+      oneOf:
+        - $ref: "#/BloodGroup"
+        - type: "null"
+    profession:
+      type: [string, "null"]
+      maxLength: 80
+    nationality:
+      type: [string, "null"]
+      maxLength: 60
+    mobile:
+      type: [string, "null"]
+      maxLength: 20
+      description: Digits, spaces, brackets and hyphens, 6 to 20, with an optional leading + (422 /mobile).
+    address:
+      type: [string, "null"]
+      maxLength: 500
+FamilyMember:
+  type: object
+  required: [id, fullName, relation, birthDate, gender, bloodGroup, profession, nationality, mobile, address, minor, nominatedFor, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    fullName:
+      type: string
+    relation:
+      $ref: "#/FamilyRelation"
+    birthDate:
+      type: string
+      format: date
+    gender:
+      oneOf:
+        - $ref: "./people.yaml#/Gender"
+        - type: "null"
+    bloodGroup:
+      oneOf:
+        - $ref: "#/BloodGroup"
+        - type: "null"
+    profession:
+      type: [string, "null"]
+    nationality:
+      type: [string, "null"]
+    mobile:
+      type: [string, "null"]
+    address:
+      type: [string, "null"]
+    minor:
+      type: boolean
+      description: Under 18 on the company's today; a nominee who is a minor needs a guardian.
+    nominatedFor:
+      type: array
+      items:
+        $ref: "#/NominationPurpose"
+      description: The purposes this member is nominated for; a nominee is not removed (409 nominated).
+    version:
+      type: integer
+      minimum: 1
+      description: Send it back as If-Match ("1") to change or remove the member.
+NomineeWrite:
+  type: object
+  additionalProperties: false
+  required: [familyMemberId, sharePercent]
+  properties:
+    familyMemberId:
+      type: string
+      format: uuid
+      description: One of the employee's own family members (422 /nominees/{i}/familyMemberId).
+    sharePercent:
+      $ref: "#/Share"
+    guardianName:
+      type: [string, "null"]
+      maxLength: 120
+      description: Required for a nominee under 18 (422 /nominees/{i}/guardianName).
+    guardianRelation:
+      type: [string, "null"]
+      maxLength: 60
+      description: The guardian's relation to the nominee; required with a guardian (422 /nominees/{i}/guardianRelation).
+NominationWrite:
+  type: object
+  additionalProperties: false
+  required: [nominees]
+  properties:
+    nominees:
+      type: array
+      maxItems: 10
+      items:
+        $ref: "#/NomineeWrite"
+      description: >-
+        The whole nomination for the purpose, replacing the one before: each member once, the shares
+        adding up to 100 (422 /nominees). An empty list removes the nomination.
+Nominee:
+  type: object
+  required: [familyMemberId, fullName, relation, sharePercent, minor, guardianName, guardianRelation]
+  properties:
+    familyMemberId:
+      type: string
+      format: uuid
+    fullName:
+      type: string
+    relation:
+      $ref: "#/FamilyRelation"
+    sharePercent:
+      $ref: "#/Share"
+    minor:
+      type: boolean
+    guardianName:
+      type: [string, "null"]
+    guardianRelation:
+      type: [string, "null"]
+Nomination:
+  type: object
+  required: [purpose, nominees, submittedAt, submittedBy, verifiedAt, verifiedBy, verifyBy]
+  properties:
+    purpose:
+      $ref: "#/NominationPurpose"
+    nominees:
+      type: array
+      items:
+        $ref: "#/Nominee"
+      description: Empty when there is no nomination for the purpose.
+    submittedAt:
+      type: [string, "null"]
+      format: date-time
+    submittedBy:
+      type: [string, "null"]
+      description: The name of who saved it.
+    verifiedAt:
+      type: [string, "null"]
+      format: date-time
+    verifiedBy:
+      type: [string, "null"]
+    verifyBy:
+      type: [string, "null"]
+      format: date
+      description: >-
+        While unverified, the day HR is to verify and return the form by: 30 days after it was
+        submitted (Central Rules r.32(3); a provisional default for all three purposes).
+Family:
+  type: object
+  required: [employeeId, members, nominations, canVerify]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    members:
+      type: array
+      items:
+        $ref: "#/FamilyMember"
+    nominations:
+      type: array
+      items:
+        $ref: "#/Nomination"
+      description: One for each purpose, in the order EPF, gratuity, group insurance.
+    canVerify:
+      type: boolean
+      description: The caller may verify the nominations (HR managing the records; never the employee).
+GratuityNominee:
+  type: object
+  required: [fullName, relation, sharePercent, minor, guardianName, guardianRelation]
+  properties:
+    fullName:
+      type: string
+    relation:
+      $ref: "#/FamilyRelation"
+    sharePercent:
+      $ref: "#/Share"
+    minor:
+      type: boolean
+      description: A minor's share is deposited with the authority, not paid to them (Central Rules r.31).
+    guardianName:
+      type: [string, "null"]
+    guardianRelation:
+      type: [string, "null"]

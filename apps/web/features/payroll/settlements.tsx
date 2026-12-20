@@ -31,6 +31,7 @@ import {
   listSettlements,
   markPaid,
   settlementStatementPdf,
+  type GratuityNominee,
   type SettlementCandidate,
   type SettlementDetail,
 } from "./payroll-client";
@@ -438,6 +439,38 @@ function ComputeDialog({ api, s, onClose, onDone }: { api: ApiClient; s: Settlem
   );
 }
 
+const RELATION_WORDS: Record<GratuityNominee["relation"], string> = { spouse: "Spouse", child: "Child", father: "Father", mother: "Mother", sibling: "Sibling", other: "Other" };
+
+/** On a death, whom the gratuity is paid to and in what shares (SS Code s.53(2), s.55; Z-22c). */
+function GratuityNominees({ nominees }: { nominees: readonly GratuityNominee[] }) {
+  return (
+    <section aria-labelledby="settlement-nominees" className={cn(cardClass, "grid gap-2 p-5 text-[13px] lg:col-start-2")}>
+      <h2 id="settlement-nominees" className="text-[15px] font-semibold text-ac-fg">
+        Gratuity nominees
+      </h2>
+      {nominees.length === 0 ? (
+        <p className="text-ac-fg-2">No gratuity nominee is on file. The gratuity is paid to the legal heirs; check with the adviser before paying.</p>
+      ) : (
+        <>
+          <p className="text-ac-fg-2">The gratuity is paid to the nominees in these shares. A minor's share is deposited with the competent authority (SS Code s.53(2)).</p>
+          <ul className="divide-y divide-ac-border">
+            {nominees.map((n) => (
+              <li key={`${n.fullName}-${n.relation}`} className="flex items-start justify-between gap-4 py-1.5">
+                <span className="text-ac-fg">
+                  {n.fullName} · {RELATION_WORDS[n.relation]}
+                </span>
+                <span className="text-right text-ac-fg-2 tabular-nums">
+                  {`${Number(n.sharePercent)}%${n.minor ? ` · under 18, guardian ${n.guardianName ?? "—"}${n.guardianRelation ? ` (${n.guardianRelation})` : ""}` : ""}`}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Fact({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 py-1.5">
@@ -640,6 +673,7 @@ export function SettlementPage({
             <Fact k="Paid on" v={when(s.disbursedAt)} />
           </dl>
         </section>
+        {s.separationType === "death" && <GratuityNominees nominees={s.gratuityNominees} />}
       </div>
 
       {modal === "approve" && (

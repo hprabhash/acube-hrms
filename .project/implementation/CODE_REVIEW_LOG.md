@@ -1026,3 +1026,22 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IM
   - Web: vitest 156 files, 1665 tests passed; tsc and lint clean.
   - Mocked e2e: employees, payroll setup, settlements and payroll pages, 120 passed.
   - Real-API e2e: payroll, salary template, employees and exits, 8 passed.
+
+## Z-22c: family members and nominations (2026-12-20)
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IMP-251; migration 00132).
+
+- **Shares.** The API refuses a purpose's shares unless they add up to exactly 100 (in hundredths, so 33.33 + 33.33 + 33.34 passes). The statement trigger of 00132 checks them again, whoever writes. A save deletes the purpose's nominees and inserts the new ones in one statement, so the trigger sees the whole set.
+- **Concurrency.** Two saves of the same person and purpose at once would both delete and then collide on the unique nominee key (a 500). An advisory lock per person and purpose serialises them. A member removed while someone else nominates them hits the foreign key; that is answered as 409 `nominated`, as the pre-check is.
+- **Minors.** "Under 18" is worked out from the date of birth on the company's today, never a toggle. A minor needs a guardian's name and relation (422 on the nominee's field).
+- **Wording against the research.** The settlement first said a minor's share is paid "through the guardian". Gratuity research section 1 (s.53(2) third proviso, r.31) says it is deposited with the competent authority. Corrected, with its test.
+- **Access.** Records viewers read, records managers change and verify, the employee changes their own; never verify one's own (403 `own_record`; the filing policy of 00132 again). The settlement nominees come from `app.gratuity_nominees`, for payroll and exit managers only. Audits carry field names and the purpose, never a name (asserted).
+- **Accessibility.** The facts are lists, not definition lists (axe). The nominee buttons' names start with their visible text ("Add" or "Change"; axe label-content-name-mismatch in the e2e run).
+- **No findings left open.**
+- **Gates run (2026-12-20):**
+  - Database suite: all passed (165 PASS lines, with 154); data dictionary regenerated.
+  - Contract checks passed; sqlc, query, permission and audit checks passed.
+  - Go: `go vet` clean (both tags). Integration employees, payroll with its subpackages, settlement, settlementdoc, serve and contract all ok. The contract's Idempotency-Key count rose to 62 for the two member adds.
+  - Web: vitest 157 files, 1675 tests passed; tsc and lint clean.
+  - Mocked e2e: family 12, employees pages and settlements pages 60, all passed.
+  - Real-API e2e: family (new) and employees, 4 passed.

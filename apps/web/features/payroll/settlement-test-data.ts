@@ -28,6 +28,7 @@ export function settlementOf(over: Partial<Settlement> = {}): Settlement {
     earnedLeaveEntered: null,
     capBase: "28065.00",
     cap: "14032.50",
+    gratuityNominees: [],
     due: DUE,
     gratuityReview: false,
     gratuityReviewReason: null,
