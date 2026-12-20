@@ -1003,3 +1003,7 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R5 (checked):** the push recomputes only computed, unapproved, non-settlement runs of the tax year whose declarations changed, through the same `compute` as the run screen, under row locks; approved runs are never touched.
 - **R6 (fixed in the run):** test 83 listed the tax_proof audit names as they stood before 00129; it now expects the two new ones. The data dictionary groups `tax_proof_reminders` with the declarations and classes it personal, as the other reminder tables.
 - **Gates (run 2026-12-20):** database suite: 161 files passed and 83 failed on the stale audit list; after the fix 83, 151, 16 and 10 passed on their own; dictionary (and its unit test), sqlc 141, tenant filter, permission codes 64 and audit actions PASS; contract ALL PASSED; go vet (both tags) clean; Go payroll, activity, contract and apitest ok; vitest 1655/1655; tsc and lint clean; mocked tax-proofs-pages 18 passed; real-API tax-proofs 2 passed.
+
+## Z-21 close: the full Go suite (2026-12-20)
+
+`go test -tags integration -count=1 -p 1 ./...` in `apps/api` after Z-21g (`d16e69f`): 67 packages ok, 12 with no test files, none failed (payroll 414.7 s). Z-21 is done. Codex is unavailable until 11 Jan 2027, so there is no Codex review of this run.

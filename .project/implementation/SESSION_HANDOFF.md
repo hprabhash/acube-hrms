@@ -35,7 +35,7 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
     - Z-21f (`3af475c`; D-10): migration 00128, `tax_proofs.item` (an 80C item, `all` for a proof from before, '' otherwise), the section `previous` (Form No. 122), `app.tax_proof_declared(uuid, int, text, text)` with the three-argument form as a wrapper (IMP-247); KL-112 in part.
     - Z-21g (D-10): migration 00129, the notification types `tax.proof_needs_info`, `tax.proof_rejected`, `tax.proof_reminder` (positions 67 to 69), `tax_proof_reminders`, the audit names `tax_proof.reminded` and `tax_proof.pushed`; `POST /payroll/tax-proof-reminders` and `/payroll/tax-proof-push` (taxproof_notices.go) (IMP-248); KL-112 resolved.
   - **Last state:** migration 00129; catalogue fingerprint `607 fe8469b0cd9c7722ad7b789ed5222597`; 61 tenant permission codes (28 sensitive); last database test 151; Go template at version 129 (rebuild it with `db/scripts/go-test-template.sh` after a new migration).
-  - **Next:** the full Go suite to close Z-21; research in `.project/research/Z21_STATUTORY_RESEARCH_2026-12-20.md`. Then the rest of the backlog in order, then Z-90.
+  - **Next:** Z-21 is closed (the full Go suite passed on 2026-12-20: 67 packages ok, 12 without tests, none failed). Z-22 (gratuity, KL-103) is in progress. Then the rest of the backlog in order, then Z-90.
 - **HEAD (2026-12-20):** the final verification commit, after `956c8b1` (IMP-226 to IMP-228).
   - **Every gate passed:**
     - database, Go, contract and CI checks;
