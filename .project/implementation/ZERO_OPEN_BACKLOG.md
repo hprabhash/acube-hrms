@@ -38,14 +38,14 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Unit | Scope | Closes | Status |
 | --- | --- | --- | --- |
 | Z-20 | Statutory values: every value configurable in the UI, adviser confirm-and-lock, labels (D-10) | KL-153, BR-PAY-001 | done |
-| Z-21 | Statutory gaps under the research: higher-wage PF flag, EPS derivation, PF ceiling across runs, ESI contribution period, 80DD/80DDB/80E/80G/80TTA research and TDS, Form 130 by the declaration in force | KL-101 (part), 104, 112, 156, 162, 163, 164, 170, 177, 178, 179 | in progress (Z-21a done: old-regime deductions and the HRA exemption, IMP-242; KL-104 resolved. Z-21b done: ESI contribution period, disability ceiling, low daily wage, IMP-243. Z-21c done: PF options and the EPS check, IMP-244; KL-163, KL-179 resolved) |
+| Z-21 | Statutory gaps under the research: higher-wage PF flag, EPS derivation, PF ceiling across runs, ESI contribution period, 80DD/80DDB/80E/80G/80TTA research and TDS, Form 130 by the declaration in force | KL-101 (part), 104, 112, 156, 162, 163, 164, 170, 177, 178, 179 | in progress (Z-21a done: old-regime deductions and the HRA exemption, IMP-242; KL-104 resolved. Z-21b done: ESI contribution period, disability ceiling, low daily wage, IMP-243. Z-21c done: PF options and the EPS check, IMP-244; KL-163, KL-179 resolved. Z-21d done: closed months and the Form 130 draft, IMP-245; KL-164, 170, 177, 178 resolved, KL-156 F3 and KL-162 moved to Z-28. Z-21e: KL-112's rest) |
 | Z-22 | Gratuity: 4 years and 240 days, fixed-term staff, coverage, forfeiture, nominations, interest | KL-103 | todo |
 | Z-23 | Payroll corrections: late unpaid leave, back-dated decreases, arrears split, revision parts, pay date on a holiday (D-16) | KL-101, KL-139 | todo |
 | Z-24 | CTC under statutory change: bulk revision proposal; disability ESI ceiling (D-16b) | KL-140, KL-143 | todo |
 | Z-25 | Loans: reducing-balance schedule, recovery at exit (D-17); cheap-loan perquisite | KL-105, KL-142, LOAN-003 | todo |
 | Z-26 | Claims: per-type limits and thresholds, send back, bill removal, billable to project, leavers (D-18) | KL-106, KL-144 | todo |
 | Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | todo |
-| Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker, check digits (D-28) | KL-149, 154, 155, 157, 158 | todo |
+| Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker with TDS deposits and Form 138 receipt numbers (KL-156 F3), the EPFO arrear or correction return (KL-162), check digits (D-28) | KL-149, 154, 155, 156 (F3), 157, 158, 162 | todo |
 | Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | todo |
 
 ## C. Time, leave and people

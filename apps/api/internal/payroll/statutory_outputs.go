@@ -438,9 +438,12 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		}
 		emp := req.Body.EmployeeId
 		in := filings.Form130Input{TaxYear: req.TaxYear}
-		var born *time.Time
-		err := tx.QueryRow(ctx, `SELECT e.employee_code, `+personName+`, e.birth_date FROM employees e WHERE e.id = $1`, emp).
-			Scan(&in.EmployeeCode, &in.EmployeeName, &born)
+		var born, exited *time.Time
+		var joined time.Time
+		var address, city, pin *string
+		err := tx.QueryRow(ctx, `SELECT e.employee_code, `+personName+`, e.birth_date, e.joining_date, e.exit_date,
+			e.current_address, e.current_city, e.current_pin FROM employees e WHERE e.id = $1`, emp).
+			Scan(&in.EmployeeCode, &in.EmployeeName, &born, &joined, &exited, &address, &city, &pin)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}
@@ -449,6 +452,15 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		}
 		start := time.Date(req.TaxYear, time.April, 1, 0, 0, 0, 0, time.UTC)
 		end := start.AddDate(1, 0, 0)
+		// Z-21d (F4): the period of employment within the tax year, and the current address.
+		in.EmployedFrom, in.EmployedTo = start, end.AddDate(0, 0, -1)
+		if joined.After(in.EmployedFrom) {
+			in.EmployedFrom = joined
+		}
+		if exited != nil && exited.Before(in.EmployedTo) {
+			in.EmployedTo = *exited
+		}
+		in.EmployeeAddress = employeeAddress(address, city, pin)
 		rows, err := tx.Query(ctx, `SELECT to_char(r.period, 'YYYY-MM'), sum(l.gross)::text, sum(l.taxable)::text, sum(l.tds)::text,
 			sum(l.pf_employee)::text, sum(l.pt)::text, bool_or(r.kind = 'regular')
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
@@ -699,4 +711,27 @@ func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.Up
 		return p, err
 	}
 	return api.UpdateStatutoryOutputSettings200JSONResponse{Body: s, Headers: api.UpdateStatutoryOutputSettings200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
+}
+
+// employeeAddress is the employee's current address as Part A prints it (Z-21d): the address, then the
+// city and PIN code; nil when none is recorded.
+func employeeAddress(address, city, pin *string) []string {
+	var out []string
+	if address != nil && strings.TrimSpace(*address) != "" {
+		for _, l := range strings.Split(*address, "\n") {
+			if l = strings.TrimSpace(l); l != "" {
+				out = append(out, l)
+			}
+		}
+	}
+	var place []string
+	for _, v := range []*string{city, pin} {
+		if v != nil && strings.TrimSpace(*v) != "" {
+			place = append(place, strings.TrimSpace(*v))
+		}
+	}
+	if len(place) > 0 {
+		out = append(out, strings.Join(place, " "))
+	}
+	return out
 }

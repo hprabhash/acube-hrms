@@ -39,6 +39,10 @@ type Form130Input struct {
 	// Other is the declaration's other old-regime deductions (Z-21): s.126 to s.129, s.133, s.124(3)
 	// and s.153, with their flags; the 80C, home-loan and HRA fields above are not read from it.
 	Other statutory.Deductions
+	// Z-21d (F4): the period of employment within the tax year and the employee's address, as Part A
+	// gives them; a zero date or no address prints as not recorded.
+	EmployedFrom, EmployedTo time.Time
+	EmployeeAddress          []string
 }
 
 // Quarter is Part B's line: salary paid and tax deducted in a quarter.
@@ -58,12 +62,16 @@ type Form130Computation struct {
 	HomeLoanInterest  statutory.Paise
 	HRAExempt         statutory.Paise
 	Other             statutory.Deductions // under the old regime: the other deductions as declared, before their limits (Z-21)
-	PT                statutory.Paise      // professional tax deducted by this employer in the year
-	PTDeducted        statutory.Paise      // the part deducted from salary income: all of it under the old regime, none under the new (IMP-191, F1)
-	Tax               statutory.TaxResult
-	TaxDue            statutory.Paise // the tax, or the no-PAN amount where higher
-	TDS               statutory.Paise // deducted by this employer
-	Balance           statutory.Paise // tax due less all TDS: positive still payable, negative deducted in excess
+	// Z-21d (F5): the form's subtotals. SalaryIncome is income under the head Salaries; HomeLoanAllowed
+	// the home-loan interest within its limit (house property, old regime); GrossTotal the gross total
+	// income before the Chapter VIII deductions.
+	SalaryIncome, HomeLoanAllowed, GrossTotal statutory.Paise
+	PT                                        statutory.Paise // professional tax deducted by this employer in the year
+	PTDeducted                                statutory.Paise // the part deducted from salary income: all of it under the old regime, none under the new (IMP-191, F1)
+	Tax                                       statutory.TaxResult
+	TaxDue                                    statutory.Paise // the tax, or the no-PAN amount where higher
+	TDS                                       statutory.Paise // deducted by this employer
+	Balance                                   statutory.Paise // tax due less all TDS: positive still payable, negative deducted in excess
 }
 
 // ComputeForm130 works out Parts B and C.
@@ -114,6 +122,11 @@ func ComputeForm130(rules *statutory.Rules, in Form130Input) (Form130Computation
 	default:
 		return c, fmt.Errorf("filings: unknown regime %q", in.Regime)
 	}
+	c.SalaryIncome = max(c.Salary-c.StandardDeduction-c.PTDeducted-c.HRAExempt, 0)
+	if in.Regime == statutory.RegimeOld {
+		c.HomeLoanAllowed = min(max(c.HomeLoanInterest, 0), rule.CapHomeLoan)
+	}
+	c.GrossTotal = c.SalaryIncome + in.OtherIncome - c.HomeLoanAllowed
 	if c.Tax, err = rules.AnnualTax(tin); err != nil {
 		return c, err
 	}
@@ -237,6 +250,16 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 	s.row("PAN of the deductor", show(is.PAN), false)
 	s.row("Employee", cleanName(in.EmployeeName)+" ("+in.EmployeeCode+")", false)
 	s.row("PAN of the employee", pan, false)
+	home := NotSet
+	if len(in.EmployeeAddress) > 0 {
+		home = strings.Join(in.EmployeeAddress, ", ")
+	}
+	s.row("Address of the employee", home, false)
+	period := NotSet
+	if !in.EmployedFrom.IsZero() && !in.EmployedTo.IsZero() {
+		period = in.EmployedFrom.Format("2 Jan 2006") + " to " + in.EmployedTo.Format("2 Jan 2006")
+	}
+	s.row("Period of employment", period, false)
 	regime := "New regime (default)"
 	if in.Regime == statutory.RegimeOld {
 		regime = "Old regime (declared by the employee)"
@@ -251,18 +274,29 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 	s.row("Total tax deducted by this employer", money(c.TDS), true)
 
 	s.heading("Part C (draft): computation of income and tax")
-	s.row("Gross earnings paid by this employer", money(c.Gross), false)
-	s.row("Less: earnings not taxable (for example reimbursements)", money(c.NotTaxable), false)
+	s.row("Gross salary paid by this employer", money(c.Gross), false)
 	if in.PreviousIncome > 0 {
 		s.row("Add: salary from earlier employers this year (declared)", money(in.PreviousIncome), false)
 	}
-	s.row("Salary chargeable", money(c.Salary), true)
-	s.row("Less: standard deduction", money(c.StandardDeduction), false)
-	if in.Regime == statutory.RegimeOld {
-		s.row("Less: professional tax paid (old regime)", money(c.PTDeducted), false)
-		s.row("Less: section 123 items (section 80C of the 1961 Act), PF included (before the cap)", money(c.Section80C), false)
-		s.row("Less: interest on a home loan (before the cap)", money(c.HomeLoanInterest), false)
+	s.row("Less: earnings not taxable (for example reimbursements)", money(c.NotTaxable), false)
+	old := in.Regime == statutory.RegimeOld
+	if old {
 		s.row("Less: house rent allowance exempt", money(c.HRAExempt), false)
+	}
+	s.row("Less: standard deduction", money(c.StandardDeduction), false)
+	if old {
+		s.row("Less: professional tax paid (old regime)", money(c.PTDeducted), false)
+	}
+	s.row("Income chargeable under the head Salaries", money(c.SalaryIncome), true)
+	if in.OtherIncome > 0 {
+		s.row("Add: income from other sources declared", money(in.OtherIncome), false)
+	}
+	if c.HomeLoanAllowed > 0 {
+		s.row("Less: interest on a home loan (house property; declared "+money(c.HomeLoanInterest)+", within the limit)", money(c.HomeLoanAllowed), false)
+	}
+	s.row("Gross total income", money(c.GrossTotal), true)
+	if old {
+		s.row("Less: section 123 items (section 80C of the 1961 Act), PF included (before the cap)", money(c.Section80C), false)
 		o := c.Other
 		for _, r := range []struct {
 			label  string
@@ -282,10 +316,7 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 			}
 		}
 	}
-	if in.OtherIncome > 0 {
-		s.row("Add: other income declared", money(in.OtherIncome), false)
-	}
-	s.row("Total taxable income", money(c.Tax.Taxable), true)
+	s.row("Total income", money(c.Tax.Taxable), true)
 	s.row("Tax on total income", money(c.Tax.SlabTax), false)
 	s.row("Less: rebate", money(c.Tax.Rebate), false)
 	s.row("Add: surcharge", money(c.Tax.Surcharge), false)

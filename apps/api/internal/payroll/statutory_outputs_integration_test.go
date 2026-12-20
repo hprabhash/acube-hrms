@@ -298,8 +298,15 @@ func TestForm130DraftOldRegime(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPost, base+"/approve", chk, nil), 200, "approved")
 	line := findLine(t, apitest.JSON[list[runLine]](t, e.Do(http.MethodGet, base+"/lines", pay, nil), 200).Data, "ATS-000001")
 
+	// Z-21d (F4): the employee's current address and the period of employment in the tax year.
+	e.Exec(`UPDATE employees SET current_address = '12 Lake Road', current_city = 'Bengaluru', current_pin = '560001' WHERE id = $1`, asha)
 	draft := exportedFile(t, e, pay, e.Do(http.MethodPost, "/api/v1/payroll/form130-draft/2026", pay, map[string]any{"employeeId": asha}))
 	body := string(draft.Content)
+	for _, want := range []string{"(Period of employment) Tj", "(1 Apr 2026 to 31 Mar 2027) Tj", "(12 Lake Road, Bengaluru 560001) Tj"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("the draft lacks %s", want)
+		}
+	}
 	tds, err := payroll.ParseDecimal(line.Tds)
 	if err != nil {
 		t.Fatal(err)
