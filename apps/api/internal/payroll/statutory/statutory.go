@@ -493,6 +493,9 @@ type ESIRule struct {
 	DisabledCeiling Paise
 	EmployeeBP      BP
 	EmployerBP      BP
+	// LowDailyWage (Z-21b): at an average daily wage up to this the employee pays no share and the
+	// employer still pays theirs (1950 Rules r.52 as re-notified by S.O. 6338(E)); nil: no exemption.
+	LowDailyWage Paise
 }
 
 func (r ESIRule) version() Version { return r.Version }
@@ -527,6 +530,20 @@ func (r *Rules) ESICovered(gross Paise, disabled bool, periodStart time.Time) (b
 		return gross <= rule.DisabledCeiling, nil
 	}
 	return gross <= rule.Ceiling, nil
+}
+
+// ESIEmployeeExempt says whether the month's average daily wage (gross over the days paid, in tenths)
+// is at most the rule's low daily wage, so that the employee pays no share (Z-21b).
+func (r *Rules) ESIEmployeeExempt(gross Paise, paidTenths int64, on time.Time) (bool, error) {
+	rule, err := pick(r.ESIRules, on)
+	if err != nil {
+		return false, err
+	}
+	if rule.LowDailyWage <= 0 || paidTenths <= 0 {
+		return false, nil
+	}
+	// gross / (paidTenths / 10) <= limit, without rounding the average.
+	return int64(gross)*10 <= int64(rule.LowDailyWage)*paidTenths, nil
 }
 
 // ESI computes the month's contributions; each is rounded up to the next rupee.

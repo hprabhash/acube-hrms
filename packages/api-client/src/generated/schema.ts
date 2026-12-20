@@ -10456,6 +10456,8 @@ export type components = {
             readonly disabledCeiling: components["schemas"]["Rupees"];
             readonly employeePercent: components["schemas"]["Percent-2"];
             readonly employerPercent: components["schemas"]["Percent-2"];
+            /** @description At an average daily wage up to this the employee pays no share and the employer still pays theirs (Z-21b; S.O. 6338(E) citing the 1950 Rules r.52). Absent means no exemption. */
+            readonly lowDailyWage?: components["schemas"]["Rupees"];
         };
         /** @description An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers. */
         readonly Exit: components["schemas"]["ExitSummary"] & {

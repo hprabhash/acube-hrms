@@ -172,10 +172,16 @@ type Employee struct {
 	// PFWagesCharged is the PF wages other approved runs of the same wage month already charged (IMP-193,
 	// M1): the ceiling is per member per month, so this run charges only the headroom left.
 	PFWagesCharged Paise
-	Declaration    *Declaration // the latest submitted tax declaration, if any (IMP-105)
-	Loans          []LoanDue    // approved loans and advances due this month, in loan-number order (IMP-108)
-	Claims         []ClaimDue   // verified reimbursement claims paid this month (IMP-112)
-	YTD            YTD
+	// Z-21b (S.O. 2351(E)): ESI coverage is decided at the contribution period's start and lasts to
+	// its end. ESIStartWages is the monthly earnings of the salary in force on the period's first day
+	// (or the joining day, if later), nil if none; ESICoveredEarlier says an approved regular run
+	// earlier in the period charged ESI.
+	ESIStartWages     *Paise
+	ESICoveredEarlier bool
+	Declaration       *Declaration // the latest submitted tax declaration, if any (IMP-105)
+	Loans             []LoanDue    // approved loans and advances due this month, in loan-number order (IMP-108)
+	Claims            []ClaimDue   // verified reimbursement claims paid this month (IMP-112)
+	YTD               YTD
 }
 
 // Loan recovery items (IMP-108).
@@ -399,13 +405,31 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 	if s.ESI {
 		esiFrom, _ := statutory.ESIPeriod(period)
-		covered, err := rules.ESICovered(regular, false, esiFrom)
+		// The ₹25,000 ceiling for a person with a disability: recorded as the PT class (the same RPwD
+		// benchmark disability; a DEFAULT for the adviser to confirm).
+		disabled := e.PTClass == statutory.PTDisability
+		covered, err := rules.ESICovered(regular, disabled, esiFrom)
 		if err != nil {
 			return Line{}, err
 		}
+		if !covered && e.ESIStartWages != nil {
+			if covered, err = rules.ESICovered(*e.ESIStartWages, disabled, esiFrom); err != nil {
+				return Line{}, err
+			}
+		}
+		covered = covered || e.ESICoveredEarlier
 		esi, err := rules.ESI(l.Gross, covered, end)
 		if err != nil {
 			return Line{}, err
+		}
+		if covered {
+			exempt, err := rules.ESIEmployeeExempt(l.Gross, l.PaidTenths, end)
+			if err != nil {
+				return Line{}, err
+			}
+			if exempt {
+				esi.Employee = 0
+			}
 		}
 		l.ESIEmployee, l.ESIEmployer = esi.Employee, esi.Employer
 		statutoryItem("ESI", "Employee state insurance", esi.Employee)

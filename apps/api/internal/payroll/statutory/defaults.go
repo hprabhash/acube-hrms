@@ -53,8 +53,9 @@ func Defaults() *Rules {
 			},
 		},
 		ESIRules: []ESIRule{{
-			Version: v("2025-11-21", "ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (secondary)", TagSecondary),
-			Ceiling: Rupees(21000), DisabledCeiling: Rupees(25000), EmployeeBP: 75, EmployerBP: 325,
+			Version: v("2025-11-21", "ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (S.O. 6339(E), read on an unofficial host); contributions on actual wages, each share rounded up to the rupee (SS (Central) Rules 2026 r.19(1)); covered to the contribution period's end after a rise above the ceiling (S.O. 2351(E), 8 May 2026); no employee share at an average daily wage up to 176 (S.O. 6338(E) citing the 1950 Rules r.52, G.S.R. 638(E) of 2019; Z-21)", TagConflict,
+				"the rule S.O. 6338(E) cites for the low daily wage was not readable in its text; rule 52 and 176 come from secondary sources"),
+			Ceiling: Rupees(21000), DisabledCeiling: Rupees(25000), EmployeeBP: 75, EmployerBP: 325, LowDailyWage: Rupees(176),
 		}},
 		PTRules: []PTRule{
 			{

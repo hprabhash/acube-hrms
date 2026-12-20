@@ -48984,6 +48984,9 @@ components:
           $ref: "#/components/schemas/Percent-2"
         employerPercent:
           $ref: "#/components/schemas/Percent-2"
+        lowDailyWage:
+          $ref: "#/components/schemas/Rupees"
+          description: At an average daily wage up to this the employee pays no share and the employer still pays theirs (Z-21b; S.O. 6338(E) citing the 1950 Rules r.52). Absent means no exemption.
     PtBand:
       type: object
       additionalProperties: false

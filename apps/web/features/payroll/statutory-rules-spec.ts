@@ -15,7 +15,7 @@ export type RuleVersion = {
 
 type Num = { key: string; label: string; hint?: string };
 export type Field =
-  | (Num & { kind: "rupees" | "percent"; optional?: boolean })
+  | (Num & { kind: "rupees" | "percent"; optional?: boolean; none?: string })
   | (Num & { kind: "int"; min: number; max: number })
   | (Num & { kind: "bool" })
   | (Num & { kind: "bands"; amount: "rupees" | "percent"; february?: boolean; optional?: boolean; zeroFirst?: boolean })
@@ -65,6 +65,8 @@ export const SPECS: Record<Kind, Spec> = {
     fields: [
       { key: "ceiling", label: "Wage ceiling", kind: "rupees" },
       { key: "disabledCeiling", label: "Wage ceiling for a person with a disability", kind: "rupees" },
+      { key: "lowDailyWage", label: "No employee share up to a daily wage of", kind: "rupees", optional: true, none: "None set: no exemption",
+        hint: "The employer's share is still paid. Left empty, everyone covered pays their share." },
       { key: "employeePercent", label: "Employee contribution", kind: "percent" },
       { key: "employerPercent", label: "Employer contribution", kind: "percent" },
     ],
@@ -227,7 +229,7 @@ function bandsText(bands: Band[], amount: "rupees" | "percent"): string {
 }
 
 function valueText(f: Field, v: unknown, kind: Kind): string {
-  if ((f.kind === "rupees" || f.kind === "percent") && f.optional && v === undefined) return "None set: no deduction";
+  if ((f.kind === "rupees" || f.kind === "percent") && f.optional && v === undefined) return f.none ?? "None set: no deduction";
   switch (f.kind) {
     case "rupees":
       return `${money(String(v))}${f.key === "ceiling" && (kind === "pf" || kind === "esi") ? " a month" : ""}`;

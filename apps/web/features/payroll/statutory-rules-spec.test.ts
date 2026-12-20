@@ -86,6 +86,12 @@ describe("statutory rule families", () => {
     expect(validateRule("tax", { capNps: "50,000" })).toHaveProperty("capNps", "Enter rupees, like 21000.00.");
   });
 
+  it("shows the ESI low daily wage, or none when an older version lacks it (Z-21b)", () => {
+    expect(ruleRows("esi", { ...esi, lowDailyWage: "176.00" })).toContainEqual(["No employee share up to a daily wage of", "₹176"]);
+    expect(ruleRows("esi", esi)).toContainEqual(["No employee share up to a daily wage of", "None set: no exemption"]);
+    expect(validateRule("esi", esi)).toEqual({});
+  });
+
   it("checks a rule before it is sent", () => {
     expect(validateRule("esi", esi)).toEqual({});
     expect(validateRule("esi", { ...esi, ceiling: "21,000" })).toEqual({ ceiling: "Enter rupees, like 21000.00." });

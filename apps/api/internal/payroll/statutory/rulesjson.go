@@ -98,6 +98,7 @@ type esiJSON struct {
 	DisabledCeiling string `json:"disabledCeiling"`
 	EmployeePercent string `json:"employeePercent"`
 	EmployerPercent string `json:"employerPercent"`
+	LowDailyWage    string `json:"lowDailyWage,omitempty"` // Z-21b; absent: no exemption
 }
 
 type ptBandJSON struct {
@@ -322,6 +323,7 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 		if err := addVersion(&out, "esi", e.Version, esiJSON{
 			Ceiling: rupeesText(e.Ceiling), DisabledCeiling: rupeesText(e.DisabledCeiling),
 			EmployeePercent: percentText(e.EmployeeBP), EmployerPercent: percentText(e.EmployerBP),
+			LowDailyWage: optionalRupeesText(e.LowDailyWage),
 		}); err != nil {
 			return nil, err
 		}
@@ -592,6 +594,12 @@ func (r *Rules) add(fv FamilyVersion) error {
 		if e.Ceiling <= 0 || e.DisabledCeiling < e.Ceiling {
 			return bad("the ceiling is above nil, and the ceiling for a person with a disability is not below it")
 		}
+		if j.LowDailyWage != "" {
+			var err error
+			if e.LowDailyWage, err = parseRupees(j.LowDailyWage); err != nil {
+				return err
+			}
+		}
 		r.ESIRules = append(r.ESIRules, e)
 	case "pt":
 		var j ptJSON
@@ -729,4 +737,12 @@ func (r *Rules) add(fv FamilyVersion) error {
 		return bad("no family %q", fv.Family)
 	}
 	return nil
+}
+
+// optionalRupeesText is an optional amount's stored form: empty (left out) when nil.
+func optionalRupeesText(p Paise) string {
+	if p == 0 {
+		return ""
+	}
+	return rupeesText(p)
 }

@@ -1,0 +1,14 @@
+-- Migration 00124 (Z-21b, KL-101 part; owner decision D-10; research
+-- .project/research/Z21_STATUTORY_RESEARCH_2026-12-20.md section D): the default ESI rule carries the
+-- low daily wage (no employee share up to 176 a day) and cites S.O. 2351(E) (covered to the
+-- contribution period's end), rule 19(1) (each share rounded up) and S.O. 6338(E); its tag is C
+-- because the rule number behind 176 was read only in secondary sources. Red first: before 00124 the
+-- default has no low daily wage. Synthetic data.
+\i db/tests/_assertions.sql
+
+SELECT pg_temp.assert_eq((SELECT rule->>'lowDailyWage' FROM app.statutory_rule_defaults WHERE family = 'esi'),
+  '176.00', 'the low daily wage');
+SELECT pg_temp.assert_eq((SELECT tag || '/' || (source_ref ~ 'S\.O\. 2351\(E\)')::text || '/' || (alternative IS NOT NULL)::text
+  FROM app.statutory_rule_defaults WHERE family = 'esi'),
+  'C/true/true', 'the source and the other reading');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.statutory_rule_defaults)::text, '17', 'every default family version is still there (17 since 00122)');

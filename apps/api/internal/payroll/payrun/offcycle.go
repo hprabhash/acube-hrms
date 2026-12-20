@@ -116,7 +116,9 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 	}
 	// The month's regular run may not be computed yet: the month counts at the salary (KL-104).
 	thisHRA, thisBasic := salaryHRABasic(e)
-	tax := func(gross Paise) (Paise, error) { return yearTax(rules, s, e, period, gross, 0, 0, pt, thisHRA, thisBasic) }
+	tax := func(gross Paise) (Paise, error) {
+		return yearTax(rules, s, e, period, gross, 0, 0, pt, thisHRA, thisBasic)
+	}
 	before, err := tax(projected)
 	if err != nil {
 		return Line{}, err

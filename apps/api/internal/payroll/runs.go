@@ -1343,6 +1343,12 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		return err
 	}
 
+	// Z-21b (S.O. 2351(E)): ESI coverage is decided at the contribution period's start (or the joining
+	// day, if later) and lasts to its end.
+	if err := addESIPeriodStart(ctx, tx, period, people); err != nil {
+		return err
+	}
+
 	// Arrears for earlier months whose revision in force has changed since (IMP-093).
 	sources, err := loadArrears(ctx, tx, run, period, people, order)
 	if err != nil {
@@ -1736,4 +1742,61 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 		return nil, err
 	}
 	return refsOf, nil
+}
+
+// addESIPeriodStart gives each person the monthly earnings of the salary in force on the ESI
+// contribution period's first day, or their joining day if later, and whether an approved regular
+// run earlier in the period charged them ESI (Z-21b; S.O. 2351(E) of 8 May 2026).
+func addESIPeriodStart(ctx context.Context, tx db.Tx, period time.Time, people map[string]*payrun.Employee) error {
+	from, _ := statutory.ESIPeriod(period)
+	rows, err := tx.Query(ctx, `SELECT e.id, sum(sl.monthly_amount)::text
+		FROM employees e
+		JOIN LATERAL (SELECT s.id FROM employee_salaries s WHERE s.employee_id = e.id AND s.effective_from <= greatest($1::date, e.joining_date)
+		      ORDER BY s.effective_from DESC, s.created_at DESC LIMIT 1) s ON true
+		JOIN employee_salary_lines sl ON sl.salary_id = s.id
+		JOIN salary_components c ON c.tenant_id = sl.tenant_id AND c.id = sl.component_id AND c.kind = 'earning'
+		WHERE e.joining_date <= $2
+		GROUP BY e.id`, from, lastOfMonth(period))
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var wages string
+		if err := rows.Scan(&emp, &wages); err != nil {
+			rows.Close()
+			return err
+		}
+		e := people[emp.String()]
+		if e == nil {
+			continue
+		}
+		w, err := paise(wages)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		e.ESIStartWages = &w
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `SELECT DISTINCT l.employee_id FROM payroll_run_lines l
+		JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
+		WHERE p.status IN ('approved', 'disbursed') AND p.kind = 'regular' AND p.period >= $1 AND p.period < $2 AND l.esi_employer > 0`, from, period)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var emp openapi_types.UUID
+		if err := rows.Scan(&emp); err != nil {
+			return err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.ESICoveredEarlier = true
+		}
+	}
+	return rows.Err()
 }
