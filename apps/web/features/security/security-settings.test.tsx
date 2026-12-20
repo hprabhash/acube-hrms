@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { axeViolations } from "@/test/axe";
 import type { SessionSummary, TrustedDevice } from "./security-client";
-import { SecuritySettings, type SecurityActions } from "./security-settings";
+import { SecuritySettings, TwoStepSetup, type SecurityActions } from "./security-settings";
 
 const CHROME =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
@@ -320,6 +320,9 @@ describe("SecuritySettings", () => {
       expect(within(region).getByText("Off")).toBeTruthy();
       await user.click(within(region).getByRole("button", { name: "Turn on two-step verification" }));
       expect(await within(region).findByText("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP")).toBeTruthy();
+      // KL-62: a QR code of the same link to scan, and the key to type in.
+      expect(within(region).getByRole("img", { name: "QR code to scan with your authenticator app" }).tagName.toLowerCase()).toBe("svg");
+      expect(within(region).getByText("Or enter this key")).toBeTruthy();
       expect(within(region).getByRole("link", { name: /Open in an authenticator app/ }).getAttribute("href")).toMatch(
         /^otpauth:\/\/totp\//,
       );
@@ -483,3 +486,50 @@ describe("SecuritySettings", () => {
     });
   });
 });
+
+// Z-13 (KL-68; 16-03-c1 states 2 and 3): a privileged person without two-step is taken straight
+// into setting it up, then saves the recovery codes, then goes home.
+describe("TwoStepSetup", () => {
+  it("starts at once, shows the QR code and key, then the recovery codes, then is done", async () => {
+    const a = actions();
+    const onDone = vi.fn();
+    const user = userEvent.setup();
+    const { container } = render(<TwoStepSetup actions={a} onDone={onDone} onSignedOut={() => {}} />);
+    expect(screen.getByRole("heading", { name: "Set up two-step verification" })).toBeTruthy();
+    expect(screen.getByText("Your role needs it before you can use administrator, HR or payroll features.")).toBeTruthy();
+    expect(await screen.findByRole("img", { name: "QR code to scan with your authenticator app" })).toBeTruthy();
+    expect(a.startTotp).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("JBSW Y3DP EHPK 3PXP JBSW Y3DP EHPK 3PXP")).toBeTruthy();
+    expect(screen.queryByText("Off")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.type(screen.getByLabelText("6-digit code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verify and continue" }));
+    expect(await screen.findByText("code-aaaa-1111")).toBeTruthy();
+    expect(onDone).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "I've saved my codes" }));
+    expect(onDone).toHaveBeenCalledWith("two-step-on");
+  });
+
+  it("asks for the password first when the server wants it (D-04), and can start again", async () => {
+    const a = actions({
+      startTotp: vi
+        .fn()
+        .mockResolvedValueOnce({ kind: "needs_password" })
+        .mockResolvedValueOnce({ kind: "started", secret: "JBSWY3DPEHPK3PXP", otpauthUri: "otpauth://totp/x" }),
+    });
+    const user = userEvent.setup();
+    render(<TwoStepSetup actions={a} onDone={vi.fn()} onSignedOut={() => {}} />);
+    expect(await screen.findByLabelText("Current password")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Set up two-step verification" }));
+    expect(await screen.findByRole("img", { name: "QR code to scan with your authenticator app" })).toBeTruthy();
+    expect(a.startTotp).toHaveBeenCalledTimes(2);
+  });
+
+  it("goes on when two-step is already on", async () => {
+    const onDone = vi.fn();
+    render(<TwoStepSetup actions={actions({ startTotp: vi.fn(async () => ({ kind: "already_on" as const })) })} onDone={onDone} onSignedOut={() => {}} />);
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith("two-step-on"));
+  });
+});
+

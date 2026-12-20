@@ -30,8 +30,8 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-09d | The audit log's "Signed in now" tab | KL-90 (tab) | done (0601b87) |
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | done (b2cb52c) |
 | Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | done (49f6434) |
-| Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | done |
-| Z-13 | Privileged invitee taken straight into enrolment; QR code at enrolment | KL-68, KL-62 | todo |
+| Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | done (2e743ff) |
+| Z-13 | Privileged invitee taken straight into enrolment; QR code at enrolment | KL-68, KL-62 | done |
 
 ## B. Payroll and money
 

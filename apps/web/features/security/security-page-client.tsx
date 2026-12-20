@@ -22,20 +22,9 @@ import {
 import { getMyGoogleIdentity, startGoogleLink, unlinkGoogle } from "./google-client";
 import { SecuritySettings, type SecurityActions, type SecurityDone } from "./security-settings";
 
-export function SecurityPageClient({
-  csrfToken,
-  timeZone,
-  twoStepEnabled,
-  notice,
-  googleReturned,
-}: {
-  csrfToken: string;
-  timeZone: string;
-  twoStepEnabled: boolean;
-  notice?: string;
-  googleReturned?: "linked" | "error";
-}) {
-  const actions = useMemo<SecurityActions>(() => {
+/** The account's security calls on the same-origin API (also used by the two-step set-up, Z-13). */
+export function useSecurityActions(csrfToken: string): SecurityActions {
+  return useMemo<SecurityActions>(() => {
     const api = createApiClient({ getCsrfToken: () => csrfToken });
     return {
       listSessions: () => listMySessions(api),
@@ -53,6 +42,22 @@ export function SecurityPageClient({
       unlink: (reauth) => unlinkGoogle(api, reauth),
     };
   }, [csrfToken]);
+}
+
+export function SecurityPageClient({
+  csrfToken,
+  timeZone,
+  twoStepEnabled,
+  notice,
+  googleReturned,
+}: {
+  csrfToken: string;
+  timeZone: string;
+  twoStepEnabled: boolean;
+  notice?: string;
+  googleReturned?: "linked" | "error";
+}) {
+  const actions = useSecurityActions(csrfToken);
 
   // Show the carried message once: a later reload should not repeat it.
   useEffect(() => {

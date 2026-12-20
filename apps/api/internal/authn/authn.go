@@ -197,6 +197,7 @@ func sessionBody(v db.SessionView, csrf string) api.Session {
 		AbsoluteExpiresAt: v.AbsoluteExpiresAt.UTC(),
 		CsrfToken:         csrf,
 		ManagesTeam:       v.ManagesTeam,
+		TwoStepRequired:   v.TwoStepRequired,
 	}
 	s.Organization.Name, s.Organization.Timezone = v.OrganizationName, v.Timezone
 	if v.Employee != nil {

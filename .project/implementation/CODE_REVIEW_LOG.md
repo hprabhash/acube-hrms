@@ -909,3 +909,16 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
   - web: vitest 1608/1608, tsc, lint;
   - Playwright: mocked `access-pages` 42/42; real-API `custom-roles`, `access`, `security` and `security-requests`.
 
+### Z-13 (KL-68 privileged invitee into enrolment; KL-62 QR code), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** the QR encoder is new code on a security path, so it carries the most evidence:
+  - values from the standard: the Reed–Solomon example, the format string with its BCH property, version 7 and the capacities;
+  - an independent decoder in the test, which checks the syndromes of every block;
+  - the real-API journey enrols from the shown key.
+  A camera scan was not possible here (no decoder installed). It is listed for owner acceptance testing (IMP-240).
+- **R2 (checked):** the QR code is drawn in the browser from the `otpauth://` link the page already received. No new call, storage or log carries the key.
+- **R3 (checked):** `twoStepRequired` only informs the interface. The database still withholds every permission from an unverified privileged session (11.5), and `/setup/two-step` sends home anyone who does not need it.
+- **R4 (fixed while testing):** the first fixture for the privileged invitee had a granter without the admin role, so the acceptance re-check (D-4) removed the grant. Found by asserting the grant before acceptance. The fixture now uses an administrator, as real invitations do. The test-only invite hook's `twoStep` grant is made by the company owner for the same reason.
+- **R5 (test corrected, not weakened):** a new TwoStepSetup test expected the password step twice, while its mock answered "started" the second time. It now expects the enrolment step and two start calls.
+- **R6 (noted):** the Go session tests were written before the Go change, but were first run after it (the template was being rebuilt). The red-first evidence is test 143 (missing function) and the web tests (missing modules and components).
+

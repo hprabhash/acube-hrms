@@ -120,6 +120,7 @@ Session:
       absoluteExpiresAt,
       csrfToken,
       managesTeam,
+      twoStepRequired,
     ]
   properties:
     user:
@@ -159,6 +160,13 @@ Session:
       description: >-
         The user has a current direct report (the reporting line on the company's date), for the
         "My team" menu (owner decision D-01). Every team call checks again.
+    twoStepRequired:
+      type: boolean
+      description: >-
+        The user's roles require two-step verification (a role set to require it, or a custom role
+        holding a sensitive permission). Until this session is two-step verified such a user holds
+        no permission, so the app takes them to set it up (16-03-c1; KL-68). With `twoStepEnabled`
+        false it means "set up two-step now".
 PermissionGrant:
   type: object
   required: [code, scope, branchIds]

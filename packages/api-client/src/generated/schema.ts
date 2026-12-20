@@ -14107,6 +14107,8 @@ export type components = {
             /** @description Effective permissions, for menus only. Every API call checks again (RBAC-004). */
             readonly permissions: readonly components["schemas"]["PermissionGrant"][];
             readonly twoStepEnabled: boolean;
+            /** @description The user's roles require two-step verification (a role set to require it, or a custom role holding a sensitive permission). Until this session is two-step verified such a user holds no permission, so the app takes them to set it up (16-03-c1; KL-68). With `twoStepEnabled` false it means "set up two-step now". */
+            readonly twoStepRequired: boolean;
             readonly user: components["schemas"]["AccountUser"];
         };
         readonly SessionList: {
@@ -18231,7 +18233,8 @@ export interface operations {
                      *         "idleExpiresAt": "2026-12-06T12:30:00Z",
                      *         "absoluteExpiresAt": "2026-12-06T16:00:00Z",
                      *         "csrfToken": "csrf-example-a1",
-                     *         "managesTeam": false
+                     *         "managesTeam": false,
+                     *         "twoStepRequired": false
                      *       }
                      *     }
                      */
@@ -18451,7 +18454,8 @@ export interface operations {
                      *       "idleExpiresAt": "2026-12-06T12:30:00Z",
                      *       "absoluteExpiresAt": "2026-12-06T16:00:00Z",
                      *       "csrfToken": "csrf-example-a1",
-                     *       "managesTeam": false
+                     *       "managesTeam": false,
+                     *       "twoStepRequired": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Session"];
@@ -18600,7 +18604,8 @@ export interface operations {
                      *         "idleExpiresAt": "2026-12-06T12:30:00Z",
                      *         "absoluteExpiresAt": "2026-12-06T16:00:00Z",
                      *         "csrfToken": "csrf-example-a1",
-                     *         "managesTeam": false
+                     *         "managesTeam": false,
+                     *         "twoStepRequired": false
                      *       }
                      *     }
                      */

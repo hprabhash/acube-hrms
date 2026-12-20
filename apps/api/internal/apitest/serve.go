@@ -89,12 +89,18 @@ func ServeUntilStopped(t *testing.T, e *Env, o ServeOptions) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
-		var in struct{ Email, DisplayName string }
+		var in struct {
+			Email, DisplayName string
+			TwoStep            bool // Z-13: the invitee gets a role that requires two-step
+		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil || in.Email == "" || in.DisplayName == "" {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
 		tok, err := InsertInvitation(e, in.Email, in.DisplayName)
+		if err == nil && in.TwoStep {
+			err = grantTwoStepRole(e, in.Email)
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
@@ -218,6 +224,20 @@ func InsertInvitation(e *Env, email, name string) (string, error) {
 	        SELECT $1, id, app.token_hash($3), $4, now() + interval '7 days' FROM users WHERE tenant_id = $1 AND email = $2`,
 		TenantA, email, tok, UserA1)
 	return tok, err
+}
+
+// grantTwoStepRole gives an invited user a role that requires two-step and holds nothing
+// sensitive, granted by the company owner, so it survives the acceptance re-check (D-4) and the
+// new session asks for two-step set-up (Z-13, KL-68).
+func grantTwoStepRole(e *Env, email string) error {
+	_, err := e.D.Owner(e.T).Exec(context.Background(), `WITH r AS (
+	    INSERT INTO roles (tenant_id, key, name, is_system, requires_two_step)
+	    VALUES ($1, 'test_' || translate(substr(md5(random()::text), 1, 12), '0123456789', 'ghijklmnop'), 'Office lead', false, true) RETURNING id),
+	  p AS (INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) SELECT $1, id, 'holidays.view', 'use' FROM r)
+	  INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by)
+	  SELECT $1, u.id, r.id, true, o.id FROM r, users u, users o
+	   WHERE u.tenant_id = $1 AND u.email = $2 AND o.tenant_id = $1 AND o.email = 'owner@tenant-a.example'`, TenantA, email)
+	return err
 }
 
 // MailerKey installs a fresh mailer key pair and returns the armored private key.

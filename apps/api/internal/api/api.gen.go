@@ -12381,7 +12381,10 @@ type Session struct {
 	// Permissions Effective permissions, for menus only. Every API call checks again (RBAC-004).
 	Permissions    []PermissionGrant `json:"permissions"`
 	TwoStepEnabled bool              `json:"twoStepEnabled"`
-	User           AccountUser       `json:"user"`
+
+	// TwoStepRequired The user's roles require two-step verification (a role set to require it, or a custom role holding a sensitive permission). Until this session is two-step verified such a user holds no permission, so the app takes them to set it up (16-03-c1; KL-68). With `twoStepEnabled` false it means "set up two-step now".
+	TwoStepRequired bool        `json:"twoStepRequired"`
+	User            AccountUser `json:"user"`
 }
 
 // SessionList defines model for SessionList.

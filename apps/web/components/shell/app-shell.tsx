@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { buildMenu } from "@/features/shell/navigation";
+import { TwoStepPrompt } from "@/features/security/two-step-prompt";
 import { ConnectionGate } from "@/features/system/connection-gate";
 import type { Session } from "@/features/session/read-session";
 import { LiveSidebar } from "./live-sidebar";
@@ -37,6 +38,7 @@ export async function AppShell({
       >
         <LiveSidebar menu={menu} joinerMenu={session.employee ? buildMenu(session.permissions, undefined, { joining: true, managesTeam: session.managesTeam }) : undefined} organization={session.organization.name} />
         <SidebarInset className="acube-panel">
+          <TwoStepPrompt required={session.twoStepRequired} enabled={session.twoStepEnabled} />
           <ConnectionGate>{children}</ConnectionGate>
         </SidebarInset>
       </ShellProvider>

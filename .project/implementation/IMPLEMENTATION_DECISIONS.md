@@ -6612,3 +6612,22 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - TestCustomRoles (written after the handlers);
   - users-roles.test (red first: six custom-role tests and the KL-88 hint);
   - e2e `access-pages.spec.ts` "custom roles in the roles tab", and real-API `custom-roles.spec.ts`.
+
+## IMP-240 — Z-13: a privileged invitee goes straight into two-step set-up (KL-68), and enrolment shows a QR code (KL-62); DECIDED, with DEFAULTS as marked
+
+- **What the design asks (16-03-c1 states 2 and 3; navigation flow "Accept invitation").** Accept, then for a privileged role "Set up two-step verification: Your role needs it before you can use administrator, HR or payroll features": a QR code, or the key to type, the 6-digit code, "Verify and continue", the recovery codes, then home.
+- **The rule is unchanged.** A user whose roles require two-step (`app.user_is_privileged`) holds no permission until the session is two-step verified (11.5). Confirming enrolment verifies the current session, so the permissions apply at once.
+- **The session says so.** Migration 00121 adds `app.bound_user_requires_two_step()` (acube_app only), and the session body gains `twoStepRequired` (test 143; Go TestTheSessionSaysWhenTwoStepIsRequired, TestAPrivilegedInviteeIsToldToSetUpTwoStep).
+- **The set-up page.** Accepting an invitation now goes to `/setup/two-step`, in the signed-out frame like the invitation. Anyone whose roles don't require two-step, or who has it on, is sent home. The page starts the set-up at once. If the server asks for the password first (D-04), the password step shows. After the recovery codes, the person goes home.
+- **DEFAULT, a prompt rather than a forced redirect.** On every page, a privileged person without two-step sees "Set up two-step verification" with "Set it up now". Self-service pages, which need no permission, stay usable. Signing in does not redirect; the prompt is on the first page.
+- **QR code (KL-62).**
+  - No QR library is installed, and adding one needs the owner's approval, so the project carries its own encoder (`apps/web/lib/qr.ts`): byte mode, error correction level M, versions 1 to 10 (up to 213 bytes), with the mask of lowest penalty, following ISO/IEC 18004.
+  - It runs in the browser on the `otpauth://` link the page already holds, so the key goes nowhere new.
+  - It is drawn black on white with a 4-module quiet zone in both themes, so phones can scan it. It is named "QR code to scan with your authenticator app"; the key and the "Open in an authenticator app" link stay.
+  - It is shown at the profile enrolment, at the set-up page and at the platform's first enrolment.
+  - **Verification:**
+    - unit tests check it against values from the standard: the 1-M Reed–Solomon example, the format string and BCH property, the version 7 information and the byte capacities;
+    - an independent decoder written in the test reads back every symbol (format copies, alignment patterns, zigzag order, block syndromes, the byte stream);
+    - the real-API journey completes enrolment from the shown key.
+  - No QR decoder is installed here, so no camera scan was done. **Owner acceptance testing should scan it with a phone authenticator once.**
+

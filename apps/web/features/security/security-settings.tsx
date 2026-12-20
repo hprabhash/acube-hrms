@@ -3,6 +3,7 @@
 // sessions, trusted browsers, password change and two-step verification. The
 // server decides every action (rule 0.1); nothing here is optimistic (rule 0.5),
 // and no key or recovery code is kept after it has been shown (rule 0.7).
+import { QrCode } from "@/components/app/qr-code";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Copy, KeyRound, Monitor, ShieldCheck, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -490,11 +491,14 @@ type TwoStepView =
 function TwoStepSection({
   actions,
   enabled,
+  setup = false,
   onDone,
   onSignedOut,
 }: {
   actions: SecurityActions;
   enabled: boolean;
+  /** Z-13 (KL-68): the required set-up after accepting an invitation; starts at once. */
+  setup?: boolean;
   onDone: (done: SecurityDone) => void;
   onSignedOut: () => void;
 }) {
@@ -546,6 +550,15 @@ function TwoStepSection({
     if (out.kind === "sign_in_again") return setProblem(SIGN_IN_AGAIN);
     fail(out);
   }
+
+  // Z-13: the set-up starts at once, once.
+  const started = useRef(false);
+  useEffect(() => {
+    if (!setup || started.current) return;
+    started.current = true;
+    void turnOn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, [setup]);
 
   // D-04: the current password, typed again, before a new authenticator is set up.
   async function confirmIdentity(e: FormEvent) {
@@ -656,16 +669,18 @@ function TwoStepSection({
 
   return (
     <Section
-      title="Two-step verification"
-      description="An authenticator app adds a code to your sign-in."
+      title={setup ? "Set up two-step verification" : "Two-step verification"}
+      description={setup ? "Your role needs it before you can use administrator, HR or payroll features." : "An authenticator app adds a code to your sign-in."}
       card
     >
-      <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2 text-[13px]">
-        <dt className="text-ac-muted">Status</dt>
-        <dd>
-          <Pill tone={enabled ? "ok" : "muted"}>{enabled ? "On" : "Off"}</Pill>
-        </dd>
-      </dl>
+      {!setup && (
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-6 gap-y-2 text-[13px]">
+          <dt className="text-ac-muted">Status</dt>
+          <dd>
+            <Pill tone={enabled ? "ok" : "muted"}>{enabled ? "On" : "Off"}</Pill>
+          </dd>
+        </dl>
+      )}
       <ProblemNotice problem={problem} />
 
       {view.step === "idle" && !enabled && (
@@ -677,7 +692,7 @@ function TwoStepSection({
           onClick={() => void turnOn()}
         >
           <Busy busy={busy} label="Starting…">
-            Turn on two-step verification
+            {setup ? "Set up two-step verification" : "Turn on two-step verification"}
           </Busy>
         </Button>
       )}
@@ -735,8 +750,10 @@ function TwoStepSection({
         <form noValidate onSubmit={verify} className="grid gap-4">
           <ol className="grid list-decimal gap-3 pl-5 text-[13px] leading-5 text-ac-fg-2">
             <li>
-              Add this key to an authenticator app (for example Google Authenticator or Microsoft Authenticator):
-              <span className="mt-2 block rounded-lg bg-ac-hover p-3 font-mono text-[14px] tracking-wide break-all text-ac-fg">
+              Scan this QR code with an authenticator app (for example Google Authenticator or Microsoft Authenticator):
+              <QrCode text={view.uri} label="QR code to scan with your authenticator app" className="mt-2 block size-44 rounded-lg border border-ac-border" />
+              <span className="mt-3 block text-[12px] text-ac-muted">Or enter this key</span>
+              <span className="mt-1 block rounded-lg bg-ac-hover p-3 font-mono text-[14px] tracking-wide break-all text-ac-fg">
                 {groupKey(view.secret)}
               </span>
               <span className="mt-2 flex flex-wrap items-center gap-3">
@@ -752,7 +769,7 @@ function TwoStepSection({
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={busy} className={primaryClass}>
               <Busy busy={busy} label="Verifying…">
-                Verify and turn on
+                {setup ? "Verify and continue" : "Verify and turn on"}
               </Busy>
             </Button>
             {cancel}
@@ -842,6 +859,19 @@ function TwoStepSection({
       )}
     </Section>
   );
+}
+
+/** The two-step set-up a privileged person must finish (Z-13; KL-68; 16-03-c1 states 2 and 3). */
+export function TwoStepSetup({
+  actions,
+  onDone,
+  onSignedOut,
+}: {
+  actions: SecurityActions;
+  onDone: (done: SecurityDone) => void;
+  onSignedOut: () => void;
+}) {
+  return <TwoStepSection actions={actions} enabled={false} setup onDone={onDone} onSignedOut={onSignedOut} />;
 }
 
 export function SecuritySettings({

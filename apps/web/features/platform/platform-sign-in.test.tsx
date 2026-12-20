@@ -117,6 +117,7 @@ describe("PlatformSignIn", () => {
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(a.startEnrolment).toHaveBeenLastCalledWith("e10c");
     expect(screen.getByText("KRSX G5CT MVRX EZLU")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "QR code to scan with your authenticator app" })).toBeTruthy(); // KL-62
     expect(await axeViolations(container)).toEqual([]);
     await user.type(screen.getByLabelText("Authenticator code"), "123456");
     await user.click(screen.getByRole("button", { name: "Confirm and continue" }));

@@ -105,8 +105,16 @@ const base = (name, email) => ({
   absoluteExpiresAt: "2026-12-10T20:00:00Z",
   csrfToken: "e2e-csrf-token",
   managesTeam: false,
+  twoStepRequired: false,
 });
 export const SESSIONS = {
+  // Z-13 (KL-68): an HR person whose role requires two-step, not yet set up: no permission
+  // until then, and a prompt on every page.
+  "e2e-unenrolled": {
+    ...base("Lakshmi Iyer", "lakshmi@ats.example"),
+    permissions: ["employees.directory.view"].map(grant),
+    twoStepRequired: true,
+  },
   // A line manager with an employee record (Team leave needs both; IMP-073).
   "e2e-manager": {
     ...base("Meena Subramaniam", "meena@ats.example"),

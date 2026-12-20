@@ -2,6 +2,7 @@
 // Platform sign-in (16-05-c1; IMP-130): email and password, then two-step verification, or the
 // first authenticator set-up with the operator's one-time enrolment code (E10, r5 Part C). No
 // Google sign-in, no "keep me signed in", no trusted browsers. Refusals are generic.
+import { QrCode } from "@/components/app/qr-code";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { KeyRound, Lock, Mail, ShieldCheck, ShieldPlus } from "lucide-react";
 import { Field, FormTile, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "@/features/auth/form-parts";
@@ -367,8 +368,9 @@ function Enrol({
       ) : (
         <>
           <div className="grid gap-2 rounded-lg border border-ac-border bg-ac-surface-2 p-3 text-[13px] text-ac-fg">
-            <p>Add this key to your authenticator app (Google Authenticator, Microsoft Authenticator or another), then type the code it shows.</p>
-            <p className="text-[12px] text-ac-muted">Setup key</p>
+            <p>Scan this QR code with your authenticator app (Google Authenticator, Microsoft Authenticator or another), then type the code it shows.</p>
+            <QrCode text={key.uri} label="QR code to scan with your authenticator app" className="size-44 rounded-lg border border-ac-border" />
+            <p className="text-[12px] text-ac-muted">Or enter this setup key</p>
             <code className="font-mono text-[15px] font-semibold tracking-wide break-all">{grouped(key.secret)}</code>
             <a href={key.uri} className={linkClass}>
               Open in an authenticator app on this device

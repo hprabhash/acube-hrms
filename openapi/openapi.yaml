@@ -132,6 +132,7 @@ paths:
                       absoluteExpiresAt: "2026-12-06T16:00:00Z"
                       csrfToken: csrf-example-a1
                       managesTeam: false
+                      twoStepRequired: false
                 twoStep:
                   value:
                     outcome: two_step_required
@@ -225,6 +226,7 @@ paths:
                   absoluteExpiresAt: "2026-12-06T16:00:00Z"
                   csrfToken: csrf-example-a1
                   managesTeam: false
+                  twoStepRequired: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "422":
@@ -309,6 +311,7 @@ paths:
                 absoluteExpiresAt: "2026-12-06T16:00:00Z"
                 csrfToken: csrf-example-a1
                 managesTeam: false
+                twoStepRequired: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -608,6 +611,7 @@ paths:
                   absoluteExpiresAt: "2026-12-06T16:00:00Z"
                   csrfToken: csrf-example-a1
                   managesTeam: false
+                  twoStepRequired: false
         "404":
           $ref: "#/components/responses/NotFound"
         "422":
@@ -34040,6 +34044,7 @@ components:
         - absoluteExpiresAt
         - csrfToken
         - managesTeam
+        - twoStepRequired
       properties:
         user:
           $ref: "#/components/schemas/AccountUser"
@@ -34078,6 +34083,9 @@ components:
         managesTeam:
           type: boolean
           description: The user has a current direct report (the reporting line on the company's date), for the "My team" menu (owner decision D-01). Every team call checks again.
+        twoStepRequired:
+          type: boolean
+          description: The user's roles require two-step verification (a role set to require it, or a custom role holding a sensitive permission). Until this session is two-step verified such a user holds no permission, so the app takes them to set it up (16-03-c1; KL-68). With `twoStepEnabled` false it means "set up two-step now".
     SignedIn:
       type: object
       required:

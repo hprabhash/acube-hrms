@@ -158,6 +158,7 @@ type SessionView struct {
 	Permissions                []Grant
 	TwoStepEnabled             bool
 	ManagesTeam                bool // a current direct report (D-01, app.bound_user_manages_team)
+	TwoStepRequired            bool // the user's roles require two-step (Z-13, app.bound_user_requires_two_step)
 	IdleExpiresAt              time.Time
 	AbsoluteExpiresAt          time.Time
 }
@@ -213,8 +214,8 @@ func LoadSession(ctx context.Context, tx Tx, b Binding) (SessionView, error) {
 		return SessionView{}, fmt.Errorf("db: load session grants: %w", err)
 	}
 	v.Permissions = mergeGrants(grants)
-	if err := tx.QueryRow(ctx, `SELECT app.bound_user_manages_team()`).Scan(&v.ManagesTeam); err != nil {
-		return SessionView{}, fmt.Errorf("db: load session team: %w", err)
+	if err := tx.QueryRow(ctx, `SELECT app.bound_user_manages_team(), app.bound_user_requires_two_step()`).Scan(&v.ManagesTeam, &v.TwoStepRequired); err != nil {
+		return SessionView{}, fmt.Errorf("db: load session team and two-step: %w", err)
 	}
 	return v, nil
 }
