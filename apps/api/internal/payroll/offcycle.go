@@ -61,8 +61,9 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 	// and the gross this professional-tax half-year so far, for a half-yearly state's projection (the
 	// review of IMP-193; as computeRegular reads it).
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text, sum(l.pt)::text,
-		coalesce(sum(l.pf_wages) FILTER (WHERE p.period = $2), 0)::text,
-		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $5), 0.00)::text
+		coalesce(sum(coalesce(l.pf_edli_wages, l.pf_wages)) FILTER (WHERE p.period = $2), 0)::text,
+		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $5), 0.00)::text,
+		coalesce(sum(l.pf_wages) FILTER (WHERE p.period = $2), 0)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1 AND p.period <= $2 AND p.id <> $3
 		  AND l.employee_id = ANY ($4::uuid[])
@@ -72,18 +73,20 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 	}
 	for rows.Next() {
 		var emp openapi_types.UUID
-		var taxable, tds, pt, pfWages, half string
-		if err := rows.Scan(&emp, &taxable, &tds, &pt, &pfWages, &half); err != nil {
+		// Z-21c: the capped (EDLI) wages and the PF wages charged in full.
+		var taxable, tds, pt, pfWages, half, pfFull string
+		if err := rows.Scan(&emp, &taxable, &tds, &pt, &pfWages, &half, &pfFull); err != nil {
 			rows.Close()
 			return err
 		}
 		e := people[emp.String()]
-		var errs [5]error
+		var errs [6]error
 		e.YTD.Taxable, errs[0] = paise(taxable)
 		e.YTD.TDS, errs[1] = paise(tds)
 		e.YTD.PT, errs[2] = paise(pt) // IMP-191 (F1)
 		e.PFWagesCharged, errs[3] = paise(pfWages)
 		e.YTD.HalfGross, errs[4] = paise(half)
+		e.PFFullCharged, errs[5] = paise(pfFull)
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
 			return err

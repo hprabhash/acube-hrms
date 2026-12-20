@@ -91,6 +91,9 @@ type pfJSON struct {
 	AdminPercent    string `json:"adminPercent"`
 	AdminMinimum    string `json:"adminMinimum"`
 	GovtEPSCeiling  string `json:"govtEpsCeiling"`
+	// Z-21c, optional: absent means none.
+	HigherPensionExtraPercent string `json:"higherPensionExtraPercent,omitempty"`
+	DeferredPensionAge        int    `json:"deferredPensionAge,omitempty"`
 }
 
 type esiJSON struct {
@@ -315,6 +318,7 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			Ceiling: rupeesText(p.Ceiling), EmployeePercent: percentText(p.EmployeeBP), EmployerPercent: percentText(p.EmployerBP),
 			EPSPercent: percentText(p.EPSBP), EDLIPercent: percentText(p.EDLIBP), AdminPercent: percentText(p.AdminBP),
 			AdminMinimum: rupeesText(p.AdminMinimum), GovtEPSCeiling: rupeesText(p.GovtEPSCeiling),
+			HigherPensionExtraPercent: optionalPercentText(p.HigherPensionExtraBP), DeferredPensionAge: p.DeferredPensionAge,
 		}); err != nil {
 			return nil, err
 		}
@@ -578,6 +582,19 @@ func (r *Rules) add(fv FamilyVersion) error {
 		if p.EPSBP > p.EmployerBP {
 			return bad("the EPS share is part of the employer's share")
 		}
+		if j.HigherPensionExtraPercent != "" {
+			var err error
+			if p.HigherPensionExtraBP, err = parsePercent(j.HigherPensionExtraPercent); err != nil {
+				return err
+			}
+			if p.EPSBP+p.HigherPensionExtraBP > p.EmployerBP {
+				return bad("the higher pension's EPS is part of the employer's share")
+			}
+		}
+		if j.DeferredPensionAge != 0 && (j.DeferredPensionAge < 50 || j.DeferredPensionAge > 70) {
+			return bad("the deferred pension age is between 50 and 70")
+		}
+		p.DeferredPensionAge = j.DeferredPensionAge
 		r.PFRules = append(r.PFRules, p)
 	case "esi":
 		var j esiJSON
@@ -745,4 +762,12 @@ func optionalRupeesText(p Paise) string {
 		return ""
 	}
 	return rupeesText(p)
+}
+
+// optionalPercentText is an optional percentage's stored form: empty (left out) when nil.
+func optionalPercentText(b BP) string {
+	if b == 0 {
+		return ""
+	}
+	return percentText(b)
 }

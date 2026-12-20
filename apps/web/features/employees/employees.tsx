@@ -1399,7 +1399,7 @@ function PtExemptionDialog({ api, employee, current, onClose, onDone }: { api: A
   );
 }
 
-/** The UAN and ESI insurance number (IMP-178), in the Statutory IDs card: what the ECR and the ESI register identify the person by. Formats only; never checked with EPFO or ESIC. With them, whether the person is in the pension scheme (EPS, IMP-191). */
+/** The UAN and ESI insurance number (IMP-178), in the Statutory IDs card: what the ECR and the ESI register identify the person by. Formats only; never checked with EPFO or ESIC. With them, whether the person is in the pension scheme (EPS, IMP-191), and the PF options (Z-21c). */
 function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiClient; employee: Employee; canManage: boolean; onSaved: (text: string) => void }) {
   const [state, reload] = useLoad(() => getEmployeeStatutoryNumbers(api, employee.id), [api, employee.id]);
   const [saved, setSaved] = useState<EmployeeStatutoryNumbers | null>(null);
@@ -1455,6 +1455,13 @@ function StatutoryNumbersRows({ api, employee, canManage, onSaved }: { api: ApiC
           </span>
         </dd>
       </div>
+      <div className="border-b border-ac-border px-5 py-3">
+        <dt className="text-[12px] text-ac-muted">PF on higher wages</dt>
+        <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
+          {current ? pfLine(current) : value(null, "")}
+          <span className="basis-full text-[12px] font-normal text-ac-muted">EPS and EDLI stay on the wage ceiling.</span>
+        </dd>
+      </div>
       {editing && current && (
         <StatutoryNumbersDialog
           api={api}
@@ -1477,6 +1484,10 @@ function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { a
   const [ip, setIp] = useState(current.esiIpNumber ?? "");
   const [eps, setEps] = useState<EpsChoice>(current.epsMember ? "member" : (current.epsExclusion ?? "other"));
   const [joined, setJoined] = useState(current.epfFirstJoinedOn ?? "");
+  const [higher, setHigher] = useState<PfHigherWages>(current.pfHigherWages ?? "none");
+  const [pension, setPension] = useState(current.epsHigherPension ?? false);
+  const [deferred, setDeferred] = useState(current.epsDeferred ?? false);
+  const member = eps === "member";
   const [errors, setErrors] = useState<{ uan?: string; ip?: string; joined?: string }>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -1498,6 +1509,9 @@ function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { a
       epsMember: eps === "member",
       epsExclusion: eps === "member" ? null : eps,
       epfFirstJoinedOn: eps === "member" || !joined ? null : joined,
+      pfHigherWages: higher,
+      epsHigherPension: member && higher === "joint" && pension,
+      epsDeferred: member && deferred,
     });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
@@ -1543,11 +1557,45 @@ function StatutoryNumbersDialog({ api, employee, current, onClose, onDone }: { a
           onChange={(e) => setJoined(e.target.value)}
         />
       )}
+      <SelectField
+        label="PF on wages above the ceiling"
+        value={higher}
+        onChange={(e) => setHigher(e.target.value as PfHigherWages)}
+        options={PF_HIGHER_CHOICES}
+        hint="Only with the written option on file. EPS and EDLI stay on the wage ceiling. Provisional; check with your CA."
+      />
+      {member && higher === "joint" && (
+        <OptionBox label="Higher pension under EPS 1995 (existing cases only): EPS on the full wages" checked={pension} onChange={setPension} />
+      )}
+      {member && <OptionBox label="Defers the pension: contributes to EPS to 60" checked={deferred} onChange={setDeferred} />}
     </FormDialog>
   );
 }
 
 type EpsChoice = "member" | "joined_above_ceiling" | "other";
+type PfHigherWages = "none" | "employee" | "joint";
+
+const PF_HIGHER_CHOICES: { value: PfHigherWages; label: string }[] = [
+  { value: "none", label: "Up to the wage ceiling" },
+  { value: "employee", label: "The employee also contributes on wages above it (para 19)" },
+  { value: "joint", label: "Joint option: both contribute on the full wages (para 9(4))" },
+];
+
+function OptionBox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex items-start gap-1.5 text-[13px] leading-[1.35] text-ac-fg-2">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-px size-4 shrink-0 accent-[var(--color-ac-primary)]" />
+      {label}
+    </label>
+  );
+}
+
+/** The PF options (Z-21c) in words. */
+export function pfLine(n: EmployeeStatutoryNumbers): string {
+  if (n.pfHigherWages === "employee") return "The employee contributes on the full wages; the employer on the ceiling";
+  if (n.pfHigherWages === "joint") return "Joint option: both contribute on the full wages" + (n.epsHigherPension ? "; EPS-1995 higher pension" : "");
+  return "Up to the wage ceiling";
+}
 
 const EPS_CHOICES: { value: EpsChoice; label: string }[] = [
   { value: "member", label: "In EPS" },
@@ -1563,7 +1611,7 @@ const EPS_DATE_WORDS: Record<string, string> = {
 
 /** "In EPS", or why not. */
 export function epsLine(n: EmployeeStatutoryNumbers): string {
-  if (n.epsMember) return "In EPS";
+  if (n.epsMember) return n.epsDeferred ? "In EPS; pension deferred, EPS to 60" : "In EPS";
   if (n.epsExclusion === "joined_above_ceiling")
     return `Not in EPS: first joined EPF on ${n.epfFirstJoinedOn ? formatDate(n.epfFirstJoinedOn) : "a date not recorded"} with pay above the ceiling`;
   return "Not in EPS (another reason)";

@@ -1317,6 +1317,27 @@ func (e EmployeeStatus) Valid() bool {
 	}
 }
 
+// Defines values for EmployeeStatutoryNumbersWritePfHigherWages.
+const (
+	EmployeeStatutoryNumbersWritePfHigherWagesEmployee EmployeeStatutoryNumbersWritePfHigherWages = "employee"
+	EmployeeStatutoryNumbersWritePfHigherWagesJoint    EmployeeStatutoryNumbersWritePfHigherWages = "joint"
+	EmployeeStatutoryNumbersWritePfHigherWagesNone     EmployeeStatutoryNumbersWritePfHigherWages = "none"
+)
+
+// Valid indicates whether the value is a known member of the EmployeeStatutoryNumbersWritePfHigherWages enum.
+func (e EmployeeStatutoryNumbersWritePfHigherWages) Valid() bool {
+	switch e {
+	case EmployeeStatutoryNumbersWritePfHigherWagesEmployee:
+		return true
+	case EmployeeStatutoryNumbersWritePfHigherWagesJoint:
+		return true
+	case EmployeeStatutoryNumbersWritePfHigherWagesNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EnableReason.
 const (
 	EnableReasonDisabledByMistake EnableReason = "disabled_by_mistake"
@@ -2765,6 +2786,7 @@ func (e PayrollRunKind) Valid() bool {
 
 // Defines values for PayrollRunLineFlags.
 const (
+	PayrollRunLineFlagsEpsCheck  PayrollRunLineFlags = "eps_check"
 	PayrollRunLineFlagsEpsEnrol  PayrollRunLineFlags = "eps_enrol"
 	PayrollRunLineFlagsHeld      PayrollRunLineFlags = "held"
 	PayrollRunLineFlagsJoiner    PayrollRunLineFlags = "joiner"
@@ -2777,6 +2799,8 @@ const (
 // Valid indicates whether the value is a known member of the PayrollRunLineFlags enum.
 func (e PayrollRunLineFlags) Valid() bool {
 	switch e {
+	case PayrollRunLineFlagsEpsCheck:
+		return true
 	case PayrollRunLineFlagsEpsEnrol:
 		return true
 	case PayrollRunLineFlagsHeld:
@@ -2822,6 +2846,7 @@ func (e PayrollRunLineProblem) Valid() bool {
 
 // Defines values for PayrollRunLineDetailFlags.
 const (
+	PayrollRunLineDetailFlagsEpsCheck  PayrollRunLineDetailFlags = "eps_check"
 	PayrollRunLineDetailFlagsEpsEnrol  PayrollRunLineDetailFlags = "eps_enrol"
 	PayrollRunLineDetailFlagsHeld      PayrollRunLineDetailFlags = "held"
 	PayrollRunLineDetailFlagsJoiner    PayrollRunLineDetailFlags = "joiner"
@@ -2834,6 +2859,8 @@ const (
 // Valid indicates whether the value is a known member of the PayrollRunLineDetailFlags enum.
 func (e PayrollRunLineDetailFlags) Valid() bool {
 	switch e {
+	case PayrollRunLineDetailFlagsEpsCheck:
+		return true
 	case PayrollRunLineDetailFlagsEpsEnrol:
 		return true
 	case PayrollRunLineDetailFlagsHeld:
@@ -2976,6 +3003,27 @@ func (e PermissionPairKind) Valid() bool {
 	case MayAssign:
 		return true
 	case Use:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PfHigherWages.
+const (
+	PfHigherWagesEmployee PfHigherWages = "employee"
+	PfHigherWagesJoint    PfHigherWages = "joint"
+	PfHigherWagesNone     PfHigherWages = "none"
+)
+
+// Valid indicates whether the value is a known member of the PfHigherWages enum.
+func (e PfHigherWages) Valid() bool {
+	switch e {
+	case PfHigherWagesEmployee:
+		return true
+	case PfHigherWagesJoint:
+		return true
+	case PfHigherWagesNone:
 		return true
 	default:
 		return false
@@ -7436,14 +7484,23 @@ type EmployeeStatutoryNumbers struct {
 	// EpfFirstJoinedOn The date the employee first joined EPF with any employer; required for joined_above_ceiling.
 	EpfFirstJoinedOn *openapi_types.Date `json:"epfFirstJoinedOn"`
 
+	// EpsDeferred The member defers the pension and contributes to EPS past the EPS age limit, to the PF rule's deferred pension age (60; EPS 2026 para 12(9)). In EPS only. Provisional.
+	EpsDeferred bool `json:"epsDeferred"`
+
 	// EpsExclusion Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
 	EpsExclusion *EpsExclusion `json:"epsExclusion"`
 
+	// EpsHigherPension An EPS-1995 member found eligible for the higher pension (Z-21c; EPS 2026 para 4(2), second proviso): the employer's EPS on the whole wage, 1.16% more above 15,000. Joint only; existing cases only (EPS 2026 offers no new enrolment). Provisional, CA to confirm.
+	EpsHigherPension bool `json:"epsHigherPension"`
+
 	// EpsMember Whether the employee, as a PF member, is in the Employees' Pension Scheme (IMP-191); true unless payroll records a reason. Outside it, or past the EPS age limit, the whole employer share goes to EPF.
-	EpsMember   bool       `json:"epsMember"`
-	EsiIpNumber *string    `json:"esiIpNumber"`
-	Uan         *string    `json:"uan"`
-	UpdatedAt   *time.Time `json:"updatedAt"`
+	EpsMember   bool    `json:"epsMember"`
+	EsiIpNumber *string `json:"esiIpNumber"`
+
+	// PfHigherWages EPF on wages above the ceiling (Z-21c): none; employee, the employee alone (EPF Scheme 2026 para 19: the employer need not match; admin charges on them); joint (para 9(4): both shares on the full wages, the employer's above EPS to EPF; EPS and EDLI on the ceiling). Provisional, CA to confirm.
+	PfHigherWages PfHigherWages `json:"pfHigherWages"`
+	Uan           *string       `json:"uan"`
+	UpdatedAt     *time.Time    `json:"updatedAt"`
 }
 
 // EmployeeStatutoryNumbersWrite defines model for EmployeeStatutoryNumbersWrite.
@@ -7451,8 +7508,14 @@ type EmployeeStatutoryNumbersWrite struct {
 	// EpfFirstJoinedOn For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future (422 before_cutoff or future). Optional for other.
 	EpfFirstJoinedOn *openapi_types.Date `json:"epfFirstJoinedOn"`
 
+	// EpsDeferred Omitted keeps it. True needs EPS (422 eps_only).
+	EpsDeferred *bool `json:"epsDeferred,omitempty"`
+
 	// EpsExclusion Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
 	EpsExclusion *EpsExclusion `json:"epsExclusion"`
+
+	// EpsHigherPension Omitted keeps it. True needs pfHigherWages joint and EPS (422 joint_only, eps_only).
+	EpsHigherPension *bool `json:"epsHigherPension,omitempty"`
 
 	// EpsMember Omitted keeps the recorded membership (and then epsExclusion and epfFirstJoinedOn must be omitted too). True: in EPS, with no reason or date. False: a reason is required.
 	EpsMember *bool `json:"epsMember,omitempty"`
@@ -7460,9 +7523,15 @@ type EmployeeStatutoryNumbersWrite struct {
 	// EsiIpNumber 10 digits; spaces are dropped. Null or blank clears it.
 	EsiIpNumber *string `json:"esiIpNumber"`
 
+	// PfHigherWages Omitted keeps the recorded option.
+	PfHigherWages *EmployeeStatutoryNumbersWritePfHigherWages `json:"pfHigherWages,omitempty"`
+
 	// Uan 12 digits; spaces are dropped. Null or blank clears it.
 	Uan *string `json:"uan"`
 }
+
+// EmployeeStatutoryNumbersWritePfHigherWages Omitted keeps the recorded option.
+type EmployeeStatutoryNumbersWritePfHigherWages string
 
 // EmployeeSummary Directory fields. No personal data.
 type EmployeeSummary struct {
@@ -10287,7 +10356,7 @@ type PayrollRunLine struct {
 	// Esi Indian rupees as a decimal string, like "40000.00".
 	Esi Rupees `json:"esi"`
 
-	// Flags loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record.
+	// Flags loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record. eps_check: joined in the month with monthly PF wages above the ceiling and recorded in EPS; a new EPF member above the ceiling is not in EPS (EPS 2026 para 7(1)(i); Z-21c), so payroll checks.
 	Flags []PayrollRunLineFlags `json:"flags"`
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
@@ -10354,7 +10423,7 @@ type PayrollRunLineDetail struct {
 	// Esi Indian rupees as a decimal string, like "40000.00".
 	Esi Rupees `json:"esi"`
 
-	// Flags loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record.
+	// Flags loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record. eps_check: joined in the month with monthly PF wages above the ceiling and recorded in EPS; a new EPF member above the ceiling is not in EPS (EPS 2026 para 7(1)(i); Z-21c), so payroll checks.
 	Flags []PayrollRunLineDetailFlags `json:"flags"`
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
@@ -10769,6 +10838,9 @@ type PfCeilingPart struct {
 	Wages Rupees `json:"wages"`
 }
 
+// PfHigherWages EPF on wages above the ceiling (Z-21c): none; employee, the employee alone (EPF Scheme 2026 para 19: the employer need not match; admin charges on them); joint (para 9(4): both shares on the full wages, the employer's above EPS to EPF; EPS and EDLI on the ceiling). Provisional, CA to confirm.
+type PfHigherWages string
+
 // PfRule defines model for PfRule.
 type PfRule struct {
 	// AdminMinimum Indian rupees as a decimal string, like "40000.00".
@@ -10779,6 +10851,9 @@ type PfRule struct {
 
 	// Ceiling The EPF, EPS and EDLI wage ceiling a month. The company's ceiling setting under Statutory outputs (IMP-187) applies over it from its own date.
 	Ceiling Rupees `json:"ceiling"`
+
+	// DeferredPensionAge The age to which a member who defers the pension contributes to EPS (Z-21c; EPS 2026 para 12(9): 60). Absent: not offered.
+	DeferredPensionAge *int `json:"deferredPensionAge,omitempty"`
 
 	// EdliPercent A percentage from 0 to 100 as a decimal string, like "50.00".
 	EdliPercent Percent2 `json:"edliPercent"`
@@ -10794,6 +10869,9 @@ type PfRule struct {
 
 	// GovtEpsCeiling The wage limit of the Central Government's EPS contribution; for reconciliation only.
 	GovtEpsCeiling Rupees `json:"govtEpsCeiling"`
+
+	// HigherPensionExtraPercent For an EPS-1995 higher-pension member (Z-21c; EPS 2026 para 4(2), second proviso): the employer's further EPS share on wages above govtEpsCeiling (1.16%, making 9.49%). Absent: not offered.
+	HigherPensionExtraPercent *Percent2 `json:"higherPensionExtraPercent,omitempty"`
 }
 
 // PfWages The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm.

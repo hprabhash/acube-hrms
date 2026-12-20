@@ -9631,6 +9631,9 @@
          "epsMember": true,
          "epsExclusion": null,
          "epfFirstJoinedOn": null,
+         "pfHigherWages": "none",
+         "epsHigherPension": false,
+         "epsDeferred": false,
          "updatedAt": "2026-12-17T09:00:00Z"
         }
        }
@@ -9659,7 +9662,7 @@
      "People"
     ],
     "summary": "Record or clear the UAN and ESI insurance number, and the EPS membership",
-    "description": "Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers. With epsMember, also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a date of first joining EPF on or after the cutoff setting (422). A membership change is audited as employee.eps_membership_set with the new values; a run computed afterwards follows it, an approved run never changes.",
+    "description": "Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers. With epsMember, also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a date of first joining EPF on or after the cutoff setting (422). A membership change is audited as employee.eps_membership_set with the new values; a run computed afterwards follows it, an approved run never changes. Z-21c: with pfHigherWages, epsHigherPension or epsDeferred, also the PF options (omitted keeps each; 422 joint_only, eps_only), audited as employee.pf_options_set.",
     "security": [
      {
       "session": [],
@@ -9676,7 +9679,7 @@
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "sensitive",
-    "x-acube-audit": "employee.statutory_numbers_set / employee.eps_membership_set",
+    "x-acube-audit": "employee.statutory_numbers_set / employee.eps_membership_set / employee.pf_options_set",
     "requestBody": {
      "required": true,
      "content": {
@@ -9713,6 +9716,9 @@
          "epsMember": true,
          "epsExclusion": null,
          "epfFirstJoinedOn": null,
+         "pfHigherWages": "none",
+         "epsHigherPension": false,
+         "epsDeferred": false,
          "updatedAt": "2026-12-17T09:00:00Z"
         }
        }
@@ -54198,6 +54204,15 @@
     ],
     "description": "Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm."
    },
+   "PfHigherWages": {
+    "type": "string",
+    "enum": [
+     "none",
+     "employee",
+     "joint"
+    ],
+    "description": "EPF on wages above the ceiling (Z-21c): none; employee, the employee alone (EPF Scheme 2026 para 19: the employer need not match; admin charges on them); joint (para 9(4): both shares on the full wages, the employer's above EPS to EPF; EPS and EDLI on the ceiling). Provisional, CA to confirm."
+   },
    "EmployeeStatutoryNumbers": {
     "type": "object",
     "description": "The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.",
@@ -54207,6 +54222,9 @@
      "epsMember",
      "epsExclusion",
      "epfFirstJoinedOn",
+     "pfHigherWages",
+     "epsHigherPension",
+     "epsDeferred",
      "updatedAt"
     ],
     "properties": {
@@ -54238,6 +54256,17 @@
       ],
       "format": "date",
       "description": "The date the employee first joined EPF with any employer; required for joined_above_ceiling."
+     },
+     "pfHigherWages": {
+      "$ref": "#/components/schemas/PfHigherWages"
+     },
+     "epsHigherPension": {
+      "type": "boolean",
+      "description": "An EPS-1995 member found eligible for the higher pension (Z-21c; EPS 2026 para 4(2), second proviso): the employer's EPS on the whole wage, 1.16% more above 15,000. Joint only; existing cases only (EPS 2026 offers no new enrolment). Provisional, CA to confirm."
+     },
+     "epsDeferred": {
+      "type": "boolean",
+      "description": "The member defers the pension and contributes to EPS past the EPS age limit, to the PF rule's deferred pension age (60; EPS 2026 para 12(9)). In EPS only. Provisional."
      },
      "updatedAt": {
       "type": [
@@ -54286,6 +54315,23 @@
       ],
       "format": "date",
       "description": "For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future (422 before_cutoff or future). Optional for other."
+     },
+     "pfHigherWages": {
+      "type": "string",
+      "enum": [
+       "none",
+       "employee",
+       "joint"
+      ],
+      "description": "Omitted keeps the recorded option."
+     },
+     "epsHigherPension": {
+      "type": "boolean",
+      "description": "Omitted keeps it. True needs pfHigherWages joint and EPS (422 joint_only, eps_only)."
+     },
+     "epsDeferred": {
+      "type": "boolean",
+      "description": "Omitted keeps it. True needs EPS (422 eps_only)."
      }
     }
    },
@@ -68321,7 +68367,7 @@
      },
      "flags": {
       "type": "array",
-      "description": "loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record.",
+      "description": "loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record. eps_check: joined in the month with monthly PF wages above the ceiling and recorded in EPS; a new EPF member above the ceiling is not in EPS (EPS 2026 para 7(1)(i); Z-21c), so payroll checks.",
       "items": {
        "type": "string",
        "enum": [
@@ -68331,7 +68377,8 @@
         "held",
         "no_pan",
         "loan_short",
-        "eps_enrol"
+        "eps_enrol",
+        "eps_check"
        ]
       }
      },
@@ -69400,6 +69447,16 @@
      "govtEpsCeiling": {
       "$ref": "#/components/schemas/Rupees",
       "description": "The wage limit of the Central Government's EPS contribution; for reconciliation only."
+     },
+     "higherPensionExtraPercent": {
+      "$ref": "#/components/schemas/Percent-2",
+      "description": "For an EPS-1995 higher-pension member (Z-21c; EPS 2026 para 4(2), second proviso): the employer's further EPS share on wages above govtEpsCeiling (1.16%, making 9.49%). Absent: not offered."
+     },
+     "deferredPensionAge": {
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 70,
+      "description": "The age to which a member who defers the pension contributes to EPS (Z-21c; EPS 2026 para 12(9): 60). Absent: not offered."
      }
     }
    },

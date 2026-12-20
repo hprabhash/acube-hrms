@@ -188,6 +188,18 @@ PfRule:
     govtEpsCeiling:
       $ref: "#/Rupees"
       description: The wage limit of the Central Government's EPS contribution; for reconciliation only.
+    higherPensionExtraPercent:
+      $ref: "#/Percent"
+      description: >-
+        For an EPS-1995 higher-pension member (Z-21c; EPS 2026 para 4(2), second proviso): the employer's
+        further EPS share on wages above govtEpsCeiling (1.16%, making 9.49%). Absent: not offered.
+    deferredPensionAge:
+      type: integer
+      minimum: 50
+      maximum: 70
+      description: >-
+        The age to which a member who defers the pension contributes to EPS (Z-21c; EPS 2026 para 12(9):
+        60). Absent: not offered.
 EsiRule:
   type: object
   additionalProperties: false

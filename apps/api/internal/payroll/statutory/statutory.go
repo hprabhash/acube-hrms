@@ -132,9 +132,89 @@ type PFRule struct {
 	// GovtEPSCeiling is the wage limit of the Central Government's 1.16% EPS contribution (EPS para
 	// 4(2)): kept for reconciliation only, never charged to the employer or the employee (IMP-187).
 	GovtEPSCeiling Paise
+	// HigherPensionExtraBP (Z-21c) is the employer's further EPS share on wages above GovtEPSCeiling for an
+	// EPS-1995 higher-pension member (EPS 2026 para 4(2), second proviso: 9.49% = 8.33% + 1.16%); nil: none.
+	HigherPensionExtraBP BP
+	// DeferredPensionAge (Z-21c) is the age to which a member who defers the pension still contributes to
+	// EPS (EPS 2026 para 12(9)); 0: deferral not offered.
+	DeferredPensionAge int
 }
 
 func (r PFRule) version() Version { return r.Version }
+
+// PFCeilingOn is the PF wage ceiling in force on the date (Z-21c).
+func (r *Rules) PFCeilingOn(on time.Time) (Paise, error) {
+	rule, err := pick(r.PFRules, on)
+	if err != nil {
+		return 0, err
+	}
+	return rule.Ceiling, nil
+}
+
+// HigherWages is the member's option for EPF on wages above the ceiling (Z-21c).
+type HigherWages string
+
+const (
+	HigherNone     HigherWages = ""
+	HigherEmployee HigherWages = "employee" // EPF Scheme 2026 para 19: the employee alone, admin charges on it
+	HigherJoint    HigherWages = "joint"    // para 9(4): employee and employer jointly
+)
+
+// PFOption is a member's PF options (Z-21c).
+type PFOption struct {
+	Higher HigherWages
+	// HigherPension: an EPS-1995 higher-pension member (joint only): EPS on the whole wage.
+	HigherPension bool
+}
+
+// HigherWagesPF takes res, a run's PF on wages up to the ceiling, to the member's option on the full
+// wages (Z-21c). prior is the EPF wages the month's other approved runs charged in full, wages this run's
+// before the ceiling. Each contribution is the month's on prior + wages less the month's on prior, never
+// below nil, as PFAfter charges the headroom. EDLI stays on the ceiling (EDLI 2026 para 5(1)); EPS stays
+// on it unless HigherPension. The employer's share above EPS is EPF. Without an option res is returned.
+func (r *Rules) HigherWagesPF(res PFResult, prior, wages Paise, on time.Time, opt PFOption, eps bool) (PFResult, error) {
+	if opt.Higher == HigherNone {
+		return res, nil
+	}
+	rule, err := pick(r.PFRules, on)
+	if err != nil {
+		return PFResult{}, err
+	}
+	prior, wages = max(prior, 0), max(wages, 0)
+	delta := func(bp BP) Paise { return max(0, pctRupee(prior+wages, bp)-pctRupee(prior, bp)) }
+	employer := res.EPS + res.EmployerEPF
+	res.Wages = wages
+	res.Employee = delta(rule.EmployeeBP)
+	res.Admin = delta(rule.AdminBP)
+	if opt.Higher == HigherJoint {
+		employer = delta(rule.EmployerBP)
+		if opt.HigherPension && eps {
+			pension := func(w Paise) Paise {
+				return pctRupee(w, rule.EPSBP) + pctRupee(max(0, w-rule.GovtEPSCeiling), rule.HigherPensionExtraBP)
+			}
+			res.EPS = min(employer, max(0, pension(prior+wages)-pension(prior)))
+			res.EPSWages = wages
+		}
+	}
+	res.EmployerEPF = max(0, employer-res.EPS)
+	return res, nil
+}
+
+// EPSAgeLimitFor is the age from which no EPS is charged (Z-21c): the company's limit, or for a member who
+// deferred the pension the rule's deferred pension age when higher.
+func (r *Rules) EPSAgeLimitFor(limit int, deferred bool, on time.Time) int {
+	if limit < 1 {
+		limit = DefaultEPSAgeLimit
+	}
+	if !deferred {
+		return limit
+	}
+	rule, err := pick(r.PFRules, on)
+	if err != nil {
+		return limit
+	}
+	return max(limit, rule.DeferredPensionAge)
+}
 
 // PFResult is one month's PF for one employee.
 type PFResult struct {

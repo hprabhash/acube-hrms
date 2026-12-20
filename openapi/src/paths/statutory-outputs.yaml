@@ -434,7 +434,7 @@ employee-statutory-numbers:
           application/json:
             schema:
               $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbers"
-            example: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: "2026-12-17T09:00:00Z" }
+            example: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, pfHigherWages: none, epsHigherPension: false, epsDeferred: false, updatedAt: "2026-12-17T09:00:00Z" }
       "404": *r404
   put:
     operationId: setEmployeeStatutoryNumbers
@@ -446,7 +446,8 @@ employee-statutory-numbers:
       also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a
       date of first joining EPF on or after the cutoff setting (422). A membership change is audited
       as employee.eps_membership_set with the new values; a run computed afterwards follows it, an
-      approved run never changes.
+      approved run never changes. Z-21c: with pfHigherWages, epsHigherPension or epsDeferred, also the PF
+      options (omitted keeps each; 422 joint_only, eps_only), audited as employee.pf_options_set.
     security: *unsafe
     x-acube-authorization:
       permission: employees.bank.manage
@@ -454,7 +455,7 @@ employee-statutory-numbers:
       resourceCheck: The employee must be within the caller's branch scope.
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: employee.statutory_numbers_set / employee.eps_membership_set
+    x-acube-audit: employee.statutory_numbers_set / employee.eps_membership_set / employee.pf_options_set
     requestBody:
       required: true
       content:
@@ -471,7 +472,7 @@ employee-statutory-numbers:
           application/json:
             schema:
               $ref: "../components/statutory-outputs.yaml#/EmployeeStatutoryNumbers"
-            example: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, updatedAt: "2026-12-17T09:00:00Z" }
+            example: { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, pfHigherWages: none, epsHigherPension: false, epsDeferred: false, updatedAt: "2026-12-17T09:00:00Z" }
       "404": *r404
       "409": *r409
       "422": *r422

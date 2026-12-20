@@ -196,6 +196,7 @@ export const FLAG_WORDS: Record<Schemas["PayrollRunLine"]["flags"][number], stri
   no_pan: "No PAN",
   loan_short: "Loan not fully recovered",
   eps_enrol: "Enrol in EPS?",
+  eps_check: "Check EPS membership",
 };
 
 export const LINE_PROBLEM_WORDS: Record<NonNullable<Schemas["PayrollRunLine"]["problem"]>, string> = {

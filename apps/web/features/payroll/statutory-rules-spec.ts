@@ -16,7 +16,7 @@ export type RuleVersion = {
 type Num = { key: string; label: string; hint?: string };
 export type Field =
   | (Num & { kind: "rupees" | "percent"; optional?: boolean; none?: string })
-  | (Num & { kind: "int"; min: number; max: number })
+  | (Num & { kind: "int"; min: number; max: number; optional?: boolean; none?: string })
   | (Num & { kind: "bool" })
   | (Num & { kind: "bands"; amount: "rupees" | "percent"; february?: boolean; optional?: boolean; zeroFirst?: boolean })
   | (Num & { kind: "months" })
@@ -57,6 +57,10 @@ export const SPECS: Record<Kind, Spec> = {
       { key: "adminPercent", label: "Admin charge", kind: "percent" },
       { key: "adminMinimum", label: "Smallest admin charge", kind: "rupees" },
       { key: "govtEpsCeiling", label: "Government EPS wage limit", kind: "rupees", hint: "For reconciliation only; never charged." },
+      { key: "higherPensionExtraPercent", label: "Higher pension: further employer EPS above the government limit", kind: "percent", optional: true,
+        none: "None set: not offered", hint: "For an EPS-1995 higher-pension member only. Left empty, EPS stays on the wage ceiling." },
+      { key: "deferredPensionAge", label: "Deferred pension: EPS to the age of", kind: "int", min: 50, max: 70, optional: true,
+        none: "None set: not offered", hint: "For a member who defers the pension. Left empty, EPS stops at the company's EPS age limit." },
     ],
   },
   esi: {
@@ -229,7 +233,7 @@ function bandsText(bands: Band[], amount: "rupees" | "percent"): string {
 }
 
 function valueText(f: Field, v: unknown, kind: Kind): string {
-  if ((f.kind === "rupees" || f.kind === "percent") && f.optional && v === undefined) return f.none ?? "None set: no deduction";
+  if ((f.kind === "rupees" || f.kind === "percent" || f.kind === "int") && f.optional && v === undefined) return f.none ?? "None set: no deduction";
   switch (f.kind) {
     case "rupees":
       return `${money(String(v))}${f.key === "ceiling" && (kind === "pf" || kind === "esi") ? " a month" : ""}`;
@@ -293,6 +297,7 @@ export function validateRule(family: string, rule: Record<string, unknown>): Rec
           if (!(v === undefined && f.optional)) percent(path, v);
           break;
         case "int":
+          if (v === undefined && f.optional) break;
           if (typeof v !== "number" || !Number.isInteger(v) || v < f.min || v > f.max)
             errors[path] = `Enter a whole number from ${f.min} to ${f.max}.`;
           break;

@@ -149,7 +149,7 @@ function RuleFields({
                 disabled={disabled}
                 onChange={(e) => {
                   const t = e.target.value.trim();
-                  onChange(here, /^\d{1,4}$/.test(t) ? Number(t) : t);
+                  onChange(here, t === "" && f.optional ? undefined : /^\d{1,4}$/.test(t) ? Number(t) : t);
                 }}
               />
             );

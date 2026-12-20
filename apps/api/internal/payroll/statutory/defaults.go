@@ -37,9 +37,10 @@ func Defaults() *Rules {
 	return &Rules{
 		PFRules: []PFRule{
 			{
-				Version: v("2025-11-21", "Code on Social Security, 2020 in force (PIB factsheet 22 Nov 2025); ceiling 15,000 and rates unchanged (secondary)", TagSecondary),
+				Version: v("2025-11-21", "Code on Social Security, 2020 in force (PIB factsheet 22 Nov 2025); ceiling 15,000 and rates unchanged (secondary); "+
+					"an EPS-1995 higher-pension member's employer EPS 9.49% above 15,000 and deferral to 60 (EPS 1995, not read; Z-21c)", TagSecondary),
 				Ceiling: Rupees(15000), EmployeeBP: 1200, EmployerBP: 1200, EPSBP: 833, EDLIBP: 50, AdminBP: 50, AdminMinimum: Rupees(500),
-				GovtEPSCeiling: Rupees(15000),
+				GovtEPSCeiling: Rupees(15000), HigherPensionExtraBP: 116, DeferredPensionAge: 60,
 			},
 			{
 				// IMP-187: read in the Gazette (2026-12-16). A month the version starts in is split by
@@ -47,9 +48,12 @@ func Defaults() *Rules {
 				// 15,000 (G.S.R. 890(E), 15 Oct 2026, effective 17 Sep 2026), never charged.
 				Version: v("2026-09-17", "S.O. 5109(E), Gazette 17 Sep 2026 (read official 2026-12-16): wage ceiling 25,000 for EPF, EPS and EDLI; "+
 					"September 2026 split by calendar days (EPFO FAQ Q7); EPS 8.33% rounded to the rupee (EPS 2026 para 4(3)); "+
-					"Central Government 1.16% on 15,000 (G.S.R. 890(E)); provisional, CA to confirm", TagPrimary),
+					"Central Government 1.16% on 15,000 (G.S.R. 890(E)); an EPS-1995 higher-pension member's employer EPS 9.49% on wages above "+
+					"15,000 (EPS 2026 para 4(2) second proviso, G.S.R. 527(E), read); a member who defers the pension contributes to 60 "+
+					"(para 12(9)); EPF on higher wages by joint option (EPF Scheme 2026 para 9(4), G.S.R. 525(E), read); provisional, CA to confirm", TagConflict,
+					"EPS 2026 para 4(2)'s 9.49% may be read as on the whole wage of a higher-pension member, not 8.33% up to 15,000 and 9.49% above it"),
 				Ceiling: Rupees(25000), EmployeeBP: 1200, EmployerBP: 1200, EPSBP: 833, EDLIBP: 50, AdminBP: 50, AdminMinimum: Rupees(500),
-				GovtEPSCeiling: Rupees(15000),
+				GovtEPSCeiling: Rupees(15000), HigherPensionExtraBP: 116, DeferredPensionAge: 60,
 			},
 		},
 		ESIRules: []ESIRule{{

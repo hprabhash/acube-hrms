@@ -10,6 +10,10 @@ package employees
 // (1 Sep 2014, a company setting) with pay above the ceiling then (EPS para 6(a) as amended by G.S.R.
 // 609(E) of 22 Aug 2014, secondary text), with that date; or other. The payroll run then puts the whole
 // employer share in EPF. Audited as employee.eps_membership_set with the new values (no number).
+//
+// Z-21c (KL-163, KL-179): the member's PF options: EPF on wages above the ceiling by the employee alone
+// (EPF Scheme 2026 para 19) or jointly (para 9(4)); the EPS-1995 higher pension (joint and in EPS only);
+// deferring the pension (EPS to 60, para 12(9); in EPS only). Audited as employee.pf_options_set.
 
 import (
 	"context"
@@ -42,16 +46,20 @@ func (x problem) VisitSetEmployeeStatutoryNumbersResponse(w http.ResponseWriter)
 }
 
 func readStatutoryNumbers(ctx context.Context, tx db.Tx, employee openapi_types.UUID) (api.EmployeeStatutoryNumbers, error) {
-	out := api.EmployeeStatutoryNumbers{EpsMember: true}
+	none := api.EmployeeStatutoryNumbers{EpsMember: true, PfHigherWages: api.PfHigherWagesNone}
+	out := none
 	var at time.Time
 	var exclusion *string
 	var joined *time.Time
-	err := tx.QueryRow(ctx, `SELECT uan, esi_ip_number, eps_member, eps_exclusion, epf_first_joined_on, updated_at
+	var higher string
+	err := tx.QueryRow(ctx, `SELECT uan, esi_ip_number, eps_member, eps_exclusion, epf_first_joined_on, pf_higher_wages, eps_higher_pension,
+		eps_deferred, updated_at
 		FROM employee_statutory_numbers WHERE employee_id = $1`, employee).
-		Scan(&out.Uan, &out.EsiIpNumber, &out.EpsMember, &exclusion, &joined, &at)
+		Scan(&out.Uan, &out.EsiIpNumber, &out.EpsMember, &exclusion, &joined, &higher, &out.EpsHigherPension, &out.EpsDeferred, &at)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return api.EmployeeStatutoryNumbers{EpsMember: true}, nil
+		return none, nil
 	}
+	out.PfHigherWages = api.PfHigherWages(higher)
 	if err != nil {
 		return out, err
 	}
@@ -76,6 +84,40 @@ func (m epsMembership) equal(o epsMembership) bool {
 	sameDay := (m.joined == nil && o.joined == nil) || (m.joined != nil && o.joined != nil && m.joined.Equal(*o.joined))
 	sameExclusion := (m.exclusion == nil && o.exclusion == nil) || (m.exclusion != nil && o.exclusion != nil && *m.exclusion == *o.exclusion)
 	return m.member == o.member && sameExclusion && sameDay
+}
+
+// pfOptions are the member's PF options (Z-21c) as recorded or submitted.
+type pfOptions struct {
+	higher            string
+	pension, deferred bool
+}
+
+// submittedOptions checks the PF options against the membership they will hold with; an omitted one keeps
+// the recorded value.
+func submittedOptions(in api.EmployeeStatutoryNumbersWrite, cur api.EmployeeStatutoryNumbers, member bool) (pfOptions, error) {
+	o := pfOptions{higher: string(cur.PfHigherWages), pension: cur.EpsHigherPension, deferred: cur.EpsDeferred}
+	if in.PfHigherWages != nil {
+		if !in.PfHigherWages.Valid() {
+			return o, module.Invalid("/pfHigherWages", "enum", "Choose an option from the list.")
+		}
+		o.higher = string(*in.PfHigherWages)
+	}
+	if in.EpsHigherPension != nil {
+		o.pension = *in.EpsHigherPension
+	}
+	if in.EpsDeferred != nil {
+		o.deferred = *in.EpsDeferred
+	}
+	if o.pension && o.higher != string(api.PfHigherWagesJoint) {
+		return o, module.Invalid("/epsHigherPension", "joint_only", "The higher pension is only with the joint option for higher wages.")
+	}
+	if o.pension && !member {
+		return o, module.Invalid("/epsHigherPension", "eps_only", "The higher pension is only for a member of the pension scheme.")
+	}
+	if o.deferred && !member {
+		return o, module.Invalid("/epsDeferred", "eps_only", "Only a member of the pension scheme can defer the pension.")
+	}
+	return o, nil
 }
 
 func currentMembership(cur api.EmployeeStatutoryNumbers) epsMembership {
@@ -212,20 +254,27 @@ func (h *Handlers) SetEmployeeStatutoryNumbers(ctx context.Context, req api.SetE
 		if err != nil {
 			return err
 		}
+		wasOpts := pfOptions{higher: string(cur.PfHigherWages), pension: cur.EpsHigherPension, deferred: cur.EpsDeferred}
+		opts, err := submittedOptions(*req.Body, cur, eps.member)
+		if err != nil {
+			return err
+		}
 		same := func(a, b *string) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 		numbersSame := same(cur.Uan, uan) && same(cur.EsiIpNumber, ip)
-		if numbersSame && eps.equal(was) {
+		if numbersSame && eps.equal(was) && opts == wasOpts {
 			out = cur
 			return nil
 		}
-		if uan == nil && ip == nil && eps.member {
+		if uan == nil && ip == nil && eps.member && opts == (pfOptions{higher: string(api.PfHigherWagesNone)}) {
 			_, err = tx.Exec(ctx, `DELETE FROM employee_statutory_numbers WHERE employee_id = $1`, req.EmployeeId)
 		} else {
-			_, err = tx.Exec(ctx, `INSERT INTO employee_statutory_numbers (tenant_id, employee_id, uan, esi_ip_number, eps_member, eps_exclusion, epf_first_joined_on)
-				VALUES ($1, $2, $3, $4, $5, $6, $7)
+			_, err = tx.Exec(ctx, `INSERT INTO employee_statutory_numbers (tenant_id, employee_id, uan, esi_ip_number, eps_member, eps_exclusion, epf_first_joined_on,
+				  pf_higher_wages, eps_higher_pension, eps_deferred)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 				ON CONFLICT (tenant_id, employee_id) DO UPDATE SET uan = EXCLUDED.uan, esi_ip_number = EXCLUDED.esi_ip_number,
-				  eps_member = EXCLUDED.eps_member, eps_exclusion = EXCLUDED.eps_exclusion, epf_first_joined_on = EXCLUDED.epf_first_joined_on`,
-				b.TenantID, req.EmployeeId, uan, ip, eps.member, eps.exclusion, eps.joined)
+				  eps_member = EXCLUDED.eps_member, eps_exclusion = EXCLUDED.eps_exclusion, epf_first_joined_on = EXCLUDED.epf_first_joined_on,
+				  pf_higher_wages = EXCLUDED.pf_higher_wages, eps_higher_pension = EXCLUDED.eps_higher_pension, eps_deferred = EXCLUDED.eps_deferred`,
+				b.TenantID, req.EmployeeId, uan, ip, eps.member, eps.exclusion, eps.joined, opts.higher, opts.pension, opts.deferred)
 		}
 		if db.SQLState(err) == db.StateUnique {
 			return module.Conflict("number_in_use", "Another employee in this company already has this UAN or ESI insurance number.")
@@ -238,6 +287,14 @@ func (h *Handlers) SetEmployeeStatutoryNumbers(ctx context.Context, req api.SetE
 		}
 		if !numbersSame {
 			if err := db.RecordAudit(ctx, tx, b, "employee.statutory_numbers_set", "employee", req.EmployeeId.String(), httpx.RequestIDFrom(ctx)); err != nil {
+				return err
+			}
+		}
+		if opts != wasOpts {
+			// Z-21c: the new options, never a number.
+			details := map[string]string{"pfHigherWages": opts.higher, "epsHigherPension": strconv.FormatBool(opts.pension),
+				"epsDeferred": strconv.FormatBool(opts.deferred)}
+			if err := db.RecordAuditDetails(ctx, tx, b, "employee.pf_options_set", "employee", req.EmployeeId.String(), httpx.RequestIDFrom(ctx), details); err != nil {
 				return err
 			}
 		}

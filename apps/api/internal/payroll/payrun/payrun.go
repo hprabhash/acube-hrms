@@ -74,6 +74,10 @@ const (
 	// their monthly wages: G.S.R. 847(E) brings them into EPS from the rise (IMP-187); HR confirms and
 	// records the membership. Nothing is charged to EPS until then.
 	FlagEPSEnrol = "eps_enrol"
+	// FlagEPSCheck (Z-21c, KL-163): the person joined in the month with monthly PF wages above the ceiling
+	// on the joining day, and is recorded in EPS: a new EPF member above the ceiling is not in EPS (EPS 2026
+	// para 7(1)(i)), one who was a member before stays in it. Payroll checks and records the membership.
+	FlagEPSCheck = "eps_check"
 )
 
 // ExcludedShare is the Code on Wages limit on excluded components: 50%. Gratuity wages use it too.
@@ -169,6 +173,13 @@ type Employee struct {
 	// EPSNotMember: HR recorded the person as outside the pension scheme (IMP-191, E1), so no EPS is
 	// charged and the employer's whole PF share goes to EPF.
 	EPSNotMember bool
+	// PFOption (Z-21c): EPF on wages above the ceiling, by the employee alone or jointly, and the EPS-1995
+	// higher pension. EPSDeferred: the member defers the pension, so EPS goes on to the rule's age (60).
+	PFOption    statutory.PFOption
+	EPSDeferred bool
+	// PFFullCharged is the EPF wages the month's other approved runs charged in full (above the ceiling
+	// for a member with a higher-wage option; else PFWagesCharged), Z-21c.
+	PFFullCharged Paise
 	// PFWagesCharged is the PF wages other approved runs of the same wage month already charged (IMP-193,
 	// M1): the ceiling is per member per month, so this run charges only the headroom left.
 	PFWagesCharged Paise
@@ -401,6 +412,14 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 			if _, ceiling, ok := rules.CeilingRise(end); ok && monthlyPFWages(e.Salary) <= ceiling {
 				l.Flags = append(l.Flags, FlagEPSEnrol)
 			}
+		} else if !e.Joined.Before(period) && !e.Joined.After(end) {
+			ceiling, err := rules.PFCeilingOn(e.Joined)
+			if err != nil {
+				return Line{}, err
+			}
+			if monthlyPFWages(e.Salary) > ceiling {
+				l.Flags = append(l.Flags, FlagEPSCheck)
+			}
 		}
 	}
 	if s.ESI {
@@ -547,8 +566,13 @@ func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, g
 // chargePF puts the month's PF on the line (IMP-193, IMP-187): on raw PF wages, after what the month's
 // other approved runs charged, the month split by calendar days where its ceiling changed.
 func chargePF(rules *statutory.Rules, l *Line, s Settings, e Employee, period time.Time, raw Paise) error {
-	pf, parts, err := rules.PFAfterParts(e.PFWagesCharged, raw, lastDay(period), epsApplies(s, e, period))
+	eps := epsApplies(rules, s, e, period)
+	pf, parts, err := rules.PFAfterParts(e.PFWagesCharged, raw, lastDay(period), eps)
 	if err != nil {
+		return err
+	}
+	// Z-21c: the member's option on the full wages.
+	if pf, err = rules.HigherWagesPF(pf, e.PFFullCharged, raw, lastDay(period), e.PFOption, eps); err != nil {
 		return err
 	}
 	l.PF, l.PFParts, l.PFBase = pf, parts, raw
@@ -572,9 +596,10 @@ func monthlyPFWages(salary []Pay) Paise {
 }
 
 // epsApplies says whether the month charges EPS (IMP-191, E1): not for a person HR recorded as
-// outside the scheme, nor once they have reached the company's EPS age limit on the month's first day.
-func epsApplies(s Settings, e Employee, period time.Time) bool {
-	return statutory.EPSApplies(e.Born, period, s.EPSAgeLimit, e.EPSNotMember)
+// outside the scheme, nor once they have reached the company's EPS age limit on the month's first day
+// (for a member who deferred the pension, the rule's deferred pension age; Z-21c).
+func epsApplies(rules *statutory.Rules, s Settings, e Employee, period time.Time) bool {
+	return statutory.EPSApplies(e.Born, period, rules.EPSAgeLimitFor(s.EPSAgeLimit, e.EPSDeferred, lastDay(period)), e.EPSNotMember)
 }
 
 // yearPT is the tax year's professional tax for the TDS projection (IMP-191, F1): what approved runs

@@ -262,6 +262,9 @@ type Input struct {
 	// EPSNotMember: HR recorded the leaver as outside the pension scheme (IMP-191, E1); the EPS age
 	// limit is in Payroll.
 	EPSNotMember bool
+	// PFOption and EPSDeferred: the leaver's PF options (Z-21c), as Payroll records them.
+	PFOption    statutory.PFOption
+	EPSDeferred bool
 
 	Notice          Notice
 	RecoveryConsent bool // the employee consented to the shortfall being set off against non-wage dues
@@ -422,6 +425,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	lwd := in.LWD
 	e := payrun.Employee{
 		ID: "settlement", Joined: in.Joined, Exited: &lwd, Born: in.Born, Female: in.Female, PTClass: in.PTClass, EPSNotMember: in.EPSNotMember,
+		PFOption: in.PFOption, EPSDeferred: in.EPSDeferred,
 		Salary: in.Salary, LOPTenths: in.LOPTenths, LOPDays: in.LOPDays, Arrears: in.Arrears,
 		HasBank: true, YTD: payrun.YTD{HalfGross: in.PTHalfGross},
 	}
@@ -474,23 +478,28 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 			// The off-cycle runs charged headroom above what was charged before them: with the monthly
 			// run approved (taken to come first, as runs are approved in month order), their wages are what
 			// the month's whole charge needs beyond the monthly run's; else they started from nothing.
-			offCycle, err := rules.UncappedPFWages(in.PFCharged.Wages, end)
+			// Z-21c: the capped wages are the EDLI wages (the PF wages but for a higher-wage option).
+			offCycle, err := rules.UncappedPFWages(in.PFCharged.EDLIWages, end)
 			if err != nil {
 				return Result{}, err
 			}
-			if mp := in.MonthPaid; mp != nil && mp.PF.Wages > 0 {
-				all, err := rules.UncappedPFWages(mp.PF.Wages+in.PFCharged.Wages, end)
+			if mp := in.MonthPaid; mp != nil && mp.PF.EDLIWages > 0 {
+				all, err := rules.UncappedPFWages(mp.PF.EDLIWages+in.PFCharged.EDLIWages, end)
 				if err != nil {
 					return Result{}, err
 				}
-				monthly, err := rules.UncappedPFWages(mp.PF.Wages, end)
+				monthly, err := rules.UncappedPFWages(mp.PF.EDLIWages, end)
 				if err != nil {
 					return Result{}, err
 				}
 				offCycle = max(0, all-monthly)
 			}
-			eps := statutory.EPSApplies(in.Born, period, ps.EPSAgeLimit, in.EPSNotMember)
+			eps := statutory.EPSApplies(in.Born, period, rules.EPSAgeLimitFor(ps.EPSAgeLimit, in.EPSDeferred, end), in.EPSNotMember)
 			if whole, wholeParts, err = rules.PFMonth(month.PFBase+offCycle, end, eps); err != nil {
+				return Result{}, err
+			}
+			// Z-21c: the leaver's option on the month's full wages (the off-cycle runs' in full).
+			if whole, err = rules.HigherWagesPF(whole, 0, month.PFBase+in.PFCharged.Wages, end, in.PFOption, eps); err != nil {
 				return Result{}, err
 			}
 		}
@@ -504,7 +513,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		res.PF.EPSGovtWages = min(res.PF.EPSGovtWages, res.PF.EPSWages)
 		res.PFParts = nil
 		if wholeParts != nil && res.PF.Wages > 0 {
-			before, err := rules.UncappedPFWages(charged.Wages, end)
+			before, err := rules.UncappedPFWages(charged.EDLIWages, end)
 			if err != nil {
 				return Result{}, err
 			}

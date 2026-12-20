@@ -171,7 +171,8 @@ func TestWithPFCeiling(t *testing.T) {
 		t.Fatal(err)
 	}
 	pf, _ := same.PFFor(Rupees(30000), day("2026-12-31"), true)
-	if pf.Version.Source.Tag != TagPrimary || pf.Version.Source.Ref == "Company setting" {
+	coded, _ := d.PFFor(Rupees(30000), day("2026-12-31"), true)
+	if pf.Version != coded.Version || pf.Version.Source.Ref == "Company setting" {
 		t.Errorf("the coded version is kept: %+v", pf.Version)
 	}
 	// A different date moves the change: ₹25,000 from 1 Oct 2026, so September is ₹15,000 until the 16th

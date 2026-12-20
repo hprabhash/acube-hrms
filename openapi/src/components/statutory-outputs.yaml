@@ -210,7 +210,7 @@ EmployeeStatutoryNumbers:
   description: >-
     The employee's UAN (EPFO) and ESI insurance number (IP number), printed on the ECR and the ESI
     register (IMP-178). Formats are checked, not verified with EPFO or ESIC; null when not recorded.
-  required: [uan, esiIpNumber, epsMember, epsExclusion, epfFirstJoinedOn, updatedAt]
+  required: [uan, esiIpNumber, epsMember, epsExclusion, epfFirstJoinedOn, pfHigherWages, epsHigherPension, epsDeferred, updatedAt]
   properties:
     uan:
       type: [string, "null"]
@@ -229,6 +229,19 @@ EmployeeStatutoryNumbers:
       type: [string, "null"]
       format: date
       description: The date the employee first joined EPF with any employer; required for joined_above_ceiling.
+    pfHigherWages:
+      $ref: "#/PfHigherWages"
+    epsHigherPension:
+      type: boolean
+      description: >-
+        An EPS-1995 member found eligible for the higher pension (Z-21c; EPS 2026 para 4(2), second
+        proviso): the employer's EPS on the whole wage, 1.16% more above 15,000. Joint only; existing cases
+        only (EPS 2026 offers no new enrolment). Provisional, CA to confirm.
+    epsDeferred:
+      type: boolean
+      description: >-
+        The member defers the pension and contributes to EPS past the EPS age limit, to the PF rule's
+        deferred pension age (60; EPS 2026 para 12(9)). In EPS only. Provisional.
     updatedAt:
       type: [string, "null"]
       format: date-time
@@ -258,6 +271,23 @@ EmployeeStatutoryNumbersWrite:
       description: >-
         For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future
         (422 before_cutoff or future). Optional for other.
+    pfHigherWages:
+      type: string
+      enum: [none, employee, joint]
+      description: Omitted keeps the recorded option.
+    epsHigherPension:
+      type: boolean
+      description: Omitted keeps it. True needs pfHigherWages joint and EPS (422 joint_only, eps_only).
+    epsDeferred:
+      type: boolean
+      description: Omitted keeps it. True needs EPS (422 eps_only).
+PfHigherWages:
+  type: string
+  enum: [none, employee, joint]
+  description: >-
+    EPF on wages above the ceiling (Z-21c): none; employee, the employee alone (EPF Scheme 2026 para 19:
+    the employer need not match; admin charges on them); joint (para 9(4): both shares on the full wages,
+    the employer's above EPS to EPF; EPS and EDLI on the ceiling). Provisional, CA to confirm.
 EpsExclusion:
   type: [string, "null"]
   enum: [joined_above_ceiling, other, null]

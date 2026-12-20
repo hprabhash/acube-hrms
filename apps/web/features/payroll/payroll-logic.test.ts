@@ -140,6 +140,10 @@ describe("reviewChecks", () => {
     expect(FLAG_WORDS.eps_enrol).toBe("Enrol in EPS?");
     expect(FLAG_WORDS.loan_short).toBe("Loan not fully recovered");
   });
+  // Z-21c (KL-163): a joiner above the ceiling, for payroll to check the EPS membership.
+  it("names the EPS check flag", () => {
+    expect(FLAG_WORDS.eps_check).toBe("Check EPS membership");
+  });
   // IMP-187: each side of a month whose PF wage ceiling changed, as the line charged it.
   it("words a split month's PF wage parts", () => {
     expect(pfPartText({ from: "2026-09-01", to: "2026-09-16", ceiling: "15000.00", wages: "8000.00" })).toBe("1–16 Sep, ceiling ₹15,000");

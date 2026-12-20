@@ -820,7 +820,16 @@ describe("EmployeeProfile", () => {
     await user.type(within(dialog).getByLabelText(/ESI insurance number/), "3100000003");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/UAN, ESI number and pension scheme saved/);
-    expect(put).toEqual({ uan: "100100100101", esiIpNumber: "3100000003", epsMember: true, epsExclusion: null, epfFirstJoinedOn: null });
+    expect(put).toEqual({
+      uan: "100100100101",
+      esiIpNumber: "3100000003",
+      epsMember: true,
+      epsExclusion: null,
+      epfFirstJoinedOn: null,
+      pfHigherWages: "none",
+      epsHigherPension: false,
+      epsDeferred: false,
+    });
     expect(await within(card).findByText("100100100101")).toBeTruthy();
     expect(within(card).getByText("3100000003")).toBeTruthy();
     unmount();
@@ -873,8 +882,63 @@ describe("EmployeeProfile", () => {
     await user.type(within(dialog).getByLabelText("First joined EPF on"), "2024-07-01");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
-    expect(puts[1]).toEqual({ uan: "100100100101", esiIpNumber: null, epsMember: false, epsExclusion: "joined_above_ceiling", epfFirstJoinedOn: "2024-07-01" });
+    expect(puts[1]).toEqual({
+      uan: "100100100101",
+      esiIpNumber: null,
+      epsMember: false,
+      epsExclusion: "joined_above_ceiling",
+      epfFirstJoinedOn: "2024-07-01",
+      pfHigherWages: "none",
+      epsHigherPension: false,
+      epsDeferred: false,
+    });
     expect(await within(card).findByText("Not in EPS: first joined EPF on 1 Jul 2024 with pay above the ceiling")).toBeTruthy();
+  });
+
+  // Z-21c: the PF options: the joint option for higher wages, the EPS-1995 higher pension and deferring the pension.
+  it("records the PF options with the pension scheme", async () => {
+    const user = userEvent.setup();
+    const puts: unknown[] = [];
+    const none = { uan: "100100100101", esiIpNumber: null, epsMember: true, epsExclusion: null, epfFirstJoinedOn: null, pfHigherWages: "none", epsHigherPension: false, epsDeferred: false, updatedAt: null };
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "GET") return [200, none];
+      if (c.url === "/employees/e-d/statutory-numbers" && c.method === "PUT") {
+        puts.push(c.body);
+        return [200, { ...none, pfHigherWages: "joint", epsHigherPension: true, epsDeferred: true, updatedAt: "2026-12-20T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(card).findByText("Up to the wage ceiling")).toBeTruthy();
+    await user.click(within(card).getByRole("button", { name: "Edit UAN, ESI number and pension scheme" }));
+    const dialog = screen.getByRole("dialog", { name: "UAN, ESI number and pension scheme" });
+    expect(within(dialog).queryByLabelText(/Higher pension under EPS 1995/)).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText("PF on wages above the ceiling"), "joint");
+    await user.click(within(dialog).getByLabelText(/Higher pension under EPS 1995/));
+    await user.click(within(dialog).getByLabelText(/Defers the pension/));
+    await user.selectOptions(within(dialog).getByLabelText("Pension scheme (EPS)"), "other");
+    expect(within(dialog).queryByLabelText(/Higher pension under EPS 1995/)).toBeNull();
+    expect(within(dialog).queryByLabelText(/Defers the pension/)).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText("Pension scheme (EPS)"), "member");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/pension scheme saved/);
+    expect(puts[0]).toEqual({
+      uan: "100100100101",
+      esiIpNumber: null,
+      epsMember: true,
+      epsExclusion: null,
+      epfFirstJoinedOn: null,
+      pfHigherWages: "joint",
+      epsHigherPension: true,
+      epsDeferred: true,
+    });
+    expect(await within(card).findByText("Joint option: both contribute on the full wages; EPS-1995 higher pension")).toBeTruthy();
+    expect(within(card).getByText("In EPS; pension deferred, EPS to 60")).toBeTruthy();
   });
 
   it("says when another employee already has the number", async () => {    const user = userEvent.setup();

@@ -1268,6 +1268,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
 		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
 		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2), sum(l.pt)::text,
+		coalesce(sum(coalesce(l.pf_edli_wages, l.pf_wages)) FILTER (WHERE p.period = $2), 0)::text,
 		coalesce(sum(l.pf_wages) FILTER (WHERE p.period = $2), 0)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1
@@ -1278,9 +1279,11 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	}
 	for rows.Next() {
 		var emp openapi_types.UUID
-		var taxable, tds, half, epf, pt, pfWages string
+		// Z-21c: the capped wages are the EDLI wages (the PF wages but for a higher-wage option); the
+		// PF wages are what was charged in full.
+		var taxable, tds, half, epf, pt, pfWages, pfFull string
 		var paidMonths int64
-		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths, &pt, &pfWages); err != nil {
+		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths, &pt, &pfWages, &pfFull); err != nil {
 			rows.Close()
 			return err
 		}
@@ -1288,13 +1291,14 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		if e == nil {
 			continue
 		}
-		var errs [6]error
+		var errs [7]error
 		e.YTD.Taxable, errs[0] = paise(taxable)
 		e.YTD.TDS, errs[1] = paise(tds)
 		e.YTD.HalfGross, errs[2] = paise(half)
 		e.YTD.EPF, errs[3] = paise(epf)
 		e.YTD.PT, errs[4] = paise(pt)
 		e.PFWagesCharged, errs[5] = paise(pfWages)
+		e.PFFullCharged, errs[6] = paise(pfFull)
 		e.YTD.Months = paidMonths
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
@@ -1741,6 +1745,27 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// Z-21c: the members' PF options.
+	rows, err = tx.Query(ctx, `SELECT employee_id, pf_higher_wages, eps_higher_pension, eps_deferred FROM app.payroll_employee_pf_options($1::uuid[])`, order)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var higher string
+		var pension, deferred bool
+		if err := rows.Scan(&emp, &higher, &pension, &deferred); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.PFOption, e.EPSDeferred = pfOption(higher, pension), deferred
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return refsOf, nil
 }
 
@@ -1799,4 +1824,16 @@ func addESIPeriodStart(ctx context.Context, tx db.Tx, period time.Time, people m
 		}
 	}
 	return rows.Err()
+}
+
+// pfOption is a member's stored PF options (Z-21c) for the engine.
+func pfOption(higher string, pension bool) statutory.PFOption {
+	o := statutory.PFOption{HigherPension: pension}
+	switch higher {
+	case "employee":
+		o.Higher = statutory.HigherEmployee
+	case "joint":
+		o.Higher = statutory.HigherJoint
+	}
+	return o
 }

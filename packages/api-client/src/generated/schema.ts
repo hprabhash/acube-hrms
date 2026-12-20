@@ -1820,7 +1820,7 @@ export type paths = {
         readonly get: operations["getEmployeeStatutoryNumbers"];
         /**
          * Record or clear the UAN and ESI insurance number, and the EPS membership
-         * @description Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers. With epsMember, also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a date of first joining EPF on or after the cutoff setting (422). A membership change is audited as employee.eps_membership_set with the new values; a run computed afterwards follows it, an approved run never changes.
+         * @description Records both numbers (null or blank clears one); formats only (12 and 10 digits), not verified. Each is unique in the company (409 number_in_use). Audited without the numbers. With epsMember, also records the EPS membership (IMP-191): outside EPS needs a reason, and joined_above_ceiling a date of first joining EPF on or after the cutoff setting (422). A membership change is audited as employee.eps_membership_set with the new values; a run computed afterwards follows it, an approved run never changes. Z-21c: with pfHigherWages, epsHigherPension or epsDeferred, also the PF options (omitted keeps each; 422 joint_only, eps_only), audited as employee.pf_options_set.
          */
         readonly put: operations["setEmployeeStatutoryNumbers"];
         readonly post?: never;
@@ -10325,10 +10325,15 @@ export type components = {
              * @description The date the employee first joined EPF with any employer; required for joined_above_ceiling.
              */
             readonly epfFirstJoinedOn: string | null;
+            /** @description The member defers the pension and contributes to EPS past the EPS age limit, to the PF rule's deferred pension age (60; EPS 2026 para 12(9)). In EPS only. Provisional. */
+            readonly epsDeferred: boolean;
             readonly epsExclusion: components["schemas"]["EpsExclusion"];
+            /** @description An EPS-1995 member found eligible for the higher pension (Z-21c; EPS 2026 para 4(2), second proviso): the employer's EPS on the whole wage, 1.16% more above 15,000. Joint only; existing cases only (EPS 2026 offers no new enrolment). Provisional, CA to confirm. */
+            readonly epsHigherPension: boolean;
             /** @description Whether the employee, as a PF member, is in the Employees' Pension Scheme (IMP-191); true unless payroll records a reason. Outside it, or past the EPS age limit, the whole employer share goes to EPF. */
             readonly epsMember: boolean;
             readonly esiIpNumber: string | null;
+            readonly pfHigherWages: components["schemas"]["PfHigherWages"];
             readonly uan: string | null;
             /** Format: date-time */
             readonly updatedAt: string | null;
@@ -10339,11 +10344,20 @@ export type components = {
              * @description For joined_above_ceiling: on or after the EPS new-member cutoff setting and not in the future (422 before_cutoff or future). Optional for other.
              */
             readonly epfFirstJoinedOn?: string | null;
+            /** @description Omitted keeps it. True needs EPS (422 eps_only). */
+            readonly epsDeferred?: boolean;
             readonly epsExclusion?: components["schemas"]["EpsExclusion"];
+            /** @description Omitted keeps it. True needs pfHigherWages joint and EPS (422 joint_only, eps_only). */
+            readonly epsHigherPension?: boolean;
             /** @description Omitted keeps the recorded membership (and then epsExclusion and epfFirstJoinedOn must be omitted too). True: in EPS, with no reason or date. False: a reason is required. */
             readonly epsMember?: boolean;
             /** @description 10 digits; spaces are dropped. Null or blank clears it. */
             readonly esiIpNumber: string | null;
+            /**
+             * @description Omitted keeps the recorded option.
+             * @enum {string}
+             */
+            readonly pfHigherWages?: "none" | "employee" | "joint";
             /** @description 12 digits; spaces are dropped. Null or blank clears it. */
             readonly uan: string | null;
         };
@@ -12497,8 +12511,8 @@ export type components = {
             readonly employee: components["schemas"]["RunPeople"];
             readonly epf: components["schemas"]["Rupees"];
             readonly esi: components["schemas"]["Rupees"];
-            /** @description loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record. */
-            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held" | "no_pan" | "loan_short" | "eps_enrol")[];
+            /** @description loan_short: net pay could not cover a loan's recovery (IMP-108). eps_enrol: a member recorded as outside EPS whose monthly PF wages are at or below a wage ceiling that rose this month, to be enrolled in EPS from the rise (G.S.R. 847(E); IMP-187); HR confirms on the employee's record. eps_check: joined in the month with monthly PF wages above the ceiling and recorded in EPS; a new EPF member above the ceiling is not in EPS (EPS 2026 para 7(1)(i); Z-21c), so payroll checks. */
+            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held" | "no_pan" | "loan_short" | "eps_enrol" | "eps_check")[];
             readonly gross: components["schemas"]["Rupees"];
             readonly held: boolean;
             /** Format: uuid */
@@ -12768,11 +12782,18 @@ export type components = {
             /** @description The part's EPF wages, as this line charged them, rounded to the paisa. */
             readonly wages: components["schemas"]["Rupees"];
         };
+        /**
+         * @description EPF on wages above the ceiling (Z-21c): none; employee, the employee alone (EPF Scheme 2026 para 19: the employer need not match; admin charges on them); joint (para 9(4): both shares on the full wages, the employer's above EPS to EPF; EPS and EDLI on the ceiling). Provisional, CA to confirm.
+         * @enum {string}
+         */
+        readonly PfHigherWages: "none" | "employee" | "joint";
         readonly PfRule: {
             readonly adminMinimum: components["schemas"]["Rupees"];
             readonly adminPercent: components["schemas"]["Percent-2"];
             /** @description The EPF, EPS and EDLI wage ceiling a month. The company's ceiling setting under Statutory outputs (IMP-187) applies over it from its own date. */
             readonly ceiling: components["schemas"]["Rupees"];
+            /** @description The age to which a member who defers the pension contributes to EPS (Z-21c; EPS 2026 para 12(9): 60). Absent: not offered. */
+            readonly deferredPensionAge?: number;
             readonly edliPercent: components["schemas"]["Percent-2"];
             readonly employeePercent: components["schemas"]["Percent-2"];
             /** @description The employer's whole share, EPS included. */
@@ -12780,6 +12801,8 @@ export type components = {
             readonly epsPercent: components["schemas"]["Percent-2"];
             /** @description The wage limit of the Central Government's EPS contribution; for reconciliation only. */
             readonly govtEpsCeiling: components["schemas"]["Rupees"];
+            /** @description For an EPS-1995 higher-pension member (Z-21c; EPS 2026 para 4(2), second proviso): the employer's further EPS share on wages above govtEpsCeiling (1.16%, making 9.49%). Absent: not offered. */
+            readonly higherPensionExtraPercent?: components["schemas"]["Percent-2"];
         };
         /** @description The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm. */
         readonly PfWages: {
@@ -21874,6 +21897,9 @@ export interface operations {
                      *       "epsMember": true,
                      *       "epsExclusion": null,
                      *       "epfFirstJoinedOn": null,
+                     *       "pfHigherWages": "none",
+                     *       "epsHigherPension": false,
+                     *       "epsDeferred": false,
                      *       "updatedAt": "2026-12-17T09:00:00Z"
                      *     }
                      */
@@ -21925,6 +21951,9 @@ export interface operations {
                      *       "epsMember": true,
                      *       "epsExclusion": null,
                      *       "epfFirstJoinedOn": null,
+                     *       "pfHigherWages": "none",
+                     *       "epsHigherPension": false,
+                     *       "epsDeferred": false,
                      *       "updatedAt": "2026-12-17T09:00:00Z"
                      *     }
                      */

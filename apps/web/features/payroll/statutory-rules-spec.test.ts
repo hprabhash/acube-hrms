@@ -86,6 +86,20 @@ describe("statutory rule families", () => {
     expect(validateRule("tax", { capNps: "50,000" })).toHaveProperty("capNps", "Enter rupees, like 21000.00.");
   });
 
+  it("shows the PF rule's higher pension and deferred pension age, both optional (Z-21c)", () => {
+    const pf = {
+      ceiling: "25000.00", employeePercent: "12.00", employerPercent: "12.00", epsPercent: "8.33", edliPercent: "0.50",
+      adminPercent: "0.50", adminMinimum: "500.00", govtEpsCeiling: "15000.00",
+    };
+    const rows = ruleRows("pf", { ...pf, higherPensionExtraPercent: "1.16", deferredPensionAge: 60 });
+    expect(rows).toContainEqual(["Higher pension: further employer EPS above the government limit", "1.16%"]);
+    expect(rows).toContainEqual(["Deferred pension: EPS to the age of", "60"]);
+    expect(ruleRows("pf", pf)).toContainEqual(["Deferred pension: EPS to the age of", "None set: not offered"]);
+    expect(ruleRows("pf", pf)).toContainEqual(["Higher pension: further employer EPS above the government limit", "None set: not offered"]);
+    expect(validateRule("pf", pf)).toEqual({});
+    expect(validateRule("pf", { ...pf, deferredPensionAge: 80 })).toEqual({ deferredPensionAge: "Enter a whole number from 50 to 70." });
+  });
+
   it("shows the ESI low daily wage, or none when an older version lacks it (Z-21b)", () => {
     expect(ruleRows("esi", { ...esi, lowDailyWage: "176.00" })).toContainEqual(["No employee share up to a daily wage of", "₹176"]);
     expect(ruleRows("esi", esi)).toContainEqual(["No employee share up to a daily wage of", "None set: no exemption"]);

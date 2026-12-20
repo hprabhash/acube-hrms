@@ -38,7 +38,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Unit | Scope | Closes | Status |
 | --- | --- | --- | --- |
 | Z-20 | Statutory values: every value configurable in the UI, adviser confirm-and-lock, labels (D-10) | KL-153, BR-PAY-001 | done |
-| Z-21 | Statutory gaps under the research: higher-wage PF flag, EPS derivation, PF ceiling across runs, ESI contribution period, 80DD/80DDB/80E/80G/80TTA research and TDS, Form 130 by the declaration in force | KL-101 (part), 104, 112, 156, 162, 163, 164, 170, 177, 178, 179 | in progress (Z-21a done: old-regime deductions and the HRA exemption, IMP-242; KL-104 resolved) |
+| Z-21 | Statutory gaps under the research: higher-wage PF flag, EPS derivation, PF ceiling across runs, ESI contribution period, 80DD/80DDB/80E/80G/80TTA research and TDS, Form 130 by the declaration in force | KL-101 (part), 104, 112, 156, 162, 163, 164, 170, 177, 178, 179 | in progress (Z-21a done: old-regime deductions and the HRA exemption, IMP-242; KL-104 resolved. Z-21b done: ESI contribution period, disability ceiling, low daily wage, IMP-243. Z-21c done: PF options and the EPS check, IMP-244; KL-163, KL-179 resolved) |
 | Z-22 | Gratuity: 4 years and 240 days, fixed-term staff, coverage, forfeiture, nominations, interest | KL-103 | todo |
 | Z-23 | Payroll corrections: late unpaid leave, back-dated decreases, arrears split, revision parts, pay date on a holiday (D-16) | KL-101, KL-139 | todo |
 | Z-24 | CTC under statutory change: bulk revision proposal; disability ESI ceiling (D-16b) | KL-140, KL-143 | todo |
