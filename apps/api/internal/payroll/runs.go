@@ -1306,6 +1306,43 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		return err
 	}
 
+	// KL-104: the HRA and Basic earlier regular runs paid, for the HRA exemption.
+	rows, err = tx.Query(ctx, `SELECT l.employee_id,
+		coalesce(sum(i.amount) FILTER (WHERE i.code = $3), 0)::text,
+		coalesce(sum(i.amount) FILTER (WHERE c.wage_class = 'wages' AND i.code <> $3), 0)::text
+		FROM payroll_run_line_items i
+		JOIN payroll_run_lines l ON l.tenant_id = i.tenant_id AND l.id = i.line_id
+		JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
+		LEFT JOIN salary_components c ON c.tenant_id = i.tenant_id AND c.id = i.component_id
+		WHERE p.status IN ('approved', 'disbursed') AND p.kind = 'regular' AND p.period >= $1 AND p.period < $2 AND i.kind = 'earning'
+		GROUP BY l.employee_id`, taxYearStart(period), period, payrun.HRACode)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var hra, basic string
+		if err := rows.Scan(&emp, &hra, &basic); err != nil {
+			rows.Close()
+			return err
+		}
+		e := people[emp.String()]
+		if e == nil {
+			continue
+		}
+		var errH, errB error
+		e.YTD.HRA, errH = paise(hra)
+		e.YTD.Basic, errB = paise(basic)
+		if err := errors.Join(errH, errB); err != nil {
+			rows.Close()
+			return err
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
 	// Arrears for earlier months whose revision in force has changed since (IMP-093).
 	sources, err := loadArrears(ctx, tx, run, period, people, order)
 	if err != nil {

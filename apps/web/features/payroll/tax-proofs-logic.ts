@@ -11,16 +11,19 @@ export type ProofStatus = Schemas["TaxProofStatus"];
 export type ItemState = ProofStatus | "not_submitted" | "not_declared";
 export type Tone = "info" | "success" | "warning" | "error" | "neutral";
 
-/** The design's items and hints (PR, Payslips.dc.html L2638); 80E is the project's addition (the
- *  API takes its proof). tds: false for the sections TDS does not use yet (KL-104). */
-export const SECTION_WORDS: Record<Section, { label: string; hint: string; tds: boolean }> = {
-  c80: { label: "80C (all except PF)", hint: "ELSS statement, LIC premium receipt", tds: true },
-  hra: { label: "House rent (HRA)", hint: "Rent receipts and rental agreement", tds: true },
-  home_loan: { label: "Home loan interest", hint: "Lender's interest certificate", tds: true },
-  d80dd: { label: "80DD", hint: "Disability certificate and bills", tds: false },
-  d80ddb: { label: "80DDB", hint: "Specialist's certificate and bills", tds: false },
-  d80e: { label: "80E", hint: "Lender's interest certificate for the education loan", tds: false },
-  d80g: { label: "80G", hint: "Donation receipts with the trust's PAN", tds: false },
+/** The design's items and hints (PR, Payslips.dc.html L2638); 80E, health insurance and NPS are
+ *  the project's additions (the API takes their proofs; Z-21). Every section counts in TDS. */
+export const SECTION_WORDS: Record<Section, { label: string; hint: string }> = {
+  c80: { label: "80C (all except PF)", hint: "ELSS statement, LIC premium receipt" },
+  hra: { label: "House rent (HRA)", hint: "Rent receipts and rental agreement" },
+  home_loan: { label: "Home loan interest", hint: "Lender's interest certificate" },
+  d80d_self: { label: "80D self and family", hint: "Health insurance premium receipts or preventive check-up bills" },
+  d80d_parents: { label: "80D parents", hint: "Health insurance premium receipts for your parents" },
+  d80dd: { label: "80DD", hint: "Disability certificate and bills" },
+  d80ddb: { label: "80DDB", hint: "Specialist's certificate and bills" },
+  d80e: { label: "80E", hint: "Lender's interest certificate for the education loan" },
+  d80g: { label: "80G", hint: "Donation receipts with the trust's PAN" },
+  nps: { label: "NPS 80CCD(1B)", hint: "NPS contribution statement (Tier I)" },
 };
 export const SECTIONS = Object.keys(SECTION_WORDS) as Section[];
 

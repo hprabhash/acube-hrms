@@ -283,7 +283,6 @@ function ProofCard({
             {words.label}
           </h3>
           <p className="text-[12px] text-ac-muted">{words.hint}</p>
-          {!words.tds && <p className="text-[12px] text-ac-muted">Recorded for payroll; not yet used for TDS</p>}
         </div>
         <Pill state={state} />
       </header>

@@ -3,8 +3,10 @@ package payroll
 // Tax declarations in payroll runs (IMP-105): each person's latest submitted declaration of
 // the tax year chooses their regime and, under the old regime, the deductions the engine applies.
 // IMP-137: once the tax year's proofs are due before the run's month ends, only verified proofs
-// count for the sections that need one (80C items, house rent, home-loan interest), each at most
-// the declared amount; a section without a verified proof counts as nil.
+// count for the sections that need one (80C items, house rent, home-loan interest and, since Z-21,
+// s.126 health insurance, s.127, s.128, s.129, s.133 and NPS), each at most the declared amount; a
+// section without a verified proof counts as nil. Savings interest needs no proof: it only offsets
+// interest the employee declares as income.
 
 import (
 	"context"
@@ -29,7 +31,9 @@ const otherIncomeSum = `(income_savings + income_deposits + income_rental + inco
 func addDeclarations(ctx context.Context, tx db.Tx, period time.Time, people map[string]*payrun.Employee, order []string) error {
 	taxYear := taxYearStart(period).Year()
 	rows, err := tx.Query(ctx, `SELECT DISTINCT ON (employee_id) employee_id, regime, `+c80Sum+`::text, home_loan_interest::text,
-		       rent_monthly::text, rent_metro, `+otherIncomeSum+`::text, previous_income::text, previous_pf::text, previous_tds::text
+		       rent_monthly::text, rent_metro, `+otherIncomeSum+`::text, previous_income::text, previous_pf::text, previous_tds::text,
+		       d80d_self::text, d80d_parents::text, d80d_parents_senior, d80dd::text, d80dd_severe, d80ddb::text, d80ddb_senior,
+		       d80e::text, d80g::text, d80ccd_nps::text, income_savings::text, income_deposits::text
 		FROM tax_declaration_submissions
 		WHERE tax_year = $1 AND employee_id = ANY ($2::uuid[])
 		ORDER BY employee_id, submitted_at DESC, id DESC`, taxYear, order)
@@ -40,16 +44,19 @@ func addDeclarations(ctx context.Context, tx db.Tx, period time.Time, people map
 	for rows.Next() {
 		var emp openapi_types.UUID
 		var regime, c80, loan, rent, other, prevIncome, prevPF, prevTDS string
-		var metro bool
-		if err := rows.Scan(&emp, &regime, &c80, &loan, &rent, &metro, &other, &prevIncome, &prevPF, &prevTDS); err != nil {
+		var dSelf, dParents, dd, ddb, de, dg, nps, savings, deposits string
+		var metro, parentsSenior, severe, seniorPatient bool
+		if err := rows.Scan(&emp, &regime, &c80, &loan, &rent, &metro, &other, &prevIncome, &prevPF, &prevTDS,
+			&dSelf, &dParents, &parentsSenior, &dd, &severe, &ddb, &seniorPatient, &de, &dg, &nps, &savings, &deposits); err != nil {
 			return err
 		}
 		e := people[emp.String()]
 		if e == nil {
 			continue
 		}
-		d := &payrun.Declaration{Regime: statutory.Regime(regime), Metro: metro}
-		var errs [7]error
+		d := &payrun.Declaration{Regime: statutory.Regime(regime), Metro: metro, ParentsSenior: parentsSenior, Severe80DD: severe,
+			Senior80DDB: seniorPatient}
+		var errs [16]error
 		d.Section80C, errs[0] = paise(c80)
 		d.HomeLoanInterest, errs[1] = paise(loan)
 		d.RentMonthly, errs[2] = paise(rent)
@@ -57,6 +64,15 @@ func addDeclarations(ctx context.Context, tx db.Tx, period time.Time, people map
 		d.PreviousIncome, errs[4] = paise(prevIncome)
 		d.PreviousPF, errs[5] = paise(prevPF)
 		d.PreviousTDS, errs[6] = paise(prevTDS)
+		d.Section80DSelf, errs[7] = paise(dSelf)
+		d.Section80DParents, errs[8] = paise(dParents)
+		d.Section80DD, errs[9] = paise(dd)
+		d.Section80DDB, errs[10] = paise(ddb)
+		d.Section80E, errs[11] = paise(de)
+		d.Section80G, errs[12] = paise(dg)
+		d.NPS, errs[13] = paise(nps)
+		d.SavingsInterest, errs[14] = paise(savings)
+		d.DepositInterest, errs[15] = paise(deposits)
 		if err := errors.Join(errs[:]...); err != nil {
 			return err
 		}
@@ -117,6 +133,13 @@ func applyProofs(ctx context.Context, tx db.Tx, period time.Time, taxYear int, p
 		d.Section80C = min(d.Section80C, v["c80"])
 		d.HomeLoanInterest = min(d.HomeLoanInterest, v["home_loan"])
 		d.RentMonthly = min(d.RentMonthly*12, v["hra"]) / 12
+		d.Section80DSelf = min(d.Section80DSelf, v["d80d_self"])
+		d.Section80DParents = min(d.Section80DParents, v["d80d_parents"])
+		d.Section80DD = min(d.Section80DD, v["d80dd"])
+		d.Section80DDB = min(d.Section80DDB, v["d80ddb"])
+		d.Section80E = min(d.Section80E, v["d80e"])
+		d.Section80G = min(d.Section80G, v["d80g"])
+		d.NPS = min(d.NPS, v["nps"])
 	}
 	return nil
 }

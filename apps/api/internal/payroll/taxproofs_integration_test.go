@@ -73,7 +73,7 @@ func TestTaxProofs(t *testing.T) {
 
 	// Before any declaration, nothing is declared.
 	m := apitest.JSON[myTaxProofs](t, e.Do(http.MethodGet, myProofs, a, nil), 200)
-	if m.TaxYear != 2026 || m.Regime != nil || len(m.Items) != 7 || m.Items[0].Section != "c80" || m.Items[0].Declared != "0.00" || m.Items[0].Proof != nil {
+	if m.TaxYear != 2026 || m.Regime != nil || len(m.Items) != 10 || m.Items[3].Section != "d80d_self" || m.Items[9].Section != "nps" || m.Items[0].Section != "c80" || m.Items[0].Declared != "0.00" || m.Items[0].Proof != nil {
 		t.Fatalf("before declaring: %+v", m)
 	}
 	problem(t, e.Do(http.MethodGet, myProofs, chk, nil), 409, "no_employee_record")

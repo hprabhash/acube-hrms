@@ -521,6 +521,10 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 			in.OtherIncome, in.PreviousIncome, in.PreviousTDS, in.PreviousPF = d.OtherIncome, d.PreviousIncome, d.PreviousTDS, d.PreviousPF
 			if d.Regime == statutory.RegimeOld {
 				in.Section80C, in.HomeLoanInterest = d.Section80C, d.HomeLoanInterest
+				in.Other = statutory.Deductions{Section80DSelf: d.Section80DSelf, Section80DParents: d.Section80DParents,
+					SelfSenior: in.Age >= 60, ParentsSenior: d.ParentsSenior, Section80DD: d.Section80DD, Severe80DD: d.Severe80DD,
+					Section80DDB: d.Section80DDB, Senior80DDB: d.Senior80DDB, Section80E: d.Section80E, Section80G: d.Section80G,
+					NPS: d.NPS, SavingsInterest: d.SavingsInterest, DepositInterest: d.DepositInterest}
 				var hra, basic string
 				if err := tx.QueryRow(ctx, `SELECT coalesce(sum(i.amount) FILTER (WHERE i.code = $4), 0)::text,
 					coalesce(sum(i.amount) FILTER (WHERE c.wage_class = 'wages' AND i.code <> $4), 0)::text

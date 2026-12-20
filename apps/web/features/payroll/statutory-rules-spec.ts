@@ -15,7 +15,7 @@ export type RuleVersion = {
 
 type Num = { key: string; label: string; hint?: string };
 export type Field =
-  | (Num & { kind: "rupees" | "percent" })
+  | (Num & { kind: "rupees" | "percent"; optional?: boolean })
   | (Num & { kind: "int"; min: number; max: number })
   | (Num & { kind: "bool" })
   | (Num & { kind: "bands"; amount: "rupees" | "percent"; february?: boolean; optional?: boolean; zeroFirst?: boolean })
@@ -123,6 +123,16 @@ export const SPECS: Record<Kind, Spec> = {
       { key: "capHomeLoan", label: "Home-loan interest limit", kind: "rupees" },
       { key: "cap80dSelf", label: "Section 80D limit", kind: "rupees" },
       { key: "cap80dSenior", label: "Section 80D limit for a senior citizen", kind: "rupees" },
+      // Z-21 (s.127, s.128, s.133, s.124(3), s.153 of the 2025 Act): left empty, the deduction is not given.
+      { key: "cap80dd", label: "Section 80DD limit", kind: "rupees", optional: true },
+      { key: "cap80ddSevere", label: "Section 80DD limit, severe disability", kind: "rupees", optional: true },
+      { key: "cap80ddb", label: "Section 80DDB limit", kind: "rupees", optional: true },
+      { key: "cap80ddbSenior", label: "Section 80DDB limit for a senior patient", kind: "rupees", optional: true },
+      { key: "cap80gPercent", label: "Section 80G: at most this share of income", kind: "percent", optional: true,
+        hint: "Of the income after the other deductions." },
+      { key: "capNps", label: "NPS 80CCD(1B) limit", kind: "rupees", optional: true },
+      { key: "capSavingsInterest", label: "Savings interest limit (80TTA)", kind: "rupees", optional: true },
+      { key: "capSeniorInterest", label: "Deposit interest limit from 60 (80TTB)", kind: "rupees", optional: true },
     ],
   },
   no_pan: {
@@ -217,6 +227,7 @@ function bandsText(bands: Band[], amount: "rupees" | "percent"): string {
 }
 
 function valueText(f: Field, v: unknown, kind: Kind): string {
+  if ((f.kind === "rupees" || f.kind === "percent") && f.optional && v === undefined) return "None set: no deduction";
   switch (f.kind) {
     case "rupees":
       return `${money(String(v))}${f.key === "ceiling" && (kind === "pf" || kind === "esi") ? " a month" : ""}`;
@@ -274,10 +285,10 @@ export function validateRule(family: string, rule: Record<string, unknown>): Rec
       const v = obj[f.key];
       switch (f.kind) {
         case "rupees":
-          rupees(path, v);
+          if (!(v === undefined && f.optional)) rupees(path, v);
           break;
         case "percent":
-          percent(path, v);
+          if (!(v === undefined && f.optional)) percent(path, v);
           break;
         case "int":
           if (typeof v !== "number" || !Number.isInteger(v) || v < f.min || v > f.max)

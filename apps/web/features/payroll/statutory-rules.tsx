@@ -131,7 +131,10 @@ function RuleFields({
                 value={String(v ?? "")}
                 error={errors[key]}
                 disabled={disabled}
-                onChange={(e) => onChange(here, e.target.value.trim())}
+                onChange={(e) => {
+                  const t = e.target.value.trim();
+                  onChange(here, t === "" && f.optional ? undefined : t);
+                }}
               />
             );
           case "int":

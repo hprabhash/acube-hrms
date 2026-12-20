@@ -129,6 +129,12 @@ test("my tax declaration", async ({ page }, info) => {
   ] as const) {
     await main.getByRole("navigation", { name: "Declaration sections" }).getByRole("button", { name: new RegExp(step) }).click();
     await expect(main.getByText(check, { exact: true })).toBeVisible();
+    if (shot === "other") {
+      // Z-21: health insurance, NPS and the higher-limit flags.
+      await expect(main.getByLabel("Health insurance for yourself, spouse and children amount")).toHaveValue("25000");
+      await expect(main.getByLabel("Your own NPS contribution amount")).toBeVisible();
+      await expect(main.getByRole("checkbox", { name: "A parent covered is a senior citizen" })).not.toBeChecked();
+    }
     await expectClean(page);
     await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declaration-${shot}.png`, fullPage: true });
   }

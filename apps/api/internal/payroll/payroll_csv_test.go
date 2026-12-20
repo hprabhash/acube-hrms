@@ -269,11 +269,12 @@ func TestPayrollReportCSVs(t *testing.T) {
 
 	t.Run("tax declarations, the day submitted in India, and a total", func(t *testing.T) {
 		row := api.TaxDeclarationsReportRow{Employee: asha, SubmittedAt: time.Date(2026, 11, 28, 20, 0, 0, 0, time.UTC), Section80C: "120000.00",
-			RentYearly: "300000.00", D80dd: "0.00", D80ddb: "0.00", D80e: "30000.00", D80g: "0.00", HomeLoanInterest: "50000.00", Declared: "200000.00"}
+			RentYearly: "300000.00", D80dSelf: "25000.00", D80dParents: "0.00", D80dd: "0.00", D80ddb: "0.00", D80e: "30000.00", D80g: "0.00", Nps: "50000.00",
+			HomeLoanInterest: "50000.00", Declared: "275000.00"}
 		check(t, must(declarationsCSV(api.TaxDeclarationsReport{TaxYear: 2026, Rows: []api.TaxDeclarationsReportRow{row}})),
-			"Employee code,Employee,Submitted,80C declared,Rent paid (year),80DD,80DDB,80E,80G,Home loan interest,Deductions declared",
+			"Employee code,Employee,Submitted,80C declared,Rent paid (year),80D self and family,80D parents,80DD,80DDB,80E,80G,NPS 80CCD(1B),Home loan interest,Deductions declared",
 			// 20:00 UTC on the 28th is 01:30 on the 29th in India.
-			"ATS-000001,Asha A,2026-11-29,120000.00,300000.00,0.00,0.00,30000.00,0.00,50000.00,200000.00",
-			"Total (1 employee),,,120000.00,300000.00,0.00,0.00,30000.00,0.00,50000.00,200000.00")
+			"ATS-000001,Asha A,2026-11-29,120000.00,300000.00,25000.00,0.00,0.00,0.00,30000.00,0.00,50000.00,50000.00,275000.00",
+			"Total (1 employee),,,120000.00,300000.00,25000.00,0.00,0.00,0.00,30000.00,0.00,50000.00,50000.00,275000.00")
 	})
 }

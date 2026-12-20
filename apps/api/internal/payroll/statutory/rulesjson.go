@@ -163,6 +163,15 @@ type taxJSON struct {
 	CapHomeLoan  string     `json:"capHomeLoan"`
 	Cap80DSelf   string     `json:"cap80dSelf"`
 	Cap80DSenior string     `json:"cap80dSenior"`
+	// Z-21 (KL-104): optional, so a version stored before them reads as nil limits.
+	Cap80DD            string `json:"cap80dd,omitempty"`
+	Cap80DDSevere      string `json:"cap80ddSevere,omitempty"`
+	Cap80DDB           string `json:"cap80ddb,omitempty"`
+	Cap80DDBSenior     string `json:"cap80ddbSenior,omitempty"`
+	Cap80GPercent      string `json:"cap80gPercent,omitempty"`
+	CapNPS             string `json:"capNps,omitempty"`
+	CapSavingsInterest string `json:"capSavingsInterest,omitempty"`
+	CapSeniorInterest  string `json:"capSeniorInterest,omitempty"`
 }
 
 type noPANJSON struct {
@@ -360,6 +369,9 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			New: regimeToJSON(t.New), Old: regimeToJSON(t.Old), Surcharge: surchargeJSON(t.Surcharge),
 			CessPercent: percentText(t.CessBP), Cap80C: rupeesText(t.Cap80C), CapHomeLoan: rupeesText(t.CapHomeLoan),
 			Cap80DSelf: rupeesText(t.Cap80DSelf), Cap80DSenior: rupeesText(t.Cap80DSenior),
+			Cap80DD: rupeesText(t.Cap80DD), Cap80DDSevere: rupeesText(t.Cap80DDSevere), Cap80DDB: rupeesText(t.Cap80DDB),
+			Cap80DDBSenior: rupeesText(t.Cap80DDBSenior), Cap80GPercent: percentText(t.Cap80GPercent), CapNPS: rupeesText(t.CapNPS),
+			CapSavingsInterest: rupeesText(t.CapSavingsInterest), CapSeniorInterest: rupeesText(t.CapSeniorInterest),
 		}); err != nil {
 			return nil, err
 		}
@@ -682,6 +694,24 @@ func (r *Rules) add(fv FamilyVersion) error {
 		if err := rupeesAll([]*Paise{&t.Cap80C, &t.CapHomeLoan, &t.Cap80DSelf, &t.Cap80DSenior},
 			rupeeList{j.Cap80C, j.CapHomeLoan, j.Cap80DSelf, j.Cap80DSenior}); err != nil {
 			return err
+		}
+		// Z-21: the optional limits; an absent one is nil (no deduction, the safer side for TDS).
+		for _, o := range []struct {
+			dst *Paise
+			src string
+		}{{&t.Cap80DD, j.Cap80DD}, {&t.Cap80DDSevere, j.Cap80DDSevere}, {&t.Cap80DDB, j.Cap80DDB}, {&t.Cap80DDBSenior, j.Cap80DDBSenior},
+			{&t.CapNPS, j.CapNPS}, {&t.CapSavingsInterest, j.CapSavingsInterest}, {&t.CapSeniorInterest, j.CapSeniorInterest}} {
+			if o.src == "" {
+				continue
+			}
+			if *o.dst, err = parseRupees(o.src); err != nil {
+				return err
+			}
+		}
+		if j.Cap80GPercent != "" {
+			if t.Cap80GPercent, err = parsePercent(j.Cap80GPercent); err != nil {
+				return err
+			}
 		}
 		r.TaxRules = append(r.TaxRules, t)
 	case "no_pan":

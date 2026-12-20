@@ -94,7 +94,7 @@ func TestPayrollReportExport(t *testing.T) {
 	export(map[string]any{"report": "gratuity", "asOf": "2026-12-14"}, "payroll-gratuity-2026-12-14.csv",
 		"Employee code,Employee,Joining date,Service years,Service months,Monthly wages,Years counted,Accrued liability,Payable on resignation")
 	export(map[string]any{"report": "tax_declarations", "taxYear": 2026}, "payroll-tax-declarations-2026-27.csv",
-		"Employee code,Employee,Submitted,80C declared,Rent paid (year),80DD,80DDB,80E,80G,Home loan interest,Deductions declared")
+		"Employee code,Employee,Submitted,80C declared,Rent paid (year),80D self and family,80D parents,80DD,80DDB,80E,80G,NPS 80CCD(1B),Home loan interest,Deductions declared")
 	st := apitest.JSON[payrollExport](t, e.Do(http.MethodPost, ex, rep, map[string]any{"report": "salary_structure"}), 200)
 	exported++
 	if !strings.HasPrefix(st.FileName, "payroll-salary-structure-") || !strings.HasPrefix(string(e.Download(rep, st.FileID)),

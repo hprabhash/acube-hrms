@@ -91,6 +91,8 @@ describe("MyTaxProofs", () => {
     // The status pill and the amounts box's "Verified" label.
     expect(within(card("Home loan interest")).getAllByText("Verified")).toHaveLength(2);
     expect(within(card("80DD")).getByText("Rejected")).toBeTruthy();
+    // Every section counts in TDS now (Z-21; KL-104 resolved).
+    expect(screen.queryByText(/not yet used for TDS/)).toBeNull();
     expect(within(card("80E")).getByText("Not submitted")).toBeTruthy();
     expect(screen.queryByRole("article", { name: "80G" })).toBeNull();
 

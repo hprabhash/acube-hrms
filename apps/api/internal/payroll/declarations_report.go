@@ -54,12 +54,13 @@ func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int
 
 		rows, err := tx.Query(ctx, `WITH latest AS (
 			  SELECT DISTINCT ON (employee_id) tenant_id, employee_id, regime, submitted_at, `+c80Sum+` AS c80,
-			         rent_monthly * 12 AS rent, d80dd, d80ddb, d80e, d80g, home_loan_interest AS loan
+			         rent_monthly * 12 AS rent, d80dd, d80ddb, d80e, d80g, home_loan_interest AS loan, d80d_self, d80d_parents, d80ccd_nps
 			  FROM tax_declaration_submissions WHERE tax_year = $1
 			  ORDER BY employee_id, submitted_at DESC, id DESC)
 			SELECT e.id, e.employee_code, `+personName+`, l.regime, l.submitted_at, l.c80::text, l.rent::text,
 			       l.d80dd::text, l.d80ddb::text, l.d80e::text, l.d80g::text, l.loan::text,
-			       (l.c80 + l.d80dd + l.d80ddb + l.d80e + l.d80g + l.loan)::text
+			       (l.c80 + l.d80dd + l.d80ddb + l.d80e + l.d80g + l.loan + l.d80d_self + l.d80d_parents + l.d80ccd_nps)::text,
+			       l.d80d_self::text, l.d80d_parents::text, l.d80ccd_nps::text
 			FROM employees e LEFT JOIN latest l ON l.tenant_id = e.tenant_id AND l.employee_id = e.id
 			WHERE `+employedIn+` ORDER BY e.employee_code`, year)
 		if err != nil {
@@ -69,9 +70,10 @@ func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int
 		var declared, c80 statutory.Paise
 		for rows.Next() {
 			var r api.TaxDeclarationsReportRow
-			var regime, sec80C, rent, dd, ddb, de, dg, loan, total *string
+			var regime, sec80C, rent, dd, ddb, de, dg, loan, total, dSelf, dParents, nps *string
 			var at *time.Time
-			if err := rows.Scan(&r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &regime, &at, &sec80C, &rent, &dd, &ddb, &de, &dg, &loan, &total); err != nil {
+			if err := rows.Scan(&r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &regime, &at, &sec80C, &rent, &dd, &ddb, &de, &dg, &loan, &total,
+				&dSelf, &dParents, &nps); err != nil {
 				return err
 			}
 			out.Counts.Employees++
@@ -86,6 +88,7 @@ func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int
 			out.Counts.OldRegime++
 			r.SubmittedAt, r.Section80C, r.RentYearly = *at, *sec80C, *rent
 			r.D80dd, r.D80ddb, r.D80e, r.D80g, r.HomeLoanInterest, r.Declared = *dd, *ddb, *de, *dg, *loan, *total
+			r.D80dSelf, r.D80dParents, r.Nps = *dSelf, *dParents, *nps
 			a, errA := paise(r.Section80C)
 			d, errD := paise(r.Declared)
 			if err := errors.Join(errA, errD); err != nil {

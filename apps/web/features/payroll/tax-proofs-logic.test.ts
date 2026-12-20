@@ -68,13 +68,15 @@ describe("statusWords", () => {
     expect(statusWords("not_submitted")).toEqual(["Not submitted", "warning"]);
     expect(statusWords("not_declared")).toEqual(["Not declared", "neutral"]);
   });
-  it("labels every section, and says which do not reach TDS yet (KL-104)", () => {
+  it("labels every section; each reaches TDS (Z-21, KL-104 resolved)", () => {
     expect(SECTION_WORDS.c80.label).toBe("80C (all except PF)");
     expect(SECTION_WORDS.hra.label).toBe("House rent (HRA)");
     expect(SECTION_WORDS.home_loan.label).toBe("Home loan interest");
     expect(SECTION_WORDS.d80e.label).toBe("80E");
-    expect(SECTION_WORDS.c80.tds).toBe(true);
-    expect(SECTION_WORDS.d80g.tds).toBe(false);
+    expect(SECTION_WORDS.d80d_self.label).toBe("80D self and family");
+    expect(SECTION_WORDS.d80d_parents.label).toBe("80D parents");
+    expect(SECTION_WORDS.nps.label).toBe("NPS 80CCD(1B)");
+    expect(Object.values(SECTION_WORDS).some((w) => "tds" in w)).toBe(false);
   });
 });
 

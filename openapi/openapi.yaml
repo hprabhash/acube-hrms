@@ -13277,6 +13277,9 @@ paths:
                     d80ddb: "0.00"
                     d80e: "0.00"
                     d80g: "0.00"
+                    d80dSelf: "0.00"
+                    d80dParents: "0.00"
+                    nps: "0.00"
                     homeLoanInterest: "0.00"
                     declared: "75000.00"
         "401":
@@ -42074,6 +42077,9 @@ components:
         - d80ddb
         - d80e
         - d80g
+        - d80dSelf
+        - d80dParents
+        - nps
         - homeLoanInterest
         - declared
       properties:
@@ -42093,6 +42099,12 @@ components:
         d80e:
           $ref: "#/components/schemas/Rupees"
         d80g:
+          $ref: "#/components/schemas/Rupees"
+        d80dSelf:
+          $ref: "#/components/schemas/Rupees"
+        d80dParents:
+          $ref: "#/components/schemas/Rupees"
+        nps:
           $ref: "#/components/schemas/Rupees"
         homeLoanInterest:
           $ref: "#/components/schemas/Rupees"
@@ -42280,8 +42292,9 @@ components:
               $ref: "#/components/schemas/Rupees"
         otherDeductions:
           type: object
+          x-go-type-name: TaxDeclarationOtherDeductions
           additionalProperties: false
-          description: Stored and shown; not yet applied to TDS (KL-104).
+          description: "The Income-tax Act 2025's other old-regime deductions, applied to TDS within the tax rule's limits (Z-21): d80dd s.127 for a dependant with a disability, d80ddb s.128 for treatment, d80e s.129 education-loan interest, d80g s.133 donations (the deductible amount after the 50% or 100% rule), d80dSelf and d80dParents s.126 health insurance, nps s.124(3). The newer fields are optional on a write (absent is nil or false) and always returned."
           required:
             - d80dd
             - d80ddb
@@ -42290,11 +42303,26 @@ components:
           properties:
             d80dd:
               $ref: "#/components/schemas/Rupees"
+            d80ddSevere:
+              type: boolean
+              description: The dependant's disability is severe (80% or more).
             d80ddb:
               $ref: "#/components/schemas/Rupees"
+            d80ddbSenior:
+              type: boolean
+              description: The patient is a senior citizen.
             d80e:
               $ref: "#/components/schemas/Rupees"
             d80g:
+              $ref: "#/components/schemas/Rupees"
+            d80dSelf:
+              $ref: "#/components/schemas/Rupees"
+            d80dParents:
+              $ref: "#/components/schemas/Rupees"
+            d80dParentsSenior:
+              type: boolean
+              description: A parent covered is a senior citizen.
+            nps:
               $ref: "#/components/schemas/Rupees"
         rent:
           type: object
@@ -42308,7 +42336,7 @@ components:
               $ref: "#/components/schemas/Rupees"
             metro:
               type: boolean
-              description: "A metro city (Chennai, Mumbai, Delhi, Kolkata): 50% of Basic, otherwise 40%."
+              description: "One of the cities the Income-tax Rules 2026 name for 50% of salary (reported as rule 279: Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad); otherwise 40%."
             landlordName:
               type:
                 - string
@@ -42593,7 +42621,10 @@ components:
         - d80ddb
         - d80e
         - d80g
-      description: c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+        - d80d_self
+        - d80d_parents
+        - nps
+      description: c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
     TaxProofStatus:
       type: string
       enum:
@@ -49162,6 +49193,30 @@ components:
           $ref: "#/components/schemas/Rupees"
         cap80dSenior:
           $ref: "#/components/schemas/Rupees"
+        cap80dd:
+          $ref: "#/components/schemas/Rupees"
+          description: s.127 (was 80DD), a dependant with a disability (Z-21). Absent means no deduction.
+        cap80ddSevere:
+          $ref: "#/components/schemas/Rupees"
+          description: s.127, a severe disability (80% or more).
+        cap80ddb:
+          $ref: "#/components/schemas/Rupees"
+          description: s.128 (was 80DDB), treatment of a specified disease.
+        cap80ddbSenior:
+          $ref: "#/components/schemas/Rupees"
+          description: s.128, for a senior patient.
+        cap80gPercent:
+          $ref: "#/components/schemas/Percent-2"
+          description: s.133 (was 80G), donations at most this share of the income after the other deductions.
+        capNps:
+          $ref: "#/components/schemas/Rupees"
+          description: s.124(3) (was 80CCD(1B)), the employee's own NPS contribution.
+        capSavingsInterest:
+          $ref: "#/components/schemas/Rupees"
+          description: s.153 (was 80TTA), savings-account interest, under 60.
+        capSeniorInterest:
+          $ref: "#/components/schemas/Rupees"
+          description: s.153 (was 80TTB), all deposit interest, 60 and over.
     NoPanRule:
       type: object
       additionalProperties: false

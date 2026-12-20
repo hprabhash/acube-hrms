@@ -5,11 +5,12 @@
 # defaults (BR-TAX-001, BR-TAX-002); no compliance is claimed.
 TaxProofSection:
   type: string
-  enum: [c80, hra, home_loan, d80dd, d80ddb, d80e, d80g]
+  enum: [c80, hra, home_loan, d80dd, d80ddb, d80e, d80g, d80d_self, d80d_parents, nps]
   description: >-
     c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the
-    rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored
-    and verified but not yet used for TDS (KL-104).
+    rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the
+    s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126);
+    nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 TaxProofStatus:
   type: string
   enum: [submitted, needs_info, verified, rejected]

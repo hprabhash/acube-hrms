@@ -52,6 +52,17 @@ type TaxRule struct {
 	CapHomeLoan  Paise
 	Cap80DSelf   Paise
 	Cap80DSenior Paise
+	// Z-21 (KL-104): the Income-tax Act 2025's old-regime deductions that were 80DD (s.127), 80DDB
+	// (s.128), 80G (s.133: at most this share of the income after the other deductions), 80CCD(1B)
+	// (s.124(3)) and 80TTA/80TTB (s.153). 80E (s.129) has no limit.
+	Cap80DD            Paise
+	Cap80DDSevere      Paise
+	Cap80DDB           Paise
+	Cap80DDBSenior     Paise
+	Cap80GPercent      BP
+	CapNPS             Paise
+	CapSavingsInterest Paise // savings-account interest, under 60
+	CapSeniorInterest  Paise // all deposit interest, 60 and over
 }
 
 func (r TaxRule) version() Version { return r.Version }
@@ -66,6 +77,19 @@ type Deductions struct {
 	HomeLoanInterest  Paise
 	HRAExempt         Paise // computed by HRAExemption
 	Other             Paise // other deductions the payroll team has verified
+	// Z-21 (KL-104): s.127 (80DD) for a dependant with a disability, severe at 80% or more; s.128
+	// (80DDB) for treatment, the higher limit for a senior patient; s.129 (80E) education-loan interest;
+	// s.133 (80G) donations, the deductible amount after the 50% or 100% rule; s.124(3) (80CCD(1B)) NPS;
+	// s.153 (80TTA/80TTB) on interest declared as other income.
+	Section80DD     Paise
+	Severe80DD      bool
+	Section80DDB    Paise
+	Senior80DDB     bool
+	Section80E      Paise
+	Section80G      Paise
+	NPS             Paise
+	SavingsInterest Paise
+	DepositInterest Paise
 }
 
 // TaxInput is one employee's year.
@@ -178,11 +202,27 @@ func (r *Rules) AnnualTax(in TaxInput) (TaxResult, error) {
 			}
 			return rule.Cap80DSelf
 		}
+		cap80DD, cap80DDB := rule.Cap80DD, rule.Cap80DDB
+		if d.Severe80DD {
+			cap80DD = rule.Cap80DDSevere
+		}
+		if d.Senior80DDB {
+			cap80DDB = rule.Cap80DDBSenior
+		}
+		interest := min(max(d.SavingsInterest, 0), rule.CapSavingsInterest)
+		if in.Age >= 60 {
+			interest = min(max(d.SavingsInterest, 0)+max(d.DepositInterest, 0), rule.CapSeniorInterest)
+		}
 		taxable -= min(d.Section80C, rule.Cap80C) +
 			min(d.Section80DSelf, cap80D(d.SelfSenior)) +
 			min(d.Section80DParents, cap80D(d.ParentsSenior)) +
 			min(d.HomeLoanInterest, rule.CapHomeLoan) +
-			d.HRAExempt + d.Other
+			d.HRAExempt + d.Other +
+			min(max(d.Section80DD, 0), cap80DD) + min(max(d.Section80DDB, 0), cap80DDB) + max(d.Section80E, 0) +
+			min(max(d.NPS, 0), rule.CapNPS) + interest
+		// s.133: donations at most the share of the income left after the other deductions (DEFAULT:
+		// every donation within the qualifying limit, the lower reading).
+		taxable -= min(max(d.Section80G, 0), pct(max(taxable, 0), rule.Cap80GPercent))
 	}
 	taxable = max(taxable, 0)
 	slabs := g.slabsFor(in.Age)

@@ -55,37 +55,84 @@ export const ITEMS_80C: { key: C80; label: string; hint?: string }[] = [
   { key: "ppf", label: "Public Provident Fund (PPF)" },
   { key: "pension80ccc", label: "80CCC · Contribution to pension fund" },
 ];
+type Other = Required<V["otherDeductions"]>;
+type OtherAmount = "d80dSelf" | "d80dParents" | "d80dd" | "d80ddb" | "d80e" | "d80g" | "nps";
+type OtherFlag = "d80dParentsSenior" | "d80ddSevere" | "d80ddbSenior";
+const COUNTED = "Counted in the estimate and TDS, within the limit your payroll team configures";
+/** The old-regime deductions besides 80C (Z-21): the Income-tax Act 2025's sections, shown by their
+ *  familiar 1961 numbers. The limits are the payroll adviser's (Payroll › Settings › Statutory
+ *  rules); a flag picks a higher limit. */
 export const OTHER: {
-  key: keyof V["otherDeductions"];
+  key: OtherAmount;
   code: string;
   label: string;
   hint: string;
+  flag?: { key: OtherFlag; label: string };
 }[] = [
+  {
+    key: "d80dSelf",
+    code: "80D",
+    label: "Health insurance for yourself, spouse and children",
+    hint: COUNTED,
+  },
+  {
+    key: "d80dParents",
+    code: "80D",
+    label: "Health insurance for your parents",
+    hint: COUNTED,
+    flag: { key: "d80dParentsSenior", label: "A parent covered is a senior citizen" },
+  },
   {
     key: "d80dd",
     code: "80DD",
     label: "Medical treatment / insurance of a dependent with disability",
-    hint: "Recorded for payroll; not yet used in the estimate or TDS",
+    hint: COUNTED,
+    flag: { key: "d80ddSevere", label: "The disability is severe (80% or more)" },
   },
   {
     key: "d80ddb",
     code: "80DDB",
     label: "Medical treatment for specified diseases",
-    hint: "Recorded for payroll; not yet used in the estimate or TDS",
+    hint: COUNTED,
+    flag: { key: "d80ddbSenior", label: "The patient is a senior citizen" },
   },
   {
     key: "d80e",
     code: "80E",
     label: "Interest on education loan",
-    hint: "Recorded for payroll; not yet used in the estimate or TDS",
+    hint: COUNTED,
   },
   {
     key: "d80g",
     code: "80G",
     label: "Donations",
-    hint: "Recorded for payroll; not yet used in the estimate or TDS",
+    hint: COUNTED,
+  },
+  {
+    key: "nps",
+    code: "80CCD(1B)",
+    label: "Your own NPS contribution",
+    hint: COUNTED,
   },
 ];
+
+/** withOther fills the deductions an older declaration lacks: nil amounts, no flags. */
+export function withOther(v: V): V {
+  const o = v.otherDeductions;
+  const full: Other = {
+    d80dd: o.d80dd,
+    d80ddb: o.d80ddb,
+    d80e: o.d80e,
+    d80g: o.d80g,
+    d80dSelf: o.d80dSelf ?? "0.00",
+    d80dParents: o.d80dParents ?? "0.00",
+    nps: o.nps ?? "0.00",
+    d80dParentsSenior: o.d80dParentsSenior ?? false,
+    d80ddSevere: o.d80ddSevere ?? false,
+    d80ddbSenior: o.d80ddbSenior ?? false,
+  };
+  return { ...v, otherDeductions: full };
+}
 export const INCOME: {
   key: keyof V["otherIncome"];
   label: string;
@@ -94,7 +141,7 @@ export const INCOME: {
   {
     key: "savings",
     label: "Savings account interest",
-    hint: "Taxed in full for now: the 80TTA deduction isn't applied yet",
+    hint: "Added to your income; the 80TTA (80TTB at 60 and over) deduction is applied within its limit",
   },
   { key: "deposits", label: "Fixed deposit interest", hint: "Fully taxable" },
   {
@@ -177,7 +224,7 @@ function DeclarationForm({
   initial: TaxDeclaration;
 }) {
   const [decl, setDecl] = useState(initial);
-  const [draft, setDraft] = useState<V>(initial.values);
+  const [draft, setDraft] = useState<V>(() => withOther(initial.values));
   const [step, setStep] = useState<Step>("c80");
   const [busy, setBusy] = useState<"" | "regime" | "save" | "submit">("");
   const [message, setMessage] = useState("");
@@ -212,7 +259,7 @@ function DeclarationForm({
   const raw80C = declared80C + paise(pf) + previousPF(draft);
   const total =
     declared80C +
-    sum(Object.values(draft.otherDeductions)) +
+    sum(OTHER.map((it) => draft.otherDeductions[it.key] ?? "0.00")) +
     paise(draft.homeLoan.interest);
 
   const set = (f: (v: V) => V) => {
@@ -572,7 +619,7 @@ export function DeclarationSection({
         <>
           <Pane
             title="Other deductions · Chapter VI-A"
-            text="Medical, education loan and donations. Enter the amount you expect to pay this tax year."
+            text="Health insurance, medical, education loan, donations and NPS. Enter the amount you expect to pay this tax year. These count only under the old regime."
           />
           <div
             role="table"
@@ -589,7 +636,7 @@ export function DeclarationSection({
               >
                 <Amount
                   label={`${it.label} amount`}
-                  value={draft.otherDeductions[it.key]}
+                  value={draft.otherDeductions[it.key] ?? "0.00"}
                   onChange={(x) =>
                     set((v) => ({
                       ...v,
@@ -597,6 +644,24 @@ export function DeclarationSection({
                     }))
                   }
                 />
+                {it.flag && (
+                  <label className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-[1.35] text-ac-fg-2">
+                    <input
+                      type="checkbox"
+                      checked={draft.otherDeductions[it.flag.key] ?? false}
+                      onChange={(e) => {
+                        const key = it.flag!.key;
+                        const on = e.target.checked;
+                        set((v) => ({
+                          ...v,
+                          otherDeductions: { ...v.otherDeductions, [key]: on },
+                        }));
+                      }}
+                      className="mt-px size-4 shrink-0 accent-[var(--color-ac-primary)]"
+                    />
+                    {it.flag.label}
+                  </label>
+                )}
               </Row>
             ))}
           </div>
@@ -642,12 +707,12 @@ export function DeclarationSection({
                       [
                         true,
                         "Metro city",
-                        "Chennai, Mumbai, Delhi, Kolkata · 50% of basic",
+                        "Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad · 50% of basic",
                       ],
                       [
                         false,
                         "Other city",
-                        "Includes Bengaluru, Coimbatore · 40% of basic",
+                        "Any other city · 40% of basic",
                       ],
                     ] as const
                   ).map(([metro, label, sub]) => (

@@ -127,6 +127,11 @@ func TestTaxDeclarations(t *testing.T) {
 		t.Fatalf("before submitting: %+v", l)
 	}
 
+	// Z-21 (KL-104): health insurance for self ₹20,000 and NPS ₹50,000 count in the run's TDS.
+	withOther := ashaOld()
+	withOther["otherDeductions"] = map[string]any{"d80dd": "0.00", "d80ddb": "0.00", "d80e": "0.00", "d80g": "0.00", "d80dSelf": "20000.00", "nps": "50000.00"}
+	apitest.Status(t, e.Do(http.MethodPut, mine, a, withOther), 200, "with health insurance and NPS")
+
 	// Submitting changes the run's inputs; computing again uses the declaration.
 	d = apitest.JSON[declaration](t, e.Do(http.MethodPost, "/api/v1/me/tax-declaration/submit?taxYear=2026", a, nil), 200)
 	if d.Status != "submitted" || d.SubmittedAt == nil {
@@ -146,14 +151,15 @@ func TestTaxDeclarations(t *testing.T) {
 	}
 	// November and four months to March: salary ₹5,00,000 plus ₹10,00,000 earlier; 80C ₹1,00,000
 	// and five months' PF; HRA exempt: least of ₹1,00,000 received, ₹1,25,000 rent less ₹20,000
-	// and half of Basic ₹1,00,000. IMP-191 (F1): the old regime deducts the year's professional tax,
+	// and half of Basic ₹1,00,000; s.126 ₹20,000 and NPS ₹50,000. IMP-191 (F1): the old regime deducts the year's professional tax,
 	// November to March projected at Karnataka's ₹200 a month and ₹300 in February: ₹1,100.
 	if line.Pt != "200.00" {
 		t.Fatalf("professional tax: %+v", line)
 	}
 	want, err := st.Defaults().AnnualTax(st.TaxInput{Regime: st.RegimeOld, GrossSalary: st.Rupees(1500000), TaxYearStart: time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC),
 		ProfessionalTax: st.Rupees(1100),
-		Deductions:      st.Deductions{Section80C: min(st.Rupees(100000)+5*st.Paise(epf), st.Rupees(150000)), HRAExempt: st.Rupees(100000)}})
+		Deductions: st.Deductions{Section80C: min(st.Rupees(100000)+5*st.Paise(epf), st.Rupees(150000)), HRAExempt: st.Rupees(100000),
+			Section80DSelf: st.Rupees(20000), NPS: st.Rupees(50000)}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,8 +213,8 @@ func TestTaxDeclarations(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodGet, who, fin, nil), 403, "finance reads none")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/tax-declarations/00000000-0000-7000-8000-00000000ffff?taxYear=2026", pay, nil), 404, "nobody")
 
-	// Every read of others' declarations and every change is audited; refusals are not (two saves).
-	for action, n := range map[string]int{"tax_declaration.saved": 2, "tax_declaration.submitted": 1, "tax_declaration.changed_by_payroll": 1,
+	// Every read of others' declarations and every change is audited; refusals are not (three saves).
+	for action, n := range map[string]int{"tax_declaration.saved": 3, "tax_declaration.submitted": 1, "tax_declaration.changed_by_payroll": 1,
 		"tax_declaration.viewed": 2, "tax_declaration_window.set": 1} {
 		if got := e.Count(`SELECT count(*) FROM audit_events WHERE action = $1`, action); got != n {
 			t.Errorf("%s audited %d times, want %d", action, got, n)
@@ -247,5 +253,74 @@ func TestTaxEstimate(t *testing.T) {
 	// New: ₹22,00,000 − 75,000 = ₹21,25,000.
 	if x.Old.Taxable != "1810000.00" || x.New.Taxable != "2125000.00" || x.Lower == "" {
 		t.Fatalf("regimes: %+v", x)
+	}
+	// Z-21 (KL-104): the old regime's other deductions, each within the tax rule's limit: health
+	// insurance ₹30,000 for self (₹25,000 under 60), NPS ₹60,000 (₹50,000), education-loan interest
+	// ₹20,000 (no limit), and the new fields are returned when read back.
+	v := ashaOld()
+	v["otherDeductions"] = map[string]any{"d80dd": "0.00", "d80ddb": "0.00", "d80e": "20000.00", "d80g": "0.00", "d80dSelf": "30000.00",
+		"d80dParents": "0.00", "d80dParentsSenior": false, "nps": "60000.00"}
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/me/tax-declaration?taxYear=2026", a, v), 200, "saved with the deductions")
+	x = apitest.JSON[taxEstimate](t, e.Do(http.MethodGet, "/api/v1/me/tax-declaration/estimate?taxYear=2026", a, nil), 200)
+	if x.Old.Taxable != "1715000.00" || x.New.Taxable != "2125000.00" {
+		t.Fatalf("with the deductions: %+v", x)
+	}
+	got := apitest.JSON[declaration](t, e.Do(http.MethodGet, "/api/v1/me/tax-declaration?taxYear=2026", a, nil), 200).Values.Other
+	if got["d80dSelf"] != "30000.00" || got["nps"] != "60000.00" || got["d80ddSevere"] != false || got["d80dParents"] != "0.00" {
+		t.Fatalf("read back: %v", got)
+	}
+}
+
+// KL-104: the HRA exemption counts the HRA earlier runs actually paid. Two employees with the same
+// pay in October, one with half the HRA that month (the rest as Special allowance), the same from
+// November: the second has the smaller exemption, so more tax in the year. Counting November's
+// salary HRA for October too, as before, gave both the same year's tax.
+func TestHRAExemptionCountsWhatEarlierRunsPaid(t *testing.T) {
+	// yearsTax is October's TDS and November's for the five months to March.
+	yearsTax := func(lowOctoberHRA bool) st.Paise {
+		e, pay, chk, _, a, ids := runSetup(t, "3600000.00") // Basic ₹1,20,000, HRA ₹60,000, Special ₹1,20,000 a month
+		givePAN(e, asha, "1234A", "operative")
+		e.Exec(`INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
+			VALUES ($1, $2, 'Asha A', '\x00', '1234', 'HDFC0001234', true)`, apitest.TenantA, asha)
+		if lowOctoberHRA {
+			low := standard(ids)
+			low["name"] = "Low HRA"
+			low["lines"].([]map[string]any)[1]["value"] = "25.00"
+			s := apitest.JSON[structure](t, e.Do(http.MethodPost, "/api/v1/payroll/salary-structures", pay, low), 201)
+			for _, r := range []struct{ from, structure string }{{"2026-10-01", s.ID}, {"2026-11-01", ids["structure"]}} {
+				apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/salaries", pay,
+					map[string]any{"effectiveFrom": r.from, "annualCtc": "3600000.00", "structureId": r.structure, "reason": "Split"}), 201, "revision "+r.from)
+			}
+		}
+		v := zeroValues()
+		v["regime"] = "old"
+		// Rent high enough that the rent is never the least of the three.
+		v["rent"] = map[string]any{"monthly": "200000.00", "metro": true, "landlordName": "R. Landlord"}
+		apitest.Status(t, e.Do(http.MethodPut, "/api/v1/me/tax-declaration?taxYear=2026", a, v), 200, "declared")
+		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/tax-declaration/submit?taxYear=2026", a, nil), 200, "submitted")
+		oct := apitest.JSON[runDetail](t, e.Do(http.MethodPost, "/api/v1/payroll/runs", pay, map[string]any{"period": "2026-10", "payDate": "2026-10-31"}), 201)
+		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oct.ID+"/compute", pay, nil), 200, "October")
+		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oct.ID+"/approve", chk, nil), 200, "October approved")
+		octLine := findLine(t, apitest.JSON[list[runLine]](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+oct.ID+"/lines", pay, nil), 200).Data, "ATS-000001")
+		nov := apitest.JSON[runDetail](t, e.Do(http.MethodPost, "/api/v1/payroll/runs", pay, map[string]any{"period": "2026-11", "payDate": "2026-11-30"}), 201)
+		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+nov.ID+"/compute", pay, nil), 200, "November")
+		l := findLine(t, apitest.JSON[list[runLine]](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+nov.ID+"/lines", pay, nil), 200).Data, "ATS-000001")
+		d := apitest.JSON[runLine](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+nov.ID+"/lines/"+l.ID, pay, nil), 200)
+		if d.ProjectedTaxable != "1800000.00" {
+			t.Fatalf("the same pay either way: %+v", d)
+		}
+		octTDS, err1 := payroll.ParseDecimal(octLine.Tds)
+		novTDS, err2 := payroll.ParseDecimal(l.Tds)
+		if err1 != nil || err2 != nil {
+			t.Fatal(err1, err2)
+		}
+		// November spreads what is left of the year's tax over November to March.
+		return st.Paise(octTDS) + 5*st.Paise(novTDS)
+	}
+	full, low := yearsTax(false), yearsTax(true)
+	// Exemption ₹3,60,000 (HRA paid, equal to half of Basic) against ₹3,30,000 (₹30,000 paid in
+	// October): ₹30,000 more taxed at 30% with 4% cess: ₹9,360 more tax in the year.
+	if low-full != st.Rupees(9360) {
+		t.Fatalf("the year's tax %v with October's usual HRA, %v with half of it", full, low)
 	}
 }

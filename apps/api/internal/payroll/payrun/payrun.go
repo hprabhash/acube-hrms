@@ -113,6 +113,9 @@ type YTD struct {
 	EPF       Paise // employee provident fund deducted (IMP-105: counts towards 80C)
 	PT        Paise // professional tax deducted (IMP-191, F1: deducted from income under the old regime)
 	Months    int64 // earlier months of the tax year with a regular run (IMP-105: the HRA exemption's months)
+	// HRA and Basic paid by those regular runs (KL-104): the HRA exemption counts what was paid, so a
+	// month with loss of pay counts less. Basic is the wages-class earnings other than HRA.
+	HRA, Basic Paise
 }
 
 // Declaration is the employee's latest submitted tax declaration for the tax year (IMP-105).
@@ -127,6 +130,19 @@ type Declaration struct {
 	PreviousIncome   Paise // from an earlier employer this tax year
 	PreviousPF       Paise
 	PreviousTDS      Paise
+	// Z-21 (KL-104): the Income-tax Act 2025's other old-regime deductions, each limited by the tax rule.
+	Section80DSelf    Paise // s.126, self and family; the limit follows the employee's age
+	Section80DParents Paise // s.126, parents
+	ParentsSenior     bool
+	Section80DD       Paise // s.127
+	Severe80DD        bool
+	Section80DDB      Paise // s.128
+	Senior80DDB       bool
+	Section80E        Paise // s.129
+	Section80G        Paise // s.133, the deductible amount
+	NPS               Paise // s.124(3)
+	SavingsInterest   Paise // s.153: savings-account interest, part of OtherIncome
+	DepositInterest   Paise // s.153: other deposit interest (seniors), part of OtherIncome
 }
 
 // Employee is everything the month's computation needs about one person.
@@ -425,7 +441,8 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	if err != nil {
 		return Line{}, err
 	}
-	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future, pt)
+	thisHRA, thisBasic := paidHRABasic(e, l.Items)
+	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future, pt, thisHRA, thisBasic)
 	if err != nil {
 		return Line{}, err
 	}
@@ -469,29 +486,30 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 // employee without a valid PAN by the no-PAN rule (IMP-096). A submitted declaration chooses the
 // regime and adds other and earlier employers' income and, under the old regime, 80C (with
 // Provident Fund), home-loan interest and the HRA exemption (IMP-105). pt is the year's professional
-// tax, deducted from salary income where the regime allows it (IMP-191, F1).
-func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross, pfMonth Paise, future int64, pt Paise) (Paise, error) {
+// tax, deducted from salary income where the regime allows it (IMP-191, F1). thisHRA and thisBasic are
+// what this month pays of them (KL-104).
+func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross, pfMonth Paise, future int64, pt, thisHRA, thisBasic Paise) (Paise, error) {
 	in := statutory.TaxInput{Regime: regime(s, e), GrossSalary: gross, ProfessionalTax: pt, Age: age(e.Born, taxYearEnd(period)),
 		TaxYearStart: taxYearStart(period)}
 	if d := e.Declaration; d != nil {
 		in.Regime = d.Regime
 		in.GrossSalary += d.PreviousIncome
 		in.OtherIncome = d.OtherIncome
-		var hraMonthly, basicMonthly Paise
-		for _, p := range e.Salary {
-			switch {
-			case p.Code == HRACode:
-				hraMonthly += p.Amount
-			case p.Class == ClassWages:
-				basicMonthly += p.Amount
-			}
-		}
-		// The exemption covers the months the projection holds: earlier months paid, this one and the rest.
+		hraMonthly, basicMonthly := salaryHRABasic(e)
+		// The exemption covers the months the projection holds: earlier months as paid, this one as
+		// computed and the rest at the salary (KL-104); the rent is for every one of them.
 		months := Paise(e.YTD.Months + 1 + future)
+		hraPaid := e.YTD.HRA + thisHRA + hraMonthly*Paise(future)
+		basicPaid := e.YTD.Basic + thisBasic + basicMonthly*Paise(future)
 		in.Deductions = statutory.Deductions{
 			Section80C:       d.Section80C + e.YTD.EPF + pfMonth*Paise(1+future) + d.PreviousPF,
 			HomeLoanInterest: d.HomeLoanInterest,
-			HRAExempt:        statutory.HRAExemption(hraMonthly*months, d.RentMonthly*months, basicMonthly*months, d.Metro),
+			HRAExempt:        statutory.HRAExemption(hraPaid, d.RentMonthly*months, basicPaid, d.Metro),
+			Section80DSelf:   d.Section80DSelf, Section80DParents: d.Section80DParents,
+			SelfSenior: in.Age >= 60, ParentsSenior: d.ParentsSenior,
+			Section80DD: d.Section80DD, Severe80DD: d.Severe80DD, Section80DDB: d.Section80DDB, Senior80DDB: d.Senior80DDB,
+			Section80E: d.Section80E, Section80G: d.Section80G, NPS: d.NPS,
+			SavingsInterest: d.SavingsInterest, DepositInterest: d.DepositInterest,
 		}
 	}
 	r, err := rules.AnnualTax(in)
@@ -622,6 +640,40 @@ func projection(period time.Time, exited *time.Time) (future, left int64) {
 
 // HRACode is the component code read as house rent allowance for the HRA exemption (IMP-105).
 const HRACode = "HRA"
+
+// salaryHRABasic is the salary's monthly HRA and Basic (the wages-class earnings other than HRA).
+func salaryHRABasic(e Employee) (hra, basic Paise) {
+	for _, p := range e.Salary {
+		switch {
+		case p.Code == HRACode:
+			hra += p.Amount
+		case p.Class == ClassWages:
+			basic += p.Amount
+		}
+	}
+	return hra, basic
+}
+
+// paidHRABasic is what this month's earning items pay of the salary's HRA and Basic.
+func paidHRABasic(e Employee, items []Item) (hra, basic Paise) {
+	class := map[string]Component{}
+	for _, p := range e.Salary {
+		class[p.ID] = p.Component
+	}
+	for _, it := range items {
+		c, ok := class[it.ComponentID]
+		if it.Kind != Earning || !ok {
+			continue
+		}
+		switch {
+		case c.Code == HRACode:
+			hra += it.Amount
+		case c.Class == ClassWages:
+			basic += it.Amount
+		}
+	}
+	return hra, basic
+}
 
 func age(born *time.Time, on time.Time) int {
 	if born == nil {

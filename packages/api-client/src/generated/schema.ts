@@ -14834,11 +14834,14 @@ export type components = {
         readonly TaxDeclarationsReportRow: {
             readonly d80dd: components["schemas"]["Rupees"];
             readonly d80ddb: components["schemas"]["Rupees"];
+            readonly d80dParents: components["schemas"]["Rupees"];
+            readonly d80dSelf: components["schemas"]["Rupees"];
             readonly d80e: components["schemas"]["Rupees"];
             readonly d80g: components["schemas"]["Rupees"];
             readonly declared: components["schemas"]["Rupees"];
             readonly employee: components["schemas"]["RunPeople"];
             readonly homeLoanInterest: components["schemas"]["Rupees"];
+            readonly nps: components["schemas"]["Rupees"];
             readonly rentYearly: components["schemas"]["Rupees"];
             readonly section80C: components["schemas"]["Rupees"];
             /** Format: date-time */
@@ -14850,12 +14853,21 @@ export type components = {
                 readonly interest: components["schemas"]["Rupees"];
                 readonly lender: string | null;
             };
-            /** @description Stored and shown; not yet applied to TDS (KL-104). */
+            /** @description The Income-tax Act 2025's other old-regime deductions, applied to TDS within the tax rule's limits (Z-21): d80dd s.127 for a dependant with a disability, d80ddb s.128 for treatment, d80e s.129 education-loan interest, d80g s.133 donations (the deductible amount after the 50% or 100% rule), d80dSelf and d80dParents s.126 health insurance, nps s.124(3). The newer fields are optional on a write (absent is nil or false) and always returned. */
             readonly otherDeductions: {
                 readonly d80dd: components["schemas"]["Rupees"];
                 readonly d80ddb: components["schemas"]["Rupees"];
+                /** @description The patient is a senior citizen. */
+                readonly d80ddbSenior?: boolean;
+                /** @description The dependant's disability is severe (80% or more). */
+                readonly d80ddSevere?: boolean;
+                readonly d80dParents?: components["schemas"]["Rupees"];
+                /** @description A parent covered is a senior citizen. */
+                readonly d80dParentsSenior?: boolean;
+                readonly d80dSelf?: components["schemas"]["Rupees"];
                 readonly d80e: components["schemas"]["Rupees"];
                 readonly d80g: components["schemas"]["Rupees"];
+                readonly nps?: components["schemas"]["Rupees"];
             };
             readonly otherIncome: {
                 readonly deposits: components["schemas"]["Rupees"];
@@ -14875,7 +14887,7 @@ export type components = {
             readonly regime: components["schemas"]["TaxRegime"];
             readonly rent: {
                 readonly landlordName: string | null;
-                /** @description A metro city (Chennai, Mumbai, Delhi, Kolkata): 50% of Basic, otherwise 40%. */
+                /** @description One of the cities the Income-tax Rules 2026 name for 50% of salary (reported as rule 279: Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad); otherwise 40%. */
                 readonly metro: boolean;
                 readonly monthly: components["schemas"]["Rupees"];
             };
@@ -15024,10 +15036,10 @@ export type components = {
             readonly name: string;
         };
         /**
-         * @description c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+         * @description c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
          * @enum {string}
          */
-        readonly TaxProofSection: "c80" | "hra" | "home_loan" | "d80dd" | "d80ddb" | "d80e" | "d80g";
+        readonly TaxProofSection: "c80" | "hra" | "home_loan" | "d80dd" | "d80ddb" | "d80e" | "d80g" | "d80d_self" | "d80d_parents" | "nps";
         /**
          * @description submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
          * @enum {string}
@@ -15065,9 +15077,25 @@ export type components = {
         };
         readonly TaxRule: {
             readonly cap80c: components["schemas"]["Rupees"];
+            /** @description s.127 (was 80DD), a dependant with a disability (Z-21). Absent means no deduction. */
+            readonly cap80dd?: components["schemas"]["Rupees"];
+            /** @description s.128 (was 80DDB), treatment of a specified disease. */
+            readonly cap80ddb?: components["schemas"]["Rupees"];
+            /** @description s.128, for a senior patient. */
+            readonly cap80ddbSenior?: components["schemas"]["Rupees"];
+            /** @description s.127, a severe disability (80% or more). */
+            readonly cap80ddSevere?: components["schemas"]["Rupees"];
             readonly cap80dSelf: components["schemas"]["Rupees"];
             readonly cap80dSenior: components["schemas"]["Rupees"];
+            /** @description s.133 (was 80G), donations at most this share of the income after the other deductions. */
+            readonly cap80gPercent?: components["schemas"]["Percent-2"];
             readonly capHomeLoan: components["schemas"]["Rupees"];
+            /** @description s.124(3) (was 80CCD(1B)), the employee's own NPS contribution. */
+            readonly capNps?: components["schemas"]["Rupees"];
+            /** @description s.153 (was 80TTA), savings-account interest, under 60. */
+            readonly capSavingsInterest?: components["schemas"]["Rupees"];
+            /** @description s.153 (was 80TTB), all deposit interest, 60 and over. */
+            readonly capSeniorInterest?: components["schemas"]["Rupees"];
             readonly cessPercent: components["schemas"]["Percent-2"];
             readonly new: components["schemas"]["TaxRegimeRule"];
             readonly old: components["schemas"]["TaxRegimeRule"];
@@ -35622,6 +35650,9 @@ export interface operations {
                      *           "d80ddb": "0.00",
                      *           "d80e": "0.00",
                      *           "d80g": "0.00",
+                     *           "d80dSelf": "0.00",
+                     *           "d80dParents": "0.00",
+                     *           "nps": "0.00",
                      *           "homeLoanInterest": "0.00",
                      *           "declared": "75000.00"
                      *         }

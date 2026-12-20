@@ -25,7 +25,7 @@ const values = (over: Record<string, unknown> = {}) => ({
     ppf: "50000.00",
     pension80ccc: z,
   },
-  otherDeductions: { d80dd: z, d80ddb: z, d80e: z, d80g: z },
+  otherDeductions: { d80dd: z, d80ddb: z, d80e: z, d80g: z, d80dSelf: z, d80dParents: "40000.00", nps: z, d80dParentsSenior: true, d80ddSevere: false, d80ddbSenior: false },
   rent: { monthly: "20000.00", metro: true, landlordName: "R. Landlord" },
   homeLoan: { interest: z, lender: null },
   otherIncome: { savings: "4000.00", deposits: z, rental: z, other: z },
@@ -210,6 +210,10 @@ describe("TaxDeclarations", () => {
     expect(
       within(sheet).getByText("Monthly rent").parentElement!.textContent,
     ).toContain("₹20,000 · Metro");
+    // Z-21: health insurance for parents, with the senior flag that raises its limit.
+    expect(
+      within(sheet).getByText("80D · Health insurance for your parents").parentElement!.textContent,
+    ).toContain("₹40,000 · A parent covered is a senior citizen");
     expect(within(sheet).getByText("1 of 3")).toBeTruthy();
     expect(
       within(sheet).queryByLabelText("Public Provident Fund (PPF) amount"),

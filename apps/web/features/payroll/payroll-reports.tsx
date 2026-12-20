@@ -567,11 +567,11 @@ function DeclarationsReport({ api, today }: { api: ApiClient; today: string }) {
             ) : (
               <section className={cn(cardClass, "overflow-hidden")} aria-label="Tax declarations">
                 <ScrollRegion label="Tax declarations table">
-                  <table className="w-full min-w-[960px] border-collapse text-[13px]">
+                  <table className="w-full min-w-[1240px] border-collapse text-[13px]">
                     <thead className="border-b border-ac-border bg-ac-surface-2">
                       <tr>
                         <th scope="col" className={thClass}>Employee</th>
-                        {["80C declared", "Rent paid (HRA)", "80DD", "80DDB", "80E", "80G", "Home loan interest", "Deductions"].map((h) => (
+                        {["80C declared", "Rent paid (HRA)", "80D self and family", "80D parents", "80DD", "80DDB", "80E", "80G", "NPS 80CCD(1B)", "Home loan interest", "Deductions"].map((h) => (
                           <th key={h} scope="col" className={cn(thClass, "text-right")}>
                             {h}
                           </th>
@@ -585,7 +585,7 @@ function DeclarationsReport({ api, today }: { api: ApiClient; today: string }) {
                             <span className="block font-semibold text-ac-fg">{x.employee.name}</span>
                             <span className="text-[12px] text-ac-muted">{x.employee.code}</span>
                           </th>
-                          {[x.section80C, x.rentYearly, x.d80dd, x.d80ddb, x.d80e, x.d80g, x.homeLoanInterest].map((v, i) => (
+                          {[x.section80C, x.rentYearly, x.d80dSelf, x.d80dParents, x.d80dd, x.d80ddb, x.d80e, x.d80g, x.nps, x.homeLoanInterest].map((v, i) => (
                             <td key={i} className={cn(tdClass, "text-right")}>
                               {paise(v) === 0n ? <span className="text-ac-muted">–</span> : num(v)}
                             </td>

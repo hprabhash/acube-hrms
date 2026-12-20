@@ -29,7 +29,8 @@ import (
 const declColumns = `regime, c80_fixed_deposit, c80_tuition, c80_nsc, c80_nss, c80_post_office, c80_infra_bonds, c80_nsc_interest,
 	c80_life_insurance, c80_elss, c80_nhb, c80_home_principal, c80_ppf, c80_pension_80ccc, d80dd, d80ddb, d80e, d80g,
 	rent_monthly, rent_metro, landlord_name, home_loan_interest, lender, income_savings, income_deposits, income_rental,
-	income_other, previous_employer, previous_income, previous_pf, previous_pt, previous_tds`
+	income_other, previous_employer, previous_income, previous_pf, previous_pt, previous_tds,
+	d80d_self, d80d_parents, d80d_parents_senior, d80dd_severe, d80ddb_senior, d80ccd_nps`
 
 // declText is declColumns with the amounts as text.
 const declText = `regime, c80_fixed_deposit::text, c80_tuition::text, c80_nsc::text, c80_nss::text, c80_post_office::text,
@@ -37,18 +38,37 @@ const declText = `regime, c80_fixed_deposit::text, c80_tuition::text, c80_nsc::t
 	c80_home_principal::text, c80_ppf::text, c80_pension_80ccc::text, d80dd::text, d80ddb::text, d80e::text, d80g::text,
 	rent_monthly::text, rent_metro, landlord_name, home_loan_interest::text, lender, income_savings::text,
 	income_deposits::text, income_rental::text, income_other::text, previous_employer, previous_income::text,
-	previous_pf::text, previous_pt::text, previous_tds::text`
+	previous_pf::text, previous_pt::text, previous_tds::text,
+	d80d_self::text, d80d_parents::text, d80d_parents_senior, d80dd_severe, d80ddb_senior, d80ccd_nps::text`
 
 func valueTargets(v *api.TaxDeclarationValues, regime *string) []any {
 	c, o, r, h, i, p := &v.Section80C, &v.OtherDeductions, &v.Rent, &v.HomeLoan, &v.OtherIncome, &v.PreviousEmployer
 	return []any{regime, &c.FixedDeposit, &c.Tuition, &c.Nsc, &c.Nss, &c.PostOffice, &c.InfraBonds, &c.NscInterest,
 		&c.LifeInsurance, &c.Elss, &c.Nhb, &c.HomePrincipal, &c.Ppf, &c.Pension80ccc, &o.D80dd, &o.D80ddb, &o.D80e, &o.D80g,
 		&r.Monthly, &r.Metro, &r.LandlordName, &h.Interest, &h.Lender, &i.Savings, &i.Deposits, &i.Rental, &i.Other,
-		&p.Employed, &p.Salary, &p.Pf, &p.Pt, &p.Tds}
+		&p.Employed, &p.Salary, &p.Pf, &p.Pt, &p.Tds,
+		&o.D80dSelf, &o.D80dParents, &o.D80dParentsSenior, &o.D80ddSevere, &o.D80ddbSenior, &o.Nps}
+}
+
+// fillOptional gives the Z-21 deductions a value when a write leaves them out: nil amounts, no flags.
+func fillOptional(v *api.TaxDeclarationValues) { fillOptionalOther(&v.OtherDeductions) }
+
+func fillOptionalOther(o *api.TaxDeclarationOtherDeductions) {
+	for _, a := range []**string{&o.D80dSelf, &o.D80dParents, &o.Nps} {
+		if *a == nil {
+			*a = module.Ptr("0.00")
+		}
+	}
+	for _, f := range []**bool{&o.D80dParentsSenior, &o.D80ddSevere, &o.D80ddbSenior} {
+		if *f == nil {
+			*f = module.Ptr(false)
+		}
+	}
 }
 
 func valueArgs(v api.TaxDeclarationValues) []any {
 	var regime string
+	fillOptional(&v)
 	targets := valueTargets(&v, &regime)
 	args := make([]any, len(targets))
 	args[0] = string(v.Regime)
@@ -60,9 +80,27 @@ func valueArgs(v api.TaxDeclarationValues) []any {
 			args[i+1] = *x
 		case **string:
 			args[i+1] = *x
+		case **bool:
+			args[i+1] = **x
 		}
 	}
 	return args
+}
+
+// otherDeductions puts the declared Z-21 deductions into d (KL-104); the engine applies each limit.
+func otherDeductions(d *statutory.Deductions, o api.TaxDeclarationOtherDeductions, selfSenior bool, savings, deposits statutory.Paise) error {
+	fillOptionalOther(&o)
+	var errs [7]error
+	d.Section80DD, errs[0] = paise(o.D80dd)
+	d.Section80DDB, errs[1] = paise(o.D80ddb)
+	d.Section80E, errs[2] = paise(o.D80e)
+	d.Section80G, errs[3] = paise(o.D80g)
+	d.Section80DSelf, errs[4] = paise(*o.D80dSelf)
+	d.Section80DParents, errs[5] = paise(*o.D80dParents)
+	d.NPS, errs[6] = paise(*o.Nps)
+	d.SelfSenior, d.ParentsSenior, d.Severe80DD, d.Senior80DDB = selfSenior, *o.D80dParentsSenior, *o.D80ddSevere, *o.D80ddbSenior
+	d.SavingsInterest, d.DepositInterest = savings, deposits
+	return errors.Join(errs[:]...)
 }
 
 // zeroDeclaration is what is shown before anything is saved: every amount nil, the new regime
@@ -76,6 +114,7 @@ func zeroDeclaration() api.TaxDeclarationValues {
 		}
 	}
 	v.Regime = api.TaxRegimeNew
+	fillOptional(&v)
 	return v
 }
 
@@ -561,6 +600,9 @@ func (h *Handlers) GetMyTaxEstimate(ctx context.Context, req api.GetMyTaxEstimat
 			Deductions: statutory.Deductions{Section80C: declared + pf + prevPF, HomeLoanInterest: loan, HRAExempt: exempt}}
 		if born != nil {
 			in.Age = statutory.AgeOn(*born, time.Date(year+1, 3, 31, 0, 0, 0, 0, time.UTC))
+		}
+		if err := otherDeductions(&in.Deductions, v.OtherDeductions, in.Age >= 60, amounts[7], amounts[8]); err != nil {
+			return err
 		}
 		results := map[statutory.Regime]*api.TaxRegimeEstimate{statutory.RegimeOld: &out.Old, statutory.RegimeNew: &out.New}
 		totals := map[statutory.Regime]statutory.Paise{}

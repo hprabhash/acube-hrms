@@ -2112,5 +2112,8 @@ report-tax-declarations:
                   d80ddb: "0.00"
                   d80e: "0.00"
                   d80g: "0.00"
+                  d80dSelf: "0.00"
+                  d80dParents: "0.00"
+                  nps: "0.00"
                   homeLoanInterest: "0.00"
                   declared: "75000.00"

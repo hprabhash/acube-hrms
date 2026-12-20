@@ -27,7 +27,7 @@ import (
 )
 
 // proofSections in the order the employee's list shows them.
-var proofSections = []api.TaxProofSection{api.C80, api.Hra, api.HomeLoan, api.D80dd, api.D80ddb, api.D80e, api.D80g}
+var proofSections = []api.TaxProofSection{api.C80, api.Hra, api.HomeLoan, api.D80dSelf, api.D80dParents, api.D80dd, api.D80ddb, api.D80e, api.D80g, api.Nps}
 
 // proofSelect is a proof as the contract shows it, with the declared amount of the latest
 // submission (row security limits both to what the caller may read).
@@ -393,7 +393,16 @@ func (h *Handlers) GetTaxProof(ctx context.Context, req api.GetTaxProofRequestOb
 		if err != nil {
 			return err
 		}
-		if out.EligibleLimit, err = eligibleLimit(rules, p.TaxYear, p.Section); err != nil {
+		var f proofFlags
+		err = tx.QueryRow(ctx, `SELECT s.d80d_parents_senior, s.d80dd_severe, s.d80ddb_senior,
+			coalesce(date_part('year', age(make_date($2 + 1, 3, 31), e.birth_date)) >= 60, false)
+			FROM tax_declaration_submissions s JOIN employees e ON e.tenant_id = s.tenant_id AND e.id = s.employee_id
+			WHERE s.employee_id = $1 AND s.tax_year = $2 ORDER BY s.submitted_at DESC, s.id DESC LIMIT 1`, p.Employee.Id, p.TaxYear).
+			Scan(&f.parentsSenior, &f.severe, &f.seniorPatient, &f.selfSenior)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if out.EligibleLimit, err = eligibleLimit(rules, p.TaxYear, p.Section, f); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT action, status, claimed_amount::text, verified_amount::text, reason, round, created_at
@@ -436,17 +445,38 @@ func detailOf(p api.TaxProof) api.TaxProofDetail {
 
 // eligibleLimit is the engine's provisional limit for the section on the tax year's first day,
 // for 80C and home-loan interest; none for the others (BR-TAX-001 open).
-func eligibleLimit(rules *statutory.Rules, year int, section api.TaxProofSection) (*string, error) {
+// proofFlags are what chooses a section's limit: the latest submission's flags and whether the
+// employee is 60 or over at the tax year's end (Z-21).
+type proofFlags struct{ parentsSenior, severe, seniorPatient, selfSenior bool }
+
+func eligibleLimit(rules *statutory.Rules, year int, section api.TaxProofSection, f proofFlags) (*string, error) {
 	rule, err := rules.TaxRuleOn(time.Date(year, 4, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return nil, err
+	}
+	pick := func(senior bool, normal, higher statutory.Paise) *string {
+		if senior {
+			return module.Ptr(higher.String())
+		}
+		return module.Ptr(normal.String())
 	}
 	switch section {
 	case api.C80:
 		return module.Ptr(rule.Cap80C.String()), nil
 	case api.HomeLoan:
 		return module.Ptr(rule.CapHomeLoan.String()), nil
+	case api.D80dSelf:
+		return pick(f.selfSenior, rule.Cap80DSelf, rule.Cap80DSenior), nil
+	case api.D80dParents:
+		return pick(f.parentsSenior, rule.Cap80DSelf, rule.Cap80DSenior), nil
+	case api.D80dd:
+		return pick(f.severe, rule.Cap80DD, rule.Cap80DDSevere), nil
+	case api.D80ddb:
+		return pick(f.seniorPatient, rule.Cap80DDB, rule.Cap80DDBSenior), nil
+	case api.Nps:
+		return module.Ptr(rule.CapNPS.String()), nil
 	}
+	// s.129 has no limit; s.133's depends on the year's income.
 	return nil, nil
 }
 

@@ -4337,19 +4337,26 @@ func (e TaxProofEventAction) Valid() bool {
 
 // Defines values for TaxProofSection.
 const (
-	C80      TaxProofSection = "c80"
-	D80dd    TaxProofSection = "d80dd"
-	D80ddb   TaxProofSection = "d80ddb"
-	D80e     TaxProofSection = "d80e"
-	D80g     TaxProofSection = "d80g"
-	HomeLoan TaxProofSection = "home_loan"
-	Hra      TaxProofSection = "hra"
+	C80         TaxProofSection = "c80"
+	D80dParents TaxProofSection = "d80d_parents"
+	D80dSelf    TaxProofSection = "d80d_self"
+	D80dd       TaxProofSection = "d80dd"
+	D80ddb      TaxProofSection = "d80ddb"
+	D80e        TaxProofSection = "d80e"
+	D80g        TaxProofSection = "d80g"
+	HomeLoan    TaxProofSection = "home_loan"
+	Hra         TaxProofSection = "hra"
+	Nps         TaxProofSection = "nps"
 )
 
 // Valid indicates whether the value is a known member of the TaxProofSection enum.
 func (e TaxProofSection) Valid() bool {
 	switch e {
 	case C80:
+		return true
+	case D80dParents:
+		return true
+	case D80dSelf:
 		return true
 	case D80dd:
 		return true
@@ -4362,6 +4369,8 @@ func (e TaxProofSection) Valid() bool {
 	case HomeLoan:
 		return true
 	case Hra:
+		return true
+	case Nps:
 		return true
 	default:
 		return false
@@ -9418,7 +9427,7 @@ type MyTaxProofItem struct {
 	Declared Rupees    `json:"declared"`
 	Proof    *TaxProof `json:"proof"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 }
 
@@ -13364,21 +13373,9 @@ type TaxDeclarationValues struct {
 		Lender   *string `json:"lender"`
 	} `json:"homeLoan"`
 
-	// OtherDeductions Stored and shown; not yet applied to TDS (KL-104).
-	OtherDeductions struct {
-		// D80dd Indian rupees as a decimal string, like "40000.00".
-		D80dd Rupees `json:"d80dd"`
-
-		// D80ddb Indian rupees as a decimal string, like "40000.00".
-		D80ddb Rupees `json:"d80ddb"`
-
-		// D80e Indian rupees as a decimal string, like "40000.00".
-		D80e Rupees `json:"d80e"`
-
-		// D80g Indian rupees as a decimal string, like "40000.00".
-		D80g Rupees `json:"d80g"`
-	} `json:"otherDeductions"`
-	OtherIncome struct {
+	// OtherDeductions The Income-tax Act 2025's other old-regime deductions, applied to TDS within the tax rule's limits (Z-21): d80dd s.127 for a dependant with a disability, d80ddb s.128 for treatment, d80e s.129 education-loan interest, d80g s.133 donations (the deductible amount after the 50% or 100% rule), d80dSelf and d80dParents s.126 health insurance, nps s.124(3). The newer fields are optional on a write (absent is nil or false) and always returned.
+	OtherDeductions TaxDeclarationOtherDeductions `json:"otherDeductions"`
+	OtherIncome     struct {
 		// Deposits Indian rupees as a decimal string, like "40000.00".
 		Deposits Rupees `json:"deposits"`
 
@@ -13412,7 +13409,7 @@ type TaxDeclarationValues struct {
 	Rent   struct {
 		LandlordName *string `json:"landlordName"`
 
-		// Metro A metro city (Chennai, Mumbai, Delhi, Kolkata): 50% of Basic, otherwise 40%.
+		// Metro One of the cities the Income-tax Rules 2026 name for 50% of salary (reported as rule 279: Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad); otherwise 40%.
 		Metro bool `json:"metro"`
 
 		// Monthly Indian rupees as a decimal string, like "40000.00".
@@ -13462,6 +13459,39 @@ type TaxDeclarationValues struct {
 	} `json:"section80C"`
 }
 
+// TaxDeclarationOtherDeductions The Income-tax Act 2025's other old-regime deductions, applied to TDS within the tax rule's limits (Z-21): d80dd s.127 for a dependant with a disability, d80ddb s.128 for treatment, d80e s.129 education-loan interest, d80g s.133 donations (the deductible amount after the 50% or 100% rule), d80dSelf and d80dParents s.126 health insurance, nps s.124(3). The newer fields are optional on a write (absent is nil or false) and always returned.
+type TaxDeclarationOtherDeductions struct {
+	// D80dParents Indian rupees as a decimal string, like "40000.00".
+	D80dParents *Rupees `json:"d80dParents,omitempty"`
+
+	// D80dParentsSenior A parent covered is a senior citizen.
+	D80dParentsSenior *bool `json:"d80dParentsSenior,omitempty"`
+
+	// D80dSelf Indian rupees as a decimal string, like "40000.00".
+	D80dSelf *Rupees `json:"d80dSelf,omitempty"`
+
+	// D80dd Indian rupees as a decimal string, like "40000.00".
+	D80dd Rupees `json:"d80dd"`
+
+	// D80ddSevere The dependant's disability is severe (80% or more).
+	D80ddSevere *bool `json:"d80ddSevere,omitempty"`
+
+	// D80ddb Indian rupees as a decimal string, like "40000.00".
+	D80ddb Rupees `json:"d80ddb"`
+
+	// D80ddbSenior The patient is a senior citizen.
+	D80ddbSenior *bool `json:"d80ddbSenior,omitempty"`
+
+	// D80e Indian rupees as a decimal string, like "40000.00".
+	D80e Rupees `json:"d80e"`
+
+	// D80g Indian rupees as a decimal string, like "40000.00".
+	D80g Rupees `json:"d80g"`
+
+	// Nps Indian rupees as a decimal string, like "40000.00".
+	Nps *Rupees `json:"nps,omitempty"`
+}
+
 // TaxDeclarationWindow defines model for TaxDeclarationWindow.
 type TaxDeclarationWindow struct {
 	ClosesOn  openapi_types.Date `json:"closesOn"`
@@ -13493,6 +13523,12 @@ type TaxDeclarationsReport struct {
 
 // TaxDeclarationsReportRow defines model for TaxDeclarationsReportRow.
 type TaxDeclarationsReportRow struct {
+	// D80dParents Indian rupees as a decimal string, like "40000.00".
+	D80dParents Rupees `json:"d80dParents"`
+
+	// D80dSelf Indian rupees as a decimal string, like "40000.00".
+	D80dSelf Rupees `json:"d80dSelf"`
+
 	// D80dd Indian rupees as a decimal string, like "40000.00".
 	D80dd Rupees `json:"d80dd"`
 
@@ -13511,6 +13547,9 @@ type TaxDeclarationsReportRow struct {
 
 	// HomeLoanInterest Indian rupees as a decimal string, like "40000.00".
 	HomeLoanInterest Rupees `json:"homeLoanInterest"`
+
+	// Nps Indian rupees as a decimal string, like "40000.00".
+	Nps Rupees `json:"nps"`
 
 	// RentYearly Indian rupees as a decimal string, like "40000.00".
 	RentYearly Rupees `json:"rentYearly"`
@@ -13581,7 +13620,7 @@ type TaxProof struct {
 	// Round Each submission is a round.
 	Round int `json:"round"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 
 	// Status submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13642,7 +13681,7 @@ type TaxProofDetail struct {
 	// Round Each submission is a round.
 	Round int `json:"round"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 
 	// Status submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13703,7 +13742,7 @@ type TaxProofQueueItem struct {
 	Id         openapi_types.UUID `json:"id"`
 	ReviewedAt *time.Time         `json:"reviewedAt"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 
 	// Status submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13725,7 +13764,7 @@ type TaxProofReviewer struct {
 	Name string             `json:"name"`
 }
 
-// TaxProofSection c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+// TaxProofSection c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 type TaxProofSection string
 
 // TaxProofStatus submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
@@ -13739,7 +13778,7 @@ type TaxProofSubmit struct {
 	// FileIds Ready files of purpose tax_proof the caller uploaded and has not attached elsewhere.
 	FileIds []openapi_types.UUID `json:"fileIds"`
 
-	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+	// Section c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest; d80dd, d80ddb, d80e and d80g the s.127, s.128, s.129 and s.133 deductions; d80d_self and d80d_parents health insurance (s.126); nps s.124(3) (Z-21). Each counts in TDS once proofs are due, at most the verified amount.
 	Section TaxProofSection `json:"section"`
 }
 
@@ -13797,8 +13836,32 @@ type TaxRule struct {
 	// Cap80dSenior Indian rupees as a decimal string, like "40000.00".
 	Cap80dSenior Rupees `json:"cap80dSenior"`
 
+	// Cap80dd s.127 (was 80DD), a dependant with a disability (Z-21). Absent means no deduction.
+	Cap80dd *Rupees `json:"cap80dd,omitempty"`
+
+	// Cap80ddSevere s.127, a severe disability (80% or more).
+	Cap80ddSevere *Rupees `json:"cap80ddSevere,omitempty"`
+
+	// Cap80ddb s.128 (was 80DDB), treatment of a specified disease.
+	Cap80ddb *Rupees `json:"cap80ddb,omitempty"`
+
+	// Cap80ddbSenior s.128, for a senior patient.
+	Cap80ddbSenior *Rupees `json:"cap80ddbSenior,omitempty"`
+
+	// Cap80gPercent s.133 (was 80G), donations at most this share of the income after the other deductions.
+	Cap80gPercent *Percent2 `json:"cap80gPercent,omitempty"`
+
 	// CapHomeLoan Indian rupees as a decimal string, like "40000.00".
 	CapHomeLoan Rupees `json:"capHomeLoan"`
+
+	// CapNps s.124(3) (was 80CCD(1B)), the employee's own NPS contribution.
+	CapNps *Rupees `json:"capNps,omitempty"`
+
+	// CapSavingsInterest s.153 (was 80TTA), savings-account interest, under 60.
+	CapSavingsInterest *Rupees `json:"capSavingsInterest,omitempty"`
+
+	// CapSeniorInterest s.153 (was 80TTB), all deposit interest, 60 and over.
+	CapSeniorInterest *Rupees `json:"capSeniorInterest,omitempty"`
 
 	// CessPercent A percentage from 0 to 100 as a decimal string, like "50.00".
 	CessPercent Percent2      `json:"cessPercent"`

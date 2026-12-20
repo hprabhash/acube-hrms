@@ -542,9 +542,9 @@ function ReadOnly({ values: v }: { values: TaxDeclarationValues }) {
     },
     {
       title: "Other deductions",
-      rows: OTHER.filter((i) => nz(v.otherDeductions[i.key])).map((i) => [
+      rows: OTHER.filter((i) => nz(v.otherDeductions[i.key] ?? "0.00")).map((i) => [
         `${i.code} · ${i.label}`,
-        money(v.otherDeductions[i.key]),
+        money(v.otherDeductions[i.key] ?? "0.00") + (i.flag && v.otherDeductions[i.flag.key] ? ` · ${i.flag.label}` : ""),
       ]),
     },
     {

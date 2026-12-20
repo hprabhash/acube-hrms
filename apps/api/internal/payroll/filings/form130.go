@@ -36,6 +36,9 @@ type Form130Input struct {
 	OtherIncome, PreviousIncome, PreviousTDS, PreviousPF statutory.Paise
 	Section80C, HomeLoanInterest, HRAExempt              statutory.Paise
 	NoPAN                                                bool
+	// Other is the declaration's other old-regime deductions (Z-21): s.126 to s.129, s.133, s.124(3)
+	// and s.153, with their flags; the 80C, home-loan and HRA fields above are not read from it.
+	Other statutory.Deductions
 }
 
 // Quarter is Part B's line: salary paid and tax deducted in a quarter.
@@ -54,8 +57,9 @@ type Form130Computation struct {
 	Section80C        statutory.Paise // under the old regime: declared, plus PF deducted here and earlier, before the cap
 	HomeLoanInterest  statutory.Paise
 	HRAExempt         statutory.Paise
-	PT                statutory.Paise // professional tax deducted by this employer in the year
-	PTDeducted        statutory.Paise // the part deducted from salary income: all of it under the old regime, none under the new (IMP-191, F1)
+	Other             statutory.Deductions // under the old regime: the other deductions as declared, before their limits (Z-21)
+	PT                statutory.Paise      // professional tax deducted by this employer in the year
+	PTDeducted        statutory.Paise      // the part deducted from salary income: all of it under the old regime, none under the new (IMP-191, F1)
 	Tax               statutory.TaxResult
 	TaxDue            statutory.Paise // the tax, or the no-PAN amount where higher
 	TDS               statutory.Paise // deducted by this employer
@@ -102,7 +106,9 @@ func ComputeForm130(rules *statutory.Rules, in Form130Input) (Form130Computation
 		c.Section80C = in.Section80C + pf + in.PreviousPF
 		c.HomeLoanInterest = in.HomeLoanInterest
 		c.HRAExempt = in.HRAExempt
-		tin.Deductions = statutory.Deductions{Section80C: c.Section80C, HomeLoanInterest: c.HomeLoanInterest, HRAExempt: c.HRAExempt}
+		c.Other = in.Other
+		tin.Deductions = in.Other
+		tin.Deductions.Section80C, tin.Deductions.HomeLoanInterest, tin.Deductions.HRAExempt = c.Section80C, c.HomeLoanInterest, c.HRAExempt
 	case statutory.RegimeNew:
 		c.StandardDeduction = min(rule.New.StandardDeduction, c.Salary)
 	default:
@@ -257,6 +263,24 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 		s.row("Less: section 123 items (section 80C of the 1961 Act), PF included (before the cap)", money(c.Section80C), false)
 		s.row("Less: interest on a home loan (before the cap)", money(c.HomeLoanInterest), false)
 		s.row("Less: house rent allowance exempt", money(c.HRAExempt), false)
+		o := c.Other
+		for _, r := range []struct {
+			label  string
+			amount statutory.Paise
+		}{
+			{"Less: health insurance, self and family, section 126 (80D) (before the limit)", o.Section80DSelf},
+			{"Less: health insurance, parents, section 126 (80D) (before the limit)", o.Section80DParents},
+			{"Less: a dependant with a disability, section 127 (80DD) (before the limit)", o.Section80DD},
+			{"Less: treatment of a specified disease, section 128 (80DDB) (before the limit)", o.Section80DDB},
+			{"Less: education-loan interest, section 129 (80E)", o.Section80E},
+			{"Less: donations, section 133 (80G) (before the limit)", o.Section80G},
+			{"Less: own NPS contribution, section 124(3) (80CCD(1B)) (before the limit)", o.NPS},
+			{"Less: interest on deposits, section 153 (80TTA/80TTB) (before the limit)", o.SavingsInterest + o.DepositInterest},
+		} {
+			if r.amount > 0 {
+				s.row(r.label, money(r.amount), false)
+			}
+		}
 	}
 	if in.OtherIncome > 0 {
 		s.row("Add: other income declared", money(in.OtherIncome), false)

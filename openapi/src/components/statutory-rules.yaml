@@ -371,6 +371,30 @@ TaxRule:
       $ref: "#/Rupees"
     cap80dSenior:
       $ref: "#/Rupees"
+    cap80dd:
+      $ref: "#/Rupees"
+      description: s.127 (was 80DD), a dependant with a disability (Z-21). Absent means no deduction.
+    cap80ddSevere:
+      $ref: "#/Rupees"
+      description: s.127, a severe disability (80% or more).
+    cap80ddb:
+      $ref: "#/Rupees"
+      description: s.128 (was 80DDB), treatment of a specified disease.
+    cap80ddbSenior:
+      $ref: "#/Rupees"
+      description: s.128, for a senior patient.
+    cap80gPercent:
+      $ref: "#/Percent"
+      description: s.133 (was 80G), donations at most this share of the income after the other deductions.
+    capNps:
+      $ref: "#/Rupees"
+      description: s.124(3) (was 80CCD(1B)), the employee's own NPS contribution.
+    capSavingsInterest:
+      $ref: "#/Rupees"
+      description: s.153 (was 80TTA), savings-account interest, under 60.
+    capSeniorInterest:
+      $ref: "#/Rupees"
+      description: s.153 (was 80TTB), all deposit interest, 60 and over.
 NoPanRule:
   type: object
   additionalProperties: false

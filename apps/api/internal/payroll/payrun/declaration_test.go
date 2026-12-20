@@ -7,11 +7,11 @@ import (
 )
 
 // lakh is a ₹1,00,000 a month salary: Basic ₹50,000, HRA ₹25,000, Special ₹25,000, with seven
-// months already paid this tax year (April to October).
+// months already paid this tax year (April to October) in full.
 func lakh() Employee {
 	e := worker()
 	e.Salary = []Pay{{basic, st.Rupees(50000)}, {hra, st.Rupees(25000)}, {special, st.Rupees(25000)}}
-	e.YTD = YTD{Taxable: st.Rupees(700000), Months: 7}
+	e.YTD = YTD{Taxable: st.Rupees(700000), Months: 7, HRA: 7 * st.Rupees(25000), Basic: 7 * st.Rupees(50000)}
 	return e
 }
 

@@ -383,10 +383,10 @@ var india = time.FixedZone("IST", 5*60*60+30*60)
 // total.
 func declarationsCSV(r api.TaxDeclarationsReport) ([]byte, error) {
 	cols := func(x api.TaxDeclarationsReportRow) []string {
-		return []string{x.Section80C, x.RentYearly, x.D80dd, x.D80ddb, x.D80e, x.D80g, x.HomeLoanInterest, x.Declared}
+		return []string{x.Section80C, x.RentYearly, x.D80dSelf, x.D80dParents, x.D80dd, x.D80ddb, x.D80e, x.D80g, x.Nps, x.HomeLoanInterest, x.Declared}
 	}
 	var a adder
-	totals := make([]int64, 8)
+	totals := make([]int64, 11)
 	rows := make([][]string, 0, len(r.Rows)+1)
 	for _, x := range r.Rows {
 		c := cols(x)
@@ -402,6 +402,6 @@ func declarationsCSV(r api.TaxDeclarationsReport) ([]byte, error) {
 	for _, v := range totals {
 		total = append(total, rupees(v))
 	}
-	return csvfile.Bytes([]string{"Employee code", "Employee", "Submitted", "80C declared", "Rent paid (year)", "80DD", "80DDB", "80E", "80G",
-		"Home loan interest", "Deductions declared"}, append(rows, total)), nil
+	return csvfile.Bytes([]string{"Employee code", "Employee", "Submitted", "80C declared", "Rent paid (year)", "80D self and family", "80D parents",
+		"80DD", "80DDB", "80E", "80G", "NPS 80CCD(1B)", "Home loan interest", "Deductions declared"}, append(rows, total)), nil
 }

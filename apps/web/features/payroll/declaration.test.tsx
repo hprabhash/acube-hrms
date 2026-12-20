@@ -200,6 +200,11 @@ describe("MyDeclaration", () => {
         .getByRole("radio", { name: /Metro city/ })
         .getAttribute("aria-checked"),
     ).toBe("true");
+    // The Income-tax Rules 2026 (reported as rule 279) give 50% in eight cities, Bengaluru among them.
+    expect(screen.getByRole("radio", { name: /Metro city/ }).textContent).toContain(
+      "Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad · 50% of basic",
+    );
+    expect(screen.getByRole("radio", { name: /Other city/ }).textContent).toContain("Any other city · 40% of basic");
     expect(
       screen.getByText("Exempt (lowest of the three)").nextSibling!.textContent,
     ).toContain("₹1,92,000");
@@ -210,6 +215,25 @@ describe("MyDeclaration", () => {
     expect(
       screen.getByRole("heading", { name: "House rent (HRA)" }),
     ).toBeTruthy();
+  });
+
+  it("declares health insurance, NPS and the higher-limit flags (Z-21)", async () => {
+    const f = api();
+    render(<MyDeclaration api={f.api} />);
+    await userEvent.click(await screen.findByRole("button", { name: /Other deductions/ }));
+    await userEvent.type(screen.getByLabelText("Health insurance for yourself, spouse and children amount"), "25000");
+    await userEvent.type(screen.getByLabelText("Health insurance for your parents amount"), "40000");
+    await userEvent.type(screen.getByLabelText("Your own NPS contribution amount"), "50000");
+    await userEvent.click(screen.getByRole("checkbox", { name: "A parent covered is a senior citizen" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "The disability is severe (80% or more)" }));
+    expect(screen.getByRole("checkbox", { name: "The patient is a senior citizen" })).toBeTruthy();
+    // The flags are not amounts: the total counts only the amounts.
+    expect(screen.getByText("Deductions declared").parentElement!.textContent).toContain("₹1,15,000");
+    await userEvent.click(screen.getByRole("button", { name: "Save declaration" }));
+    await waitFor(() => expect(f.calls.some((c) => c.method === "PUT")).toBe(true));
+    const o = (f.calls.find((c) => c.method === "PUT")!.body as { otherDeductions: Record<string, unknown> }).otherDeductions;
+    expect(o).toEqual({ d80dd: z, d80ddb: z, d80e: z, d80g: z, d80dSelf: "25000.00", d80dParents: "40000.00", nps: "50000.00",
+      d80dParentsSenior: true, d80ddSevere: true, d80ddbSenior: false });
   });
 
   it("saves the declaration and submits it to payroll", async () => {
@@ -281,9 +305,11 @@ describe("MyDeclaration", () => {
     await userEvent.click(screen.getByRole("button", { name: /80C investments/ }));
     expect(screen.getByText("₹94,000 more can be claimed")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: /Other deductions/ }));
-    // Codex review: no unverified statutory limits as guidance; these are stored, not applied (KL-104).
+    // Codex review: no statutory limits typed into the screen; the payroll adviser configures them
+    // (Z-21, D-10), and they now count in the estimate and TDS (KL-104 resolved).
     expect(screen.queryByText("Up to ₹1,00,000")).toBeNull();
-    expect(screen.getAllByText("Recorded for payroll; not yet used in the estimate or TDS")).toHaveLength(4);
+    expect(screen.queryByText(/not yet used/)).toBeNull();
+    expect(screen.getAllByText("Counted in the estimate and TDS, within the limit your payroll team configures")).toHaveLength(7);
     await userEvent.click(screen.getByRole("button", { name: /Previous employer/ }));
     await userEvent.click(
       screen.getByRole("button", { name: "Save declaration" }),

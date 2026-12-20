@@ -65,7 +65,7 @@ const declarations = {
   totals: { declared: "200000.00", average80C: "120000.00" },
   rows: [
     { employee: asha, submittedAt: "2026-11-29T05:30:00Z", section80C: "120000.00", rentYearly: "300000.00", d80dd: "0.00", d80ddb: "0.00",
-      d80e: "30000.00", d80g: "0.00", homeLoanInterest: "50000.00", declared: "200000.00" },
+      d80e: "30000.00", d80g: "0.00", d80dSelf: "25000.00", d80dParents: "0.00", nps: "0.00", homeLoanInterest: "50000.00", declared: "225000.00" },
   ],
 };
 const ytd = { employee: asha, taxYear: 2026, months: [month("2026-10", "100000.00", "96800.00", "0.00"), month("2026-11", "100000.00", "96800.00", "0.00")] };
@@ -239,6 +239,11 @@ describe("PayrollReports", () => {
     expect(row.textContent).toContain("₹1,20,000");
     expect(row.textContent).toContain("₹3,00,000");
     expect(row.textContent).toContain("₹30,000");
+    // Z-21: health insurance and NPS have their own columns.
+    expect(screen.getByRole("columnheader", { name: "80D self and family" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "80D parents" })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "NPS 80CCD(1B)" })).toBeTruthy();
+    expect(row.textContent).toContain("₹25,000");
     expect(await axeViolations(container)).toEqual([]);
 
     await exported(calls, { report: "tax_declarations", taxYear: 2026 });

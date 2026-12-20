@@ -69,6 +69,23 @@ describe("statutory rule families", () => {
     ]);
   });
 
+  it("shows the old-regime deduction limits, and a limit an older version lacks as none (Z-21)", () => {
+    const caps = { cap80dd: "75000.00", cap80ddSevere: "125000.00", cap80ddb: "40000.00", cap80ddbSenior: "100000.00",
+      cap80gPercent: "10.00", capNps: "50000.00", capSavingsInterest: "10000.00", capSeniorInterest: "50000.00" };
+    const rows = ruleRows("tax", { cap80c: "150000.00", ...caps });
+    expect(rows).toContainEqual(["Section 80DD limit", "₹75,000"]);
+    expect(rows).toContainEqual(["Section 80DD limit, severe disability", "₹1,25,000"]);
+    expect(rows).toContainEqual(["Section 80DDB limit for a senior patient", "₹1,00,000"]);
+    expect(rows).toContainEqual(["Section 80G: at most this share of income", "10.00%"]);
+    expect(rows).toContainEqual(["NPS 80CCD(1B) limit", "₹50,000"]);
+    expect(rows).toContainEqual(["Savings interest limit (80TTA)", "₹10,000"]);
+    expect(rows).toContainEqual(["Deposit interest limit from 60 (80TTB)", "₹50,000"]);
+    expect(ruleRows("tax", { cap80c: "150000.00" })).toContainEqual(["NPS 80CCD(1B) limit", "None set: no deduction"]);
+    // A limit left out is allowed (no deduction); a malformed one is not.
+    expect(validateRule("tax", { cap80c: "150000.00" })).not.toHaveProperty("capNps");
+    expect(validateRule("tax", { capNps: "50,000" })).toHaveProperty("capNps", "Enter rupees, like 21000.00.");
+  });
+
   it("checks a rule before it is sent", () => {
     expect(validateRule("esi", esi)).toEqual({});
     expect(validateRule("esi", { ...esi, ceiling: "21,000" })).toEqual({ ceiling: "Enter rupees, like 21000.00." });

@@ -133,7 +133,7 @@ func Defaults() *Rules {
 			EligibleWageLimit: Rupees(21000), CalculationFloor: Rupees(7000), MinBP: 833, MaxBP: 2000,
 		}},
 		TaxRules: []TaxRule{{
-			Version: v("2026-04-01", "Income-tax Act 2025 (s.392 TDS, s.202 new regime); Finance Bill 2026 First Schedule (cess, surcharge, old slabs); new-regime slabs, standard deduction and rebate (secondary)", TagSecondary),
+			Version: v("2026-04-01", "Income-tax Act 2025 (s.392 TDS, s.202 new regime); Finance Bill 2026 First Schedule (cess, surcharge, old slabs); new-regime slabs, standard deduction and rebate (secondary); old-regime deductions ss.124(3), 126-129, 133, 153 read on incometaxindia.gov.in 2026-12-20 (Z-21; the site's text may predate Finance Act 2026)", TagSecondary),
 			New: RegimeRule{
 				StandardDeduction: Rupees(75000),
 				Slabs: []Slab{
@@ -162,6 +162,11 @@ func Defaults() *Rules {
 			},
 			CessBP: 400, Cap80C: Rupees(150000), CapHomeLoan: Rupees(200000),
 			Cap80DSelf: Rupees(25000), Cap80DSenior: Rupees(50000),
+			// Z-21 (Z21_STATUTORY_RESEARCH_2026-12-20.md A.1, read on incometaxindia.gov.in): s.127 (80DD)
+			// 75,000 / 1,25,000 severe; s.128 (80DDB) 40,000 / 1,00,000 senior; s.133 (80G) 10% of the
+			// adjusted income; s.124(3) (80CCD(1B)) 50,000; s.153 (80TTA/TTB) 10,000 / 50,000 senior.
+			Cap80DD: Rupees(75000), Cap80DDSevere: Rupees(125000), Cap80DDB: Rupees(40000), Cap80DDBSenior: Rupees(100000),
+			Cap80GPercent: 1000, CapNPS: Rupees(50000), CapSavingsInterest: Rupees(10000), CapSeniorInterest: Rupees(50000),
 		}},
 		NoPANRules: []NoPANRule{{
 			Version: v("2026-04-01", "Income-tax Act 2025 s.397(2)(b)(i), read: the highest of the rate in the provision, the rates in force and 20%; Rule 162(3)(c), read: the same while a PAN is inoperative. Nil below the taxable limit and no cess at 20% come only from CBDT Circular 08/2013 para 4.8.1 under the 1961 Act, not re-issued under the 2025 Act (none found)", TagConflict,
