@@ -304,7 +304,7 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 func breakdown(rules *statutory.Rules, s api.PayrollSettings, tpl structure.Template, classes []string, gross statutory.Paise) (api.SalaryTemplateBreakdown, error) {
 	var r *structure.Reserve
 	if s.CtcIncludesEmployerCosts {
-		x, err := ctcReserve(rules, s, classes, time.Now().UTC())
+		x, err := ctcReserve(rules, s, classes, time.Now().UTC(), false)
 		if err != nil {
 			return api.SalaryTemplateBreakdown{}, err
 		}

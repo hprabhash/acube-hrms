@@ -1276,6 +1276,14 @@ func (Unserved) ReplaceSalaryComponent(context.Context, ReplaceSalaryComponentRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetCtcReview(context.Context, GetCtcReviewRequestObject) (GetCtcReviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ConfirmCtcReview(context.Context, ConfirmCtcReviewRequestObject) (ConfirmCtcReviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

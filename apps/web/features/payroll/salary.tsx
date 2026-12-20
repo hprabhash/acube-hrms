@@ -31,6 +31,9 @@ import {
   addStructure,
   addStructureFromTemplate,
   components,
+  confirmCtcReview,
+  ctcReview,
+  type CtcReview,
   payrollEmployees,
   preview,
   recordSalary,
@@ -81,7 +84,7 @@ const annual = (monthly: string) => {
 const CTC = /^\d{1,10}(\.\d{1,2})?$/;
 
 export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage: boolean }) {
-  const [tab, setTab] = useState<"structures" | "people">("structures");
+  const [tab, setTab] = useState<"structures" | "people" | "review">("structures");
   const [state, reload] = useLoad(() => structures(api), [api]);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -90,6 +93,7 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
           [
             ["structures", "Structures"],
             ["people", "Employees' salaries"],
+            ...(canManage ? ([["review", "After a statutory change"]] as const) : []),
           ] as const
         ).map(([id, label]) => (
           <button
@@ -114,6 +118,8 @@ export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage
           <LoadingRows label="Loading salary structures" />
         ) : state.kind !== "ok" ? (
           <ErrorState message={failMessage(state)} onRetry={reload} />
+        ) : tab === "review" ? (
+          <CtcReviewPanel api={api} />
         ) : tab === "structures" ? (
           <Structures api={api} canManage={canManage} list={state.data} reload={reload} />
         ) : (
@@ -781,3 +787,145 @@ function TemplateDialog({ api, onClose, onSaved }: { api: ApiClient; onClose: ()
     </FormDialog>
   );
 }
+/** CTC salaries after a statutory change (Z-24; owner decision D-16b). A CTC that holds the
+ * employer's costs stays fixed when a ceiling or rate changes, so the gross it leaves changes.
+ * Payroll reviews the salaries the change would revise, picks whom to revise, and confirms in one
+ * step; anyone left out keeps their gross. The API recomputes the list and refuses a stale one. */
+function CtcReviewPanel({ api }: { api: ApiClient }) {
+  const [date, setDate] = useState(today());
+  const [review, setReview] = useState<CtcReview | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    const r = await ctcReview(api, date);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") {
+      setReview(null);
+      return setError(failMessage(r));
+    }
+    setReview(r.data);
+    setPicked(new Set(r.data.data.filter((x) => !x.own).map((x) => x.employee.id)));
+  }
+
+  async function confirm() {
+    if (!review) return;
+    if (reason.trim().length < 3) return setError("Say why the salaries change.");
+    setBusy(true);
+    setError(null);
+    const r = await confirmCtcReview(api, { effectiveFrom: review.effectiveFrom, reason: reason.trim(), employees: [...picked] });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "conflict" && r.code === "review_changed") return setError("The salaries to revise have changed since the review. Review them again.");
+    if (r.kind !== "ok") return setError(failMessage(r));
+    setNotice(`${salariesWord(r.data.revised)} revised from ${formatDate(review.effectiveFrom)}. Anyone left out keeps their gross.`);
+    setReview(null);
+    setReason("");
+  }
+
+  function toggle(id: string) {
+    setPicked((p) => {
+      const n = new Set(p);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+
+  return (
+    <div className="grid gap-4">
+      <p className="text-[13px] text-ac-fg">
+        A CTC that includes the employer&apos;s PF, ESI and gratuity stays fixed when a statutory ceiling or rate changes, so the gross it leaves
+        changes. Review the salaries a change would revise, choose whom to revise, and confirm. Anyone you leave out keeps their gross; their CTC
+        rises to cover the new costs. Take-home is the gross less the employee&apos;s PF and ESI, before professional tax and income tax.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <TextField label="The change takes effect on" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="max-w-[220px]" />
+        <button type="button" className={buttonClass} onClick={load} disabled={busy || !date}>
+          Review
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-[13px] text-ac-danger">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
+          {notice}
+        </p>
+      )}
+      {review &&
+        (review.data.length === 0 ? (
+          <EmptyState title={`No CTC salary changes from ${formatDate(review.effectiveFrom)}.`}>The rules from that date leave every CTC salary&apos;s gross as it is.</EmptyState>
+        ) : (
+          <>
+            <section className={cn(cardClass, "overflow-hidden")}>
+              <ScrollRegion label="CTC salaries table">
+                <table aria-label={`CTC salaries the change would revise from ${formatDate(review.effectiveFrom)}`} className="w-full min-w-[960px] border-collapse text-[13px]">
+                  <thead className="border-b border-ac-border bg-ac-surface-2">
+                    <tr>
+                      <th scope="col" className={thClass}>Revise</th>
+                      <th scope="col" className={thClass}>Employee</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Annual CTC</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Gross now</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Gross after</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Take-home now</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Take-home after</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>CTC if left out</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {review.data.map((x) => (
+                      <tr key={x.employee.id} className="border-b border-ac-border last:border-0">
+                        <td className={tdClass}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Revise ${x.employee.displayName}`}
+                            className="size-4 accent-ac-primary"
+                            checked={picked.has(x.employee.id)}
+                            disabled={x.own}
+                            onChange={() => toggle(x.employee.id)}
+                          />
+                        </td>
+                        <td className={tdClass}>
+                          <span className="grid">
+                            <span className="font-semibold text-ac-fg">{x.employee.displayName}</span>
+                            <span className="text-[12px] text-ac-muted">
+                              {x.employee.employeeCode} · from {formatDate(x.effectiveFrom)}
+                            </span>
+                            {x.own && <span className="text-[12px] text-ac-muted">Your own salary</span>}
+                          </span>
+                        </td>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{money(x.annualCtc)}</td>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{money(x.currentGross)}</td>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{money(x.newGross)}</td>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{money(x.currentTakeHome)}</td>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{money(x.newTakeHome)}</td>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{money(x.ctcIfUnchanged)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            </section>
+            <div className="flex flex-wrap items-end gap-3">
+              <TextField label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="PF wage ceiling raised" className="max-w-[360px]" />
+              <button type="button" className={primaryClass} onClick={confirm} disabled={busy || picked.size === 0}>
+                Revise {salariesWord(picked.size)}
+              </button>
+            </div>
+          </>
+        ))}
+    </div>
+  );
+}
+
+const salariesWord = (n: number) => `${n} ${n === 1 ? "salary" : "salaries"}`;

@@ -580,6 +580,88 @@ employee-salaries:
       "409": *r409
       "422": *r422
 
+ctc-review:
+  get:
+    operationId: getCtcReview
+    tags: [Payroll]
+    summary: CTC salaries a statutory change would revise
+    description: >-
+      Z-24 (owner decision D-16b): a CTC that holds the employer's costs stays fixed when a
+      statutory ceiling or rate changes. Lists every salary in force on the date whose structure
+      holds the employer's costs and whose gross the rules from that date would change: the gross
+      and take-home now and after, and the annual CTC the current gross would cost if left out.
+      Take-home is the gross less the employee's PF and ESI, before professional tax and income tax.
+      People who have left are not listed; the caller's own salary is marked. Reading salaries is
+      audited.
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee_salary.ctc_review_viewed
+    parameters:
+      - name: effectiveFrom
+        in: query
+        required: true
+        description: The date the statutory change takes effect.
+        schema: { type: string, format: date }
+    responses:
+      <<: *guarded
+      "200":
+        description: The salaries the change would revise.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/CtcReview"
+            example:
+              effectiveFrom: "2026-11-01"
+              data:
+                - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+                  salaryId: 00000000-0000-7000-8000-000000000e40
+                  effectiveFrom: "2026-04-01"
+                  annualCtc: "600000.00"
+                  currentGross: "47068.00"
+                  newGross: "46124.00"
+                  currentTakeHome: "45268.00"
+                  newTakeHome: "44324.00"
+                  ctcIfUnchanged: "611328.00"
+                  own: false
+      "422": *r422
+  post:
+    operationId: confirmCtcReview
+    tags: [Payroll]
+    summary: Revise the confirmed CTC salaries
+    description: >-
+      Records a revision from the date for each employee payroll confirms, at the same annual CTC
+      and structure, split by the rules from that date. Each must be on the review as it stands now
+      (409 review_changed: review again); at least one (422 /employees). Nobody revises their own
+      salary (403). Everyone left out keeps their gross. Each revision is audited.
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee_salary.ctc_revised
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/CtcReviewConfirm"
+          example: { effectiveFrom: "2026-11-01", reason: PF wage ceiling raised, employees: [00000000-0000-7000-8000-0000000000a5] }
+    responses:
+      <<: *guarded
+      "201":
+        description: Revised.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/CtcReviewResult"
+            example: { revised: 1 }
+      "409": *r409
+      "422": *r422
+
 me-salary:
   get:
     operationId: listMySalary

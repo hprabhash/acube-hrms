@@ -1081,3 +1081,23 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IM
   - Go integration packages payroll/..., settlement, contract and serve: all ok.
   - vitest: 160 files, 1682 tests passed. tsc and lint: clean.
   - Mocked e2e (payroll pages, settlements pages, payroll setup pages, `--workers=1`): 78 passed.
+
+## Z-24: a CTC under a statutory change, and the disability ESI ceiling (2026-12-20)
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IMP-257, migration 00138).
+
+- **Disclosure.** `app.payroll_esi_disabled` returns only the employees who are persons with a disability, not the PT class, and only to holders of the salary or run permissions across all branches in the caller's company (db 160 checks another company and another permission). The PT class table stays unreadable to salary managers.
+- **Trusting the client.** The confirmation sends only employee IDs. The server works the review out again in the same transaction and refuses anyone not on it (409 `review_changed`), so a stale screen cannot revise a salary the rules no longer change, or at a gross the client computed.
+- **Self-revision.** One's own row is listed but refused on confirm (403), as in a manual revision. The UI leaves it unticked and disables its checkbox.
+- **Concurrency.** Each revision goes through the shared `insertSalary`, with the employee salary lock and the one-revision-per-date check, so a manual revision on the same date racing the bulk one gets 409 `revision_exists` and the whole confirmation rolls back.
+- **Rule dates.** The review splits at the change date by the same `split` a manual revision uses (the PF ceiling in force at the month's end, ESI by contribution period), so the revision equals what recording it by hand would give. The test's first dates were wrong (I assumed the PF ceiling changed in November; 00090 has it from 17 Sep 2026). The test was corrected to the real date; the code was right.
+- **Cost.** The review reads each listed person's salary lines and component classes with a query per person. That is acceptable for a company-sized list on a rare action; there is no N+1 in the monthly run.
+- **Refactor.** `insertSalary` was extracted from `CreateEmployeeSalary` without changing behaviour; TestSalaryWithEmployerCostsInCTC and the salary tests pass.
+- **No findings left open.**
+- **Gates run (2026-12-20).**
+  - The full database suite: 159 of 160 passed. Test 16 failed only on its audit-action allowlist (the two new actions); after adding them it passes alone, and so does 160, on the same schema.
+  - Data dictionary, sqlc, query, permission and audit checks: PASS. Contract checks: PASS.
+  - gofmt and go vet, with and without the integration tag: clean.
+  - Go integration packages, run one at a time after a run was stopped for low memory: payroll, loanplan, structure, payrun, settlement, contract, employees and serve, all ok. TestIdempotentOperationsComeFromTheContract counts confirmCtcReview, an inventory change with a comment.
+  - vitest: 161 files, 1685 tests passed. tsc and lint: clean.
+  - Mocked e2e payroll setup pages, with the new tab, `--workers=1`: 12 passed.

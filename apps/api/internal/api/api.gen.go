@@ -7151,6 +7151,55 @@ type CorrectionStatus string
 // CtcBasis What an annual CTC recorded on a structure stands for (IMP-189; owner decision 2026-12-16 item 7): gross (split whole into earnings; every structure before IMP-189) or with_employer_costs (the employer's PF, ESI where it applies and the gratuity provision are reserved first, and the gross is the rest). Fixed once the structure exists.
 type CtcBasis string
 
+// CtcReview defines model for CtcReview.
+type CtcReview struct {
+	Data          []CtcReviewRow     `json:"data"`
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+}
+
+// CtcReviewConfirm defines model for CtcReviewConfirm.
+type CtcReviewConfirm struct {
+	EffectiveFrom openapi_types.Date   `json:"effectiveFrom"`
+	Employees     []openapi_types.UUID `json:"employees"`
+	Reason        string               `json:"reason"`
+}
+
+// CtcReviewResult defines model for CtcReviewResult.
+type CtcReviewResult struct {
+	Revised int `json:"revised"`
+}
+
+// CtcReviewRow defines model for CtcReviewRow.
+type CtcReviewRow struct {
+	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
+	AnnualCtc Rupees `json:"annualCtc"`
+
+	// CtcIfUnchanged The annual CTC the current gross costs by the new rules, for a person left out.
+	CtcIfUnchanged Rupees `json:"ctcIfUnchanged"`
+
+	// CurrentGross Indian rupees as a decimal string, like "40000.00".
+	CurrentGross Rupees `json:"currentGross"`
+
+	// CurrentTakeHome The current gross less the employee's PF and ESI by the new rules.
+	CurrentTakeHome Rupees `json:"currentTakeHome"`
+
+	// EffectiveFrom The salary in force now is from this date.
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+
+	// NewGross Indian rupees as a decimal string, like "40000.00".
+	NewGross Rupees `json:"newGross"`
+
+	// NewTakeHome Indian rupees as a decimal string, like "40000.00".
+	NewTakeHome Rupees `json:"newTakeHome"`
+
+	// Own The caller's own salary, which they do not revise.
+	Own      bool               `json:"own"`
+	SalaryId openapi_types.UUID `json:"salaryId"`
+}
+
 // CurrentDetails What is on file now, masked (the approver's "old" side).
 type CurrentDetails struct {
 	PanMasked      *string `json:"panMasked"`
@@ -16336,6 +16385,18 @@ type CreateSalaryComponentParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// GetCtcReviewParams defines parameters for GetCtcReview.
+type GetCtcReviewParams struct {
+	// EffectiveFrom The date the statutory change takes effect.
+	EffectiveFrom openapi_types.Date `form:"effectiveFrom" json:"effectiveFrom"`
+}
+
+// ConfirmCtcReviewParams defines parameters for ConfirmCtcReview.
+type ConfirmCtcReviewParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListPayrollReimbursementsParams defines parameters for ListPayrollReimbursements.
 type ListPayrollReimbursementsParams struct {
 	Status *ClaimStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -17157,6 +17218,9 @@ type CreateSalaryComponentJSONRequestBody = SalaryComponentCreate
 
 // ReplaceSalaryComponentJSONRequestBody defines body for ReplaceSalaryComponent for application/json ContentType.
 type ReplaceSalaryComponentJSONRequestBody = SalaryComponentUpdate
+
+// ConfirmCtcReviewJSONRequestBody defines body for ConfirmCtcReview for application/json ContentType.
+type ConfirmCtcReviewJSONRequestBody = CtcReviewConfirm
 
 // ExportPayrollForm130DraftJSONRequestBody defines body for ExportPayrollForm130Draft for application/json ContentType.
 type ExportPayrollForm130DraftJSONRequestBody = Form130DraftRequest
@@ -18637,6 +18701,12 @@ type ServerInterface interface {
 	// ReplaceSalaryComponent Change a salary component
 	// (PUT /payroll/components/{componentId})
 	ReplaceSalaryComponent(w http.ResponseWriter, r *http.Request, componentId openapi_types.UUID)
+	// GetCtcReview CTC salaries a statutory change would revise
+	// (GET /payroll/ctc-review)
+	GetCtcReview(w http.ResponseWriter, r *http.Request, params GetCtcReviewParams)
+	// ConfirmCtcReview Revise the confirmed CTC salaries
+	// (POST /payroll/ctc-review)
+	ConfirmCtcReview(w http.ResponseWriter, r *http.Request, params ConfirmCtcReviewParams)
 	// ListPayrollEmployees Employees with their salary
 	// (GET /payroll/employees)
 	ListPayrollEmployees(w http.ResponseWriter, r *http.Request)
@@ -21072,6 +21142,18 @@ func (_ Unimplemented) CreateSalaryComponent(w http.ResponseWriter, r *http.Requ
 // ReplaceSalaryComponent Change a salary component
 // (PUT /payroll/components/{componentId})
 func (_ Unimplemented) ReplaceSalaryComponent(w http.ResponseWriter, r *http.Request, componentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCtcReview CTC salaries a statutory change would revise
+// (GET /payroll/ctc-review)
+func (_ Unimplemented) GetCtcReview(w http.ResponseWriter, r *http.Request, params GetCtcReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmCtcReview Revise the confirmed CTC salaries
+// (POST /payroll/ctc-review)
+func (_ Unimplemented) ConfirmCtcReview(w http.ResponseWriter, r *http.Request, params ConfirmCtcReviewParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32505,6 +32587,80 @@ func (siw *ServerInterfaceWrapper) ReplaceSalaryComponent(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetCtcReview operation middleware
+func (siw *ServerInterfaceWrapper) GetCtcReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCtcReviewParams
+
+	// ------------- Required query parameter "effectiveFrom" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "effectiveFrom", r.URL.Query(), &params.EffectiveFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "effectiveFrom"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "effectiveFrom", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCtcReview(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmCtcReview operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmCtcReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConfirmCtcReviewParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmCtcReview(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPayrollEmployees operation middleware
 func (siw *ServerInterfaceWrapper) ListPayrollEmployees(w http.ResponseWriter, r *http.Request) {
 
@@ -38827,6 +38983,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/salary-preview", wrapper.PreviewSalary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/ctc-review", wrapper.GetCtcReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/ctc-review", wrapper.ConfirmCtcReview)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/payslips", wrapper.ListMyPayslips)
@@ -105521,6 +105683,416 @@ func (response ReplaceSalaryComponentdefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type GetCtcReviewRequestObject struct {
+	Params GetCtcReviewParams
+}
+
+type GetCtcReviewResponseObject interface {
+	VisitGetCtcReviewResponse(w http.ResponseWriter) error
+}
+
+type GetCtcReview200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetCtcReview200JSONResponse struct {
+	Body    CtcReview
+	Headers GetCtcReview200ResponseHeaders
+}
+
+func (response GetCtcReview200JSONResponse) VisitGetCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCtcReview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCtcReview401ApplicationProblemPlusJSONResponse) VisitGetCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCtcReview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetCtcReview403ApplicationProblemPlusJSONResponse) VisitGetCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCtcReview422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetCtcReview422ApplicationProblemPlusJSONResponse) VisitGetCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCtcReview429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetCtcReview429ApplicationProblemPlusJSONResponse) VisitGetCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCtcReviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetCtcReviewdefaultApplicationProblemPlusJSONResponse) VisitGetCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReviewRequestObject struct {
+	Params ConfirmCtcReviewParams
+	Body   *ConfirmCtcReviewJSONRequestBody
+}
+
+type ConfirmCtcReviewResponseObject interface {
+	VisitConfirmCtcReviewResponse(w http.ResponseWriter) error
+}
+
+type ConfirmCtcReview201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ConfirmCtcReview201JSONResponse struct {
+	Body    CtcReviewResult
+	Headers ConfirmCtcReview201ResponseHeaders
+}
+
+func (response ConfirmCtcReview201JSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmCtcReview401ApplicationProblemPlusJSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmCtcReview403ApplicationProblemPlusJSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReview409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmCtcReview409ApplicationProblemPlusJSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReview422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmCtcReview422ApplicationProblemPlusJSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReview429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmCtcReview429ApplicationProblemPlusJSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmCtcReviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ConfirmCtcReviewdefaultApplicationProblemPlusJSONResponse) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPayrollEmployeesRequestObject struct {
 }
 
@@ -144000,6 +144572,12 @@ type StrictServerInterface interface {
 	// ReplaceSalaryComponent Change a salary component
 	// (PUT /payroll/components/{componentId})
 	ReplaceSalaryComponent(ctx context.Context, request ReplaceSalaryComponentRequestObject) (ReplaceSalaryComponentResponseObject, error)
+	// GetCtcReview CTC salaries a statutory change would revise
+	// (GET /payroll/ctc-review)
+	GetCtcReview(ctx context.Context, request GetCtcReviewRequestObject) (GetCtcReviewResponseObject, error)
+	// ConfirmCtcReview Revise the confirmed CTC salaries
+	// (POST /payroll/ctc-review)
+	ConfirmCtcReview(ctx context.Context, request ConfirmCtcReviewRequestObject) (ConfirmCtcReviewResponseObject, error)
 	// ListPayrollEmployees Employees with their salary
 	// (GET /payroll/employees)
 	ListPayrollEmployees(ctx context.Context, request ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error)
@@ -153613,6 +154191,65 @@ func (sh *strictHandler) ReplaceSalaryComponent(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReplaceSalaryComponentResponseObject); ok {
 		if err := validResponse.VisitReplaceSalaryComponentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCtcReview operation middleware
+func (sh *strictHandler) GetCtcReview(w http.ResponseWriter, r *http.Request, params GetCtcReviewParams) {
+	var request GetCtcReviewRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCtcReview(ctx, request.(GetCtcReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCtcReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCtcReviewResponseObject); ok {
+		if err := validResponse.VisitGetCtcReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmCtcReview operation middleware
+func (sh *strictHandler) ConfirmCtcReview(w http.ResponseWriter, r *http.Request, params ConfirmCtcReviewParams) {
+	var request ConfirmCtcReviewRequestObject
+
+	request.Params = params
+
+	var body ConfirmCtcReviewJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmCtcReview(ctx, request.(ConfirmCtcReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmCtcReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmCtcReviewResponseObject); ok {
+		if err := validResponse.VisitConfirmCtcReviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

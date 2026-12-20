@@ -2694,6 +2694,22 @@ Object.assign(LISTS, {
           : { id: id(1780 + i), effectiveFrom: "2026-04-01", annualCtc: i === 0 ? "3600000.00" : "780000.00", monthlyCtc: i === 0 ? "300000.00" : "65000.00", structure: { id: id(1770), name: "Standard salaried staff across all delivery centres" } },
     })),
   },
+  // Z-24 (D-16b): CTC salaries a statutory change would revise, with the long name and one's own.
+  "/api/v1/payroll/ctc-review": {
+    effectiveFrom: "2026-09-17",
+    data: PAY_PEOPLE.map((p, i) => ({
+      employee: { id: p.id, employeeCode: p.code, displayName: p.name },
+      salaryId: id(1790 + i),
+      effectiveFrom: "2026-04-01",
+      annualCtc: "600000.00",
+      currentGross: "47068.00",
+      newGross: "46124.00",
+      currentTakeHome: "45268.00",
+      newTakeHome: "44324.00",
+      ctcIfUnchanged: "611328.00",
+      own: i === 2,
+    })),
+  },
   // Tax declarations (IMP-106): an old-regime draft with the 80C limit passed, the estimate,
   // and payroll's list with every status and the long name.
   "/api/v1/me/tax-declaration": {

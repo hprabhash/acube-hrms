@@ -6826,3 +6826,31 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - **Approval.** It refuses an adjustment or arrears another run has made since (409 `leave_adjusted`, `arrears_changed`).
 - **DEFAULT (D-10, for the adviser).** No run follows a settlement, so what half the final month's net cannot take is shown as receivable ("Receivable: late unpaid leave and excess salary not recovered"), as the notice shortfall is. Payroll recovers it outside the run.
 - **Tests.** settlement z23f_adjust_test.go (red first); db 159 (red before 00137); Go TestSettlementSettlesLateLeaveAndADecrease.
+
+## IMP-257: Z-24, a CTC under a statutory change, and the disability ESI ceiling (D-16b; KL-140, KL-143); DECIDED
+
+- **Source.** Owner decision D-16b, 2026-12-20:
+  - CTC holds the employer's EPF and EPS, the employer's ESI where covered, and the gratuity provision; EDLI and the PF admin charge stay outside CTC.
+  - When a statutory ceiling or rate changes, the CTC stays fixed. The system lists every affected CTC-basis salary with the old and new gross and take-home. Payroll confirms the revisions in one step, from the change date, and nothing changes without that confirmation. Payroll may leave people out; they keep their gross while their CTC rises.
+  - The ₹25,000 ESI ceiling for a person with a disability is used.
+- **Built.**
+  - **Disability.** Recording a salary on a with-employer-costs structure reserves the employer's ESI to the disability ceiling when the employee is a person with a disability. The ESI rule's `DisabledCeiling` is a dated, provisional value.
+    - Whoever records salaries learns only that fact, through `app.payroll_esi_disabled` (00138). It is taken from the professional-tax class "disability", which the run already uses for ESI.
+    - The salary preview is not for a person, so it uses the general ceiling.
+  - **The review.** `GET /payroll/ctc-review?effectiveFrom=` lists every salary that is in force on the date, on a structure that holds the employer's costs, from before the date, for a person who has not left, and whose gross the rules from that date would change. For each it shows:
+    - The gross and take-home now and after. Take-home is the gross less the employee's PF and ESI by the new rules, before professional tax and income tax.
+    - The annual CTC the current gross would cost if left out.
+    - The caller's own salary, marked.
+  - **Confirming.** `POST /payroll/ctc-review` names the people payroll confirms.
+    - The server works the list out again and refuses anyone not on it (409 `review_changed`), at least one is needed (422), and nobody revises their own salary (403).
+    - Each revision is a new salary from the date, at the same CTC and structure, split by the rules from the date, through the same insert as a manual revision (one per date, under the salary lock).
+    - The review is audited as `employee_salary.ctc_review_viewed`, and each revision as `employee_salary.ctc_revised`.
+  - **Web.** Salary structures gains a tab, "After a statutory change", for those who manage salaries. It has the date, the table with a checkbox for each person (everyone but oneself picked), the reason and "Revise N salaries".
+- **DEFAULT (D-10, for the adviser).**
+  - A person left out is not revised. The stored CTC stays, and the review shows what their gross now costs.
+  - Take-home in the review leaves out professional tax and income tax.
+  - The change date is entered by payroll. The listed rules are the dated statutory values; the PF wage ceiling of ₹25,000 is from 17 Sep 2026 (00090).
+- **Tests.**
+  - db 160 (red before 00138); the catalogue fingerprint is 615.
+  - Go TestCTCSalaryUsesTheDisabilityESICeiling (seen red with the ceiling off) and TestCTCReviewAfterAStatutoryChange (red before the route existed).
+  - Web ctc-review.test.tsx (red first).

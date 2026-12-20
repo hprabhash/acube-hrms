@@ -413,6 +413,8 @@ paths:
     $ref: paths/payroll.yaml#/structure
   /payroll/salary-preview:
     $ref: paths/payroll.yaml#/preview
+  /payroll/ctc-review:
+    $ref: paths/payroll.yaml#/ctc-review
   /me/payslips:
     $ref: paths/payroll.yaml#/me-payslips
   /me/payslips/{lineId}:

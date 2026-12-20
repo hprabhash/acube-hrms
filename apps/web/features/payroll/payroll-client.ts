@@ -137,6 +137,13 @@ export const addStructureFromTemplate = (api: ApiClient, body: Schemas["SalaryTe
   call<SalaryTemplateResult>(() => api.POST("/payroll/salary-structures/from-template", { params: { header: key() }, body }));
 export const preview = (api: ApiClient, body: Schemas["SalaryPreviewRequest"]) =>
   call<SalaryPreview>(() => api.POST("/payroll/salary-preview", { body }));
+/** CTC salaries a statutory change would revise, and their confirmation (Z-24, D-16b). */
+export type CtcReview = Schemas["CtcReview"];
+export type CtcReviewRow = Schemas["CtcReviewRow"];
+export const ctcReview = (api: ApiClient, effectiveFrom: string) =>
+  call<CtcReview>(() => api.GET("/payroll/ctc-review", { params: { query: { effectiveFrom } } }));
+export const confirmCtcReview = (api: ApiClient, body: Schemas["CtcReviewConfirm"]) =>
+  call<Schemas["CtcReviewResult"]>(() => api.POST("/payroll/ctc-review", { params: { header: key() }, body }));
 export const payrollEmployees = async (api: ApiClient) => list<PayrollEmployee>(await call(() => api.GET("/payroll/employees")));
 export const salaries = async (api: ApiClient, employeeId: string) =>
   list<EmployeeSalary>(await call(() => api.GET("/employees/{employeeId}/salaries", { params: { path: { employeeId } } })));

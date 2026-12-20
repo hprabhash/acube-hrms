@@ -20644,6 +20644,175 @@
     }
    }
   },
+  "/payroll/ctc-review": {
+   "get": {
+    "operationId": "getCtcReview",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "CTC salaries a statutory change would revise",
+    "description": "Z-24 (owner decision D-16b): a CTC that holds the employer's costs stays fixed when a statutory ceiling or rate changes. Lists every salary in force on the date whose structure holds the employer's costs and whose gross the rules from that date would change: the gross and take-home now and after, and the annual CTC the current gross would cost if left out. Take-home is the gross less the employee's PF and ESI, before professional tax and income tax. People who have left are not listed; the caller's own salary is marked. Reading salaries is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee_salary.ctc_review_viewed",
+    "parameters": [
+     {
+      "name": "effectiveFrom",
+      "in": "query",
+      "required": true,
+      "description": "The date the statutory change takes effect.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The salaries the change would revise.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CtcReview"
+        },
+        "example": {
+         "effectiveFrom": "2026-11-01",
+         "data": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "salaryId": "00000000-0000-7000-8000-000000000e40",
+           "effectiveFrom": "2026-04-01",
+           "annualCtc": "600000.00",
+           "currentGross": "47068.00",
+           "newGross": "46124.00",
+           "currentTakeHome": "45268.00",
+           "newTakeHome": "44324.00",
+           "ctcIfUnchanged": "611328.00",
+           "own": false
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "confirmCtcReview",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Revise the confirmed CTC salaries",
+    "description": "Records a revision from the date for each employee payroll confirms, at the same annual CTC and structure, split by the rules from that date. Each must be on the review as it stands now (409 review_changed: review again); at least one (422 /employees). Nobody revises their own salary (403). Everyone left out keeps their gross. Each revision is audited.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee_salary.ctc_revised",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CtcReviewConfirm"
+       },
+       "example": {
+        "effectiveFrom": "2026-11-01",
+        "reason": "PF wage ceiling raised",
+        "employees": [
+         "00000000-0000-7000-8000-0000000000a5"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Revised.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CtcReviewResult"
+        },
+        "example": {
+         "revised": 1
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/payslips": {
    "get": {
     "operationId": "listMyPayslips",
@@ -61861,6 +62030,123 @@
       "items": {
        "$ref": "#/components/schemas/SalaryLine"
       }
+     }
+    }
+   },
+   "CtcReviewRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employee",
+     "salaryId",
+     "effectiveFrom",
+     "annualCtc",
+     "currentGross",
+     "newGross",
+     "currentTakeHome",
+     "newTakeHome",
+     "ctcIfUnchanged",
+     "own"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "salaryId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date",
+      "description": "The salary in force now is from this date."
+     },
+     "annualCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "currentGross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "newGross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "currentTakeHome": {
+      "$ref": "#/components/schemas/Rupees",
+      "description": "The current gross less the employee's PF and ESI by the new rules."
+     },
+     "newTakeHome": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "ctcIfUnchanged": {
+      "$ref": "#/components/schemas/Rupees",
+      "description": "The annual CTC the current gross costs by the new rules, for a person left out."
+     },
+     "own": {
+      "type": "boolean",
+      "description": "The caller's own salary, which they do not revise."
+     }
+    }
+   },
+   "CtcReview": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "effectiveFrom",
+     "data"
+    ],
+    "properties": {
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "data": {
+      "type": "array",
+      "maxItems": 10000,
+      "items": {
+       "$ref": "#/components/schemas/CtcReviewRow"
+      }
+     }
+    }
+   },
+   "CtcReviewConfirm": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "effectiveFrom",
+     "reason",
+     "employees"
+    ],
+    "properties": {
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+     },
+     "employees": {
+      "type": "array",
+      "maxItems": 10000,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    }
+   },
+   "CtcReviewResult": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "revised"
+    ],
+    "properties": {
+     "revised": {
+      "type": "integer",
+      "minimum": 0
      }
     }
    },

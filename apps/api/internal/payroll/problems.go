@@ -15,6 +15,8 @@ func (x problem) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseW
 func (x problem) VisitGetSalaryStructureResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitReplaceSalaryStructureResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitPreviewSalaryResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitGetCtcReviewResponse(w http.ResponseWriter) error            { return x.Write(w) }
+func (x problem) VisitConfirmCtcReviewResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitListEmployeeSalariesResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitCreateEmployeeSalaryResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitListMySalaryResponse(w http.ResponseWriter) error            { return x.Write(w) }

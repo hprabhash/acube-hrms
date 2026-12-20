@@ -378,6 +378,49 @@ SalaryPreviewRequest:
       type: string
       format: date
       description: Optional; the date whose statutory values (the PF wage ceiling, ESI) apply. Today when not given.
+CtcReviewRow:
+  type: object
+  additionalProperties: false
+  required: [employee, salaryId, effectiveFrom, annualCtc, currentGross, newGross, currentTakeHome, newTakeHome, ctcIfUnchanged, own]
+  properties:
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    salaryId: { type: string, format: uuid }
+    effectiveFrom: { type: string, format: date, description: "The salary in force now is from this date." }
+    annualCtc: { $ref: "#/Rupees" }
+    currentGross: { $ref: "#/Rupees" }
+    newGross: { $ref: "#/Rupees" }
+    currentTakeHome: { $ref: "#/Rupees", description: "The current gross less the employee's PF and ESI by the new rules." }
+    newTakeHome: { $ref: "#/Rupees" }
+    ctcIfUnchanged: { $ref: "#/Rupees", description: "The annual CTC the current gross costs by the new rules, for a person left out." }
+    own: { type: boolean, description: "The caller's own salary, which they do not revise." }
+CtcReview:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, data]
+  properties:
+    effectiveFrom: { type: string, format: date }
+    data:
+      type: array
+      maxItems: 10000
+      items: { $ref: "#/CtcReviewRow" }
+CtcReviewConfirm:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, reason, employees]
+  properties:
+    effectiveFrom: { type: string, format: date }
+    reason: { type: string, minLength: 3, maxLength: 300 }
+    employees:
+      type: array
+      maxItems: 10000
+      uniqueItems: true
+      items: { type: string, format: uuid }
+CtcReviewResult:
+  type: object
+  additionalProperties: false
+  required: [revised]
+  properties:
+    revised: { type: integer, minimum: 0 }
 SalaryLine:
   type: object
   required: [componentId, code, name, monthly]

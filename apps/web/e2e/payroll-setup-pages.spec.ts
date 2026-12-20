@@ -43,4 +43,13 @@ test("salary structures and employees' salaries", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Salary revision for Ravi Shankar" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-revision.png` });
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  // Z-24 (D-16b): the CTC salaries a statutory change would revise.
+  await main.getByRole("tab", { name: "After a statutory change" }).click();
+  await main.getByRole("button", { name: "Review" }).click();
+  await expect(main.getByRole("table", { name: /CTC salaries the change would revise/ })).toContainText("₹46,124");
+  await expect(main.getByRole("button", { name: /Revise \d+ salar/ })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-ctc-review.png`, fullPage: true });
 });

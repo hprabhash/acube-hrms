@@ -648,7 +648,7 @@ type splitCTC struct {
 
 // split works out the monthly lines of a CTC by a stored structure, by the statutory values for the
 // month of the effective date when the CTC holds the employer's costs.
-func split(ctx context.Context, tx db.Tx, structureID openapi_types.UUID, ctc string, requireActive bool, on time.Time) (splitCTC, error) {
+func split(ctx context.Context, tx db.Tx, structureID openapi_types.UUID, ctc string, requireActive bool, on time.Time, disabled bool) (splitCTC, error) {
 	annual, err := ParseDecimal(ctc)
 	if err != nil || annual <= 0 {
 		return splitCTC{}, module.Invalid("/annualCtc", "format", "Give the annual CTC in rupees, above zero.")
@@ -676,7 +676,7 @@ func split(ctx context.Context, tx db.Tx, structureID openapi_types.UUID, ctc st
 	var amounts []structure.Amount
 	if s.CtcBasis == api.WithEmployerCosts {
 		var d structure.Derived
-		d, err = deriveGross(ctx, tx, s, lines, statutory.Paise(annual), on)
+		d, err = deriveGross(ctx, tx, s, lines, statutory.Paise(annual), on, disabled)
 		amounts, out.gross, out.pf, out.esi, out.gratuity, out.rounds = d.Amounts, d.Gross, d.EmployerPF, d.EmployerESI, d.Gratuity, d.Rounding
 	} else {
 		amounts, err = structure.Split(statutory.Paise(annual), lines)
@@ -714,7 +714,9 @@ func (h *Handlers) PreviewSalary(ctx context.Context, req api.PreviewSalaryReque
 		if req.Body.EffectiveFrom != nil {
 			on = req.Body.EffectiveFrom.Time
 		}
-		x, err := split(ctx, tx, req.Body.StructureId, req.Body.AnnualCtc, false, on)
+		// The preview is not for a person: the general ESI ceiling (a person with a disability is split by
+		// their own when the salary is recorded, Z-24).
+		x, err := split(ctx, tx, req.Body.StructureId, req.Body.AnnualCtc, false, on, false)
 		if err != nil {
 			return err
 		}
@@ -842,36 +844,17 @@ func (h *Handlers) CreateEmployeeSalary(ctx context.Context, req api.CreateEmplo
 		if in.EffectiveFrom.Before(joined) {
 			return module.Invalid("/effectiveFrom", "before_joining", "The date is on or after their joining date.")
 		}
-		x, err := split(ctx, tx, in.StructureId, in.AnnualCtc, true, in.EffectiveFrom.Time)
+		disabled, err := esiDisabled(ctx, tx, []openapi_types.UUID{req.EmployeeId})
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('employee-salary:' || $1::text, 0))`, req.EmployeeId); err != nil {
+		x, err := split(ctx, tx, in.StructureId, in.AnnualCtc, true, in.EffectiveFrom.Time, disabled[req.EmployeeId])
+		if err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_salaries WHERE employee_id = $1 AND effective_from = $2)`,
-			req.EmployeeId, in.EffectiveFrom.Time).Scan(&exists); err != nil {
+		id, err := insertSalary(ctx, tx, b, req.EmployeeId, in.EffectiveFrom.Time, in.StructureId, reason, x)
+		if err != nil {
 			return err
-		}
-		if exists {
-			return module.Conflict("revision_exists", "A revision from this date is already recorded. Choose another date.")
-		}
-		var id openapi_types.UUID
-		// The basis and the employer's costs are stored with the salary (00078): the database works out
-		// monthly_gross from them and keeps the basis the structure's.
-		if err := tx.QueryRow(ctx, `INSERT INTO employee_salaries (tenant_id, employee_id, effective_from, annual_ctc, structure_id, reason,
-			ctc_basis, employer_pf, employer_esi, gratuity_provision, ctc_rounding)
-			VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8::numeric, $9::numeric, $10::numeric, $11::numeric) RETURNING id`,
-			b.TenantID, req.EmployeeId, in.EffectiveFrom.Time, x.annual.String(), in.StructureId, reason,
-			string(x.basis), x.pf.String(), x.esi.String(), x.gratuity.String(), x.rounds.String()).Scan(&id); err != nil {
-			return err
-		}
-		for _, l := range x.lines {
-			if _, err := tx.Exec(ctx, `INSERT INTO employee_salary_lines (tenant_id, salary_id, component_id, monthly_amount) VALUES ($1, $2, $3, $4::numeric)`,
-				b.TenantID, id, l.ComponentId, l.Monthly); err != nil {
-				return err
-			}
 		}
 		list, err := readSalaries(ctx, tx, req.EmployeeId, &id)
 		if err != nil {
@@ -885,6 +868,39 @@ func (h *Handlers) CreateEmployeeSalary(ctx context.Context, req api.CreateEmplo
 	}
 	return api.CreateEmployeeSalary201JSONResponse{Body: out, Headers: api.CreateEmployeeSalary201ResponseHeaders{
 		ETag: module.Ptr(fmt.Sprintf(`"%s"`, out.Id)), Location: module.Location("/employees/%s/salaries", req.EmployeeId)}}, nil
+}
+
+// insertSalary records a salary revision split as x, one per employee and date (409 revision_exists),
+// under the employee's salary lock.
+func insertSalary(ctx context.Context, tx db.Tx, b db.Binding, employee openapi_types.UUID, from time.Time, structureID openapi_types.UUID, reason string, x splitCTC) (openapi_types.UUID, error) {
+	var id openapi_types.UUID
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('employee-salary:' || $1::text, 0))`, employee); err != nil {
+		return id, err
+	}
+	var exists bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employee_salaries WHERE employee_id = $1 AND effective_from = $2)`,
+		employee, from).Scan(&exists); err != nil {
+		return id, err
+	}
+	if exists {
+		return id, module.Conflict("revision_exists", "A revision from this date is already recorded. Choose another date.")
+	}
+	// The basis and the employer's costs are stored with the salary (00078): the database works out
+	// monthly_gross from them and keeps the basis the structure's.
+	if err := tx.QueryRow(ctx, `INSERT INTO employee_salaries (tenant_id, employee_id, effective_from, annual_ctc, structure_id, reason,
+		ctc_basis, employer_pf, employer_esi, gratuity_provision, ctc_rounding)
+		VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8::numeric, $9::numeric, $10::numeric, $11::numeric) RETURNING id`,
+		b.TenantID, employee, from, x.annual.String(), structureID, reason,
+		string(x.basis), x.pf.String(), x.esi.String(), x.gratuity.String(), x.rounds.String()).Scan(&id); err != nil {
+		return id, err
+	}
+	for _, l := range x.lines {
+		if _, err := tx.Exec(ctx, `INSERT INTO employee_salary_lines (tenant_id, salary_id, component_id, monthly_amount) VALUES ($1, $2, $3, $4::numeric)`,
+			b.TenantID, id, l.ComponentId, l.Monthly); err != nil {
+			return id, err
+		}
+	}
+	return id, nil
 }
 
 func (h *Handlers) ListMySalary(ctx context.Context, _ api.ListMySalaryRequestObject) (api.ListMySalaryResponseObject, error) {

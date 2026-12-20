@@ -5343,6 +5343,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/ctc-review": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * CTC salaries a statutory change would revise
+         * @description Z-24 (owner decision D-16b): a CTC that holds the employer's costs stays fixed when a statutory ceiling or rate changes. Lists every salary in force on the date whose structure holds the employer's costs and whose gross the rules from that date would change: the gross and take-home now and after, and the annual CTC the current gross would cost if left out. Take-home is the gross less the employee's PF and ESI, before professional tax and income tax. People who have left are not listed; the caller's own salary is marked. Reading salaries is audited.
+         */
+        readonly get: operations["getCtcReview"];
+        readonly put?: never;
+        /**
+         * Revise the confirmed CTC salaries
+         * @description Records a revision from the date for each employee payroll confirms, at the same annual CTC and structure, split by the rules from that date. Each must be on the review as it stands now (409 review_changed: review again); at least one (422 /employees). Nobody revises their own salary (403). Everyone left out keeps their gross. Each revision is audited.
+         */
+        readonly post: operations["confirmCtcReview"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/employees": {
         readonly parameters: {
             readonly query?: never;
@@ -10105,6 +10129,40 @@ export type components = {
          * @enum {string}
          */
         readonly CtcBasis: "gross" | "with_employer_costs";
+        readonly CtcReview: {
+            readonly data: readonly components["schemas"]["CtcReviewRow"][];
+            /** Format: date */
+            readonly effectiveFrom: string;
+        };
+        readonly CtcReviewConfirm: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employees: readonly string[];
+            readonly reason: string;
+        };
+        readonly CtcReviewResult: {
+            readonly revised: number;
+        };
+        readonly CtcReviewRow: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            /** @description The annual CTC the current gross costs by the new rules, for a person left out. */
+            readonly ctcIfUnchanged: components["schemas"]["Rupees"];
+            readonly currentGross: components["schemas"]["Rupees"];
+            /** @description The current gross less the employee's PF and ESI by the new rules. */
+            readonly currentTakeHome: components["schemas"]["Rupees"];
+            /**
+             * Format: date
+             * @description The salary in force now is from this date.
+             */
+            readonly effectiveFrom: string;
+            readonly employee: components["schemas"]["PersonRef"];
+            readonly newGross: components["schemas"]["Rupees"];
+            readonly newTakeHome: components["schemas"]["Rupees"];
+            /** @description The caller's own salary, which they do not revise. */
+            readonly own: boolean;
+            /** Format: uuid */
+            readonly salaryId: string;
+        };
         /** @description What is on file now, masked (the approver's "old" side). */
         readonly CurrentDetails: {
             readonly panMasked: string | null;
@@ -36675,6 +36733,106 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getCtcReview: {
+        readonly parameters: {
+            readonly query: {
+                /** @description The date the statutory change takes effect. */
+                readonly effectiveFrom: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The salaries the change would revise. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "effectiveFrom": "2026-11-01",
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "salaryId": "00000000-0000-7000-8000-000000000e40",
+                     *           "effectiveFrom": "2026-04-01",
+                     *           "annualCtc": "600000.00",
+                     *           "currentGross": "47068.00",
+                     *           "newGross": "46124.00",
+                     *           "currentTakeHome": "45268.00",
+                     *           "newTakeHome": "44324.00",
+                     *           "ctcIfUnchanged": "611328.00",
+                     *           "own": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CtcReview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly confirmCtcReview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "effectiveFrom": "2026-11-01",
+                 *       "reason": "PF wage ceiling raised",
+                 *       "employees": [
+                 *         "00000000-0000-7000-8000-0000000000a5"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CtcReviewConfirm"];
+            };
+        };
+        readonly responses: {
+            /** @description Revised. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "revised": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CtcReviewResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];

@@ -25,7 +25,9 @@ import (
 // the structure's lines, in their order.
 // IMP-187: rules carry the company's PF wage ceiling; a month in which the ceiling changes reserves on
 // the month-end ceiling for the whole month (the run splits it).
-func ctcReserve(rules *statutory.Rules, s api.PayrollSettings, classes []string, on time.Time) (structure.Reserve, error) {
+// Z-24 (D-16b): disabled says the employee is a person with a disability, covered by ESI to its own
+// ceiling (₹25,000, D-10).
+func ctcReserve(rules *statutory.Rules, s api.PayrollSettings, classes []string, on time.Time, disabled bool) (structure.Reserve, error) {
 	gratuity, err := percentBP(s.GratuityPercent, "/gratuityPercent")
 	if err != nil {
 		return structure.Reserve{}, err
@@ -63,7 +65,7 @@ func ctcReserve(rules *statutory.Rules, s api.PayrollSettings, classes []string,
 	}
 	if esi {
 		from, _ := statutory.ESIPeriod(end)
-		r.Covered = func(gross statutory.Paise) (bool, error) { return rules.ESICovered(gross, false, from) }
+		r.Covered = func(gross statutory.Paise) (bool, error) { return rules.ESICovered(gross, disabled, from) }
 	}
 	return r, nil
 }
@@ -96,7 +98,7 @@ func lineClasses(ctx context.Context, tx db.Tx, s api.SalaryStructure) ([]string
 
 // deriveGross splits an annual CTC on a with-employer-costs structure, by the company's settings and
 // the rules for the month of the effective date.
-func deriveGross(ctx context.Context, tx db.Tx, s api.SalaryStructure, lines []structure.Line, annual statutory.Paise, on time.Time) (structure.Derived, error) {
+func deriveGross(ctx context.Context, tx db.Tx, s api.SalaryStructure, lines []structure.Line, annual statutory.Paise, on time.Time, disabled bool) (structure.Derived, error) {
 	settings, err := readSettings(ctx, tx)
 	if err != nil {
 		return structure.Derived{}, err
@@ -109,7 +111,7 @@ func deriveGross(ctx context.Context, tx db.Tx, s api.SalaryStructure, lines []s
 	if err != nil {
 		return structure.Derived{}, err
 	}
-	r, err := ctcReserve(rules, settings, classes, on)
+	r, err := ctcReserve(rules, settings, classes, on, disabled)
 	if err != nil {
 		return structure.Derived{}, err
 	}
