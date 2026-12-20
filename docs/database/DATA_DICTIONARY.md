@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00128
+- **Schema version:** migration 00129
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 173 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 607 functions of schema `app`.
+- **Contents:** 174 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 607 functions of schema `app`.
 
 ## Conventions
 
@@ -5220,6 +5220,39 @@ Triggers:
 
 - `tax_proof_events_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_proof_events FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `tax_proof_events_no_truncate`: `BEFORE TRUNCATE ON public.tax_proof_events FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `tax_proof_reminders`
+
+Z-21g (KL-112): each reminder payroll sent to the people whose tax proofs were outstanding: the tax year, how many people, who and when. Append-only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (recipients, sent_by, tax_year, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default             |
+| ------------ | -------------------------- | ---- | ------------------- |
+| `id`         | `uuid`                     | no   | `uuidv7()`          |
+| `tenant_id`  | `uuid`                     | no   |                     |
+| `tax_year`   | `integer`                  | no   |                     |
+| `recipients` | `integer`                  | no   |                     |
+| `sent_by`    | `uuid`                     | no   |                     |
+| `sent_at`    | `timestamp with time zone` | no   | `clock_timestamp()` |
+
+Constraints and indexes:
+
+- Primary key `tax_proof_reminders_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_proof_reminders_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_proof_reminders_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_proof_reminders_tenant_id_sent_by_fkey`: `FOREIGN KEY (tenant_id, sent_by) REFERENCES users(tenant_id, id)`
+- Check `tax_proof_reminders_recipients_check`: `CHECK ((recipients >= 0))`
+- Check `tax_proof_reminders_tax_year_check`: `CHECK (((tax_year >= 2000) AND (tax_year <= 2100)))`
+- Index `tax_proof_reminders_year_idx`: `btree (tenant_id, tax_year, sent_at DESC)`
+
+Row-level security policies:
+
+- `tax_proof_reminders_insert` (restrictive, INSERT, to acube_app); with check `((sent_by = app.current_user_id()) AND app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tax_proof_reminders_select` (restrictive, SELECT, to acube_app); using `app.bound_user_reads_declarations()`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ## Loans and advances
 

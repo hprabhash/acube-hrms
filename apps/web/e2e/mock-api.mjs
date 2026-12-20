@@ -3627,6 +3627,8 @@ Object.assign(LISTS, {
     taxYear: 2026, proofsDue: "2027-02-15",
     counts: { submitted: 4, needsInfo: 1, verified: 1, rejected: 1, toReview: 5, done: 2, all: 7 },
     oldestSubmittedAt: "2026-12-04T05:30:00Z",
+    outstanding: 22,
+    lastReminder: { at: "2026-12-12T05:30:00Z", recipients: 24, by: { id: "01937000-0000-7000-8000-0000000d0163", name: "Lakshmi Sundaram" } },
     data: TP_ROWS.map(tpRow),
   },
   ...Object.fromEntries(TP_ROWS.map((r) => [`/api/v1/payroll/tax-proofs/${r.proof.id}`, tpDetail(r)])),

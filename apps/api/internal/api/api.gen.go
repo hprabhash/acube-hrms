@@ -13955,16 +13955,34 @@ type TaxProofParticularsMissing string
 // TaxProofParticularsParty defines model for TaxProofParticulars.Party.
 type TaxProofParticularsParty string
 
+// TaxProofPush The runs "Push to payroll" computed again with the verified amounts (Z-21g).
+type TaxProofPush struct {
+	// People People in those runs with a verified proof.
+	People int `json:"people"`
+	Runs   []struct {
+		Id openapi_types.UUID `json:"id"`
+
+		// Period The run's month, YYYY-MM.
+		Period string `json:"period"`
+	} `json:"runs"`
+}
+
 // TaxProofQueue defines model for TaxProofQueue.
 type TaxProofQueue struct {
 	// Counts Over the whole tax year, whatever the filters.
 	Counts TaxProofCounts      `json:"counts"`
 	Data   []TaxProofQueueItem `json:"data"`
 
+	// LastReminder The latest reminder of the tax year; null when none was sent.
+	LastReminder *TaxProofReminder `json:"lastReminder"`
+
 	// OldestSubmittedAt When the longest-waiting proof under review was submitted.
-	OldestSubmittedAt *time.Time          `json:"oldestSubmittedAt"`
-	ProofsDue         *openapi_types.Date `json:"proofsDue"`
-	TaxYear           int                 `json:"taxYear"`
+	OldestSubmittedAt *time.Time `json:"oldestSubmittedAt"`
+
+	// Outstanding People a reminder would reach now (Z-21g): something they declared has no proof, or its proof was sent back or rejected.
+	Outstanding int                 `json:"outstanding"`
+	ProofsDue   *openapi_types.Date `json:"proofsDue"`
+	TaxYear     int                 `json:"taxYear"`
 }
 
 // TaxProofQueueItem defines model for TaxProofQueueItem.
@@ -13999,6 +14017,13 @@ type TaxProofQueueItem struct {
 type TaxProofReason struct {
 	// Reason What is missing or wrong, for the employee (3 or more characters).
 	Reason string `json:"reason"`
+}
+
+// TaxProofReminder A reminder payroll sent to the people whose tax proofs were outstanding (Z-21g).
+type TaxProofReminder struct {
+	At         time.Time        `json:"at"`
+	By         TaxProofReviewer `json:"by"`
+	Recipients int              `json:"recipients"`
 }
 
 // TaxProofReviewer defines model for TaxProofReviewer.
@@ -15957,6 +15982,18 @@ type GetTaxDeclarationParams struct {
 
 // ChangeTaxDeclarationParams defines parameters for ChangeTaxDeclaration.
 type ChangeTaxDeclarationParams struct {
+	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+	TaxYear *int `form:"taxYear,omitempty" json:"taxYear,omitempty"`
+}
+
+// PushTaxProofsToPayrollParams defines parameters for PushTaxProofsToPayroll.
+type PushTaxProofsToPayrollParams struct {
+	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+	TaxYear *int `form:"taxYear,omitempty" json:"taxYear,omitempty"`
+}
+
+// SendTaxProofRemindersParams defines parameters for SendTaxProofReminders.
+type SendTaxProofRemindersParams struct {
 	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
 	TaxYear *int `form:"taxYear,omitempty" json:"taxYear,omitempty"`
 }
@@ -18289,6 +18326,12 @@ type ServerInterface interface {
 	// ChangeTaxDeclaration Change someone's tax declaration
 	// (PUT /payroll/tax-declarations/{employeeId})
 	ChangeTaxDeclaration(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ChangeTaxDeclarationParams)
+	// PushTaxProofsToPayroll Push verified amounts to payroll
+	// (POST /payroll/tax-proof-push)
+	PushTaxProofsToPayroll(w http.ResponseWriter, r *http.Request, params PushTaxProofsToPayrollParams)
+	// SendTaxProofReminders Remind the people whose proofs are outstanding
+	// (POST /payroll/tax-proof-reminders)
+	SendTaxProofReminders(w http.ResponseWriter, r *http.Request, params SendTaxProofRemindersParams)
 	// ListTaxProofs Tax proofs to verify
 	// (GET /payroll/tax-proofs)
 	ListTaxProofs(w http.ResponseWriter, r *http.Request, params ListTaxProofsParams)
@@ -20850,6 +20893,18 @@ func (_ Unimplemented) GetTaxDeclaration(w http.ResponseWriter, r *http.Request,
 // ChangeTaxDeclaration Change someone's tax declaration
 // (PUT /payroll/tax-declarations/{employeeId})
 func (_ Unimplemented) ChangeTaxDeclaration(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ChangeTaxDeclarationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PushTaxProofsToPayroll Push verified amounts to payroll
+// (POST /payroll/tax-proof-push)
+func (_ Unimplemented) PushTaxProofsToPayroll(w http.ResponseWriter, r *http.Request, params PushTaxProofsToPayrollParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendTaxProofReminders Remind the people whose proofs are outstanding
+// (POST /payroll/tax-proof-reminders)
+func (_ Unimplemented) SendTaxProofReminders(w http.ResponseWriter, r *http.Request, params SendTaxProofRemindersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33318,6 +33373,72 @@ func (siw *ServerInterfaceWrapper) ChangeTaxDeclaration(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// PushTaxProofsToPayroll operation middleware
+func (siw *ServerInterfaceWrapper) PushTaxProofsToPayroll(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PushTaxProofsToPayrollParams
+
+	// ------------- Optional query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PushTaxProofsToPayroll(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendTaxProofReminders operation middleware
+func (siw *ServerInterfaceWrapper) SendTaxProofReminders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SendTaxProofRemindersParams
+
+	// ------------- Optional query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendTaxProofReminders(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTaxProofs operation middleware
 func (siw *ServerInterfaceWrapper) ListTaxProofs(w http.ResponseWriter, r *http.Request) {
 
@@ -37715,6 +37836,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/tax-proofs/{proofId}/undo", wrapper.UndoTaxProofDecision)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/tax-proof-reminders", wrapper.SendTaxProofReminders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/tax-proof-push", wrapper.PushTaxProofsToPayroll)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/loans", wrapper.GetMyLoans)
@@ -116008,6 +116135,390 @@ func (response ChangeTaxDeclarationdefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type PushTaxProofsToPayrollRequestObject struct {
+	Params PushTaxProofsToPayrollParams
+}
+
+type PushTaxProofsToPayrollResponseObject interface {
+	VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error
+}
+
+type PushTaxProofsToPayroll200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type PushTaxProofsToPayroll200JSONResponse struct {
+	Body    TaxProofPush
+	Headers PushTaxProofsToPayroll200ResponseHeaders
+}
+
+func (response PushTaxProofsToPayroll200JSONResponse) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushTaxProofsToPayroll401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PushTaxProofsToPayroll401ApplicationProblemPlusJSONResponse) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushTaxProofsToPayroll403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PushTaxProofsToPayroll403ApplicationProblemPlusJSONResponse) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushTaxProofsToPayroll409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PushTaxProofsToPayroll409ApplicationProblemPlusJSONResponse) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushTaxProofsToPayroll429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response PushTaxProofsToPayroll429ApplicationProblemPlusJSONResponse) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushTaxProofsToPayrolldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PushTaxProofsToPayrolldefaultApplicationProblemPlusJSONResponse) VisitPushTaxProofsToPayrollResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendTaxProofRemindersRequestObject struct {
+	Params SendTaxProofRemindersParams
+}
+
+type SendTaxProofRemindersResponseObject interface {
+	VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error
+}
+
+type SendTaxProofReminders200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SendTaxProofReminders200JSONResponse struct {
+	Body    TaxProofReminder
+	Headers SendTaxProofReminders200ResponseHeaders
+}
+
+func (response SendTaxProofReminders200JSONResponse) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendTaxProofReminders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SendTaxProofReminders401ApplicationProblemPlusJSONResponse) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendTaxProofReminders403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SendTaxProofReminders403ApplicationProblemPlusJSONResponse) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendTaxProofReminders409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SendTaxProofReminders409ApplicationProblemPlusJSONResponse) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendTaxProofReminders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SendTaxProofReminders429ApplicationProblemPlusJSONResponse) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendTaxProofRemindersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SendTaxProofRemindersdefaultApplicationProblemPlusJSONResponse) VisitSendTaxProofRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTaxProofsRequestObject struct {
 	Params ListTaxProofsParams
 }
@@ -140167,6 +140678,12 @@ type StrictServerInterface interface {
 	// ChangeTaxDeclaration Change someone's tax declaration
 	// (PUT /payroll/tax-declarations/{employeeId})
 	ChangeTaxDeclaration(ctx context.Context, request ChangeTaxDeclarationRequestObject) (ChangeTaxDeclarationResponseObject, error)
+	// PushTaxProofsToPayroll Push verified amounts to payroll
+	// (POST /payroll/tax-proof-push)
+	PushTaxProofsToPayroll(ctx context.Context, request PushTaxProofsToPayrollRequestObject) (PushTaxProofsToPayrollResponseObject, error)
+	// SendTaxProofReminders Remind the people whose proofs are outstanding
+	// (POST /payroll/tax-proof-reminders)
+	SendTaxProofReminders(ctx context.Context, request SendTaxProofRemindersRequestObject) (SendTaxProofRemindersResponseObject, error)
 	// ListTaxProofs Tax proofs to verify
 	// (GET /payroll/tax-proofs)
 	ListTaxProofs(ctx context.Context, request ListTaxProofsRequestObject) (ListTaxProofsResponseObject, error)
@@ -151114,6 +151631,58 @@ func (sh *strictHandler) ChangeTaxDeclaration(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeTaxDeclarationResponseObject); ok {
 		if err := validResponse.VisitChangeTaxDeclarationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushTaxProofsToPayroll operation middleware
+func (sh *strictHandler) PushTaxProofsToPayroll(w http.ResponseWriter, r *http.Request, params PushTaxProofsToPayrollParams) {
+	var request PushTaxProofsToPayrollRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PushTaxProofsToPayroll(ctx, request.(PushTaxProofsToPayrollRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushTaxProofsToPayroll")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PushTaxProofsToPayrollResponseObject); ok {
+		if err := validResponse.VisitPushTaxProofsToPayrollResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendTaxProofReminders operation middleware
+func (sh *strictHandler) SendTaxProofReminders(w http.ResponseWriter, r *http.Request, params SendTaxProofRemindersParams) {
+	var request SendTaxProofRemindersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendTaxProofReminders(ctx, request.(SendTaxProofRemindersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendTaxProofReminders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendTaxProofRemindersResponseObject); ok {
+		if err := validResponse.VisitSendTaxProofRemindersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

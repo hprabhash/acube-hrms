@@ -63,7 +63,8 @@ $$;
 
 -- The audit names.
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'tax_proof.%'),
-  'tax_proof.info_requested,tax_proof.rejected,tax_proof.submitted,tax_proof.undone,tax_proof.verified,tax_proof.viewed', 'every proof decision and read is audited');
+  -- 00129 (Z-21g): tax_proof.pushed and tax_proof.reminded (test 151).
+  'tax_proof.info_requested,tax_proof.pushed,tax_proof.rejected,tax_proof.reminded,tax_proof.submitted,tax_proof.undone,tax_proof.verified,tax_proof.viewed', 'every proof decision and read is audited');
 
 -- Declarations: Asha and the payroll person submit old-regime declarations (80C ₹50,000, rent
 -- ₹20,000 a month); nothing for the home loan.

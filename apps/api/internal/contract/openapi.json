@@ -21160,6 +21160,15 @@
           "all": 1
          },
          "oldestSubmittedAt": "2026-12-10T05:30:00Z",
+         "outstanding": 22,
+         "lastReminder": {
+          "at": "2026-12-12T05:30:00Z",
+          "recipients": 24,
+          "by": {
+           "id": "00000000-0000-7000-8000-0000000000a1",
+           "name": "Priya P"
+          }
+         },
          "data": [
           {
            "id": "00000000-0000-7000-8000-00000000f911",
@@ -21757,6 +21766,165 @@
      },
      "404": {
       "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proof-reminders": {
+   "post": {
+    "operationId": "sendTaxProofReminders",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Remind the people whose proofs are outstanding",
+    "description": "Notifies everyone in the company with a submitted old-regime declaration (or an earlier employer's tax, under either regime) for the tax year who has something declared without a proof, or a proof sent back or rejected, in the app and by email unless they turned payroll email off (Z-21g). At most one reminder a day for a tax year (409 reminded_today); 409 no_deadline until the year's proofs-due date is set, year_closed once its March run is approved. Records the reminder.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own proof."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "tax_proof.reminded",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Sent.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProofReminder"
+        },
+        "example": {
+         "at": "2026-12-20T05:30:00Z",
+         "recipients": 22,
+         "by": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "name": "Priya P"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proof-push": {
+   "post": {
+    "operationId": "pushTaxProofsToPayroll",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Push verified amounts to payroll",
+    "description": "Computes again every computed, unapproved monthly or off-cycle run of the tax year whose declarations changed since it was computed, so its TDS uses the verified amounts now (the design's \"Push to payroll\", Z-21g). Runs that are drafts, approved or settlements are left alone; none may be found. Each computation is audited as payroll_run.computed.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; also payroll.runs.manage, which computes runs (403 otherwise)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.pushed",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The runs computed again.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProofPush"
+        },
+        "example": {
+         "runs": [
+          {
+           "id": "00000000-0000-7000-8000-000000000f50",
+           "period": "2026-11"
+          }
+         ],
+         "people": 14
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
      },
      "409": {
       "$ref": "#/components/responses/Conflict"
@@ -61139,6 +61307,45 @@
      }
     }
    },
+   "TaxProofReviewer": {
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The reviewer's user ID."
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "TaxProofReminder": {
+    "type": "object",
+    "required": [
+     "at",
+     "recipients",
+     "by"
+    ],
+    "description": "A reminder payroll sent to the people whose tax proofs were outstanding (Z-21g).",
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "recipients": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "by": {
+      "$ref": "#/components/schemas/TaxProofReviewer"
+     }
+    }
+   },
    "TaxProofQueueItem": {
     "type": "object",
     "required": [
@@ -61224,6 +61431,8 @@
      "proofsDue",
      "counts",
      "oldestSubmittedAt",
+     "outstanding",
+     "lastReminder",
      "data"
     ],
     "properties": {
@@ -61239,6 +61448,22 @@
      },
      "counts": {
       "$ref": "#/components/schemas/TaxProofCounts"
+     },
+     "outstanding": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People a reminder would reach now (Z-21g): something they declared has no proof, or its proof was sent back or rejected."
+     },
+     "lastReminder": {
+      "description": "The latest reminder of the tax year; null when none was sent.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TaxProofReminder"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "oldestSubmittedAt": {
       "type": [
@@ -61316,23 +61541,6 @@
         "pan"
        ]
       }
-     }
-    }
-   },
-   "TaxProofReviewer": {
-    "type": "object",
-    "required": [
-     "id",
-     "name"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid",
-      "description": "The reviewer's user ID."
-     },
-     "name": {
-      "type": "string"
      }
     }
    },
@@ -61485,6 +61693,42 @@
       "type": "string",
       "maxLength": 500,
       "description": "What is missing or wrong, for the employee (3 or more characters)."
+     }
+    }
+   },
+   "TaxProofPush": {
+    "type": "object",
+    "required": [
+     "runs",
+     "people"
+    ],
+    "description": "The runs \"Push to payroll\" computed again with the verified amounts (Z-21g).",
+    "properties": {
+     "runs": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "id",
+        "period"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "period": {
+         "type": "string",
+         "pattern": "^\\d{4}-\\d{2}$",
+         "description": "The run's month, YYYY-MM."
+        }
+       }
+      }
+     },
+     "people": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People in those runs with a verified proof."
      }
     }
    },

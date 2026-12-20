@@ -1496,6 +1496,14 @@ func (Unserved) ChangeTaxDeclaration(context.Context, ChangeTaxDeclarationReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) PushTaxProofsToPayroll(context.Context, PushTaxProofsToPayrollRequestObject) (PushTaxProofsToPayrollResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SendTaxProofReminders(context.Context, SendTaxProofRemindersRequestObject) (SendTaxProofRemindersResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTaxProofs(context.Context, ListTaxProofsRequestObject) (ListTaxProofsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -224,6 +224,8 @@ tax-proofs:
               proofsDue: "2027-02-15"
               counts: { submitted: 1, needsInfo: 0, verified: 0, rejected: 0, toReview: 1, done: 0, all: 1 }
               oldestSubmittedAt: "2026-12-10T05:30:00Z"
+              outstanding: 22
+              lastReminder: { at: "2026-12-12T05:30:00Z", recipients: 24, by: { id: 00000000-0000-7000-8000-0000000000a1, name: Priya P } }
               data:
                 - id: 00000000-0000-7000-8000-00000000f911
                   employee: *person
@@ -400,4 +402,67 @@ tax-proof-undo:
               $ref: "../components/taxproofs.yaml#/TaxProof"
             example: { <<: *proof, version: 3 }
       "404": *r404
+      "409": *r409
+
+tax-proof-reminders:
+  post:
+    operationId: sendTaxProofReminders
+    tags: [Payroll]
+    summary: Remind the people whose proofs are outstanding
+    description: >-
+      Notifies everyone in the company with a submitted old-regime declaration (or an earlier
+      employer's tax, under either regime) for the tax year who has something declared without a
+      proof, or a proof sent back or rejected, in the app and by email unless they turned payroll
+      email off (Z-21g). At most one reminder a day for a tax year (409 reminded_today); 409
+      no_deadline until the year's proofs-due date is set, year_closed once its March run is
+      approved. Records the reminder.
+    security: *unsafe
+    x-acube-authorization: *decide
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: tax_proof.reminded
+    parameters:
+      - *taxYear
+    responses:
+      <<: *guarded
+      "200":
+        description: Sent.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/taxproofs.yaml#/TaxProofReminder"
+            example: { at: "2026-12-20T05:30:00Z", recipients: 22, by: { id: 00000000-0000-7000-8000-0000000000a1, name: Priya P } }
+      "409": *r409
+
+tax-proof-push:
+  post:
+    operationId: pushTaxProofsToPayroll
+    tags: [Payroll]
+    summary: Push verified amounts to payroll
+    description: >-
+      Computes again every computed, unapproved monthly or off-cycle run of the tax year whose
+      declarations changed since it was computed, so its TDS uses the verified amounts now (the
+      design's "Push to payroll", Z-21g). Runs that are drafts, approved or settlements are left
+      alone; none may be found. Each computation is audited as payroll_run.computed.
+    security: *unsafe
+    x-acube-authorization:
+      permission: payroll.salary.manage
+      scopes: [all]
+      resourceCheck: All-branch grants only; also payroll.runs.manage, which computes runs (403 otherwise).
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: tax_proof.pushed
+    parameters:
+      - *taxYear
+    responses:
+      <<: *guarded
+      "200":
+        description: The runs computed again.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/taxproofs.yaml#/TaxProofPush"
+            example: { runs: [{ id: 00000000-0000-7000-8000-000000000f50, period: "2026-11" }], people: 14 }
       "409": *r409

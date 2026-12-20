@@ -28,7 +28,7 @@ GROUPS = [
      "payroll_run_variable payroll_run_arrears payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
      "payroll_bank_advice_payments statutory_output_settings statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
-    ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events"),
+    ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
     ("Loans and advances", "loan_settings employee_loans payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
@@ -59,7 +59,7 @@ _PERSONAL = (
     "attendance_punches attendance_corrections attendance_flags employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_reminders leave_requests leave_adjustments "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items "
-    "organization_legal_details policy_acknowledgements policy_reminders"
+    "organization_legal_details policy_acknowledgements policy_reminders tax_proof_reminders"
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "

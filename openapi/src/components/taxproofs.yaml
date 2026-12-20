@@ -242,11 +242,22 @@ TaxProofCounts:
     all: { type: integer }
 TaxProofQueue:
   type: object
-  required: [taxYear, proofsDue, counts, oldestSubmittedAt, data]
+  required: [taxYear, proofsDue, counts, oldestSubmittedAt, outstanding, lastReminder, data]
   properties:
     taxYear: { type: integer }
     proofsDue: { type: [string, "null"], format: date }
     counts: { $ref: "#/TaxProofCounts" }
+    outstanding:
+      type: integer
+      minimum: 0
+      description: >-
+        People a reminder would reach now (Z-21g): something they declared has no proof, or its proof
+        was sent back or rejected.
+    lastReminder:
+      description: The latest reminder of the tax year; null when none was sent.
+      oneOf:
+        - $ref: "#/TaxProofReminder"
+        - type: "null"
     oldestSubmittedAt:
       type: [string, "null"]
       format: date-time
@@ -254,3 +265,29 @@ TaxProofQueue:
     data:
       type: array
       items: { $ref: "#/TaxProofQueueItem" }
+
+TaxProofReminder:
+  type: object
+  required: [at, recipients, by]
+  description: A reminder payroll sent to the people whose tax proofs were outstanding (Z-21g).
+  properties:
+    at: { type: string, format: date-time }
+    recipients: { type: integer, minimum: 0 }
+    by: { $ref: "#/TaxProofReviewer" }
+TaxProofPush:
+  type: object
+  required: [runs, people]
+  description: The runs "Push to payroll" computed again with the verified amounts (Z-21g).
+  properties:
+    runs:
+      type: array
+      items:
+        type: object
+        required: [id, period]
+        properties:
+          id: { type: string, format: uuid }
+          period: { type: string, pattern: "^\\d{4}-\\d{2}$", description: "The run's month, YYYY-MM." }
+    people:
+      type: integer
+      minimum: 0
+      description: People in those runs with a verified proof.

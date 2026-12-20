@@ -390,6 +390,15 @@ func (h *Handlers) ListTaxProofs(ctx context.Context, req api.ListTaxProofsReque
 			return err
 		}
 		c.ToReview, c.Done = c.Submitted+c.NeedsInfo, c.Verified+c.Rejected
+		// Z-21g: who a reminder would reach, and the last one sent.
+		people, err := outstanding(ctx, tx, year)
+		if err != nil {
+			return err
+		}
+		out.Outstanding = len(people)
+		if out.LastReminder, err = lastReminder(ctx, tx, year); err != nil {
+			return err
+		}
 		var status, section *string
 		if req.Params.Status != nil {
 			status = module.Ptr(string(*req.Params.Status))
@@ -665,6 +674,12 @@ func (h *Handlers) decideProof(ctx context.Context, id openapi_types.UUID, from 
 		}
 		if out, err = readProof(ctx, tx, id); err != nil {
 			return err
+		}
+		// Z-21g: asking for more and rejecting tell the employee (never the reason, in the title).
+		if typ, ok := proofNotices[action]; ok {
+			if err := module.Notify(ctx, tx, module.Notice{Type: typ, Employees: []string{emp.String()}, Email: true}); err != nil {
+				return err
+			}
 		}
 		return audit(ctx, tx, b, action, "tax_proof", id.String())
 	})

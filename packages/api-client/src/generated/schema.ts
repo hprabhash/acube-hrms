@@ -6402,6 +6402,46 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/tax-proof-push": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Push verified amounts to payroll
+         * @description Computes again every computed, unapproved monthly or off-cycle run of the tax year whose declarations changed since it was computed, so its TDS uses the verified amounts now (the design's "Push to payroll", Z-21g). Runs that are drafts, approved or settlements are left alone; none may be found. Each computation is audited as payroll_run.computed.
+         */
+        readonly post: operations["pushTaxProofsToPayroll"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proof-reminders": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind the people whose proofs are outstanding
+         * @description Notifies everyone in the company with a submitted old-regime declaration (or an earlier employer's tax, under either regime) for the tax year who has something declared without a proof, or a proof sent back or rejected, in the app and by email unless they turned payroll email off (Z-21g). At most one reminder a day for a tax year (409 reminded_today); 409 no_deadline until the year's proofs-due date is set, year_closed once its March run is approved. Records the reminder.
+         */
+        readonly post: operations["sendTaxProofReminders"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/tax-proofs": {
         readonly parameters: {
             readonly query?: never;
@@ -15059,14 +15099,29 @@ export type components = {
             /** @description The relationship with the landlord; always null for a lender. */
             readonly relation: string | null;
         };
+        /** @description The runs "Push to payroll" computed again with the verified amounts (Z-21g). */
+        readonly TaxProofPush: {
+            /** @description People in those runs with a verified proof. */
+            readonly people: number;
+            readonly runs: readonly {
+                /** Format: uuid */
+                readonly id: string;
+                /** @description The run's month, YYYY-MM. */
+                readonly period: string;
+            }[];
+        };
         readonly TaxProofQueue: {
             readonly counts: components["schemas"]["TaxProofCounts"];
             readonly data: readonly components["schemas"]["TaxProofQueueItem"][];
+            /** @description The latest reminder of the tax year; null when none was sent. */
+            readonly lastReminder: components["schemas"]["TaxProofReminder"] | null;
             /**
              * Format: date-time
              * @description When the longest-waiting proof under review was submitted.
              */
             readonly oldestSubmittedAt: string | null;
+            /** @description People a reminder would reach now (Z-21g): something they declared has no proof, or its proof was sent back or rejected. */
+            readonly outstanding: number;
             /** Format: date */
             readonly proofsDue: string | null;
             readonly taxYear: number;
@@ -15093,6 +15148,13 @@ export type components = {
         readonly TaxProofReason: {
             /** @description What is missing or wrong, for the employee (3 or more characters). */
             readonly reason: string;
+        };
+        /** @description A reminder payroll sent to the people whose tax proofs were outstanding (Z-21g). */
+        readonly TaxProofReminder: {
+            /** Format: date-time */
+            readonly at: string;
+            readonly by: components["schemas"]["TaxProofReviewer"];
+            readonly recipients: number;
         };
         readonly TaxProofReviewer: {
             /**
@@ -40182,6 +40244,85 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly pushTaxProofsToPayroll: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The runs computed again. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "runs": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f50",
+                     *           "period": "2026-11"
+                     *         }
+                     *       ],
+                     *       "people": 14
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProofPush"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly sendTaxProofReminders: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Sent. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "at": "2026-12-20T05:30:00Z",
+                     *       "recipients": 22,
+                     *       "by": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "name": "Priya P"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProofReminder"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listTaxProofs: {
         readonly parameters: {
             readonly query?: {
@@ -40217,6 +40358,15 @@ export interface operations {
                      *         "all": 1
                      *       },
                      *       "oldestSubmittedAt": "2026-12-10T05:30:00Z",
+                     *       "outstanding": 22,
+                     *       "lastReminder": {
+                     *         "at": "2026-12-12T05:30:00Z",
+                     *         "recipients": 24,
+                     *         "by": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Priya P"
+                     *         }
+                     *       },
                      *       "data": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-00000000f911",

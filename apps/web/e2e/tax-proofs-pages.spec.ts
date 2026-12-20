@@ -43,6 +43,10 @@ test("payroll's proof verification", async ({ page }, info) => {
   await expect(table).toContainText(LONG, { timeout: 15_000 });
   await expect(table).toContainText("₹1,25,00,000");
   await expect(main.getByRole("radio", { name: "To review 5" })).toHaveAttribute("aria-checked", "true");
+  // Z-21g: the design's header actions, with the last reminder.
+  await expect(main.getByText("Last reminder 12 Dec 2026 · 24 people")).toBeVisible();
+  await expect(main.getByRole("button", { name: "Send reminders" })).toBeEnabled();
+  await expect(main.getByRole("button", { name: "Push to payroll" })).toBeEnabled();
   if (info.project.name.startsWith("desktop")) await expect(page.getByRole("navigation").getByRole("link", { name: "Proof verification" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-queue.png`, fullPage: true });

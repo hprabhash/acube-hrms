@@ -158,6 +158,6 @@ export function MyTaxProofsScreen({ csrfToken, today }: { csrfToken: string; tod
 }
 
 /** Payroll's proof verification (TAX-002; IMP-138). */
-export function TaxProofVerificationScreen({ csrfToken, ...rest }: { csrfToken: string; canDecide: boolean; selfId: string | null; today: string }) {
+export function TaxProofVerificationScreen({ csrfToken, ...rest }: { csrfToken: string; canDecide: boolean; canPush: boolean; selfId: string | null; today: string }) {
   return <TaxProofVerification api={useApi(csrfToken)} {...rest} />;
 }

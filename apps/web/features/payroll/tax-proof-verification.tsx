@@ -11,7 +11,7 @@
 // Sort, Group or card view, the section filter is a select, and the Document tab lists the files
 // to download instead of a preview.
 import { useEffect, useId, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Download, Info, Search, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Download, Info, Mail, Search, Send, TriangleAlert } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
@@ -24,12 +24,14 @@ import { downloadLink } from "@/features/files/documents-client";
 import { FileChip, isWebUrl } from "@/features/files/file-parts";
 import { formatSize, type FileInfo } from "@/features/files/upload";
 import { taxYearName } from "./declaration";
-import { money, paise, rupees } from "./payroll-logic";
+import { money, monthName, paise, rupees } from "./payroll-logic";
 import { Kpi, Kpis } from "./payroll-reports";
 import { day, dayOf, drawerClass, Messages, type Flash } from "./reimbursement-parts";
 import {
   askTaxProofInfo,
+  pushTaxProofs,
   rejectTaxProof,
+  sendTaxProofReminders,
   taxProof,
   taxProofQueue,
   undoTaxProof,
@@ -38,7 +40,7 @@ import {
   type TaxProofDetail,
   type TaxProofQueueItem,
 } from "./tax-proofs-client";
-import { daysBetween, eventWords, inSegment, matches, plural, proofRefusal, proofWords, SECTION_WORDS, SECTIONS, SEGMENTS, statusWords, verifyCap, wholeRupees, type Section, type Segment } from "./tax-proofs-logic";
+import { daysBetween, eventWords, inSegment, matches, plural, proofRefusal, proofWords, pushRefusal, reminderRefusal, SECTION_WORDS, SECTIONS, SEGMENTS, statusWords, verifyCap, wholeRupees, type Section, type Segment } from "./tax-proofs-logic";
 
 type Row = TaxProofQueueItem;
 type Props = {
@@ -49,6 +51,8 @@ type Props = {
   selfId: string | null;
   /** The company's today, for the days left and the oldest wait. */
   today: string;
+  /** Also payroll.runs.manage: "Push to payroll" computes runs again (Z-21g). */
+  canPush?: boolean;
   openUrl?: (url: string) => void;
 };
 
@@ -65,15 +69,18 @@ function StatusBadge({ status }: { status: Row["status"] }) {
   );
 }
 
-export function TaxProofVerification({ api, canDecide, selfId, today, openUrl = (url) => window.location.assign(url) }: Props) {
+export function TaxProofVerification({ api, canDecide, canPush = false, selfId, today, openUrl = (url) => window.location.assign(url) }: Props) {
   const [state, reload] = useLoad(() => taxProofQueue(api), [api]);
   const [flash, setFlash] = useState<Flash>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"remind" | "push" | null>(null);
   const [opened, setOpened] = useState<{ ids: string[]; index: number } | null>(null);
   const [dialog, setDialog] = useState<{ kind: "lower" | "ask" | "reject"; row: Row } | null>(null);
 
-  const header = (year?: number) => (
+  const header = (year?: number, actions?: ReactNode) => (
     <PageHeader
       title="Proof verification"
+      actions={actions}
       description={
         year
           ? `Investment proofs for Tax Year ${taxYearName(year)}. Verify the amount each document supports; once proofs are due, TDS counts verified amounts only.`
@@ -113,10 +120,58 @@ export function TaxProofVerification({ api, canDecide, selfId, today, openUrl = 
     reload();
   }
 
+  // Z-21g: the design's header actions (ProofVerification.dc.html L2253).
+  async function remind() {
+    setBusy("remind");
+    setFlash(null);
+    setProblem(null);
+    const r = await sendTaxProofReminders(api, q.taxYear);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(reminderRefusal(r));
+    setFlash({ title: `Reminder sent to ${plural(r.data.recipients, "person", "people")}`, detail: q.proofsDue ? `Proofs are due by ${day(q.proofsDue)}.` : undefined });
+    reload();
+  }
+  async function push() {
+    setBusy("push");
+    setFlash(null);
+    setProblem(null);
+    const r = await pushTaxProofs(api, q.taxYear);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(pushRefusal(r));
+    setFlash(
+      r.data.runs.length === 0
+        ? { title: "No computed run waits for these proofs", detail: "A run uses the verified amounts when it is computed." }
+        : { title: "Verified amounts applied", detail: `${r.data.runs.map((x) => monthName(x.period)).join(", ")} TDS recalculated for ${plural(r.data.people, "person", "people")}.` },
+    );
+  }
+  const actions = canDecide ? (
+    <>
+      <span className="text-[12px] text-ac-muted">
+        {q.outstanding === 0
+          ? "Everyone has submitted their proofs"
+          : q.lastReminder
+            ? `Last reminder ${dayOf(q.lastReminder.at)} · ${plural(q.lastReminder.recipients, "person", "people")}`
+            : `${plural(q.outstanding, "person", "people")} with proofs outstanding`}
+      </span>
+      <button type="button" className={buttonClass} disabled={busy !== null || q.outstanding === 0} onClick={() => void remind()}>
+        <Mail aria-hidden="true" className="size-4" />
+        Send reminders
+      </button>
+      {canPush && (
+        <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => void push()}>
+          <Send aria-hidden="true" className="size-4" />
+          Push to payroll
+        </button>
+      )}
+    </>
+  ) : undefined;
+
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {header(q.taxYear)}
-      {!openRow && <Messages flash={flash} problem={null} />}
+      {header(q.taxYear, actions)}
+      {!openRow && <Messages flash={flash} problem={problem} />}
       <Kpis label="Proofs at a glance">
         {/* The design's "Awaiting review" counts the Under review status only (L2254); named after
             that status, since the To review segment also holds Needs info (Codex, Medium). */}

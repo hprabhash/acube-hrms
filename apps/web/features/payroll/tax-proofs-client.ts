@@ -35,4 +35,10 @@ export const askTaxProofInfo = (api: ApiClient, proofId: string, reason: string)
   call<TaxProof>(() => api.POST("/payroll/tax-proofs/{proofId}/ask", { ...proof(proofId), body: { reason } }));
 export const rejectTaxProof = (api: ApiClient, proofId: string, reason: string) =>
   call<TaxProof>(() => api.POST("/payroll/tax-proofs/{proofId}/reject", { ...proof(proofId), body: { reason } }));
+/** Z-21g: remind the people whose proofs are outstanding (at most once a day). */
+export const sendTaxProofReminders = (api: ApiClient, taxYear: number) =>
+  call<Schemas["TaxProofReminder"]>(() => api.POST("/payroll/tax-proof-reminders", { params: { query: { taxYear } } }));
+/** Z-21g: compute again the year's computed runs whose declarations changed. */
+export const pushTaxProofs = (api: ApiClient, taxYear: number) =>
+  call<Schemas["TaxProofPush"]>(() => api.POST("/payroll/tax-proof-push", { params: { query: { taxYear } } }));
 export const undoTaxProof = (api: ApiClient, proofId: string) => call<TaxProof>(() => api.POST("/payroll/tax-proofs/{proofId}/undo", proof(proofId)));

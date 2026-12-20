@@ -68,6 +68,11 @@ test("Tara proves her 80C, payroll asks for more, then verifies it", async ({ br
   await ask.getByRole("button", { name: "Send" }).click();
   await expect(pm.getByRole("status")).toContainText("Asked Tara for more documents", { timeout: 15_000 });
 
+  // Z-21g: Tara is told in her notifications; the title never carries the reason.
+  await tara.goto("/notifications");
+  await expect(tara.getByRole("tabpanel").getByText("Payroll asked for more on a tax proof you submitted").first()).toBeVisible({ timeout: 15_000 });
+  await tara.goBack();
+
   // Tara reads the note and submits again: ₹48,000 with another file.
   await tara.reload();
   await expect(c80.getByText("The passbook page with the April deposit is missing.")).toBeVisible({ timeout: 15_000 });

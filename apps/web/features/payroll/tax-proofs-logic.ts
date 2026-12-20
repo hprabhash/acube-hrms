@@ -148,6 +148,22 @@ export function proofRefusal(f: Fail): string {
   return failMessage(f);
 }
 
+/** A refused reminder, in words (Z-21g). */
+export function reminderRefusal(f: Fail): string {
+  if (f.kind === "conflict" && f.code === "reminded_today") return "A reminder went out in the last day. Send the next one tomorrow.";
+  if (f.kind === "conflict" && f.code === "no_deadline") return "Set the date proofs are due in the declaration window first.";
+  if (f.kind === "conflict" && f.code === "year_closed") return YEAR_CLOSED;
+  if (f.kind === "forbidden") return "You don't have permission to remind people about proofs.";
+  return failMessage(f);
+}
+
+/** A refused push, in words (Z-21g). */
+export function pushRefusal(f: Fail): string {
+  if (f.kind === "forbidden") return "Pushing computes payroll runs again: you need permission to manage runs too.";
+  if (f.kind === "conflict" && f.code === "run_locked") return "A run was approved meanwhile. Refresh and push again.";
+  return failMessage(f);
+}
+
 /** A refused submission, in words. */
 export function submitRefusal(f: Fail): string {
   if (f.kind === "conflict" && f.code === "not_declared") return "Declare this section under the old regime and submit your declaration first.";

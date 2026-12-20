@@ -441,6 +441,10 @@ paths:
     $ref: paths/taxproofs.yaml#/tax-proof-reject
   /payroll/tax-proofs/{proofId}/undo:
     $ref: paths/taxproofs.yaml#/tax-proof-undo
+  /payroll/tax-proof-reminders:
+    $ref: paths/taxproofs.yaml#/tax-proof-reminders
+  /payroll/tax-proof-push:
+    $ref: paths/taxproofs.yaml#/tax-proof-push
   /me/loans:
     $ref: paths/loans.yaml#/me-loans
   /me/loans/quote:

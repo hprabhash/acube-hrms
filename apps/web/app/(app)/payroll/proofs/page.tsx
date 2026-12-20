@@ -2,6 +2,7 @@
 // verifies each employee's investment proofs, one section at a time. Proofs are personal financial
 // data: read with the salary codes (all-branch grants; the API's rule, IMP-137), decided with
 // payroll.salary.manage, never on one's own proof. Run managers read verified amounts in runs only.
+// "Push to payroll" computes runs again, so it also needs payroll.runs.manage (Z-21g).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -20,6 +21,7 @@ export default async function ProofVerificationPage() {
           <TaxProofVerificationScreen
             csrfToken={session.csrfToken}
             canDecide={can("payroll.salary.manage")}
+            canPush={can("payroll.salary.manage") && can("payroll.runs.manage")}
             selfId={session.employee?.id ?? null}
             today={businessDate(session.organization.timezone)}
           />

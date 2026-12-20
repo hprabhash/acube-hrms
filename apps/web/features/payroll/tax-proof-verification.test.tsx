@@ -44,6 +44,8 @@ const QUEUE: Queue = {
   proofsDue: "2027-02-15",
   counts: { submitted: 3, needsInfo: 1, verified: 1, rejected: 1, toReview: 4, done: 2, all: 6 },
   oldestSubmittedAt: "2026-12-10T05:30:00Z",
+  outstanding: 22,
+  lastReminder: { at: "2026-12-12T05:30:00Z", recipients: 24, by: { id: "u9", name: "Priya Venkatesh" } },
   data: ROWS,
 };
 const fileInfo = (id: string, name: string) => ({ id, purpose: "tax_proof" as const, originalName: name, contentType: "application/pdf", sizeBytes: 48_211, status: "ready" as const, createdAt: "2026-12-10T05:30:00Z" });
@@ -191,6 +193,53 @@ describe("TaxProofVerification", () => {
     expect(within(table()).getByText("Previous employer's tax (Form 122)")).toBeTruthy();
     const sheet = await openSheet("Ravi Shankar", "80C · Public Provident Fund (PPF)");
     expect(within(sheet).getByRole("heading", { name: "80C · Public Provident Fund (PPF)" })).toBeTruthy();
+  });
+
+  it("reminds the people whose proofs are outstanding, and shows the last reminder (Z-21g)", async () => {
+    const { api, calls } = fake((c) =>
+      c.url === "/payroll/tax-proof-reminders" ? [200, { at: "2026-12-15T05:30:00Z", recipients: 22, by: { id: "u1", name: "Pooja Payroll" } }] : undefined,
+    );
+    render(<TaxProofVerification api={api} canDecide selfId={SELF} today="2026-12-15" />);
+    expect(await screen.findByText("Last reminder 12 Dec 2026 · 24 people")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Send reminders" }));
+    expect(await screen.findByText("Reminder sent to 22 people")).toBeTruthy();
+    expect(screen.getByText(/Proofs are due by 15 Feb 2027\./)).toBeTruthy();
+    const post = calls.find((c) => c.url === "/payroll/tax-proof-reminders")!;
+    expect(post.method).toBe("POST");
+    expect(post.search).toBe("?taxYear=2026");
+  });
+
+  it("explains a refused reminder, and offers none with nobody outstanding or to a reader (Z-21g)", async () => {
+    const { api } = fake((c) => (c.url === "/payroll/tax-proof-reminders" ? [409, { status: 409, code: "reminded_today" }] : undefined));
+    const { unmount } = render(<TaxProofVerification api={api} canDecide selfId={SELF} today="2026-12-15" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Send reminders" }));
+    expect(await screen.findByText("A reminder went out in the last day. Send the next one tomorrow.")).toBeTruthy();
+    unmount();
+    const none = render(<TaxProofVerification api={fake(undefined, { ...QUEUE, outstanding: 0 }).api} canDecide selfId={SELF} today="2026-12-15" />);
+    expect(((await screen.findByRole("button", { name: "Send reminders" })) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Everyone has submitted their proofs")).toBeTruthy();
+    none.unmount();
+    render(<TaxProofVerification api={fake().api} canDecide={false} selfId={SELF} today="2026-12-15" />);
+    expect(await screen.findByRole("table", { name: "Proofs" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send reminders" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Push to payroll" })).toBeNull();
+  });
+
+  it("pushes the verified amounts to the computed runs, only for someone who computes runs (Z-21g)", async () => {
+    let runs = [{ id: "r1", period: "2027-01" }];
+    const { api, calls } = fake((c) => (c.url === "/payroll/tax-proof-push" ? [200, { runs, people: 14 }] : undefined));
+    const { unmount } = render(<TaxProofVerification api={api} canDecide canPush selfId={SELF} today="2026-12-15" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Push to payroll" }));
+    expect(await screen.findByText("Verified amounts applied")).toBeTruthy();
+    expect(screen.getByText(/January 2027 TDS recalculated for 14 people\./)).toBeTruthy();
+    expect(calls.find((c) => c.url === "/payroll/tax-proof-push")!.search).toBe("?taxYear=2026");
+    runs = [];
+    await userEvent.click(screen.getByRole("button", { name: "Push to payroll" }));
+    expect(await screen.findByText("No computed run waits for these proofs")).toBeTruthy();
+    unmount();
+    render(<TaxProofVerification api={fake().api} canDecide selfId={SELF} today="2026-12-15" />);
+    expect(await screen.findByRole("button", { name: "Send reminders" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Push to payroll" })).toBeNull();
   });
 
   it("verifies at the lower of proof and declared in one click", async () => {
