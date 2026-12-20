@@ -888,6 +888,7 @@ function LineDetail({ api, runId, line, onClose }: { api: ApiClient; runId: stri
           <>
             <PayBreakdown
               items={state.data.items}
+              parts={state.data.salaryParts}
               gross={state.data.gross}
               deductions={state.data.deductions}
               net={state.data.net}
@@ -952,8 +953,11 @@ export function PayBreakdown({
   employer,
   taxable,
   projected,
+  parts = [],
 }: {
   items: readonly { code: string; name: string; kind: "earning" | "deduction"; value: string }[];
+  /** The salary revisions the month paid (Z-23e, D-16 (5)); shown when there are two or more. */
+  parts?: readonly { from: string; to: string; paidDays: number; value: string | null }[];
   gross: string;
   deductions: string;
   net: string;
@@ -972,7 +976,7 @@ export function PayBreakdown({
           </tr>
         ) : (
           rows.map((i) => (
-            <tr key={i.code} className="border-b border-ac-border">
+            <tr key={`${i.code} ${i.name}`} className="border-b border-ac-border">
               <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
                 {i.name}
               </th>
@@ -996,6 +1000,24 @@ export function PayBreakdown({
         {table("Earnings", group("earning"), ["Gross earnings", gross])}
         {table("Deductions", group("deduction"), ["Total deductions", deductions])}
       </div>
+      {parts.length > 1 && (
+        <div className="grid gap-1.5">
+          <table className="w-full border-collapse text-[13px]">
+            <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Salary in parts</caption>
+            <tbody>
+              {parts.map((p) => (
+                <tr key={p.from} className="border-b border-ac-border">
+                  <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+                    {`${formatDate(p.from)} to ${formatDate(p.to)} · ${p.paidDays} ${p.paidDays === 1 ? "day" : "days"} paid`}
+                  </th>
+                  <td className="py-1.5 text-right text-ac-fg tabular-nums">{p.value == null ? "—" : money(p.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-[12px] text-ac-muted">The salary changed during the month, so each revision paid its own part.</p>
+        </div>
+      )}
       <div className="flex items-center justify-between rounded-lg bg-ac-primary-soft px-4 py-3">
         <span className="text-[14px] font-semibold text-ac-primary-soft-fg">Net pay</span>
         <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
@@ -1453,9 +1475,10 @@ function ArrearsList({ period, arrears }: { period: string; arrears: PayrollRunI
         </section>
       )}
       <p className="text-[12px] text-ac-muted">
-        Arrears are worked out when the run is computed, from a salary revision saved with an earlier effective date, and paid as one earning,
-        &ldquo;Salary arrears&rdquo;. Arrears for an earlier tax year can reduce the employee&apos;s tax through relief under section 89, which
-        they claim with Form 10E before filing their return.
+        Arrears are worked out when the run is computed, from a salary revision saved with an earlier effective date, and paid as an earning
+        for each month, named with the month and its tax year. Arrears for an earlier tax year can reduce the employee&apos;s tax through relief under section 89, which
+        they claim with Form 10E before filing their return. A revision that lowers pay for months already paid is recovered as
+        &ldquo;Excess salary recovered&rdquo;, at most half the net pay a month; the rest is recovered in later runs.
       </p>
     </>
   );

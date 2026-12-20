@@ -70,9 +70,13 @@ func TestArrearsLessWhatWasAlreadyPaid(t *testing.T) {
 	}
 }
 
-func TestArrearsNeverRecoverADecrease(t *testing.T) {
-	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirtyFive(), 310), Due: rev(thirty())}); len(a) != 0 {
-		t.Errorf("a back-dated decrease is not recovered; got %v", a)
+// IMP-093 left a back-dated decrease unrecovered; owner decision D-16 (3), 2026-12-20, recovers it
+// from later runs (Z-23c): the month is owed less than it was paid, as a negative arrear with parts
+// of its sign (see z23c_recovery_test.go).
+func TestArrearsRecoverADecrease(t *testing.T) {
+	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirtyFive(), 310), Due: rev(thirty())})
+	if len(a) != 1 || a[0].Amount >= 0 {
+		t.Fatalf("a back-dated decrease is recovered; got %v", a)
 	}
 	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 0, Paid: was(thirty(), 0), Due: rev(thirtyFive())}); len(a) != 0 {
 		t.Errorf("a month with no paid days owes nothing; got %v", a)
@@ -145,7 +149,9 @@ func TestComputePaysArrears(t *testing.T) {
 			eq(t, "arrears component", i.ComponentID, "")
 		}
 	}
-	eq(t, "arrears name", name, "Salary arrears")
+	// IMP-093 named one line "Salary arrears"; owner decision D-16 (4) splits it by month and tax year
+	// (Z-23d, z23d_split_test.go).
+	eq(t, "arrears name", name, "Salary arrears for Oct 2026 (tax year 2026-27)")
 
 	e.Arrears = nil
 	l = compute(t, Settings{Basis: Calendar, PF: true, Regime: st.RegimeNew}, e, nov)
@@ -153,9 +159,11 @@ func TestComputePaysArrears(t *testing.T) {
 	eq(t, "gross without arrears", l.Gross, st.Rupees(30000))
 }
 
-func TestComputeRefusesNegativeArrears(t *testing.T) {
+// Negative arrears were refused until owner decision D-16 (3) (2026-12-20) made them a back-dated
+// decrease to recover (Z-23c, z23c_recovery_test.go); an arrear of nothing is still refused.
+func TestComputeRefusesEmptyArrears(t *testing.T) {
 	e := worker()
-	e.Arrears = []Arrear{{Period: oct, Amount: -1}}
+	e.Arrears = []Arrear{{Period: oct, Amount: 0}}
 	if _, err := Compute(st.Defaults(), nov, base(), e); !errors.Is(err, ErrInput) {
 		t.Errorf("err = %v, want ErrInput", err)
 	}

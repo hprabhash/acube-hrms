@@ -28,6 +28,7 @@ package payrun
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
@@ -163,13 +164,16 @@ type Employee struct {
 	LOPTenths  int64      // loss-of-pay days, in tenths of a day, LOPDays included
 	LOPDays    []DatedLOP // the dated part of LOPTenths: unpaid leave (IMP-095)
 	Variable   []Pay      // one-time pay for the month
-	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093)
-	Held       bool
-	HasBank    bool
-	NoPAN      bool              // no valid PAN on file (missing or inoperative), IMP-096
-	PANLast5   string            // the operative PAN's last five characters, kept on the line; the engine does not read it
-	Female     bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
-	PTClass    statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
+	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093); below zero, recovered (Z-23c)
+	// LeaveAdjust is late unpaid leave of earlier months, oldest first: refunds above zero, charges
+	// below (Z-23b, D-16 (1)).
+	LeaveAdjust []LeaveAdjustment
+	Held        bool
+	HasBank     bool
+	NoPAN       bool              // no valid PAN on file (missing or inoperative), IMP-096
+	PANLast5    string            // the operative PAN's last five characters, kept on the line; the engine does not read it
+	Female      bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
+	PTClass     statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
 	// EPSNotMember: HR recorded the person as outside the pension scheme (IMP-191, E1), so no EPS is
 	// charged and the employer's whole PF share goes to EPF.
 	EPSNotMember bool
@@ -233,9 +237,17 @@ type Line struct {
 	LOPLeaveTenths   int64 // the dated part of LOPTenths: unpaid leave (IMP-095)
 	Items            []Item
 	Gross            Paise
-	MonthlyEarnings  Paise     // the salary's full-month earnings, before proration
-	VariableEarnings Paise     // the month's one-time earnings, in gross unprorated
-	ArrearsEarnings  Paise     // arrears for earlier months, in gross (IMP-093)
+	MonthlyEarnings  Paise // the salary's full-month earnings, before proration
+	VariableEarnings Paise // the month's one-time earnings, in gross unprorated
+	ArrearsEarnings  Paise // arrears for earlier months, in gross (IMP-093)
+	// LeaveAdjustment is the late unpaid leave adjustments in gross, below zero when charged, and
+	// LeaveAdjust each month's as applied: a charge may be capped (Z-23b).
+	LeaveAdjustment Paise
+	LeaveAdjust     []LeaveAdjustment
+	// Recovered is the back-dated decreases recovered, below zero, and Recoveries each month's as
+	// applied: within half the net, the rest carried forward (Z-23c, D-16 (3)).
+	Recovered        Paise
+	Recoveries       []Arrear
 	Segments         []Segment // the part each revision paid: Earlier's, then Salary's (IMP-094)
 	Taxable          Paise
 	ProjectedTaxable Paise
@@ -369,12 +381,22 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	if err != nil {
 		return Line{}, err
 	}
+	// Z-23e (D-16 (5)): each part's salary, for the payslip; the parts add up to the salary paid.
+	for i := range segs {
+		for _, p := range revs[i].Salary {
+			if p.Kind != Deduction {
+				segs[i].Amount += prorate(p.Amount, segs[i].PaidTenths, total)
+			}
+		}
+	}
 	l.Segments = segs
 	pays, err := partPay(parts(revs, segs), total)
 	if err != nil {
 		return Line{}, err
 	}
+	var regularPay Paise // the month's salary as paid, the most a late charge may take
 	for _, p := range pays {
+		regularPay += p.Amount
 		add(p, p.Amount)
 	}
 	for _, p := range e.Variable {
@@ -383,19 +405,104 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		}
 		add(p, p.Amount)
 	}
+	var owed, recover []Arrear
 	for _, a := range e.Arrears {
-		if a.Amount <= 0 || a.Taxable < 0 || a.Wages < 0 || a.Excluded < 0 || a.Taxable > a.Amount || a.Wages+a.Excluded > a.Amount {
+		if !signedParts(a.Amount, a.Taxable, a.Wages, a.Excluded) {
 			return Line{}, fmt.Errorf("%w: arrears for %s", ErrInput, a.Period.Format("2006-01"))
 		}
+		if a.Amount < 0 {
+			recover = append(recover, a)
+			continue
+		}
+		owed = append(owed, a)
 		l.ArrearsEarnings += a.Amount
 		l.Taxable += a.Taxable
 		wages += a.Wages
 		excluded += a.Excluded
 	}
-	if l.ArrearsEarnings > 0 {
-		l.Items = append(l.Items, Item{Code: ArrearsCode, Name: "Salary arrears", Kind: Earning, Amount: l.ArrearsEarnings})
-		l.Gross += l.ArrearsEarnings
+	// Z-23d (D-16 (4)): one line a month, named with its tax year, for relief on arrears.
+	for _, a := range owed {
+		l.Items = append(l.Items, Item{Code: ArrearsCode, Name: ArrearsName(a.Period), Kind: Earning, Amount: a.Amount})
 	}
+	l.Gross += l.ArrearsEarnings
+	// Late unpaid leave (Z-23b) and back-dated decreases (Z-23c): refunds in full; charges and
+	// recoveries, oldest month first (a month's leave before its recovery), within half the net pay
+	// without them and the month's regular pay. The rest waits for a later run.
+	adjust := func(a LeaveAdjustment) {
+		l.Items = append(l.Items, Item{Code: LeaveAdjustCode, Name: leaveAdjustName(a), Kind: Earning, Amount: a.Amount})
+		l.Gross += a.Amount
+		l.Taxable += a.Taxable
+		wages += a.Wages
+		excluded += a.Excluded
+		l.LeaveAdjustment += a.Amount
+		l.LeaveAdjust = append(l.LeaveAdjust, a)
+	}
+	var refunds []LeaveAdjustment
+	var charges []charge
+	for _, a := range e.LeaveAdjust {
+		if !validLeaveAdjustment(a, period) {
+			return Line{}, fmt.Errorf("%w: unpaid leave adjustment for %s", ErrInput, a.Period.Format("2006-01"))
+		}
+		if a.Amount > 0 {
+			refunds = append(refunds, a)
+		} else {
+			charges = append(charges, charge{leave: a, period: a.Period, amount: a.Amount})
+		}
+	}
+	for _, a := range recover {
+		charges = append(charges, charge{recovery: true, arrear: a, period: a.Period, amount: a.Amount})
+	}
+	for _, a := range refunds {
+		adjust(a)
+	}
+	if len(charges) > 0 {
+		sort.SliceStable(charges, func(i, j int) bool {
+			if !charges[i].period.Equal(charges[j].period) {
+				return charges[i].period.Before(charges[j].period)
+			}
+			return !charges[i].recovery && charges[j].recovery
+		})
+		without := e
+		without.LeaveAdjust, without.Arrears = refunds, owed
+		base, err := Compute(rules, period, s, without)
+		if err != nil {
+			return Line{}, err
+		}
+		room := min(regularPay, base.Net/2)
+		if base.Error != "" {
+			room = 0
+		}
+		for _, c := range charges {
+			take := min(-c.amount, room)
+			if take <= 0 {
+				break
+			}
+			room -= take
+			if c.recovery {
+				a, name := c.arrear, recoveryName(c.arrear.Period, -c.amount-take)
+				if take < -a.Amount { // capped: the parts in proportion
+					a.Taxable, a.Wages, a.Excluded = scale(a.Taxable, take, -a.Amount), scale(a.Wages, take, -a.Amount), scale(a.Excluded, take, -a.Amount)
+					a.Amount = -take
+				}
+				l.Items = append(l.Items, Item{Code: RecoveryCode, Name: name, Kind: Earning, Amount: a.Amount})
+				l.Gross += a.Amount
+				l.Taxable += a.Taxable
+				wages += a.Wages
+				excluded += a.Excluded
+				l.Recovered += a.Amount
+				l.Recoveries = append(l.Recoveries, a)
+				continue
+			}
+			a := c.leave
+			if take < -a.Amount { // capped: the parts in proportion
+				a.Taxable, a.Wages, a.Excluded = scale(a.Taxable, take, -a.Amount), scale(a.Wages, take, -a.Amount), scale(a.Excluded, take, -a.Amount)
+				a.Amount = -take
+			}
+			adjust(a)
+		}
+	}
+	// A charge priced on an earlier month's salary can take more of one class than this month has.
+	l.Taxable, wages, excluded = max(l.Taxable, 0), max(wages, 0), max(excluded, 0)
 	statutoryItem := func(code, name string, amount Paise) {
 		if amount > 0 {
 			l.Items = append(l.Items, Item{Code: code, Name: name, Kind: Deduction, Amount: amount})

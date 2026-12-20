@@ -99,8 +99,17 @@ func TestArrearsFromBackDatedRevisions(t *testing.T) {
 		money(t, a[0].Months[0].Value) != wantSep || money(t, a[0].Months[1].Value) != wantOct || money(t, a[0].Value) != wantSep+wantOct {
 		t.Fatalf("November's arrears %+v, want September %d and October %d paise", a, wantSep, wantOct)
 	}
-	if !hasItem(novLine, "ARREARS", statutory.Paise(wantSep+wantOct).String()) || money(t, novLine.Gross) != total(rev2)+wantSep+wantOct {
-		t.Fatalf("November's line pays the arrears in gross: %+v", novLine)
+	// D-16 (4) (Z-23d): one line a month, named with its tax year (IMP-093 paid one "Salary arrears").
+	var named []string
+	for _, i := range novLine.Items {
+		if i.Code == "ARREARS" {
+			named = append(named, i.Name+" "+i.Value)
+		}
+	}
+	if len(named) != 2 || named[0] != "Salary arrears for Sep 2026 (tax year 2026-27) "+statutory.Paise(wantSep).String() ||
+		named[1] != "Salary arrears for Oct 2026 (tax year 2026-27) "+statutory.Paise(wantOct).String() ||
+		money(t, novLine.Gross) != total(rev2)+wantSep+wantOct {
+		t.Fatalf("November's line pays the arrears in gross, a line a month: %q, %+v", named, novLine)
 	}
 	// The comparison with October shows them as arrears.
 	v := apitest.JSON[struct {

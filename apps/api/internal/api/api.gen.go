@@ -10542,7 +10542,7 @@ type PasswordResetRequest struct {
 	Identifier string `json:"identifier"`
 }
 
-// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month), moved to the previous working day by the same calendar when it falls on a weekly off or holiday (D-16 (7), Z-23a).
 type PayDateRule string
 
 // PayableDaysBasis How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open).
@@ -10890,6 +10890,9 @@ type PayrollRunLineDetail struct {
 	// Pt Indian rupees as a decimal string, like "40000.00".
 	Pt Rupees `json:"pt"`
 
+	// SalaryParts The salary revisions the month paid, oldest first, with their dates, paid days and salary (Z-23e, D-16 (5)); a month with a mid-month revision has two or more. Empty for a line computed without a salary.
+	SalaryParts *[]SalaryPart `json:"salaryParts,omitempty"`
+
 	// Taxable Indian rupees as a decimal string, like "40000.00".
 	Taxable Rupees `json:"taxable"`
 
@@ -11043,7 +11046,7 @@ type PayrollSettings struct {
 	// MaternityMedicalBonus The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
 	MaternityMedicalBonus Rupees `json:"maternityMedicalBonus"`
 
-	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month), moved to the previous working day by the same calendar when it falls on a weekly off or holiday (D-16 (7), Z-23a).
 	PayDateRule PayDateRule `json:"payDateRule"`
 	PayDay      int         `json:"payDay"`
 
@@ -11099,7 +11102,7 @@ type PayrollSettingsWrite struct {
 	// MaternityMedicalBonus Indian rupees as a decimal string, like "40000.00".
 	MaternityMedicalBonus *Rupees `json:"maternityMedicalBonus,omitempty"`
 
-	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month), moved to the previous working day by the same calendar when it falls on a weekly off or holiday (D-16 (7), Z-23a).
 	PayDateRule *PayDateRule `json:"payDateRule,omitempty"`
 
 	// PayDay The day of the month salaries are paid; the month's last day when shorter.
@@ -11178,6 +11181,9 @@ type Payslip struct {
 	// ProjectedTaxable Indian rupees as a decimal string, like "40000.00".
 	ProjectedTaxable Rupees `json:"projectedTaxable"`
 
+	// SalaryParts The salary revisions the month paid, oldest first, with their dates, paid days and salary (Z-23e, D-16 (5)); a month with a mid-month revision has two or more. Empty for a line computed without a salary.
+	SalaryParts *[]SalaryPart `json:"salaryParts,omitempty"`
+
 	// Taxable Indian rupees as a decimal string, like "40000.00".
 	Taxable Rupees `json:"taxable"`
 
@@ -11194,8 +11200,8 @@ type PayslipItem struct {
 	Kind        PayslipItemKind     `json:"kind"`
 	Name        string              `json:"name"`
 
-	// Value Indian rupees as a decimal string, like "40000.00".
-	Value Rupees `json:"value"`
+	// Value Below zero only for unpaid leave of an earlier month charged late (code LOP_ADJ, an earning; Z-23b, D-16 (1)).
+	Value SignedRupees `json:"value"`
 }
 
 // PayslipItemKind defines model for PayslipItem.Kind.
@@ -12311,8 +12317,8 @@ type ReportItem struct {
 	Kind ReportItemKind `json:"kind"`
 	Name string         `json:"name"`
 
-	// Value Indian rupees as a decimal string, like "40000.00".
-	Value Rupees `json:"value"`
+	// Value Below zero only for late unpaid leave charged (LOP_ADJ; Z-23b), one item a month it is for.
+	Value SignedRupees `json:"value"`
 }
 
 // ReportItemKind defines model for ReportItem.Kind.
@@ -12705,7 +12711,7 @@ type RunAfterCutoff struct {
 // RunAfterCutoffKind salary_revision: a revision in force by the month's end, recorded after the cutoff; unpaid_leave: unpaid leave in the month approved, or a loss-of-pay flag confirmed, after it; claim: a claim this run pays, verified after it; loan: a loan or advance whose recovery starts in the month, approved after it.
 type RunAfterCutoffKind string
 
-// RunArrears Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid.
+// RunArrears Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid. A month below zero is a back-dated decrease recovered (Z-23c, D-16 (3)): at most half the net pay a month, with the rest left for later runs.
 type RunArrears struct {
 	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
 	Employee      RunPeople          `json:"employee"`
@@ -12714,16 +12720,16 @@ type RunArrears struct {
 	Months     []RunArrearsMonth `json:"months"`
 	RecordedAt time.Time         `json:"recordedAt"`
 
-	// Value Indian rupees as a decimal string, like "40000.00".
-	Value Rupees `json:"value"`
+	// Value Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
+	Value SignedRupees `json:"value"`
 }
 
 // RunArrearsMonth defines model for RunArrearsMonth.
 type RunArrearsMonth struct {
 	Period string `json:"period"`
 
-	// Value Indian rupees as a decimal string, like "40000.00".
-	Value Rupees `json:"value"`
+	// Value Below zero when a back-dated decrease is recovered for the month (Z-23c).
+	Value SignedRupees `json:"value"`
 }
 
 // RunPeople defines model for RunPeople.
@@ -12821,6 +12827,16 @@ type SalaryLine struct {
 	// Monthly Indian rupees as a decimal string, like "40000.00".
 	Monthly Rupees `json:"monthly"`
 	Name    string `json:"name"`
+}
+
+// SalaryPart defines model for SalaryPart.
+type SalaryPart struct {
+	From     openapi_types.Date `json:"from"`
+	PaidDays float32            `json:"paidDays"`
+	To       openapi_types.Date `json:"to"`
+
+	// Value The salary the part paid; null for a line computed before parts kept their amounts (migration 00136).
+	Value *Rupees `json:"value"`
 }
 
 // SalaryPreview defines model for SalaryPreview.

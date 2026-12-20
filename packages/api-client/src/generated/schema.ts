@@ -5735,7 +5735,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a payroll run
-         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
          */
         readonly post: operations["approvePayrollRun"];
         readonly delete?: never;
@@ -6370,7 +6370,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a settlement
-         * @description Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again).
+         * @description Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again); arrears_changed or leave_adjusted when another run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since it was computed (Z-23f).
          */
         readonly post: operations["approveSettlement"];
         readonly delete?: never;
@@ -12735,7 +12735,7 @@ export type components = {
          */
         readonly PayableDaysBasis: "calendar" | "fixed_26" | "fixed_30";
         /**
-         * @description How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+         * @description How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month), moved to the previous working day by the same calendar when it falls on a weekly off or holiday (D-16 (7), Z-23a).
          * @enum {string}
          */
         readonly PayDateRule: "last_working_day" | "fixed_day";
@@ -12940,6 +12940,8 @@ export type components = {
             readonly pfWages?: components["schemas"]["PfWages"];
             /** @description The tax year's projected taxable salary the month's TDS was worked out on. */
             readonly projectedTaxable: components["schemas"]["Rupees"];
+            /** @description The salary revisions the month paid, oldest first, with their dates, paid days and salary (Z-23e, D-16 (5)); a month with a mid-month revision has two or more. Empty for a line computed without a salary. */
+            readonly salaryParts?: readonly components["schemas"]["SalaryPart"][];
             readonly taxable: components["schemas"]["Rupees"];
         };
         readonly PayrollRunLineList: {
@@ -13112,6 +13114,8 @@ export type components = {
             readonly period: string;
             readonly periodDays: number;
             readonly projectedTaxable: components["schemas"]["Rupees"];
+            /** @description The salary revisions the month paid, oldest first, with their dates, paid days and salary (Z-23e, D-16 (5)); a month with a mid-month revision has two or more. Empty for a line computed without a salary. */
+            readonly salaryParts?: readonly components["schemas"]["SalaryPart"][];
             readonly taxable: components["schemas"]["Rupees"];
             readonly tds: components["schemas"]["Rupees"];
         };
@@ -13125,7 +13129,8 @@ export type components = {
             /** @enum {string} */
             readonly kind: "earning" | "deduction";
             readonly name: string;
-            readonly value: components["schemas"]["Rupees"];
+            /** @description Below zero only for unpaid leave of an earlier month charged late (code LOP_ADJ, an earning; Z-23b, D-16 (1)). */
+            readonly value: components["schemas"]["SignedRupees"];
         };
         readonly PayslipList: {
             /** @description Paid months, newest first. */
@@ -14035,7 +14040,8 @@ export type components = {
             /** @enum {string} */
             readonly kind: "earning" | "deduction";
             readonly name: string;
-            readonly value: components["schemas"]["Rupees"];
+            /** @description Below zero only for late unpaid leave charged (LOP_ADJ; Z-23b), one item a month it is for. */
+            readonly value: components["schemas"]["SignedRupees"];
         };
         readonly ReportSchedule: {
             readonly cadence: components["schemas"]["ReportCadence"];
@@ -14381,7 +14387,7 @@ export type components = {
             /** @description The revision's effective date, the leave's dates or the day, or the claim or loan number. */
             readonly reference: string;
         };
-        /** @description Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid. */
+        /** @description Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid. A month below zero is a back-dated decrease recovered (Z-23c, D-16 (3)): at most half the net pay a month, with the rest left for later runs. */
         readonly RunArrears: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -14390,11 +14396,12 @@ export type components = {
             readonly months: readonly components["schemas"]["RunArrearsMonth"][];
             /** Format: date-time */
             readonly recordedAt: string;
-            readonly value: components["schemas"]["Rupees"];
+            readonly value: components["schemas"]["SignedRupees"];
         };
         readonly RunArrearsMonth: {
             readonly period: string;
-            readonly value: components["schemas"]["Rupees"];
+            /** @description Below zero when a back-dated decrease is recovered for the month (Z-23c). */
+            readonly value: components["schemas"]["SignedRupees"];
         };
         readonly RunPeople: {
             readonly code: string;
@@ -14466,6 +14473,15 @@ export type components = {
             readonly componentId: string;
             readonly monthly: components["schemas"]["Rupees"];
             readonly name: string;
+        };
+        readonly SalaryPart: {
+            /** Format: date */
+            readonly from: string;
+            readonly paidDays: number;
+            /** Format: date */
+            readonly to: string;
+            /** @description The salary the part paid; null for a line computed before parts kept their amounts (migration 00136). */
+            readonly value: components["schemas"]["Rupees"] | null;
         };
         readonly SalaryPreview: {
             readonly annualCtc: components["schemas"]["Rupees"];

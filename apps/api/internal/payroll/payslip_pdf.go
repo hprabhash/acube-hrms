@@ -124,6 +124,21 @@ func payslipPDF(company string, p api.Payslip, generated time.Time) ([]byte, str
 
 	s.table("Earnings", p.Items, api.PayslipItemKindEarning, "Gross earnings", p.Gross)
 	s.table("Deductions", p.Items, api.PayslipItemKindDeduction, "Total deductions", p.Deductions)
+	// Z-23e (D-16 (5)): a month a revision split shows each part, with its dates, days and salary.
+	if p.SalaryParts != nil && len(*p.SalaryParts) > 1 {
+		s.heading("Salary in parts")
+		for _, x := range *p.SalaryParts {
+			value := "—"
+			if x.Value != nil {
+				value = indianRupees(*x.Value)
+			}
+			unit := " days paid"
+			if x.PaidDays == 1 {
+				unit = " day paid"
+			}
+			s.row(x.From.Format("2 Jan 2006")+" to "+x.To.Format("2 Jan 2006")+", "+days(x.PaidDays)+unit, value, false)
+		}
+	}
 
 	s.need(44)
 	s.y += 8

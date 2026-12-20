@@ -11,6 +11,7 @@ import (
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 )
@@ -90,6 +91,7 @@ type partArrays struct {
 	from, to  []time.Time
 	paid      []string
 	lopLeave  []string
+	amount    []string // the salary each part paid (Z-23e)
 }
 
 func (a *partArrays) add(line string, refs []revisionRef, segs []payrun.Segment, leave []payrun.DatedLOP) {
@@ -101,6 +103,7 @@ func (a *partArrays) add(line string, refs []revisionRef, segs []payrun.Segment,
 		a.to = append(a.to, s.To)
 		a.paid = append(a.paid, tenths(s.PaidTenths))
 		a.lopLeave = append(a.lopLeave, tenths(datedTenths(leave, s.From, s.To)))
+		a.amount = append(a.amount, s.Amount.String())
 	}
 }
 
@@ -108,9 +111,30 @@ func storeParts(ctx context.Context, tx db.Tx, b db.Binding, a partArrays) error
 	if len(a.line) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO payroll_run_line_salaries (tenant_id, line_id, position, salary_id, from_date, to_date, paid_days, lop_leave_days)
-		SELECT $1, u.l, u.pos, u.sal, u.f, u.t, u.paid, u.lv
-		FROM unnest($2::uuid[], $3::int[], $4::uuid[], $5::date[], $6::date[], $7::numeric[], $8::numeric[]) AS u(l, pos, sal, f, t, paid, lv)`,
-		b.TenantID, a.line, a.pos, a.sal, a.from, a.to, a.paid, a.lopLeave)
+	_, err := tx.Exec(ctx, `INSERT INTO payroll_run_line_salaries (tenant_id, line_id, position, salary_id, from_date, to_date, paid_days, lop_leave_days, amount)
+		SELECT $1, u.l, u.pos, u.sal, u.f, u.t, u.paid, u.lv, u.amt
+		FROM unnest($2::uuid[], $3::int[], $4::uuid[], $5::date[], $6::date[], $7::numeric[], $8::numeric[], $9::numeric[]) AS u(l, pos, sal, f, t, paid, lv, amt)`,
+		b.TenantID, a.line, a.pos, a.sal, a.from, a.to, a.paid, a.lopLeave, a.amount)
 	return err
+}
+
+// readParts lists the salary parts a line paid, oldest first, for the payslip (Z-23e, D-16 (5)).
+func readParts(ctx context.Context, tx db.Tx, line openapi_types.UUID) ([]api.SalaryPart, error) {
+	rows, err := tx.Query(ctx, `SELECT from_date, to_date, paid_days::float4, amount::text FROM payroll_run_line_salaries
+		WHERE line_id = $1 ORDER BY position`, line)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.SalaryPart{}
+	for rows.Next() {
+		var p api.SalaryPart
+		var from, to time.Time
+		if err := rows.Scan(&from, &to, &p.PaidDays, &p.Value); err != nil {
+			return nil, err
+		}
+		p.From, p.To = openapi_types.Date{Time: from}, openapi_types.Date{Time: to}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }

@@ -101,9 +101,11 @@ SELECT pg_temp.assert_eq(app.payroll_pay_date_of(:B, '2027-01-01')::text, '2027-
 INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name) VALUES (:A, '00000000-0000-7000-8000-0000000100c2', '2028-03-31', 'Draft day');
 SELECT pg_temp.assert_eq(app.payroll_pay_date_of(:A, '2028-03-01')::text, '2028-03-31', 'a draft calendar''s day is a working day (Friday 31 March 2028)');
 SELECT pg_temp.assert_eq(app.payroll_pay_date_of(:A, '2027-07-01')::text, '2027-07-30', 'July 2027: Saturday the 31st skipped');
--- A fixed day: that day of the month, the last day of a shorter month.
+-- A fixed day: that day of the month, the last day of a shorter month; since 00133 (D-16 (7)) moved
+-- to the previous working day when it is a weekly off or holiday (Sunday 28 February 2027: Friday
+-- the 26th; db test 155).
 UPDATE payroll_settings SET pay_date_rule = 'fixed_day', pay_day = 31 WHERE tenant_id = :A;
-SELECT pg_temp.assert_eq(app.payroll_pay_date_of(:A, '2027-02-01')::text, '2027-02-28', 'fixed 31st in February: the 28th');
+SELECT pg_temp.assert_eq(app.payroll_pay_date_of(:A, '2027-02-01')::text, '2027-02-26', 'fixed 31st in February: the 28th, a Sunday, so Friday the 26th');
 UPDATE payroll_settings SET pay_day = 15 WHERE tenant_id = :A;
 SELECT pg_temp.assert_eq(app.payroll_pay_date_of(:A, '2027-02-01')::text, '2027-02-15', 'fixed 15th');
 UPDATE payroll_settings SET pay_date_rule = 'last_working_day' WHERE tenant_id = :A;

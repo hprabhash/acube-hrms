@@ -299,7 +299,9 @@ settlement-approve:
     description: >-
       Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403);
       409 not_computed, run_problems (no bank account) or inputs_changed (the records give a
-      different settlement now: compute it again).
+      different settlement now: compute it again); arrears_changed or leave_adjusted when another
+      run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since
+      it was computed (Z-23f).
     security: *unsafe
     x-acube-authorization: *runsApprove
     x-acube-rate-limit: standard-write

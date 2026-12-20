@@ -208,6 +208,7 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
         </dl>
         <PayBreakdown
           items={p.items}
+          parts={p.salaryParts}
           gross={p.gross}
           deductions={p.deductions}
           net={p.net}

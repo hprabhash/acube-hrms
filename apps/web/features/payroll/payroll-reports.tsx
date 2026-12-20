@@ -395,7 +395,7 @@ function StructureReport({ api }: { api: ApiClient }) {
                           <td className={tdClass}>
                             <ul className="grid gap-0.5 text-[12px]">
                               {x.items.map((i) => (
-                                <li key={`${i.kind}-${i.code}`} className="flex justify-between gap-4">
+                                <li key={`${i.kind}-${i.code}-${i.name}`} className="flex justify-between gap-4">
                                   <span className={i.kind === "deduction" ? "text-ac-muted" : undefined}>{i.name}</span>
                                   <span className="tabular-nums">{i.kind === "deduction" ? `−${money(i.value)}` : money(i.value)}</span>
                                 </li>

@@ -53,6 +53,7 @@ func checkDated(dated []DatedLOP, from, to time.Time) (int64, error) {
 type Segment struct {
 	From, To   time.Time
 	PaidTenths int64
+	Amount     Paise // the salary the part paid, its components prorated (Z-23e)
 }
 
 // split shares the employed days from..to among revisions and the paid tenths among the

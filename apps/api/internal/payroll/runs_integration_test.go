@@ -44,7 +44,7 @@ type runLine struct {
 	Problem                       *string
 	Held                          bool
 	ProjectedTaxable              string
-	Items                         []struct{ Code, Kind, Value string }
+	Items                         []struct{ Code, Name, Kind, Value string }
 }
 type runInputs struct {
 	Variable []struct {

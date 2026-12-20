@@ -58,7 +58,7 @@ export function templateLine(d: { templateBasicPercent: string; templateHraPerce
 export function payDateWords(rule: "last_working_day" | "fixed_day", payDay: number): string {
   return rule === "last_working_day"
     ? "The last working day of the month, by the company's working week and published holidays."
-    : `Day ${payDay} of the month paid, or its last day in a shorter month.`;
+    : `Day ${payDay} of the month paid (its last day in a shorter month), or the working day before it when that day is a weekly off or a holiday.`;
 }
 
 /** "the 25th", "the 1st", "the 22nd". */

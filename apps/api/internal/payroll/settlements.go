@@ -195,6 +195,10 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err != nil {
 		return nil, err
 	}
+	// Z-23f: late unpaid leave of earlier months, settled with the leaver's decreases (D-16 (1), (3)).
+	if err := loadLeaveAdjustments(ctx, tx, run, w.period, people, order); err != nil {
+		return nil, err
+	}
 	if err := addClaims(ctx, tx, run, w.period, people); err != nil {
 		return nil, err
 	}
@@ -344,7 +348,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	}
 	input := settlement.Input{
 		Type: sepType, Probation: prior != nil && *prior == "probation", Joined: e.Joined, LWD: w.lwd, AcceptedOn: acceptedOn,
-		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, Born: e.Born, Female: e.Female,
+		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, LeaveAdjust: e.LeaveAdjust, Born: e.Born, Female: e.Female,
 		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, PFOption: e.PFOption, EPSDeferred: e.EPSDeferred, PFCharged: pfCharged,
 		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
@@ -374,7 +378,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		x := *e
 		x.Variable = []payrun.Pay{{Component: payrun.Component{ID: "settlement", Code: "SETTLEMENT", Name: "Settlement", Kind: payrun.Earning,
 			Class: payrun.ClassNone, Taxable: true}, Amount: income}}
-		x.LOPTenths, x.LOPDays, x.Loans, x.Claims, x.Arrears = 0, nil, nil, nil, nil
+		x.LOPTenths, x.LOPDays, x.Loans, x.Claims, x.Arrears, x.LeaveAdjust = 0, nil, nil, nil, nil, nil
 		// IMP-191 (F1): the settlement's own professional tax counts with the year's under the old regime.
 		x.YTD.PT += first.PT
 		off := ps
@@ -395,6 +399,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	l := payrun.Line{EmployeeID: id, PeriodDays: r.PeriodDays, PaidTenths: r.PaidTenths, LOPTenths: r.LOPTenths, LOPLeaveTenths: r.LOPLeaveTenths,
 		Gross: r.Gross, Taxable: income, ProjectedTaxable: projected, PF: r.PF, PFParts: r.PFParts, ESIEmployee: r.ESIEmployee, ESIEmployer: r.ESIEmployer,
 		PT: r.PT, LWFEmployee: r.LWFEmployee, LWFEmployer: r.LWFEmployer, TDS: tds, ArrearsEarnings: r.ArrearsEarnings,
+		LeaveAdjustment: r.LeaveAdjustment, LeaveAdjust: r.LeaveAdjust, Recovered: r.Recovered, Recoveries: r.Recoveries,
 		Deductions: r.Deductions, Net: r.Gross - r.Deductions, Flags: []string{payrun.FlagLeaver}}
 	component := map[string]string{}
 	for _, p := range e.Salary {
@@ -421,7 +426,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 			cid := component[x.Code]
 			if cid != "" {
 				l.MonthlyEarnings += x.Amount
-			} else if x.Code != settlement.CodeArrears {
+			} else if x.Code != settlement.CodeArrears && x.Code != payrun.LeaveAdjustCode && x.Code != payrun.RecoveryCode {
 				l.VariableEarnings += x.Amount
 			}
 			l.Items = append(l.Items, payrun.Item{ComponentID: cid, Code: x.Code, Name: x.Label, Kind: payrun.Earning, Amount: x.Amount})
@@ -439,10 +444,14 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		l.Error = payrun.ErrNoBank
 	}
 	w.line = l
-	if r.ArrearsEarnings > 0 {
-		for _, x := range e.Arrears {
+	// Arrears owed are paid in full; a decrease is stored as far as it was recovered (Z-23f).
+	for _, x := range e.Arrears {
+		if x.Amount > 0 {
 			w.arrears.add(id, sources[id][x.Period], x)
 		}
+	}
+	for _, x := range r.Recoveries {
+		w.arrears.add(id, sources[id][x.Period], x)
 	}
 	return w, nil
 }
@@ -1014,6 +1023,11 @@ func (h *Handlers) ApproveSettlement(ctx context.Context, req api.ApproveSettlem
 			return err
 		} else if changed {
 			return module.Conflict("arrears_changed", "Another run has paid some of these arrears since this settlement was computed. Compute it again, then approve.")
+		}
+		if changed, err := leaveAdjustmentsChanged(ctx, tx, b, req.RunId); err != nil {
+			return err
+		} else if changed {
+			return module.Conflict("leave_adjusted", "Another run has charged or refunded some of this late unpaid leave since this settlement was computed. Compute it again, then approve.")
 		}
 		if changed, err := earlierRunUnlocked(ctx, tx, req.RunId); err != nil {
 			return err

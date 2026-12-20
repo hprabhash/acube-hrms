@@ -69,6 +69,11 @@ func registerOf(ctx context.Context, tx db.Tx, b db.Binding, runID openapi_types
 			if d.Items, err = readItems(ctx, tx, l.Id); err != nil {
 				return err
 			}
+			parts, err := readParts(ctx, tx, l.Id)
+			if err != nil {
+				return err
+			}
+			d.SalaryParts = &parts
 			out.Lines = append(out.Lines, d)
 		}
 		return nil

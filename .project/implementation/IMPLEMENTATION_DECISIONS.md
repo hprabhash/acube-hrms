@@ -6741,3 +6741,88 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
 - **Settlement.** On a death, the settlement shows the gratuity nominees with their shares, marking minors, whose share is deposited with the authority (`app.gratuity_nominees`, to payroll and exit managers, never the employee). With no nomination the list is empty, and the gratuity goes to the heirs.
 - **Where.** My profile › Family (`/me/profile/family`) and the HR profile's Family tab (records viewers read it, records managers change it and verify).
 - **Tests.** db 154; employees TestFamilyAndNominations; payroll TestSettlementGratuityNominees; web family.test.tsx, employees.test.tsx (the Family tab) and settlements.test.tsx (the nominees on a death); e2e family.spec.ts.
+
+## IMP-252 — Z-23a: a fixed pay day on a weekly off or holiday moves to the previous working day; rounding and one company pay day as decided (D-16 (6) to (8); KL-139 resolved); DECIDED
+
+- **Source.** Owner decision D-16, 2026-12-20: (6) each component to the nearest rupee, half up, as built, kept as a setting; (7) a pay day on a weekly off or holiday moves to the previous working day, by the company calendar; (8) one pay day for the whole company, no branch-wise pay dates.
+- **Built.** Migration 00133 redefines `app.payroll_pay_date_of`. The fixed day (a shorter month's last day when past it) moves back to the latest day that is not a weekly off of the company's week and not a company-wide published holiday. That is the calendar the last-working-day rule already used. It looks back at most 31 days; the last-working-day rule still stays within its month. Privileges and the reader `app.payroll_pay_date` are unchanged.
+- **DEFAULT (D-10, for the adviser).** When the fixed day is early in the month, the previous working day may be in the month before (a fixed 1st on Saturday 1 May 2027 pays on Friday 30 April). Paying early never breaches a wage deadline; payroll can still give another date when it opens the run.
+- **Wording.** Payroll › Settings says the fixed day moves to the working day before on a weekly off or holiday; the contract's PayDateRule says so too.
+- **Tests.** db 155 (new) and 100 (the fixed 31st in February 2027 is now Friday the 26th); Go TestRunPayDateFromRule (a fixed 15th on Sunday 15 August 2027 is Friday the 13th); web pay-cycle-logic.test.ts.
+
+## IMP-253 — Z-23b: unpaid leave approved or cancelled after a month is paid is charged or refunded in the next monthly run, one payslip line a month (D-16 (1); KL-101 in part); DECIDED
+
+- **Source.** Owner decision D-16 (1), 2026-12-20: unpaid leave approved, or cancelled, after a month's run is approved is charged, or refunded, in the next run as a separate payslip line.
+- **Built.** Computing a monthly run reads each person's approved or paid monthly lines of the 12 months before, with the salary parts each was paid from (`payroll_run_line_salaries`) and the unpaid leave each part charged. For each part, the change between that and the unpaid leave on its dates now is priced at its salary's daily rate for the month as it was paid, component by component, rounded as the run rounds. What approved later runs have already adjusted for the month is taken off (package `payrun`, `LeaveAdjustments`). Each month owed or owing is one earning, `LOP_ADJ`, named "Unpaid leave charged for Oct 2026" (below zero) or "Unpaid leave refunded for Oct 2026". It moves gross, taxable income, PF wages and the excluded part as the month itself would have. Migration 00134 adds:
+  - `payroll_run_leave_adjustments`: per run, person and month, monthly runs and earlier months only, with parts of the amount's sign. It is written only by computing.
+  - `payroll_run_lines.leave_adjustment`, the line's total.
+  - A change that lets `LOP_ADJ` be the one earning below zero.
+  - Approval refuses an adjustment another run has made since it was computed, in the database and as 409 `leave_adjusted`.
+- **DEFAULT (D-10, for the adviser).**
+  - Charges are limited to half the net pay without them, and to the month's regular pay, oldest month first; the rest waits for a later run (as D-16 (3) limits a back-dated decrease).
+  - Refunds are paid in full.
+  - Only the 12 months before are looked at; older changes are settled by hand.
+  - Leave on days the person was not employed is never adjusted.
+  - A line without recorded salary parts is taken as paid from its salary for the days employed.
+  - The HRA exemption's year figures use the month's HRA and basic as paid; the late adjustment is not split back into them.
+- **Not covered.**
+  - A leaver's full and final settlement does not yet adjust earlier months; that is left in KL-101.
+  - Leave approved for an earlier month after this run is computed but before it is approved reaches the run after it.
+- **Contract and screens.**
+  - The values of `PayslipItem` and `ReportItem` may be negative (SignedRupees).
+  - The payslip and run line keep each month's line apart.
+  - The year-to-date report shows one row, "Unpaid leave of earlier months".
+  - The web's paise helpers now keep a negative's paise.
+- **Tests.** Go payrun z23b_leave_test.go (red first); db 156 (new; red before 00134); Go TestLateUnpaidLeaveAdjusted (seen red with the loader switched off); web late-leave.test.tsx and late-leave-logic.test.ts (red first).
+
+## IMP-254 — Z-23c: a back-dated decrease is recovered from later monthly runs, at most half the net pay a month, the rest carried forward and shown on the payslip (D-16 (3); KL-101 in part); DECIDED
+
+- **Source.** Owner decision D-16 (3), 2026-12-20: a back-dated decrease is recovered from later runs, at most 50% of net pay in any month, with the rest carried forward, shown on the payslip. It replaces IMP-093's rule that a decrease is never recovered.
+- **Built.**
+  - **Engine.** The arrears engine (package `payrun`) now returns a month owed less than it was paid as a negative arrear. Its taxable, PF-wage and excluded parts have its sign.
+  - **The payslip line.** Compute recovers each month as its own earning below zero, `SAL_REC`, "Excess salary recovered for Oct 2026". Gross, PF wages and taxable income fall as they would have in the month.
+  - **The cap.** Late unpaid leave charges (IMP-253) and recoveries share one room: half the net pay without them, and at most the month's regular pay. They are taken oldest month first, and a month's leave before its recovery.
+  - **Carry-forward.** A capped recovery takes its parts in proportion, and its payslip line says what is left, for example "(₹45,000 left)". Only what was recovered is stored, so the next run works the month out again, less what approved runs have recovered.
+  - **Migration 00135.**
+    - `payroll_run_arrears` rows and their prior may be below zero, with parts of the row's sign.
+    - `payroll_run_lines.decrease_recovered` holds the line's total.
+    - `SAL_REC` may be below zero, as `LOP_ADJ` may. 00036's approval check (prior unchanged) applies as it is.
+  - **The arrears list.** It shows a recovery as "−₹1,000 recovered for Mar 2026", tagged "Recovery", never section 89 relief.
+- **DEFAULT (D-10, for the adviser).**
+  - The half of the net is worked out on the month's net without the charges, and charges never take more than the month's regular pay.
+  - Recovering through a negative earning lowers the month's PF wages and taxable income, as the decrease would have in the month itself. Tax already deducted for the earlier month is not reworked separately; the year's projection takes the lower income.
+- **Not covered.** A leaver's full and final settlement pays arrears owed only; a decrease not yet recovered when someone leaves is left in KL-101, with late unpaid leave in a settlement.
+- **Tests changed by the decision.** payrun `TestArrearsNeverRecoverADecrease` became `TestArrearsRecoverADecrease`. `TestComputeRefusesNegativeArrears` became `TestComputeRefusesEmptyArrears`, since an empty arrear is still refused. Both now encode D-16 (3) in place of IMP-093's rule, and each carries a comment that says so.
+- **Tests.** payrun z23c_recovery_test.go (red first); db 157 (new; red before 00135); Go TestBackDatedDecreaseRecovered; web arrears.test.tsx (red first).
+
+## IMP-255 — Z-23d and Z-23e: arrears on the payslip a line a month, named with the tax year; a mid-month revision's parts shown with dates, days and salary (D-16 (4), (5); KL-101 in part); DECIDED
+
+- **Source.** Owner decision D-16, 2026-12-20: (4) arrears are shown on the payslip split by month and by tax year, for relief on arrears; (5) a month with a mid-month revision shows both parts on the payslip, with dates and amounts.
+- **Arrears (Z-23d).**
+  - A monthly run pays each month's arrears as its own `ARREARS` earning, oldest first, named "Salary arrears for Mar 2026 (tax year 2025-26)". IMP-093 paid one line, "Salary arrears".
+  - A settlement's statement splits them the same way.
+  - The year-to-date report keeps one row for each such code, under a plain name: "Salary arrears", "Excess salary recovered", "Unpaid leave of earlier months". The month view lists each line.
+  - The Arrears tab's note says each month is paid as its own earning.
+- **Revision parts (Z-23e).**
+  - Each salary part of a line (00037) keeps the salary it paid, its components prorated (migration 00136, `payroll_run_line_salaries.amount`; null for parts computed earlier). The parts add up to the salary paid.
+  - The run line, the register and the payslip return `salaryParts` (dates, paid days, salary).
+  - The payslip page and its PDF show "Salary in parts" when a month has two or more.
+- **Contract.** `SalaryPart` (its salary is `value`: the contract rules keep `amount` for billing); `salaryParts` on `PayrollRunLineDetail` and `Payslip`.
+- **Tests changed by the decision.** payrun `TestComputePaysArrears` and Go `TestArrearsFromBackDatedRevision` now expect a named line a month in place of one "Salary arrears", per D-16 (4). Each says so in a comment.
+- **Tests.**
+  - payrun z23d_split_test.go and z23e_parts_test.go; settlement z23d_arrears_test.go (all red first).
+  - db 158 (red before 00136).
+  - Go TestMidMonthRevisionPartsShown (seen red with the parts left off the response) and TestPayslipPDFShowsSalaryParts (red first).
+  - Web salary-parts.test.tsx and late-leave-logic.test.ts (red first).
+
+## IMP-256 — Z-23f: a leaver's late unpaid leave and back-dated decrease are settled in the full and final settlement (D-16 (1), (3); KL-101 in part); DECIDED
+
+- **Source.** Owner decision D-16, 2026-12-20: (1) late unpaid leave is charged or refunded in the next run; (3) a back-dated decrease is recovered from later runs, at most 50% of net pay a month. For a leaver the next run is the settlement.
+- **Built.**
+  - **Computing.** Computing a settlement loads the leaver's late unpaid leave (as a monthly run does, IMP-253) and keeps negative arrears (IMP-254). The final month is worked out by the payroll engine with them. Refunds are paid, and charges and recoveries are negative wage earnings of the final month, within half its net pay, oldest month first.
+  - **The settlement statement.** It shows each as its own line, named for its month. The statement's taxable income falls by their taxable parts, and its PF wages by their wage parts.
+  - **What is stored.** The applied adjustments and recoveries are stored on the settlement run.
+  - **Migration 00137.** A settlement may hold late unpaid leave adjustments, for months before its own, as a monthly run may; an off-cycle run still holds none. Its statement lines may be below zero for `LOP_ADJ` and `SAL_REC` earnings only.
+  - **Approval.** It refuses an adjustment or arrears another run has made since (409 `leave_adjusted`, `arrears_changed`).
+- **DEFAULT (D-10, for the adviser).** No run follows a settlement, so what half the final month's net cannot take is shown as receivable ("Receivable: late unpaid leave and excess salary not recovered"), as the notice shortfall is. Payroll recovers it outside the run.
+- **Tests.** settlement z23f_adjust_test.go (red first); db 159 (red before 00137); Go TestSettlementSettlesLateLeaveAndADecrease.

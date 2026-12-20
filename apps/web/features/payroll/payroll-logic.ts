@@ -78,17 +78,22 @@ export function taxYearOf(period: string): number {
 export function arrearsCalc(months: readonly { period: string; value: string }[]): string {
   const first = months[0];
   if (!first) return "";
-  if (months.length === 1) return `${money(first.value)} for ${shortMonth(first.period)}`;
+  // Z-23c: a month below zero is a back-dated decrease recovered.
+  const how = (v: string) => (v.startsWith("-") ? " recovered" : "");
+  if (months.length === 1) return `${money(first.value)}${how(first.value)} for ${shortMonth(first.period)}`;
   if (months.every((m) => Number(m.value) === Number(first.value))) {
-    return `${money(first.value)} a month × ${months.length} months (${shortMonth(first.period)} to ${shortMonth(months.at(-1)!.period)})`;
+    return `${money(first.value)} a month${how(first.value)} × ${months.length} months (${shortMonth(first.period)} to ${shortMonth(months.at(-1)!.period)})`;
   }
-  return months.map((m) => `${shortMonth(m.period)} ${money(m.value)}`).join(" · ");
+  return months.map((m) => `${shortMonth(m.period)} ${money(m.value)}${how(m.value)}`).join(" · ");
 }
 
-/** Arrears for a month of an earlier tax year can get relief under section 89 (IMP-093). */
-export function arrearsTaxYear(runPeriod: string, months: readonly { period: string }[]): string {
+/** Arrears for a month of an earlier tax year can get relief under section 89 (IMP-093); a
+ * back-dated decrease recovered (Z-23c) gets none. */
+export function arrearsTaxYear(runPeriod: string, months: readonly { period: string; value?: string }[]): string {
   const year = taxYearOf(runPeriod);
-  return months.some((m) => taxYearOf(m.period) < year) ? "Earlier tax year · relief" : "Same tax year";
+  const paid = months.filter((m) => !m.value?.startsWith("-"));
+  if (paid.length === 0) return "Recovery";
+  return paid.some((m) => taxYearOf(m.period) < year) ? "Earlier tax year · relief" : "Same tax year";
 }
 
 /** The payslips in the same tax year as `period`, oldest first. */
@@ -242,10 +247,16 @@ export function unpaidLeaveText(l: { leaveType: string; startDate: string; endDa
  * blocks approval, and the register exists only for approved runs. */
 /** A non-negative rupee string in whole paise. */
 export const paise = (v: string): bigint => {
-  const [w = "0", f = ""] = v.split(".");
-  return BigInt(w) * 100n + BigInt((f + "00").slice(0, 2));
+  const neg = v.startsWith("-");
+  const [w = "0", f = ""] = (neg ? v.slice(1) : v).split(".");
+  const p = BigInt(w || "0") * 100n + BigInt((f + "00").slice(0, 2));
+  return neg ? -p : p;
 };
-export const rupees = (p: bigint): string => `${p / 100n}.${(p % 100n).toString().padStart(2, "0")}`;
+/** Paise as rupees ("-3225.81"): a negative keeps its paise (a late unpaid leave charge, Z-23b). */
+export const rupees = (p: bigint): string => {
+  const a = p < 0n ? -p : p;
+  return `${p < 0n ? "-" : ""}${a / 100n}.${(a % 100n).toString().padStart(2, "0")}`;
+};
 /** The net-pay card's line: how many are paid to the bank, what is still held, and what was
  * released after approval to be paid in a later bank advice batch (IMP-090). */
 export function paidToLine(t: Schemas["PayrollRunTotals"]): string {

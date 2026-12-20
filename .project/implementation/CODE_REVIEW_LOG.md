@@ -1045,3 +1045,39 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IM
   - Web: vitest 157 files, 1675 tests passed; tsc and lint clean.
   - Mocked e2e: family 12, employees pages and settlements pages 60, all passed.
   - Real-API e2e: family (new) and employees, 4 passed.
+
+## Z-23: payroll corrections, late unpaid leave, decreases, arrears split, revision parts, pay date (2026-12-20)
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IMP-252 to IMP-256; migrations 00133 to 00137).
+
+- **Pay date (Z-23a).** `app.payroll_pay_date_of` looks back at most 31 days for a working day, so a company with every day off still ends. The last-working-day rule keeps to its month as before. Branch calendars do not move the company's one pay day (D-16 (8)).
+- **Sign discipline (Z-23b, Z-23c).**
+  - Negative amounts are allowed only where decided: `LOP_ADJ` and `SAL_REC` earnings, late-leave rows and arrears rows. Each has parts of the row's sign within it, checked in the engine (`signedParts`) and again in the database.
+  - The line checks of 00036 still keep the regular pay left after charges at zero or above.
+  - The web's paise helpers mishandled negatives (`paise("-3225.81")` read −3,224.19). Fixed, with a test.
+- **Caps.**
+  - Charges and recoveries share one room: half the net without them, and the month's regular pay. The room is worked out by computing the line again without the charges, which is pure and so safe to repeat.
+  - A capped charge scales its parts in proportion, in big integers so no product overflows.
+- **Carry-forward.**
+  - Only what was applied is stored, with the prior total it assumed. The next run works the month out again.
+  - Approval refuses a stale prior, in the API (409 `leave_adjusted`, `arrears_changed`) and in the database, under the company's arrears lock.
+- **Settlements (Z-23f).**
+  - The settlement passes the adjustments into the payroll engine's final month, and skips them in the double-payment netting, as it does arrears.
+  - What the cap leaves is receivable, not silently dropped (DEFAULT for the adviser).
+- **Keys and names.**
+  - Payslip rows were keyed by code. Two months of late leave or arrears share a code, so rows are now keyed by code and name (a React duplicate-key warning, caught by a test).
+  - The year-to-date report keeps one row per such code.
+- **Tests the decisions changed.** These were changed because D-16 replaced IMP-093's rules, not to get a pass. Each change is recorded in IMP-254 and IMP-255 and in comments at the tests.
+  - `TestArrearsNeverRecoverADecrease` became `TestArrearsRecoverADecrease`.
+  - `TestComputeRefusesNegativeArrears` became `TestComputeRefusesEmptyArrears`.
+  - The single "Salary arrears" expectations in `TestComputePaysArrears` and `TestArrearsFromBackDatedRevisions`.
+- **Known interaction, recorded in IMP-253.**
+  - Late leave is charged at the salary the month was paid from. When a back-dated revision also changes that month, the arrears weight the new revision by the paid days as paid; the leave days are then priced at the old rate.
+  - The HRA exemption uses HRA and basic as paid.
+- **No findings left open.**
+- **Gates run (2026-12-20).**
+  - The full database suite: ALL DATABASE TESTS PASSED, 159 tests with 00137.
+  - Data dictionary, sqlc, query, permission and audit checks: PASS. Contract checks: PASS. gofmt and go vet, with and without the integration tag: clean.
+  - Go integration packages payroll/..., settlement, contract and serve: all ok.
+  - vitest: 160 files, 1682 tests passed. tsc and lint: clean.
+  - Mocked e2e (payroll pages, settlements pages, payroll setup pages, `--workers=1`): 78 passed.

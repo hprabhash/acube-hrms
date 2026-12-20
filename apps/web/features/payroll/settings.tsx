@@ -270,7 +270,7 @@ function SettingsForm({ api }: { api: ApiClient }) {
               className="max-w-[240px]"
               value={String(f.payDay)}
               onChange={(e) => set("payDay", Number(e.target.value))}
-              hint="In a shorter month, the month's last day."
+              hint="In a shorter month, the month's last day. A weekly off or holiday moves it to the working day before."
               options={Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `Day ${i + 1}` }))}
             />
           )}

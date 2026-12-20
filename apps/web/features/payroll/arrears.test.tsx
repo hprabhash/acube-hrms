@@ -65,6 +65,24 @@ describe("arrears in a monthly run", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  // Z-23c (D-16 (3)): a back-dated decrease is recovered, at most half the net pay a month.
+  it("shows a back-dated decrease as recovered, never as relief", async () => {
+    page({
+      arrears: [
+        {
+          employee: { id: "e3", code: "ATS-000003", name: "Ravi R" }, effectiveFrom: "2026-03-01", recordedAt: "2026-11-02T06:00:00Z",
+          months: [{ period: "2026-03", value: "-1000.00" }], value: "-1000.00",
+        },
+      ],
+    });
+    const group = await kinds();
+    await userEvent.click(within(group).getByRole("button", { name: /Arrears/ }));
+    const table = await screen.findByRole("table", { name: "Arrears" });
+    const cells = within(within(table).getAllByRole("row")[1]!).getAllByRole("cell").map((c) => c.textContent);
+    expect(cells).toEqual(["Ravi R", "Saved 2 Nov 2026, effective 1 Mar 2026", "−₹1,000 recovered for Mar 2026", "−₹1,000", "Recovery"]);
+    expect(screen.getByText(/at most half the net pay a month/)).toBeTruthy();
+  });
+
   it("says when no one is owed arrears", async () => {
     page({ arrears: [] });
     const group = await kinds();

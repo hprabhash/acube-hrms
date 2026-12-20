@@ -14,8 +14,22 @@ import (
 	"time"
 )
 
-// ArrearsCode is the payslip code of the arrears earning; it has no component.
+// ArrearsCode is the payslip code of the arrears earnings, one a month; it has no component.
 const ArrearsCode = "ARREARS"
+
+// ArrearsName is a month's arrears line: "Salary arrears for Mar 2026 (tax year 2025-26)" (Z-23d).
+func ArrearsName(month time.Time) string {
+	return "Salary arrears for " + month.Format("Jan 2006") + " (tax year " + taxYearName(month) + ")"
+}
+
+// taxYearName is the tax year a month belongs to, April to March: "2025-26" for March 2026.
+func taxYearName(month time.Time) string {
+	y := month.Year()
+	if month.Month() < time.April {
+		y--
+	}
+	return fmt.Sprintf("%d-%02d", y, (y+1)%100)
+}
 
 // ArrearMonth is an earlier month already paid, as the arrears computation sees it.
 type ArrearMonth struct {
@@ -29,7 +43,8 @@ type ArrearMonth struct {
 	LOPDays    []DatedLOP // the month's unpaid leave as it stands now, weighting Due's parts
 }
 
-// Arrear is what one earlier month is owed, with the parts that are taxable and PF wages.
+// Arrear is what one earlier month is owed, with the parts that are taxable and PF wages; below
+// zero, what it was paid too much, to recover (Z-23c).
 type Arrear struct {
 	Period                           time.Time
 	Amount, Taxable, Wages, Excluded Paise
@@ -88,11 +103,12 @@ func Arrears(months []ArrearMonth) ([]Arrear, error) {
 				}
 			}
 		}
+		// Z-23c (D-16 (3)): a month owed less than it was paid is a negative arrear, recovered from
+		// later runs; its parts have its sign.
 		amount := due.Amount - paid.Amount - m.Prior.Amount
-		if amount <= 0 {
+		if amount == 0 {
 			continue
 		}
-		within := func(v, most Paise) Paise { return min(max(v, 0), most) }
 		a := Arrear{Period: m.Period, Amount: amount, Prior: m.Prior.Amount,
 			Taxable: within(due.Taxable-paid.Taxable-m.Prior.Taxable, amount),
 			Wages:   within(due.Wages-paid.Wages-m.Prior.Wages, amount)}

@@ -209,6 +209,11 @@ func TestRunPayDateFromRule(t *testing.T) {
 	if r := open(map[string]any{"period": "2027-04", "kind": "off_cycle", "label": "April bonus"}); r.PayDate != "2027-04-30" {
 		t.Fatalf("fixed 31st in April: %s", r.PayDate)
 	}
+	// D-16 (7), Z-23a: a fixed day on a weekly off moves to the previous working day (Sunday 15 August 2027).
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/payroll/settings", pay, withCycle(map[string]any{"payDateRule": "fixed_day", "payDay": 15})), 200, "fixed 15th")
+	if r := open(map[string]any{"period": "2027-08", "kind": "off_cycle", "label": "August bonus"}); r.PayDate != "2027-08-13" {
+		t.Fatalf("fixed 15th on a Sunday: %s", r.PayDate)
+	}
 }
 
 // Inputs recorded after the month's cutoff are flagged on the run (not moved); before it, not.

@@ -258,7 +258,8 @@ func yearToDateOf(ctx context.Context, tx db.Tx, b db.Binding, employeeID openap
 			JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status IN ('approved', 'disbursed') AND r.period >= $2 AND r.period < $3
 			  AND l.error IS DISTINCT FROM 'no_salary'
-			GROUP BY r.period, i.kind, i.code ORDER BY r.period, i.kind DESC, min(i.position), i.code`, employeeID, from, from.AddDate(1, 0, 0))
+			GROUP BY r.period, i.kind, i.code, CASE WHEN i.code IN ('LOP_ADJ', 'SAL_REC', 'ARREARS') THEN i.name END
+			ORDER BY r.period, i.kind DESC, min(i.position), i.code`, employeeID, from, from.AddDate(1, 0, 0))
 		if err != nil {
 			return err
 		}

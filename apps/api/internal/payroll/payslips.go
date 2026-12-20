@@ -147,6 +147,10 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 		return out, err
 	}
 	out.Issuer = issuer.OnDocument()
-	out.Items, err = readItems(ctx, tx, out.LineId)
+	if out.Items, err = readItems(ctx, tx, out.LineId); err != nil {
+		return out, err
+	}
+	parts, err := readParts(ctx, tx, out.LineId)
+	out.SalaryParts = &parts
 	return out, err
 }

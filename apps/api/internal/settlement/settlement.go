@@ -91,7 +91,10 @@ const (
 	CodeReceivableLoan     = "RECEIVABLE_LOAN"
 	CodeReceivableNotice   = "RECEIVABLE_NOTICE"
 	CodeReceivableDeficit  = "RECEIVABLE_DEFICIT"
-	CodeFinalMonthPaid     = "FINAL_MONTH_PAID"
+	// CodeReceivableAdjust: late unpaid leave charged and a back-dated decrease that half the final
+	// month's net could not take (Z-23f).
+	CodeReceivableAdjust = "RECEIVABLE_ADJUST"
+	CodeFinalMonthPaid   = "FINAL_MONTH_PAID"
 )
 
 const noticePayID = "settlement:notice_pay"
@@ -278,11 +281,13 @@ type Input struct {
 	AcceptedOn time.Time // the resignation's acceptance, when DueTrigger is DueFromAcceptance
 
 	// The final month, for the payroll engine.
-	Payroll     payrun.Settings
-	Salary      []payrun.Pay // the revision in force on the LWD, monthly amounts: its earnings are the fixed gross
-	LOPTenths   int64        // loss of pay in the LWD's month, tenths of a day, LOPDays included
-	LOPDays     []payrun.DatedLOP
-	Arrears     []payrun.Arrear // arrears owed (IMP-093: leavers wait for the settlement)
+	Payroll   payrun.Settings
+	Salary    []payrun.Pay // the revision in force on the LWD, monthly amounts: its earnings are the fixed gross
+	LOPTenths int64        // loss of pay in the LWD's month, tenths of a day, LOPDays included
+	LOPDays   []payrun.DatedLOP
+	Arrears   []payrun.Arrear // arrears owed (IMP-093: leavers wait for the settlement); below zero, a decrease to recover (Z-23f)
+	// LeaveAdjust is late unpaid leave of earlier months: refunds above zero, charges below (Z-23f).
+	LeaveAdjust []payrun.LeaveAdjustment
 	Born        *time.Time
 	Female      bool
 	PTClass     statutory.PTClass
@@ -395,6 +400,10 @@ type Result struct {
 	LWFEmployee, LWFEmployer              Paise
 	ArrearsEarnings                       Paise
 	MonthPaidGross                        Paise // the salary earnings the monthly run already paid
+	// The late unpaid leave adjustments and decreases recovered as applied, and their totals (Z-23f).
+	LeaveAdjust                []payrun.LeaveAdjustment
+	Recoveries                 []payrun.Arrear
+	LeaveAdjustment, Recovered Paise
 }
 
 // perDay is monthly × num ÷ den, rounded half up to the rupee, in one division (mirrors
@@ -459,7 +468,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	e := payrun.Employee{
 		ID: "settlement", Joined: in.Joined, Exited: &lwd, Born: in.Born, Female: in.Female, PTClass: in.PTClass, EPSNotMember: in.EPSNotMember,
 		PFOption: in.PFOption, EPSDeferred: in.EPSDeferred,
-		Salary: in.Salary, LOPTenths: in.LOPTenths, LOPDays: in.LOPDays, Arrears: in.Arrears,
+		Salary: in.Salary, LOPTenths: in.LOPTenths, LOPDays: in.LOPDays, Arrears: in.Arrears, LeaveAdjust: in.LeaveAdjust,
 		HasBank: true, YTD: payrun.YTD{HalfGross: in.PTHalfGross},
 	}
 	if noticePay > 0 {
@@ -565,7 +574,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	paid := map[string]Paise{}
 	if mp := in.MonthPaid; mp != nil {
 		for _, it := range mp.Items {
-			if it.Code != CodeTDS && !(it.Code == CodeArrears && it.ComponentID == "") {
+			if it.Code != CodeTDS && !(it.Code == CodeArrears && it.ComponentID == "") && !adjustment(it) {
 				paid[it.Kind+"/"+it.Code] += it.Amount
 			}
 		}
@@ -574,7 +583,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		res.PT, res.LWFEmployee, res.LWFEmployer = less(month.PT, mp.PT), less(month.LWFEmployee, mp.LWFEmployee), less(month.LWFEmployer, mp.LWFEmployer)
 	}
 	unpaid := func(it payrun.Item) Paise {
-		if it.Code == CodeArrears && it.ComponentID == "" {
+		if it.Code == CodeArrears && it.ComponentID == "" || adjustment(it) {
 			return it.Amount
 		}
 		k := it.Kind + "/" + it.Code
@@ -589,6 +598,13 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	var noticeLine *Line
 	var wages, excluded, wageLines, statutoryTotal Paise
 	for _, it := range month.Items {
+		// Z-23f: late unpaid leave and recoveries, below zero when charged, are wage lines as the
+		// payroll engine applied them (each named for its month).
+		if adjustment(it) {
+			salaryLines = append(salaryLines, Line{Code: it.Code, Label: it.Name, Kind: Earning, Amount: it.Amount, Wage: true,
+				Basis: "Worked out by the payroll engine for an earlier month, within half the final month's net pay (D-16)"})
+			continue
+		}
 		if it.Amount <= 0 || it.Code == CodeTDS {
 			continue
 		}
@@ -622,14 +638,45 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 				Basis: "Salary for days worked to the LWD: " + paidDays + " (payroll engine proration)"})
 		}
 	}
+	res.LeaveAdjust, res.Recoveries, res.LeaveAdjustment, res.Recovered = month.LeaveAdjust, month.Recoveries, month.LeaveAdjustment, month.Recovered
+	for _, a := range month.LeaveAdjust {
+		wages, excluded = wages+a.Wages, excluded+a.Excluded
+	}
+	for _, a := range month.Recoveries {
+		wages, excluded = wages+a.Wages, excluded+a.Excluded
+	}
+	wages, excluded = max(wages, 0), max(excluded, 0)
+	// What half the final month's net could not take is receivable: no run follows (DEFAULT, D-10).
+	var due, taken Paise
+	for _, a := range in.LeaveAdjust {
+		due += min(a.Amount, 0)
+	}
+	for _, a := range in.Arrears {
+		due += min(a.Amount, 0)
+	}
+	for _, a := range month.LeaveAdjust {
+		taken += min(a.Amount, 0)
+	}
+	taken += month.Recovered
+	var adjustRest Paise
+	if rest := taken - due; rest > 0 {
+		adjustRest = rest
+	}
 	if month.ArrearsEarnings > 0 {
 		var w, x Paise
 		for _, a := range in.Arrears {
-			w, x = w+a.Wages, x+a.Excluded
+			if a.Amount > 0 {
+				w, x = w+a.Wages, x+a.Excluded
+			}
 		}
 		wages, excluded = wages+w, excluded+x
-		salaryLines = append(salaryLines, Line{Code: CodeArrears, Label: "Salary arrears", Kind: Earning, Amount: month.ArrearsEarnings, Wage: true,
-			Basis: "Arrears owed for earlier months (arrears engine)"})
+		// Z-23d (D-16 (4)): one line a month, named with its tax year, for relief on arrears.
+		for _, a := range in.Arrears {
+			if a.Amount > 0 {
+				salaryLines = append(salaryLines, Line{Code: CodeArrears, Label: payrun.ArrearsName(a.Period), Kind: Earning, Amount: a.Amount, Wage: true,
+					Basis: "Arrears owed for " + a.Period.Format("January 2006") + " (arrears engine)"})
+			}
+		}
 	}
 	if noticeLine != nil {
 		salaryLines = append(salaryLines, *noticeLine)
@@ -706,6 +753,11 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		}
 	}
 	var info []Line
+	if adjustRest > 0 {
+		info = append(info, Line{Code: CodeReceivableAdjust, Label: "Receivable: late unpaid leave and excess salary not recovered", Kind: Info,
+			Amount: adjustRest, Basis: "More than half the final month's net pay, and no later run follows (D-16; DEFAULT for the adviser)"})
+		res.Receivable += adjustRest
+	}
 	if res.MonthPaidGross > 0 {
 		info = append(info, Line{Code: CodeFinalMonthPaid, Label: "Final month's salary paid by the monthly payroll run", Kind: Info,
 			Amount: res.MonthPaidGross, Basis: "The approved monthly run for " + period.Format("January 2006") +
@@ -853,7 +905,14 @@ func TaxableIncome(r Result, s Settings, componentTaxable map[string]bool, claim
 			}
 		}
 	}
-	return t
+	// Z-23f: late unpaid leave and recoveries by their taxable parts (their lines have no component).
+	for _, a := range r.LeaveAdjust {
+		t += a.Taxable
+	}
+	for _, a := range r.Recoveries {
+		t += a.Taxable
+	}
+	return max(t, 0)
 }
 
 // gratuity is the gratuity worked out for the settlement: the amount payable and its basis, or,
@@ -991,4 +1050,9 @@ func check(in Input, s Settings) error {
 		}
 	}
 	return nil
+}
+
+// adjustment reports whether a payroll engine item is late unpaid leave or a decrease recovered (Z-23f).
+func adjustment(it payrun.Item) bool {
+	return it.ComponentID == "" && (it.Code == payrun.LeaveAdjustCode || it.Code == payrun.RecoveryCode)
 }

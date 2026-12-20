@@ -35,6 +35,8 @@ describe("words", () => {
     expect(templateLine({ ...ok, hraMetro: false })).toBe("Basic 50% of monthly gross; HRA 40% of Basic; Special allowance the balance.");
     expect(payDateWords("last_working_day", 1)).toMatch(/last working day/);
     expect(payDateWords("fixed_day", 28)).toMatch(/^Day 28 of the month paid/);
+    // D-16 (7), Z-23a: a weekly off or holiday moves it to the previous working day.
+    expect(payDateWords("fixed_day", 28)).toBe("Day 28 of the month paid (its last day in a shorter month), or the working day before it when that day is a weekly off or a holiday.");
     expect(ordinalDay(25)).toBe("the 25th");
     expect(ordinalDay(1)).toBe("the 1st");
     expect(ordinalDay(22)).toBe("the 22nd");
