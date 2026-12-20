@@ -85,7 +85,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-51 | Design gaps: shell search and help, signed-out screens, branch cards, dashboard and people overview cards, team leave calendar | KL-36, 72, 97 to 100 | todo |
 | Z-52 | Policy settings: future-dated changes | KL-121 | todo |
 | Z-53 | Idempotency store inside the handler's transaction; River insert restriction | KL-114, KL-39 | todo |
-| Z-54 | Backup and point-in-time restore scripts, runbook and first drill (D-34) | NFR-005 | todo |
+| Z-54 | Backup and point-in-time restore scripts, runbook and first drill (D-34) | NFR-005 | done (IMP-263; ops/backup, docs/operations/BACKUP_AND_RESTORE.md; local drill passed 2026-12-20) |
 | Z-55 | AWS Mumbai infrastructure-as-code, pipeline and runbooks, prepared only (D-35); vendor adapters (SES, S3, River, ClamAV) behind contracts | KL-4, 5, 28, 49, 57, 171, 172 | todo |
 | Z-56 | Test and tooling gaps: TypeScript lint, race tests, real sessions in browser tests, a privileged admin in journeys, security scanners | KL-26, 29, 30, 32, 33, 37, 43, 45, 61, 73, 79, 102 | todo |
 | Z-90 | Final verification, reports and handover | all | todo |

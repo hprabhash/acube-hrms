@@ -6935,3 +6935,16 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db 165 (red before 00143).
   - Integration TestClaimTypeBillThreshold (red against the old handler).
   - Web claim-type-threshold.test.tsx (red first).
+
+## IMP-263: Z-54, backup and point-in-time restore kit, runbook and first drill (D-34; NFR-005); DECIDED
+
+- **Built.**
+  - `ops/backup/`: `base-backup.sh`, `wal-archive.sh`, `wal-restore.sh`, `restore-pitr.sh` and `drill.sh`.
+  - The runbook and drill record: `docs/operations/BACKUP_AND_RESTORE.md`.
+- **First local drill passed (2026-12-20).** The base backup took 3 s and the restore to the target time 44 s. All 12 checks passed, including the refusals (wrong key, tampered backup, non-empty folder, conflicting WAL).
+- **DEFAULT (engineering, for the owner).**
+  - Encryption is AES-256-CBC with PBKDF2 from a key file (no new dependency: openssl), plus SSE-KMS and object lock on AWS.
+  - The retention is 35 days of base backups.
+  - `archive_timeout` is 300 s, for an RPO of 15 minutes or less.
+  - The daily backup runs at 01:30 IST.
+- **Test first.** The drill is the acceptance test. Its first runs failed on two script defects, both fixed: the client-tools folder lookup on Windows, and the script folder when run as `bash drill.sh`. One expectation of my own was corrected: the backup holds three files, not two (PostgreSQL's `backup_manifest`). The real-hosting drill waits for D-35.
