@@ -29,6 +29,12 @@ const defaults = {
   ctcIncludesEmployerCosts: true,
   gratuityPercent: "4.81",
   maternityMedicalBonus: "3500.00",
+  gratuityCovered: true,
+  gratuityCoverageReason: null,
+  gratuityRules: "central",
+  gratuityFifthYearRule: true,
+  gratuityInterestPercent: "10.00",
+  gratuityPeakHeadcount: 12,
 };
 const cycleDefaults = {
   payDateRule: "last_working_day",
@@ -41,6 +47,11 @@ const cycleDefaults = {
   ctcIncludesEmployerCosts: true,
   gratuityPercent: "4.81",
   maternityMedicalBonus: "3500.00",
+  gratuityCovered: true,
+  gratuityCoverageReason: null,
+  gratuityRules: "central",
+  gratuityFifthYearRule: true,
+  gratuityInterestPercent: "10.00",
 };
 const basic = { id: "c1", code: "BASIC", name: "Basic", kind: "earning", wageClass: "wages", taxable: true, active: true };
 const hra = { id: "c2", code: "HRA", name: "House rent allowance", kind: "earning", wageClass: "excluded", taxable: true, active: true };
@@ -131,6 +142,39 @@ describe("PayrollSettings", () => {
       maternityMedicalBonus: "4000",
     });
     expect((await screen.findByRole("status")).textContent).toMatch(/already approved keeps the values it used/);
+  });
+
+  // Z-22b (KL-103; the gratuity defaults of 2026-12-15, Q5): coverage is never switched off without a
+  // reason, whose rules apply, the fifth-year rule and the interest on late gratuity.
+  it("keeps gratuity coverage on unless a reason is given, with the rules, the fifth-year rule and the interest rate", async () => {
+    const { api, calls } = settingsApi((c) => (c.method === "PUT" ? [200, { ...defaults, updatedAt: "2026-12-20T08:00:00Z" }] : undefined));
+    const { container } = render(<PayrollSettings api={api} canManage />);
+    const box = await screen.findByRole("region", { name: "Gratuity" });
+    expect(within(box).getByText("12 people were employed on one day in the last 12 months. Chapter V applies at ten.")).toBeTruthy();
+    expect((within(box).getByLabelText("Gratuity rules") as HTMLSelectElement).value).toBe("central");
+    expect(within(box).queryByLabelText(/Why is the company not covered/)).toBeNull();
+    await userEvent.click(within(box).getByRole("checkbox", { name: /Chapter V \(gratuity\) covers the company/ }));
+    expect(within(box).getByText(/Coverage is never switched off automatically/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    expect(within(box).getByText("Give the reason in 3 to 500 characters.")).toBeTruthy();
+    await userEvent.type(within(box).getByLabelText(/Why is the company not covered/), "A shop of nine, not notified");
+    await userEvent.selectOptions(within(box).getByLabelText("Gratuity rules"), "maharashtra");
+    await userEvent.click(within(box).getByRole("checkbox", { name: /fifth year/ }));
+    const rate = within(box).getByLabelText("Interest on late gratuity (% a year)");
+    await userEvent.clear(rate);
+    await userEvent.type(rate, "9.5");
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+      gratuityCovered: false,
+      gratuityCoverageReason: "A shop of nine, not notified",
+      gratuityRules: "maharashtra",
+      gratuityFifthYearRule: false,
+      gratuityInterestPercent: "9.5",
+    });
+    expect(calls.find((c) => c.method === "PUT")?.body).not.toHaveProperty("gratuityPeakHeadcount");
+    expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
   });
 
   it("puts the server's refusal on the field", async () => {

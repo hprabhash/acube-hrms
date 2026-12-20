@@ -95,6 +95,49 @@ export function inputErrors(d: Omit<StartDraft, "payDate">): StartErrors {
   return e;
 }
 
+// ---- Gratuity inputs (Z-22a, KL-103; BR-GRT-001 Q4 and SS Code s.53(6)) ----
+
+export type ForfeitureGround = Schemas["GratuityForfeitureGround"];
+export type GratuityDraft = { days: string; ground: "" | ForfeitureGround; forfeited: string; reason: string };
+export type GratuityErrors = Partial<Record<keyof GratuityDraft, string>>;
+
+/** The s.53(6) grounds, as a sentence ends: "₹25,000 · damage or loss to the company's property". */
+export const GROUND_WORDS: Record<ForfeitureGround, string> = {
+  damage: "damage or loss to the company's property",
+  misconduct: "riotous or disorderly conduct or violence",
+  moral_turpitude: "an offence involving moral turpitude",
+};
+
+/** The days payroll confirms (0 to 366) and a forfeiture's amount and reason, when a ground is chosen. */
+export function gratuityErrors(d: GratuityDraft): GratuityErrors {
+  const e: GratuityErrors = {};
+  if (d.days.trim() && (!/^\d{1,3}$/.test(d.days.trim()) || Number(d.days.trim()) > 366)) e.days = "Enter whole days from 0 to 366.";
+  if (d.ground) {
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(d.forfeited.trim())) e.forfeited = "Enter the amount forfeited in rupees, for example 25000.";
+    const n = d.reason.trim().length;
+    if (n < 3 || n > 500) e.reason = "Give the reason in 3 to 500 characters.";
+  }
+  return e;
+}
+
+/** The gratuity inputs as the API takes them: null when empty; the forfeiture only with a ground. */
+export function gratuityInputsOf(d: GratuityDraft) {
+  return {
+    gratuityDaysWorked: d.days.trim() ? Number(d.days.trim()) : null,
+    gratuityForfeiture: d.ground ? { forfeited: d.forfeited.trim(), ground: d.ground, reason: d.reason.trim() } : null,
+  };
+}
+
+/** The days worked in the 12 months before exit: payroll's entry, attendance's count, or none. */
+export function gratuityWorkedWords(s: Pick<Settlement, "gratuityDaysCounted" | "gratuityDaysEntered">): string {
+  if (s.gratuityDaysEntered !== null) {
+    return s.gratuityDaysCounted !== null
+      ? `${s.gratuityDaysEntered} days (entered by payroll; attendance shows ${s.gratuityDaysCounted})`
+      : `${s.gratuityDaysEntered} days (entered by payroll)`;
+  }
+  return s.gratuityDaysCounted !== null ? `${s.gratuityDaysCounted} days, from attendance` : "Attendance shows none";
+}
+
 /** The start form: a pay date on or after the first of the LWD's month, and the optional inputs. */
 export function startErrors(d: StartDraft, lastWorkingDay: string): StartErrors {
   const e: StartErrors = {};

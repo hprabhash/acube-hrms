@@ -122,20 +122,28 @@ func (h *Handlers) GetPayrollSettings(ctx context.Context, _ api.GetPayrollSetti
 
 func readSettings(ctx context.Context, tx db.Tx) (api.PayrollSettings, error) {
 	s := defaultSettings()
-	var basis, regime, rule, rounding string
+	var basis, regime, rule, rounding, gRules string
 	var pt, lwf *string
+	// The most people employed on a day of the last 12 months (Z-22b); null to callers without
+	// payroll settings access.
+	if err := tx.QueryRow(ctx, `SELECT app.gratuity_peak_headcount(`+companyToday+`)`).Scan(&s.GratuityPeakHeadcount); err != nil {
+		return s, err
+	}
 	err := tx.QueryRow(ctx, `SELECT pay_day, payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime, updated_at,
 		pay_date_rule, input_cutoff_day, rounding, template_basic_percent::text, template_hra_percent::text, template_hra_metro_percent::text,
-		hra_metro, ctc_includes_employer_costs, ctc_includes_employer_esi, gratuity_percent::text, maternity_medical_bonus::text FROM payroll_settings`).
+		hra_metro, ctc_includes_employer_costs, ctc_includes_employer_esi, gratuity_percent::text, maternity_medical_bonus::text,
+		gratuity_covered, gratuity_coverage_reason, gratuity_rules, gratuity_fifth_year_rule, gratuity_interest_percent::text FROM payroll_settings`).
 		Scan(&s.PayDay, &basis, &s.PfEnabled, &s.EsiEnabled, &pt, &lwf, &regime, &s.UpdatedAt,
 			&rule, &s.InputCutoffDay, &rounding, &s.TemplateBasicPercent, &s.TemplateHraPercent, &s.TemplateHraMetroPercent,
-			&s.HraMetro, &s.CtcIncludesEmployerCosts, &s.CtcIncludesEmployerEsi, &s.GratuityPercent, &s.MaternityMedicalBonus)
+			&s.HraMetro, &s.CtcIncludesEmployerCosts, &s.CtcIncludesEmployerEsi, &s.GratuityPercent, &s.MaternityMedicalBonus,
+			&s.GratuityCovered, &s.GratuityCoverageReason, &gRules, &s.GratuityFifthYearRule, &s.GratuityInterestPercent)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, nil
 	}
 	if err != nil {
 		return s, err
 	}
+	s.GratuityRules = api.GratuityRules(gRules)
 	s.PayDateRule, s.Rounding = api.PayDateRule(rule), api.Rounding(rounding)
 	s.PayableDaysBasis, s.DefaultRegime = api.PayableDaysBasis(basis), api.TaxRegime(regime)
 	if pt != nil {
@@ -184,6 +192,10 @@ func (h *Handlers) ReplacePayrollSettings(ctx context.Context, req api.ReplacePa
 		if err != nil {
 			return err
 		}
+		gr, err := mergeGratuity(ctx, cur, in)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_settings SET pay_date_rule = $1, input_cutoff_day = $2, rounding = $3,
 			template_basic_percent = $4::numeric, template_hra_percent = $5::numeric, template_hra_metro_percent = $6::numeric,
 			hra_metro = $7, ctc_includes_employer_costs = $8, gratuity_percent = $9::numeric, maternity_medical_bonus = $10::numeric,
@@ -192,8 +204,20 @@ func (h *Handlers) ReplacePayrollSettings(ctx context.Context, req api.ReplacePa
 			c.HraMetro, c.CtcIncludesEmployerCosts, c.GratuityPercent, c.MaternityMedicalBonus, c.CtcIncludesEmployerEsi); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `UPDATE payroll_settings SET gratuity_covered = $1, gratuity_coverage_reason = $2, gratuity_rules = $3,
+			gratuity_fifth_year_rule = $4, gratuity_interest_percent = $5::numeric`,
+			gr.GratuityCovered, gr.GratuityCoverageReason, string(gr.GratuityRules), gr.GratuityFifthYearRule, gr.GratuityInterestPercent); err != nil {
+			return err
+		}
 		if out, err = readSettings(ctx, tx); err != nil {
 			return err
+		}
+		// Coverage is never switched off automatically (SS Code s.1(8)): each change is audited.
+		if gr.GratuityCovered != cur.GratuityCovered {
+			if err := db.RecordAuditDetails(ctx, tx, b, "payroll.gratuity_coverage_changed", "payroll_settings", b.TenantID, httpx.RequestIDFrom(ctx),
+				map[string]string{"covered": strconv.FormatBool(gr.GratuityCovered)}); err != nil {
+				return err
+			}
 		}
 		return audit(ctx, tx, b, "payroll_settings.updated", "payroll_settings", b.TenantID)
 	})

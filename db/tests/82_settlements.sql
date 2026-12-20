@@ -27,7 +27,7 @@
 -- The audit names.
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions
                            WHERE action LIKE 'settlement.%' OR action IN ('exit.settling', 'exit.settled', 'exit.closed', 'exit.letter_downloaded')),
-  'exit.closed,exit.letter_downloaded,exit.settled,exit.settling,settlement.computed,settlement.statement_downloaded,settlement.viewed',
+  'exit.closed,exit.letter_downloaded,exit.settled,exit.settling,settlement.computed,settlement.gratuity_forfeited,settlement.statement_downloaded,settlement.viewed',
   'settlement moves, reads and downloads are audited');
 SELECT pg_temp.assert_eq((SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'payroll_runs_kind_check'),
   'CHECK ((kind = ANY (ARRAY[''regular''::text, ''off_cycle''::text, ''settlement''::text])))', 'a run may be a settlement');

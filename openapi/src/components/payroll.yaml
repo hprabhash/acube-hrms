@@ -90,10 +90,24 @@ PayrollSettingsWrite:
       $ref: "#/Percent"
     maternityMedicalBonus:
       $ref: "#/Rupees"
+    gratuityCovered:
+      type: boolean
+      description: Turning it off needs gratuityCoverageReason (422 /gratuityCoverageReason); each change is audited.
+    gratuityCoverageReason:
+      type: [string, "null"]
+      minLength: 3
+      maxLength: 500
+    gratuityRules:
+      $ref: "#/GratuityRules"
+    gratuityFifthYearRule:
+      type: boolean
+    gratuityInterestPercent:
+      $ref: "#/Percent"
 PayrollSettings:
   type: object
   required: [payDay, payableDaysBasis, pfEnabled, esiEnabled, ptCode, lwfState, defaultRegime, updatedAt, payDateRule, inputCutoffDay, rounding,
-             templateBasicPercent, templateHraPercent, templateHraMetroPercent, hraMetro, ctcIncludesEmployerCosts, ctcIncludesEmployerEsi, gratuityPercent, maternityMedicalBonus]
+             templateBasicPercent, templateHraPercent, templateHraMetroPercent, hraMetro, ctcIncludesEmployerCosts, ctcIncludesEmployerEsi, gratuityPercent, maternityMedicalBonus,
+             gratuityCovered, gratuityCoverageReason, gratuityRules, gratuityFifthYearRule, gratuityInterestPercent, gratuityPeakHeadcount]
   properties:
     payDay:
       type: integer
@@ -150,6 +164,37 @@ PayrollSettings:
     maternityMedicalBonus:
       $ref: "#/Rupees"
       description: The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
+    gratuityCovered:
+      type: boolean
+      description: >-
+        Whether Chapter V (gratuity) covers the company (Z-22b; on by default). Never switched off automatically
+        when headcount falls (SS Code s.1(8)); switching it off needs a reason. When off, a settlement shows gratuity
+        as a note and does not pay it, and the liability report marks it contractual or voluntary only.
+    gratuityCoverageReason:
+      type: [string, "null"]
+      description: Why coverage is off.
+    gratuityRules:
+      $ref: "#/GratuityRules"
+    gratuityFifthYearRule:
+      type: boolean
+      description: >-
+        BR-GRT-001 Q4 at settlement: 240 days worked (190 below a six-day week) in the 12 months before exit complete
+        the fifth year (on by default; High Court view, no Supreme Court ruling found).
+    gratuityInterestPercent:
+      $ref: "#/Percent"
+      description: Simple interest a year on gratuity paid after its due date (SS Code s.56(4)); 10 by default, for the adviser.
+    gratuityPeakHeadcount:
+      type: [integer, "null"]
+      description: >-
+        The most people employed on any day of the last 12 months (First Schedule, Chapter V); at ten or more, coverage
+        applies. Null to callers without payroll settings access.
+GratuityRules:
+  type: string
+  enum: [central, maharashtra, karnataka, tamil_nadu, telangana, other_state]
+  description: >-
+    Whose gratuity rules apply (Z-22b): the Central rules (a central-sphere establishment, or one with branches in more
+    than one state, SS Code s.2(3)), or a state's: Maharashtra (final, 2026), Karnataka and Telangana (draft; the old
+    state rules continue), Tamil Nadu (the 1973 rules continue) or another state. The formula is the Code's in all.
 ComponentKind:
   type: string
   enum: [earning, deduction]
@@ -1567,15 +1612,22 @@ YearToDateMonth:
         $ref: "#/ReportItem"
 GratuityReport:
   type: object
-  required: [asOf, rule, totals, rows]
+  required: [asOf, covered, rules, rule, totals, rows]
   properties:
     asOf:
       type: string
       format: date
+    covered:
+      type: boolean
+      description: >-
+        Whether Chapter V covers the company (payroll settings). When false the figures are contractual or voluntary
+        only (Z-22b).
+    rules:
+      $ref: "#/GratuityRules"
     rule:
       type: object
       description: The gratuity rule in force on the day; a provisional default until the owner approves it.
-      required: [effectiveFrom, source, tag, minYears, ceiling]
+      required: [effectiveFrom, source, tag, minYears, fixedTermMinYears, ceiling]
       properties:
         effectiveFrom:
           type: string
@@ -1587,6 +1639,9 @@ GratuityReport:
           description: How the source was verified (known, primary, secondary or conflict).
         minYears:
           type: integer
+        fixedTermMinYears:
+          type: integer
+          description: The minimum service of a fixed-term employee (one year by default).
         ceiling:
           $ref: "#/Rupees"
     totals:
@@ -1609,10 +1664,12 @@ GratuityReport:
         $ref: "#/GratuityRow"
 GratuityRow:
   type: object
-  required: [employee, joiningDate, serviceYears, serviceMonths, wages, yearsCounted, accrued, payable]
+  required: [employee, joiningDate, employmentType, serviceYears, serviceMonths, wages, yearsCounted, accrued, payable]
   properties:
     employee:
       $ref: "#/RunPeople"
+    employmentType:
+      $ref: "./people.yaml#/EmploymentType"
     joiningDate:
       type: string
       format: date

@@ -82,6 +82,8 @@ Employee:
       gender,
       joiningDate,
       exitDate,
+      employmentType,
+      contractEnds,
       status,
       hasSignIn,
       signInStatus,
@@ -124,6 +126,12 @@ Employee:
     exitDate:
       type: [string, "null"]
       format: date
+    employmentType:
+      $ref: "#/EmploymentType"
+    contractEnds:
+      type: [string, "null"]
+      format: date
+      description: The end of a fixed-term contract; null otherwise.
     status:
       $ref: "#/EmployeeStatus"
     hasSignIn:
@@ -138,6 +146,13 @@ Employee:
     contact:
       $ref: "./profile-changes.yaml#/EmployeeContact"
       x-acube-restricted: employees.records.view at branch or all scope
+EmploymentType:
+  type: string
+  enum: [full_time, fixed_term, intern]
+  description: >-
+    Full-time (permanent, the default), fixed-term (a contract for a term, with its end) or intern,
+    the design's choices (Z-22a). Fixed-term staff qualify for gratuity after one year and are paid pro
+    rata (IR Code s.2(o)(c); SS (Central) Rules 2026 r.33(1)(a)), a provisional default (D-10).
 Gender:
   type: string
   enum: [female, male, other]
@@ -177,6 +192,12 @@ EmployeeCreate:
     joiningDate:
       type: string
       format: date
+    employmentType:
+      $ref: "#/EmploymentType"
+    contractEnds:
+      type: string
+      format: date
+      description: Required on a fixed term, after the joining date; refused otherwise.
     status:
       type: string
       enum: [probation, active]
@@ -219,6 +240,12 @@ EmployeePatch:
     joiningDate:
       type: string
       format: date
+    employmentType:
+      $ref: "#/EmploymentType"
+    contractEnds:
+      type: [string, "null"]
+      format: date
+      description: Required on a fixed term, after the joining date; null otherwise.
     personalEmail:
       type: [string, "null"]
       format: email

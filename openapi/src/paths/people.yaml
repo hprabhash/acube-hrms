@@ -95,6 +95,8 @@ _employeeA: &employeeA
   gender: null
   joiningDate: "2026-01-05"
   exitDate: null
+  employmentType: full_time
+  contractEnds: null
   status: active
   hasSignIn: true
   signInStatus: active

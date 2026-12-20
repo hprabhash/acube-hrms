@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
@@ -75,20 +76,22 @@ const (
 
 // Line codes.
 const (
-	CodeArrears           = payrun.ArrearsCode
-	CodeNoticePay         = "NOTICE_PAY"
-	CodeLeaveEncashment   = "LEAVE_ENCASHMENT"
-	CodeSickLeavePay      = "SICK_LEAVE_PAY"
-	CodeGratuity          = "GRATUITY"
-	CodeGratuityReview    = "GRATUITY_REVIEW"
-	CodeClaims            = "CLAIMS"
-	CodeTDS               = "TDS"
-	CodeNoticeRecovery    = "NOTICE_RECOVERY"
-	CodeNoticeShortfall   = "NOTICE_SHORTFALL"
-	CodeReceivableLoan    = "RECEIVABLE_LOAN"
-	CodeReceivableNotice  = "RECEIVABLE_NOTICE"
-	CodeReceivableDeficit = "RECEIVABLE_DEFICIT"
-	CodeFinalMonthPaid    = "FINAL_MONTH_PAID"
+	CodeArrears            = payrun.ArrearsCode
+	CodeNoticePay          = "NOTICE_PAY"
+	CodeLeaveEncashment    = "LEAVE_ENCASHMENT"
+	CodeSickLeavePay       = "SICK_LEAVE_PAY"
+	CodeGratuity           = "GRATUITY"
+	CodeGratuityReview     = "GRATUITY_REVIEW"
+	CodeGratuityInterest   = "GRATUITY_INTEREST"    // s.56(4) interest on gratuity paid late (Z-22a)
+	CodeGratuityNotCovered = "GRATUITY_NOT_COVERED" // a note: the company is not covered by Chapter V (Z-22b)
+	CodeClaims             = "CLAIMS"
+	CodeTDS                = "TDS"
+	CodeNoticeRecovery     = "NOTICE_RECOVERY"
+	CodeNoticeShortfall    = "NOTICE_SHORTFALL"
+	CodeReceivableLoan     = "RECEIVABLE_LOAN"
+	CodeReceivableNotice   = "RECEIVABLE_NOTICE"
+	CodeReceivableDeficit  = "RECEIVABLE_DEFICIT"
+	CodeFinalMonthPaid     = "FINAL_MONTH_PAID"
 )
 
 const noticePayID = "settlement:notice_pay"
@@ -127,6 +130,8 @@ type Settings struct {
 	SettlementDueWorkingDays Value[int]          // the settlement is due this many working days after the trigger
 	DueTrigger               Value[string]       // DueFromLWD or DueFromAcceptance
 	GratuityDueDays          Value[int]          // gratuity is due this many calendar days after the LWD
+	GratuityCovered          Value[bool]         // Chapter V covers the company (Z-22b); off: gratuity is a note, not paid
+	GratuityInterestBP       Value[statutory.BP] // s.56(4) simple interest a year on gratuity paid after its due date (Z-22a)
 	LettersDueDays           Value[int]          // service certificate and relieving letter, calendar days after the LWD
 	EarnedLeaveCode          Value[string]       // the leave type whose balance is encashed (IMP-125)
 	TaxExemptLeaveEncashment Value[Paise]        // leave encashment taxed only above this, for TDS (IMP-125)
@@ -175,7 +180,12 @@ func DefaultSettings() Settings {
 		SettlementDueWorkingDays: Value[int]{2, brExt + "Code on Wages s.17(2); " + research + "1.2 and 8.6; point 9.1"},
 		DueTrigger:               Value[string]{DueFromLWD, brExt + research + "8.6: the LWD (practice); the literal s.17(2) reading is the acceptance date (point 9.1)"},
 		GratuityDueDays:          Value[int]{30, brExt + "SS Code s.56(3); " + research + "section 4 and 8.6"},
-		LettersDueDays:           Value[int]{10, brExt + "Model Standing Orders 2026 para 14(1)(ii); " + research + "section 6 and 8.6; point 9.15"},
+		GratuityCovered: Value[bool]{true, "Provisional default (gratuity defaults of 2026-12-15, Q5; owner decision D-10): covered unless payroll " +
+			"settings record otherwise with a reason; never switched off automatically (SS Code s.1(8))"},
+		GratuityInterestBP: Value[statutory.BP]{1000, "Provisional default (D-10, for the adviser): SS Code s.56(4), at most the Central Government's " +
+			"rate for long-term deposits; 10% from the 1987 notification under the 1972 Act that courts apply (S.O. 847(E) or 873(E), " +
+			"gazette not read), carried by s.164(2)(a); STATUTORY_RESEARCH_2026-12-14_GRATUITY_2.md section 7"},
+		LettersDueDays: Value[int]{10, brExt + "Model Standing Orders 2026 para 14(1)(ii); " + research + "section 6 and 8.6; point 9.15"},
 		EarnedLeaveCode: Value[string]{"EL", "Provisional implementation default IMP-125: the leave type coded EL is earned leave (" + research +
 			"8.4: earned or privilege leave only); leave types carry no such marker yet"},
 		TaxExemptLeaveEncashment: Value[Paise]{statutory.Rupees(2500000), brExt + research + "8.4 tax: exempt up to the least of four limits, " +
@@ -241,6 +251,24 @@ type Loan struct {
 	Balance Paise  // outstanding principal and interest due (IMP-108 "settle early")
 }
 
+// Forfeiture is a manual forfeiture of gratuity under SS Code s.53(6): the amount, its ground
+// (ForfeitDamage, ForfeitMisconduct or ForfeitMoralTurpitude) and the reason payroll gives.
+type Forfeiture struct {
+	Amount Paise
+	Ground string
+	Reason string
+}
+
+// The s.53(6) grounds.
+const (
+	ForfeitDamage         = "damage"          // (a): an act, wilful omission or negligence causing damage or loss: to the extent of the loss
+	ForfeitMisconduct     = "misconduct"      // (b): riotous or disorderly conduct or violence
+	ForfeitMoralTurpitude = "moral_turpitude" // (b): an offence involving moral turpitude in the course of employment
+)
+
+// ErrForfeitAboveGratuity: a forfeiture larger than the gratuity worked out.
+var ErrForfeitAboveGratuity = errors.New("settlement: the forfeiture is above the gratuity")
+
 // Input is everything the settlement needs about one leaver.
 type Input struct {
 	Type       string // a separation type
@@ -284,8 +312,13 @@ type Input struct {
 	// Days actually worked in the 12 calendar months before the exit, as attendance shows them
 	// (SS Code s.54(B) Explanation, plus paid weekly offs and holidays); nil when it cannot show them.
 	FifthYearDaysWorked *int
-	SixDayWeek          bool   // the establishment works six days a week (240 days) rather than fewer (190)
-	GratuityOverride    *Paise // a precomputed gratuity (a manual, audited s.53(6) forfeiture); nil uses the engine
+	SixDayWeek          bool // the establishment works six days a week (240 days) rather than fewer (190)
+	// Forfeiture is payroll's manual, audited forfeiture of gratuity on a termination (SS Code
+	// s.53(6), Z-22a); nil for none. It comes off the gratuity the engine works out.
+	Forfeiture *Forfeiture
+	// PayDate is the settlement's pay date: gratuity paid after its due date earns interest (s.56(4),
+	// Z-22a). Zero charges none.
+	PayDate time.Time
 
 	Claims Paise  // verified reimbursement claims not yet paid
 	Loans  []Loan // in recovery order
@@ -642,17 +675,44 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
+	var notCovered *Line
+	if f := in.Forfeiture; f != nil {
+		if f.Amount > grat.amount {
+			return Result{}, fmt.Errorf("%w: %s forfeited of %s", ErrForfeitAboveGratuity, f.Amount, grat.amount)
+		}
+		grat.amount -= f.Amount
+		grat.basis += fmt.Sprintf("; %s forfeited under SS Code s.53(6), %s: %s (entered by payroll)", f.Amount, f.Ground, strings.TrimSpace(f.Reason))
+	}
+	if !s.GratuityCovered.Value && grat.amount > 0 {
+		notCovered = &Line{Code: CodeGratuityNotCovered, Label: "Gratuity not paid: the company is not covered", Kind: Info, Amount: grat.amount,
+			Basis: "The company is not covered by Chapter V of the Code on Social Security (payroll settings), so gratuity is contractual or voluntary only and not paid here. As worked out: " + grat.basis}
+		grat.amount = 0
+	}
 	if grat.amount > 0 {
 		// Gratuity is never in the set-off pool. This is a hard rule, not a setting: gratuity is
 		// protected and may be reduced only by s.53(6) forfeiture (SS Code; BR-EXT-001; research
 		// EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 4 and point 9.12).
 		res.Lines = append(res.Lines, Line{Code: CodeGratuity, Label: "Gratuity", Kind: Earning, Amount: grat.amount, Basis: grat.basis})
+		// s.56(4): simple interest from the due date to the pay date, at the company's rate.
+		if due := in.LWD.AddDate(0, 0, s.GratuityDueDays.Value); !in.PayDate.IsZero() && in.PayDate.After(due) && s.GratuityInterestBP.Value > 0 {
+			late := int64(in.PayDate.Sub(due).Hours()/24 + 0.5)
+			bp := int64(s.GratuityInterestBP.Value)
+			if interest := perDay(grat.amount, bp*late, 10000*365); interest > 0 {
+				res.Lines = append(res.Lines, Line{Code: CodeGratuityInterest, Label: "Interest on gratuity paid late", Kind: Earning, Amount: interest,
+					Basis: fmt.Sprintf("Gratuity %s × %d.%02d%% × %d days ÷ 365, from the due date %s to the pay date %s (SS Code s.56(4))",
+						grat.amount, bp/100, bp%100, late, due.Format("2 Jan 2006"),
+						in.PayDate.Format("2 Jan 2006"))})
+			}
+		}
 	}
 	var info []Line
 	if res.MonthPaidGross > 0 {
 		info = append(info, Line{Code: CodeFinalMonthPaid, Label: "Final month's salary paid by the monthly payroll run", Kind: Info,
 			Amount: res.MonthPaidGross, Basis: "The approved monthly run for " + period.Format("January 2006") +
 				" already paid this; the settlement pays only what it did not (IMP-125)"})
+	}
+	if notCovered != nil {
+		info = append(info, *notCovered)
 	}
 	if grat.review != nil {
 		res.GratuityManualReview, res.GratuityReviewReason = true, grat.review.Basis
@@ -815,9 +875,6 @@ const q4Note = "BR-GRT-001 Q4 (SS Code s.54(B); High Court view: Madras 1996 and
 // minimum and are left to the strict rule. When attendance cannot show the days, strict five
 // years applies and the case is flagged for manual review.
 func gratuityAmount(rules *statutory.Rules, in Input, s Settings) (gratuity, error) {
-	if in.GratuityOverride != nil {
-		return gratuity{amount: *in.GratuityOverride, basis: "Gratuity determined by payroll (manual, audited amount)"}, nil
-	}
 	var wages, excluded Paise
 	for _, p := range in.Salary {
 		switch p.Class {
@@ -918,8 +975,11 @@ func check(in Input, s Settings) error {
 		return bad("the statutory-floor mode needs the floor days")
 	case in.Claims < 0 || in.TDS < 0:
 		return bad("negative amount")
-	case in.GratuityOverride != nil && *in.GratuityOverride < 0:
-		return bad("negative gratuity")
+	case in.Forfeiture != nil && in.Type != Termination:
+		return bad("gratuity is forfeited on a termination only (SS Code s.53(6))")
+	case in.Forfeiture != nil && (in.Forfeiture.Amount < 0 || !slices.Contains([]string{ForfeitDamage, ForfeitMisconduct, ForfeitMoralTurpitude}, in.Forfeiture.Ground) ||
+		len(strings.TrimSpace(in.Forfeiture.Reason)) < 3):
+		return bad("a forfeiture needs an amount, its s.53(6) ground and a reason")
 	case in.FifthYearDaysWorked != nil && (*in.FifthYearDaysWorked < 0 || *in.FifthYearDaysWorked > 366):
 		return bad("days worked in the 12 months before exit")
 	case s.DueTrigger.Value == DueFromAcceptance && in.AcceptedOn.IsZero():

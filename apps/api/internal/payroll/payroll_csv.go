@@ -363,15 +363,18 @@ func yearToDateCSV(r api.YearToDateReport) ([]byte, error) {
 	return csvfile.Bytes(append(header, "Total"), rows), nil
 }
 
+// employmentWords are the liability report's "Type" (the design's PayrollReports: Permanent or Fixed-term).
+var employmentWords = map[api.EmploymentType]string{api.FullTime: "Permanent", api.FixedTerm: "Fixed-term", api.Intern: "Intern"}
+
 // gratuityCSV is the gratuity liability on a day, with its totals.
 func gratuityCSV(r api.GratuityReport) []byte {
 	rows := make([][]string, 0, len(r.Rows)+1)
 	for _, x := range r.Rows {
-		rows = append(rows, []string{x.Employee.Code, x.Employee.Name, x.JoiningDate.Format("2006-01-02"), strconv.Itoa(x.ServiceYears),
-			strconv.Itoa(x.ServiceMonths), x.Wages, strconv.Itoa(x.YearsCounted), x.Accrued, x.Payable})
+		rows = append(rows, []string{x.Employee.Code, x.Employee.Name, employmentWords[x.EmploymentType], x.JoiningDate.Format("2006-01-02"),
+			strconv.Itoa(x.ServiceYears), strconv.Itoa(x.ServiceMonths), x.Wages, strconv.Itoa(x.YearsCounted), x.Accrued, x.Payable})
 	}
-	rows = append(rows, []string{"Total", "", "", "", "", "", "", r.Totals.Accrued, r.Totals.Payable})
-	return csvfile.Bytes([]string{"Employee code", "Employee", "Joining date", "Service years", "Service months", "Monthly wages",
+	rows = append(rows, []string{"Total", "", "", "", "", "", "", "", r.Totals.Accrued, r.Totals.Payable})
+	return csvfile.Bytes([]string{"Employee code", "Employee", "Type", "Joining date", "Service years", "Service months", "Monthly wages",
 		"Years counted", "Accrued liability", "Payable on resignation"}, rows)
 }
 

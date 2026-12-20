@@ -51,6 +51,8 @@ const record = {
   gender: "female",
   joiningDate: "2021-07-12",
   exitDate: null,
+  employmentType: "full_time",
+  contractEnds: null,
   hasSignIn: true,
   signInStatus: "active",
   preferredName: "Divya N",
@@ -207,6 +209,45 @@ describe("EmployeeDirectory", () => {
     });
   });
 
+  it("adds a fixed-term employee with the contract's end, which a fixed term requires (Z-22a)", async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    const { api } = directoryServer((c) => {
+      if (c.method === "POST" && c.url === "/employees") {
+        body = c.body;
+        return [201, { ...record, id: "e-new", employeeCode: "ATS-000701", displayName: "Kiran Rao" }];
+      }
+      return undefined;
+    });
+    render(<EmployeeDirectory api={api} canViewRecords canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add employee" }));
+    const dialog = screen.getByRole("dialog", { name: "Add employee" });
+    const type = within(dialog).getByLabelText("Employment type") as HTMLSelectElement;
+    expect(Array.from(type.options).map((o) => o.textContent)).toEqual(["Full-time", "Contract (fixed-term)", "Intern"]);
+    expect(within(dialog).queryByLabelText("Contract ends")).toBeNull();
+    await user.type(within(dialog).getByLabelText("First name"), "Kiran");
+    await user.type(within(dialog).getByLabelText("Last name"), "Rao");
+    await user.type(within(dialog).getByLabelText("Joining date"), "2026-12-14");
+    await user.selectOptions(type, "fixed_term");
+    await user.selectOptions(within(dialog).getByLabelText("Branch"), "b1");
+    await user.selectOptions(within(dialog).getByLabelText("Department"), "d1");
+    await user.selectOptions(within(dialog).getByLabelText("Designation"), "g1");
+    await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
+    expect(within(dialog).getByText("Enter the date the contract ends, after the joining date.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Contract ends"), "2027-12-13");
+    await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Kiran Rao added as ATS-000701/);
+    expect(body).toEqual({
+      firstName: "Kiran",
+      lastName: "Rao",
+      joiningDate: "2026-12-14",
+      employmentType: "fixed_term",
+      contractEnds: "2027-12-13",
+      status: "probation",
+      position: { branchId: "b1", departmentId: "d1", designationId: "g1" },
+    });
+  });
+
   it("puts the server's field refusal on its field", async () => {
     const user = userEvent.setup();
     const { api } = directoryServer((c) =>
@@ -314,6 +355,28 @@ describe("EmployeeProfile", () => {
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Divya Natarajan" })).toBeTruthy();
     expect(sent).toEqual({ body: { preferredName: null, mobilePhone: "+91 90000 00000", gender: null }, ifMatch: '"v1"' });
+  });
+
+  it("makes a fixed-term employee permanent: the contract's end is cleared with the type (Z-22a)", async () => {
+    const user = userEvent.setup();
+    let sent: unknown;
+    const fixed = { ...record, employmentType: "fixed_term", contractEnds: "2027-07-11" };
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, fixed, { etag: '"v1"' }];
+      if (c.method === "PATCH") {
+        sent = c.body;
+        return [200, record, { etag: '"v2"' }];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    expect((within(dialog).getByLabelText("Contract ends") as HTMLInputElement).value).toBe("2027-07-11");
+    await user.selectOptions(within(dialog).getByLabelText("Employment type"), "full_time");
+    expect(within(dialog).queryByLabelText("Contract ends")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toEqual({ employmentType: "full_time", contractEnds: null }));
   });
 
   it("shows the contact details and edits them, sending only what changed (IMP-143)", async () => {
@@ -986,6 +1049,15 @@ describe("EmployeeProfile", () => {
     const next = await screen.findByRole("region", { name: "Statutory IDs" });
     expect(await within(next).findByText("•••••7777M")).toBeTruthy();
     expect(screen.queryByText("ABCPN3412K")).toBeNull();
+  });
+
+  it("shows the employment type, with a fixed term's end (Z-22a)", async () => {
+    const { api } = profileServer((c) =>
+      c.url === "/employees/e-d" && c.method === "GET" ? [200, { ...record, employmentType: "fixed_term", contractEnds: "2027-07-11" }, { etag: '"v1"' }] : undefined,
+    );
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    const details = await screen.findByRole("region", { name: "Personal details" });
+    expect(within(details).getByText("Employment type").nextSibling?.textContent).toBe("Contract (fixed-term), ends 11 Jul 2027");
   });
 
   it("shows the recorded gender among the personal details", async () => {

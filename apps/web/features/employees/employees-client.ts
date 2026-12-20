@@ -15,6 +15,7 @@ export type BankAccount = Schemas["BankAccount"];
 export type BankAccountCreate = Schemas["BankAccountCreate"];
 export type EmployeePan = Schemas["EmployeePan"];
 export type Gender = Schemas["Gender"];
+export type EmploymentType = Schemas["EmploymentType"];
 export type EmployeePanWrite = Schemas["EmployeePanWrite"];
 export type Invitation = Schemas["Invitation"];
 export type MyProfile = Schemas["MyProfile"];

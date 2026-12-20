@@ -1007,3 +1007,22 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 ## Z-21 close: the full Go suite (2026-12-20)
 
 `go test -tags integration -count=1 -p 1 ./...` in `apps/api` after Z-21g (`d16e69f`): 67 packages ok, 12 with no test files, none failed (payroll 414.7 s). Z-21 is done. Codex is unavailable until 11 Jan 2027, so there is no Codex review of this run.
+
+## Z-22a and Z-22b: gratuity at settlement and the company's gratuity settings (2026-12-20)
+
+Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IMP-249, IMP-250; migrations 00130 and 00131).
+
+- **Employment type on Edit details.** Changing the joining date and the contract's end in one request could pass through a state the database refuses (`employees_contract_ends_check`). The handler checks the final state first (422 `/contractEnds`). It then writes the employment first when the new end is valid under the old joining date, and the record first otherwise. Either order is valid when the final state is (TestEmploymentType: back to full-time with a later joining date). Leaving a fixed term clears the end even when the request does not send it.
+- **Forfeiture.** Validated before anything is computed: a termination only, a known s.53(6) ground, a reason of 3 to 500 characters, an amount of at least 0. The engine refuses more than the gratuity, answered as 422 `/gratuityForfeiture/forfeited`. Each computation with a forfeiture is audited with the ground only, never the reason. Computing again with no input keeps the stored entries, and any input replaces all four, as the contract says.
+- **Interest.** Simple interest from the gratuity due date (LWD + the due days) to the run's pay date, on the gratuity actually paid (after forfeiture), rounded to the rupee. It is not paid when coverage is off or the gratuity is under review. It is an earning, but `TaxableIncome` does not count it (engine test). The rate is the company's setting, with the source "Company setting".
+- **Coverage.** When coverage is off, the engine moves gratuity to an info line (`GRATUITY_NOT_COVERED`, outside gross) with the amount worked out. The settings handler refuses off without a reason, clears the reason when coverage is back on, and audits only a real change of coverage.
+- **Peak headcount.** `app.gratuity_peak_headcount` runs on every settings read. It returns null for callers without all-scope `payroll.settings.manage`, so the CTC and pay-cycle readers that share `readSettings` see null and no count. It is cheap at the expected size (one count per joining day in the window).
+- **Report.** The type is today's, not as of `asOf` (recorded in IMP-249). The CSV gains a "Type" column (Permanent, Fixed-term, Intern) after the name. The CSV unit and export tests are updated test-first.
+- **No findings left open.**
+- **Gates run (2026-12-20):**
+  - Database suite: 164 passed.
+  - Contract checks passed; sqlc, query, permission and audit checks passed.
+  - Go: `go vet` clean. The integration packages settlement, settlementdoc, employees, contract, serve and payroll with its subpackages: all ok.
+  - Web: vitest 156 files, 1665 tests passed; tsc and lint clean.
+  - Mocked e2e: employees, payroll setup, settlements and payroll pages, 120 passed.
+  - Real-API e2e: payroll, salary template, employees and exits, 8 passed.

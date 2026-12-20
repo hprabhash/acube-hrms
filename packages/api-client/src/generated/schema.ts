@@ -6096,7 +6096,7 @@ export type paths = {
         readonly get: operations["getPayrollSettings"];
         /**
          * Change payroll settings
-         * @description Replaces the settings.
+         * @description Replaces the settings. Switching gratuity coverage off needs gratuityCoverageReason (422 /gratuityCoverageReason); a change of coverage is audited as payroll.gratuity_coverage_changed.
          */
         readonly put: operations["replacePayrollSettings"];
         readonly post?: never;
@@ -6121,7 +6121,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Open and compute a settlement
-         * @description Opens a settlement run for a confirmed exit whose final LWD has passed (409 not_due before it, 409 not_confirmed for an exit not confirmed or clearing, 409 settlement_exists), and computes it: the exit moves to settling and the employee to exited. The run's month is the LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave records' balance. Never the caller's own exit (403). Payroll settings must be saved (409 no_settings), and a salary must be in force on the LWD (409 no_salary).
+         * @description Opens a settlement run for a confirmed exit whose final LWD has passed (409 not_due before it, 409 not_confirmed for an exit not confirmed or clearing, 409 settlement_exists), and computes it: the exit moves to settling and the employee to exited. The run's month is the LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave records' balance. gratuityDaysWorked replaces attendance's count of the days actually worked in the 12 months before exit, for the fifth-year rule (BR-GRT-001 Q4). gratuityForfeiture is for a termination only (422 /gratuityForfeiture) and at most the gratuity worked out (422 /gratuityForfeiture/forfeited); it is audited as settlement.gratuity_forfeited. Never the caller's own exit (403). Payroll settings must be saved (409 no_settings), and a salary must be in force on the LWD (409 no_salary).
          */
         readonly post: operations["createSettlement"];
         readonly delete?: never;
@@ -6187,7 +6187,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Compute a settlement again
-         * @description Computes the settlement again from today's records, with the given inputs, or those last entered when none are given. Not once approved (409 run_locked).
+         * @description Computes the settlement again from today's records, with the given inputs, or those last entered when none are given (any input given replaces all four). The gratuity inputs are checked as on opening. Not once approved (409 run_locked).
          */
         readonly post: operations["computeSettlement"];
         readonly delete?: never;
@@ -10150,8 +10150,14 @@ export type components = {
             /** Format: date */
             readonly birthDate: string | null;
             readonly contact?: components["schemas"]["EmployeeContact"];
+            /**
+             * Format: date
+             * @description The end of a fixed-term contract; null otherwise.
+             */
+            readonly contractEnds: string | null;
             readonly displayName: string;
             readonly employeeCode: components["schemas"]["EmployeeCode"];
+            readonly employmentType: components["schemas"]["EmploymentType"];
             /** Format: date */
             readonly exitDate: string | null;
             readonly firstName: string;
@@ -10203,6 +10209,12 @@ export type components = {
         readonly EmployeeCreate: {
             /** Format: date */
             readonly birthDate?: string;
+            /**
+             * Format: date
+             * @description Required on a fixed term, after the joining date; refused otherwise.
+             */
+            readonly contractEnds?: string;
+            readonly employmentType?: components["schemas"]["EmploymentType"];
             readonly firstName: string;
             readonly gender?: components["schemas"]["Gender"];
             /** Format: date */
@@ -10277,12 +10289,18 @@ export type components = {
         readonly EmployeePatch: {
             /** Format: date */
             readonly birthDate?: string | null;
+            /**
+             * Format: date
+             * @description Required on a fixed term, after the joining date; null otherwise.
+             */
+            readonly contractEnds?: string | null;
             readonly currentAddress?: string | null;
             readonly currentCity?: string | null;
             readonly currentPin?: string | null;
             readonly emergencyContactName?: string | null;
             readonly emergencyContactPhone?: string | null;
             readonly emergencyContactRelation?: string | null;
+            readonly employmentType?: components["schemas"]["EmploymentType"];
             readonly firstName?: string;
             readonly gender?: components["schemas"]["Gender"] | null;
             /** Format: date */
@@ -10416,6 +10434,11 @@ export type components = {
             /** Format: email */
             readonly workEmail: string | null;
         };
+        /**
+         * @description Full-time (permanent, the default), fixed-term (a contract for a term, with its end) or intern, the design's choices (Z-22a). Fixed-term staff qualify for gratuity after one year and are paid pro rata (IR Code s.2(o)(c); SS (Central) Rules 2026 r.33(1)(a)), a provisional default (D-10).
+         * @enum {string}
+         */
+        readonly EmploymentType: "full_time" | "fixed_term" | "intern";
         /**
          * @description Why sign-in is enabled again (owner decision D-06); recorded in the audit log.
          * @enum {string}
@@ -10869,9 +10892,23 @@ export type components = {
             readonly wages: components["schemas"]["Rupees"];
             readonly yearsCounted: number;
         };
+        /** @description A manual, audited forfeiture of gratuity on a termination (SS Code s.53(6)); never automatic. */
+        readonly GratuityForfeiture: {
+            /** @description The amount forfeited, at most the gratuity worked out. */
+            readonly forfeited: components["schemas"]["Rupees"];
+            readonly ground: components["schemas"]["GratuityForfeitureGround"];
+            readonly reason: string;
+        };
+        /**
+         * @description SS Code s.53(6): damage (an act, wilful omission or negligence causing damage or loss to the employer's property; forfeited to the extent of the loss), misconduct (riotous or disorderly conduct or violence) or moral_turpitude (an offence involving moral turpitude in the course of employment).
+         * @enum {string}
+         */
+        readonly GratuityForfeitureGround: "damage" | "misconduct" | "moral_turpitude";
         readonly GratuityReport: {
             /** Format: date */
             readonly asOf: string;
+            /** @description Whether Chapter V covers the company (payroll settings). When false the figures are contractual or voluntary only (Z-22b). */
+            readonly covered: boolean;
             /** @description By employee code. */
             readonly rows: readonly components["schemas"]["GratuityRow"][];
             /** @description The gratuity rule in force on the day; a provisional default until the owner approves it. */
@@ -10879,11 +10916,14 @@ export type components = {
                 readonly ceiling: components["schemas"]["Rupees"];
                 /** Format: date */
                 readonly effectiveFrom: string;
+                /** @description The minimum service of a fixed-term employee (one year by default). */
+                readonly fixedTermMinYears: number;
                 readonly minYears: number;
                 readonly source: string;
                 /** @description How the source was verified (known, primary, secondary or conflict). */
                 readonly tag: string;
             };
+            readonly rules: components["schemas"]["GratuityRules"];
             readonly totals: {
                 readonly accrued: components["schemas"]["Rupees"];
                 /** @description People past the minimum service. */
@@ -10895,6 +10935,7 @@ export type components = {
         readonly GratuityRow: {
             readonly accrued: components["schemas"]["Rupees"];
             readonly employee: components["schemas"]["RunPeople"];
+            readonly employmentType: components["schemas"]["EmploymentType"];
             /** Format: date */
             readonly joiningDate: string;
             readonly payable: components["schemas"]["Rupees"];
@@ -10914,6 +10955,11 @@ export type components = {
             readonly minYears: number;
             readonly taxFreeCap: components["schemas"]["Rupees"];
         };
+        /**
+         * @description Whose gratuity rules apply (Z-22b): the Central rules (a central-sphere establishment, or one with branches in more than one state, SS Code s.2(3)), or a state's: Maharashtra (final, 2026), Karnataka and Telangana (draft; the old state rules continue), Tamil Nadu (the 1973 rules continue) or another state. The formula is the Code's in all.
+         * @enum {string}
+         */
+        readonly GratuityRules: "central" | "maharashtra" | "karnataka" | "tamil_nadu" | "telangana" | "other_state";
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
         readonly HeadcountReport: {
@@ -12658,8 +12704,19 @@ export type components = {
             readonly ctcIncludesEmployerEsi: boolean;
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
+            /** @description Why coverage is off. */
+            readonly gratuityCoverageReason: string | null;
+            /** @description Whether Chapter V (gratuity) covers the company (Z-22b; on by default). Never switched off automatically when headcount falls (SS Code s.1(8)); switching it off needs a reason. When off, a settlement shows gratuity as a note and does not pay it, and the liability report marks it contractual or voluntary only. */
+            readonly gratuityCovered: boolean;
+            /** @description BR-GRT-001 Q4 at settlement: 240 days worked (190 below a six-day week) in the 12 months before exit complete the fifth year (on by default; High Court view, no Supreme Court ruling found). */
+            readonly gratuityFifthYearRule: boolean;
+            /** @description Simple interest a year on gratuity paid after its due date (SS Code s.56(4)); 10 by default, for the adviser. */
+            readonly gratuityInterestPercent: components["schemas"]["Percent-2"];
+            /** @description The most people employed on any day of the last 12 months (First Schedule, Chapter V); at ten or more, coverage applies. Null to callers without payroll settings access. */
+            readonly gratuityPeakHeadcount: number | null;
             /** @description The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional. */
             readonly gratuityPercent: components["schemas"]["Percent-2"];
+            readonly gratuityRules: components["schemas"]["GratuityRules"];
             /** @description Whether the company's city counts as a metro for the template's HRA. On by default: rule 279 of the Income-tax Rules 2026 lists Bengaluru (research 2026-12-16); to verify with the CA. */
             readonly hraMetro: boolean;
             /** @description The day of the month paid after which inputs are flagged on the run (the 25th by default). */
@@ -12690,7 +12747,13 @@ export type components = {
             readonly ctcIncludesEmployerEsi?: boolean;
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
+            readonly gratuityCoverageReason?: string | null;
+            /** @description Turning it off needs gratuityCoverageReason (422 /gratuityCoverageReason); each change is audited. */
+            readonly gratuityCovered?: boolean;
+            readonly gratuityFifthYearRule?: boolean;
+            readonly gratuityInterestPercent?: components["schemas"]["Percent-2"];
             readonly gratuityPercent?: components["schemas"]["Percent-2"];
+            readonly gratuityRules?: components["schemas"]["GratuityRules"];
             readonly hraMetro?: boolean;
             /** @description Inputs (salary revisions, unpaid leave and confirmed loss of pay, claims, loans) recorded after this day of the month paid, company time, are flagged on the run (IMP-162; item 8: the 25th). A day past the month's end is its last day. A change applies from its date, never to a month already approved. */
             readonly inputCutoffDay?: number;
@@ -14362,9 +14425,17 @@ export type components = {
             /** @description The balance payroll entered in place of the leave records', or null. */
             readonly earnedLeaveEntered: string | null;
             readonly employee: components["schemas"]["PersonRef"];
+            readonly employmentType: components["schemas"]["EmploymentType"];
             /** Format: uuid */
             readonly exitId: string;
             readonly fixedGross: components["schemas"]["Rupees"];
+            /** @description The days attendance shows as actually worked in the 12 calendar months before exit (SS Code s.54(B)(a)): punched or corrected days, paid leave, and weekly offs and holidays outside unpaid leave; null when it shows none. */
+            readonly gratuityDaysCounted: number | null;
+            /** @description The days payroll confirmed in place of attendance's, for the fifth-year rule; null uses attendance. */
+            readonly gratuityDaysEntered: number | null;
+            readonly gratuityForfeiture: components["schemas"]["GratuityForfeiture"] | null;
+            /** @description Simple interest on gratuity paid after its due date (SS Code s.56(4)), at the company's rate. */
+            readonly gratuityInterest: components["schemas"]["Rupees"];
             /** @description Gratuity turns on the fifth-year rule and attendance cannot show the days. */
             readonly gratuityReview: boolean;
             readonly gratuityReviewReason: string | null;
@@ -14406,6 +14477,8 @@ export type components = {
             readonly earnedLeaveDays?: string | null;
             /** Format: uuid */
             readonly exitId: string;
+            readonly gratuityDaysWorked?: number | null;
+            readonly gratuityForfeiture?: components["schemas"]["GratuityForfeiture"] | null;
             readonly noticePayInLieuDays?: number | null;
             /**
              * Format: date
@@ -14452,6 +14525,10 @@ export type components = {
         readonly SettlementInputs: {
             /** @description The earned-leave balance to encash in place of the leave records'; null uses the records. */
             readonly earnedLeaveDays?: string | null;
+            /** @description The days actually worked in the 12 months before exit, as payroll confirmed them; null uses attendance. */
+            readonly gratuityDaysWorked?: number | null;
+            /** @description On a termination only; null for none. */
+            readonly gratuityForfeiture?: components["schemas"]["GratuityForfeiture"] | null;
             /** @description Notice pay in lieu, on a termination, end of contract or retirement only; null for none. */
             readonly noticePayInLieuDays?: number | null;
         };
@@ -20280,6 +20357,8 @@ export interface operations {
                      *       "gender": null,
                      *       "joiningDate": "2026-01-05",
                      *       "exitDate": null,
+                     *       "employmentType": "full_time",
+                     *       "contractEnds": null,
                      *       "status": "active",
                      *       "hasSignIn": false,
                      *       "signInStatus": "none",
@@ -20345,6 +20424,8 @@ export interface operations {
                      *       "gender": null,
                      *       "joiningDate": "2026-01-05",
                      *       "exitDate": null,
+                     *       "employmentType": "full_time",
+                     *       "contractEnds": null,
                      *       "status": "active",
                      *       "hasSignIn": true,
                      *       "signInStatus": "active",
@@ -20421,6 +20502,8 @@ export interface operations {
                      *       "gender": null,
                      *       "joiningDate": "2026-01-05",
                      *       "exitDate": null,
+                     *       "employmentType": "full_time",
+                     *       "contractEnds": null,
                      *       "status": "active",
                      *       "hasSignIn": true,
                      *       "signInStatus": "active",
@@ -25491,6 +25574,11 @@ export interface operations {
                      *       },
                      *       "gratuityReview": false,
                      *       "gratuityReviewReason": null,
+                     *       "employmentType": "full_time",
+                     *       "gratuityDaysCounted": null,
+                     *       "gratuityDaysEntered": null,
+                     *       "gratuityForfeiture": null,
+                     *       "gratuityInterest": "0.00",
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -35685,11 +35773,14 @@ export interface operations {
                     /**
                      * @example {
                      *       "asOf": "2026-12-14",
+                     *       "covered": true,
+                     *       "rules": "central",
                      *       "rule": {
                      *         "effectiveFrom": "2025-11-21",
                      *         "source": "Code on Social Security 2020 s.53(1)-(3)",
                      *         "tag": "secondary",
                      *         "minYears": 5,
+                     *         "fixedTermMinYears": 1,
                      *         "ceiling": "2000000.00"
                      *       },
                      *       "totals": {
@@ -35705,6 +35796,7 @@ export interface operations {
                      *             "code": "ATS-000001",
                      *             "name": "Asha A"
                      *           },
+                     *           "employmentType": "full_time",
                      *           "joiningDate": "2020-06-01",
                      *           "serviceYears": 6,
                      *           "serviceMonths": 6,
@@ -38733,7 +38825,13 @@ export interface operations {
                      *       "ctcIncludesEmployerEsi": true,
                      *       "gratuityPercent": "4.81",
                      *       "maternityMedicalBonus": "3500.00",
-                     *       "updatedAt": "2026-12-12T05:30:00Z"
+                     *       "gratuityCovered": true,
+                     *       "gratuityCoverageReason": null,
+                     *       "gratuityRules": "central",
+                     *       "gratuityFifthYearRule": true,
+                     *       "gratuityInterestPercent": "10.00",
+                     *       "updatedAt": "2026-12-12T05:30:00Z",
+                     *       "gratuityPeakHeadcount": 42
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollSettings"];
@@ -38773,7 +38871,12 @@ export interface operations {
                  *       "ctcIncludesEmployerCosts": true,
                  *       "ctcIncludesEmployerEsi": true,
                  *       "gratuityPercent": "4.81",
-                 *       "maternityMedicalBonus": "3500.00"
+                 *       "maternityMedicalBonus": "3500.00",
+                 *       "gratuityCovered": true,
+                 *       "gratuityCoverageReason": null,
+                 *       "gratuityRules": "central",
+                 *       "gratuityFifthYearRule": true,
+                 *       "gratuityInterestPercent": "10.00"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PayrollSettingsWrite"];
@@ -38807,7 +38910,13 @@ export interface operations {
                      *       "ctcIncludesEmployerEsi": true,
                      *       "gratuityPercent": "4.81",
                      *       "maternityMedicalBonus": "3500.00",
-                     *       "updatedAt": "2026-12-12T05:30:00Z"
+                     *       "gratuityCovered": true,
+                     *       "gratuityCoverageReason": null,
+                     *       "gratuityRules": "central",
+                     *       "gratuityFifthYearRule": true,
+                     *       "gratuityInterestPercent": "10.00",
+                     *       "updatedAt": "2026-12-12T05:30:00Z",
+                     *       "gratuityPeakHeadcount": 42
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollSettings"];
@@ -38941,6 +39050,11 @@ export interface operations {
                      *       },
                      *       "gratuityReview": false,
                      *       "gratuityReviewReason": null,
+                     *       "employmentType": "full_time",
+                     *       "gratuityDaysCounted": null,
+                     *       "gratuityDaysEntered": null,
+                     *       "gratuityForfeiture": null,
+                     *       "gratuityInterest": "0.00",
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -39080,6 +39194,11 @@ export interface operations {
                      *       },
                      *       "gratuityReview": false,
                      *       "gratuityReviewReason": null,
+                     *       "employmentType": "full_time",
+                     *       "gratuityDaysCounted": null,
+                     *       "gratuityDaysEntered": null,
+                     *       "gratuityForfeiture": null,
+                     *       "gratuityInterest": "0.00",
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -39218,6 +39337,11 @@ export interface operations {
                      *       },
                      *       "gratuityReview": false,
                      *       "gratuityReviewReason": null,
+                     *       "employmentType": "full_time",
+                     *       "gratuityDaysCounted": null,
+                     *       "gratuityDaysEntered": null,
+                     *       "gratuityForfeiture": null,
+                     *       "gratuityInterest": "0.00",
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {
@@ -39367,6 +39491,11 @@ export interface operations {
                      *       },
                      *       "gratuityReview": false,
                      *       "gratuityReviewReason": null,
+                     *       "employmentType": "full_time",
+                     *       "gratuityDaysCounted": null,
+                     *       "gratuityDaysEntered": null,
+                     *       "gratuityForfeiture": null,
+                     *       "gratuityInterest": "0.00",
                      *       "monthPaidByRun": null,
                      *       "lines": [
                      *         {

@@ -136,6 +136,11 @@ _settingsEx: &settingsEx
   ctcIncludesEmployerEsi: true
   gratuityPercent: "4.81"
   maternityMedicalBonus: "3500.00"
+  gratuityCovered: true
+  gratuityCoverageReason: null
+  gratuityRules: central
+  gratuityFifthYearRule: true
+  gratuityInterestPercent: "10.00"
 _component: &component
   id: 00000000-0000-7000-8000-000000000e20
   code: BASIC
@@ -201,17 +206,17 @@ settings:
           application/json:
             schema:
               $ref: "../components/payroll.yaml#/PayrollSettings"
-            example: { <<: *settingsEx, updatedAt: "2026-12-12T05:30:00Z" }
+            example: { <<: *settingsEx, updatedAt: "2026-12-12T05:30:00Z", gratuityPeakHeadcount: 42 }
   put:
     operationId: replacePayrollSettings
     tags: [Payroll]
     summary: Change payroll settings
-    description: Replaces the settings.
+    description: Replaces the settings. Switching gratuity coverage off needs gratuityCoverageReason (422 /gratuityCoverageReason); a change of coverage is audited as payroll.gratuity_coverage_changed.
     security: *unsafe
     x-acube-authorization: *settings
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
-    x-acube-audit: payroll_settings.updated
+    x-acube-audit: payroll_settings.updated / payroll.gratuity_coverage_changed
     requestBody:
       required: true
       content:
@@ -229,7 +234,7 @@ settings:
           application/json:
             schema:
               $ref: "../components/payroll.yaml#/PayrollSettings"
-            example: { <<: *settingsEx, updatedAt: "2026-12-12T05:30:00Z" }
+            example: { <<: *settingsEx, updatedAt: "2026-12-12T05:30:00Z", gratuityPeakHeadcount: 42 }
       "422": *r422
 
 components:
@@ -1648,10 +1653,13 @@ report-gratuity:
               $ref: "../components/payroll.yaml#/GratuityReport"
             example:
               asOf: "2026-12-14"
-              rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3)", tag: secondary, minYears: 5, ceiling: "2000000.00" }
+              covered: true
+              rules: central
+              rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3)", tag: secondary, minYears: 5, fixedTermMinYears: 1, ceiling: "2000000.00" }
               totals: { employees: 1, eligible: 1, accrued: "120000.00", payable: "120000.00" }
               rows:
                 - employee: *people
+                  employmentType: full_time
                   joiningDate: "2020-06-01"
                   serviceYears: 6
                   serviceMonths: 6

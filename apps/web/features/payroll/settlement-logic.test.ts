@@ -7,6 +7,9 @@ import {
   dueRows,
   employerInitiated,
   ffStatus,
+  gratuityErrors,
+  gratuityInputsOf,
+  gratuityWorkedWords,
   lettersOpen,
   lineAmount,
   nextStep,
@@ -18,6 +21,33 @@ import { detailOf, settlementOf } from "./settlement-test-data";
 import { runRefusal } from "./payroll-client";
 
 describe("settlement logic", () => {
+  it("checks the gratuity inputs: days from 0 to 366, and a forfeiture's amount and reason with its ground (Z-22a)", () => {
+    const none = { days: "", ground: "" as const, forfeited: "", reason: "" };
+    expect(gratuityErrors(none)).toEqual({});
+    expect(gratuityErrors({ ...none, days: "367" })).toEqual({ days: "Enter whole days from 0 to 366." });
+    expect(gratuityErrors({ ...none, days: "24.5" })).toEqual({ days: "Enter whole days from 0 to 366." });
+    expect(gratuityErrors({ ...none, ground: "misconduct" })).toEqual({
+      forfeited: "Enter the amount forfeited in rupees, for example 25000.",
+      reason: "Give the reason in 3 to 500 characters.",
+    });
+    expect(gratuityErrors({ ...none, ground: "damage", forfeited: "25000.50", reason: "Damaged the server rack" })).toEqual({});
+  });
+
+  it("reads the gratuity inputs as the API takes them: null when empty, the forfeiture only with a ground (Z-22a)", () => {
+    expect(gratuityInputsOf({ days: "", ground: "", forfeited: "900", reason: "x" })).toEqual({ gratuityDaysWorked: null, gratuityForfeiture: null });
+    expect(gratuityInputsOf({ days: " 245 ", ground: "moral_turpitude", forfeited: "120000", reason: " Theft at the site " })).toEqual({
+      gratuityDaysWorked: 245,
+      gratuityForfeiture: { forfeited: "120000", ground: "moral_turpitude", reason: "Theft at the site" },
+    });
+  });
+
+  it("words the days worked before exit: payroll's entry, attendance's count or none (Z-22a)", () => {
+    expect(gratuityWorkedWords(settlementOf({ gratuityDaysCounted: 231 }))).toBe("231 days, from attendance");
+    expect(gratuityWorkedWords(settlementOf({ gratuityDaysCounted: 231, gratuityDaysEntered: 244 }))).toBe("244 days (entered by payroll; attendance shows 231)");
+    expect(gratuityWorkedWords(settlementOf({ gratuityDaysEntered: 244 }))).toBe("244 days (entered by payroll)");
+    expect(gratuityWorkedWords(settlementOf())).toBe("Attendance shows none");
+  });
+
   it("words each line's amount with its sign: earnings plain, deductions and recoveries with −₹", () => {
     const [basic, leave, gratuity, epf, recovery, pt, info] = settlementOf().lines;
     expect(lineAmount(basic!)).toBe("₹28,065");

@@ -251,18 +251,19 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 
 const employeeCols = `e.id, e.employee_code, e.first_name, e.middle_name, e.last_name, e.preferred_name, ` + displayName + `,
   e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, e.gender,
-  COALESCE((SELECT u.status FROM users u WHERE u.tenant_id = e.tenant_id AND u.id = e.user_id), 'none'), ` + contactCols + `, ` + positionCols
+  e.employment_type, e.contract_ends, COALESCE((SELECT u.status FROM users u WHERE u.tenant_id = e.tenant_id AND u.id = e.user_id), 'none'), ` + contactCols + `, ` + positionCols
 
 func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Employee, time.Time, error) {
 	var x api.Employee
 	var work *string
 	var birth, exit *time.Time
 	var joining, updated time.Time
-	var status string
+	var status, employment string
+	var ends *time.Time
 	var pr positionRow
 	var c api.EmployeeContact
 	dest := append(append([]any{&x.Id, &x.EmployeeCode, &x.FirstName, &x.MiddleName, &x.LastName, &x.PreferredName, &x.DisplayName,
-		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender, &x.SignInStatus}, contactDest(&c)...), pr.dest()...)
+		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender, &employment, &ends, &x.SignInStatus}, contactDest(&c)...), pr.dest()...)
 	err := tx.QueryRow(ctx, `SELECT `+employeeCols+` FROM employees e`+positionJoin+` WHERE e.id = $1`, id).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, updated, module.NotFound()
@@ -273,6 +274,7 @@ func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Emp
 	x.WorkEmail, x.BirthDate, x.ExitDate = email(work), date(birth), date(exit)
 	x.JoiningDate, x.Status, x.Position = openapi_types.Date{Time: joining}, api.EmployeeStatus(status), pr.summary()
 	x.Contact = &c
+	x.EmploymentType, x.ContractEnds = api.EmploymentType(employment), date(ends)
 	return x, updated, nil
 }
 
@@ -383,6 +385,17 @@ func (h *Handlers) CreateEmployee(ctx context.Context, req api.CreateEmployeeReq
 		if in.BirthDate != nil && !in.BirthDate.Before(in.JoiningDate.Time) {
 			return module.Invalid("/birthDate", "after_joining", "The date of birth must be before the joining date.")
 		}
+		employment := api.FullTime
+		if in.EmploymentType != nil {
+			employment = *in.EmploymentType
+		}
+		var ends *time.Time
+		if in.ContractEnds != nil {
+			ends = &in.ContractEnds.Time
+		}
+		if err := checkEmployment(employment, ends, in.JoiningDate.Time); err != nil {
+			return err
+		}
 		p := in.Position
 		if err := checkPosition(ctx, tx, "/position/", p.BranchId, p.DepartmentId, p.DesignationId, p.ReportingManagerId, nil); err != nil {
 			return err
@@ -408,6 +421,12 @@ func (h *Handlers) CreateEmployee(ctx context.Context, req api.CreateEmployeeReq
 		}
 		if in.Gender != nil {
 			if err := setGender(ctx, tx, id, in.Gender); err != nil {
+				return err
+			}
+		}
+		if employment != api.FullTime {
+			if _, err := tx.Exec(ctx, `SELECT app.app_set_employee_employment($1, (SELECT updated_at FROM employees WHERE id = $1), $2, $3)`,
+				id, string(employment), ends); err != nil {
 				return err
 			}
 		}
@@ -513,6 +532,29 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 			gender = in.Gender
 		}
 		genderChanged := !sameGender(gender, cur.Gender)
+		// The employment type (Z-22a): the end goes with a fixed term only, and leaving a fixed term
+		// clears it.
+		employment := cur.EmploymentType
+		if in.EmploymentType != nil {
+			employment = *in.EmploymentType
+		}
+		var curEnds, ends *time.Time
+		if cur.ContractEnds != nil {
+			curEnds = &cur.ContractEnds.Time
+		}
+		ends = curEnds
+		if httpx.BodyHas(ctx, "contractEnds") {
+			ends = nil
+			if in.ContractEnds != nil {
+				ends = &in.ContractEnds.Time
+			}
+		} else if employment != api.FixedTerm {
+			ends = nil
+		}
+		if err := checkEmployment(employment, ends, joining); err != nil {
+			return err
+		}
+		employmentChanged := employment != cur.EmploymentType || !sameDate(ends, curEnds)
 		recordChanged := first != cur.FirstName || last != cur.LastName || !joining.Equal(cur.JoiningDate.Time) || !sameText(middle, cur.MiddleName) ||
 			!sameText(preferred, cur.PreferredName) || !sameText(mobile, cur.MobilePhone) || !sameText(work, curWork) || !sameDate(birth, curBirth)
 		// The contact fields (IMP-142), checked before anything is written.
@@ -520,14 +562,33 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		if err != nil {
 			return err
 		}
-		if !recordChanged && !genderChanged && len(contact) == 0 {
+		if !recordChanged && !genderChanged && !employmentChanged && len(contact) == 0 {
 			x, v = cur, curV
 			return nil
 		}
 		updated := curV
+		// The employment first when the new end is valid under the old joining date, so neither
+		// write passes through a state the database refuses; otherwise after the record.
+		setEmployment := func() error {
+			if !employmentChanged {
+				return nil
+			}
+			return tx.QueryRow(ctx, `SELECT app.app_set_employee_employment($1, $2, $3, $4)`, req.EmployeeId, updated, string(employment), ends).Scan(&updated)
+		}
+		employmentFirst := ends == nil || ends.After(cur.JoiningDate.Time)
+		if employmentFirst {
+			if err := setEmployment(); err != nil {
+				return err
+			}
+		}
 		if recordChanged {
 			if err := tx.QueryRow(ctx, `SELECT updated_at FROM app.app_update_employee($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-				req.EmployeeId, curV, first, middle, last, preferred, work, mobile, birth, joining).Scan(&updated); err != nil {
+				req.EmployeeId, updated, first, middle, last, preferred, work, mobile, birth, joining).Scan(&updated); err != nil {
+				return err
+			}
+		}
+		if !employmentFirst {
+			if err := setEmployment(); err != nil {
 				return err
 			}
 		}
@@ -552,6 +613,21 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		return p, err
 	}
 	return api.UpdateEmployee200JSONResponse{Body: x, Headers: api.UpdateEmployee200ResponseHeaders{ETag: module.Ptr(module.ETag(v))}}, nil
+}
+
+// checkEmployment: a fixed term needs its end, after the joining date; no other type has one.
+func checkEmployment(t api.EmploymentType, ends *time.Time, joining time.Time) error {
+	switch {
+	case t != api.FullTime && t != api.FixedTerm && t != api.Intern:
+		return module.Invalid("/employmentType", "enum", "Choose full-time, fixed-term or intern.")
+	case t == api.FixedTerm && ends == nil:
+		return module.Invalid("/contractEnds", "required", "Enter the date the contract ends, after the joining date.")
+	case t == api.FixedTerm && !ends.After(joining):
+		return module.Invalid("/contractEnds", "after_joining", "Enter the date the contract ends, after the joining date.")
+	case t != api.FixedTerm && ends != nil:
+		return module.Invalid("/contractEnds", "fixed_term_only", "Only a fixed-term contract has an end date.")
+	}
+	return nil
 }
 
 func sameText(a, b *string) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }

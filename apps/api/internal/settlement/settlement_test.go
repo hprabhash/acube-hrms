@@ -357,10 +357,11 @@ func TestCompute(t *testing.T) {
 			},
 		},
 		{
-			// A precomputed gratuity (a manual s.53(6) forfeiture, say) replaces the engine's figure.
-			name: "gratuity override",
+			// A manual s.53(6) forfeiture comes off the engine's figure (Z-22a): 121,154 − 21,154.
+			name: "gratuity forfeiture",
 			edit: func(in *Input, _ *Settings) {
-				in.Joined, in.EarnedLeave, in.GratuityOverride = day("2020-01-01"), 0, ptr(rs(100000))
+				in.Joined, in.EarnedLeave, in.Type = day("2020-01-01"), 0, Termination
+				in.Forfeiture = &Forfeiture{Amount: rs(21154), Ground: ForfeitDamage, Reason: "Damaged the server rack"}
 			},
 			want: want{lines: with("GRATUITY=100000.00"), gross: rs(138709), net: rs(138709)},
 		},

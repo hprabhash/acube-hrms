@@ -639,9 +639,16 @@ function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
           <>
             <p className="text-[13px] text-ac-muted">
               Provisional default, not an actuarial valuation: last monthly wages × 15 ÷ 26 × years counted (a part year over six months counts as a
-              year), up to {money(r.rule.ceiling)}; payable on resignation after {r.rule.minYears} years. Basis: {r.rule.source} ({r.rule.tag} source,
-              from {r.rule.effectiveFrom}). Everyone is treated as permanent staff.
+              year), up to {money(r.rule.ceiling)}; payable on resignation after {r.rule.minYears} years, or {r.rule.fixedTermMinYears}{" "}
+              {r.rule.fixedTermMinYears === 1 ? "year" : "years"} on a fixed term, pro rata. Basis: {r.rule.source} ({r.rule.tag} source, from{" "}
+              {r.rule.effectiveFrom}).
             </p>
+            {!r.covered && (
+              <p role="note" aria-label="Not covered by Chapter V" className="rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg">
+                The company is not covered by Chapter V of the Code on Social Security, so these figures are contractual or voluntary only. Payroll
+                settings record why.
+              </p>
+            )}
             <Kpis label="Gratuity figures">
               <Kpi label="Accrued liability" value={num(r.totals.accrued)} detail={`${r.totals.employees} ${r.totals.employees === 1 ? "person" : "people"}`} />
               <Kpi label="Payable on resignation" value={num(r.totals.payable)} detail={`As of ${r.asOf}`} />
@@ -653,12 +660,13 @@ function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
             ) : (
               <section className={cn(cardClass, "overflow-hidden")} aria-label="Gratuity liability">
                 <ScrollRegion label="Gratuity liability table">
-                  <table className="w-full min-w-[760px] border-collapse text-[13px]">
+                  <table className="w-full min-w-[860px] border-collapse text-[13px]">
                     <thead className="border-b border-ac-border bg-ac-surface-2">
                       <tr>
                         <th scope="col" className={thClass}>Employee</th>
                         <th scope="col" className={thClass}>Joined</th>
                         <th scope="col" className={thClass}>Service</th>
+                        <th scope="col" className={thClass}>Type</th>
                         <th scope="col" className={cn(thClass, "text-right")}>Monthly wages</th>
                         <th scope="col" className={cn(thClass, "text-right")}>Years counted</th>
                         <th scope="col" className={cn(thClass, "text-right")}>Accrued</th>
@@ -674,18 +682,25 @@ function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
                           </th>
                           <td className={cn(tdClass, "tabular-nums")}>{x.joiningDate}</td>
                           <td className={cn(tdClass, "tabular-nums")}>{service(x.serviceYears, x.serviceMonths)}</td>
+                          <td className={tdClass}>{x.employmentType === "fixed_term" ? "Fixed-term" : x.employmentType === "intern" ? "Intern" : "Permanent"}</td>
                           <td className={cn(tdClass, "text-right")}>{num(x.wages)}</td>
                           <td className={cn(tdClass, "text-right tabular-nums")}>{x.yearsCounted}</td>
                           <td className={cn(tdClass, "text-right")}>{num(x.accrued)}</td>
                           <td className={cn(tdClass, "text-right font-semibold")}>
-                            {x.serviceYears < r.rule.minYears ? <span className="font-normal text-ac-muted">Under {r.rule.minYears} years</span> : num(x.payable)}
+                            {x.serviceYears < (x.employmentType === "fixed_term" ? r.rule.fixedTermMinYears : r.rule.minYears) ? (
+                              <span className="font-normal text-ac-muted">
+                                Under {x.employmentType === "fixed_term" ? r.rule.fixedTermMinYears : r.rule.minYears} {x.employmentType === "fixed_term" && r.rule.fixedTermMinYears === 1 ? "year" : "years"}
+                              </span>
+                            ) : (
+                              num(x.payable)
+                            )}
                           </td>
                         </tr>
                       ))}
                     </tbody>
                     <tfoot className="bg-ac-surface-2 font-semibold">
                       <tr>
-                        <th scope="row" className={cn(tdClass, "text-left")} colSpan={5}>Total</th>
+                        <th scope="row" className={cn(tdClass, "text-left")} colSpan={6}>Total</th>
                         <td className={cn(tdClass, "text-right")}>{num(r.totals.accrued)}</td>
                         <td className={cn(tdClass, "text-right")}>{num(r.totals.payable)}</td>
                       </tr>

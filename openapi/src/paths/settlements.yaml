@@ -126,6 +126,11 @@ _settlement: &settlement
   due: *due
   gratuityReview: false
   gratuityReviewReason: null
+  employmentType: full_time
+  gratuityDaysCounted: null
+  gratuityDaysEntered: null
+  gratuityForfeiture: null
+  gratuityInterest: "0.00"
   monthPaidByRun: null
   lines:
     - { position: 1, code: BASIC, label: Basic, kind: earning, value: "28065.00", wage: true, basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)" }
@@ -189,13 +194,17 @@ settlements:
       computes it: the exit moves to settling and the employee to exited. The run's month is the
       LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a
       termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave
-      records' balance. Never the caller's own exit (403). Payroll settings must be saved (409
-      no_settings), and a salary must be in force on the LWD (409 no_salary).
+      records' balance. gratuityDaysWorked replaces attendance's count of the days actually worked
+      in the 12 months before exit, for the fifth-year rule (BR-GRT-001 Q4). gratuityForfeiture is
+      for a termination only (422 /gratuityForfeiture) and at most the gratuity worked out (422
+      /gratuityForfeiture/forfeited); it is audited as settlement.gratuity_forfeited. Never the caller's
+      own exit (403). Payroll settings must be saved (409 no_settings), and a salary must be in force
+      on the LWD (409 no_salary).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: payroll_run.created / settlement.computed / exit.settling
+    x-acube-audit: payroll_run.created / settlement.computed / exit.settling / settlement.gratuity_forfeited
     parameters:
       - *idempotencyKey
     requestBody:
@@ -251,12 +260,13 @@ settlement-compute:
     summary: Compute a settlement again
     description: >-
       Computes the settlement again from today's records, with the given inputs, or those last
-      entered when none are given. Not once approved (409 run_locked).
+      entered when none are given (any input given replaces all four). The gratuity inputs are
+      checked as on opening. Not once approved (409 run_locked).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: settlement.computed
+    x-acube-audit: settlement.computed / settlement.gratuity_forfeited
     requestBody:
       required: true
       content:

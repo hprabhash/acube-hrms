@@ -12,8 +12,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
@@ -22,6 +24,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/structure"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
 // defaultSettings are the provisional defaults shown until the settings are first saved: the
@@ -32,7 +35,48 @@ func defaultSettings() api.PayrollSettings {
 		PayDateRule: api.PayOnLastWorkingDay, InputCutoffDay: 25, Rounding: api.RoundNearestRupee,
 		TemplateBasicPercent: "50.00", TemplateHraPercent: "40.00", TemplateHraMetroPercent: "50.00", HraMetro: true,
 		CtcIncludesEmployerCosts: true, CtcIncludesEmployerEsi: true, GratuityPercent: "4.81", MaternityMedicalBonus: "3500.00",
+		GratuityCovered: true, GratuityRules: api.Central, GratuityFifthYearRule: true, GratuityInterestPercent: "10.00",
 	}
+}
+
+// mergeGratuity applies the gratuity settings given (Z-22b) to the saved ones: coverage, its reason
+// while off, whose rules apply, the fifth-year rule and the interest rate on late gratuity.
+func mergeGratuity(ctx context.Context, cur api.PayrollSettings, in api.PayrollSettingsWrite) (api.PayrollSettings, error) {
+	g := cur
+	if in.GratuityCovered != nil {
+		g.GratuityCovered = *in.GratuityCovered
+	}
+	if httpx.BodyHas(ctx, "gratuityCoverageReason") {
+		g.GratuityCoverageReason = nil
+		if in.GratuityCoverageReason != nil {
+			if r := strings.TrimSpace(*in.GratuityCoverageReason); r != "" {
+				g.GratuityCoverageReason = &r
+			}
+		}
+	}
+	if g.GratuityCovered {
+		g.GratuityCoverageReason = nil
+	} else if r := g.GratuityCoverageReason; r == nil || utf8.RuneCountInString(*r) < 3 || utf8.RuneCountInString(*r) > 500 {
+		return g, module.Invalid("/gratuityCoverageReason", "required", "Say why the company is not covered, in 3 to 500 characters.")
+	}
+	if in.GratuityRules != nil {
+		g.GratuityRules = *in.GratuityRules
+	}
+	if !slices.Contains([]api.GratuityRules{api.Central, api.Maharashtra, api.Karnataka, api.TamilNadu, api.Telangana, api.OtherState}, g.GratuityRules) {
+		return g, module.Invalid("/gratuityRules", "enum", "Choose whose gratuity rules apply.")
+	}
+	if in.GratuityFifthYearRule != nil {
+		g.GratuityFifthYearRule = *in.GratuityFifthYearRule
+	}
+	if in.GratuityInterestPercent != nil {
+		g.GratuityInterestPercent = *in.GratuityInterestPercent
+	}
+	if bp, err := percentBP(g.GratuityInterestPercent, "/gratuityInterestPercent"); err != nil {
+		return g, err
+	} else if bp > 3000 {
+		return g, module.Invalid("/gratuityInterestPercent", "range", "Give a rate from 0% to 30% a year.")
+	}
+	return g, nil
 }
 
 func percentBP(s, pointer string) (int64, error) {

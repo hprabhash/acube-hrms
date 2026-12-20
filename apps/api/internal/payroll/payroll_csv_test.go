@@ -256,15 +256,15 @@ func TestPayrollReportCSVs(t *testing.T) {
 
 	t.Run("gratuity liability with its totals", func(t *testing.T) {
 		r := api.GratuityReport{AsOf: day(2026, 12, 14), Rows: []api.GratuityRow{
-			{Employee: asha, JoiningDate: day(2020, 6, 1), ServiceYears: 6, ServiceMonths: 6, Wages: "20000.00", YearsCounted: 6, Accrued: "69231.00", Payable: "69231.00"},
-			{Employee: ravi, JoiningDate: day(2025, 1, 6), ServiceYears: 1, ServiceMonths: 11, Wages: "25000.00", YearsCounted: 2, Accrued: "28846.00", Payable: "0.00"},
+			{Employee: asha, EmploymentType: api.FullTime, JoiningDate: day(2020, 6, 1), ServiceYears: 6, ServiceMonths: 6, Wages: "20000.00", YearsCounted: 6, Accrued: "69231.00", Payable: "69231.00"},
+			{Employee: ravi, EmploymentType: api.FixedTerm, JoiningDate: day(2025, 1, 6), ServiceYears: 1, ServiceMonths: 11, Wages: "25000.00", YearsCounted: 2, Accrued: "28846.00", Payable: "28846.00"},
 		}}
-		r.Totals.Accrued, r.Totals.Payable = "98077.00", "69231.00"
+		r.Totals.Accrued, r.Totals.Payable = "98077.00", "98077.00"
 		check(t, gratuityCSV(r),
-			"Employee code,Employee,Joining date,Service years,Service months,Monthly wages,Years counted,Accrued liability,Payable on resignation",
-			"ATS-000001,Asha A,2020-06-01,6,6,20000.00,6,69231.00,69231.00",
-			"ATS-000002,Ravi S,2025-01-06,1,11,25000.00,2,28846.00,0.00",
-			"Total,,,,,,,98077.00,69231.00")
+			"Employee code,Employee,Type,Joining date,Service years,Service months,Monthly wages,Years counted,Accrued liability,Payable on resignation",
+			"ATS-000001,Asha A,Permanent,2020-06-01,6,6,20000.00,6,69231.00,69231.00",
+			"ATS-000002,Ravi S,Fixed-term,2025-01-06,1,11,25000.00,2,28846.00,28846.00",
+			"Total,,,,,,,,98077.00,98077.00")
 	})
 
 	t.Run("tax declarations, the day submitted in India, and a total", func(t *testing.T) {

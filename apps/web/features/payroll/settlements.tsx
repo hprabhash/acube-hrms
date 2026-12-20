@@ -8,17 +8,18 @@
 // (payroll.runs.approve; never who computed it, never the leaver), the statement PDF, then the
 // bank advice and Mark paid through the runs' own endpoints, which close the exit. Every amount,
 // date and refusal is the API's; this screen only asks and words them.
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Banknote, Check, Landmark, RefreshCw } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, LoadingRows, primaryClass, TextField } from "@/components/app/kit";
+import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, primaryClass, SelectField, TextField } from "@/components/app/kit";
+import { Label } from "@/components/ui/label";
 import { useFirstErrorFocus } from "@/components/app/first-error-focus";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { EMPLOYMENT_WORDS, formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { TYPE_WORDS, statusWords } from "@/features/exits/exits-logic";
 import { SOFT } from "@/features/helpdesk/helpdesk-parts";
 import {
@@ -33,12 +34,27 @@ import {
   type SettlementCandidate,
   type SettlementDetail,
 } from "./payroll-client";
-import { money } from "./payroll-logic";
+import { isZero, money } from "./payroll-logic";
 import { downloadLink } from "@/features/files/documents-client";
 import { isWebUrl } from "@/features/files/file-parts";
 import { RunStatus } from "./run";
 import { FfChip, OverdueBadge, PdfButton, SettlementStatement } from "./settlement-parts";
-import { dateWords, employerInitiated, INPUT_WORDS, inputErrors, settlementRefusal, startErrors, type StartErrors } from "./settlement-logic";
+import {
+  dateWords,
+  employerInitiated,
+  GROUND_WORDS,
+  gratuityErrors,
+  gratuityInputsOf,
+  gratuityWorkedWords,
+  INPUT_WORDS,
+  inputErrors,
+  settlementRefusal,
+  startErrors,
+  type ForfeitureGround,
+  type GratuityDraft,
+  type GratuityErrors,
+  type StartErrors,
+} from "./settlement-logic";
 
 const linkClass = "font-semibold break-words text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50";
 
@@ -191,6 +207,88 @@ function serverErrors(fields: Record<string, string>, lastWorkingDay?: string): 
   return e;
 }
 
+/** The words for a 422 on the gratuity inputs (Z-22a). */
+function gratuityServerErrors(fields: Record<string, string>): GratuityErrors {
+  const e: GratuityErrors = {};
+  if (fields.gratuityDaysWorked) e.days = "Enter whole days from 0 to 366.";
+  if (fields.gratuityForfeiture) e.ground = "Gratuity is forfeited on a termination only.";
+  if (fields["gratuityForfeiture/forfeited"]) e.forfeited = "Forfeit at most the gratuity worked out.";
+  if (fields["gratuityForfeiture/reason"]) e.reason = "Give the reason in 3 to 500 characters.";
+  return e;
+}
+
+const GROUND_OPTIONS = [
+  { value: "", label: "No forfeiture" },
+  ...(Object.keys(GROUND_WORDS) as ForfeitureGround[]).map((g) => ({ value: g, label: GROUND_WORDS[g][0]!.toUpperCase() + GROUND_WORDS[g].slice(1) })),
+];
+
+/**
+ * The gratuity inputs (Z-22a): the days actually worked in the 12 months before exit, for the
+ * fifth-year rule, and on a termination a manual forfeiture under s.53(6) with its ground and reason.
+ */
+function GratuityFields({
+  s,
+  d,
+  errors,
+  set,
+}: {
+  s: SettlementDetail;
+  d: GratuityDraft;
+  errors: GratuityErrors;
+  set: (k: keyof GratuityDraft, v: string) => void;
+}) {
+  const reasonId = useId();
+  return (
+    <fieldset className="grid gap-4">
+      <legend className="mb-1 text-[13px] font-semibold text-ac-fg">Gratuity</legend>
+      <TextField
+        label="Days worked in the 12 months before exit (optional)"
+        inputMode="numeric"
+        value={d.days}
+        error={errors.days}
+        hint={`Leave empty to use attendance: ${gratuityWorkedWords({ gratuityDaysCounted: s.gratuityDaysCounted, gratuityDaysEntered: null }).toLowerCase()}. Decides the fifth year with 240 days (190 below a six-day week).`}
+        onChange={(e) => set("days", e.target.value)}
+      />
+      {s.separationType === "termination" && (
+        <>
+          <SelectField
+            label="Forfeit gratuity (SS Code s.53(6))"
+            value={d.ground}
+            error={errors.ground}
+            hint="Only for a termination on one of these grounds; for damage, at most the loss. Recorded in the audit log."
+            options={GROUND_OPTIONS}
+            onChange={(e) => set("ground", e.target.value)}
+          />
+          {d.ground && (
+            <>
+              <TextField label="Amount forfeited (₹)" inputMode="decimal" value={d.forfeited} error={errors.forfeited} onChange={(e) => set("forfeited", e.target.value)} />
+              <div className="grid gap-1.5">
+                <Label htmlFor={reasonId} className="text-[13px] text-ac-fg">
+                  Reason
+                </Label>
+                <textarea
+                  id={reasonId}
+                  value={d.reason}
+                  maxLength={500}
+                  onChange={(e) => set("reason", e.target.value)}
+                  aria-invalid={errors.reason ? true : undefined}
+                  aria-describedby={errors.reason ? `${reasonId}-e` : undefined}
+                  className={cn(inputClass, "h-auto max-h-[200px] min-h-20 resize-y py-2")}
+                />
+                {errors.reason && (
+                  <span id={`${reasonId}-e`} className="text-[12px] text-ac-error">
+                    {errors.reason}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 function InputFields({
   employer,
   inLieu,
@@ -289,22 +387,34 @@ function StartDialog({ api, candidate, today, onClose }: { api: ApiClient; candi
 function ComputeDialog({ api, s, onClose, onDone }: { api: ApiClient; s: SettlementDetail; onClose: () => void; onDone: (ok: boolean, problem?: string) => void }) {
   const [inLieu, setInLieu] = useState(s.noticePayInLieuDays === null ? "" : String(s.noticePayInLieuDays));
   const [leave, setLeave] = useState(s.earnedLeaveEntered ?? "");
+  const f = s.gratuityForfeiture;
+  const [g, setG] = useState<GratuityDraft>({
+    days: s.gratuityDaysEntered === null ? "" : String(s.gratuityDaysEntered),
+    ground: f?.ground ?? "",
+    forfeited: f?.forfeited.replace(/\.00$/, "") ?? "",
+    reason: f?.reason ?? "",
+  });
   const [errors, setErrors] = useState<StartErrors>({});
+  const [gErrors, setGErrors] = useState<GratuityErrors>({});
   const [busy, setBusy] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const focusError = useFirstErrorFocus(root);
   const employer = employerInitiated(s.separationType);
+  const draft: GratuityDraft = s.separationType === "termination" ? g : { ...g, ground: "" };
 
   async function submit() {
     const e = inputErrors({ inLieu: employer ? inLieu : "", leave });
+    const ge = gratuityErrors(draft);
     setErrors(e);
-    if (Object.keys(e).length) return focusError();
+    setGErrors(ge);
+    if (Object.keys(e).length || Object.keys(ge).length) return focusError();
     setBusy(true);
-    const r = await computeSettlement(api, s.runId, inputsOf(employer ? inLieu : "", leave));
+    const r = await computeSettlement(api, s.runId, { ...inputsOf(employer ? inLieu : "", leave), ...gratuityInputsOf(draft) });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "invalid") {
       setErrors(serverErrors(r.fields));
+      setGErrors(gratuityServerErrors(r.fields));
       return focusError();
     }
     onDone(r.kind === "ok", r.kind === "ok" ? undefined : settlementRefusal(r));
@@ -315,13 +425,14 @@ function ComputeDialog({ api, s, onClose, onDone }: { api: ApiClient; s: Settlem
       open
       onOpenChange={(o) => !o && onClose()}
       title="Compute the settlement again"
-      description="Works the settlement out again from today's records. The fields show what was last entered. An empty field uses the records; with both empty, what was last entered is kept."
+      description="Works the settlement out again from today's records. The fields show what was last entered; an empty field uses the records."
       submitLabel="Compute"
       busy={busy}
       onSubmit={submit}
     >
       <div ref={root} className="grid gap-4">
         <InputFields employer={employer} inLieu={inLieu} leave={leave} errors={errors} setInLieu={setInLieu} setLeave={setLeave} />
+        <GratuityFields s={s} d={g} errors={gErrors} set={(k, v) => setG((x) => ({ ...x, [k]: v }))} />
       </div>
     </FormDialog>
   );
@@ -516,6 +627,12 @@ export function SettlementPage({
             <Fact k="Notice shortfall" v={`${s.shortfallDays} days, ${money(s.shortfallValue)}`} />
             <Fact k="Notice paid" v={`${s.noticePayDays} days`} />
             {s.noticePayInLieuDays !== null && <Fact k="Notice pay in lieu" v={`${s.noticePayInLieuDays} days`} />}
+            <Fact k="Employment type" v={EMPLOYMENT_WORDS[s.employmentType]} />
+            <Fact k="Days worked in the 12 months before exit" v={gratuityWorkedWords(s)} />
+            {s.gratuityForfeiture && (
+              <Fact k="Gratuity forfeited" v={`${money(s.gratuityForfeiture.forfeited)} · ${GROUND_WORDS[s.gratuityForfeiture.ground]}`} />
+            )}
+            {!isZero(s.gratuityInterest) && <Fact k="Interest on late gratuity" v={money(s.gratuityInterest)} />}
             <Fact k="Set-off base" v={money(s.capBase)} />
             <Fact k="Set-off limit" v={money(s.cap)} />
             <Fact k="Computed on" v={when(s.computedAt)} />

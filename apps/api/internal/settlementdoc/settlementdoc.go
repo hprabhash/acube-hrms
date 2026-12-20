@@ -27,6 +27,8 @@ const selectSettlement = `SELECT s.run_id, s.exit_case_id, e.id, e.employee_code
 	s.shortfall_days, s.shortfall_value::text, s.notice_pay_days, s.notice_pay_in_lieu_days,
 	trim_scale(s.earned_leave_days)::text, trim_scale(s.earned_leave_entered)::text, s.cap_base::text, s.cap::text,
 	s.settlement_due, s.gratuity_due, s.letters_due, s.gratuity_review, s.gratuity_review_reason, s.month_paid_run,
+	e.employment_type, s.gratuity_days_entered, s.gratuity_days_counted, s.gratuity_forfeited::text, s.gratuity_forfeit_ground,
+	s.gratuity_forfeit_reason, s.gratuity_interest::text,
 	EXISTS (SELECT 1 FROM settlement_lines g WHERE g.tenant_id = s.tenant_id AND g.run_id = s.run_id AND g.code = 'GRATUITY' AND g.value > 0)
 	FROM settlements s
 	JOIN exit_cases c ON c.tenant_id = s.tenant_id AND c.id = s.exit_case_id
@@ -49,10 +51,13 @@ func Read(ctx context.Context, tx db.Tx, by string, id openapi_types.UUID, today
 	var sepType, status string
 	var lwd, dueS, dueG, dueL time.Time
 	var gratuity bool
+	var employment string
+	var forfeited, ground, reason *string
 	err := tx.QueryRow(ctx, selectSettlement+`WHERE `+by+` = $1`, id).Scan(&x.RunId, &x.ExitId, &x.Employee.Id, &x.Employee.EmployeeCode,
 		&x.Employee.DisplayName, &sepType, &status, &lwd, &x.FixedGross, &x.Gross, &x.Deductions, &x.Net, &x.Receivable,
 		&x.ShortfallDays, &x.ShortfallValue, &x.NoticePayDays, &x.NoticePayInLieuDays, &x.EarnedLeaveDays, &x.EarnedLeaveEntered,
-		&x.CapBase, &x.Cap, &dueS, &dueG, &dueL, &x.GratuityReview, &x.GratuityReviewReason, &x.MonthPaidByRun, &gratuity)
+		&x.CapBase, &x.Cap, &dueS, &dueG, &dueL, &x.GratuityReview, &x.GratuityReviewReason, &x.MonthPaidByRun,
+		&employment, &x.GratuityDaysEntered, &x.GratuityDaysCounted, &forfeited, &ground, &reason, &x.GratuityInterest, &gratuity)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, false, nil
 	}
@@ -60,6 +65,10 @@ func Read(ctx context.Context, tx db.Tx, by string, id openapi_types.UUID, today
 		return x, false, err
 	}
 	x.SeparationType, x.Status = api.ExitSeparationType(sepType), api.ExitStatus(status)
+	x.EmploymentType = api.EmploymentType(employment)
+	if forfeited != nil && ground != nil && reason != nil {
+		x.GratuityForfeiture = &api.GratuityForfeiture{Forfeited: *forfeited, Ground: api.GratuityForfeitureGround(*ground), Reason: *reason}
+	}
 	x.LastWorkingDay = openapi_types.Date{Time: lwd}
 	paid := x.Status == api.ExitStatusClosed
 	x.Due = api.SettlementDue{Settlement: openapi_types.Date{Time: dueS}, Gratuity: openapi_types.Date{Time: dueG},

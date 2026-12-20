@@ -54,6 +54,7 @@ import {
   type EmployeeStatutoryNumbers,
   type PtExemptionClass,
   type Gender,
+  type EmploymentType,
   type EmployeePatch,
   type EmployeeStatus,
   type EmployeeSummary,
@@ -455,6 +456,8 @@ type CreateForm = {
   birthDate: string;
   gender: "" | Gender;
   joiningDate: string;
+  employmentType: EmploymentType;
+  contractEnds: string;
   status: "probation" | "active";
   branchId: string;
   departmentId: string;
@@ -471,6 +474,8 @@ const EMPTY: CreateForm = {
   birthDate: "",
   gender: "",
   joiningDate: "",
+  employmentType: "full_time",
+  contractEnds: "",
   status: "probation",
   branchId: "",
   departmentId: "",
@@ -486,6 +491,17 @@ const POINTERS: Record<string, keyof CreateForm> = {
 /** The design's choices (Profile, Personal); used for a state's women's professional-tax table (IMP-097). */
 const GENDER_WORDS: Record<Gender, string> = { female: "Female", male: "Male", other: "Other" };
 const GENDER_OPTIONS = [{ value: "", label: "Not recorded" }, ...(Object.keys(GENDER_WORDS) as Gender[]).map((g) => ({ value: g, label: GENDER_WORDS[g] }))];
+
+/** The design's choices (Employees, "Employment type"); a fixed term carries its end (Z-22a). */
+export const EMPLOYMENT_WORDS: Record<EmploymentType, string> = { full_time: "Full-time", fixed_term: "Contract (fixed-term)", intern: "Intern" };
+const EMPLOYMENT_OPTIONS = (Object.keys(EMPLOYMENT_WORDS) as EmploymentType[]).map((t) => ({ value: t, label: EMPLOYMENT_WORDS[t] }));
+const CONTRACT_ENDS_MISSING = "Enter the date the contract ends, after the joining date.";
+
+/** "Contract (fixed-term), ends 11 Jul 2027", or the type's word. */
+function employmentWords(x: Pick<Employee, "employmentType" | "contractEnds">): string {
+  const words = EMPLOYMENT_WORDS[x.employmentType];
+  return x.employmentType === "fixed_term" && x.contractEnds ? `${words}, ends ${formatDate(x.contractEnds)}` : words;
+}
 
 function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; choices: Choices; onClose: () => void; onDone: (x: Employee) => void }) {
   const [f, setF] = useState<CreateForm>(EMPTY);
@@ -503,6 +519,8 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
     birthDate: "Date of birth",
     gender: "Gender",
     joiningDate: "Joining date",
+    employmentType: "Employment type",
+    contractEnds: "Contract ends",
     status: "Status",
     branchId: "Branch",
     departmentId: "Department",
@@ -519,6 +537,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
     if (!f.designationId) e.designationId = "Choose a designation.";
     if (f.mobilePhone && !/^\+?[0-9 ()-]{6,20}$/.test(f.mobilePhone)) e.mobilePhone = "Enter digits, spaces and + only.";
     if (f.birthDate && f.joiningDate && f.birthDate >= f.joiningDate) e.birthDate = "The date of birth must be before the joining date.";
+    if (f.employmentType === "fixed_term" && (!f.contractEnds || (f.joiningDate && f.contractEnds <= f.joiningDate))) e.contractEnds = CONTRACT_ENDS_MISSING;
     setErrors(e);
     if (Object.keys(e).length) return;
     const opt = (v: string) => (v.trim() ? v.trim() : undefined);
@@ -532,6 +551,8 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
       ...(f.birthDate && { birthDate: f.birthDate }),
       ...(f.gender && { gender: f.gender }),
       joiningDate: f.joiningDate,
+      ...(f.employmentType !== "full_time" && { employmentType: f.employmentType }),
+      ...(f.employmentType === "fixed_term" && { contractEnds: f.contractEnds }),
       status: f.status,
       position: { branchId: f.branchId, departmentId: f.departmentId, designationId: f.designationId },
     };
@@ -566,6 +587,10 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
         <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
         <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
         <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
+        <SelectField label="Employment type" value={f.employmentType} onChange={set("employmentType")} error={errors.employmentType} options={EMPLOYMENT_OPTIONS} />
+        {f.employmentType === "fixed_term" && (
+          <TextField label="Contract ends" type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
+        )}
         <SelectField
           label="Status"
           value={f.status}
@@ -872,6 +897,7 @@ function Overview({ x }: { x: Employee }) {
     ["Date of birth", formatDate(x.birthDate)],
     ["Gender", x.gender ? GENDER_WORDS[x.gender] : "—"],
     ["Joining date", formatDate(x.joiningDate)],
+    ["Employment type", employmentWords(x)],
     ["Exit date", formatDate(x.exitDate)],
     [
       "Sign-in account",
@@ -1893,6 +1919,8 @@ type EditForm = {
   birthDate: string;
   gender: string;
   joiningDate: string;
+  employmentType: string;
+  contractEnds: string;
 } & Record<(typeof HR_CONTACT)[number]["key"], string>;
 
 /** The contact fields HR sets on the record (IMP-142): all but the preferred name and mobile, above. */
@@ -1932,6 +1960,8 @@ function EditDialog({
     birthDate: employee.birthDate ?? "",
     gender: employee.gender ?? "",
     joiningDate: employee.joiningDate,
+    employmentType: employee.employmentType,
+    contractEnds: employee.contractEnds ?? "",
     ...(Object.fromEntries(HR_CONTACT.map((f) => [f.key, employee.contact?.[f.key] ?? ""])) as Record<(typeof HR_CONTACT)[number]["key"], string>),
   };
   const [f, setF] = useState<EditForm>(start);
@@ -1949,6 +1979,8 @@ function EditDialog({
     birthDate: "Date of birth",
     gender: "Gender",
     joiningDate: "Joining date",
+    employmentType: "Employment type",
+    contractEnds: "Contract ends",
     ...(Object.fromEntries(HR_CONTACT.map((c) => [c.key, c.label])) as Record<(typeof HR_CONTACT)[number]["key"], string>),
   };
 
@@ -1960,16 +1992,21 @@ function EditDialog({
     if (f.mobilePhone.trim() && !/^\+?[0-9 ()-]{6,20}$/.test(f.mobilePhone.trim())) e.mobilePhone = "Enter digits, spaces and + only.";
     if (f.birthDate && f.joiningDate && f.birthDate >= f.joiningDate) e.birthDate = "The date of birth must be before the joining date.";
     Object.assign(e, validateContact(Object.fromEntries(HR_CONTACT.map((c) => [c.key, f[c.key]]))));
+    const fixed = f.employmentType === "fixed_term";
+    if (fixed && (!f.contractEnds || f.contractEnds <= f.joiningDate)) e.contractEnds = CONTRACT_ENDS_MISSING;
     setErrors(e);
     if (Object.keys(e).length) return;
     if (!etag) return setProblem("This record can't be edited right now. Refresh the page.");
-    // Only what changed; an emptied optional field is sent as null, which clears it.
+    // Only what changed; an emptied optional field is sent as null, which clears it. The contract's
+    // end goes only with a fixed term, so leaving one clears it.
+    const now = { ...f, contractEnds: fixed ? f.contractEnds : "" };
     const body: Record<string, string | null> = {};
     for (const k of Object.keys(start) as (keyof EditForm)[]) {
-      const v = f[k].trim();
+      const v = now[k].trim();
       if (v === start[k]) continue;
       body[k] = v === "" && k !== "firstName" && k !== "lastName" && k !== "joiningDate" ? null : v;
     }
+    if (fixed && "employmentType" in body) body.contractEnds = f.contractEnds;
     if (Object.keys(body).length === 0) return onClose();
     setBusy(true);
     setProblem(null);
@@ -2000,6 +2037,10 @@ function EditDialog({
         <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
         <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
         <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
+        <SelectField label="Employment type" value={f.employmentType} onChange={set("employmentType")} error={errors.employmentType} options={EMPLOYMENT_OPTIONS} />
+        {f.employmentType === "fixed_term" && (
+          <TextField label="Contract ends" type="date" value={f.contractEnds} onChange={set("contractEnds")} error={errors.contractEnds} />
+        )}
         {HR_CONTACT.map((c) => (
           <TextField
             key={c.key}

@@ -128,7 +128,17 @@ export function PayrollSettings({ api, canManage }: { api: ApiClient; canManage:
   );
 }
 
-type Form = Omit<PayrollSettingsData, "updatedAt">;
+type Form = Omit<PayrollSettingsData, "updatedAt" | "gratuityPeakHeadcount">;
+
+/** Whose gratuity rules apply (Z-22b; research 2026-12-14 section 8). */
+const GRATUITY_RULES: [Form["gratuityRules"], string][] = [
+  ["central", "Central rules (central sphere, or branches in more than one state)"],
+  ["maharashtra", "Maharashtra (final, 2026)"],
+  ["karnataka", "Karnataka (draft; the old state rules continue)"],
+  ["tamil_nadu", "Tamil Nadu (the 1973 rules continue)"],
+  ["telangana", "Telangana (draft; the old state rules continue)"],
+  ["other_state", "Another state"],
+];
 const CYCLE_FIELDS = ["templateBasicPercent", "templateHraPercent", "templateHraMetroPercent", "gratuityPercent", "maternityMedicalBonus"] as const;
 
 function Provisional({ children }: { children: ReactNode }) {
@@ -143,11 +153,13 @@ function SettingsForm({ api }: { api: ApiClient }) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<CycleField, string>>>({});
+  const [gErrors, setGErrors] = useState<{ reason?: string; interest?: string }>({});
 
   useEffect(() => {
     if (state.kind === "ok") {
-      const { updatedAt: _u, ...rest } = state.data;
+      const { updatedAt: _u, gratuityPeakHeadcount: _p, ...rest } = state.data;
       void _u;
+      void _p;
       setForm(rest);
     }
   }, [state]);
@@ -165,9 +177,14 @@ function SettingsForm({ api }: { api: ApiClient }) {
     setSaved(null);
     const e = cycleErrors(f);
     setErrors(e);
-    if (Object.keys(e).length) return setProblem("Check the values marked below.");
+    const g: typeof gErrors = {};
+    const reason = (f.gratuityCoverageReason ?? "").trim();
+    if (!f.gratuityCovered && (reason.length < 3 || reason.length > 500)) g.reason = "Give the reason in 3 to 500 characters.";
+    if (!/^\d{1,2}(\.\d{1,2})?$/.test(f.gratuityInterestPercent) || Number(f.gratuityInterestPercent) > 30) g.interest = "Enter a rate from 0 to 30, with up to two decimals.";
+    setGErrors(g);
+    if (Object.keys(e).length || Object.keys(g).length) return setProblem("Check the values marked below.");
     setBusy(true);
-    const r = await saveSettings(api, f);
+    const r = await saveSettings(api, { ...f, gratuityCoverageReason: f.gratuityCovered ? null : (f.gratuityCoverageReason ?? "").trim() });
     setBusy(false);
     if (r.kind === "ok") return setSaved("Settings saved. They apply from the next computed run; a month already approved keeps the values it used.");
     if (r.kind === "signed_out") return goToSignIn();
@@ -177,6 +194,10 @@ function SettingsForm({ api }: { api: ApiClient }) {
         if ((CYCLE_FIELDS as readonly string[]).includes(k)) fe[k as CycleField] = SETUP_WORDS[code] ?? "Check this value.";
       }
       setErrors(fe);
+      if (r.fields.gratuityCoverageReason) {
+        setGErrors({ reason: "Give the reason in 3 to 500 characters." });
+        return setProblem("Check the values marked below.");
+      }
       if (r.fields.payDay) return setProblem("Choose a pay day from 1 to 31.");
       if (r.fields.inputCutoffDay) return setProblem("Choose a cutoff day from 1 to 31.");
       if (Object.keys(fe).length) return setProblem("Check the values marked below.");
@@ -315,6 +336,56 @@ function SettingsForm({ api }: { api: ApiClient }) {
             <SelectField label="Professional tax" value={f.ptCode ?? ""} onChange={(e) => set("ptCode", (e.target.value || null) as Form["ptCode"])} options={PT.map(([value, label]) => ({ value, label }))} hint={PT_SCOPE[f.ptCode ?? ""]} />
             <SelectField label="Labour Welfare Fund" value={f.lwfState ?? ""} onChange={(e) => set("lwfState", (e.target.value || null) as Form["lwfState"])} options={LWF.map(([value, label]) => ({ value, label }))} />
           </div>
+        </Section>
+        <Section
+          title="Gratuity"
+          description="Chapter V of the Code on Social Security: who is covered, whose rules apply, and how a settlement works gratuity out. Provisional: the payroll adviser confirms these values."
+        >
+          {state.data.gratuityPeakHeadcount !== null && (
+            <p className="text-[13px] text-ac-fg">
+              {state.data.gratuityPeakHeadcount === 1 ? "1 person was" : `${state.data.gratuityPeakHeadcount} people were`} employed on one day in the last 12 months.
+              Chapter V applies at ten.
+            </p>
+          )}
+          <Check
+            label="Chapter V (gratuity) covers the company"
+            checked={f.gratuityCovered}
+            onChange={(v) => set("gratuityCovered", v)}
+            hint="Every factory, mine, plantation and port, and any shop or establishment with ten or more employees on any day of the last 12 months. Coverage is never switched off automatically when headcount falls (s.1(8)); switching it off is recorded with your reason. While off, settlements show gratuity as a note and do not pay it."
+          />
+          {!f.gratuityCovered && (
+            <TextField
+              label="Why is the company not covered?"
+              value={f.gratuityCoverageReason ?? ""}
+              maxLength={500}
+              error={gErrors.reason}
+              disabled={locked || busy}
+              onChange={(e) => set("gratuityCoverageReason", e.target.value)}
+            />
+          )}
+          <SelectField
+            label="Gratuity rules"
+            value={f.gratuityRules}
+            onChange={(e) => set("gratuityRules", e.target.value as Form["gratuityRules"])}
+            hint="Names the rules and forms; the amount is worked out by the Code's formula under all of them."
+            options={GRATUITY_RULES.map(([value, label]) => ({ value, label }))}
+          />
+          <Check
+            label="Days worked can complete the fifth year at settlement"
+            checked={f.gratuityFifthYearRule}
+            onChange={(v) => set("gratuityFifthYearRule", v)}
+            hint="240 days worked (190 below a six-day week) in the 12 months before exit count as the fifth year: the view of the Madras, Kerala and Delhi High Courts; no Supreme Court ruling was found."
+          />
+          <TextField
+            label="Interest on late gratuity (% a year)"
+            className="max-w-[240px]"
+            inputMode="decimal"
+            value={f.gratuityInterestPercent}
+            error={gErrors.interest}
+            hint="Simple interest from the due date, 30 days after the last working day (s.56(4)). 10% is the rate courts apply."
+            disabled={locked || busy}
+            onChange={(e) => set("gratuityInterestPercent", e.target.value)}
+          />
         </Section>
         <Section title="Income tax" description="Used for everyone until tax declarations are built.">
           <Radios

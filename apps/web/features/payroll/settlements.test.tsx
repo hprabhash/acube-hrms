@@ -265,12 +265,64 @@ describe("SettlementPage", () => {
     await userEvent.type(leave, "12.5");
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
     expect((await screen.findByRole("status")).textContent).toBe("Computed again from today's records. Someone else approves it.");
-    expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({ noticePayInLieuDays: 10, earnedLeaveDays: "12.5" });
+    expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({
+      noticePayInLieuDays: 10,
+      earnedLeaveDays: "12.5",
+      gratuityDaysWorked: null,
+      gratuityForfeiture: null,
+    });
 
     reply = [409, { code: "run_locked" }];
     await userEvent.click(screen.getByRole("button", { name: "Compute again" }));
     await userEvent.click(within(screen.getByRole("dialog", { name: "Compute the settlement again" })).getByRole("button", { name: "Compute" }));
     expect((await screen.findByRole("alert")).textContent).toContain("This settlement is approved and locked. Nothing in it can change.");
+  });
+
+  it("confirms the days worked and records a forfeiture on a termination, with its ground and reason (Z-22a)", async () => {
+    const { api, calls } = pageApi(
+      detailOf({
+        separationType: "termination",
+        employmentType: "fixed_term",
+        gratuityDaysCounted: 231,
+        gratuityForfeiture: { forfeited: "25000.00", ground: "damage", reason: "Damaged the server rack" },
+        gratuityInterest: "1234.00",
+      }),
+    );
+    page(api);
+    const facts = await screen.findByRole("region", { name: "Worked out from" });
+    expect(within(facts).getByText("Employment type").nextSibling?.textContent).toBe("Contract (fixed-term)");
+    expect(within(facts).getByText("Days worked in the 12 months before exit").nextSibling?.textContent).toBe("231 days, from attendance");
+    expect(within(facts).getByText("Gratuity forfeited").nextSibling?.textContent).toBe("₹25,000 · damage or loss to the company's property");
+    expect(within(facts).getByText("Interest on late gratuity").nextSibling?.textContent).toBe("₹1,234");
+    await userEvent.click(screen.getByRole("button", { name: "Compute again" }));
+    const d = screen.getByRole("dialog", { name: "Compute the settlement again" });
+    const days = within(d).getByLabelText(/^Days worked in the 12 months before exit/) as HTMLInputElement;
+    expect(days.value).toBe("");
+    expect((within(d).getByLabelText("Forfeit gratuity (SS Code s.53(6))") as HTMLSelectElement).value).toBe("damage");
+    await userEvent.type(days, "244");
+    await userEvent.selectOptions(within(d).getByLabelText("Forfeit gratuity (SS Code s.53(6))"), "misconduct");
+    const amount = within(d).getByLabelText("Amount forfeited (₹)") as HTMLInputElement;
+    await userEvent.clear(amount);
+    await userEvent.type(amount, "40000");
+    const reason = within(d).getByLabelText("Reason") as HTMLTextAreaElement;
+    await userEvent.clear(reason);
+    await userEvent.type(reason, "Violence at the site");
+    await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
+    await screen.findByRole("status");
+    expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({
+      noticePayInLieuDays: null,
+      earnedLeaveDays: null,
+      gratuityDaysWorked: 244,
+      gratuityForfeiture: { forfeited: "40000", ground: "misconduct", reason: "Violence at the site" },
+    });
+  });
+
+  it("offers a forfeiture only on a termination (Z-22a)", async () => {
+    page(pageApi(detailOf()).api);
+    await userEvent.click(await screen.findByRole("button", { name: "Compute again" }));
+    const d = screen.getByRole("dialog", { name: "Compute the settlement again" });
+    expect(within(d).getByLabelText(/^Days worked in the 12 months before exit/)).toBeTruthy();
+    expect(within(d).queryByLabelText("Forfeit gratuity (SS Code s.53(6))")).toBeNull();
   });
 
   it("downloads the statement once approved, exports the bank advice and marks it paid", async () => {

@@ -199,6 +199,7 @@ describe("PayrollSettings: employer ESI in CTC (IMP-190)", () => {
       payDay: 1, payableDaysBasis: "calendar", pfEnabled: true, esiEnabled: true, ptCode: null, lwfState: null, defaultRegime: "new", updatedAt: null,
       payDateRule: "last_working_day", inputCutoffDay: 25, rounding: "nearest_rupee", templateBasicPercent: "50.00", templateHraPercent: "40.00",
       templateHraMetroPercent: "50.00", hraMetro: true, ctcIncludesEmployerCosts: true, ctcIncludesEmployerEsi: true, gratuityPercent: "4.81", maternityMedicalBonus: "3500.00",
+      gratuityCovered: true, gratuityCoverageReason: null, gratuityRules: "central", gratuityFifthYearRule: true, gratuityInterestPercent: "10.00", gratuityPeakHeadcount: 4,
     };
     const { api, calls } = routedApi((c) => {
       if (c.url === "/payroll/settings" && c.method === "PUT") return [200, { ...defaults, ...(c.body as object), updatedAt: "2026-12-16T08:00:00Z" }];

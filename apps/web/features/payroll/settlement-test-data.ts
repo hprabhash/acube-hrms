@@ -31,6 +31,11 @@ export function settlementOf(over: Partial<Settlement> = {}): Settlement {
     due: DUE,
     gratuityReview: false,
     gratuityReviewReason: null,
+    employmentType: "full_time",
+    gratuityDaysCounted: null,
+    gratuityDaysEntered: null,
+    gratuityForfeiture: null,
+    gratuityInterest: "0.00",
     monthPaidByRun: null,
     lines: [
       { position: 1, code: "BASIC", label: "Basic", kind: "earning", value: "28065.00", wage: true, basis: "Salary for days worked to the LWD: 29 of 31 days paid" },

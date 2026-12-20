@@ -51,11 +51,15 @@ const month = (period: string, gross: string, net: string, tds: string) => ({
 });
 const gratuity = {
   asOf: "2026-12-14",
-  rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3)", tag: "secondary", minYears: 5, ceiling: "2000000.00" },
-  totals: { employees: 2, eligible: 1, accrued: "98077.00", payable: "69231.00" },
+  covered: true,
+  rules: "central",
+  rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3)", tag: "secondary", minYears: 5, fixedTermMinYears: 1, ceiling: "2000000.00" },
+  totals: { employees: 3, eligible: 2, accrued: "112500.00", payable: "83654.00" },
   rows: [
-    { employee: asha, joiningDate: "2020-06-01", serviceYears: 6, serviceMonths: 6, wages: "20000.00", yearsCounted: 6, accrued: "69231.00", payable: "69231.00" },
-    { employee: ravi, joiningDate: "2025-01-06", serviceYears: 1, serviceMonths: 11, wages: "25000.00", yearsCounted: 2, accrued: "28846.00", payable: "0.00" },
+    { employee: asha, employmentType: "full_time", joiningDate: "2020-06-01", serviceYears: 6, serviceMonths: 6, wages: "20000.00", yearsCounted: 6, accrued: "69231.00", payable: "69231.00" },
+    { employee: ravi, employmentType: "full_time", joiningDate: "2025-01-06", serviceYears: 1, serviceMonths: 11, wages: "25000.00", yearsCounted: 2, accrued: "28846.00", payable: "0.00" },
+    { employee: { id: "e-k", code: "ATS-000701", name: "Kiran R" }, employmentType: "fixed_term", joiningDate: "2025-09-01", serviceYears: 1, serviceMonths: 3,
+      wages: "25000.00", yearsCounted: 1, accrued: "14423.00", payable: "14423.00" },
   ],
 };
 const declarations = {
@@ -190,18 +194,34 @@ describe("PayrollReports", () => {
     await exported(calls, { report: "salary_structure" });
   });
 
+  it("says when Chapter V does not cover the company: the figures are contractual or voluntary only (Z-22b)", async () => {
+    const { api: client } = api((c) => (c.url === "/payroll/reports/gratuity" ? [200, { ...gratuity, covered: false }] : undefined));
+    render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns={false} canSalary today="2026-12-14" />);
+    await userEvent.click(screen.getByRole("tab", { name: "Gratuity liability" }));
+    expect((await screen.findByRole("note", { name: "Not covered by Chapter V" })).textContent).toContain(
+      "The company is not covered by Chapter V of the Code on Social Security, so these figures are contractual or voluntary only.",
+    );
+  });
+
   it("shows the gratuity liability on provisional rules, for a chosen day, and exports it (IMP-103)", async () => {
     const { api: client, calls } = api();
     const { container } = render(<PayrollReports canExport openUrl={() => {}} api={client} canRuns={false} canSalary today="2026-12-14" />);
     await userEvent.click(screen.getByRole("tab", { name: "Gratuity liability" }));
     expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
-    expect(screen.getByText("Accrued liability").closest("div")!.textContent).toContain("₹98,077");
-    expect(screen.getByText("Payable on resignation").closest("div")!.textContent).toContain("₹69,231");
+    expect(screen.getByText("Accrued liability").closest("div")!.textContent).toContain("₹1,12,500");
+    expect(screen.getByText("Payable on resignation").closest("div")!.textContent).toContain("₹83,654");
     expect(screen.getByText(/Provisional default/).textContent).toMatch(/not an actuarial valuation/);
     expect(screen.getByText(/Code on Social Security 2020 s\.53/)).toBeTruthy();
     const ravi = within(screen.getByRole("rowheader", { name: /Ravi S/ }).closest("tr")!);
     expect(ravi.getByText("1 y 11 m")).toBeTruthy();
     expect(ravi.getByText("Under 5 years")).toBeTruthy();
+    expect(ravi.getByText("Permanent")).toBeTruthy();
+    // A fixed term qualifies after one year and is paid pro rata (Z-22a).
+    const kiran = within(screen.getByRole("rowheader", { name: /Kiran R/ }).closest("tr")!);
+    expect(kiran.getByText("Fixed-term")).toBeTruthy();
+    expect(kiran.queryByText(/^Under/)).toBeNull();
+    expect(kiran.getAllByText("₹14,423").length).toBe(2);
+    expect(screen.getByRole("columnheader", { name: "Type" })).toBeTruthy();
     expect(calls.find((c) => c.url === "/payroll/reports/gratuity")?.search).toBe("?asOf=2026-12-14");
     expect(await axeViolations(container)).toEqual([]);
 

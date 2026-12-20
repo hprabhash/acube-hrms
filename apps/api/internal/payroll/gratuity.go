@@ -7,8 +7,10 @@ package payroll
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
@@ -62,8 +64,18 @@ func gratuityOf(ctx context.Context, tx db.Tx, b db.Binding, asOf *openapi_types
 		out.AsOf = openapi_types.Date{Time: on}
 		out.Rule.EffectiveFrom = openapi_types.Date{Time: rule.EffectiveFrom}
 		out.Rule.Source, out.Rule.Tag, out.Rule.MinYears, out.Rule.Ceiling = rule.Source.Ref, tagWords[rule.Source.Tag], rule.MinYears, rule.Ceiling.String()
+		out.Rule.FixedTermMinYears = rule.FixedTermMinYears
+		// The company's coverage and whose rules apply (Z-22b); covered, under the Central rules, until set.
+		out.Covered, out.Rules = true, api.Central
+		var whose string
+		switch err := tx.QueryRow(ctx, `SELECT gratuity_covered, gratuity_rules FROM payroll_settings`).Scan(&out.Covered, &whose); {
+		case err == nil:
+			out.Rules = api.GratuityRules(whose)
+		case !errors.Is(err, pgx.ErrNoRows):
+			return err
+		}
 
-		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.joining_date,
+		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.joining_date, e.employment_type,
 			       coalesce(sum(l.monthly_amount) FILTER (WHERE c.wage_class = 'wages'), 0)::text,
 			       coalesce(sum(l.monthly_amount) FILTER (WHERE c.wage_class = 'excluded'), 0)::text
 			FROM employees e
@@ -73,7 +85,7 @@ func gratuityOf(ctx context.Context, tx db.Tx, b db.Binding, asOf *openapi_types
 			LEFT JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id AND c.kind = 'earning'
 			WHERE e.joining_date <= $1 AND (e.exit_date IS NULL OR e.exit_date >= $1)
 			  AND NOT app.joiner_never_joined(e.id) -- IMP-121, BR-ONB-001: only people who joined
-			GROUP BY e.id, e.employee_code, e.preferred_name, e.first_name, e.last_name, e.joining_date
+			GROUP BY e.id, e.employee_code, e.preferred_name, e.first_name, e.last_name, e.joining_date, e.employment_type
 			ORDER BY e.employee_code`, on)
 		if err != nil {
 			return err
@@ -83,8 +95,8 @@ func gratuityOf(ctx context.Context, tx db.Tx, b db.Binding, asOf *openapi_types
 		for rows.Next() {
 			var r api.GratuityRow
 			var joined time.Time
-			var wagesText, excludedText string
-			if err := rows.Scan(&r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &joined, &wagesText, &excludedText); err != nil {
+			var wagesText, excludedText, employment string
+			if err := rows.Scan(&r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &joined, &employment, &wagesText, &excludedText); err != nil {
 				return err
 			}
 			r.ServiceYears, r.ServiceMonths = statutory.CompletedService(joined, on)
@@ -97,7 +109,9 @@ func gratuityOf(ctx context.Context, tx db.Tx, b db.Binding, asOf *openapi_types
 				return err
 			}
 			monthly := statutory.CodeWages(wages, excluded, payrun.ExcludedShare)
-			g, err := rules.Gratuity(monthly, r.ServiceYears, r.ServiceMonths, false, on)
+			// A fixed term is payable after its shorter minimum (IMP-249); the type is today's.
+			r.EmploymentType = api.EmploymentType(employment)
+			g, err := rules.Gratuity(monthly, r.ServiceYears, r.ServiceMonths, r.EmploymentType == api.FixedTerm, on)
 			if err != nil {
 				return err
 			}

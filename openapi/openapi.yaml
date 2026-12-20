@@ -5472,6 +5472,8 @@ paths:
                 gender: null
                 joiningDate: "2026-01-05"
                 exitDate: null
+                employmentType: full_time
+                contractEnds: null
                 status: active
                 hasSignIn: false
                 signInStatus: none
@@ -5548,6 +5550,8 @@ paths:
                 gender: null
                 joiningDate: "2026-01-05"
                 exitDate: null
+                employmentType: full_time
+                contractEnds: null
                 status: active
                 hasSignIn: true
                 signInStatus: active
@@ -5626,6 +5630,8 @@ paths:
                 gender: null
                 joiningDate: "2026-01-05"
                 exitDate: null
+                employmentType: full_time
+                contractEnds: null
                 status: active
                 hasSignIn: true
                 signInStatus: active
@@ -12131,7 +12137,13 @@ paths:
                 ctcIncludesEmployerEsi: true
                 gratuityPercent: "4.81"
                 maternityMedicalBonus: "3500.00"
+                gratuityCovered: true
+                gratuityCoverageReason: null
+                gratuityRules: central
+                gratuityFifthYearRule: true
+                gratuityInterestPercent: "10.00"
                 updatedAt: "2026-12-12T05:30:00Z"
+                gratuityPeakHeadcount: 42
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -12145,7 +12157,7 @@ paths:
       tags:
         - Payroll
       summary: Change payroll settings
-      description: Replaces the settings.
+      description: Replaces the settings. Switching gratuity coverage off needs gratuityCoverageReason (422 /gratuityCoverageReason); a change of coverage is audited as payroll.gratuity_coverage_changed.
       security:
         - session: []
           csrfToken: []
@@ -12156,7 +12168,7 @@ paths:
         resourceCheck: All-branch grants only (matrix "Payroll settings", payroll V E a).
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: internal
-      x-acube-audit: payroll_settings.updated
+      x-acube-audit: payroll_settings.updated / payroll.gratuity_coverage_changed
       requestBody:
         required: true
         content:
@@ -12182,6 +12194,11 @@ paths:
               ctcIncludesEmployerEsi: true
               gratuityPercent: "4.81"
               maternityMedicalBonus: "3500.00"
+              gratuityCovered: true
+              gratuityCoverageReason: null
+              gratuityRules: central
+              gratuityFifthYearRule: true
+              gratuityInterestPercent: "10.00"
       responses:
         "200":
           description: Saved.
@@ -12211,7 +12228,13 @@ paths:
                 ctcIncludesEmployerEsi: true
                 gratuityPercent: "4.81"
                 maternityMedicalBonus: "3500.00"
+                gratuityCovered: true
+                gratuityCoverageReason: null
+                gratuityRules: central
+                gratuityFifthYearRule: true
+                gratuityInterestPercent: "10.00"
                 updatedAt: "2026-12-12T05:30:00Z"
+                gratuityPeakHeadcount: 42
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -13195,11 +13218,14 @@ paths:
                 $ref: "#/components/schemas/GratuityReport"
               example:
                 asOf: "2026-12-14"
+                covered: true
+                rules: central
                 rule:
                   effectiveFrom: "2025-11-21"
                   source: Code on Social Security 2020 s.53(1)-(3)
                   tag: secondary
                   minYears: 5
+                  fixedTermMinYears: 1
                   ceiling: "2000000.00"
                 totals:
                   employees: 1
@@ -13211,6 +13237,7 @@ paths:
                       id: 00000000-0000-7000-8000-0000000000a5
                       code: ATS-000001
                       name: Asha A
+                    employmentType: full_time
                     joiningDate: "2020-06-01"
                     serviceYears: 6
                     serviceMonths: 6
@@ -22721,6 +22748,11 @@ paths:
                   gratuityOverdue: false
                 gratuityReview: false
                 gratuityReviewReason: null
+                employmentType: full_time
+                gratuityDaysCounted: null
+                gratuityDaysEntered: null
+                gratuityForfeiture: null
+                gratuityInterest: "0.00"
                 monthPaidByRun: null
                 lines:
                   - position: 1
@@ -27625,7 +27657,7 @@ paths:
       tags:
         - Payroll
       summary: Open and compute a settlement
-      description: "Opens a settlement run for a confirmed exit whose final LWD has passed (409 not_due before it, 409 not_confirmed for an exit not confirmed or clearing, 409 settlement_exists), and computes it: the exit moves to settling and the employee to exited. The run's month is the LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave records' balance. Never the caller's own exit (403). Payroll settings must be saved (409 no_settings), and a salary must be in force on the LWD (409 no_salary)."
+      description: "Opens a settlement run for a confirmed exit whose final LWD has passed (409 not_due before it, 409 not_confirmed for an exit not confirmed or clearing, 409 settlement_exists), and computes it: the exit moves to settling and the employee to exited. The run's month is the LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave records' balance. gratuityDaysWorked replaces attendance's count of the days actually worked in the 12 months before exit, for the fifth-year rule (BR-GRT-001 Q4). gratuityForfeiture is for a termination only (422 /gratuityForfeiture) and at most the gratuity worked out (422 /gratuityForfeiture/forfeited); it is audited as settlement.gratuity_forfeited. Never the caller's own exit (403). Payroll settings must be saved (409 no_settings), and a salary must be in force on the LWD (409 no_salary)."
       security:
         - session: []
           csrfToken: []
@@ -27636,7 +27668,7 @@ paths:
         resourceCheck: All-branch grants only. Never the caller's own exit.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: sensitive
-      x-acube-audit: payroll_run.created / settlement.computed / exit.settling
+      x-acube-audit: payroll_run.created / settlement.computed / exit.settling / settlement.gratuity_forfeited
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
@@ -27695,6 +27727,11 @@ paths:
                   gratuityOverdue: false
                 gratuityReview: false
                 gratuityReviewReason: null
+                employmentType: full_time
+                gratuityDaysCounted: null
+                gratuityDaysEntered: null
+                gratuityForfeiture: null
+                gratuityInterest: "0.00"
                 monthPaidByRun: null
                 lines:
                   - position: 1
@@ -27829,6 +27866,11 @@ paths:
                   gratuityOverdue: false
                 gratuityReview: false
                 gratuityReviewReason: null
+                employmentType: full_time
+                gratuityDaysCounted: null
+                gratuityDaysEntered: null
+                gratuityForfeiture: null
+                gratuityInterest: "0.00"
                 monthPaidByRun: null
                 lines:
                   - position: 1
@@ -27911,7 +27953,7 @@ paths:
       tags:
         - Payroll
       summary: Compute a settlement again
-      description: Computes the settlement again from today's records, with the given inputs, or those last entered when none are given. Not once approved (409 run_locked).
+      description: Computes the settlement again from today's records, with the given inputs, or those last entered when none are given (any input given replaces all four). The gratuity inputs are checked as on opening. Not once approved (409 run_locked).
       security:
         - session: []
           csrfToken: []
@@ -27922,7 +27964,7 @@ paths:
         resourceCheck: All-branch grants only. Never the caller's own exit.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: sensitive
-      x-acube-audit: settlement.computed
+      x-acube-audit: settlement.computed / settlement.gratuity_forfeited
       requestBody:
         required: true
         content:
@@ -27973,6 +28015,11 @@ paths:
                   gratuityOverdue: false
                 gratuityReview: false
                 gratuityReviewReason: null
+                employmentType: full_time
+                gratuityDaysCounted: null
+                gratuityDaysEntered: null
+                gratuityForfeiture: null
+                gratuityInterest: "0.00"
                 monthPaidByRun: null
                 lines:
                   - position: 1
@@ -28112,6 +28159,11 @@ paths:
                   gratuityOverdue: false
                 gratuityReview: false
                 gratuityReviewReason: null
+                employmentType: full_time
+                gratuityDaysCounted: null
+                gratuityDaysEntered: null
+                gratuityForfeiture: null
+                gratuityInterest: "0.00"
                 monthPaidByRun: null
                 lines:
                   - position: 1
@@ -37704,6 +37756,13 @@ components:
         - male
         - other
       description: Optional; used where a state's professional tax has a women's table (IMP-097).
+    EmploymentType:
+      type: string
+      enum:
+        - full_time
+        - fixed_term
+        - intern
+      description: Full-time (permanent, the default), fixed-term (a contract for a term, with its end) or intern, the design's choices (Z-22a). Fixed-term staff qualify for gratuity after one year and are paid pro rata (IR Code s.2(o)(c); SS (Central) Rules 2026 r.33(1)(a)), a provisional default (D-10).
     PositionInput:
       type: object
       additionalProperties: false
@@ -37766,6 +37825,12 @@ components:
         joiningDate:
           type: string
           format: date
+        employmentType:
+          $ref: "#/components/schemas/EmploymentType"
+        contractEnds:
+          type: string
+          format: date
+          description: Required on a fixed term, after the joining date; refused otherwise.
         status:
           type: string
           enum:
@@ -37799,6 +37864,8 @@ components:
         - gender
         - joiningDate
         - exitDate
+        - employmentType
+        - contractEnds
         - status
         - hasSignIn
         - signInStatus
@@ -37852,6 +37919,14 @@ components:
             - string
             - "null"
           format: date
+        employmentType:
+          $ref: "#/components/schemas/EmploymentType"
+        contractEnds:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The end of a fixed-term contract; null otherwise.
         status:
           $ref: "#/components/schemas/EmployeeStatus"
         hasSignIn:
@@ -37912,6 +37987,14 @@ components:
         joiningDate:
           type: string
           format: date
+        employmentType:
+          $ref: "#/components/schemas/EmploymentType"
+        contractEnds:
+          type:
+            - string
+            - "null"
+          format: date
+          description: Required on a fixed term, after the joining date; null otherwise.
         personalEmail:
           type:
             - string
@@ -41329,6 +41412,16 @@ components:
       type: string
       pattern: ^\d{1,10}(\.\d{1,2})?$
       description: Indian rupees as a decimal string, like "40000.00".
+    GratuityRules:
+      type: string
+      enum:
+        - central
+        - maharashtra
+        - karnataka
+        - tamil_nadu
+        - telangana
+        - other_state
+      description: "Whose gratuity rules apply (Z-22b): the Central rules (a central-sphere establishment, or one with branches in more than one state, SS Code s.2(3)), or a state's: Maharashtra (final, 2026), Karnataka and Telangana (draft; the old state rules continue), Tamil Nadu (the 1973 rules continue) or another state. The formula is the Code's in all."
     PayrollSettings:
       type: object
       required:
@@ -41351,6 +41444,12 @@ components:
         - ctcIncludesEmployerEsi
         - gratuityPercent
         - maternityMedicalBonus
+        - gratuityCovered
+        - gratuityCoverageReason
+        - gratuityRules
+        - gratuityFifthYearRule
+        - gratuityInterestPercent
+        - gratuityPeakHeadcount
       properties:
         payDay:
           type: integer
@@ -41403,6 +41502,27 @@ components:
         maternityMedicalBonus:
           $ref: "#/components/schemas/Rupees"
           description: The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
+        gratuityCovered:
+          type: boolean
+          description: Whether Chapter V (gratuity) covers the company (Z-22b; on by default). Never switched off automatically when headcount falls (SS Code s.1(8)); switching it off needs a reason. When off, a settlement shows gratuity as a note and does not pay it, and the liability report marks it contractual or voluntary only.
+        gratuityCoverageReason:
+          type:
+            - string
+            - "null"
+          description: Why coverage is off.
+        gratuityRules:
+          $ref: "#/components/schemas/GratuityRules"
+        gratuityFifthYearRule:
+          type: boolean
+          description: "BR-GRT-001 Q4 at settlement: 240 days worked (190 below a six-day week) in the 12 months before exit complete the fifth year (on by default; High Court view, no Supreme Court ruling found)."
+        gratuityInterestPercent:
+          $ref: "#/components/schemas/Percent-2"
+          description: Simple interest a year on gratuity paid after its due date (SS Code s.56(4)); 10 by default, for the adviser.
+        gratuityPeakHeadcount:
+          type:
+            - integer
+            - "null"
+          description: The most people employed on any day of the last 12 months (First Schedule, Chapter V); at ten or more, coverage applies. Null to callers without payroll settings access.
     PayrollSettingsWrite:
       type: object
       additionalProperties: false
@@ -41457,6 +41577,21 @@ components:
           $ref: "#/components/schemas/Percent-2"
         maternityMedicalBonus:
           $ref: "#/components/schemas/Rupees"
+        gratuityCovered:
+          type: boolean
+          description: Turning it off needs gratuityCoverageReason (422 /gratuityCoverageReason); each change is audited.
+        gratuityCoverageReason:
+          type:
+            - string
+            - "null"
+          minLength: 3
+          maxLength: 500
+        gratuityRules:
+          $ref: "#/components/schemas/GratuityRules"
+        gratuityFifthYearRule:
+          type: boolean
+        gratuityInterestPercent:
+          $ref: "#/components/schemas/Percent-2"
     ComponentCode:
       type: string
       pattern: ^[A-Z][A-Z0-9_]{1,19}$
@@ -42208,6 +42343,7 @@ components:
       required:
         - employee
         - joiningDate
+        - employmentType
         - serviceYears
         - serviceMonths
         - wages
@@ -42217,6 +42353,8 @@ components:
       properties:
         employee:
           $ref: "#/components/schemas/RunPeople"
+        employmentType:
+          $ref: "#/components/schemas/EmploymentType"
         joiningDate:
           type: string
           format: date
@@ -42239,6 +42377,8 @@ components:
       type: object
       required:
         - asOf
+        - covered
+        - rules
         - rule
         - totals
         - rows
@@ -42246,6 +42386,11 @@ components:
         asOf:
           type: string
           format: date
+        covered:
+          type: boolean
+          description: Whether Chapter V covers the company (payroll settings). When false the figures are contractual or voluntary only (Z-22b).
+        rules:
+          $ref: "#/components/schemas/GratuityRules"
         rule:
           type: object
           description: The gratuity rule in force on the day; a provisional default until the owner approves it.
@@ -42254,6 +42399,7 @@ components:
             - source
             - tag
             - minYears
+            - fixedTermMinYears
             - ceiling
           properties:
             effectiveFrom:
@@ -42266,6 +42412,9 @@ components:
               description: How the source was verified (known, primary, secondary or conflict).
             minYears:
               type: integer
+            fixedTermMinYears:
+              type: integer
+              description: The minimum service of a fixed-term employee (one year by default).
             ceiling:
               $ref: "#/components/schemas/Rupees"
         totals:
@@ -47313,6 +47462,31 @@ components:
         gratuityOverdue:
           type: boolean
           description: Gratuity is payable, past its due date and not yet paid.
+    GratuityForfeitureGround:
+      type: string
+      enum:
+        - damage
+        - misconduct
+        - moral_turpitude
+      description: "SS Code s.53(6): damage (an act, wilful omission or negligence causing damage or loss to the employer's property; forfeited to the extent of the loss), misconduct (riotous or disorderly conduct or violence) or moral_turpitude (an offence involving moral turpitude in the course of employment)."
+    GratuityForfeiture:
+      type: object
+      additionalProperties: false
+      description: A manual, audited forfeiture of gratuity on a termination (SS Code s.53(6)); never automatic.
+      required:
+        - forfeited
+        - ground
+        - reason
+      properties:
+        forfeited:
+          $ref: "#/components/schemas/Rupees"
+          description: The amount forfeited, at most the gratuity worked out.
+        ground:
+          $ref: "#/components/schemas/GratuityForfeitureGround"
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
     SettlementLineKind:
       type: string
       enum:
@@ -47376,6 +47550,11 @@ components:
         - due
         - gratuityReview
         - gratuityReviewReason
+        - employmentType
+        - gratuityDaysCounted
+        - gratuityDaysEntered
+        - gratuityForfeiture
+        - gratuityInterest
         - monthPaidByRun
         - lines
         - lettersAvailable
@@ -47441,6 +47620,25 @@ components:
           type:
             - string
             - "null"
+        employmentType:
+          $ref: "#/components/schemas/EmploymentType"
+        gratuityDaysCounted:
+          type:
+            - integer
+            - "null"
+          description: "The days attendance shows as actually worked in the 12 calendar months before exit (SS Code s.54(B)(a)): punched or corrected days, paid leave, and weekly offs and holidays outside unpaid leave; null when it shows none."
+        gratuityDaysEntered:
+          type:
+            - integer
+            - "null"
+          description: The days payroll confirmed in place of attendance's, for the fifth-year rule; null uses attendance.
+        gratuityForfeiture:
+          oneOf:
+            - $ref: "#/components/schemas/GratuityForfeiture"
+            - type: "null"
+        gratuityInterest:
+          $ref: "#/components/schemas/Rupees"
+          description: Simple interest on gratuity paid after its due date (SS Code s.56(4)), at the company's rate.
         monthPaidByRun:
           type:
             - string
@@ -49924,6 +50122,16 @@ components:
             - string
             - "null"
           pattern: ^\d{1,4}(\.\d{1,2})?$
+        gratuityDaysWorked:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 366
+        gratuityForfeiture:
+          oneOf:
+            - $ref: "#/components/schemas/GratuityForfeiture"
+            - type: "null"
     SettlementDetail:
       description: A settlement as payroll sees it, with its run.
       allOf:
@@ -49984,6 +50192,18 @@ components:
             - "null"
           pattern: ^\d{1,4}(\.\d{1,2})?$
           description: The earned-leave balance to encash in place of the leave records'; null uses the records.
+        gratuityDaysWorked:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 366
+          description: The days actually worked in the 12 months before exit, as payroll confirmed them; null uses attendance.
+        gratuityForfeiture:
+          oneOf:
+            - $ref: "#/components/schemas/GratuityForfeiture"
+            - type: "null"
+          description: On a termination only; null for none.
     EmployeeSalary:
       type: object
       required:

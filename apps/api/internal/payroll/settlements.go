@@ -25,6 +25,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -65,14 +66,35 @@ func (x problem) VisitGetSettlementStatementPdfResponse(w http.ResponseWriter) e
 	return x.Write(w)
 }
 
-// entries are what payroll entered for a settlement: notice pay in lieu, and the earned-leave
-// balance in place of the leave records'. nil fields are none.
+// entries are what payroll entered for a settlement: notice pay in lieu, the earned-leave
+// balance in place of the leave records', the days worked in the 12 months before exit in place
+// of attendance's, and a forfeiture of gratuity (Z-22a). nil fields are none.
 type entries struct {
-	inLieu *int
-	leave  *string
+	inLieu  *int
+	leave   *string
+	days    *int
+	forfeit *api.GratuityForfeiture
 }
 
 func validEntries(sepType string, in entries, pointer string) error {
+	if in.days != nil && (*in.days < 0 || *in.days > 366) {
+		return module.Invalid(pointer+"gratuityDaysWorked", "range", "Enter the days worked, from 0 to 366.")
+	}
+	if f := in.forfeit; f != nil {
+		at := pointer + "gratuityForfeiture"
+		if sepType != settlement.Termination {
+			return module.Invalid(at, "termination_only", "Gratuity is forfeited on a termination only (SS Code s.53(6)).")
+		}
+		if v, err := ParseDecimal(f.Forfeited); err != nil || v < 0 {
+			return module.Invalid(at+"/forfeited", "format", "Enter the amount forfeited in rupees.")
+		}
+		if !slices.Contains([]api.GratuityForfeitureGround{api.Damage, api.Misconduct, api.MoralTurpitude}, f.Ground) {
+			return module.Invalid(at+"/ground", "enum", "Choose the ground under s.53(6).")
+		}
+		if n := utf8.RuneCountInString(strings.TrimSpace(f.Reason)); n < 3 || n > 500 {
+			return module.Invalid(at+"/reason", "length", "Give the reason in 3 to 500 characters.")
+		}
+	}
 	if in.inLieu != nil && *in.inLieu > 0 && !slices.Contains(employerInitiated, sepType) {
 		return module.Invalid(pointer+"noticePayInLieuDays", "employer_only", "Notice pay in lieu is paid on a termination, end of contract or retirement only.")
 	}
@@ -95,6 +117,8 @@ type work struct {
 	salaryID, pan       string
 	arrears             arrearArrays
 	monthPaid           *openapi_types.UUID
+	employment          string
+	daysCounted         *int
 }
 
 // workOut computes a settlement run from today's records. in nil takes what was last entered.
@@ -104,13 +128,14 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	var policy time.Time
 	var prior *string
 	var accepted *time.Time
+	var payDate time.Time
 	e := &payrun.Employee{}
 	err := tx.QueryRow(ctx, `SELECT r.period, r.exit_case_id, c.employee_id, c.separation_type, c.final_lwd, c.policy_lwd, c.prior_status,
-		c.accepted_at, e.joining_date, e.birth_date, e.gender IS NOT DISTINCT FROM 'female'
+		c.accepted_at, e.joining_date, e.birth_date, e.gender IS NOT DISTINCT FROM 'female', e.employment_type, r.pay_date
 		FROM payroll_runs r JOIN exit_cases c ON c.tenant_id = r.tenant_id AND c.id = r.exit_case_id
 		JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
 		WHERE r.id = $1 AND r.kind = 'settlement'`, run).Scan(&w.period, &w.exit, &w.employee, &sepType, &w.lwd, &policy, &prior,
-		&accepted, &e.Joined, &e.Born, &e.Female)
+		&accepted, &e.Joined, &e.Born, &e.Female, &w.employment, &payDate)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, module.NotFound()
 	}
@@ -129,10 +154,15 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	}
 	if in == nil {
 		in = &entries{}
-		err := tx.QueryRow(ctx, `SELECT notice_pay_in_lieu_days, trim_scale(earned_leave_entered)::text FROM settlements WHERE run_id = $1`, run).
-			Scan(&in.inLieu, &in.leave)
+		var amount, ground, reason *string
+		err := tx.QueryRow(ctx, `SELECT notice_pay_in_lieu_days, trim_scale(earned_leave_entered)::text, gratuity_days_entered,
+			gratuity_forfeited::text, gratuity_forfeit_ground, gratuity_forfeit_reason FROM settlements WHERE run_id = $1`, run).
+			Scan(&in.inLieu, &in.leave, &in.days, &amount, &ground, &reason)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return nil, err
+		}
+		if amount != nil && ground != nil && reason != nil {
+			in.forfeit = &api.GratuityForfeiture{Forfeited: *amount, Ground: api.GratuityForfeitureGround(*ground), Reason: *reason}
 		}
 	}
 	if err := validEntries(sepType, *in, "/"); err != nil {
@@ -203,6 +233,35 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, err
 	}
+	// Gratuity's company settings (Z-22b): coverage, the fifth-year rule and the interest rate.
+	var covered, fifth bool
+	var interest string
+	err = tx.QueryRow(ctx, `SELECT gratuity_covered, gratuity_fifth_year_rule, gratuity_interest_percent::text FROM payroll_settings`).Scan(&covered, &fifth, &interest)
+	switch {
+	case err == nil:
+		bp, err := ParseDecimal(interest)
+		if err != nil {
+			return nil, err
+		}
+		s.GratuityCovered.Value, s.FifthYearRule.Value, s.GratuityInterestBP.Value = covered, fifth, statutory.BP(bp)
+		s.GratuityCovered.Source, s.FifthYearRule.Source, s.GratuityInterestBP.Source = "Company setting", "Company setting", "Company setting"
+	case !errors.Is(err, pgx.ErrNoRows):
+		return nil, err
+	}
+	// The days worked in the 12 months before exit: what payroll entered, or attendance's count.
+	if err := tx.QueryRow(ctx, `SELECT app.gratuity_days_worked($1, $2)`, w.employee, w.lwd).Scan(&w.daysCounted); err != nil {
+		return nil, err
+	}
+	daysWorked := w.daysCounted
+	if in.days != nil {
+		daysWorked = in.days
+	}
+	var forfeiture *settlement.Forfeiture
+	if f := in.forfeit; f != nil {
+		v, _ := ParseDecimal(f.Forfeited)
+		forfeiture = &settlement.Forfeiture{Amount: statutory.Paise(v), Ground: string(f.Ground), Reason: strings.TrimSpace(f.Reason)}
+	}
+
 	// The notice: the shortfall HR confirmed (it applied the company's recovery types) less any
 	// waiver; otherwise the days between the final and the policy LWD, which notice pay in lieu
 	// may pay on an employer-initiated exit.
@@ -290,11 +349,15 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
 		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue,
+		FixedTerm: w.employment == string(api.FixedTerm), FifthYearDaysWorked: daysWorked, Forfeiture: forfeiture, PayDate: payDate,
 	}
 	if monthPaid != nil {
 		input.MonthPaid = &monthPaid.line
 	}
 	first, err := settlement.Compute(rules, input, s)
+	if errors.Is(err, settlement.ErrForfeitAboveGratuity) {
+		return nil, module.Invalid("/gratuityForfeiture/forfeited", "above_gratuity", "The amount forfeited is more than the gratuity worked out.")
+	}
 	if errors.Is(err, settlement.ErrInput) {
 		return nil, module.Conflict("invalid_inputs", "The settlement cannot be worked out from these records: "+err.Error())
 	}
@@ -567,14 +630,35 @@ func settle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID,
 	if w.in.leave != nil {
 		leaveEntered = w.in.leave
 	}
+	var forfeited, ground, reason *string
+	if f := w.in.forfeit; f != nil {
+		v, _ := ParseDecimal(f.Forfeited)
+		forfeited, ground, reason = module.Ptr(statutory.Paise(v).String()), module.Ptr(string(f.Ground)), module.Ptr(strings.TrimSpace(f.Reason))
+	}
+	var interest statutory.Paise
+	for _, l := range r.Lines {
+		if l.Code == settlement.CodeGratuityInterest {
+			interest += l.Amount
+		}
+	}
 	if _, err := tx.Exec(ctx, `INSERT INTO settlements (tenant_id, run_id, exit_case_id, last_working_day, fixed_gross, gross, deductions, net,
 		receivable, shortfall_days, shortfall_value, notice_pay_days, notice_pay_in_lieu_days, earned_leave_days, earned_leave_entered, cap_base, cap,
-		settlement_due, gratuity_due, letters_due, gratuity_review, gratuity_review_reason, month_paid_run)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
+		settlement_due, gratuity_due, letters_due, gratuity_review, gratuity_review_reason, month_paid_run,
+		gratuity_days_entered, gratuity_days_counted, gratuity_forfeited, gratuity_forfeit_ground, gratuity_forfeit_reason, gratuity_interest)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23,
+		$24, $25, $26::numeric, $27, $28, $29::numeric)`,
 		b.TenantID, run, w.exit, w.lwd, r.FixedGross.String(), r.Gross.String(), r.Deductions.String(), r.Net.String(), r.Receivable.String(),
 		r.ShortfallDays, r.ShortfallAmount.String(), r.NoticePayDays, w.in.inLieu, hundredths(w.earnedLeave), leaveEntered,
-		r.CapBase.String(), r.Cap.String(), r.Due.Settlement, r.Due.Gratuity, r.Due.Letters, r.GratuityManualReview, review, w.monthPaid); err != nil {
+		r.CapBase.String(), r.Cap.String(), r.Due.Settlement, r.Due.Gratuity, r.Due.Letters, r.GratuityManualReview, review, w.monthPaid,
+		w.in.days, w.daysCounted, forfeited, ground, reason, interest.String()); err != nil {
 		return err
+	}
+	// A forfeiture is audited with its ground each time the settlement is worked out with it.
+	if ground != nil {
+		if err := db.RecordAuditDetails(ctx, tx, b, "settlement.gratuity_forfeited", "payroll_run", run.String(), httpx.RequestIDFrom(ctx),
+			map[string]string{"ground": *ground}); err != nil {
+			return err
+		}
 	}
 	var pos []int32
 	var code, label, kind, value, basis []string
@@ -662,6 +746,8 @@ func settlementDetail(ctx context.Context, tx db.Tx, run openapi_types.UUID) (ap
 		ShortfallDays: s.ShortfallDays, ShortfallValue: s.ShortfallValue, NoticePayDays: s.NoticePayDays, NoticePayInLieuDays: s.NoticePayInLieuDays,
 		EarnedLeaveDays: s.EarnedLeaveDays, EarnedLeaveEntered: s.EarnedLeaveEntered, CapBase: s.CapBase, Cap: s.Cap, Due: s.Due,
 		GratuityReview: s.GratuityReview, GratuityReviewReason: s.GratuityReviewReason, MonthPaidByRun: s.MonthPaidByRun, Lines: s.Lines,
+		EmploymentType: s.EmploymentType, GratuityDaysEntered: s.GratuityDaysEntered, GratuityDaysCounted: s.GratuityDaysCounted,
+		GratuityForfeiture: s.GratuityForfeiture, GratuityInterest: s.GratuityInterest,
 		LettersAvailable: s.LettersAvailable, RunStatus: r.Status, PayDate: r.PayDate, YouComputed: r.YouComputed, ComputedAt: r.ComputedAt,
 		ApprovedAt: r.ApprovedAt, DisbursedAt: r.DisbursedAt, Problems: []api.SettlementDetailProblems{}}
 	var lineErr *string
@@ -795,7 +881,7 @@ func (h *Handlers) CreateSettlement(ctx context.Context, req api.CreateSettlemen
 		if in.PayDate.Before(period) {
 			return module.Invalid("/payDate", "range", "The pay date is on or after the first of the last working day's month.")
 		}
-		e := entries{inLieu: in.NoticePayInLieuDays, leave: in.EarnedLeaveDays}
+		e := entries{inLieu: in.NoticePayInLieuDays, leave: in.EarnedLeaveDays, days: in.GratuityDaysWorked, forfeit: in.GratuityForfeiture}
 		if err := validEntries(sepType, e, "/"); err != nil {
 			return err
 		}
@@ -866,8 +952,9 @@ func (h *Handlers) ComputeSettlement(ctx context.Context, req api.ComputeSettlem
 			return err
 		}
 		var in *entries
-		if req.Body != nil && (req.Body.NoticePayInLieuDays != nil || req.Body.EarnedLeaveDays != nil) {
-			in = &entries{inLieu: req.Body.NoticePayInLieuDays, leave: req.Body.EarnedLeaveDays}
+		// Any input given replaces all four; none keeps what was entered.
+		if x := req.Body; x != nil && (x.NoticePayInLieuDays != nil || x.EarnedLeaveDays != nil || x.GratuityDaysWorked != nil || x.GratuityForfeiture != nil) {
+			in = &entries{inLieu: x.NoticePayInLieuDays, leave: x.EarnedLeaveDays, days: x.GratuityDaysWorked, forfeit: x.GratuityForfeiture}
 		}
 		if err := settle(ctx, tx, b, req.RunId, in); err != nil {
 			return err
