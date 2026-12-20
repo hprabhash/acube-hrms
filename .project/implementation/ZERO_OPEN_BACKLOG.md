@@ -31,13 +31,13 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-10 | Mailer skips disabled users and suspended companies (D-09) | KL-44 | done (b2cb52c) |
 | Z-11 | Manager team view of direct reports' records (D-01) | KL-80, RBAC-006 | done (49f6434) |
 | Z-12 | Custom roles, with second-admin approval for sensitive permissions (D-02b); project scope | KL-78, KL-88 | done (2e743ff) |
-| Z-13 | Privileged invitee taken straight into enrolment; QR code at enrolment | KL-68, KL-62 | done |
+| Z-13 | Privileged invitee taken straight into enrolment; QR code at enrolment | KL-68, KL-62 | done (2617b52) |
 
 ## B. Payroll and money
 
 | Unit | Scope | Closes | Status |
 | --- | --- | --- | --- |
-| Z-20 | Statutory values: every value configurable in the UI, adviser confirm-and-lock, labels (D-10) | KL-153, BR-PAY-001 | todo |
+| Z-20 | Statutory values: every value configurable in the UI, adviser confirm-and-lock, labels (D-10) | KL-153, BR-PAY-001 | done |
 | Z-21 | Statutory gaps under the research: higher-wage PF flag, EPS derivation, PF ceiling across runs, ESI contribution period, 80DD/80DDB/80E/80G/80TTA research and TDS, Form 130 by the declaration in force | KL-101 (part), 104, 112, 156, 162, 163, 164, 170, 177, 178, 179 | todo |
 | Z-22 | Gratuity: 4 years and 240 days, fixed-term staff, coverage, forfeiture, nominations, interest | KL-103 | todo |
 | Z-23 | Payroll corrections: late unpaid leave, back-dated decreases, arrears split, revision parts, pay date on a holiday (D-16) | KL-101, KL-139 | todo |

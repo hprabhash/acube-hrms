@@ -49,6 +49,7 @@ import {
   type StatutoryFile,
   type StatutoryOutputSettings,
 } from "./statutory-outputs-client";
+import { statusLine } from "./statutory-rules-spec";
 
 const refusal = (r: Fail) =>
   (r.kind === "conflict"
@@ -132,14 +133,20 @@ function LastFile({ file, onDownload }: { file: StatutoryFile; onDownload: () =>
   );
 }
 
-function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
+/** A format with its source and, since D-10, whether the company's payroll adviser confirmed it. */
+export function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
   return (
     <div className="grid gap-1 text-[12.5px] text-ac-muted">
       <p className="flex flex-wrap items-center gap-2 text-ac-fg">
         <span className="font-medium">{format.name}</span>
-        {format.provisional && (
-          <span className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">Provisional</span>
-        )}
+        <span
+          className={cn(
+            "rounded-full px-2 py-0.5 text-[11px] font-medium text-ac-fg",
+            format.confirmation ? "bg-ac-success-soft" : "bg-ac-warning-soft",
+          )}
+        >
+          {statusLine(format)}
+        </span>
       </p>
       <p>Source: {format.source}</p>
       {format.unverified.length > 0 && <p>Not verified: {format.unverified.join("; ")}.</p>}
@@ -583,7 +590,7 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
             The EPF, EPS and EDLI wage ceiling from the date below: ₹25,000 from 17 Sep 2026 by S.O. 5109(E). Earlier months
             keep the ceiling in force then (₹15,000). A month in which the ceiling changes is split by calendar days, and the
             Central Government&apos;s 1.16% stays on ₹15,000, for reconciliation only. Months already approved keep their
-            ceiling. Provisional: CA to confirm.
+            ceiling. Owner-approved; awaiting adviser confirmation.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextField

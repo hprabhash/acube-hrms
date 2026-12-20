@@ -158,7 +158,7 @@ describe("StatutoryFilings", () => {
     expect(within(result).getByRole("heading", { name: "To check before filing (1)" })).toBeTruthy();
     expect(result.textContent).toContain("Pavithra Payroll has no UAN recorded");
     expect(result.textContent).toContain("Source: EPFO, Introduction: Electronic Challan cum Return Version II");
-    expect(result.textContent).toContain("Provisional");
+    expect(result.textContent).toContain("Owner-approved; awaiting adviser confirmation");
     expect(result.textContent).toContain("the #~# separator and no header line");
     expect(result.textContent).toContain(NOTICE);
     expect(await axeViolations(container)).toEqual([]);
@@ -415,7 +415,7 @@ describe("StatutoryOutputSettingsForm", () => {
     expect(ceiling.value).toBe("25000.00");
     expect(from.value).toBe("2026-09-17");
     const group = screen.getByRole("group", { name: "PF wage ceiling" });
-    expect(group.textContent).toMatch(/Provisional: CA to confirm/);
+    expect(group.textContent).toMatch(/Owner-approved; awaiting adviser confirmation/);
     expect(group.textContent).toMatch(/S\.O\. 5109\(E\)/);
     expect(group.textContent).toMatch(/split by calendar days/);
     expect(await axeViolations(container)).toEqual([]);

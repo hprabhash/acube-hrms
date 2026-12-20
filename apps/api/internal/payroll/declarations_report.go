@@ -42,7 +42,11 @@ func taxDeclarationsOf(ctx context.Context, tx db.Tx, b db.Binding, taxYear *int
 		if err != nil {
 			return err
 		}
-		rule, err := statutory.Defaults().TaxRuleOn(time.Date(year, time.April, 1, 0, 0, 0, 0, time.UTC))
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rule, err := rules.TaxRuleOn(time.Date(year, time.April, 1, 0, 0, 0, 0, time.UTC))
 		if err != nil {
 			return err
 		}

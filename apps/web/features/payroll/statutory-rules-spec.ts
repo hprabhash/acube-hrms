@@ -1,0 +1,319 @@
+// The statutory rules' families, fields and words (Z-20; owner decision D-10). Pure functions, no API
+// calls. Every value arrives as the API sends it (rupees and percentages as decimal strings) and is
+// only checked for its form here; the API checks each rule again for its family and keeps it.
+import { money } from "./payroll-logic";
+
+export type RuleSource = { ref: string; tag: "P" | "S" | "K" | "C"; alternative?: string | null };
+export type RuleVersion = {
+  effectiveFrom: string;
+  rule: Record<string, unknown>;
+  source: RuleSource;
+  origin: "default" | "company";
+  ruleSha: string;
+  confirmation: { confirmedBy: string; confirmedAt: string } | null;
+};
+
+type Num = { key: string; label: string; hint?: string };
+export type Field =
+  | (Num & { kind: "rupees" | "percent" })
+  | (Num & { kind: "int"; min: number; max: number })
+  | (Num & { kind: "bool" })
+  | (Num & { kind: "bands"; amount: "rupees" | "percent"; february?: boolean; optional?: boolean; zeroFirst?: boolean })
+  | (Num & { kind: "months" })
+  | (Num & { kind: "classes" })
+  | (Num & { kind: "group"; fields: Field[] });
+
+export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan";
+type Spec = { title: string; description: string; fields: Field[] };
+
+const regime = (label: string, key: string): Field => ({
+  key,
+  label,
+  kind: "group",
+  fields: [
+    { key: "standardDeduction", label: "Standard deduction", kind: "rupees" },
+    { key: "slabs", label: "Slabs", kind: "bands", amount: "percent", zeroFirst: true },
+    { key: "seniorSlabs", label: "Slabs from 60 to 79", kind: "bands", amount: "percent", optional: true, zeroFirst: true },
+    { key: "superSeniorSlabs", label: "Slabs from 80", kind: "bands", amount: "percent", optional: true, zeroFirst: true },
+    { key: "rebateLimit", label: "Rebate up to income of", kind: "rupees" },
+    { key: "rebateMax", label: "Most rebate", kind: "rupees" },
+    { key: "rebateMarginal", label: "Marginal relief on the rebate", kind: "bool" },
+    { key: "surchargeCapPercent", label: "Surcharge cap", kind: "percent", hint: "0.00 for none" },
+    { key: "allowsDeductions", label: "Deductions, HRA and home-loan interest allowed", kind: "bool" },
+    { key: "allowsProfessionalTax", label: "Professional tax deducted from salary", kind: "bool" },
+  ],
+});
+
+export const SPECS: Record<Kind, Spec> = {
+  pf: {
+    title: "Employees' Provident Fund (EPF)",
+    description: "Contributions on the PF wage, the pension (EPS) and insurance (EDLI) shares and the admin charge.",
+    fields: [
+      { key: "ceiling", label: "Wage ceiling", kind: "rupees", hint: "The ceiling setting under Statutory outputs applies over it from its own date." },
+      { key: "employeePercent", label: "Employee contribution", kind: "percent" },
+      { key: "employerPercent", label: "Employer contribution", kind: "percent", hint: "The whole share, pension included." },
+      { key: "epsPercent", label: "Pension (EPS) share", kind: "percent" },
+      { key: "edliPercent", label: "Insurance (EDLI)", kind: "percent" },
+      { key: "adminPercent", label: "Admin charge", kind: "percent" },
+      { key: "adminMinimum", label: "Smallest admin charge", kind: "rupees" },
+      { key: "govtEpsCeiling", label: "Government EPS wage limit", kind: "rupees", hint: "For reconciliation only; never charged." },
+    ],
+  },
+  esi: {
+    title: "Employees' State Insurance (ESI)",
+    description: "Contributions on gross pay, for employees under the wage ceiling.",
+    fields: [
+      { key: "ceiling", label: "Wage ceiling", kind: "rupees" },
+      { key: "disabledCeiling", label: "Wage ceiling for a person with a disability", kind: "rupees" },
+      { key: "employeePercent", label: "Employee contribution", kind: "percent" },
+      { key: "employerPercent", label: "Employer contribution", kind: "percent" },
+    ],
+  },
+  pt: {
+    title: "Professional tax",
+    description: "The state's monthly or half-yearly bands, its women's table and who is exempt.",
+    fields: [
+      { key: "halfYearly", label: "Levied on half-yearly income", kind: "bool" },
+      { key: "bands", label: "Bands", kind: "bands", amount: "rupees", february: true },
+      { key: "women", label: "Women's bands", kind: "bands", amount: "rupees", february: true, optional: true },
+      { key: "exemptAge", label: "Exempt from age", kind: "int", min: 0, max: 120, hint: "0 when the law has no such rule." },
+      { key: "exempt", label: "Exempt classes", kind: "classes" },
+    ],
+  },
+  lwf: {
+    title: "Labour welfare fund",
+    description: "The state's contribution and the wage months it is deducted from.",
+    fields: [
+      { key: "months", label: "Deducted in", kind: "months" },
+      { key: "employee", label: "Employee contribution", kind: "rupees" },
+      { key: "employer", label: "Employer contribution", kind: "rupees" },
+    ],
+  },
+  gratuity: {
+    title: "Gratuity",
+    description: "The formula, the service it needs, the most payable and the tax-free amount.",
+    fields: [
+      { key: "daysPerYear", label: "Days' wages a year of service", kind: "int", min: 1, max: 366 },
+      { key: "divisor", label: "Divisor of the monthly wage", kind: "int", min: 1, max: 31 },
+      { key: "minYears", label: "Least service, in years", kind: "int", min: 0, max: 50 },
+      { key: "fixedTermMinYears", label: "Least service on a fixed term, in years", kind: "int", min: 0, max: 50 },
+      { key: "ceiling", label: "Most payable", kind: "rupees" },
+      { key: "taxFreeCap", label: "Tax-free up to", kind: "rupees" },
+    ],
+  },
+  bonus: {
+    title: "Statutory bonus",
+    description: "Who is eligible, the wage it is calculated on and its least and most rate.",
+    fields: [
+      { key: "eligibleWageLimit", label: "Eligible up to wages of", kind: "rupees" },
+      { key: "calculationFloor", label: "Calculated on at least", kind: "rupees" },
+      { key: "minPercent", label: "Least rate", kind: "percent" },
+      { key: "maxPercent", label: "Most rate", kind: "percent" },
+    ],
+  },
+  tax: {
+    title: "Income tax (TDS on salary)",
+    description: "Both regimes' slabs and rebates, the surcharge, the cess and the deduction limits.",
+    fields: [
+      regime("New regime", "new"),
+      regime("Old regime", "old"),
+      { key: "surcharge", label: "Surcharge bands", kind: "bands", amount: "percent" },
+      { key: "cessPercent", label: "Health and education cess", kind: "percent" },
+      { key: "cap80c", label: "Section 80C limit", kind: "rupees" },
+      { key: "capHomeLoan", label: "Home-loan interest limit", kind: "rupees" },
+      { key: "cap80dSelf", label: "Section 80D limit", kind: "rupees" },
+      { key: "cap80dSenior", label: "Section 80D limit for a senior citizen", kind: "rupees" },
+    ],
+  },
+  no_pan: {
+    title: "Tax without a PAN",
+    description: "The rate when an employee has no valid PAN.",
+    fields: [{ key: "percent", label: "Rate", kind: "percent" }],
+  },
+};
+
+const STATES: Record<string, string> = {
+  MH: "Maharashtra",
+  KA: "Karnataka",
+  TS: "Telangana",
+  TN: "Tamil Nadu",
+  "TN-CHENNAI": "Tamil Nadu (Chennai)",
+  GJ: "Gujarat",
+  WB: "West Bengal",
+};
+
+export const CLASS_WORDS: Record<string, string> = {
+  armed_forces: "Members of the armed forces",
+  disability: "A person with a benchmark disability",
+  disability_guardian: "Parent or guardian of a child with a disability",
+};
+
+export const MONTH_WORDS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+export const familyKind = (family: string): Kind => family.split(":")[0] as Kind;
+export const familyState = (family: string): string | null => {
+  const code = family.split(":")[1];
+  return code ? (STATES[code] ?? code) : null;
+};
+export function familyTitle(family: string): string {
+  const state = familyState(family);
+  const title = SPECS[familyKind(family)]?.title ?? family;
+  return state ? `${title}, ${state}` : title;
+}
+
+const TAGS: Record<RuleSource["tag"], string> = {
+  P: "Primary source read",
+  S: "Secondary sources only",
+  K: "Statute as known, not re-read",
+  C: "Sources conflict",
+};
+export const tagWords = (tag: RuleSource["tag"]): string => TAGS[tag];
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-20" or a timestamp → "20 Dec 2026", the day as written (UTC for a timestamp). */
+export function dayText(value: string): string {
+  const [y, m, d] = value.slice(0, 10).split("-").map(Number);
+  return `${d} ${SHORT_MONTHS[m! - 1]} ${y}`;
+}
+
+export function statusLine(v: Pick<RuleVersion, "confirmation">): string {
+  return v.confirmation
+    ? `Confirmed by ${v.confirmation.confirmedBy} on ${dayText(v.confirmation.confirmedAt)}`
+    : "Owner-approved; awaiting adviser confirmation";
+}
+
+/** The latest version starting on or before the day; undefined when none has started. */
+export function versionInForce(list: RuleVersion[], day: string): RuleVersion | undefined {
+  let out: RuleVersion | undefined;
+  for (const v of list) if (v.effectiveFrom <= day && (!out || v.effectiveFrom > out.effectiveFrom)) out = v;
+  return out;
+}
+
+export const isLocked = (list: RuleVersion[]): boolean => list.some((v) => v.confirmation !== null);
+
+type Band = { above?: string; tax?: string; percent?: string; february?: string };
+
+function bandsText(bands: Band[], amount: "rupees" | "percent"): string {
+  return bands
+    .map((b, i) => {
+      const value = amount === "percent" ? `${b.percent}%` : money(String(b.tax));
+      const feb = b.february ? ` (February ${money(b.february)})` : "";
+      return `${i === 0 ? "Above" : "above"} ${money(String(b.above))}: ${value}${feb}`;
+    })
+    .join("; ");
+}
+
+function valueText(f: Field, v: unknown, kind: Kind): string {
+  switch (f.kind) {
+    case "rupees":
+      return `${money(String(v))}${f.key === "ceiling" && (kind === "pf" || kind === "esi") ? " a month" : ""}`;
+    case "percent":
+      return `${String(v)}%`;
+    case "int":
+      return String(v);
+    case "bool":
+      return v ? "Yes" : "No";
+    case "bands":
+      return Array.isArray(v) && v.length ? bandsText(v as Band[], f.amount) : "None";
+    case "months":
+      return (v as number[]).map((m) => MONTH_WORDS[m - 1]).join(", ");
+    case "classes":
+      return (v as string[]).length ? (v as string[]).map((c) => CLASS_WORDS[c] ?? c).join("; ") : "None";
+    case "group":
+      return "";
+  }
+}
+
+/** The rule's values as [label, words] rows; a group's rows carry its label first. */
+export function ruleRows(family: string, rule: Record<string, unknown>): [string, string][] {
+  const kind = familyKind(family);
+  const rows: [string, string][] = [];
+  const walk = (fields: Field[], obj: Record<string, unknown>, prefix: string) => {
+    for (const f of fields) {
+      if (f.kind === "group") {
+        walk(f.fields, (obj[f.key] ?? {}) as Record<string, unknown>, `${prefix}${f.label}: `);
+        continue;
+      }
+      if (f.kind === "bands" && f.optional && obj[f.key] === undefined) continue;
+      rows.push([`${prefix}${f.label}`, valueText(f, obj[f.key], kind)]);
+    }
+  };
+  walk(SPECS[kind].fields, rule, "");
+  return rows;
+}
+
+const RUPEES = /^\d{1,10}(\.\d{1,2})?$/;
+const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
+const asNumber = (s: string) => Number(s);
+
+/** Problems with a rule's form, keyed by the field's path ("bands.1.above"); empty when none. */
+export function validateRule(family: string, rule: Record<string, unknown>): Record<string, string> {
+  const errors: Record<string, string> = {};
+  const rupees = (path: string, v: unknown) => {
+    if (typeof v !== "string" || !RUPEES.test(v)) errors[path] = "Enter rupees, like 21000.00.";
+  };
+  const percent = (path: string, v: unknown) => {
+    if (typeof v !== "string" || !PERCENT.test(v) || asNumber(v) > 100) errors[path] = "Enter a percentage from 0 to 100, like 0.75.";
+  };
+  const walk = (fields: Field[], obj: Record<string, unknown>, prefix: string) => {
+    for (const f of fields) {
+      const path = `${prefix}${f.key}`;
+      const v = obj[f.key];
+      switch (f.kind) {
+        case "rupees":
+          rupees(path, v);
+          break;
+        case "percent":
+          percent(path, v);
+          break;
+        case "int":
+          if (typeof v !== "number" || !Number.isInteger(v) || v < f.min || v > f.max)
+            errors[path] = `Enter a whole number from ${f.min} to ${f.max}.`;
+          break;
+        case "bands": {
+          if (v === undefined && f.optional) break;
+          const bands = (v ?? []) as Band[];
+          if (!bands.length && f.key !== "surcharge") {
+            errors[path] = "Add at least one band.";
+            break;
+          }
+          bands.forEach((b, i) => {
+            rupees(`${path}.${i}.above`, b.above);
+            if (f.amount === "percent") percent(`${path}.${i}.percent`, b.percent);
+            else rupees(`${path}.${i}.tax`, b.tax);
+            if (b.february !== undefined) rupees(`${path}.${i}.february`, b.february);
+            if (i === 0 && f.zeroFirst && b.above !== undefined && asNumber(b.above) !== 0 && !errors[`${path}.0.above`])
+              errors[`${path}.0.above`] = "The first slab starts at 0.";
+            const prev = bands[i - 1];
+            if (prev && !errors[`${path}.${i}.above`] && asNumber(String(b.above)) <= asNumber(String(prev.above)))
+              errors[`${path}.${i}.above`] = "Each band starts above the one before.";
+          });
+          break;
+        }
+        case "months":
+          if (!Array.isArray(v) || v.length === 0) errors[path] = "Choose at least one month.";
+          break;
+        case "group":
+          walk(f.fields, (v ?? {}) as Record<string, unknown>, `${path}.`);
+          break;
+        default:
+          break;
+      }
+    }
+  };
+  walk(SPECS[familyKind(family)].fields, rule, "");
+  return errors;
+}

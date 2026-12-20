@@ -318,7 +318,7 @@ describe("PayrollRunPage", () => {
     const govt = within(pf).getByRole("rowheader", { name: /Central Government's EPS base/ }).closest("tr");
     expect(govt?.textContent).toContain("₹15,000");
     expect(dialog.textContent).toMatch(/not charged/);
-    expect(dialog.textContent).toMatch(/Provisional/);
+    expect(dialog.textContent).toMatch(/Owner-approved; awaiting adviser confirmation/);
   });
 
   it("shows no split for a line of one ceiling, and nothing for a line kept before", async () => {

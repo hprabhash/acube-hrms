@@ -9,7 +9,7 @@ Research date: 2026-12-12, for wages paid in FY 2026-27 (tax year 2026-27). The 
 - **K**: the statute as the researcher knew it, not re-read in this research.
 - **C**: sources conflict. The engine stores the value used and the alternative.
 
-The payroll engine stores each value as a versioned rule-set row with `effective_from`, `source` and this tag. Changing a value creates a new version; it never edits an old one.
+The payroll engine stores each value as a versioned rule-set row with `effective_from`, `source` and this tag. Changing a value creates a new version; it never edits an old one. Since Z-20 (IMP-241, owner decision D-10) these values are the database's defaults (`app.statutory_rule_defaults`, migration 00122): a company adds its own versions on Payroll › Settings › Statutory rules, from a date after its last closed payroll month, and its payroll adviser confirms and locks each one. The owner approved the values on 2026-12-20; they show "Owner-approved; awaiting adviser confirmation" until the adviser confirms them.
 
 ## Owner verification needed before any real payroll run
 

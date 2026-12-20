@@ -3369,6 +3369,27 @@ func (e PtExemptionClass) Valid() bool {
 	}
 }
 
+// Defines values for PtRuleExempt.
+const (
+	PtRuleExemptArmedForces        PtRuleExempt = "armed_forces"
+	PtRuleExemptDisability         PtRuleExempt = "disability"
+	PtRuleExemptDisabilityGuardian PtRuleExempt = "disability_guardian"
+)
+
+// Valid indicates whether the value is a known member of the PtRuleExempt enum.
+func (e PtRuleExempt) Valid() bool {
+	switch e {
+	case PtRuleExemptArmedForces:
+		return true
+	case PtRuleExemptDisability:
+		return true
+	case PtRuleExemptDisabilityGuardian:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PtStatementFrequency.
 const (
 	PtStatementFrequencyByAmount  PtStatementFrequency = "by_amount"
@@ -4152,6 +4173,48 @@ func (e StatutoryFormatTag) Valid() bool {
 	case StatutoryFormatTagP:
 		return true
 	case StatutoryFormatTagS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatutoryRuleTag.
+const (
+	RuleTagConflict  StatutoryRuleTag = "C"
+	RuleTagKnown     StatutoryRuleTag = "K"
+	RuleTagPrimary   StatutoryRuleTag = "P"
+	RuleTagSecondary StatutoryRuleTag = "S"
+)
+
+// Valid indicates whether the value is a known member of the StatutoryRuleTag enum.
+func (e StatutoryRuleTag) Valid() bool {
+	switch e {
+	case RuleTagConflict:
+		return true
+	case RuleTagKnown:
+		return true
+	case RuleTagPrimary:
+		return true
+	case RuleTagSecondary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StatutoryRuleVersionOrigin.
+const (
+	RuleOriginCompany StatutoryRuleVersionOrigin = "company"
+	RuleOriginDefault StatutoryRuleVersionOrigin = "default"
+)
+
+// Valid indicates whether the value is a known member of the StatutoryRuleVersionOrigin enum.
+func (e StatutoryRuleVersionOrigin) Valid() bool {
+	switch e {
+	case RuleOriginCompany:
+		return true
+	case RuleOriginDefault:
 		return true
 	default:
 		return false
@@ -6322,6 +6385,21 @@ type BankChangeInput struct {
 	MakePrimary   *bool       `json:"makePrimary,omitempty"`
 }
 
+// BonusRule defines model for BonusRule.
+type BonusRule struct {
+	// CalculationFloor Indian rupees as a decimal string, like "40000.00".
+	CalculationFloor Rupees `json:"calculationFloor"`
+
+	// EligibleWageLimit Indian rupees as a decimal string, like "40000.00".
+	EligibleWageLimit Rupees `json:"eligibleWageLimit"`
+
+	// MaxPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	MaxPercent Percent2 `json:"maxPercent"`
+
+	// MinPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	MinPercent Percent2 `json:"minPercent"`
+}
+
 // Branch defines model for Branch.
 type Branch struct {
 	City *string `json:"city"`
@@ -7502,6 +7580,21 @@ type ErasureRequests struct {
 	FormerEmployees []ErasurePerson `json:"formerEmployees"`
 }
 
+// EsiRule defines model for EsiRule.
+type EsiRule struct {
+	// Ceiling Indian rupees as a decimal string, like "40000.00".
+	Ceiling Rupees `json:"ceiling"`
+
+	// DisabledCeiling The ceiling for a person with a disability; not below the ceiling.
+	DisabledCeiling Rupees `json:"disabledCeiling"`
+
+	// EmployeePercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	EmployeePercent Percent2 `json:"employeePercent"`
+
+	// EmployerPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	EmployerPercent Percent2 `json:"employerPercent"`
+}
+
 // Exit An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers.
 type Exit struct {
 	AcceptedAt *time.Time `json:"acceptedAt"`
@@ -7993,6 +8086,19 @@ type GratuityRow struct {
 
 	// YearsCounted Completed years, a part above six months counted as a year.
 	YearsCounted int `json:"yearsCounted"`
+}
+
+// GratuityRule defines model for GratuityRule.
+type GratuityRule struct {
+	// Ceiling Indian rupees as a decimal string, like "40000.00".
+	Ceiling           Rupees `json:"ceiling"`
+	DaysPerYear       int    `json:"daysPerYear"`
+	Divisor           int    `json:"divisor"`
+	FixedTermMinYears int    `json:"fixedTermMinYears"`
+	MinYears          int    `json:"minYears"`
+
+	// TaxFreeCap Indian rupees as a decimal string, like "40000.00".
+	TaxFreeCap Rupees `json:"taxFreeCap"`
 }
 
 // HandoverCondition defines model for HandoverCondition.
@@ -8945,6 +9051,18 @@ type LossOfPayWrite struct {
 	Days float32 `json:"days"`
 }
 
+// LwfRule defines model for LwfRule.
+type LwfRule struct {
+	// Employee Indian rupees as a decimal string, like "40000.00".
+	Employee Rupees `json:"employee"`
+
+	// Employer Indian rupees as a decimal string, like "40000.00".
+	Employer Rupees `json:"employer"`
+
+	// Months The wage months the contribution is deducted from, 1 to 12, in order.
+	Months []int `json:"months"`
+}
+
 // LwfState defines model for LwfState.
 type LwfState string
 
@@ -9392,6 +9510,12 @@ type NightSafeguards struct {
 // NightSafeguardsPut defines model for NightSafeguardsPut.
 type NightSafeguardsPut struct {
 	Items []SafeguardItem `json:"items"`
+}
+
+// NoPanRule defines model for NoPanRule.
+type NoPanRule struct {
+	// Percent A percentage from 0 to 100 as a decimal string, like "50.00".
+	Percent Percent2 `json:"percent"`
 }
 
 // Notification defines model for Notification.
@@ -10633,6 +10757,33 @@ type PfCeilingPart struct {
 	Wages Rupees `json:"wages"`
 }
 
+// PfRule defines model for PfRule.
+type PfRule struct {
+	// AdminMinimum Indian rupees as a decimal string, like "40000.00".
+	AdminMinimum Rupees `json:"adminMinimum"`
+
+	// AdminPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	AdminPercent Percent2 `json:"adminPercent"`
+
+	// Ceiling The EPF, EPS and EDLI wage ceiling a month. The company's ceiling setting under Statutory outputs (IMP-187) applies over it from its own date.
+	Ceiling Rupees `json:"ceiling"`
+
+	// EdliPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	EdliPercent Percent2 `json:"edliPercent"`
+
+	// EmployeePercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	EmployeePercent Percent2 `json:"employeePercent"`
+
+	// EmployerPercent The employer's whole share, EPS included.
+	EmployerPercent Percent2 `json:"employerPercent"`
+
+	// EpsPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	EpsPercent Percent2 `json:"epsPercent"`
+
+	// GovtEpsCeiling The wage limit of the Central Government's EPS contribution; for reconciliation only.
+	GovtEpsCeiling Rupees `json:"govtEpsCeiling"`
+}
+
 // PfWages The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm.
 type PfWages struct {
 	// Edli Indian rupees as a decimal string, like "40000.00".
@@ -11474,11 +11625,42 @@ type ProjectSettingsInput struct {
 // ProjectStatus Approved by the owner on 2026-12-05.
 type ProjectStatus string
 
+// PtBand defines model for PtBand.
+type PtBand struct {
+	// Above The band applies to income above this.
+	Above Rupees `json:"above"`
+
+	// February The February tax, when it differs.
+	February *Rupees `json:"february,omitempty"`
+
+	// Tax The tax for the period.
+	Tax Rupees `json:"tax"`
+}
+
 // PtCode The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
 type PtCode string
 
 // PtExemptionClass defines model for PtExemptionClass.
 type PtExemptionClass string
+
+// PtRule defines model for PtRule.
+type PtRule struct {
+	// Bands Each band starts above the one before.
+	Bands  []PtBand       `json:"bands"`
+	Exempt []PtRuleExempt `json:"exempt"`
+
+	// ExemptAge Persons of this age or over are exempt; 0 when the law has no such rule.
+	ExemptAge int `json:"exemptAge"`
+
+	// HalfYearly Levied on half-yearly income.
+	HalfYearly bool `json:"halfYearly"`
+
+	// Women The women's table, when the state has one.
+	Women *[]PtBand `json:"women,omitempty"`
+}
+
+// PtRuleExempt defines model for PtRule.Exempt.
+type PtRuleExempt string
 
 // PtStatementFrequency The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
 type PtStatementFrequency string
@@ -12907,10 +13089,12 @@ type StatutoryFileMediaType string
 
 // StatutoryFormat defines model for StatutoryFormat.
 type StatutoryFormat struct {
-	Key  StatutoryFormatKey `json:"key"`
-	Name string             `json:"name"`
+	// Confirmation Who confirmed the format for the company and when; null while it awaits the adviser.
+	Confirmation *StatutoryRuleConfirmation `json:"confirmation"`
+	Key          StatutoryFormatKey         `json:"key"`
+	Name         string                     `json:"name"`
 
-	// Provisional Always true until the owner's CA confirms the format.
+	// Provisional True until the company's payroll adviser confirms the format (D-10): owner-approved, awaiting adviser confirmation.
 	Provisional bool   `json:"provisional"`
 	Source      string `json:"source"`
 
@@ -12977,6 +13161,106 @@ type StatutoryOutputSettingsPut struct {
 
 	// PtStatementFrequency The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
 	PtStatementFrequency *PtStatementFrequency `json:"ptStatementFrequency,omitempty"`
+}
+
+// StatutoryRule The family's rule. Amounts are rupees and rates percentages, as decimal strings.
+type StatutoryRule struct {
+	union json.RawMessage
+}
+
+// StatutoryRuleConfirm defines model for StatutoryRuleConfirm.
+type StatutoryRuleConfirm struct {
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+
+	// RuleSha The fingerprint of the rule the adviser read; a version changed meanwhile is not confirmed (409 changed).
+	RuleSha string `json:"ruleSha"`
+}
+
+// StatutoryRuleConfirmation defines model for StatutoryRuleConfirmation.
+type StatutoryRuleConfirmation struct {
+	ConfirmedAt time.Time `json:"confirmedAt"`
+
+	// ConfirmedBy The adviser's display name.
+	ConfirmedBy string `json:"confirmedBy"`
+}
+
+// StatutoryRuleFamily defines model for StatutoryRuleFamily.
+type StatutoryRuleFamily struct {
+	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+	Family StatutoryRuleFamilyKey `json:"family"`
+
+	// Locked Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed.
+	Locked bool `json:"locked"`
+
+	// Versions Every version, oldest first.
+	Versions []StatutoryRuleVersion `json:"versions"`
+}
+
+// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+type StatutoryRuleFamilyKey = string
+
+// StatutoryRuleList defines model for StatutoryRuleList.
+type StatutoryRuleList struct {
+	// CanConfirm Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches).
+	CanConfirm bool `json:"canConfirm"`
+
+	// CanEdit Whether the caller may add a version to a family nobody has confirmed yet (payroll settings across all branches, or the adviser's permission).
+	CanEdit bool `json:"canEdit"`
+
+	// ClosedThrough The last day of the latest approved or disbursed regular payroll month; a new version must start after it, so closed runs keep the rules they used. Null when nothing is closed.
+	ClosedThrough *openapi_types.Date   `json:"closedThrough"`
+	Data          []StatutoryRuleFamily `json:"data"`
+
+	// Formats The statutory files the product writes, each with its source and whether the company's payroll adviser has confirmed it (KL-153). The formats are the product's; only the confirmation is the company's.
+	Formats []StatutoryFormat `json:"formats"`
+}
+
+// StatutoryRuleSource defines model for StatutoryRuleSource.
+type StatutoryRuleSource struct {
+	// Alternative For tag C only, the other reading.
+	Alternative *string `json:"alternative"`
+
+	// Ref Where the value comes from (the notification, section or page read).
+	Ref string `json:"ref"`
+
+	// Tag How well the value is sourced: P read in a primary text; S secondary sources only; K the statute as known, not re-read; C sources conflict (the other reading is given).
+	Tag StatutoryRuleTag `json:"tag"`
+}
+
+// StatutoryRuleTag How well the value is sourced: P read in a primary text; S secondary sources only; K the statute as known, not re-read; C sources conflict (the other reading is given).
+type StatutoryRuleTag string
+
+// StatutoryRuleVersion defines model for StatutoryRuleVersion.
+type StatutoryRuleVersion struct {
+	// Confirmation The adviser's confirmation of this exact rule; null while it awaits one.
+	Confirmation  *StatutoryRuleConfirmation `json:"confirmation"`
+	EffectiveFrom openapi_types.Date         `json:"effectiveFrom"`
+
+	// Origin default, the owner-approved researched value; company, a version the company added.
+	Origin StatutoryRuleVersionOrigin `json:"origin"`
+
+	// Rule The family's rule. Amounts are rupees and rates percentages, as decimal strings.
+	Rule StatutoryRule `json:"rule"`
+
+	// RuleSha The SHA-256 of the rule's canonical JSON; a confirmation names it.
+	RuleSha string              `json:"ruleSha"`
+	Source  StatutoryRuleSource `json:"source"`
+}
+
+// StatutoryRuleVersionOrigin default, the owner-approved researched value; company, a version the company added.
+type StatutoryRuleVersionOrigin string
+
+// StatutoryRuleVersionCreate defines model for StatutoryRuleVersionCreate.
+type StatutoryRuleVersionCreate struct {
+	// EffectiveFrom The first day it applies; after the last closed payroll month.
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+
+	// Reason Why the value changes; kept in the audit log.
+	Reason string `json:"reason"`
+
+	// Rule The family's rule. Amounts are rupees and rates percentages, as decimal strings.
+	Rule   StatutoryRule       `json:"rule"`
+	Source StatutoryRuleSource `json:"source"`
 }
 
 // StatutoryWarning defines model for StatutoryWarning.
@@ -13479,6 +13763,61 @@ type TaxRegimeEstimate struct {
 	// Taxable Indian rupees as a decimal string, like "40000.00".
 	Taxable Rupees `json:"taxable"`
 }
+
+// TaxRegimeRule defines model for TaxRegimeRule.
+type TaxRegimeRule struct {
+	AllowsDeductions      bool `json:"allowsDeductions"`
+	AllowsProfessionalTax bool `json:"allowsProfessionalTax"`
+
+	// RebateLimit Indian rupees as a decimal string, like "40000.00".
+	RebateLimit    Rupees `json:"rebateLimit"`
+	RebateMarginal bool   `json:"rebateMarginal"`
+
+	// RebateMax Indian rupees as a decimal string, like "40000.00".
+	RebateMax   Rupees    `json:"rebateMax"`
+	SeniorSlabs *TaxSlabs `json:"seniorSlabs,omitempty"`
+	Slabs       TaxSlabs  `json:"slabs"`
+
+	// StandardDeduction Indian rupees as a decimal string, like "40000.00".
+	StandardDeduction Rupees    `json:"standardDeduction"`
+	SuperSeniorSlabs  *TaxSlabs `json:"superSeniorSlabs,omitempty"`
+
+	// SurchargeCapPercent The surcharge cap; 0.00 for none.
+	SurchargeCapPercent Percent2 `json:"surchargeCapPercent"`
+}
+
+// TaxRule defines model for TaxRule.
+type TaxRule struct {
+	// Cap80c Indian rupees as a decimal string, like "40000.00".
+	Cap80c Rupees `json:"cap80c"`
+
+	// Cap80dSelf Indian rupees as a decimal string, like "40000.00".
+	Cap80dSelf Rupees `json:"cap80dSelf"`
+
+	// Cap80dSenior Indian rupees as a decimal string, like "40000.00".
+	Cap80dSenior Rupees `json:"cap80dSenior"`
+
+	// CapHomeLoan Indian rupees as a decimal string, like "40000.00".
+	CapHomeLoan Rupees `json:"capHomeLoan"`
+
+	// CessPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	CessPercent Percent2      `json:"cessPercent"`
+	New         TaxRegimeRule `json:"new"`
+	Old         TaxRegimeRule `json:"old"`
+	Surcharge   []TaxSlab     `json:"surcharge"`
+}
+
+// TaxSlab defines model for TaxSlab.
+type TaxSlab struct {
+	// Above Indian rupees as a decimal string, like "40000.00".
+	Above Rupees `json:"above"`
+
+	// Percent A percentage from 0 to 100 as a decimal string, like "50.00".
+	Percent Percent2 `json:"percent"`
+}
+
+// TaxSlabs defines model for TaxSlabs.
+type TaxSlabs = []TaxSlab
 
 // TaxTreatment How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
 type TaxTreatment string
@@ -15267,10 +15606,28 @@ type CreateSettlementParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ConfirmStatutoryFormatParams defines parameters for ConfirmStatutoryFormat.
+type ConfirmStatutoryFormatParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // UpdateStatutoryOutputSettingsParams defines parameters for UpdateStatutoryOutputSettings.
 type UpdateStatutoryOutputSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
 	IfMatch IfMatch `json:"If-Match"`
+}
+
+// ConfirmStatutoryRuleParams defines parameters for ConfirmStatutoryRule.
+type ConfirmStatutoryRuleParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// AddStatutoryRuleVersionParams defines parameters for AddStatutoryRuleVersion.
+type AddStatutoryRuleVersionParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListTaxDeclarationsParams defines parameters for ListTaxDeclarations.
@@ -16035,6 +16392,12 @@ type ComputeSettlementJSONRequestBody = SettlementInputs
 // UpdateStatutoryOutputSettingsJSONRequestBody defines body for UpdateStatutoryOutputSettings for application/json ContentType.
 type UpdateStatutoryOutputSettingsJSONRequestBody = StatutoryOutputSettingsPut
 
+// ConfirmStatutoryRuleJSONRequestBody defines body for ConfirmStatutoryRule for application/json ContentType.
+type ConfirmStatutoryRuleJSONRequestBody = StatutoryRuleConfirm
+
+// AddStatutoryRuleVersionJSONRequestBody defines body for AddStatutoryRuleVersion for application/json ContentType.
+type AddStatutoryRuleVersionJSONRequestBody = StatutoryRuleVersionCreate
+
 // SetTaxDeclarationWindowJSONRequestBody defines body for SetTaxDeclarationWindow for application/json ContentType.
 type SetTaxDeclarationWindowJSONRequestBody = TaxDeclarationWindow
 
@@ -16273,6 +16636,224 @@ func (t SignInResult) MarshalJSON() ([]byte, error) {
 }
 
 func (t *SignInResult) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsPfRule returns the union data inside the StatutoryRule as a PfRule
+func (t StatutoryRule) AsPfRule() (PfRule, error) {
+	var body PfRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPfRule overwrites any union data inside the StatutoryRule as the provided PfRule
+func (t *StatutoryRule) FromPfRule(v PfRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePfRule performs a merge with any union data inside the StatutoryRule, using the provided PfRule
+func (t *StatutoryRule) MergePfRule(v PfRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsEsiRule returns the union data inside the StatutoryRule as a EsiRule
+func (t StatutoryRule) AsEsiRule() (EsiRule, error) {
+	var body EsiRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromEsiRule overwrites any union data inside the StatutoryRule as the provided EsiRule
+func (t *StatutoryRule) FromEsiRule(v EsiRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeEsiRule performs a merge with any union data inside the StatutoryRule, using the provided EsiRule
+func (t *StatutoryRule) MergeEsiRule(v EsiRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPtRule returns the union data inside the StatutoryRule as a PtRule
+func (t StatutoryRule) AsPtRule() (PtRule, error) {
+	var body PtRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPtRule overwrites any union data inside the StatutoryRule as the provided PtRule
+func (t *StatutoryRule) FromPtRule(v PtRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergePtRule performs a merge with any union data inside the StatutoryRule, using the provided PtRule
+func (t *StatutoryRule) MergePtRule(v PtRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsLwfRule returns the union data inside the StatutoryRule as a LwfRule
+func (t StatutoryRule) AsLwfRule() (LwfRule, error) {
+	var body LwfRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromLwfRule overwrites any union data inside the StatutoryRule as the provided LwfRule
+func (t *StatutoryRule) FromLwfRule(v LwfRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeLwfRule performs a merge with any union data inside the StatutoryRule, using the provided LwfRule
+func (t *StatutoryRule) MergeLwfRule(v LwfRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsGratuityRule returns the union data inside the StatutoryRule as a GratuityRule
+func (t StatutoryRule) AsGratuityRule() (GratuityRule, error) {
+	var body GratuityRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromGratuityRule overwrites any union data inside the StatutoryRule as the provided GratuityRule
+func (t *StatutoryRule) FromGratuityRule(v GratuityRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeGratuityRule performs a merge with any union data inside the StatutoryRule, using the provided GratuityRule
+func (t *StatutoryRule) MergeGratuityRule(v GratuityRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBonusRule returns the union data inside the StatutoryRule as a BonusRule
+func (t StatutoryRule) AsBonusRule() (BonusRule, error) {
+	var body BonusRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBonusRule overwrites any union data inside the StatutoryRule as the provided BonusRule
+func (t *StatutoryRule) FromBonusRule(v BonusRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBonusRule performs a merge with any union data inside the StatutoryRule, using the provided BonusRule
+func (t *StatutoryRule) MergeBonusRule(v BonusRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsTaxRule returns the union data inside the StatutoryRule as a TaxRule
+func (t StatutoryRule) AsTaxRule() (TaxRule, error) {
+	var body TaxRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTaxRule overwrites any union data inside the StatutoryRule as the provided TaxRule
+func (t *StatutoryRule) FromTaxRule(v TaxRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeTaxRule performs a merge with any union data inside the StatutoryRule, using the provided TaxRule
+func (t *StatutoryRule) MergeTaxRule(v TaxRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsNoPanRule returns the union data inside the StatutoryRule as a NoPanRule
+func (t StatutoryRule) AsNoPanRule() (NoPanRule, error) {
+	var body NoPanRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromNoPanRule overwrites any union data inside the StatutoryRule as the provided NoPanRule
+func (t *StatutoryRule) FromNoPanRule(v NoPanRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeNoPanRule performs a merge with any union data inside the StatutoryRule, using the provided NoPanRule
+func (t *StatutoryRule) MergeNoPanRule(v NoPanRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t StatutoryRule) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *StatutoryRule) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -17365,12 +17946,24 @@ type ServerInterface interface {
 	// GetSettlementStatementPdf The settlement statement as a PDF
 	// (GET /payroll/settlements/{runId}/statement)
 	GetSettlementStatementPdf(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ConfirmStatutoryFormat Confirm a statutory file format
+	// (POST /payroll/statutory-formats/{format}/confirmations)
+	ConfirmStatutoryFormat(w http.ResponseWriter, r *http.Request, format string, params ConfirmStatutoryFormatParams)
 	// GetStatutoryOutputSettings Statutory output settings
 	// (GET /payroll/statutory-output-settings)
 	GetStatutoryOutputSettings(w http.ResponseWriter, r *http.Request)
 	// UpdateStatutoryOutputSettings Change the statutory output settings
 	// (PUT /payroll/statutory-output-settings)
 	UpdateStatutoryOutputSettings(w http.ResponseWriter, r *http.Request, params UpdateStatutoryOutputSettingsParams)
+	// ListStatutoryRules The statutory rules
+	// (GET /payroll/statutory-rules)
+	ListStatutoryRules(w http.ResponseWriter, r *http.Request)
+	// ConfirmStatutoryRule Confirm and lock a statutory rule version
+	// (POST /payroll/statutory-rules/{family}/confirmations)
+	ConfirmStatutoryRule(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params ConfirmStatutoryRuleParams)
+	// AddStatutoryRuleVersion Add a version of a statutory rule
+	// (POST /payroll/statutory-rules/{family}/versions)
+	AddStatutoryRuleVersion(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params AddStatutoryRuleVersionParams)
 	// SetTaxDeclarationWindow Set the declaration window
 	// (PUT /payroll/tax-declaration-windows/{taxYear})
 	SetTaxDeclarationWindow(w http.ResponseWriter, r *http.Request, taxYear int)
@@ -19887,6 +20480,12 @@ func (_ Unimplemented) GetSettlementStatementPdf(w http.ResponseWriter, r *http.
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ConfirmStatutoryFormat Confirm a statutory file format
+// (POST /payroll/statutory-formats/{format}/confirmations)
+func (_ Unimplemented) ConfirmStatutoryFormat(w http.ResponseWriter, r *http.Request, format string, params ConfirmStatutoryFormatParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetStatutoryOutputSettings Statutory output settings
 // (GET /payroll/statutory-output-settings)
 func (_ Unimplemented) GetStatutoryOutputSettings(w http.ResponseWriter, r *http.Request) {
@@ -19896,6 +20495,24 @@ func (_ Unimplemented) GetStatutoryOutputSettings(w http.ResponseWriter, r *http
 // UpdateStatutoryOutputSettings Change the statutory output settings
 // (PUT /payroll/statutory-output-settings)
 func (_ Unimplemented) UpdateStatutoryOutputSettings(w http.ResponseWriter, r *http.Request, params UpdateStatutoryOutputSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListStatutoryRules The statutory rules
+// (GET /payroll/statutory-rules)
+func (_ Unimplemented) ListStatutoryRules(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmStatutoryRule Confirm and lock a statutory rule version
+// (POST /payroll/statutory-rules/{family}/confirmations)
+func (_ Unimplemented) ConfirmStatutoryRule(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params ConfirmStatutoryRuleParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddStatutoryRuleVersion Add a version of a statutory rule
+// (POST /payroll/statutory-rules/{family}/versions)
+func (_ Unimplemented) AddStatutoryRuleVersion(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params AddStatutoryRuleVersionParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32022,6 +32639,56 @@ func (siw *ServerInterfaceWrapper) GetSettlementStatementPdf(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmStatutoryFormat operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmStatutoryFormat(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "format" -------------
+	var format string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "format", chi.URLParam(r, "format"), &format, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConfirmStatutoryFormatParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmStatutoryFormat(w, r, format, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetStatutoryOutputSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetStatutoryOutputSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -32072,6 +32739,120 @@ func (siw *ServerInterfaceWrapper) UpdateStatutoryOutputSettings(w http.Response
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateStatutoryOutputSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStatutoryRules operation middleware
+func (siw *ServerInterfaceWrapper) ListStatutoryRules(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStatutoryRules(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmStatutoryRule operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmStatutoryRule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "family" -------------
+	var family StatutoryRuleFamilyKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "family", chi.URLParam(r, "family"), &family, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "family", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConfirmStatutoryRuleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmStatutoryRule(w, r, family, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddStatutoryRuleVersion operation middleware
+func (siw *ServerInterfaceWrapper) AddStatutoryRuleVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "family" -------------
+	var family StatutoryRuleFamilyKey
+
+	err = runtime.BindStyledParameterWithOptions("simple", "family", chi.URLParam(r, "family"), &family, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "family", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AddStatutoryRuleVersionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddStatutoryRuleVersion(w, r, family, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -37050,6 +37831,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/payroll/statutory-output-settings", wrapper.UpdateStatutoryOutputSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/statutory-rules", wrapper.ListStatutoryRules)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/statutory-rules/{family}/versions", wrapper.AddStatutoryRuleVersion)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/statutory-rules/{family}/confirmations", wrapper.ConfirmStatutoryRule)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/statutory-formats/{format}/confirmations", wrapper.ConfirmStatutoryFormat)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/settlements", wrapper.ListSettlements)
@@ -112779,6 +113572,224 @@ func (response GetSettlementStatementPdfdefaultApplicationProblemPlusJSONRespons
 	return err
 }
 
+type ConfirmStatutoryFormatRequestObject struct {
+	Format string `json:"format"`
+	Params ConfirmStatutoryFormatParams
+}
+
+type ConfirmStatutoryFormatResponseObject interface {
+	VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error
+}
+
+type ConfirmStatutoryFormat201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ConfirmStatutoryFormat201JSONResponse struct {
+	Body    StatutoryFormat
+	Headers ConfirmStatutoryFormat201ResponseHeaders
+}
+
+func (response ConfirmStatutoryFormat201JSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryFormat401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryFormat401ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryFormat403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryFormat403ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryFormat404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryFormat404ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryFormat409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryFormat409ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryFormat429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryFormat429ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryFormatdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ConfirmStatutoryFormatdefaultApplicationProblemPlusJSONResponse) VisitConfirmStatutoryFormatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetStatutoryOutputSettingsRequestObject struct {
 }
 
@@ -113213,6 +114224,660 @@ type UpdateStatutoryOutputSettingsdefaultApplicationProblemPlusJSONResponse stru
 }
 
 func (response UpdateStatutoryOutputSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateStatutoryOutputSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatutoryRulesRequestObject struct {
+}
+
+type ListStatutoryRulesResponseObject interface {
+	VisitListStatutoryRulesResponse(w http.ResponseWriter) error
+}
+
+type ListStatutoryRules200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListStatutoryRules200JSONResponse struct {
+	Body    StatutoryRuleList
+	Headers ListStatutoryRules200ResponseHeaders
+}
+
+func (response ListStatutoryRules200JSONResponse) VisitListStatutoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatutoryRules401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListStatutoryRules401ApplicationProblemPlusJSONResponse) VisitListStatutoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatutoryRules403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListStatutoryRules403ApplicationProblemPlusJSONResponse) VisitListStatutoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatutoryRules429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListStatutoryRules429ApplicationProblemPlusJSONResponse) VisitListStatutoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListStatutoryRulesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListStatutoryRulesdefaultApplicationProblemPlusJSONResponse) VisitListStatutoryRulesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRuleRequestObject struct {
+	Family StatutoryRuleFamilyKey `json:"family"`
+	Params ConfirmStatutoryRuleParams
+	Body   *ConfirmStatutoryRuleJSONRequestBody
+}
+
+type ConfirmStatutoryRuleResponseObject interface {
+	VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error
+}
+
+type ConfirmStatutoryRule201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ConfirmStatutoryRule201JSONResponse struct {
+	Body    StatutoryRuleFamily
+	Headers ConfirmStatutoryRule201ResponseHeaders
+}
+
+func (response ConfirmStatutoryRule201JSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRule401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryRule401ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRule403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryRule403ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRule404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryRule404ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRule409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryRule409ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRule422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryRule422ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRule429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStatutoryRule429ApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStatutoryRuledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ConfirmStatutoryRuledefaultApplicationProblemPlusJSONResponse) VisitConfirmStatutoryRuleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersionRequestObject struct {
+	Family StatutoryRuleFamilyKey `json:"family"`
+	Params AddStatutoryRuleVersionParams
+	Body   *AddStatutoryRuleVersionJSONRequestBody
+}
+
+type AddStatutoryRuleVersionResponseObject interface {
+	VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error
+}
+
+type AddStatutoryRuleVersion201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type AddStatutoryRuleVersion201JSONResponse struct {
+	Body    StatutoryRuleFamily
+	Headers AddStatutoryRuleVersion201ResponseHeaders
+}
+
+func (response AddStatutoryRuleVersion201JSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddStatutoryRuleVersion401ApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersion403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddStatutoryRuleVersion403ApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddStatutoryRuleVersion404ApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersion409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AddStatutoryRuleVersion409ApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersion422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AddStatutoryRuleVersion422ApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersion429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AddStatutoryRuleVersion429ApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddStatutoryRuleVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AddStatutoryRuleVersiondefaultApplicationProblemPlusJSONResponse) VisitAddStatutoryRuleVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -138159,12 +139824,24 @@ type StrictServerInterface interface {
 	// GetSettlementStatementPdf The settlement statement as a PDF
 	// (GET /payroll/settlements/{runId}/statement)
 	GetSettlementStatementPdf(ctx context.Context, request GetSettlementStatementPdfRequestObject) (GetSettlementStatementPdfResponseObject, error)
+	// ConfirmStatutoryFormat Confirm a statutory file format
+	// (POST /payroll/statutory-formats/{format}/confirmations)
+	ConfirmStatutoryFormat(ctx context.Context, request ConfirmStatutoryFormatRequestObject) (ConfirmStatutoryFormatResponseObject, error)
 	// GetStatutoryOutputSettings Statutory output settings
 	// (GET /payroll/statutory-output-settings)
 	GetStatutoryOutputSettings(ctx context.Context, request GetStatutoryOutputSettingsRequestObject) (GetStatutoryOutputSettingsResponseObject, error)
 	// UpdateStatutoryOutputSettings Change the statutory output settings
 	// (PUT /payroll/statutory-output-settings)
 	UpdateStatutoryOutputSettings(ctx context.Context, request UpdateStatutoryOutputSettingsRequestObject) (UpdateStatutoryOutputSettingsResponseObject, error)
+	// ListStatutoryRules The statutory rules
+	// (GET /payroll/statutory-rules)
+	ListStatutoryRules(ctx context.Context, request ListStatutoryRulesRequestObject) (ListStatutoryRulesResponseObject, error)
+	// ConfirmStatutoryRule Confirm and lock a statutory rule version
+	// (POST /payroll/statutory-rules/{family}/confirmations)
+	ConfirmStatutoryRule(ctx context.Context, request ConfirmStatutoryRuleRequestObject) (ConfirmStatutoryRuleResponseObject, error)
+	// AddStatutoryRuleVersion Add a version of a statutory rule
+	// (POST /payroll/statutory-rules/{family}/versions)
+	AddStatutoryRuleVersion(ctx context.Context, request AddStatutoryRuleVersionRequestObject) (AddStatutoryRuleVersionResponseObject, error)
 	// SetTaxDeclarationWindow Set the declaration window
 	// (PUT /payroll/tax-declaration-windows/{taxYear})
 	SetTaxDeclarationWindow(ctx context.Context, request SetTaxDeclarationWindowRequestObject) (SetTaxDeclarationWindowResponseObject, error)
@@ -148835,6 +150512,33 @@ func (sh *strictHandler) GetSettlementStatementPdf(w http.ResponseWriter, r *htt
 	}
 }
 
+// ConfirmStatutoryFormat operation middleware
+func (sh *strictHandler) ConfirmStatutoryFormat(w http.ResponseWriter, r *http.Request, format string, params ConfirmStatutoryFormatParams) {
+	var request ConfirmStatutoryFormatRequestObject
+
+	request.Format = format
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmStatutoryFormat(ctx, request.(ConfirmStatutoryFormatRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmStatutoryFormat")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmStatutoryFormatResponseObject); ok {
+		if err := validResponse.VisitConfirmStatutoryFormatResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetStatutoryOutputSettings operation middleware
 func (sh *strictHandler) GetStatutoryOutputSettings(w http.ResponseWriter, r *http.Request) {
 	var request GetStatutoryOutputSettingsRequestObject
@@ -148885,6 +150589,98 @@ func (sh *strictHandler) UpdateStatutoryOutputSettings(w http.ResponseWriter, r 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateStatutoryOutputSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateStatutoryOutputSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListStatutoryRules operation middleware
+func (sh *strictHandler) ListStatutoryRules(w http.ResponseWriter, r *http.Request) {
+	var request ListStatutoryRulesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListStatutoryRules(ctx, request.(ListStatutoryRulesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListStatutoryRules")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListStatutoryRulesResponseObject); ok {
+		if err := validResponse.VisitListStatutoryRulesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmStatutoryRule operation middleware
+func (sh *strictHandler) ConfirmStatutoryRule(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params ConfirmStatutoryRuleParams) {
+	var request ConfirmStatutoryRuleRequestObject
+
+	request.Family = family
+	request.Params = params
+
+	var body ConfirmStatutoryRuleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmStatutoryRule(ctx, request.(ConfirmStatutoryRuleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmStatutoryRule")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmStatutoryRuleResponseObject); ok {
+		if err := validResponse.VisitConfirmStatutoryRuleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddStatutoryRuleVersion operation middleware
+func (sh *strictHandler) AddStatutoryRuleVersion(w http.ResponseWriter, r *http.Request, family StatutoryRuleFamilyKey, params AddStatutoryRuleVersionParams) {
+	var request AddStatutoryRuleVersionRequestObject
+
+	request.Family = family
+	request.Params = params
+
+	var body AddStatutoryRuleVersionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddStatutoryRuleVersion(ctx, request.(AddStatutoryRuleVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddStatutoryRuleVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddStatutoryRuleVersionResponseObject); ok {
+		if err := validResponse.VisitAddStatutoryRuleVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

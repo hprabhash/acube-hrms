@@ -60,7 +60,10 @@ func (h *Handlers) GetMyGratuity(ctx context.Context, _ api.GetMyGratuityRequest
 		if err != nil {
 			return err
 		}
-		rules := statutory.Defaults()
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
 		rule, err := rules.GratuityRuleOn(on)
 		if err != nil {
 			return module.Conflict("no_gratuity_rule", "No gratuity rule is in force today.")
@@ -140,7 +143,10 @@ func (h *Handlers) EstimateMyGratuity(ctx context.Context, req api.EstimateMyGra
 			return module.Invalid("/wages", "positive", "Enter monthly wages more than zero.")
 		}
 		fixed := req.Params.FixedTerm != nil && *req.Params.FixedTerm
-		rules := statutory.Defaults()
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
 		rule, err := rules.GratuityRuleOn(on)
 		if err != nil {
 			return module.Conflict("no_gratuity_rule", "No gratuity rule is in force today.")

@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import {
+  familyKind,
+  familyTitle,
+  isLocked,
+  ruleRows,
+  statusLine,
+  tagWords,
+  validateRule,
+  versionInForce,
+  SPECS,
+  type RuleVersion,
+} from "./statutory-rules-spec";
+
+const esi = { ceiling: "21000.00", disabledCeiling: "25000.00", employeePercent: "0.75", employerPercent: "3.25" };
+const v = (from: string, rule: Record<string, unknown>, confirmed = false): RuleVersion => ({
+  effectiveFrom: from,
+  rule,
+  source: { ref: "Example", tag: "S", alternative: null },
+  origin: "default",
+  ruleSha: "a".repeat(64),
+  confirmation: confirmed ? { confirmedBy: "Meera Adviser", confirmedAt: "2026-12-20T10:00:00Z" } : null,
+});
+
+describe("statutory rule families", () => {
+  it("names each family and state", () => {
+    expect(familyKind("pt:TN-CHENNAI")).toBe("pt");
+    expect(familyTitle("pt:TN-CHENNAI")).toBe("Professional tax, Tamil Nadu (Chennai)");
+    expect(familyTitle("lwf:MH")).toBe("Labour welfare fund, Maharashtra");
+    expect(familyTitle("esi")).toBe("Employees' State Insurance (ESI)");
+    expect(familyTitle("no_pan")).toBe("Tax without a PAN");
+  });
+
+  it("says who confirmed a version, or that it awaits the adviser", () => {
+    expect(statusLine(v("2025-11-21", esi))).toBe("Owner-approved; awaiting adviser confirmation");
+    expect(statusLine(v("2025-11-21", esi, true))).toBe("Confirmed by Meera Adviser on 20 Dec 2026");
+    expect(tagWords("C")).toBe("Sources conflict");
+    expect(tagWords("P")).toBe("Primary source read");
+  });
+
+  it("finds the version in force on a day", () => {
+    const list = [v("2025-11-21", esi), v("2027-04-01", { ...esi, ceiling: "22000.00" })];
+    expect(versionInForce(list, "2026-12-20")?.effectiveFrom).toBe("2025-11-21");
+    expect(versionInForce(list, "2027-04-01")?.effectiveFrom).toBe("2027-04-01");
+    expect(versionInForce(list, "2025-01-01")).toBeUndefined();
+    expect(isLocked(list)).toBe(false);
+    expect(isLocked([v("2025-11-21", esi, true)])).toBe(true);
+  });
+
+  it("shows a rule's values in words", () => {
+    const rows = ruleRows("esi", esi);
+    expect(rows).toContainEqual(["Wage ceiling", "₹21,000 a month"]);
+    expect(rows).toContainEqual(["Employee contribution", "0.75%"]);
+    const pt = ruleRows("pt:MH", {
+      halfYearly: false,
+      bands: [
+        { above: "7500.00", tax: "175.00" },
+        { above: "10000.00", tax: "200.00", february: "300.00" },
+      ],
+      exemptAge: 65,
+      exempt: ["armed_forces"],
+    });
+    expect(pt).toContainEqual(["Bands", "Above ₹7,500: ₹175; above ₹10,000: ₹200 (February ₹300)"]);
+    expect(pt).toContainEqual(["Exempt from age", "65"]);
+    expect(pt).toContainEqual(["Exempt classes", "Members of the armed forces"]);
+    expect(ruleRows("lwf:MH", { months: [6, 12], employee: "25.00", employer: "75.00" })).toContainEqual([
+      "Deducted in",
+      "June, December",
+    ]);
+  });
+
+  it("checks a rule before it is sent", () => {
+    expect(validateRule("esi", esi)).toEqual({});
+    expect(validateRule("esi", { ...esi, ceiling: "21,000" })).toEqual({ ceiling: "Enter rupees, like 21000.00." });
+    expect(validateRule("esi", { ...esi, employeePercent: "100.5" })).toEqual({
+      employeePercent: "Enter a percentage from 0 to 100, like 0.75.",
+    });
+    expect(
+      validateRule("pt:KA", {
+        halfYearly: false,
+        bands: [
+          { above: "25000.00", tax: "200.00" },
+          { above: "100.00", tax: "1.00" },
+        ],
+        exemptAge: 0,
+        exempt: [],
+      }),
+    ).toEqual({ "bands.1.above": "Each band starts above the one before." });
+    expect(validateRule("lwf:MH", { months: [], employee: "25.00", employer: "75.00" })).toEqual({
+      months: "Choose at least one month.",
+    });
+    expect(validateRule("gratuity", { daysPerYear: 15, divisor: 0, minYears: 5, fixedTermMinYears: 1, ceiling: "2000000.00", taxFreeCap: "2000000.00" })).toEqual({
+      divisor: "Enter a whole number from 1 to 31.",
+    });
+  });
+
+  it("has a field for every value of every family", () => {
+    for (const kind of Object.keys(SPECS)) expect(SPECS[kind as keyof typeof SPECS].fields.length).toBeGreaterThan(0);
+  });
+});

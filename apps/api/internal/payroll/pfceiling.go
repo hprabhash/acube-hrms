@@ -36,7 +36,11 @@ func payrollRules(ctx context.Context, tx db.Tx) (*statutory.Rules, error) {
 	if err != nil {
 		return nil, err
 	}
-	return statutory.Defaults().WithPFCeiling(*from, c, companyCeilingSource)
+	rules, err := companyRules(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	return rules.WithPFCeiling(*from, c, companyCeilingSource)
 }
 
 // The range the PF wage ceiling setting takes (IMP-187; an agent default, provisional): whole rupees, and
@@ -84,11 +88,15 @@ func pfCeilingChange(ctx context.Context, tx db.Tx, in api.StatutoryOutputSettin
 		return nil, nil, nil
 	}
 	if closed != nil {
-		before, err := statutory.Defaults().WithPFCeiling(currentFrom, was, companyCeilingSource)
+		rules, err := companyRules(ctx, tx)
 		if err != nil {
 			return nil, nil, err
 		}
-		after, err := statutory.Defaults().WithPFCeiling(from, ceiling, companyCeilingSource)
+		before, err := rules.WithPFCeiling(currentFrom, was, companyCeilingSource)
+		if err != nil {
+			return nil, nil, err
+		}
+		after, err := rules.WithPFCeiling(from, ceiling, companyCeilingSource)
 		if err != nil {
 			return nil, nil, err
 		}

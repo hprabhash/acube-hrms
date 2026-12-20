@@ -671,6 +671,14 @@ paths:
     $ref: paths/statutory-outputs.yaml#/form130-draft
   /payroll/statutory-output-settings:
     $ref: paths/statutory-outputs.yaml#/settings
+  /payroll/statutory-rules:
+    $ref: paths/statutory-rules.yaml#/rules
+  /payroll/statutory-rules/{family}/versions:
+    $ref: paths/statutory-rules.yaml#/versions
+  /payroll/statutory-rules/{family}/confirmations:
+    $ref: paths/statutory-rules.yaml#/confirmations
+  /payroll/statutory-formats/{format}/confirmations:
+    $ref: paths/statutory-rules.yaml#/formatConfirmations
   /payroll/settlements:
     $ref: paths/settlements.yaml#/settlements
   /payroll/settlements/{runId}:
@@ -1078,6 +1086,11 @@ x-acube-permission-catalogue:
     {
       description: "Keep the company's payroll settings and salary components, all branches (IMP-078, provisional name). Sensitive.",
       matrix: "Payroll settings (V E a)",
+    }
+  payroll.statutory.confirm:
+    {
+      description: "Confirm and lock the statutory payroll rules as the company's payroll adviser; while a rule family is locked, only this permission changes it, and its changes are recorded as confirmed (owner decision D-10). No default role uses it. Sensitive.",
+      matrix: "Payroll: statutory rules confirmation (A for a payroll adviser)",
     }
   payroll.salary.view:
     {

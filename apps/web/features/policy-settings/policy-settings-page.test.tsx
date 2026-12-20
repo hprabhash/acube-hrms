@@ -46,7 +46,7 @@ describe("PolicySettingsPage", () => {
     expect(within(a).getByText("Not locked")).toBeTruthy();
     expect(within(a).getByRole("link", { name: "Open settings" }).getAttribute("href")).toBe("/hr/attendance?tab=shifts");
     const p = card("Payroll settings and salary components");
-    expect(within(p).getByText("Provisional: CA to confirm")).toBeTruthy();
+    expect(within(p).getByText("Owner-approved; awaiting adviser confirmation")).toBeTruthy();
     expect(within(p).getByText("From the start")).toBeTruthy();
     expect(within(p).getByText("Default, not changed by anyone in the company")).toBeTruthy();
     // An area with no screen has no link.

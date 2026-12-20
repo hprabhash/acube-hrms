@@ -28,7 +28,7 @@ test("the administrator locks an area with a reason, sees its owners refused, an
   const main = page.getByRole("main");
 
   const payroll = main.getByRole("article", { name: "Payroll settings and salary components" });
-  await expect(payroll).toContainText("Provisional: CA to confirm", { timeout: 15_000 });
+  await expect(payroll).toContainText("Owner-approved; awaiting adviser confirmation", { timeout: 15_000 });
   const helpdesk = main.getByRole("article", { name: "Help desk" });
   await expect(helpdesk).toContainText("Not locked");
 

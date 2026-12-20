@@ -65,7 +65,7 @@ StatutoryFile:
       description: The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format).
 StatutoryFormat:
   type: object
-  required: [key, name, source, tag, provisional, unverified]
+  required: [key, name, source, tag, provisional, unverified, confirmation]
   properties:
     key:
       type: string
@@ -80,12 +80,19 @@ StatutoryFormat:
       description: P primary text read; S secondary only; K known, not re-read; C sources conflict or part unverified.
     provisional:
       type: boolean
-      description: Always true until the owner's CA confirms the format.
+      description: >-
+        True until the company's payroll adviser confirms the format (D-10): owner-approved, awaiting
+        adviser confirmation.
     unverified:
       type: array
       items:
         type: string
       description: What could not be verified from an official source.
+    confirmation:
+      description: Who confirmed the format for the company and when; null while it awaits the adviser.
+      oneOf:
+        - $ref: "./statutory-rules.yaml#/StatutoryRuleConfirmation"
+        - type: "null"
 StatutoryWarning:
   type: object
   required: [code, employeeCode, message]

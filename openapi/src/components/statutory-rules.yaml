@@ -1,0 +1,380 @@
+# Statutory rules (Z-20; owner decision D-10, 2026-12-20; BR-PAY-001, BR-TAX-001, BR-GRT-001). Every
+# statutory value the payroll uses, by rule family (EPF, ESI, professional tax by state, labour
+# welfare fund by state, gratuity, bonus, income tax, the rate without a PAN), each a list of dated
+# versions with its source and reliability tag. The researched values the owner approved are the
+# defaults; a company changes a value by adding a version, never inside a closed payroll month. A
+# payroll adviser (payroll.statutory.confirm) confirms and locks each version; until then it is
+# "Owner-approved; awaiting adviser confirmation". No compliance is claimed.
+StatutoryRuleFamilyKey:
+  type: string
+  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
+  maxLength: 40
+  description: >-
+    The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS,
+    TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+StatutoryRuleTag:
+  type: string
+  enum: [P, S, K, C]
+  x-enum-varnames: [RuleTagPrimary, RuleTagSecondary, RuleTagKnown, RuleTagConflict]
+  description: >-
+    How well the value is sourced: P read in a primary text; S secondary sources only; K the statute
+    as known, not re-read; C sources conflict (the other reading is given).
+StatutoryRuleList:
+  type: object
+  required: [data, formats, closedThrough, canEdit, canConfirm]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/StatutoryRuleFamily"
+    formats:
+      type: array
+      description: >-
+        The statutory files the product writes, each with its source and whether the company's payroll
+        adviser has confirmed it (KL-153). The formats are the product's; only the confirmation is the
+        company's.
+      items:
+        $ref: "./statutory-outputs.yaml#/StatutoryFormat"
+    closedThrough:
+      type: [string, "null"]
+      format: date
+      description: >-
+        The last day of the latest approved or disbursed regular payroll month; a new version must
+        start after it, so closed runs keep the rules they used. Null when nothing is closed.
+    canEdit:
+      type: boolean
+      description: >-
+        Whether the caller may add a version to a family nobody has confirmed yet (payroll settings
+        across all branches, or the adviser's permission).
+    canConfirm:
+      type: boolean
+      description: Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches).
+StatutoryRuleFamily:
+  type: object
+  required: [family, locked, versions]
+  properties:
+    family:
+      $ref: "#/StatutoryRuleFamilyKey"
+    locked:
+      type: boolean
+      description: >-
+        Whether an adviser has confirmed a version of this family: then only an adviser may add a
+        version, and theirs is recorded as confirmed.
+    versions:
+      type: array
+      description: Every version, oldest first.
+      items:
+        $ref: "#/StatutoryRuleVersion"
+StatutoryRuleVersion:
+  type: object
+  required: [effectiveFrom, rule, source, origin, ruleSha, confirmation]
+  properties:
+    effectiveFrom:
+      type: string
+      format: date
+    rule:
+      $ref: "#/StatutoryRule"
+    source:
+      $ref: "#/StatutoryRuleSource"
+    origin:
+      type: string
+      enum: [default, company]
+      x-enum-varnames: [RuleOriginDefault, RuleOriginCompany]
+      description: default, the owner-approved researched value; company, a version the company added.
+    ruleSha:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: The SHA-256 of the rule's canonical JSON; a confirmation names it.
+    confirmation:
+      oneOf:
+        - $ref: "#/StatutoryRuleConfirmation"
+        - type: "null"
+      description: The adviser's confirmation of this exact rule; null while it awaits one.
+StatutoryRuleSource:
+  type: object
+  additionalProperties: false
+  required: [ref, tag]
+  properties:
+    ref:
+      type: string
+      minLength: 1
+      maxLength: 2000
+      description: Where the value comes from (the notification, section or page read).
+    tag:
+      $ref: "#/StatutoryRuleTag"
+    alternative:
+      type: [string, "null"]
+      maxLength: 2000
+      description: For tag C only, the other reading.
+StatutoryRuleConfirmation:
+  type: object
+  required: [confirmedBy, confirmedAt]
+  properties:
+    confirmedBy:
+      type: string
+      maxLength: 200
+      description: The adviser's display name.
+    confirmedAt:
+      type: string
+      format: date-time
+StatutoryRuleVersionCreate:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, rule, source, reason]
+  properties:
+    effectiveFrom:
+      type: string
+      format: date
+      description: The first day it applies; after the last closed payroll month.
+    rule:
+      $ref: "#/StatutoryRule"
+    source:
+      $ref: "#/StatutoryRuleSource"
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Why the value changes; kept in the audit log.
+StatutoryRuleConfirm:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, ruleSha]
+  properties:
+    effectiveFrom:
+      type: string
+      format: date
+    ruleSha:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: The fingerprint of the rule the adviser read; a version changed meanwhile is not confirmed (409 changed).
+StatutoryRule:
+  description: The family's rule. Amounts are rupees and rates percentages, as decimal strings.
+  oneOf:
+    - $ref: "#/PfRule"
+    - $ref: "#/EsiRule"
+    - $ref: "#/PtRule"
+    - $ref: "#/LwfRule"
+    - $ref: "#/GratuityRule"
+    - $ref: "#/BonusRule"
+    - $ref: "#/TaxRule"
+    - $ref: "#/NoPanRule"
+Rupees:
+  $ref: "./payroll.yaml#/Rupees"
+Percent:
+  $ref: "./payroll.yaml#/Percent"
+PfRule:
+  type: object
+  additionalProperties: false
+  required: [ceiling, employeePercent, employerPercent, epsPercent, edliPercent, adminPercent, adminMinimum, govtEpsCeiling]
+  properties:
+    ceiling:
+      $ref: "#/Rupees"
+      description: >-
+        The EPF, EPS and EDLI wage ceiling a month. The company's ceiling setting under Statutory
+        outputs (IMP-187) applies over it from its own date.
+    employeePercent:
+      $ref: "#/Percent"
+    employerPercent:
+      $ref: "#/Percent"
+      description: The employer's whole share, EPS included.
+    epsPercent:
+      $ref: "#/Percent"
+    edliPercent:
+      $ref: "#/Percent"
+    adminPercent:
+      $ref: "#/Percent"
+    adminMinimum:
+      $ref: "#/Rupees"
+    govtEpsCeiling:
+      $ref: "#/Rupees"
+      description: The wage limit of the Central Government's EPS contribution; for reconciliation only.
+EsiRule:
+  type: object
+  additionalProperties: false
+  required: [ceiling, disabledCeiling, employeePercent, employerPercent]
+  properties:
+    ceiling:
+      $ref: "#/Rupees"
+    disabledCeiling:
+      $ref: "#/Rupees"
+      description: The ceiling for a person with a disability; not below the ceiling.
+    employeePercent:
+      $ref: "#/Percent"
+    employerPercent:
+      $ref: "#/Percent"
+PtBand:
+  type: object
+  additionalProperties: false
+  required: [above, tax]
+  properties:
+    above:
+      $ref: "#/Rupees"
+      description: The band applies to income above this.
+    tax:
+      $ref: "#/Rupees"
+      description: The tax for the period.
+    february:
+      $ref: "#/Rupees"
+      description: The February tax, when it differs.
+PtRule:
+  type: object
+  additionalProperties: false
+  required: [halfYearly, bands, exemptAge, exempt]
+  properties:
+    halfYearly:
+      type: boolean
+      description: Levied on half-yearly income.
+    bands:
+      type: array
+      minItems: 1
+      maxItems: 30
+      description: Each band starts above the one before.
+      items:
+        $ref: "#/PtBand"
+    women:
+      type: array
+      minItems: 1
+      maxItems: 30
+      description: The women's table, when the state has one.
+      items:
+        $ref: "#/PtBand"
+    exemptAge:
+      type: integer
+      minimum: 0
+      maximum: 120
+      description: Persons of this age or over are exempt; 0 when the law has no such rule.
+    exempt:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items:
+        type: string
+        enum: [armed_forces, disability, disability_guardian]
+LwfRule:
+  type: object
+  additionalProperties: false
+  required: [months, employee, employer]
+  properties:
+    months:
+      type: array
+      minItems: 1
+      maxItems: 12
+      description: The wage months the contribution is deducted from, 1 to 12, in order.
+      items:
+        type: integer
+        minimum: 1
+        maximum: 12
+    employee:
+      $ref: "#/Rupees"
+    employer:
+      $ref: "#/Rupees"
+GratuityRule:
+  type: object
+  additionalProperties: false
+  required: [daysPerYear, divisor, minYears, fixedTermMinYears, ceiling, taxFreeCap]
+  properties:
+    daysPerYear:
+      type: integer
+      minimum: 1
+      maximum: 366
+    divisor:
+      type: integer
+      minimum: 1
+      maximum: 31
+    minYears:
+      type: integer
+      minimum: 0
+      maximum: 50
+    fixedTermMinYears:
+      type: integer
+      minimum: 0
+      maximum: 50
+    ceiling:
+      $ref: "#/Rupees"
+    taxFreeCap:
+      $ref: "#/Rupees"
+BonusRule:
+  type: object
+  additionalProperties: false
+  required: [eligibleWageLimit, calculationFloor, minPercent, maxPercent]
+  properties:
+    eligibleWageLimit:
+      $ref: "#/Rupees"
+    calculationFloor:
+      $ref: "#/Rupees"
+    minPercent:
+      $ref: "#/Percent"
+    maxPercent:
+      $ref: "#/Percent"
+TaxSlab:
+  type: object
+  additionalProperties: false
+  required: [above, percent]
+  properties:
+    above:
+      $ref: "#/Rupees"
+    percent:
+      $ref: "#/Percent"
+TaxSlabs:
+  type: array
+  minItems: 1
+  maxItems: 20
+  items:
+    $ref: "#/TaxSlab"
+TaxRegimeRule:
+  type: object
+  additionalProperties: false
+  required: [standardDeduction, slabs, rebateLimit, rebateMax, rebateMarginal, surchargeCapPercent, allowsDeductions, allowsProfessionalTax]
+  properties:
+    standardDeduction:
+      $ref: "#/Rupees"
+    slabs:
+      $ref: "#/TaxSlabs"
+    seniorSlabs:
+      $ref: "#/TaxSlabs"
+    superSeniorSlabs:
+      $ref: "#/TaxSlabs"
+    rebateLimit:
+      $ref: "#/Rupees"
+    rebateMax:
+      $ref: "#/Rupees"
+    rebateMarginal:
+      type: boolean
+    surchargeCapPercent:
+      $ref: "#/Percent"
+      description: The surcharge cap; 0.00 for none.
+    allowsDeductions:
+      type: boolean
+    allowsProfessionalTax:
+      type: boolean
+TaxRule:
+  type: object
+  additionalProperties: false
+  required: [new, old, surcharge, cessPercent, cap80c, capHomeLoan, cap80dSelf, cap80dSenior]
+  properties:
+    new:
+      $ref: "#/TaxRegimeRule"
+    old:
+      $ref: "#/TaxRegimeRule"
+    surcharge:
+      type: array
+      maxItems: 20
+      items:
+        $ref: "#/TaxSlab"
+    cessPercent:
+      $ref: "#/Percent"
+    cap80c:
+      $ref: "#/Rupees"
+    capHomeLoan:
+      $ref: "#/Rupees"
+    cap80dSelf:
+      $ref: "#/Rupees"
+    cap80dSenior:
+      $ref: "#/Rupees"
+NoPanRule:
+  type: object
+  additionalProperties: false
+  required: [percent]
+  properties:
+    percent:
+      $ref: "#/Percent"

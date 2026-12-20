@@ -26,7 +26,8 @@ GROUPS = [
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
-     "payroll_bank_advice_payments statutory_output_settings"),
+     "payroll_bank_advice_payments statutory_output_settings statutory_rule_versions statutory_rule_confirmations "
+     "statutory_format_confirmations"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events"),
     ("Loans and advances", "loan_settings employee_loans payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
@@ -64,6 +65,7 @@ _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
+    "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "
     "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}

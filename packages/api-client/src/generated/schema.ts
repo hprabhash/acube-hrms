@@ -6218,6 +6218,29 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/statutory-formats/{format}/confirmations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The format's key, as the statutory output settings list it. */
+                readonly format: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm a statutory file format
+         * @description A payroll adviser confirms that a statutory file the product writes matches what the company files (KL-153; D-10). Once per format key: 409 already_confirmed. A changed layout gets a new key and needs a new confirmation. The files keep their "Verify before filing" mark.
+         */
+        readonly post: operations["confirmStatutoryFormat"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/statutory-output-settings": {
         readonly parameters: {
             readonly query?: never;
@@ -6236,6 +6259,72 @@ export type paths = {
          */
         readonly put: operations["updateStatutoryOutputSettings"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/statutory-rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The statutory rules
+         * @description Every statutory rule family with its versions, each with its date, source, reliability tag and whether a payroll adviser has confirmed it (D-10). A version nobody has confirmed is owner-approved and awaits the adviser's confirmation; no compliance is claimed. Defaults are the researched values the owner approved (PAYROLL_STATUTORY_SOURCES.md); a company version of the same date replaces a default.
+         */
+        readonly get: operations["listStatutoryRules"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/statutory-rules/{family}/confirmations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The rule family, such as esi or pt:MH (URL-encoded). */
+                readonly family: components["schemas"]["StatutoryRuleFamilyKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm and lock a statutory rule version
+         * @description A payroll adviser confirms the version in force from a date (D-10), naming the fingerprint of the rule they read: a version changed meanwhile is 409 changed, one already confirmed 409 already_confirmed, an unknown date 404. The family is then locked: only an adviser may change it.
+         */
+        readonly post: operations["confirmStatutoryRule"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/statutory-rules/{family}/versions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The rule family, such as esi or pt:MH (URL-encoded). */
+                readonly family: components["schemas"]["StatutoryRuleFamilyKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a version of a statutory rule
+         * @description A new version of the family from its date (D-10), with its source, reliability tag (C needs the other reading) and the reason. A version of a date that already has one replaces it for the company. The date must fall after the last closed payroll month (409 closed_period), so closed runs keep their rules; the same rule again is 409 no_change; a rule not valid for its family is 422. While the family is locked (an adviser confirmed a version) only an adviser may add one, and theirs is recorded as confirmed (403 otherwise).
+         */
+        readonly post: operations["addStatutoryRuleVersion"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9426,6 +9515,12 @@ export type components = {
             /** @default false */
             readonly makePrimary?: boolean;
         };
+        readonly BonusRule: {
+            readonly calculationFloor: components["schemas"]["Rupees"];
+            readonly eligibleWageLimit: components["schemas"]["Rupees"];
+            readonly maxPercent: components["schemas"]["Percent-2"];
+            readonly minPercent: components["schemas"]["Percent-2"];
+        };
         readonly Branch: {
             readonly city: string | null;
             readonly code: components["schemas"]["OrgCode"];
@@ -10355,6 +10450,13 @@ export type components = {
             /** @description The company's former employees, latest first (at most 1000), to choose whom a request is about. */
             readonly formerEmployees: readonly components["schemas"]["ErasurePerson"][];
         };
+        readonly EsiRule: {
+            readonly ceiling: components["schemas"]["Rupees"];
+            /** @description The ceiling for a person with a disability; not below the ceiling. */
+            readonly disabledCeiling: components["schemas"]["Rupees"];
+            readonly employeePercent: components["schemas"]["Percent-2"];
+            readonly employerPercent: components["schemas"]["Percent-2"];
+        };
         /** @description An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers. */
         readonly Exit: components["schemas"]["ExitSummary"] & {
             /** Format: date-time */
@@ -10747,6 +10849,14 @@ export type components = {
             readonly wages: components["schemas"]["Rupees"];
             /** @description Completed years, a part above six months counted as a year. */
             readonly yearsCounted: number;
+        };
+        readonly GratuityRule: {
+            readonly ceiling: components["schemas"]["Rupees"];
+            readonly daysPerYear: number;
+            readonly divisor: number;
+            readonly fixedTermMinYears: number;
+            readonly minYears: number;
+            readonly taxFreeCap: components["schemas"]["Rupees"];
         };
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
@@ -11438,6 +11548,12 @@ export type components = {
         readonly LossOfPayWrite: {
             readonly days: number;
         };
+        readonly LwfRule: {
+            readonly employee: components["schemas"]["Rupees"];
+            readonly employer: components["schemas"]["Rupees"];
+            /** @description The wage months the contribution is deducted from, 1 to 12, in order. */
+            readonly months: readonly number[];
+        };
         /** @enum {string|null} */
         readonly LwfState: "MH" | "KA" | "TS" | "TN" | null;
         readonly MasterList: {
@@ -11796,6 +11912,9 @@ export type components = {
         };
         readonly NightSafeguardsPut: {
             readonly items: readonly components["schemas"]["SafeguardItem"][];
+        };
+        readonly NoPanRule: {
+            readonly percent: components["schemas"]["Percent-2"];
         };
         readonly Notification: {
             readonly body: string | null;
@@ -12647,6 +12766,19 @@ export type components = {
             /** @description The part's EPF wages, as this line charged them, rounded to the paisa. */
             readonly wages: components["schemas"]["Rupees"];
         };
+        readonly PfRule: {
+            readonly adminMinimum: components["schemas"]["Rupees"];
+            readonly adminPercent: components["schemas"]["Percent-2"];
+            /** @description The EPF, EPS and EDLI wage ceiling a month. The company's ceiling setting under Statutory outputs (IMP-187) applies over it from its own date. */
+            readonly ceiling: components["schemas"]["Rupees"];
+            readonly edliPercent: components["schemas"]["Percent-2"];
+            readonly employeePercent: components["schemas"]["Percent-2"];
+            /** @description The employer's whole share, EPS included. */
+            readonly employerPercent: components["schemas"]["Percent-2"];
+            readonly epsPercent: components["schemas"]["Percent-2"];
+            /** @description The wage limit of the Central Government's EPS contribution; for reconciliation only. */
+            readonly govtEpsCeiling: components["schemas"]["Rupees"];
+        };
         /** @description The PF wages the line charged (IMP-187): EPF, EPS and EDLI wages after the ceiling, and the base of the Central Government's 1.16% EPS contribution (wages up to Rs 15,000, G.S.R. 890(E); for reconciliation only, never charged; null on a line computed before IMP-187). In a month whose wage ceiling changed, parts gives each side of the change (September 2026: 1-16 Sep at Rs 15,000 ×16/30 and 17-30 Sep at Rs 25,000 ×14/30, EPFO FAQ Q7); empty when one ceiling covered the month or for a line computed before IMP-187. Provisional; CA to confirm. */
         readonly PfWages: {
             readonly edli: components["schemas"]["Rupees"];
@@ -13350,6 +13482,14 @@ export type components = {
          * @enum {string}
          */
         readonly ProjectStatus: "active" | "on_hold" | "closed";
+        readonly PtBand: {
+            /** @description The band applies to income above this. */
+            readonly above: components["schemas"]["Rupees"];
+            /** @description The February tax, when it differs. */
+            readonly february?: components["schemas"]["Rupees"];
+            /** @description The tax for the period. */
+            readonly tax: components["schemas"]["Rupees"];
+        };
         /**
          * @description The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
          * @enum {string|null}
@@ -13357,6 +13497,17 @@ export type components = {
         readonly PtCode: "MH" | "KA" | "TS" | "TN-CHENNAI" | "GJ" | "WB" | null;
         /** @enum {string|null} */
         readonly PtExemptionClass: "armed_forces" | "disability" | "disability_guardian" | null;
+        readonly PtRule: {
+            /** @description Each band starts above the one before. */
+            readonly bands: readonly components["schemas"]["PtBand"][];
+            readonly exempt: readonly ("armed_forces" | "disability" | "disability_guardian")[];
+            /** @description Persons of this age or over are exempt; 0 when the law has no such rule. */
+            readonly exemptAge: number;
+            /** @description Levied on half-yearly income. */
+            readonly halfYearly: boolean;
+            /** @description The women's table, when the state has one. */
+            readonly women?: readonly components["schemas"]["PtBand"][];
+        };
         /**
          * @description The professional tax statement's period on the register (IMP-191): by_amount (quarterly where the month's tax is at or below the threshold, else monthly; Karnataka s.6A(1), the default), monthly or quarterly. A quarterly statement is due 20 days after the quarter ends.
          * @enum {string}
@@ -14465,10 +14616,12 @@ export type components = {
             readonly warnings: readonly components["schemas"]["StatutoryWarning"][];
         };
         readonly StatutoryFormat: {
+            /** @description Who confirmed the format for the company and when; null while it awaits the adviser. */
+            readonly confirmation: components["schemas"]["StatutoryRuleConfirmation"] | null;
             /** @enum {string} */
             readonly key: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
             readonly name: string;
-            /** @description Always true until the owner's CA confirms the format. */
+            /** @description True until the company's payroll adviser confirms the format (D-10): owner-approved, awaiting adviser confirmation. */
             readonly provisional: boolean;
             readonly source: string;
             /**
@@ -14519,6 +14672,81 @@ export type components = {
             readonly pfWageCeilingFrom?: string;
             readonly ptQuarterlyThreshold?: components["schemas"]["Rupees"];
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
+        };
+        /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"];
+        readonly StatutoryRuleConfirm: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            /** @description The fingerprint of the rule the adviser read; a version changed meanwhile is not confirmed (409 changed). */
+            readonly ruleSha: string;
+        };
+        readonly StatutoryRuleConfirmation: {
+            /** Format: date-time */
+            readonly confirmedAt: string;
+            /** @description The adviser's display name. */
+            readonly confirmedBy: string;
+        };
+        readonly StatutoryRuleFamily: {
+            readonly family: components["schemas"]["StatutoryRuleFamilyKey"];
+            /** @description Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed. */
+            readonly locked: boolean;
+            /** @description Every version, oldest first. */
+            readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
+        };
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        readonly StatutoryRuleFamilyKey: string;
+        readonly StatutoryRuleList: {
+            /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */
+            readonly canConfirm: boolean;
+            /** @description Whether the caller may add a version to a family nobody has confirmed yet (payroll settings across all branches, or the adviser's permission). */
+            readonly canEdit: boolean;
+            /**
+             * Format: date
+             * @description The last day of the latest approved or disbursed regular payroll month; a new version must start after it, so closed runs keep the rules they used. Null when nothing is closed.
+             */
+            readonly closedThrough: string | null;
+            readonly data: readonly components["schemas"]["StatutoryRuleFamily"][];
+            /** @description The statutory files the product writes, each with its source and whether the company's payroll adviser has confirmed it (KL-153). The formats are the product's; only the confirmation is the company's. */
+            readonly formats: readonly components["schemas"]["StatutoryFormat"][];
+        };
+        readonly StatutoryRuleSource: {
+            /** @description For tag C only, the other reading. */
+            readonly alternative?: string | null;
+            /** @description Where the value comes from (the notification, section or page read). */
+            readonly ref: string;
+            readonly tag: components["schemas"]["StatutoryRuleTag"];
+        };
+        /**
+         * @description How well the value is sourced: P read in a primary text; S secondary sources only; K the statute as known, not re-read; C sources conflict (the other reading is given).
+         * @enum {string}
+         */
+        readonly StatutoryRuleTag: "P" | "S" | "K" | "C";
+        readonly StatutoryRuleVersion: {
+            /** @description The adviser's confirmation of this exact rule; null while it awaits one. */
+            readonly confirmation: components["schemas"]["StatutoryRuleConfirmation"] | null;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            /**
+             * @description default, the owner-approved researched value; company, a version the company added.
+             * @enum {string}
+             */
+            readonly origin: "default" | "company";
+            readonly rule: components["schemas"]["StatutoryRule"];
+            /** @description The SHA-256 of the rule's canonical JSON; a confirmation names it. */
+            readonly ruleSha: string;
+            readonly source: components["schemas"]["StatutoryRuleSource"];
+        };
+        readonly StatutoryRuleVersionCreate: {
+            /**
+             * Format: date
+             * @description The first day it applies; after the last closed payroll month.
+             */
+            readonly effectiveFrom: string;
+            /** @description Why the value changes; kept in the audit log. */
+            readonly reason: string;
+            readonly rule: components["schemas"]["StatutoryRule"];
+            readonly source: components["schemas"]["StatutoryRuleSource"];
         };
         readonly StatutoryWarning: {
             /** @enum {string} */
@@ -14822,6 +15050,34 @@ export type components = {
             readonly tax: components["schemas"]["Rupees"];
             readonly taxable: components["schemas"]["Rupees"];
         };
+        readonly TaxRegimeRule: {
+            readonly allowsDeductions: boolean;
+            readonly allowsProfessionalTax: boolean;
+            readonly rebateLimit: components["schemas"]["Rupees"];
+            readonly rebateMarginal: boolean;
+            readonly rebateMax: components["schemas"]["Rupees"];
+            readonly seniorSlabs?: components["schemas"]["TaxSlabs"];
+            readonly slabs: components["schemas"]["TaxSlabs"];
+            readonly standardDeduction: components["schemas"]["Rupees"];
+            readonly superSeniorSlabs?: components["schemas"]["TaxSlabs"];
+            /** @description The surcharge cap; 0.00 for none. */
+            readonly surchargeCapPercent: components["schemas"]["Percent-2"];
+        };
+        readonly TaxRule: {
+            readonly cap80c: components["schemas"]["Rupees"];
+            readonly cap80dSelf: components["schemas"]["Rupees"];
+            readonly cap80dSenior: components["schemas"]["Rupees"];
+            readonly capHomeLoan: components["schemas"]["Rupees"];
+            readonly cessPercent: components["schemas"]["Percent-2"];
+            readonly new: components["schemas"]["TaxRegimeRule"];
+            readonly old: components["schemas"]["TaxRegimeRule"];
+            readonly surcharge: readonly components["schemas"]["TaxSlab"][];
+        };
+        readonly TaxSlab: {
+            readonly above: components["schemas"]["Rupees"];
+            readonly percent: components["schemas"]["Percent-2"];
+        };
+        readonly TaxSlabs: readonly components["schemas"]["TaxSlab"][];
         /**
          * @description How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
          * @enum {string}
@@ -34547,7 +34803,8 @@ export interface operations {
                      *         "provisional": true,
                      *         "unverified": [
                      *           "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *         ]
+                     *         ],
+                     *         "confirmation": null
                      *       },
                      *       "rows": 1,
                      *       "warnings": [],
@@ -36175,7 +36432,8 @@ export interface operations {
                      *         "provisional": true,
                      *         "unverified": [
                      *           "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *         ]
+                     *         ],
+                     *         "confirmation": null
                      *       },
                      *       "rows": 1,
                      *       "warnings": [
@@ -36253,7 +36511,8 @@ export interface operations {
                      *         "provisional": true,
                      *         "unverified": [
                      *           "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *         ]
+                     *         ],
+                     *         "confirmation": null
                      *       },
                      *       "rows": 1,
                      *       "warnings": [],
@@ -36325,7 +36584,8 @@ export interface operations {
                      *         "provisional": true,
                      *         "unverified": [
                      *           "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *         ]
+                     *         ],
+                     *         "confirmation": null
                      *       },
                      *       "rows": 1,
                      *       "warnings": [],
@@ -37021,7 +37281,8 @@ export interface operations {
                      *         "provisional": true,
                      *         "unverified": [
                      *           "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *         ]
+                     *         ],
+                     *         "confirmation": null
                      *       },
                      *       "rows": 1,
                      *       "warnings": [],
@@ -39010,6 +39271,55 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly confirmStatutoryFormat: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                /** @description The format's key, as the statutory output settings list it. */
+                readonly format: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The format, now confirmed. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "key": "epfo_ecr_2_0",
+                     *       "name": "EPFO ECR 2.0, regular return, member lines",
+                     *       "source": "EPFO, Introduction: Electronic Challan cum Return Version II (epfindia.gov.in)",
+                     *       "tag": "C",
+                     *       "provisional": false,
+                     *       "unverified": [
+                     *         "the #~# separator and no header line"
+                     *       ],
+                     *       "confirmation": {
+                     *         "confirmedBy": "Arun Adviser",
+                     *         "confirmedAt": "2026-12-20T10:00:00Z"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFormat"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getStatutoryOutputSettings: {
         readonly parameters: {
             readonly query?: never;
@@ -39045,7 +39355,8 @@ export interface operations {
                      *           "provisional": true,
                      *           "unverified": [
                      *             "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *           ]
+                     *           ],
+                     *           "confirmation": null
                      *         }
                      *       ],
                      *       "source": "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm",
@@ -39109,7 +39420,8 @@ export interface operations {
                      *           "provisional": true,
                      *           "unverified": [
                      *             "the #~# separator and no header line (official file-structure PDF not reachable)"
-                     *           ]
+                     *           ],
+                     *           "confirmation": null
                      *         }
                      *       ],
                      *       "source": "Company setting",
@@ -39126,6 +39438,213 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listStatutoryRules: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The rules. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "family": "esi",
+                     *           "locked": false,
+                     *           "versions": [
+                     *             {
+                     *               "effectiveFrom": "2025-11-21",
+                     *               "rule": {
+                     *                 "ceiling": "21000.00",
+                     *                 "disabledCeiling": "25000.00",
+                     *                 "employeePercent": "0.75",
+                     *                 "employerPercent": "3.25"
+                     *               },
+                     *               "source": {
+                     *                 "ref": "ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (secondary)",
+                     *                 "tag": "S",
+                     *                 "alternative": null
+                     *               },
+                     *               "origin": "default",
+                     *               "ruleSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *               "confirmation": null
+                     *             }
+                     *           ]
+                     *         }
+                     *       ],
+                     *       "formats": [],
+                     *       "closedThrough": "2026-11-30",
+                     *       "canEdit": true,
+                     *       "canConfirm": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryRuleList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly confirmStatutoryRule: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                /** @description The rule family, such as esi or pt:MH (URL-encoded). */
+                readonly family: components["schemas"]["StatutoryRuleFamilyKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "effectiveFrom": "2025-11-21",
+                 *       "ruleSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StatutoryRuleConfirm"];
+            };
+        };
+        readonly responses: {
+            /** @description The family, now locked. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "family": "esi",
+                     *       "locked": true,
+                     *       "versions": [
+                     *         {
+                     *           "effectiveFrom": "2025-11-21",
+                     *           "rule": {
+                     *             "ceiling": "21000.00",
+                     *             "disabledCeiling": "25000.00",
+                     *             "employeePercent": "0.75",
+                     *             "employerPercent": "3.25"
+                     *           },
+                     *           "source": {
+                     *             "ref": "ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (secondary)",
+                     *             "tag": "S",
+                     *             "alternative": null
+                     *           },
+                     *           "origin": "default",
+                     *           "ruleSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *           "confirmation": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryRuleFamily"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addStatutoryRuleVersion: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                /** @description The rule family, such as esi or pt:MH (URL-encoded). */
+                readonly family: components["schemas"]["StatutoryRuleFamilyKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "effectiveFrom": "2027-04-01",
+                 *       "rule": {
+                 *         "ceiling": "21000.00",
+                 *         "disabledCeiling": "25000.00",
+                 *         "employeePercent": "0.75",
+                 *         "employerPercent": "3.25"
+                 *       },
+                 *       "source": {
+                 *         "ref": "ESIC notification of 2027 (example)",
+                 *         "tag": "P",
+                 *         "alternative": null
+                 *       },
+                 *       "reason": "The notification for the new year."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StatutoryRuleVersionCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The family with the new version. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "family": "esi",
+                     *       "locked": false,
+                     *       "versions": [
+                     *         {
+                     *           "effectiveFrom": "2025-11-21",
+                     *           "rule": {
+                     *             "ceiling": "21000.00",
+                     *             "disabledCeiling": "25000.00",
+                     *             "employeePercent": "0.75",
+                     *             "employerPercent": "3.25"
+                     *           },
+                     *           "source": {
+                     *             "ref": "ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (secondary)",
+                     *             "tag": "S",
+                     *             "alternative": null
+                     *           },
+                     *           "origin": "default",
+                     *           "ruleSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *           "confirmation": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryRuleFamily"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

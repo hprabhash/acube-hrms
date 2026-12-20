@@ -22,7 +22,7 @@ export default async function StatutoryOutputSettingsPage() {
       <PageMain>
         <PageHeader
           title="Statutory outputs"
-          description="How the ECR counts half days of loss of pay, and the format each statutory file follows with its source. Provisional until your CA confirms them."
+          description="How the ECR counts half days of loss of pay, and the format each statutory file follows with its source. Owner-approved; awaiting your payroll adviser's confirmation."
         />
         {may ? <StatutoryOutputSettingsScreen csrfToken={session.csrfToken} canManage={canManage} /> : <NoAccess what="statutory output settings" />}
       </PageMain>

@@ -547,7 +547,10 @@ func (h *Handlers) GetMyTaxEstimate(ctx context.Context, req api.GetMyTaxEstimat
 		if err != nil {
 			return err
 		}
-		rules := statutory.Defaults()
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
 		rule, err := rules.TaxRuleOn(start)
 		if err != nil {
 			return err

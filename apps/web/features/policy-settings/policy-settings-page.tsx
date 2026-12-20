@@ -1,7 +1,7 @@
 "use client";
 // Admin › Policy settings (IMP-152; owner directives of 2026-12-16). Every settings area the caller
 // may see: its version, from when it applies, its source and who changed it; statutory areas
-// marked "Provisional: CA to confirm"; the org admin's lock with who and why; the line for closed
+// marked "Owner-approved; awaiting adviser confirmation" (D-10); the org admin's lock with who and why; the line for closed
 // payroll months (a change applies after them, never rewriting them); the history; and, for org
 // admins, Lock and Unlock with a reason. No design exists for this page (IMP-074): it uses the
 // shared card, pill and dialog patterns. The server decides every right; the page only says them.
@@ -120,7 +120,7 @@ function AreaCard({
       </dl>
       <p className="m-0 text-[12px] text-ac-muted">{changedLine(p, timeZone)}</p>
       <p className="m-0 text-[12px] text-ac-muted">Source: {p.source}</p>
-      {p.statutory && <p className="m-0 text-[12px] font-semibold text-ac-warning">Provisional: CA to confirm</p>}
+      {p.statutory && <p className="m-0 text-[12px] font-semibold text-ac-warning">Owner-approved; awaiting adviser confirmation</p>}
       {closed && <p className="m-0 text-[12px] text-ac-fg-2">{closed}</p>}
       {p.lock && !p.canLock && <p className="m-0 text-[12px] text-ac-fg-2">Read-only until an org admin unlocks it</p>}
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-1">

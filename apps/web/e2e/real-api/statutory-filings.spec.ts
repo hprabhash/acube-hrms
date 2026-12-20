@@ -50,7 +50,7 @@ test("payroll saves the month's statutory files and a Form 130 draft, each marke
   await expect(last).toContainText("No ECR was saved: nobody paid in this run can be in it.", { timeout: 15_000 });
   await expect(last.getByRole("button", { name: "Download again" })).toHaveCount(0);
   await expect(last).toContainText("Kavin K has no UAN recorded");
-  await expect(last).toContainText("Provisional");
+  await expect(last).toContainText("Owner-approved; awaiting adviser confirmation");
 
   // IMP-191: the ESI upload, the ESIC template's six columns under one heading row and nothing else.
   const [esiFile] = await Promise.all([

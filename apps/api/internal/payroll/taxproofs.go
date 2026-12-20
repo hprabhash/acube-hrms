@@ -389,7 +389,11 @@ func (h *Handlers) GetTaxProof(ctx context.Context, req api.GetTaxProofRequestOb
 				return err
 			}
 		}
-		if out.EligibleLimit, err = eligibleLimit(p.TaxYear, p.Section); err != nil {
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if out.EligibleLimit, err = eligibleLimit(rules, p.TaxYear, p.Section); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT action, status, claimed_amount::text, verified_amount::text, reason, round, created_at
@@ -432,8 +436,8 @@ func detailOf(p api.TaxProof) api.TaxProofDetail {
 
 // eligibleLimit is the engine's provisional limit for the section on the tax year's first day,
 // for 80C and home-loan interest; none for the others (BR-TAX-001 open).
-func eligibleLimit(year int, section api.TaxProofSection) (*string, error) {
-	rule, err := statutory.Defaults().TaxRuleOn(time.Date(year, 4, 1, 0, 0, 0, 0, time.UTC))
+func eligibleLimit(rules *statutory.Rules, year int, section api.TaxProofSection) (*string, error) {
+	rule, err := rules.TaxRuleOn(time.Date(year, 4, 1, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		return nil, err
 	}

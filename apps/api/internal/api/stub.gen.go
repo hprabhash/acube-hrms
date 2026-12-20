@@ -1456,11 +1456,27 @@ func (Unserved) GetSettlementStatementPdf(context.Context, GetSettlementStatemen
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ConfirmStatutoryFormat(context.Context, ConfirmStatutoryFormatRequestObject) (ConfirmStatutoryFormatResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetStatutoryOutputSettings(context.Context, GetStatutoryOutputSettingsRequestObject) (GetStatutoryOutputSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
 func (Unserved) UpdateStatutoryOutputSettings(context.Context, UpdateStatutoryOutputSettingsRequestObject) (UpdateStatutoryOutputSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListStatutoryRules(context.Context, ListStatutoryRulesRequestObject) (ListStatutoryRulesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ConfirmStatutoryRule(context.Context, ConfirmStatutoryRuleRequestObject) (ConfirmStatutoryRuleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddStatutoryRuleVersion(context.Context, AddStatutoryRuleVersionRequestObject) (AddStatutoryRuleVersionResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

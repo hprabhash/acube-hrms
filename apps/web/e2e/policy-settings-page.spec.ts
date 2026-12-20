@@ -18,7 +18,7 @@ test("the policy settings areas and an area's history", async ({ page }, info) =
   // IMP-155: the leave policy area, with the leave year's wording and a link to Leave › Policy.
   await expect(main.getByRole("article")).toHaveCount(5);
   await expect(main.getByRole("article", { name: "Leave policy" })).toBeVisible();
-  await expect(main.getByRole("article", { name: "Payroll settings and salary components" })).toContainText("Provisional: CA to confirm");
+  await expect(main.getByRole("article", { name: "Payroll settings and salary components" })).toContainText("Owner-approved; awaiting adviser confirmation");
   await expect(attendance.getByRole("button", { name: "Unlock" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-areas.png`, fullPage: true });

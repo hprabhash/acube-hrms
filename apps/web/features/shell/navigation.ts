@@ -498,7 +498,8 @@ export const MENU: MenuSection[] = [
         label: "Payroll settings",
         href: "/payroll/settings",
         icon: "Scale",
-        anyOf: ["payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage"],
+        // Z-20 (D-10): a payroll adviser reaches the statutory rules from here.
+        anyOf: ["payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage", "payroll.statutory.confirm"],
       },
     ],
   },

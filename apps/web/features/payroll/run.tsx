@@ -936,7 +936,7 @@ function PfWages({ pf }: { pf: NonNullable<PayrollRunLineDetail["pfWages"]> }) {
         <p className="text-[12px] text-ac-muted">
           {pf.parts.length > 0 && "The wage ceiling changed this month, so each side is paid on its calendar days. "}
           {pf.epsGovernment != null && "The government's EPS base is for reconciliation only and is not charged to anyone. "}
-          Provisional: CA to confirm.
+          Owner-approved; awaiting adviser confirmation.
         </p>
       )}
     </div>

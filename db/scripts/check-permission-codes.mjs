@@ -73,6 +73,8 @@ const designSensitive = new Set([
   "payroll.bank_advice.export", "payroll.filings.export", "payroll.reports.export",
   // Custom roles (Z-12, D-02b): managing users and roles and company settings are sensitive.
   "access.roles.assign", "users.manage", "organization.settings.manage",
+  // Statutory rules (Z-20, D-10): the payroll adviser's confirm-and-lock is sensitive.
+  "payroll.statutory.confirm",
 ]);
 
 const failures = [];

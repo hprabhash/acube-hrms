@@ -746,6 +746,9 @@ func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 		"payroll.runs.view", "payroll.runs.manage", "employees.bank.view", "payroll.bank_advice.export", "payroll.filings.export",
 		"payroll.reports.export")
 	e.Grant(e.User(tenant, at("chk"), "Charan Checker"), "payroll.runs.view", "payroll.runs.approve")
+	// Z-20 (D-10): the company's payroll adviser, who confirms and locks the statutory rules
+	// (e2e/real-api/statutory-rules.spec.ts).
+	e.Grant(e.User(tenant, at("adviser"), "Arun Adviser"), "payroll.statutory.confirm")
 	kavin := e.User(tenant, at("kavin"), "Kavin K")
 	e.GrantRoleKey(kavin, "employee")
 	// A fictional account number, sealed as the API seals one, so the bank advice can open it.

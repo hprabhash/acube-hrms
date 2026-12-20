@@ -82,6 +82,7 @@ _file: &file
     tag: C
     provisional: true
     unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)"]
+    confirmation: null
   rows: 1
   warnings:
     - { code: uan_missing, employeeCode: E003, message: "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again." }
@@ -103,6 +104,7 @@ _settings: &settings
       tag: C
       provisional: true
       unverified: ["the #~# separator and no header line (official file-structure PDF not reachable)"]
+      confirmation: null
   source: "Owner decision 2026-12-16 (item 25, F5): NCP half days rounded up; provisional, CA to confirm"
   provisional: true
   version: '"2026-12-17T05:00:00.000000Z"'

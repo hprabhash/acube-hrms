@@ -51,7 +51,10 @@ func gratuityOf(ctx context.Context, tx db.Tx, b db.Binding, asOf *openapi_types
 		} else if err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE timezone)::date FROM tenants WHERE id = $1`, b.TenantID).Scan(&on); err != nil {
 			return err
 		}
-		rules := statutory.Defaults()
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
 		rule, err := rules.GratuityRuleOn(on)
 		if err != nil {
 			return module.Conflict("no_gratuity_rule", "No gratuity rule is in force on that day.")

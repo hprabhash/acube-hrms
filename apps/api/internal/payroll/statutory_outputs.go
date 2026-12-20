@@ -69,14 +69,49 @@ func issuer(d legaldetails.Details) filings.Issuer {
 	return is
 }
 
-func apiFormat(f filings.Format) api.StatutoryFormat {
-	return api.StatutoryFormat{Key: api.StatutoryFormatKey(f.Key), Name: f.Name, Source: f.Source, Tag: api.StatutoryFormatTag(f.Tag),
-		Provisional: f.Provisional, Unverified: append([]string{}, f.Unverified...)}
+// allFormats are the statutory files the product writes, in the order the screens list them.
+var allFormats = []filings.Format{filings.ECRFormat, filings.ESIUploadFormat, filings.ESIFormat, filings.PTFormat, filings.Form130Format}
+
+// formatConfirmations are the bound company's adviser confirmations of the file formats (KL-153,
+// D-10), by format key.
+func formatConfirmations(ctx context.Context, tx db.Tx) (map[string]*api.StatutoryRuleConfirmation, error) {
+	rows, err := tx.Query(ctx, `SELECT c.format_key, coalesce(u.display_name, ''), c.confirmed_at
+		FROM app.statutory_format_confirmations() c LEFT JOIN users u ON u.id = c.confirmed_by`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]*api.StatutoryRuleConfirmation{}
+	for rows.Next() {
+		var key string
+		var c api.StatutoryRuleConfirmation
+		if err := rows.Scan(&key, &c.ConfirmedBy, &c.ConfirmedAt); err != nil {
+			return nil, err
+		}
+		out[key] = &c
+	}
+	return out, rows.Err()
 }
 
-func apiFile(kind api.StatutoryFileKind, f filings.File, m exports.Made, d legaldetails.Details, version int) api.StatutoryFile {
+// apiFormat is a format with the company's confirmation: provisional until the adviser confirms it.
+func apiFormat(f filings.Format, confirmed map[string]*api.StatutoryRuleConfirmation) api.StatutoryFormat {
+	c := confirmed[f.Key]
+	return api.StatutoryFormat{Key: api.StatutoryFormatKey(f.Key), Name: f.Name, Source: f.Source, Tag: api.StatutoryFormatTag(f.Tag),
+		Provisional: f.Provisional && c == nil, Unverified: append([]string{}, f.Unverified...), Confirmation: c}
+}
+
+func apiFormats(confirmed map[string]*api.StatutoryRuleConfirmation) []api.StatutoryFormat {
+	out := make([]api.StatutoryFormat, 0, len(allFormats))
+	for _, f := range allFormats {
+		out = append(out, apiFormat(f, confirmed))
+	}
+	return out
+}
+
+func apiFile(kind api.StatutoryFileKind, f filings.File, m exports.Made, d legaldetails.Details, version int,
+	confirmed map[string]*api.StatutoryRuleConfirmation) api.StatutoryFile {
 	out := api.StatutoryFile{Kind: kind, FileName: exports.SafeName(f.Name), MediaType: api.StatutoryFileMediaType(f.MediaType),
-		Notice: f.Notice, Format: apiFormat(f.Format), Rows: f.Rows, Warnings: []api.StatutoryWarning{}, Totals: map[string]api.Rupees{},
+		Notice: f.Notice, Format: apiFormat(f.Format, confirmed), Rows: f.Rows, Warnings: []api.StatutoryWarning{}, Totals: map[string]api.Rupees{},
 		Issuer: d.OnDocument(), SettingsVersion: version}
 	if m.FileID != "" { // kept; a file with no line is not (keepFile)
 		x, file, at := uuid.MustParse(m.ExportID), uuid.MustParse(m.FileID), m.ExpiresAt
@@ -198,6 +233,11 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	if r.details, err = legaldetails.ForRun(ctx, tx, id.String()); err != nil {
 		return r, err
 	}
+	// The company's rules (Z-20), read before the lines: one query at a time on the transaction.
+	coded, err := companyRules(ctx, tx)
+	if err != nil {
+		return r, err
+	}
 	// IMP-191: the line's EPS and EDLI wages; a line approved before 00087 kept neither, and they were the
 	// PF wages (EPS wages only where EPS was charged), as the ECR printed them then.
 	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.joining_date, e.exit_date, l.gross::text, l.pf_wages::text, l.pf_employee::text,
@@ -212,7 +252,6 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	}
 	var ids []openapi_types.UUID
 	anyPF := false
-	coded := statutory.Defaults()
 	for rows.Next() {
 		var m filings.Member
 		var eid openapi_types.UUID
@@ -302,7 +341,11 @@ func (h *Handlers) runOutput(ctx context.Context, id openapi_types.UUID, kind ap
 		if err != nil {
 			return err
 		}
-		out = apiFile(kind, f, m, r.details, r.settings.Version)
+		confirmed, err := formatConfirmations(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out = apiFile(kind, f, m, r.details, r.settings.Version, confirmed)
 		return db.RecordAuditDetails(ctx, tx, b, action, "payroll_run", id.String(), httpx.RequestIDFrom(ctx),
 			withExport(map[string]string{"period": r.period.Format("2006-01"), "rows": strconv.Itoa(f.Rows), "format": f.Format.Key,
 				"settingsVersion": strconv.Itoa(r.settings.Version)}, m))
@@ -497,7 +540,11 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 				in.HRAExempt = statutory.HRAExemption(h, d.RentMonthly*regularMonths, bs, d.Metro)
 			}
 		}
-		c, err := filings.ComputeForm130(statutory.Defaults(), in)
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return err
+		}
+		c, err := filings.ComputeForm130(rules, in)
 		if err != nil {
 			return fmt.Errorf("payroll: form 130 draft: %w", err)
 		}
@@ -510,7 +557,11 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 		if err != nil {
 			return err
 		}
-		out = apiFile(api.Form130Draft, f, m, details, 0)
+		confirmed, err := formatConfirmations(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out = apiFile(api.Form130Draft, f, m, details, 0, confirmed)
 		return db.RecordAuditDetails(ctx, tx, b, "payroll.tax_certificate_draft_exported", "employee", emp.String(), httpx.RequestIDFrom(ctx),
 			withExport(map[string]string{"taxYear": strconv.Itoa(req.TaxYear), "format": f.Format.Key}, m))
 	}))
@@ -539,9 +590,12 @@ func readOutputSettings(ctx context.Context, tx db.Tx) (api.StatutoryOutputSetti
 	s.PfWageCeilingFrom = openapi_types.Date{Time: ceilingFrom}
 	s.PtStatementFrequency = api.PtStatementFrequency(frequency)
 	s.Provisional = true
-	s.Formats = []api.StatutoryFormat{apiFormat(filings.ECRFormat), apiFormat(filings.ESIUploadFormat), apiFormat(filings.ESIFormat),
-		apiFormat(filings.PTFormat), apiFormat(filings.Form130Format)}
 	s.Version = module.ETag(v)
+	if err != nil {
+		return s, v, err
+	}
+	confirmed, err := formatConfirmations(ctx, tx)
+	s.Formats = apiFormats(confirmed)
 	return s, v, err
 }
 

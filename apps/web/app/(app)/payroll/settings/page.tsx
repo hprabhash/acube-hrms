@@ -1,8 +1,9 @@
-// Payroll settings (PAY-007, PAY-003; PayrollSettings.dc.html; matrix "Payroll settings").
+// Payroll settings (PAY-007, PAY-003; PayrollSettings.dc.html; matrix "Payroll settings"). A payroll
+// adviser (payroll.statutory.confirm, Z-20, D-10) sees only the way to the statutory rules.
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppHeader } from "@/components/shell/app-header";
-import { NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
+import { EmptyState, NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
 import { PayrollSettingsScreen } from "@/features/payroll/screens";
 import { pageSession } from "@/lib/page-access";
 
@@ -16,16 +17,26 @@ export default async function PayrollSettingsPage() {
       <PageMain>
         <PageHeader
           title="Payroll settings"
-          description="Pay schedule, statutory deductions, the default tax regime and salary components. Changes apply from the next computed run. Statutory values are provisional defaults until the owner approves them."
+          description="Pay schedule, statutory deductions, the default tax regime and salary components. Changes apply from the next computed run. Statutory values are the owner-approved researched defaults, awaiting the payroll adviser's confirmation."
           actions={
-            can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") ? (
+            can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage", "payroll.statutory.confirm") ? (
               <>
-                <Link className={buttonClass} href="/payroll/settings/loans">
-                  Loans and advances
-                </Link>
-                <Link className={buttonClass} href="/payroll/settings/reimbursements">
-                  Reimbursements
-                </Link>                {can("payroll.settings.manage") && (
+                {can("payroll.settings.manage", "payroll.statutory.confirm") && (
+                  <Link className={buttonClass} href="/payroll/settings/statutory-rules">
+                    Statutory rules
+                  </Link>
+                )}
+                {can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") && (
+                  <>
+                    <Link className={buttonClass} href="/payroll/settings/loans">
+                      Loans and advances
+                    </Link>
+                    <Link className={buttonClass} href="/payroll/settings/reimbursements">
+                      Reimbursements
+                    </Link>
+                  </>
+                )}
+                {can("payroll.settings.manage") && (
                   <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
                     Statutory outputs
                   </Link>
@@ -36,6 +47,17 @@ export default async function PayrollSettingsPage() {
         />
         {can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") ? (
           <PayrollSettingsScreen csrfToken={session.csrfToken} canManage={can("payroll.settings.manage")} />
+        ) : can("payroll.statutory.confirm") ? (
+          <EmptyState
+            title="Statutory rules"
+            action={
+              <Link className={buttonClass} href="/payroll/settings/statutory-rules">
+                Open the statutory rules
+              </Link>
+            }
+          >
+            As the payroll adviser, you confirm and lock the statutory rules.
+          </EmptyState>
         ) : (
           <NoAccess what="payroll settings" />
         )}

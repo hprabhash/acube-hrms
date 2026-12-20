@@ -238,8 +238,8 @@ func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	// createPolicyDocument and publishPolicyVersion the 51st and 52nd; IMP-180: createSavedReport the 53rd;
 	// IMP-182: openAppraisalCycle the 54th; IMP-185: createErasureRequest the 55th; IMP-239 (Z-12):
 	// createRole the 56th.
-	if len(c.idempotent) != 57 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 57 (56 tenant creates, with createRole since IMP-239, and createTenant)", len(c.idempotent))
+	if len(c.idempotent) != 60 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 60 (59 tenant creates, with createRole since IMP-239 and the statutory rule version, rule confirmation and format confirmation since Z-20, and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string
