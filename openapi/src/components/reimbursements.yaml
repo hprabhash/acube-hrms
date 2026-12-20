@@ -13,11 +13,33 @@ TaxTreatment:
   description: How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
 ClaimStatus:
   type: string
-  enum: [submitted, approved, verified, rejected, withdrawn]
-  description: submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+  enum: [submitted, approved, verified, rejected, withdrawn, sent_back]
+  description: >-
+    submitted waits for the approver; approved waits for payroll; verified is paid with the next
+    regular run (IMP-112); sent_back is payroll's return to the employee with a note, to claim again
+    (Z-26b; owner decision D-18 (2)).
 NullableRupees:
   type: [string, "null"]
   pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+ClaimRateUnit:
+  type: string
+  enum: [km, night, day]
+  description: What a claim type's business limit is counted in (Z-26a; owner decision D-18 (1)).
+BusinessLimit:
+  type: [object, "null"]
+  additionalProperties: false
+  description: >-
+    A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate
+    times its quantity is flagged, not refused; approving the excess needs a reason. Null without one;
+    on an update, leaving it out removes it.
+  required: [unit, perUnit]
+  properties:
+    unit: { $ref: "#/ClaimRateUnit" }
+    perUnit: { $ref: "payroll.yaml#/Rupees" }
+Quantity:
+  type: string
+  pattern: "^\\d{1,6}(\\.\\d{1,2})?$"
+  description: How many km, nights or days, to two decimals.
 ClaimTypeFields:
   type: object
   required: &typeRequired [name, group, limit, period, limitNote, proof, billRequired, managerStep, taxTreatment, active, sortOrder]
@@ -33,6 +55,7 @@ ClaimTypeFields:
     taxTreatment: { $ref: "#/TaxTreatment" }
     active: { type: boolean }
     sortOrder: { type: integer, minimum: 0, maximum: 999 }
+    businessLimit: { $ref: "#/BusinessLimit" }
 ClaimTypeUpdate:
   type: object
   additionalProperties: false
@@ -49,7 +72,7 @@ ClaimType:
   allOf:
     - $ref: "#/ClaimTypeFields"
     - type: object
-      required: [id, code, source, version]
+      required: [id, code, source, version, businessLimit]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }
@@ -80,6 +103,17 @@ ClaimInput:
     value: { $ref: "payroll.yaml#/Rupees" }
     purpose: { type: string, minLength: 3, maxLength: 300 }
     projectId: { type: string, format: uuid }
+    replacesClaimId:
+      type: string
+      format: uuid
+      description: >-
+        The caller's own claim that payroll sent back, which this one claims again (Z-26b); once each
+        (422 /replacesClaimId not_sent_back, 409 claimed_again).
+    quantity:
+      $ref: "#/Quantity"
+      description: >-
+        How many km, nights or days, for a type with a business limit (Z-26a): required for one
+        (422 /quantity required), refused for others (422 /quantity not_rated).
     billKept: { type: boolean, description: "The employee keeps the bill. Enough at or below the company's bill threshold; above it a bill is uploaded (IMP-166)." }
     billFileIds:
       type: array
@@ -91,7 +125,7 @@ ClaimInput:
         threshold (422 /billFileIds bill_required); each file belongs to one claim.
 Claim:
   type: object
-  required: [id, number, type, expenseDate, value, purpose, project, billKept, bills, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt, paidPeriod]
+  required: [id, number, type, expenseDate, value, purpose, project, billKept, bills, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt, paidPeriod, businessLimit, sentBack, replaces]
   properties:
     id: { type: string, format: uuid }
     number: { type: string }
@@ -131,6 +165,47 @@ Claim:
       type: [string, "null"]
       pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
       description: The month of the paid payroll run that paid a verified claim (IMP-112); null until then.
+    businessLimit:
+      type: [object, "null"]
+      description: >-
+        The business limit the claim was filed under (Z-26a; D-18 (1)): the rate, the quantity, what
+        they allow and the excess, with the reasons the manager and payroll gave for approving an
+        excess. Null for a type without one.
+      required: [unit, perUnit, quantity, allowed, excess, managerReason, payrollReason]
+      properties:
+        unit: { $ref: "#/ClaimRateUnit" }
+        perUnit: { $ref: "payroll.yaml#/Rupees" }
+        quantity: { $ref: "#/Quantity" }
+        allowed: { $ref: "payroll.yaml#/Rupees" }
+        excess: { $ref: "payroll.yaml#/Rupees" }
+        managerReason: { type: [string, "null"] }
+        payrollReason: { type: [string, "null"] }
+    sentBack:
+      type: [object, "null"]
+      description: Payroll's note and when it sent the claim back (Z-26b; D-18 (2)); null otherwise.
+      required: [note, at, claimedAgain]
+      properties:
+        note: { type: string }
+        at: { type: string, format: date-time }
+        claimedAgain: { type: [string, "null"], description: "The number of the claim made again in its place; null until then." }
+    replaces:
+      type: [string, "null"]
+      description: The number of the claim sent back that this one claims again (Z-26b); null otherwise.
+ClaimSendBackInput:
+  type: object
+  additionalProperties: false
+  required: [note]
+  properties:
+    note: { type: string, minLength: 3, maxLength: 300, description: What the employee should change before claiming again. }
+ClaimVerifyInput:
+  type: object
+  additionalProperties: false
+  properties:
+    excessReason:
+      type: string
+      minLength: 3
+      maxLength: 300
+      description: Why the excess over the claim's business limit is paid (Z-26a; D-18 (1)); required when there is one (422 /excessReason required).
 MyReimbursements:
   type: object
   required: [taxYear, approver, rules, types, claims, totals]

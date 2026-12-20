@@ -888,10 +888,32 @@ func (e ClaimPeriod) Valid() bool {
 	}
 }
 
+// Defines values for ClaimRateUnit.
+const (
+	Day   ClaimRateUnit = "day"
+	Km    ClaimRateUnit = "km"
+	Night ClaimRateUnit = "night"
+)
+
+// Valid indicates whether the value is a known member of the ClaimRateUnit enum.
+func (e ClaimRateUnit) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case Km:
+		return true
+	case Night:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClaimStatus.
 const (
 	ClaimStatusApproved  ClaimStatus = "approved"
 	ClaimStatusRejected  ClaimStatus = "rejected"
+	ClaimStatusSentBack  ClaimStatus = "sent_back"
 	ClaimStatusSubmitted ClaimStatus = "submitted"
 	ClaimStatusVerified  ClaimStatus = "verified"
 	ClaimStatusWithdrawn ClaimStatus = "withdrawn"
@@ -903,6 +925,8 @@ func (e ClaimStatus) Valid() bool {
 	case ClaimStatusApproved:
 		return true
 	case ClaimStatusRejected:
+		return true
+	case ClaimStatusSentBack:
 		return true
 	case ClaimStatusSubmitted:
 		return true
@@ -6763,6 +6787,15 @@ type BranchShift struct {
 	ShiftId *openapi_types.UUID `json:"shiftId"`
 }
 
+// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
+type BusinessLimit struct {
+	// PerUnit Indian rupees as a decimal string, like "40000.00".
+	PerUnit Rupees `json:"perUnit"`
+
+	// Unit What a claim type's business limit is counted in (Z-26a; owner decision D-18 (1)).
+	Unit ClaimRateUnit `json:"unit"`
+}
+
 // ChangePasswordRequest defines model for ChangePasswordRequest.
 type ChangePasswordRequest struct {
 	CurrentPassword *string `json:"currentPassword,omitempty"`
@@ -6833,7 +6866,27 @@ type Claim struct {
 	BillKept bool    `json:"billKept"`
 
 	// Bills The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others.
-	Bills            []FileInfo         `json:"bills"`
+	Bills []FileInfo `json:"bills"`
+
+	// BusinessLimit The business limit the claim was filed under (Z-26a; D-18 (1)): the rate, the quantity, what they allow and the excess, with the reasons the manager and payroll gave for approving an excess. Null for a type without one.
+	BusinessLimit *struct {
+		// Allowed Indian rupees as a decimal string, like "40000.00".
+		Allowed Rupees `json:"allowed"`
+
+		// Excess Indian rupees as a decimal string, like "40000.00".
+		Excess        Rupees  `json:"excess"`
+		ManagerReason *string `json:"managerReason"`
+		PayrollReason *string `json:"payrollReason"`
+
+		// PerUnit Indian rupees as a decimal string, like "40000.00".
+		PerUnit Rupees `json:"perUnit"`
+
+		// Quantity How many km, nights or days, to two decimals.
+		Quantity Quantity `json:"quantity"`
+
+		// Unit What a claim type's business limit is counted in (Z-26a; owner decision D-18 (1)).
+		Unit ClaimRateUnit `json:"unit"`
+	} `json:"businessLimit"`
 	ExpenseDate      openapi_types.Date `json:"expenseDate"`
 	Id               openapi_types.UUID `json:"id"`
 	ManagerDecidedAt *time.Time         `json:"managerDecidedAt"`
@@ -6849,7 +6902,19 @@ type Claim struct {
 	RejectReason *string    `json:"rejectReason"`
 	RejectedAt   *time.Time `json:"rejectedAt"`
 
-	// Status submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+	// Replaces The number of the claim sent back that this one claims again (Z-26b); null otherwise.
+	Replaces *string `json:"replaces"`
+
+	// SentBack Payroll's note and when it sent the claim back (Z-26b; D-18 (2)); null otherwise.
+	SentBack *struct {
+		At time.Time `json:"at"`
+
+		// ClaimedAgain The number of the claim made again in its place; null until then.
+		ClaimedAgain *string `json:"claimedAgain"`
+		Note         string  `json:"note"`
+	} `json:"sentBack"`
+
+	// Status submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112); sent_back is payroll's return to the employee with a note, to claim again (Z-26b; owner decision D-18 (2)).
 	Status      ClaimStatus `json:"status"`
 	SubmittedAt time.Time   `json:"submittedAt"`
 	Type        struct {
@@ -6880,7 +6945,13 @@ type ClaimInput struct {
 	ExpenseDate openapi_types.Date  `json:"expenseDate"`
 	ProjectId   *openapi_types.UUID `json:"projectId,omitempty"`
 	Purpose     string              `json:"purpose"`
-	TypeId      openapi_types.UUID  `json:"typeId"`
+
+	// Quantity How many km, nights or days, for a type with a business limit (Z-26a): required for one (422 /quantity required), refused for others (422 /quantity not_rated).
+	Quantity *Quantity `json:"quantity,omitempty"`
+
+	// ReplacesClaimId The caller's own claim that payroll sent back, which this one claims again (Z-26b); once each (422 /replacesClaimId not_sent_back, 409 claimed_again).
+	ReplacesClaimId *openapi_types.UUID `json:"replacesClaimId,omitempty"`
+	TypeId          openapi_types.UUID  `json:"typeId"`
 
 	// Value Indian rupees as a decimal string, like "40000.00".
 	Value Rupees `json:"value"`
@@ -6888,6 +6959,9 @@ type ClaimInput struct {
 
 // ClaimPeriod How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
 type ClaimPeriod string
+
+// ClaimRateUnit What a claim type's business limit is counted in (Z-26a; owner decision D-18 (1)).
+type ClaimRateUnit string
 
 // ClaimRules The reimbursement settings a new claim follows today (IMP-166), with their version and source.
 type ClaimRules struct {
@@ -6898,6 +6972,12 @@ type ClaimRules struct {
 	ManagerFirst  bool   `json:"managerFirst"`
 	Source        string `json:"source"`
 	Version       int    `json:"version"`
+}
+
+// ClaimSendBackInput defines model for ClaimSendBackInput.
+type ClaimSendBackInput struct {
+	// Note What the employee should change before claiming again.
+	Note string `json:"note"`
 }
 
 // ClaimSettings The reimbursement policy (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001): provisional defaults a bill upload above Rs 500, every claim to the manager then payroll, tax-free benefit types off until the CA sets them. A change applies from changesApplyFrom (today, or the day after the last approved payroll month); a claim keeps the version it was submitted under.
@@ -6933,14 +7013,17 @@ type ClaimSettingsPut struct {
 	ManagerFirst  bool   `json:"managerFirst"`
 }
 
-// ClaimStatus submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+// ClaimStatus submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112); sent_back is payroll's return to the employee with a note, to claim again (Z-26b; owner decision D-18 (2)).
 type ClaimStatus string
 
 // ClaimType defines model for ClaimType.
 type ClaimType struct {
-	Active       bool   `json:"active"`
-	BillRequired bool   `json:"billRequired"`
-	Code         string `json:"code"`
+	Active       bool `json:"active"`
+	BillRequired bool `json:"billRequired"`
+
+	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
+	BusinessLimit *BusinessLimit `json:"businessLimit"`
+	Code          string         `json:"code"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
 	Group       ClaimGroup         `json:"group"`
@@ -6968,6 +7051,9 @@ type ClaimTypeCreate struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
 
+	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
+	BusinessLimit *BusinessLimit `json:"businessLimit"`
+
 	// Code Up to 17 characters: a payslip item is RB_ and the code (IMP-112).
 	Code string `json:"code"`
 
@@ -6992,6 +7078,9 @@ type ClaimTypeFields struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
 
+	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
+	BusinessLimit *BusinessLimit `json:"businessLimit"`
+
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
 	Group       ClaimGroup      `json:"group"`
 	Limit       *NullableRupees `json:"limit"`
@@ -7012,6 +7101,9 @@ type ClaimTypeFields struct {
 type ClaimTypeUpdate struct {
 	Active       bool `json:"active"`
 	BillRequired bool `json:"billRequired"`
+
+	// BusinessLimit A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.
+	BusinessLimit *BusinessLimit `json:"businessLimit"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
 	Group       ClaimGroup      `json:"group"`
@@ -7039,6 +7131,12 @@ type ClaimTypes struct {
 		Missing       int                `json:"missing"`
 		Source        string             `json:"source"`
 	} `json:"suggested"`
+}
+
+// ClaimVerifyInput defines model for ClaimVerifyInput.
+type ClaimVerifyInput struct {
+	// ExcessReason Why the excess over the claim's business limit is paid (Z-26a; D-18 (1)); required when there is one (422 /excessReason required).
+	ExcessReason *string `json:"excessReason,omitempty"`
 }
 
 // Client A client (PRJ-001). The primary contact's name, email and phone are personal data of the client's contact (IMP-133). `approvedHours` sums the approved timesheet hours of the client's projects that the caller may read.
@@ -12364,6 +12462,9 @@ type PunchCreate struct {
 // PunchCreateDirection defines model for PunchCreate.Direction.
 type PunchCreateDirection string
 
+// Quantity How many km, nights or days, to two decimals.
+type Quantity = string
+
 // QuarterHours Hours in quarter hours.
 type QuarterHours = float32
 
@@ -17302,6 +17403,12 @@ type SettlePayrollLoanJSONRequestBody = LoanReason
 // RejectPayrollReimbursementJSONRequestBody defines body for RejectPayrollReimbursement for application/json ContentType.
 type RejectPayrollReimbursementJSONRequestBody = LoanReason
 
+// SendBackPayrollReimbursementJSONRequestBody defines body for SendBackPayrollReimbursement for application/json ContentType.
+type SendBackPayrollReimbursementJSONRequestBody = ClaimSendBackInput
+
+// VerifyPayrollReimbursementJSONRequestBody defines body for VerifyPayrollReimbursement for application/json ContentType.
+type VerifyPayrollReimbursementJSONRequestBody = ClaimVerifyInput
+
 // ExportPayrollReportJSONRequestBody defines body for ExportPayrollReport for application/json ContentType.
 type ExportPayrollReportJSONRequestBody = PayrollReportExportRequest
 
@@ -18828,6 +18935,9 @@ type ServerInterface interface {
 	// RejectPayrollReimbursement Reject a claim
 	// (POST /payroll/reimbursements/{claimId}/reject)
 	RejectPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID)
+	// SendBackPayrollReimbursement Send a claim back to the employee
+	// (POST /payroll/reimbursements/{claimId}/send-back)
+	SendBackPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID)
 	// VerifyPayrollReimbursement Verify a claim for payroll
 	// (POST /payroll/reimbursements/{claimId}/verify)
 	VerifyPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID)
@@ -21305,6 +21415,12 @@ func (_ Unimplemented) ListPayrollReimbursements(w http.ResponseWriter, r *http.
 // RejectPayrollReimbursement Reject a claim
 // (POST /payroll/reimbursements/{claimId}/reject)
 func (_ Unimplemented) RejectPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendBackPayrollReimbursement Send a claim back to the employee
+// (POST /payroll/reimbursements/{claimId}/send-back)
+func (_ Unimplemented) SendBackPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32981,6 +33097,32 @@ func (siw *ServerInterfaceWrapper) RejectPayrollReimbursement(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// SendBackPayrollReimbursement operation middleware
+func (siw *ServerInterfaceWrapper) SendBackPayrollReimbursement(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "claimId" -------------
+	var claimId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "claimId", chi.URLParam(r, "claimId"), &claimId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "claimId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendBackPayrollReimbursement(w, r, claimId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // VerifyPayrollReimbursement operation middleware
 func (siw *ServerInterfaceWrapper) VerifyPayrollReimbursement(w http.ResponseWriter, r *http.Request) {
 
@@ -39247,6 +39389,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/reimbursements/{claimId}/reject", wrapper.RejectPayrollReimbursement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/reimbursements/{claimId}/send-back", wrapper.SendBackPayrollReimbursement)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/claim-types", wrapper.ListClaimTypes)
@@ -108156,8 +108301,252 @@ func (response RejectPayrollReimbursementdefaultApplicationProblemPlusJSONRespon
 	return err
 }
 
+type SendBackPayrollReimbursementRequestObject struct {
+	ClaimId openapi_types.UUID `json:"claimId"`
+	Body    *SendBackPayrollReimbursementJSONRequestBody
+}
+
+type SendBackPayrollReimbursementResponseObject interface {
+	VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error
+}
+
+type SendBackPayrollReimbursement200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SendBackPayrollReimbursement200JSONResponse struct {
+	Body    PayrollClaim
+	Headers SendBackPayrollReimbursement200ResponseHeaders
+}
+
+func (response SendBackPayrollReimbursement200JSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SendBackPayrollReimbursement401ApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursement403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SendBackPayrollReimbursement403ApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SendBackPayrollReimbursement404ApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursement409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SendBackPayrollReimbursement409ApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursement422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SendBackPayrollReimbursement422ApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursement429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SendBackPayrollReimbursement429ApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendBackPayrollReimbursementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SendBackPayrollReimbursementdefaultApplicationProblemPlusJSONResponse) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type VerifyPayrollReimbursementRequestObject struct {
 	ClaimId openapi_types.UUID `json:"claimId"`
+	Body    *VerifyPayrollReimbursementJSONRequestBody
 }
 
 type VerifyPayrollReimbursementResponseObject interface {
@@ -108290,6 +108679,31 @@ func (response VerifyPayrollReimbursement409ApplicationProblemPlusJSONResponse) 
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPayrollReimbursement422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyPayrollReimbursement422ApplicationProblemPlusJSONResponse) VisitVerifyPayrollReimbursementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -144980,6 +145394,9 @@ type StrictServerInterface interface {
 	// RejectPayrollReimbursement Reject a claim
 	// (POST /payroll/reimbursements/{claimId}/reject)
 	RejectPayrollReimbursement(ctx context.Context, request RejectPayrollReimbursementRequestObject) (RejectPayrollReimbursementResponseObject, error)
+	// SendBackPayrollReimbursement Send a claim back to the employee
+	// (POST /payroll/reimbursements/{claimId}/send-back)
+	SendBackPayrollReimbursement(ctx context.Context, request SendBackPayrollReimbursementRequestObject) (SendBackPayrollReimbursementResponseObject, error)
 	// VerifyPayrollReimbursement Verify a claim for payroll
 	// (POST /payroll/reimbursements/{claimId}/verify)
 	VerifyPayrollReimbursement(ctx context.Context, request VerifyPayrollReimbursementRequestObject) (VerifyPayrollReimbursementResponseObject, error)
@@ -154900,11 +155317,54 @@ func (sh *strictHandler) RejectPayrollReimbursement(w http.ResponseWriter, r *ht
 	}
 }
 
+// SendBackPayrollReimbursement operation middleware
+func (sh *strictHandler) SendBackPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID) {
+	var request SendBackPayrollReimbursementRequestObject
+
+	request.ClaimId = claimId
+
+	var body SendBackPayrollReimbursementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendBackPayrollReimbursement(ctx, request.(SendBackPayrollReimbursementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendBackPayrollReimbursement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendBackPayrollReimbursementResponseObject); ok {
+		if err := validResponse.VisitSendBackPayrollReimbursementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // VerifyPayrollReimbursement operation middleware
 func (sh *strictHandler) VerifyPayrollReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID) {
 	var request VerifyPayrollReimbursementRequestObject
 
 	request.ClaimId = claimId
+
+	var body VerifyPayrollReimbursementJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.VerifyPayrollReimbursement(ctx, request.(VerifyPayrollReimbursementRequestObject))

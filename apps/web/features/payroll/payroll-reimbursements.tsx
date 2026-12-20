@@ -17,9 +17,23 @@ import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Kpi, Kpis } from "./payroll-reports";
-import { addSuggestedClaimTypes, claimTypes, payrollReimbursements, rejectClaim, updateClaimType, verifyClaim, type ClaimType, type PayrollClaim } from "./payroll-client";
+import { addSuggestedClaimTypes, claimTypes, payrollReimbursements, rejectClaim, sendBackClaim, updateClaimType, verifyClaim, type ClaimType, type PayrollClaim } from "./payroll-client";
 import { money, paise } from "./payroll-logic";
-import { ClaimSheet, ClaimsTable, claimRefusal, Messages, ReasonDialog, SectionTabs, TabPane, useOpened, type ClaimRow, type Flash } from "./reimbursement-parts";
+import {
+  ClaimSheet,
+  ClaimsTable,
+  claimRefusal,
+  hasExcess,
+  Messages,
+  ReasonDialog,
+  SectionTabs,
+  TabPane,
+  UNIT_WORDS,
+  useOpened,
+  type ClaimRow,
+  type Flash,
+  type RateUnit,
+} from "./reimbursement-parts";
 
 type List = Schemas["PayrollReimbursements"];
 type Types = Schemas["ClaimTypes"];
@@ -49,6 +63,8 @@ export function PayrollReimbursements({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<ClaimRow | null>(null);
+  const [excess, setExcess] = useState<ClaimRow | null>(null);
+  const [sending, setSending] = useState<ClaimRow | null>(null);
   const sheet = useOpened();
 
   useEffect(() => {
@@ -85,23 +101,30 @@ export function PayrollReimbursements({
   const own = (r: ClaimRow) => r.employee?.id === selfId;
   const decides = (r: ClaimRow) => canManage && r.claim.status === "approved" && !own(r);
 
+  const done = (r: ClaimRow) => {
+    sheet.close();
+    setFlash({ title: `${r.claim.number} verified`, detail: `${r.employee?.name} · ${money(r.claim.value)} is paid with the next payroll run.` });
+    reload();
+  };
   async function verify(r: ClaimRow) {
+    // An excess over the business limit is paid only with a reason (Z-26a; D-18 (1)).
+    if (hasExcess(r.claim)) return void (sheet.close(), setExcess(r));
     setBusy(r.claim.id);
     setProblem(null);
     setFlash(null);
     const res = await verifyClaim(api, r.claim.id);
     setBusy(null);
-    if (res.kind === "ok") {
-      sheet.close();
-      setFlash({ title: `${r.claim.number} verified`, detail: `${r.employee?.name} · ${money(r.claim.value)} is paid with the next payroll run.` });
-      reload();
-    } else if (res.kind === "signed_out") goToSignIn();
+    if (res.kind === "ok") done(r);
+    else if (res.kind === "signed_out") goToSignIn();
     else setProblem(claimRefusal(res));
   }
 
   const decisions = (r: ClaimRow) =>
     decides(r) ? (
       <>
+        <button type="button" aria-label={`Send back ${r.claim.number}`} className={cn(buttonClass, "h-8")} disabled={busy !== null} onClick={() => (sheet.close(), setSending(r))}>
+          Send back
+        </button>
         <button type="button" aria-label={`Reject ${r.claim.number}`} className={cn(buttonClass, "h-8")} disabled={busy !== null} onClick={() => (sheet.close(), setRejecting(r))}>
           Reject
         </button>
@@ -179,6 +202,33 @@ export function PayrollReimbursements({
               </>
             ) : undefined
           }
+        />
+      )}
+      {excess && (
+        <ReasonDialog
+          mode="verify"
+          row={excess}
+          onClose={() => setExcess(null)}
+          send={(reason) => verifyClaim(api, excess.claim.id, reason)}
+          onDone={() => {
+            setProblem(null);
+            done(excess);
+            setExcess(null);
+          }}
+        />
+      )}
+      {sending && (
+        <ReasonDialog
+          mode="send_back"
+          row={sending}
+          onClose={() => setSending(null)}
+          send={(note) => sendBackClaim(api, sending.claim.id, note)}
+          onDone={() => {
+            setProblem(null);
+            setFlash({ title: `${sending.claim.number} sent back`, detail: `${sending.employee?.name} sees your note and can claim again.` });
+            setSending(null);
+            reload();
+          }}
         />
       )}
       {rejecting && (
@@ -377,6 +427,8 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
   const [billRequired, setBillRequired] = useState(type.billRequired);
   const [managerStep, setManagerStep] = useState(type.managerStep);
   const [active, setActive] = useState(type.active);
+  const [unit, setUnit] = useState<RateUnit | "">(type.businessLimit?.unit ?? "");
+  const [rate, setRate] = useState(plainLimit(type.businessLimit?.perUnit ?? null));
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -390,6 +442,7 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
   }
   if (limitNote.length > 120) errors.limitNote = "Keep the note to 120 characters.";
   if (proof.length > 120) errors.proof = "Keep the proof to 120 characters.";
+  if (unit && (!LIMIT.test(rate.trim()) || paise(normalise(rate)) <= 0n)) errors.rate = "Enter a rate more than zero, in rupees.";
   const shown = { ...(tried ? errors : {}), ...server };
 
   async function submit() {
@@ -410,6 +463,7 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
       taxTreatment: tax,
       active,
       sortOrder: type.sortOrder,
+      ...(unit ? { businessLimit: { unit, perUnit: normalise(rate) } } : {}),
     });
     setBusy(false);
     if (r.kind === "ok") return onDone(r.data);
@@ -419,6 +473,7 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
       if (r.fields.name) out.name = "Name the type in 2 to 80 characters.";
       if (r.fields.limit) out.limit = "A monthly or yearly limit needs an amount more than zero; actuals have none.";
       if (r.fields.limitNote) out.limitNote = "Keep the note to 120 characters.";
+      if (r.fields["businessLimit/perUnit"] || r.fields["businessLimit/unit"]) out.rate = "Enter a rate more than zero, in rupees.";
       if (Object.keys(out).length) return setServer(out);
     }
     setProblem(failMessage(r));
@@ -457,6 +512,28 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
           ]}
         />
         <TextField label="Limit (₹)" inputMode="decimal" value={period === "none" ? "" : limit} disabled={period === "none"} onChange={(e) => setLimit(e.target.value)} error={shown.limit} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label="Business limit"
+          value={unit}
+          onChange={(e) => setUnit(e.target.value as RateUnit | "")}
+          options={[
+            { value: "", label: "None" },
+            { value: "km", label: "Per km" },
+            { value: "night", label: "Per night" },
+            { value: "day", label: "Per day" },
+          ]}
+        />
+        <TextField
+          label="Rate (₹)"
+          inputMode="decimal"
+          value={unit ? rate : ""}
+          disabled={!unit}
+          onChange={(e) => setRate(e.target.value)}
+          error={shown.rate}
+          hint={unit ? `A claim above this a ${UNIT_WORDS[unit].one} is flagged; approving it needs a reason.` : undefined}
+        />
       </div>
       <TextField label="Limit note" value={limitNote} maxLength={120} onChange={(e) => setLimitNote(e.target.value)} error={shown.limitNote} hint="Shown with the limit; business notes are not checked." />
       <TextField label="Proof needed" value={proof} maxLength={120} onChange={(e) => setProof(e.target.value)} error={shown.proof} />

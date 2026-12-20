@@ -491,6 +491,8 @@ paths:
     $ref: paths/reimbursements.yaml#/payroll-reimbursement-verify
   /payroll/reimbursements/{claimId}/reject:
     $ref: paths/reimbursements.yaml#/payroll-reimbursement-reject
+  /payroll/reimbursements/{claimId}/send-back:
+    $ref: paths/reimbursements.yaml#/payroll-reimbursement-send-back
   /payroll/claim-types:
     $ref: paths/reimbursements.yaml#/payroll-claim-types
   /payroll/claim-types/{claimTypeId}:

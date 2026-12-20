@@ -62,6 +62,9 @@ func (x problem) VisitVerifyPayrollReimbursementResponse(w http.ResponseWriter) 
 func (x problem) VisitRejectPayrollReimbursementResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitSendBackPayrollReimbursementResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitListClaimTypesResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitCreateClaimTypeResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitUpdateClaimTypeResponse(w http.ResponseWriter) error        { return x.Write(w) }
@@ -116,15 +119,19 @@ func add[S ~[]E, E any](s *S) *E {
 // ---- Claim types ----
 
 const typeCols = `t.id, t.code, t.name, t.claim_group, t.limit_amount::text, t.limit_period, t.limit_note, t.proof,
-	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at`
+	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at, t.rate_unit, t.rate_amount::text`
 
 func scanType(row pgx.Row) (api.ClaimType, error) {
 	var t api.ClaimType
 	var v time.Time
 	var group, period, tax string
+	var unit, amount *string
 	err := row.Scan(&t.Id, &t.Code, &t.Name, &group, &t.Limit, &period, &t.LimitNote, &t.Proof, &t.BillRequired, &t.ManagerStep,
-		&tax, &t.Active, &t.SortOrder, &t.Source, &v)
+		&tax, &t.Active, &t.SortOrder, &t.Source, &v, &unit, &amount)
 	t.Group, t.Period, t.TaxTreatment, t.Version = api.ClaimGroup(group), api.ClaimPeriod(period), api.TaxTreatment(tax), module.ETag(v)
+	if unit != nil && amount != nil {
+		t.BusinessLimit = &api.BusinessLimit{Unit: api.ClaimRateUnit(*unit), PerUnit: *amount}
+	}
 	return t, err
 }
 
@@ -160,7 +167,44 @@ func planType(t api.ClaimType) (claimplan.Type, error) {
 		}
 		out.Limit = l
 	}
+	if t.BusinessLimit != nil {
+		a, err := paise(t.BusinessLimit.PerUnit)
+		if err != nil {
+			return out, err
+		}
+		out.Rate = &claimplan.Rate{Unit: claimplan.Unit(t.BusinessLimit.Unit), Amount: a}
+	}
 	return out, nil
+}
+
+// rateFields checks a type's business limit (Z-26a; D-18 (1)) and returns its unit and amount for
+// the database, both nil without one.
+func rateFields(r *api.BusinessLimit) (*string, *string, error) {
+	if r == nil {
+		return nil, nil, nil
+	}
+	if !r.Unit.Valid() {
+		return nil, nil, module.Invalid("/businessLimit/unit", "unknown", "Count the limit per km, night or day.")
+	}
+	v, err := paise(r.PerUnit)
+	if err != nil || v <= 0 || v > claimplan.MaxAmount {
+		return nil, nil, module.Invalid("/businessLimit/perUnit", "positive", "Enter a rate more than zero.")
+	}
+	unit, amount := string(r.Unit), v.String()
+	return &unit, &amount, nil
+}
+
+// quantity reads a claim's quantity in hundredths, nil when left out.
+func quantity(s *string) (*claimplan.Quantity, error) {
+	if s == nil {
+		return nil, nil
+	}
+	v, err := payroll.ParseDecimal(*s)
+	if err != nil {
+		return nil, module.Invalid("/quantity", "format", "Enter how many, like 12.5.")
+	}
+	q := claimplan.Quantity(v)
+	return &q, nil
 }
 
 func typesAnswer(ctx context.Context, tx db.Tx) (api.ClaimTypes, error) {
@@ -246,6 +290,10 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		if err != nil {
 			return err
 		}
+		unit, rate, err := rateFields(in.BusinessLimit)
+		if err != nil {
+			return err
+		}
 		var taken bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM claim_types WHERE code = $1)`, in.Code).Scan(&taken); err != nil {
 			return err
@@ -255,9 +303,10 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		}
 		var id openapi_types.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO claim_types (tenant_id, code, name, claim_group, limit_amount, limit_period, limit_note, proof,
-			bill_required, manager_step, tax_treatment, active, sort_order, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '') RETURNING id`,
+			bill_required, manager_step, tax_treatment, active, sort_order, source, rate_unit, rate_amount)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '', $14, $15) RETURNING id`,
 			b.TenantID, in.Code, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
-			string(in.TaxTreatment), in.Active, in.SortOrder).Scan(&id); err != nil {
+			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate).Scan(&id); err != nil {
 			return err
 		}
 		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, id)); err != nil {
@@ -301,10 +350,14 @@ func (h *Handlers) UpdateClaimType(ctx context.Context, req api.UpdateClaimTypeR
 		if err != nil {
 			return err
 		}
+		unit, rate, err := rateFields(in.BusinessLimit)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE claim_types SET name = $2, claim_group = $3, limit_amount = $4, limit_period = $5, limit_note = $6,
-			proof = $7, bill_required = $8, manager_step = $9, tax_treatment = $10, active = $11, sort_order = $12 WHERE id = $1`,
+			proof = $7, bill_required = $8, manager_step = $9, tax_treatment = $10, active = $11, sort_order = $12, rate_unit = $13, rate_amount = $14 WHERE id = $1`,
 			req.ClaimTypeId, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
-			string(in.TaxTreatment), in.Active, in.SortOrder); err != nil {
+			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate); err != nil {
 			return err
 		}
 		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, req.ClaimTypeId)); err != nil {
@@ -376,7 +429,11 @@ func (h *Handlers) AddSuggestedClaimTypes(ctx context.Context, _ api.AddSuggeste
 const claimSelect = `SELECT c.id, c.number, t.id, t.code, t.name, c.claim_group, c.expense_date, c.amount::text, c.purpose,
 	p.id, p.name, c.bill_kept, c.status, u.display_name, c.submitted_at, c.manager_decided_at, c.verified_at, c.rejected_at,
 	c.reject_reason, c.withdrawn_at, e.id, e.employee_code, ` + personName + `, c.approval_request_id,
-	to_char(app.reimbursement_paid_period(c.id), 'YYYY-MM')
+	to_char(app.reimbursement_paid_period(c.id), 'YYYY-MM'), c.rate_unit, c.rate_amount::text, c.quantity::text,
+	round(c.rate_amount * c.quantity, 2)::text, c.rate_excess::text, c.manager_excess_reason, c.payroll_excess_reason,
+	c.sent_back_note, c.sent_back_at,
+	(SELECT n.number FROM reimbursement_claims n WHERE n.tenant_id = c.tenant_id AND n.resubmits_claim_id = c.id),
+	(SELECT o.number FROM reimbursement_claims o WHERE o.tenant_id = c.tenant_id AND o.id = c.resubmits_claim_id)
 	FROM reimbursement_claims c
 	JOIN claim_types t ON t.tenant_id = c.tenant_id AND t.id = c.claim_type_id
 	JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
@@ -433,10 +490,34 @@ func scanClaimRows(rows pgx.Rows) ([]claimRow, error) {
 		var group, status string
 		var projectID *openapi_types.UUID
 		var projectName *string
+		var unit, rate, qty, allowed *string
+		var excess string
+		var mgrReason, payReason, backNote, againNumber *string
+		var backAt *time.Time
 		if err := rows.Scan(&c.Id, &c.Number, &c.Type.Id, &c.Type.Code, &c.Type.Name, &group, &c.ExpenseDate.Time, &c.Value, &c.Purpose,
 			&projectID, &projectName, &c.BillKept, &status, &c.Approver, &c.SubmittedAt, &c.ManagerDecidedAt, &c.VerifiedAt, &c.RejectedAt,
-			&c.RejectReason, &c.WithdrawnAt, &r.employee.Id, &r.employee.Code, &r.employee.Name, &r.request, &c.PaidPeriod); err != nil {
+			&c.RejectReason, &c.WithdrawnAt, &r.employee.Id, &r.employee.Code, &r.employee.Name, &r.request, &c.PaidPeriod,
+			&unit, &rate, &qty, &allowed, &excess, &mgrReason, &payReason, &backNote, &backAt, &againNumber, &c.Replaces); err != nil {
 			return nil, err
+		}
+		// Sent back to the employee with a note (Z-26b; D-18 (2)), and the claim made again.
+		if backNote != nil && backAt != nil {
+			c.SentBack = &struct {
+				At           time.Time `json:"at"`
+				ClaimedAgain *string   `json:"claimedAgain"`
+				Note         string    `json:"note"`
+			}{At: *backAt, ClaimedAgain: againNumber, Note: *backNote}
+		}
+		if unit != nil && rate != nil && qty != nil && allowed != nil {
+			c.BusinessLimit = &struct {
+				Allowed       api.Rupees        `json:"allowed"`
+				Excess        api.Rupees        `json:"excess"`
+				ManagerReason *string           `json:"managerReason"`
+				PayrollReason *string           `json:"payrollReason"`
+				PerUnit       api.Rupees        `json:"perUnit"`
+				Quantity      api.Quantity      `json:"quantity"`
+				Unit          api.ClaimRateUnit `json:"unit"`
+			}{Allowed: *allowed, PerUnit: *rate, Excess: excess, ManagerReason: mgrReason, PayrollReason: payReason, Quantity: *qty, Unit: api.ClaimRateUnit(*unit)}
 		}
 		c.Type.Group, c.Status = api.ClaimGroup(group), api.ClaimStatus(status)
 		if projectID != nil && projectName != nil {
@@ -466,12 +547,12 @@ func readClaim(ctx context.Context, tx db.Tx, id openapi_types.UUID) (claimRow, 
 }
 
 // used is what the employee has claimed of a type in the tax year starting on from (not
-// rejected or withdrawn).
+// rejected, withdrawn or sent back).
 func used(ctx context.Context, tx db.Tx, employee, typeID openapi_types.UUID, from time.Time) (statutory.Paise, error) {
 	var s string
 	if err := tx.QueryRow(ctx, `SELECT coalesce(sum(amount), 0)::text FROM reimbursement_claims
 		WHERE employee_id = $1 AND claim_type_id = $2 AND expense_date >= $3 AND expense_date < $3::date + interval '1 year'
-		  AND status NOT IN ('rejected', 'withdrawn')`, employee, typeID, from).Scan(&s); err != nil {
+		  AND status NOT IN ('rejected', 'withdrawn', 'sent_back')`, employee, typeID, from).Scan(&s); err != nil {
 		return 0, err
 	}
 	return paise(s)
@@ -604,6 +685,16 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 		if err != nil {
 			return module.Invalid("/value", "format", "Enter an amount in rupees.")
 		}
+		qty, err := quantity(in.Quantity)
+		if err != nil {
+			return err
+		}
+		if _, _, err := claimplan.RateExcess(pt, value, qty); errors.Is(err, claimplan.ErrQuantity) {
+			if pt.Rate == nil {
+				return module.Invalid("/quantity", "not_rated", t.Name+" has no limit per km, night or day: leave the quantity out.")
+			}
+			return module.Invalid("/quantity", "required", fmt.Sprintf("Say how many %ss, more than zero.", pt.Rate.Unit))
+		}
 		u, err := used(ctx, tx, me, t.Id, claimplan.TaxYearStart(day))
 		if err != nil {
 			return err
@@ -637,6 +728,22 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 		}
 		if err := usableBills(ctx, tx, b, bills); err != nil {
 			return err
+		}
+		// Claiming again a claim payroll sent back (Z-26b; D-18 (2)): the caller's own, once.
+		if in.ReplacesClaimId != nil {
+			var status string
+			var again bool
+			err := tx.QueryRow(ctx, `SELECT o.status, EXISTS (SELECT 1 FROM reimbursement_claims n WHERE n.resubmits_claim_id = o.id)
+				FROM reimbursement_claims o WHERE o.id = $1 AND o.employee_id = $2`, *in.ReplacesClaimId, me).Scan(&status, &again)
+			if errors.Is(err, pgx.ErrNoRows) || (err == nil && status != "sent_back") {
+				return module.Invalid("/replacesClaimId", "not_sent_back", "Claim again only a claim of yours that payroll sent back.")
+			}
+			if err != nil {
+				return err
+			}
+			if again {
+				return module.Conflict("claimed_again", "This claim has been claimed again already.")
+			}
 		}
 		if in.ProjectId != nil {
 			var member bool
@@ -681,9 +788,13 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 				return err
 			}
 		}
+		var qtyText *string
+		if qty != nil {
+			qtyText = module.Ptr(statutory.Paise(*qty).String())
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO reimbursement_claims (id, tenant_id, employee_id, claim_type_id, expense_date, amount, purpose,
-			project_id, bill_kept, approval_request_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			id, b.TenantID, me, t.Id, day, value.String(), purpose, in.ProjectId, in.BillKept, request); err != nil {
+			project_id, bill_kept, approval_request_id, quantity, resubmits_claim_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+			id, b.TenantID, me, t.Id, day, value.String(), purpose, in.ProjectId, in.BillKept, request, qtyText, in.ReplacesClaimId); err != nil {
 			return err
 		}
 		if request != nil {
@@ -766,12 +877,24 @@ func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) err
 // inside the decision's transaction.
 func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, approved bool, comment *string) error {
 	status := "rejected"
+	var excessReason *string
 	if approved {
 		status = "approved"
+		// Approving a claim above its business limit needs the reason, as the comment (Z-26a; D-18 (1)).
+		var excess bool
+		if err := tx.QueryRow(ctx, `SELECT rate_excess > 0 FROM reimbursement_claims WHERE approval_request_id = $1`, approvalRequest).Scan(&excess); err != nil {
+			return err
+		}
+		if excess {
+			if comment == nil || len([]rune(*comment)) < 3 || len([]rune(*comment)) > 300 {
+				return module.Invalid("/comment", "excess_reason", "This claim is above its limit: say why the excess is approved, in 3 to 300 characters.")
+			}
+			excessReason = comment
+		}
 		comment = nil
 	}
-	tag, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3 WHERE approval_request_id = $1 AND status = 'submitted'`,
-		approvalRequest, status, comment)
+	tag, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3, manager_excess_reason = $4 WHERE approval_request_id = $1 AND status = 'submitted'`,
+		approvalRequest, status, comment, excessReason)
 	if err != nil {
 		return err
 	}
@@ -890,7 +1013,7 @@ func NotifyPayroll(ctx context.Context, tx db.Tx, claimant string) error {
 }
 
 // decide is payroll's verification or rejection of an approved claim, never the caller's own.
-func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, action string, reason *string) (api.PayrollClaim, error) {
+func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, action string, reason, excessReason *string) (api.PayrollClaim, error) {
 	var out api.PayrollClaim
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		if err := needAll(ctx, tx, codeSalaryManage); err != nil {
@@ -898,7 +1021,8 @@ func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, ac
 		}
 		var employee openapi_types.UUID
 		var cur string
-		err := tx.QueryRow(ctx, `SELECT employee_id, status FROM reimbursement_claims WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&employee, &cur)
+		var excess bool
+		err := tx.QueryRow(ctx, `SELECT employee_id, status, rate_excess > 0 FROM reimbursement_claims WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&employee, &cur, &excess)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}
@@ -913,15 +1037,26 @@ func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, ac
 			return module.Refuse(httpx.Forbidden())
 		}
 		if cur != "approved" {
-			return module.Conflict("not_pending", "Only a claim waiting for payroll can be verified or rejected.")
+			return module.Conflict("not_pending", "Only a claim waiting for payroll can be verified, rejected or sent back.")
 		}
-		if _, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3 WHERE id = $1`, id, status, reason); err != nil {
+		// Verifying a claim above its business limit needs the reason (Z-26a; D-18 (1)).
+		if status != "verified" || !excess {
+			excessReason = nil
+		} else if excessReason == nil {
+			return module.Invalid("/excessReason", "required", "This claim is above its limit: say why the excess is paid.")
+		}
+		// reason is the rejection's reason, or the note of a claim sent back (Z-26b).
+		var rejectReason, note *string
+		if status == "sent_back" {
+			note = reason
+		} else {
+			rejectReason = reason
+		}
+		if _, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3, payroll_excess_reason = $4, sent_back_note = $5 WHERE id = $1`,
+			id, status, rejectReason, excessReason, note); err != nil {
 			return err
 		}
-		kind := "claim.approved"
-		if status == "rejected" {
-			kind = "claim.rejected"
-		}
+		kind := map[string]string{"verified": "claim.approved", "rejected": "claim.rejected", "sent_back": "claim.sent_back"}[status]
 		if err := module.Notify(ctx, tx, module.Notice{Type: kind, Employees: []string{employee.String()}, Email: true}); err != nil {
 			return err
 		}
@@ -936,7 +1071,16 @@ func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, ac
 }
 
 func (h *Handlers) VerifyPayrollReimbursement(ctx context.Context, req api.VerifyPayrollReimbursementRequestObject) (api.VerifyPayrollReimbursementResponseObject, error) {
-	out, err := h.decide(ctx, req.ClaimId, "verified", "reimbursement.verified", nil)
+	var excessReason *string
+	if req.Body != nil && req.Body.ExcessReason != nil {
+		s := strings.TrimSpace(*req.Body.ExcessReason)
+		if n := len([]rune(s)); n < 3 || n > 300 {
+			pr, _, err := answer(ctx, module.Invalid("/excessReason", "length", "Give the reason in 3 to 300 characters."))
+			return pr, err
+		}
+		excessReason = &s
+	}
+	out, err := h.decide(ctx, req.ClaimId, "verified", "reimbursement.verified", nil, excessReason)
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
@@ -952,9 +1096,27 @@ func (h *Handlers) RejectPayrollReimbursement(ctx context.Context, req api.Rejec
 		pr, _, err := answer(ctx, module.Invalid("/reason", "length", "Give a reason, in 3 to 300 characters."))
 		return pr, err
 	}
-	out, err := h.decide(ctx, req.ClaimId, "rejected", "reimbursement.rejected", &reason)
+	out, err := h.decide(ctx, req.ClaimId, "rejected", "reimbursement.rejected", &reason, nil)
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}
 	return api.RejectPayrollReimbursement200JSONResponse{Body: out}, nil
+}
+
+// SendBackPayrollReimbursement returns an approved claim to the employee with a note, to claim again
+// (Z-26b; owner decision D-18 (2)).
+func (h *Handlers) SendBackPayrollReimbursement(ctx context.Context, req api.SendBackPayrollReimbursementRequestObject) (api.SendBackPayrollReimbursementResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reimbursements: no body")
+	}
+	note := strings.TrimSpace(req.Body.Note)
+	if n := len([]rune(note)); n < 3 || n > 300 {
+		pr, _, err := answer(ctx, module.Invalid("/note", "length", "Say what to change, in 3 to 300 characters."))
+		return pr, err
+	}
+	out, err := h.decide(ctx, req.ClaimId, "sent_back", "reimbursement.sent_back", &note, nil)
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.SendBackPayrollReimbursement200JSONResponse{Body: out}, nil
 }

@@ -1320,6 +1320,10 @@ func (Unserved) RejectPayrollReimbursement(context.Context, RejectPayrollReimbur
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SendBackPayrollReimbursement(context.Context, SendBackPayrollReimbursementRequestObject) (SendBackPayrollReimbursementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) VerifyPayrollReimbursement(context.Context, VerifyPayrollReimbursementRequestObject) (VerifyPayrollReimbursementResponseObject, error) {
 	return nil, ErrNotImplemented
 }

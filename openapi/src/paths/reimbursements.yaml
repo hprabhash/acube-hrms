@@ -104,6 +104,7 @@ _type: &type
   taxTreatment: exempt
   active: true
   sortOrder: 7
+  businessLimit: { unit: night, perUnit: "4500.00" }
   source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)"
   version: '"1777593600000000"'
 _claim: &claim
@@ -132,6 +133,9 @@ _claim: &claim
   rejectReason: null
   withdrawnAt: null
   paidPeriod: null
+  sentBack: null
+  replaces: null
+  businessLimit: { unit: night, perUnit: "4500.00", quantity: "2.00", allowed: "9000.00", excess: "0.00", managerReason: null, payrollReason: null }
 _payrollClaim: &payrollClaim
   employee: { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
   claim: *claim
@@ -303,12 +307,22 @@ payroll-reimbursement-verify:
     operationId: verifyPayrollReimbursement
     tags: [Payroll]
     summary: Verify a claim for payroll
-    description: An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403).
+    description: >-
+      An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never
+      one's own (403). A claim above its type's business limit needs the reason the excess is paid
+      (422 /excessReason required; Z-26a, owner decision D-18 (1)).
     security: *unsafe
     x-acube-authorization: *decide
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
     x-acube-audit: reimbursement.verified
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../components/reimbursements.yaml#/ClaimVerifyInput"
+          example: { excessReason: "The only hotel near the site" }
     responses:
       <<: *guarded
       "200":
@@ -321,6 +335,43 @@ payroll-reimbursement-verify:
             example: *payrollClaim
       "404": *r404
       "409": *r409
+      "422": *r422
+
+payroll-reimbursement-send-back:
+  parameters:
+    - *claimId
+  post:
+    operationId: sendBackPayrollReimbursement
+    tags: [Payroll]
+    summary: Send a claim back to the employee
+    description: >-
+      An approved claim (409 not_pending) goes back to the employee with a note, to claim again; it no
+      longer counts against a limit (Z-26b; owner decision D-18 (2)). Never one's own (403).
+    security: *unsafe
+    x-acube-authorization: *decide
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: reimbursement.sent_back
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/reimbursements.yaml#/ClaimSendBackInput"
+          example: { note: "Attach the hotel invoice in the company's name" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Sent back.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reimbursements.yaml#/PayrollClaim"
+            example: *payrollClaim
+      "404": *r404
+      "409": *r409
+      "422": *r422
 
 payroll-reimbursement-reject:
   parameters:

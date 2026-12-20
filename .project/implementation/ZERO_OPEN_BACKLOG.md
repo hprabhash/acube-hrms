@@ -44,7 +44,14 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-24 | CTC under statutory change: bulk revision proposal; disability ESI ceiling (D-16b) | KL-140, KL-143 | done (IMP-257, migration 00138, db test 160; KL-140 and KL-143 resolved) |
 | Z-25 | Loans: reducing-balance schedule, recovery at exit (D-17); cheap-loan perquisite | KL-105, KL-142, LOAN-003 | done (IMP-258, migration 00139, db test 161; KL-105 and KL-142 resolved) |
 | Z-25d | Loans: the perquisite exemption of a loan for medical treatment of a specified disease, and the perquisite in a settlement's part month (D-17 (7), D-10) | KL-105 | done (IMP-259, migration 00140, db test 162) |
-| Z-26 | Claims: per-type limits and thresholds, send back, bill removal, billable to project, leavers (D-18) | KL-106, KL-144 | todo |
+| Z-26 | Claims: per-type limits and thresholds, send back, bill removal, billable to project, leavers (D-18); split into Z-26a to Z-26g | KL-106, KL-144 | in progress |
+| Z-26a | Claims: a business limit per km, night or day on a type; a claim above it flagged, the excess approved by the manager and payroll only with a reason (D-18 (1)) | KL-106 | done (IMP-260, migration 00141, db test 163) |
+| Z-26b | Claims: payroll sends a claim back with a note; the employee claims again (D-18 (2)) | KL-106 | done (IMP-261, migration 00142, db test 164) |
+| Z-26c | Claims: a bill threshold per claim type, falling back to the company's (D-18 (3)) | KL-144 | todo |
+| Z-26d | Claims: a bill removed from a submitted claim until the approver acts (D-18 (5)) | KL-144 | todo |
+| Z-26e | Claims: billable to a client project, and the billable-expenses report; no invoicing (D-18 (6)) | KL-106 | todo |
+| Z-26f | Claims: a leaver's verified claims paid in the settlement; unverified ones decided before it is approved (D-18 (4)) | KL-106 | todo |
+| Z-26g | Claims: LTA blocks and unused-benefit payouts, off until the adviser configures the tax-free benefit types (D-18 (8), D-10) | KL-106 | todo |
 | Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | todo |
 | Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker with TDS deposits and Form 138 receipt numbers (KL-156 F3), the EPFO arrear or correction return (KL-162), check digits (D-28) | KL-149, 154, 155, 156 (F3), 157, 158, 162 | todo |
 | Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | todo |

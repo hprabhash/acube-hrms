@@ -30,12 +30,18 @@ import {
   ClaimsTable,
   claimRefusal,
   drawerClass,
+  hasExcess,
   Messages,
   plural,
+  plainQuantity,
+  QUANTITY,
+  rateAllows,
+  rateLimitText,
   ReasonDialog,
   SectionTabs,
   TabPane,
   taxYearWords,
+  UNIT_WORDS,
   useOpened,
   type ClaimRow,
   type Flash,
@@ -92,7 +98,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
     return { kind: "ok", data: [...seen.values()] };
   }, 0);
   const [tab, setTab] = useState<"team" | "mine">("team");
-  const [form, setForm] = useState<{ typeId: string | null } | null>(null);
+  const [form, setForm] = useState<{ typeId: string | null; again?: Claim } | null>(null);
   const [flash, setFlash] = useState<Flash>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const reloadMine = () => setMineVersion((n) => n + 1);
@@ -118,6 +124,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
       state={mine}
       onRetry={reloadMine}
       onClaim={(typeId) => setForm({ typeId })}
+      onClaimAgain={(again) => setForm({ typeId: again.type.id, again })}
       onFlash={shout}
       onProblem={(p) => (setFlash(null), setProblem(p))}
       onChanged={reloadMine}
@@ -174,6 +181,7 @@ export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?:
           putFetch={putFetch}
           projects={projects.kind === "ok" ? projects.data : []}
           typeId={form.typeId}
+          again={form.again}
           onClose={() => setForm(null)}
           onDone={(c) => {
             setForm(null);
@@ -193,6 +201,7 @@ function MinePane({
   state,
   onRetry,
   onClaim,
+  onClaimAgain,
   onFlash,
   onProblem,
   onChanged,
@@ -201,6 +210,8 @@ function MinePane({
   state: Result<Mine>;
   onRetry: () => void;
   onClaim: (typeId: string | null) => void;
+  /** Z-26b: claim again a claim payroll sent back. */
+  onClaimAgain: (c: Claim) => void;
   onFlash: (f: Flash) => void;
   onProblem: (p: string) => void;
   onChanged: () => void;
@@ -266,6 +277,10 @@ function MinePane({
             sheet.row.claim.status === "submitted" || sheet.row.claim.status === "approved" ? (
               <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={() => void withdraw(sheet.row!.claim)}>
                 {busy ? "Withdrawing…" : "Withdraw claim"}
+              </button>
+            ) : sheet.row.claim.sentBack && !sheet.row.claim.sentBack.claimedAgain ? (
+              <button type="button" className={cn(primaryClass, "h-8")} onClick={() => (sheet.close(), onClaimAgain(sheet.row!.claim))}>
+                Claim again
               </button>
             ) : undefined
           }
@@ -337,6 +352,7 @@ function TeamPane({
   const sheet = useOpened();
   const [busy, setBusy] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<TeamRow | null>(null);
+  const [excess, setExcess] = useState<TeamRow | null>(null);
   if (!team) return null;
   const byId = new Map(team.claims.map((r) => [r.claim.id, r]));
   const rows: ClaimRow[] = team.claims.map((r) => ({ claim: r.claim, employee: r.employee }));
@@ -345,15 +361,19 @@ function TeamPane({
     return t && t.approval.pending && t.claim.status === "submitted" ? t : null;
   };
 
+  const approved = (t: TeamRow) => {
+    sheet.close();
+    onFlash({ title: `${t.claim.number} approved`, detail: `${money(t.claim.value)} goes to payroll to verify.` });
+    onChanged();
+  };
   async function approve(t: TeamRow) {
+    // An excess over the business limit is approved only with a reason (Z-26a; D-18 (1)).
+    if (hasExcess(t.claim)) return void (sheet.close(), setExcess(t));
     setBusy(t.claim.id);
     const r = await decideClaim(api, t.approval.requestId, t.approval.stepId, "approve");
     setBusy(null);
-    if (r.kind === "ok") {
-      sheet.close();
-      onFlash({ title: `${t.claim.number} approved`, detail: `${money(t.claim.value)} goes to payroll to verify.` });
-      onChanged();
-    } else if (r.kind === "signed_out") goToSignIn();
+    if (r.kind === "ok") approved(t);
+    else if (r.kind === "signed_out") goToSignIn();
     else onProblem(claimRefusal(r));
   }
 
@@ -397,6 +417,18 @@ function TeamPane({
           actions={pendingOf(sheet.row) ? decisions(sheet.row) : undefined}
         />
       )}
+      {excess && (
+        <ReasonDialog
+          mode="approve"
+          row={{ claim: excess.claim, employee: excess.employee }}
+          onClose={() => setExcess(null)}
+          send={(reason) => decideClaim(api, excess.approval.requestId, excess.approval.stepId, "approve", reason)}
+          onDone={() => {
+            approved(excess);
+            setExcess(null);
+          }}
+        />
+      )}
       {rejecting && (
         <ReasonDialog
           row={{ claim: rejecting.claim, employee: rejecting.employee }}
@@ -415,7 +447,7 @@ function TeamPane({
 
 // ---- The claim form (L1365-1429, L2356-2365) ----
 
-type Field = "type" | "date" | "amount" | "purpose" | "bill" | "project";
+type Field = "type" | "date" | "amount" | "quantity" | "purpose" | "bill" | "project";
 
 const AMOUNT = /^\d{1,7}(\.\d{1,2})?$/;
 const normalise = (v: string) => {
@@ -463,6 +495,7 @@ function ClaimForm({
   putFetch,
   projects,
   typeId: preset,
+  again,
   onClose,
   onDone,
 }: {
@@ -471,14 +504,17 @@ function ClaimForm({
   putFetch?: typeof fetch;
   projects: Project[];
   typeId: string | null;
+  /** Z-26b: the claim payroll sent back, claimed again; the form starts from it. */
+  again?: Claim;
   onClose: () => void;
   onDone: (c: Claim) => void;
 }) {
   const [typeId, setTypeId] = useState<string | null>(preset);
-  const [date, setDate] = useState("");
-  const [amount, setAmount] = useState("");
-  const [purpose, setPurpose] = useState("");
-  const [projectId, setProjectId] = useState<string>("");
+  const [date, setDate] = useState(again?.expenseDate ?? "");
+  const [amount, setAmount] = useState(again?.value ?? "");
+  const [qty, setQty] = useState(again?.businessLimit ? plainQuantity(again.businessLimit.quantity) : "");
+  const [purpose, setPurpose] = useState(again?.purpose ?? "");
+  const [projectId, setProjectId] = useState<string>(again?.project?.id ?? "");
   const [bill, setBill] = useState(true);
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Partial<Record<Field, string>>>({});
@@ -487,7 +523,7 @@ function ClaimForm({
   const [files, setFiles] = useState<Chosen[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const seq = useRef(0);
-  const ids = { date: useId(), amount: useId(), purpose: useId(), bill: useId(), err: useId(), hint: useId() };
+  const ids = { date: useId(), amount: useId(), qty: useId(), purpose: useId(), bill: useId(), err: useId(), hint: useId() };
   const item = mine.types.find((t) => t.type.id === typeId) ?? null;
   const type = item?.type ?? null;
   const rules = mine.rules;
@@ -495,6 +531,11 @@ function ClaimForm({
   const working = files.some((f) => f.stage === "uploading" || f.stage === "checking");
   const upload = needsUpload(amount, rules.billThreshold);
   const errors = claimErrors({ type, left: item?.left ?? null, date, amount, purpose, bill, bills: ready.length, threshold: rules.billThreshold }, mine.taxYear);
+  // A business limit per km, night or day (Z-26a; D-18 (1)): the quantity, and the excess shown before sending.
+  const rate = type?.businessLimit ?? null;
+  const allows = rate ? rateAllows(rate.perUnit, qty) : null;
+  if (rate && allows === null) errors.quantity = qty.trim() && !QUANTITY.test(qty.trim()) ? "Enter a number, like 12.5." : `Say how many ${UNIT_WORDS[rate.unit].many}.`;
+  const over = allows !== null && !errors.amount && amount.trim() ? paise(normalise(amount)) - allows : 0n;
   const shown: Partial<Record<Field, string>> = { ...(tried ? errors : {}), ...server };
   const who = !type
     ? "Choose a claim type to see who decides."
@@ -533,6 +574,8 @@ function ClaimForm({
       expenseDate: date,
       value: normalise(amount),
       purpose: purpose.trim(),
+      ...(rate ? { quantity: qty.trim() } : {}),
+      ...(again ? { replacesClaimId: again.id } : {}),
       ...(projectId ? { projectId } : {}),
       billKept: bill || ready.length > 0,
       ...(ready.length ? { billFileIds: ready.map((f) => f.id!) } : {}),
@@ -551,10 +594,12 @@ function ClaimForm({
       else if (f.value === "format") out.amount = "Enter an amount in rupees.";
       else if (f.value) out.amount = "Enter an amount more than zero and at most ₹10,00,000.";
       if (f.purpose) out.purpose = "Say what it was for, in 3 to 300 characters.";
+      if (f.quantity) out.quantity = rate ? `Say how many ${UNIT_WORDS[rate.unit].many}.` : "This type takes no quantity.";
       if (f.billKept) out.bill = `${type.name} needs a bill.`;
       if (f.billFileIds === "bill_required") out.bill = `Upload the bill: a claim above ${money(rules.billThreshold)} needs one.`;
       else if (f.billFileIds) out.bill = "Attach bills you uploaded for this claim, once they have finished uploading.";
       if (f.projectId) out.project = "Choose a project you are assigned to.";
+      if (f.replacesClaimId) return setProblem("This claim can no longer be claimed again. Refresh to see it.");
       if (Object.keys(out).length) return setServer(out);
     }
     setProblem(claimRefusal(r));
@@ -593,6 +638,9 @@ function ClaimForm({
                 {problem}
               </p>
             )}
+            {again?.sentBack && (
+              <p className="rounded-lg bg-ac-warning-soft px-3 py-2 text-[13px] text-ac-fg-2 sm:col-span-2">{`Claiming again ${again.number}, sent back: ${again.sentBack.note}`}</p>
+            )}
             <div className="grid gap-1.5 sm:col-span-2">
               <span className={label} id={`${ids.err}-type-l`}>
                 Claim type{req}
@@ -605,6 +653,7 @@ function ClaimForm({
                 ))}
               </RadioGroup>
               {err("type")}
+              {rate && <p className="text-[12px] text-ac-muted">{rateLimitText(rate)}</p>}
             </div>
             <div className="grid content-start gap-1.5">
               <label htmlFor={ids.date} className={label}>
@@ -642,6 +691,29 @@ function ClaimForm({
               </span>
               {err("amount")}
             </div>
+            {rate && (
+              <div className="grid content-start gap-1.5 sm:col-span-2">
+                <label htmlFor={ids.qty} className={label}>
+                  {UNIT_WORDS[rate.unit].label}
+                  {req}
+                </label>
+                <input
+                  id={ids.qty}
+                  inputMode="decimal"
+                  value={qty}
+                  onChange={(e) => setQty(e.target.value)}
+                  aria-invalid={shown.quantity ? true : undefined}
+                  aria-describedby={described("quantity") ?? (over > 0n ? `${ids.err}-over` : undefined)}
+                  className={cn(inputClass, "h-[38px] bg-ac-surface-2 tabular-nums sm:max-w-[200px]")}
+                />
+                {err("quantity")}
+                {over > 0n && allows !== null && (
+                  <p id={`${ids.err}-over`} className="text-[12px] text-ac-warning">
+                    {`${money(rupees(over))} above the ${money(rupees(allows))} the limit allows: your approver and payroll decide on it.`}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="grid gap-1.5 sm:col-span-2">
               <label htmlFor={ids.purpose} className={label}>
                 What was it for?{req}

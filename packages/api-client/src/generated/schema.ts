@@ -5560,6 +5560,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/reimbursements/{claimId}/send-back": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send a claim back to the employee
+         * @description An approved claim (409 not_pending) goes back to the employee with a note, to claim again; it no longer counts against a limit (Z-26b; owner decision D-18 (2)). Never one's own (403).
+         */
+        readonly post: operations["sendBackPayrollReimbursement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reimbursements/{claimId}/verify": {
         readonly parameters: {
             readonly query?: never;
@@ -5573,7 +5595,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Verify a claim for payroll
-         * @description An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403).
+         * @description An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403). A claim above its type's business limit needs the reason the excess is paid (422 /excessReason required; Z-26a, owner decision D-18 (1)).
          */
         readonly post: operations["verifyPayrollReimbursement"];
         readonly delete?: never;
@@ -9850,6 +9872,11 @@ export type components = {
             /** Format: uuid */
             readonly shiftId: string | null;
         };
+        /** @description A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it. */
+        readonly BusinessLimit: {
+            readonly perUnit: components["schemas"]["Rupees"];
+            readonly unit: components["schemas"]["ClaimRateUnit"];
+        } | null;
         readonly ChangePasswordRequest: {
             readonly currentPassword: string;
             readonly newPassword: string;
@@ -9906,6 +9933,16 @@ export type components = {
             readonly billKept: boolean;
             /** @description The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. */
             readonly bills: readonly components["schemas"]["FileInfo"][];
+            /** @description The business limit the claim was filed under (Z-26a; D-18 (1)): the rate, the quantity, what they allow and the excess, with the reasons the manager and payroll gave for approving an excess. Null for a type without one. */
+            readonly businessLimit: {
+                readonly allowed: components["schemas"]["Rupees"];
+                readonly excess: components["schemas"]["Rupees"];
+                readonly managerReason: string | null;
+                readonly payrollReason: string | null;
+                readonly perUnit: components["schemas"]["Rupees"];
+                readonly quantity: components["schemas"]["Quantity"];
+                readonly unit: components["schemas"]["ClaimRateUnit"];
+            } | null;
             /** Format: date */
             readonly expenseDate: string;
             /** Format: uuid */
@@ -9924,6 +9961,16 @@ export type components = {
             /** Format: date-time */
             readonly rejectedAt: string | null;
             readonly rejectReason: string | null;
+            /** @description The number of the claim sent back that this one claims again (Z-26b); null otherwise. */
+            readonly replaces: string | null;
+            /** @description Payroll's note and when it sent the claim back (Z-26b; D-18 (2)); null otherwise. */
+            readonly sentBack: {
+                /** Format: date-time */
+                readonly at: string;
+                /** @description The number of the claim made again in its place; null until then. */
+                readonly claimedAgain: string | null;
+                readonly note: string;
+            } | null;
             readonly status: components["schemas"]["ClaimStatus"];
             /** Format: date-time */
             readonly submittedAt: string;
@@ -9955,6 +10002,13 @@ export type components = {
             /** Format: uuid */
             readonly projectId?: string;
             readonly purpose: string;
+            /** @description How many km, nights or days, for a type with a business limit (Z-26a): required for one (422 /quantity required), refused for others (422 /quantity not_rated). */
+            readonly quantity?: components["schemas"]["Quantity"];
+            /**
+             * Format: uuid
+             * @description The caller's own claim that payroll sent back, which this one claims again (Z-26b); once each (422 /replacesClaimId not_sent_back, 409 claimed_again).
+             */
+            readonly replacesClaimId?: string;
             /** Format: uuid */
             readonly typeId: string;
             readonly value: components["schemas"]["Rupees"];
@@ -9964,6 +10018,11 @@ export type components = {
          * @enum {string}
          */
         readonly ClaimPeriod: "month" | "year" | "none";
+        /**
+         * @description What a claim type's business limit is counted in (Z-26a; owner decision D-18 (1)).
+         * @enum {string}
+         */
+        readonly ClaimRateUnit: "km" | "night" | "day";
         /** @description The reimbursement settings a new claim follows today (IMP-166), with their version and source. */
         readonly ClaimRules: {
             readonly benefitTypesEnabled: boolean;
@@ -9971,6 +10030,10 @@ export type components = {
             readonly managerFirst: boolean;
             readonly source: string;
             readonly version: number;
+        };
+        readonly ClaimSendBackInput: {
+            /** @description What the employee should change before claiming again. */
+            readonly note: string;
         };
         /** @description The reimbursement policy (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001): provisional defaults a bill upload above Rs 500, every claim to the manager then payroll, tax-free benefit types off until the CA sets them. A change applies from changesApplyFrom (today, or the day after the last approved payroll month); a claim keeps the version it was submitted under. */
         readonly ClaimSettings: {
@@ -10000,10 +10063,10 @@ export type components = {
             readonly managerFirst: boolean;
         };
         /**
-         * @description submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+         * @description submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112); sent_back is payroll's return to the employee with a note, to claim again (Z-26b; owner decision D-18 (2)).
          * @enum {string}
          */
-        readonly ClaimStatus: "submitted" | "approved" | "verified" | "rejected" | "withdrawn";
+        readonly ClaimStatus: "submitted" | "approved" | "verified" | "rejected" | "withdrawn" | "sent_back";
         readonly ClaimType: components["schemas"]["ClaimTypeFields"] & {
             readonly code: string;
             /** Format: uuid */
@@ -10014,6 +10077,7 @@ export type components = {
         readonly ClaimTypeCreate: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            readonly businessLimit?: components["schemas"]["BusinessLimit"];
             /** @description Up to 17 characters: a payslip item is RB_ and the code (IMP-112). */
             readonly code: string;
             readonly group: components["schemas"]["ClaimGroup"];
@@ -10029,6 +10093,7 @@ export type components = {
         readonly ClaimTypeFields: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            readonly businessLimit?: components["schemas"]["BusinessLimit"];
             readonly group: components["schemas"]["ClaimGroup"];
             readonly limit: components["schemas"]["NullableRupees"];
             readonly limitNote: string;
@@ -10052,6 +10117,7 @@ export type components = {
         readonly ClaimTypeUpdate: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            readonly businessLimit?: components["schemas"]["BusinessLimit"];
             readonly group: components["schemas"]["ClaimGroup"];
             readonly limit: components["schemas"]["NullableRupees"];
             readonly limitNote: string;
@@ -10061,6 +10127,10 @@ export type components = {
             readonly proof: string;
             readonly sortOrder: number;
             readonly taxTreatment: components["schemas"]["TaxTreatment"];
+        };
+        readonly ClaimVerifyInput: {
+            /** @description Why the excess over the claim's business limit is paid (Z-26a; D-18 (1)); required when there is one (422 /excessReason required). */
+            readonly excessReason?: string;
         };
         /** @description A client (PRJ-001). The primary contact's name, email and phone are personal data of the client's contact (IMP-133). `approvedHours` sums the approved timesheet hours of the client's projects that the caller may read. */
         readonly Client: {
@@ -14096,6 +14166,8 @@ export type components = {
             /** @enum {string} */
             readonly direction: "in" | "out";
         };
+        /** @description How many km, nights or days, to two decimals. */
+        readonly Quantity: string;
         /** @description Hours in quarter hours. */
         readonly QuarterHours: number;
         readonly ReadAllResult: {
@@ -34018,6 +34090,10 @@ export interface operations {
                      *             "taxTreatment": "exempt",
                      *             "active": true,
                      *             "sortOrder": 7,
+                     *             "businessLimit": {
+                     *               "unit": "night",
+                     *               "perUnit": "4500.00"
+                     *             },
                      *             "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *             "version": "\"1777593600000000\""
                      *           },
@@ -34060,7 +34136,18 @@ export interface operations {
                      *           "rejectedAt": null,
                      *           "rejectReason": null,
                      *           "withdrawnAt": null,
-                     *           "paidPeriod": null
+                     *           "paidPeriod": null,
+                     *           "sentBack": null,
+                     *           "replaces": null,
+                     *           "businessLimit": {
+                     *             "unit": "night",
+                     *             "perUnit": "4500.00",
+                     *             "quantity": "2.00",
+                     *             "allowed": "9000.00",
+                     *             "excess": "0.00",
+                     *             "managerReason": null,
+                     *             "payrollReason": null
+                     *           }
                      *         }
                      *       ],
                      *       "totals": {
@@ -34153,7 +34240,18 @@ export interface operations {
                      *       "rejectedAt": null,
                      *       "rejectReason": null,
                      *       "withdrawnAt": null,
-                     *       "paidPeriod": null
+                     *       "paidPeriod": null,
+                     *       "sentBack": null,
+                     *       "replaces": null,
+                     *       "businessLimit": {
+                     *         "unit": "night",
+                     *         "perUnit": "4500.00",
+                     *         "quantity": "2.00",
+                     *         "allowed": "9000.00",
+                     *         "excess": "0.00",
+                     *         "managerReason": null,
+                     *         "payrollReason": null
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Claim"];
@@ -34218,7 +34316,18 @@ export interface operations {
                      *       "rejectedAt": null,
                      *       "rejectReason": null,
                      *       "withdrawnAt": "2026-11-23T10:00:00Z",
-                     *       "paidPeriod": null
+                     *       "paidPeriod": null,
+                     *       "sentBack": null,
+                     *       "replaces": null,
+                     *       "businessLimit": {
+                     *         "unit": "night",
+                     *         "perUnit": "4500.00",
+                     *         "quantity": "2.00",
+                     *         "allowed": "9000.00",
+                     *         "excess": "0.00",
+                     *         "managerReason": null,
+                     *         "payrollReason": null
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Claim"];
@@ -36532,6 +36641,10 @@ export interface operations {
                      *           "taxTreatment": "exempt",
                      *           "active": true,
                      *           "sortOrder": 7,
+                     *           "businessLimit": {
+                     *             "unit": "night",
+                     *             "perUnit": "4500.00"
+                     *           },
                      *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *           "version": "\"1777593600000000\""
                      *         }
@@ -36603,6 +36716,10 @@ export interface operations {
                      *       "taxTreatment": "exempt",
                      *       "active": true,
                      *       "sortOrder": 7,
+                     *       "businessLimit": {
+                     *         "unit": "night",
+                     *         "perUnit": "4500.00"
+                     *       },
                      *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *       "version": "\"1777593600000000\""
                      *     }
@@ -36674,6 +36791,10 @@ export interface operations {
                      *       "taxTreatment": "exempt",
                      *       "active": true,
                      *       "sortOrder": 7,
+                     *       "businessLimit": {
+                     *         "unit": "night",
+                     *         "perUnit": "4500.00"
+                     *       },
                      *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *       "version": "\"1777593600000000\""
                      *     }
@@ -36729,6 +36850,10 @@ export interface operations {
                      *           "taxTreatment": "exempt",
                      *           "active": true,
                      *           "sortOrder": 7,
+                     *           "businessLimit": {
+                     *             "unit": "night",
+                     *             "perUnit": "4500.00"
+                     *           },
                      *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *           "version": "\"1777593600000000\""
                      *         }
@@ -37682,7 +37807,18 @@ export interface operations {
                      *             "rejectedAt": null,
                      *             "rejectReason": null,
                      *             "withdrawnAt": null,
-                     *             "paidPeriod": null
+                     *             "paidPeriod": null,
+                     *             "sentBack": null,
+                     *             "replaces": null,
+                     *             "businessLimit": {
+                     *               "unit": "night",
+                     *               "perUnit": "4500.00",
+                     *               "quantity": "2.00",
+                     *               "allowed": "9000.00",
+                     *               "excess": "0.00",
+                     *               "managerReason": null,
+                     *               "payrollReason": null
+                     *             }
                      *           }
                      *         }
                      *       ]
@@ -37764,7 +37900,112 @@ export interface operations {
                      *         "rejectedAt": null,
                      *         "rejectReason": null,
                      *         "withdrawnAt": null,
-                     *         "paidPeriod": null
+                     *         "paidPeriod": null,
+                     *         "sentBack": null,
+                     *         "replaces": null,
+                     *         "businessLimit": {
+                     *           "unit": "night",
+                     *           "perUnit": "4500.00",
+                     *           "quantity": "2.00",
+                     *           "allowed": "9000.00",
+                     *           "excess": "0.00",
+                     *           "managerReason": null,
+                     *           "payrollReason": null
+                     *         }
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollClaim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly sendBackPayrollReimbursement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "Attach the hotel invoice in the company's name"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ClaimSendBackInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Sent back. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "claim": {
+                     *         "id": "00000000-0000-7000-8000-00000000d101",
+                     *         "number": "RC-2026-001",
+                     *         "type": {
+                     *           "id": "00000000-0000-7000-8000-00000000d001",
+                     *           "code": "HOTEL",
+                     *           "name": "Hotel stay",
+                     *           "group": "business"
+                     *         },
+                     *         "expenseDate": "2026-11-21",
+                     *         "value": "8900.00",
+                     *         "purpose": "2 nights, Bengaluru · client workshop",
+                     *         "project": null,
+                     *         "billKept": true,
+                     *         "bills": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000f101",
+                     *             "purpose": "claim_bill",
+                     *             "originalName": "Hotel invoice.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 184320,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-11-22T09:28:00Z"
+                     *           }
+                     *         ],
+                     *         "status": "submitted",
+                     *         "approver": "Karthik Raman",
+                     *         "submittedAt": "2026-11-22T09:30:00Z",
+                     *         "managerDecidedAt": null,
+                     *         "verifiedAt": null,
+                     *         "rejectedAt": null,
+                     *         "rejectReason": null,
+                     *         "withdrawnAt": null,
+                     *         "paidPeriod": null,
+                     *         "sentBack": null,
+                     *         "replaces": null,
+                     *         "businessLimit": {
+                     *           "unit": "night",
+                     *           "perUnit": "4500.00",
+                     *           "quantity": "2.00",
+                     *           "allowed": "9000.00",
+                     *           "excess": "0.00",
+                     *           "managerReason": null,
+                     *           "payrollReason": null
+                     *         }
                      *       }
                      *     }
                      */
@@ -37789,7 +38030,16 @@ export interface operations {
             };
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "excessReason": "The only hotel near the site"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ClaimVerifyInput"];
+            };
+        };
         readonly responses: {
             /** @description Verified. */
             readonly 200: {
@@ -37838,7 +38088,18 @@ export interface operations {
                      *         "rejectedAt": null,
                      *         "rejectReason": null,
                      *         "withdrawnAt": null,
-                     *         "paidPeriod": null
+                     *         "paidPeriod": null,
+                     *         "sentBack": null,
+                     *         "replaces": null,
+                     *         "businessLimit": {
+                     *           "unit": "night",
+                     *           "perUnit": "4500.00",
+                     *           "quantity": "2.00",
+                     *           "allowed": "9000.00",
+                     *           "excess": "0.00",
+                     *           "managerReason": null,
+                     *           "payrollReason": null
+                     *         }
                      *       }
                      *     }
                      */
@@ -37849,6 +38110,7 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -47563,7 +47825,18 @@ export interface operations {
                      *             "rejectedAt": null,
                      *             "rejectReason": null,
                      *             "withdrawnAt": null,
-                     *             "paidPeriod": null
+                     *             "paidPeriod": null,
+                     *             "sentBack": null,
+                     *             "replaces": null,
+                     *             "businessLimit": {
+                     *               "unit": "night",
+                     *               "perUnit": "4500.00",
+                     *               "quantity": "2.00",
+                     *               "allowed": "9000.00",
+                     *               "excess": "0.00",
+                     *               "managerReason": null,
+                     *               "payrollReason": null
+                     *             }
                      *           },
                      *           "approval": {
                      *             "requestId": "00000000-0000-7000-8000-00000000d201",

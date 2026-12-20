@@ -19,10 +19,39 @@ import { downloadLink } from "@/features/files/documents-client";
 import { FileChip, isWebUrl } from "@/features/files/file-parts";
 import { formatSize } from "@/features/files/upload";
 import type { Claim } from "./payroll-client";
-import { money, monthName, shortMonth } from "./payroll-logic";
+import { money, monthName, paise, shortMonth } from "./payroll-logic";
 
 export type Person = Schemas["RunPeople"];
 export type ClaimRow = { claim: Claim; employee?: Person };
+
+// ---- Business limits (Z-26a; owner decision D-18 (1)) ----
+
+export type RateUnit = Schemas["ClaimRateUnit"];
+export const UNIT_WORDS: Record<RateUnit, { label: string; one: string; many: string }> = {
+  km: { label: "Kilometres", one: "km", many: "km" },
+  night: { label: "Nights", one: "night", many: "nights" },
+  day: { label: "Days", one: "day", many: "days" },
+};
+export const QUANTITY = /^\d{1,6}(\.\d{1,2})?$/;
+/** "2" for "2.00", "123.5" for "123.50". */
+export const plainQuantity = (q: string) => (q.includes(".") ? q.replace(/0+$/, "").replace(/\.$/, "") : q);
+/** What a rate allows for a quantity, to the paisa (half up), or null for a quantity that is not one. */
+export function rateAllows(amount: string, qty: string): bigint | null {
+  const q = qty.trim();
+  if (!QUANTITY.test(q)) return null;
+  const [w = "0", f = ""] = q.split(".");
+  const hundredths = BigInt(w) * 100n + BigInt((f + "00").slice(0, 2));
+  if (hundredths <= 0n) return null;
+  return (paise(amount) * hundredths + 50n) / 100n;
+}
+/** "At most ₹3,000 a night". */
+export const rateLimitText = (r: { unit: RateUnit; perUnit: string }) => `At most ${money(r.perUnit)} a ${UNIT_WORDS[r.unit].one}`;
+/** "2 nights at ₹3,000 allow ₹6,000". */
+export function rateText(r: NonNullable<Claim["businessLimit"]>): string {
+  const q = plainQuantity(r.quantity);
+  return `${q} ${q === "1" ? UNIT_WORDS[r.unit].one : UNIT_WORDS[r.unit].many} at ${money(r.perUnit)} allow ${money(r.allowed)}`;
+}
+export const hasExcess = (c: Claim) => !!c.businessLimit && paise(c.businessLimit.excess) > 0n;
 
 // ---- Words ----
 
@@ -56,6 +85,8 @@ const PILL: Record<Shown, [string, string]> = {
   paid: ["Paid", "bg-ac-success-soft text-ac-success"],
   rejected: ["Rejected", "bg-ac-error-soft text-ac-error"],
   withdrawn: ["Withdrawn", "bg-ac-surface-2 text-ac-fg-2"],
+  // Z-26b: payroll's return to the employee, to claim again.
+  sent_back: ["Sent back", "bg-ac-warning-soft text-ac-warning"],
 };
 
 export function ClaimPill({ claim }: { claim: Claim }) {
@@ -294,7 +325,12 @@ export function ClaimsTable({
                     </span>
                   </th>
                   <td className="px-3 py-2.5 whitespace-nowrap text-ac-fg-2">{day(r.claim.expenseDate)}</td>
-                  <td className="px-3 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">{money(r.claim.value)}</td>
+                  <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">
+                    <span className="grid">
+                      <span className="font-semibold">{money(r.claim.value)}</span>
+                      {hasExcess(r.claim) && <span className="text-[12px] text-ac-warning">{`${money(r.claim.businessLimit!.excess)} above the limit`}</span>}
+                    </span>
+                  </td>
                   <td className="px-3 py-2.5">
                     <BillBadge kept={r.claim.billKept} />
                   </td>
@@ -343,7 +379,11 @@ export function claimSteps(c: Claim): ClaimStep[] {
   ];
   const labels = ["Submitted", "Manager approval", "Payroll verification", "Paid with salary"];
   let states: StepState[];
-  if (c.status === "rejected") states = byManager ? ["done", "fail", "todo", "todo"] : ["done", "done", "fail", "todo"];
+  if (c.status === "sent_back") {
+    // Z-26b: payroll sent it back to claim again.
+    subs[2] = "Sent back";
+    states = ["done", "done", "fail", "todo"];
+  } else if (c.status === "rejected") states = byManager ? ["done", "fail", "todo", "todo"] : ["done", "done", "fail", "todo"];
   else if (c.status === "withdrawn") states = ["done", "todo", "todo", "todo"];
   else {
     const at = { submitted: 1, approved: 2, verified: 3, paid: 4 }[shown as "submitted" | "approved" | "verified" | "paid"];
@@ -460,6 +500,22 @@ export function ClaimSheet({
             </div>
           )}
           {c.status === "withdrawn" && c.withdrawnAt && <p className="rounded-lg bg-ac-surface-2 px-3 py-2.5 text-[13px] text-ac-fg-2">{`Withdrawn on ${dayOf(c.withdrawnAt)}.`}</p>}
+          {c.sentBack && (
+            <div className="grid gap-0.5 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2.5 text-[13px]">
+              <b className="font-semibold text-ac-fg">{`Sent back on ${dayOf(c.sentBack.at)}`}</b>
+              <span className="text-ac-fg-2">{c.sentBack.note}</span>
+              {c.sentBack.claimedAgain && <span className="text-ac-fg-2">{`Claimed again as ${c.sentBack.claimedAgain}.`}</span>}
+            </div>
+          )}
+          {c.replaces && <p className="rounded-lg bg-ac-surface-2 px-3 py-2.5 text-[13px] text-ac-fg-2">{`Claims again ${c.replaces}, which payroll sent back.`}</p>}
+          {c.businessLimit && (
+            <div className={cn("grid gap-0.5 rounded-lg border px-3 py-2.5 text-[13px]", hasExcess(c) ? "border-ac-warning/40 bg-ac-warning-soft" : "border-ac-border")}>
+              <b className="font-semibold text-ac-fg">{hasExcess(c) ? `${money(c.businessLimit.excess)} above the limit` : "Within the limit"}</b>
+              <span className="text-ac-fg-2">{`${rateText(c.businessLimit)}.`}</span>
+              {c.businessLimit.managerReason && <span className="text-ac-fg-2">{`Manager: ${c.businessLimit.managerReason}`}</span>}
+              {c.businessLimit.payrollReason && <span className="text-ac-fg-2">{`Payroll: ${c.businessLimit.payrollReason}`}</span>}
+            </div>
+          )}
           {!c.billKept && (
             <div className="flex gap-2.5 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2.5 text-[13px]">
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-warning" />
@@ -548,11 +604,15 @@ export function ReasonDialog({
   onClose,
   send,
   onDone,
+  mode = "reject",
 }: {
   row: ClaimRow;
   onClose: () => void;
   send: (reason: string) => Promise<Result<unknown>>;
   onDone: () => void;
+  /** reject: a rejection's reason; approve and verify: why an excess over the business limit is paid (Z-26a);
+   * send_back: payroll's note to the employee, who claims again (Z-26b). */
+  mode?: "reject" | "approve" | "verify" | "send_back";
 }) {
   const [reason, setReason] = useState("");
   const [tried, setTried] = useState(false);
@@ -571,19 +631,29 @@ export function ReasonDialog({
     else setProblem(claimRefusal(r));
   }
   const who = row.employee ? `${row.employee.name}'s` : "This";
+  const r = row.claim.businessLimit;
+  const excess = mode !== "reject" && r;
   return (
     <FormDialog
       open
       onOpenChange={(o) => !o && onClose()}
-      title="Reject this claim?"
-      description={`${who} ${row.claim.type.name.toLowerCase()} claim ${row.claim.number} of ${money(row.claim.value)}. They see your reason.`}
-      submitLabel="Reject claim"
-      tone="danger"
+      title={{ reject: "Reject this claim?", approve: "Approve the excess?", verify: "Pay the excess?", send_back: "Send this claim back?" }[mode]}
+      description={
+        excess
+          ? `${who} ${row.claim.type.name.toLowerCase()} claim ${row.claim.number} of ${money(row.claim.value)} is ${money(r.excess)} above its limit: ${rateText(r)}.${
+              r.managerReason ? ` The manager approved it: ${r.managerReason}.` : ""
+            } Say why the excess is paid.`
+          : mode === "send_back"
+            ? `${who} ${row.claim.type.name.toLowerCase()} claim ${row.claim.number} of ${money(row.claim.value)} goes back to them with your note, to claim again.`
+            : `${who} ${row.claim.type.name.toLowerCase()} claim ${row.claim.number} of ${money(row.claim.value)}. They see your reason.`
+      }
+      submitLabel={{ reject: "Reject claim", approve: "Approve with reason", verify: "Verify with reason", send_back: "Send back" }[mode]}
+      tone={mode === "reject" ? "danger" : undefined}
       busy={busy}
       problem={problem}
       onSubmit={submit}
     >
-      <TextField label="Reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} error={tried && bad ? "Give a reason, in 3 to 300 characters." : undefined} />
+      <TextField label={mode === "send_back" ? "What to change" : "Reason"} value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} error={tried && bad ? "Give a reason, in 3 to 300 characters." : undefined} />
     </FormDialog>
   );
 }

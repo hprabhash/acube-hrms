@@ -63,6 +63,7 @@ type Type struct {
 	BillRequired bool
 	ManagerStep  bool // the reporting manager approves before payroll verifies
 	Tax          Treatment
+	Rate         *Rate // a business limit per km, night or day (Z-26a); nil without one
 }
 
 // YearLimit is the most a tax year allows, or nil without a checked limit.

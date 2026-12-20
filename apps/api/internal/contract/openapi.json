@@ -24660,6 +24660,10 @@
             "taxTreatment": "exempt",
             "active": true,
             "sortOrder": 7,
+            "businessLimit": {
+             "unit": "night",
+             "perUnit": "4500.00"
+            },
             "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
             "version": "\"1777593600000000\""
            },
@@ -24702,7 +24706,18 @@
            "rejectedAt": null,
            "rejectReason": null,
            "withdrawnAt": null,
-           "paidPeriod": null
+           "paidPeriod": null,
+           "sentBack": null,
+           "replaces": null,
+           "businessLimit": {
+            "unit": "night",
+            "perUnit": "4500.00",
+            "quantity": "2.00",
+            "allowed": "9000.00",
+            "excess": "0.00",
+            "managerReason": null,
+            "payrollReason": null
+           }
           }
          ],
          "totals": {
@@ -24831,7 +24846,18 @@
          "rejectedAt": null,
          "rejectReason": null,
          "withdrawnAt": null,
-         "paidPeriod": null
+         "paidPeriod": null,
+         "sentBack": null,
+         "replaces": null,
+         "businessLimit": {
+          "unit": "night",
+          "perUnit": "4500.00",
+          "quantity": "2.00",
+          "allowed": "9000.00",
+          "excess": "0.00",
+          "managerReason": null,
+          "payrollReason": null
+         }
         }
        }
       }
@@ -24935,7 +24961,18 @@
          "rejectedAt": null,
          "rejectReason": null,
          "withdrawnAt": "2026-11-23T10:00:00Z",
-         "paidPeriod": null
+         "paidPeriod": null,
+         "sentBack": null,
+         "replaces": null,
+         "businessLimit": {
+          "unit": "night",
+          "perUnit": "4500.00",
+          "quantity": "2.00",
+          "allowed": "9000.00",
+          "excess": "0.00",
+          "managerReason": null,
+          "payrollReason": null
+         }
         }
        }
       }
@@ -25166,7 +25203,18 @@
             "rejectedAt": null,
             "rejectReason": null,
             "withdrawnAt": null,
-            "paidPeriod": null
+            "paidPeriod": null,
+            "sentBack": null,
+            "replaces": null,
+            "businessLimit": {
+             "unit": "night",
+             "perUnit": "4500.00",
+             "quantity": "2.00",
+             "allowed": "9000.00",
+             "excess": "0.00",
+             "managerReason": null,
+             "payrollReason": null
+            }
            },
            "approval": {
             "requestId": "00000000-0000-7000-8000-00000000d201",
@@ -25278,7 +25326,18 @@
             "rejectedAt": null,
             "rejectReason": null,
             "withdrawnAt": null,
-            "paidPeriod": null
+            "paidPeriod": null,
+            "sentBack": null,
+            "replaces": null,
+            "businessLimit": {
+             "unit": "night",
+             "perUnit": "4500.00",
+             "quantity": "2.00",
+             "allowed": "9000.00",
+             "excess": "0.00",
+             "managerReason": null,
+             "payrollReason": null
+            }
            }
           }
          ]
@@ -25319,7 +25378,7 @@
      "Payroll"
     ],
     "summary": "Verify a claim for payroll",
-    "description": "An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403).",
+    "description": "An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403). A claim above its type's business limit needs the reason the excess is paid (422 /excessReason required; Z-26a, owner decision D-18 (1)).",
     "security": [
      {
       "session": [],
@@ -25336,6 +25395,19 @@
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "sensitive",
     "x-acube-audit": "reimbursement.verified",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClaimVerifyInput"
+       },
+       "example": {
+        "excessReason": "The only hotel near the site"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "Verified.",
@@ -25388,7 +25460,18 @@
           "rejectedAt": null,
           "rejectReason": null,
           "withdrawnAt": null,
-          "paidPeriod": null
+          "paidPeriod": null,
+          "sentBack": null,
+          "replaces": null,
+          "businessLimit": {
+           "unit": "night",
+           "perUnit": "4500.00",
+           "quantity": "2.00",
+           "allowed": "9000.00",
+           "excess": "0.00",
+           "managerReason": null,
+           "payrollReason": null
+          }
          }
         }
        }
@@ -25405,6 +25488,9 @@
      },
      "409": {
       "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -25515,7 +25601,159 @@
           "rejectedAt": null,
           "rejectReason": null,
           "withdrawnAt": null,
-          "paidPeriod": null
+          "paidPeriod": null,
+          "sentBack": null,
+          "replaces": null,
+          "businessLimit": {
+           "unit": "night",
+           "perUnit": "4500.00",
+           "quantity": "2.00",
+           "allowed": "9000.00",
+           "excess": "0.00",
+           "managerReason": null,
+           "payrollReason": null
+          }
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/reimbursements/{claimId}/send-back": {
+   "parameters": [
+    {
+     "name": "claimId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "sendBackPayrollReimbursement",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Send a claim back to the employee",
+    "description": "An approved claim (409 not_pending) goes back to the employee with a note, to claim again; it no longer counts against a limit (Z-26b; owner decision D-18 (2)). Never one's own (403).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own claim (403)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "reimbursement.sent_back",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClaimSendBackInput"
+       },
+       "example": {
+        "note": "Attach the hotel invoice in the company's name"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Sent back.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollClaim"
+        },
+        "example": {
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "claim": {
+          "id": "00000000-0000-7000-8000-00000000d101",
+          "number": "RC-2026-001",
+          "type": {
+           "id": "00000000-0000-7000-8000-00000000d001",
+           "code": "HOTEL",
+           "name": "Hotel stay",
+           "group": "business"
+          },
+          "expenseDate": "2026-11-21",
+          "value": "8900.00",
+          "purpose": "2 nights, Bengaluru · client workshop",
+          "project": null,
+          "billKept": true,
+          "bills": [
+           {
+            "id": "00000000-0000-7000-8000-00000000f101",
+            "purpose": "claim_bill",
+            "originalName": "Hotel invoice.pdf",
+            "contentType": "application/pdf",
+            "sizeBytes": 184320,
+            "status": "ready",
+            "createdAt": "2026-11-22T09:28:00Z"
+           }
+          ],
+          "status": "submitted",
+          "approver": "Karthik Raman",
+          "submittedAt": "2026-11-22T09:30:00Z",
+          "managerDecidedAt": null,
+          "verifiedAt": null,
+          "rejectedAt": null,
+          "rejectReason": null,
+          "withdrawnAt": null,
+          "paidPeriod": null,
+          "sentBack": null,
+          "replaces": null,
+          "businessLimit": {
+           "unit": "night",
+           "perUnit": "4500.00",
+           "quantity": "2.00",
+           "allowed": "9000.00",
+           "excess": "0.00",
+           "managerReason": null,
+           "payrollReason": null
+          }
          }
         }
        }
@@ -25597,6 +25835,10 @@
            "taxTreatment": "exempt",
            "active": true,
            "sortOrder": 7,
+           "businessLimit": {
+            "unit": "night",
+            "perUnit": "4500.00"
+           },
            "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
            "version": "\"1777593600000000\""
           }
@@ -25704,6 +25946,10 @@
          "taxTreatment": "exempt",
          "active": true,
          "sortOrder": 7,
+         "businessLimit": {
+          "unit": "night",
+          "perUnit": "4500.00"
+         },
          "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
          "version": "\"1777593600000000\""
         }
@@ -25824,6 +26070,10 @@
          "taxTreatment": "exempt",
          "active": true,
          "sortOrder": 7,
+         "businessLimit": {
+          "unit": "night",
+          "perUnit": "4500.00"
+         },
          "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
          "version": "\"1777593600000000\""
         }
@@ -25915,6 +26165,10 @@
            "taxTreatment": "exempt",
            "active": true,
            "sortOrder": 7,
+           "businessLimit": {
+            "unit": "night",
+            "perUnit": "4500.00"
+           },
            "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
            "version": "\"1777593600000000\""
           }
@@ -65487,6 +65741,35 @@
     ],
     "description": "How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001)."
    },
+   "ClaimRateUnit": {
+    "type": "string",
+    "enum": [
+     "km",
+     "night",
+     "day"
+    ],
+    "description": "What a claim type's business limit is counted in (Z-26a; owner decision D-18 (1))."
+   },
+   "BusinessLimit": {
+    "type": [
+     "object",
+     "null"
+    ],
+    "additionalProperties": false,
+    "description": "A business limit: at most perUnit a km, night or day (Z-26a; D-18 (1)). A claim above the rate times its quantity is flagged, not refused; approving the excess needs a reason. Null without one; on an update, leaving it out removes it.",
+    "required": [
+     "unit",
+     "perUnit"
+    ],
+    "properties": {
+     "unit": {
+      "$ref": "#/components/schemas/ClaimRateUnit"
+     },
+     "perUnit": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
    "ClaimTypeFields": {
     "type": "object",
     "required": [
@@ -65541,6 +65824,9 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 999
+     },
+     "businessLimit": {
+      "$ref": "#/components/schemas/BusinessLimit"
      }
     }
    },
@@ -65555,7 +65841,8 @@
        "id",
        "code",
        "source",
-       "version"
+       "version",
+       "businessLimit"
       ],
       "properties": {
        "id": {
@@ -65582,9 +65869,15 @@
      "approved",
      "verified",
      "rejected",
-     "withdrawn"
+     "withdrawn",
+     "sent_back"
     ],
-    "description": "submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112)."
+    "description": "submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112); sent_back is payroll's return to the employee with a note, to claim again (Z-26b; owner decision D-18 (2))."
+   },
+   "Quantity": {
+    "type": "string",
+    "pattern": "^\\d{1,6}(\\.\\d{1,2})?$",
+    "description": "How many km, nights or days, to two decimals."
    },
    "Claim": {
     "type": "object",
@@ -65606,7 +65899,10 @@
      "rejectedAt",
      "rejectReason",
      "withdrawnAt",
-     "paidPeriod"
+     "paidPeriod",
+     "businessLimit",
+     "sentBack",
+     "replaces"
     ],
     "properties": {
      "id": {
@@ -65734,6 +66030,86 @@
       ],
       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
       "description": "The month of the paid payroll run that paid a verified claim (IMP-112); null until then."
+     },
+     "businessLimit": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "The business limit the claim was filed under (Z-26a; D-18 (1)): the rate, the quantity, what they allow and the excess, with the reasons the manager and payroll gave for approving an excess. Null for a type without one.",
+      "required": [
+       "unit",
+       "perUnit",
+       "quantity",
+       "allowed",
+       "excess",
+       "managerReason",
+       "payrollReason"
+      ],
+      "properties": {
+       "unit": {
+        "$ref": "#/components/schemas/ClaimRateUnit"
+       },
+       "perUnit": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "quantity": {
+        "$ref": "#/components/schemas/Quantity"
+       },
+       "allowed": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "excess": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "managerReason": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "payrollReason": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     },
+     "sentBack": {
+      "type": [
+       "object",
+       "null"
+      ],
+      "description": "Payroll's note and when it sent the claim back (Z-26b; D-18 (2)); null otherwise.",
+      "required": [
+       "note",
+       "at",
+       "claimedAgain"
+      ],
+      "properties": {
+       "note": {
+        "type": "string"
+       },
+       "at": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "claimedAgain": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "The number of the claim made again in its place; null until then."
+       }
+      }
+     },
+     "replaces": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The number of the claim sent back that this one claims again (Z-26b); null otherwise."
      }
     }
    },
@@ -65872,6 +66248,15 @@
      "projectId": {
       "type": "string",
       "format": "uuid"
+     },
+     "replacesClaimId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The caller's own claim that payroll sent back, which this one claims again (Z-26b); once each (422 /replacesClaimId not_sent_back, 409 claimed_again)."
+     },
+     "quantity": {
+      "$ref": "#/components/schemas/Quantity",
+      "description": "How many km, nights or days, for a type with a business limit (Z-26a): required for one (422 /quantity required), refused for others (422 /quantity not_rated)."
      },
      "billKept": {
       "type": "boolean",
@@ -66070,6 +66455,18 @@
      }
     }
    },
+   "ClaimVerifyInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "excessReason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300,
+      "description": "Why the excess over the claim's business limit is paid (Z-26a; D-18 (1)); required when there is one (422 /excessReason required)."
+     }
+    }
+   },
    "LoanReason": {
     "type": "object",
     "additionalProperties": false,
@@ -66081,6 +66478,21 @@
       "type": "string",
       "minLength": 3,
       "maxLength": 300
+     }
+    }
+   },
+   "ClaimSendBackInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "note"
+    ],
+    "properties": {
+     "note": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300,
+      "description": "What the employee should change before claiming again."
      }
     }
    },
@@ -66177,6 +66589,9 @@
       "minimum": 0,
       "maximum": 999
      },
+     "businessLimit": {
+      "$ref": "#/components/schemas/BusinessLimit"
+     },
      "code": {
       "type": "string",
       "pattern": "^[A-Z][A-Z0-9_]{1,16}$",
@@ -66239,6 +66654,9 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 999
+     },
+     "businessLimit": {
+      "$ref": "#/components/schemas/BusinessLimit"
      }
     }
    },

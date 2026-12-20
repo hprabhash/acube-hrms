@@ -671,7 +671,9 @@ SELECT pg_temp.assert_eq(
   -- a disability for the ESI ceiling, to whoever records salaries). 614 to 615.
   -- 00140 (Z-25d): +1. loan_perquisite_terms_write (definer trigger, not granted: the writer is the
   -- bound user, nobody sets their own loan's terms). 615 to 616.
-  '616 91bfc6d824d676e44bce444dd0f673c7', 'app function catalogue fingerprint');
+  -- 00141 (Z-26a): +1. reimbursement_claim_rate (definer trigger, not granted: a claim takes its
+  -- type's rate, each excess reason only at its own step). 616 to 617.
+  '617 7691e86b87418dae6add7ccc32fd881c', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

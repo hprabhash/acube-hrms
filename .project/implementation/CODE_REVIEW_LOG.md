@@ -1133,3 +1133,23 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Contract.** `perquisiteTerms` is required (nullable) on Loan, an additive response field. The breaking-change check passed. The settle text is corrected for D-17 (4).
 - **UI.** "Tax terms" sits beside Settle early, for deciders only. The insurance field is disabled until medical is ticked. The reason is 3 to 300 characters. Refusals show in the dialog.
 - **Findings.** None open.
+
+## Z-26a: business limits on claim types (IMP-260), self-review 2026-12-20
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **Security and tenancy.** The new columns sit under the existing row security and column grants. The app may insert only `quantity` and update only the two reasons. The definer trigger copies the rate from the claim's own type in the same tenant, and fixes the quantity, the rate and each reason outside its own step. The excess is a generated column, so no client can set it.
+- **Correctness.** The excess is computed the same way in Go (claimplan.RateExcess, half up) and in SQL (round(rate × qty, 2)). The response reads it from the database. A claim is never refused for an excess; the claim types' yearly and monthly limits still refuse. The manager's comment for an excess must be 3 to 300 characters, matching the CHECK.
+- **Contract.** `businessLimit` is a nullable required field in responses and optional in requests (additive). The verify call gains an optional body and declares 422. The breaking-change check passed.
+- **UI.** The quantity field appears only for a rated type, with the excess as a polite note before sending. A dialog asks for the reason for an excess at both approvals. The table and the record show the excess.
+- **Findings.** I first named the field `rate`, but the contract's billing rule refuses it, so it became `businessLimit`/`perUnit`. Fixed before commit.
+
+## Z-26b: sending a claim back (IMP-261), self-review 2026-12-20
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **Security and tenancy.** The transition approved to sent_back is in the definer write trigger, under the same rule as verify and reject: salaries managed in every branch, never one's own (55000). Row security hides the update from others. The note is fixed after it is set. Claiming again is checked in the handler (422/409) and in the trigger: the claimant's own claim, sent back, in the same tenant. A unique constraint allows it once.
+- **Correctness.** The limit check leaves out sent-back claims. A sent-back claim is final: it cannot be withdrawn or verified. Its Down section restores 00049's write function, because 00142's version names the columns the Down drops; sent-back rows become rejections.
+- **Contract.** `sent_back` is a new ClaimStatus value, and `sentBack` and `replaces` are nullable fields that every claim response requires. The breaking-change check (run with the gates) decides whether the enum value needs owner approval.
+- **UI.** "Send back" asks for "What to change". The employee's record shows the note and "Claim again", and the form says which claim it replaces.
+- **Findings.** None open.

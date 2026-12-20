@@ -6891,3 +6891,31 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go integration: TestMedicalLoanPerquisite and TestSettlementPartMonthPerquisite (red: 404 before the route, 0.00 before the settlement valued it). TestLoanPerquisiteInTheRun sends the switch (comment).
   - db 162 (red before 00140); test 10's fingerprint 616 and test 16's audit list (comments).
   - Web: payroll-loans.test.tsx, "A loan's tax terms" (red first); statutory-rules-spec.test.ts, the switch (red first).
+
+## IMP-260: Z-26a, a claim type's business limit per km, night or day (D-18 (1); KL-106); DECIDED
+
+- **Source.** Owner decision D-18 (1), 2026-12-20: each claim type may carry an optional business limit per km, night or day; a claim above it can be submitted but is flagged, and approving the excess needs a reason. No limits by default.
+- **Built.**
+  - **The type.** `claim_types.rate_unit` (km, night, day) and `rate_amount`, both or neither (00141). In the contract this is `businessLimit {unit, perUnit}`. The names `rate` and `amount` are reserved for project billing data by the contract rules. Payroll's "Edit claim type" has "Business limit" and "Rate (₹)". Leaving `businessLimit` out of an update removes it, because the update replaces the whole type.
+  - **The claim.** A claim of a rated type gives `quantity`: required for one (422 /quantity required), refused for others (422 not_rated). The database copies the type's rate onto the claim as filed, so a later change leaves it alone. `rate_excess` is a generated column: amount minus round(rate × quantity, 2), never below zero. The claim is never refused for an excess. The claim form shows "At most ₹X a night" and the excess before sending.
+  - **Approving the excess.** The manager's approval of a claim with an excess needs a comment (422 /comment excess_reason), stored as `manager_excess_reason`. Payroll's verification needs `excessReason` (422 /excessReason required), stored as `payroll_excess_reason`. The database requires each reason by CHECK, sets each only at its own step, and keeps it from then on. The claims table shows "₹X above the limit". The claim's record shows the rate, what it allows and both reasons.
+- **DEFAULT (engineering, for the owner at UAT).** Both approvers give a reason (D-18 says "approving the excess needs a reason"; each approval approves it). The quantity has two decimals, up to 100,000. What the rate allows is rounded half up to the paisa. Per-type monthly or yearly limits (IMP-111) are unchanged and still refuse.
+- **Tests.**
+  - claimplan TestRateExcess (red first).
+  - db 163 (red before 00141); test 10's fingerprint 617 (comment).
+  - Integration TestClaimRates (red against the old handler: BAD_RATE was accepted).
+  - Web claim-rates.test.tsx (red first: the type's limit, payroll's reason, the quantity and the manager's reason).
+
+## IMP-261: Z-26b, payroll sends a claim back with a note (D-18 (2); KL-106); DECIDED
+
+- **Source.** Owner decision D-18 (2), 2026-12-20: payroll may send a claim back to the employee with a note.
+- **Built.**
+  - **Sending back.** `POST /payroll/reimbursements/{claimId}/send-back` with a `note` of 3 to 300 characters (audited `reimbursement.sent_back`; the claimant is told by `claim.sent_back`). It applies only to a claim waiting for payroll (409 not_pending), never one's own (403), and only for those who manage salaries in every branch.
+  - **The status.** Migration 00142 makes the claim `sent_back`, with the note, who sent it and when, stamped by the database. It is final, like a rejection: it cannot be verified or withdrawn. It no longer counts against a type's yearly or monthly limit.
+  - **Claiming again.** The employee opens the claim, reads the note and chooses "Claim again". The form is filled from the old claim (type, date, amount, purpose, project, quantity). Bills are uploaded again. The new claim names the one it replaces (`replacesClaimId`): only the caller's own claim that was sent back (422 not_sent_back), and only once (409 claimed_again, and a unique constraint). It takes the usual route: manager first where the company says so, then payroll. Both claims show the link: "Claimed again as …" and "Claims again …".
+  - Payroll's To verify list has "Send back" beside Reject and Verify. Payroll's list filters by `status=sent_back`.
+- **DEFAULT (engineering, for the owner at UAT).** A sent-back claim is closed rather than reopened for editing. Claiming again goes through the manager again when the route requires it, because the amount or the bills may have changed. Only payroll sends back; the manager's step keeps approve or reject.
+- **Tests.**
+  - db 164 (red before 00142).
+  - Integration TestClaimSendBack (red: 404 before the route, then the checks).
+  - Web claim-send-back.test.tsx (red first).

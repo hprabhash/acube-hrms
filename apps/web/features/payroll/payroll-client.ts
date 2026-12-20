@@ -302,7 +302,12 @@ export const decideClaim = (api: ApiClient, requestId: string, stepId: string, d
     api.POST("/approvals/requests/{requestId}/steps/{stepId}/decision", { params: { path: { requestId, stepId } }, body: { decision, ...(comment ? { comment } : {}) } }),
   );
 export const payrollReimbursements = (api: ApiClient) => call<Schemas["PayrollReimbursements"]>(() => api.GET("/payroll/reimbursements"));
-export const verifyClaim = (api: ApiClient, claimId: string) => call<PayrollClaim>(() => api.POST("/payroll/reimbursements/{claimId}/verify", claimPath(claimId)));
+/** excessReason: why an excess over the claim's business limit is paid (Z-26a; D-18 (1)). */
+export const verifyClaim = (api: ApiClient, claimId: string, excessReason?: string) =>
+  call<PayrollClaim>(() => api.POST("/payroll/reimbursements/{claimId}/verify", { ...claimPath(claimId), ...(excessReason ? { body: { excessReason } } : {}) }));
+/** Z-26b (D-18 (2)): back to the employee with a note, to claim again. */
+export const sendBackClaim = (api: ApiClient, claimId: string, note: string) =>
+  call<PayrollClaim>(() => api.POST("/payroll/reimbursements/{claimId}/send-back", { ...claimPath(claimId), body: { note } }));
 export const rejectClaim = (api: ApiClient, claimId: string, reason: string) =>
   call<PayrollClaim>(() => api.POST("/payroll/reimbursements/{claimId}/reject", { ...claimPath(claimId), body: { reason } }));
 export const claimTypes = (api: ApiClient) => call<Schemas["ClaimTypes"]>(() => api.GET("/payroll/claim-types"));
