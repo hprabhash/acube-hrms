@@ -412,6 +412,11 @@ TaxRule:
     capSeniorInterest:
       $ref: "#/Rupees"
       description: s.153 (was 80TTB), all deposit interest, 60 and over.
+    landlordPanAbove:
+      $ref: "#/Rupees"
+      description: >-
+        The yearly rent above which Form No. 124 asks for the landlord's PAN (Income-tax Rules 2026 rule 205,
+        Table Sl. 1), Z-21e. Optional: left out, the PAN is asked at any rent.
 NoPanRule:
   type: object
   additionalProperties: false

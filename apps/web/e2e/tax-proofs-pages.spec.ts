@@ -55,6 +55,8 @@ test("payroll's proof verification", async ({ page }, info) => {
   let sheet = page.getByRole("dialog", { name: "House rent (HRA)" });
   await expect(sheet.getByText("Rental agreement is missing.", { exact: false }).first()).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Verify ₹1,80,000" })).toBeVisible();
+  // Z-21e: the landlord's Form 124 particulars, the PAN masked.
+  await expect(sheet.getByRole("region", { name: "Landlord (Form 124)" })).toContainText("•••••4321K");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-sheet.png`, fullPage: true });
   await sheet.getByRole("tab", { name: "Documents" }).click();

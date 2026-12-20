@@ -1803,8 +1803,8 @@ _declValues: &declValues
   regime: old
   section80C: { fixedDeposit: "0.00", tuition: "0.00", nsc: "0.00", nss: "0.00", postOffice: "0.00", infraBonds: "0.00", nscInterest: "0.00", lifeInsurance: "25000.00", elss: "50000.00", nhb: "0.00", homePrincipal: "0.00", ppf: "50000.00", pension80ccc: "0.00" }
   otherDeductions: { d80dd: "0.00", d80ddb: "0.00", d80e: "0.00", d80g: "0.00" }
-  rent: { monthly: "20000.00", metro: true, landlordName: "A. Landlord" }
-  homeLoan: { interest: "0.00", lender: null }
+  rent: { monthly: "20000.00", metro: true, landlordName: "A. Landlord", landlordAddress: "4 Hill Street, Mysuru", landlordRelation: "None", landlordPan: null, landlordPanMasked: "•••••1234F" }
+  homeLoan: { interest: "0.00", lender: null, lenderAddress: null, lenderPan: null, lenderPanMasked: null }
   otherIncome: { savings: "4000.00", deposits: "0.00", rental: "0.00", other: "0.00" }
   previousEmployer: { employed: false, salary: "0.00", pf: "0.00", pt: "0.00", tds: "0.00" }
 _declaration: &declaration
@@ -1816,6 +1816,7 @@ _declaration: &declaration
   values: *declValues
   window: &declWindow { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" }
   editable: true
+  landlordPanAbove: "100000.00"
 _taxYear: &taxYear
   name: taxYear
   in: query

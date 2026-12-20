@@ -176,6 +176,8 @@ type taxJSON struct {
 	CapNPS             string `json:"capNps,omitempty"`
 	CapSavingsInterest string `json:"capSavingsInterest,omitempty"`
 	CapSeniorInterest  string `json:"capSeniorInterest,omitempty"`
+	// Z-21e: optional, so a version stored before it reads as nil (the PAN asked at any rent).
+	LandlordPANAbove string `json:"landlordPanAbove,omitempty"`
 }
 
 type noPANJSON struct {
@@ -378,6 +380,7 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			Cap80DD: rupeesText(t.Cap80DD), Cap80DDSevere: rupeesText(t.Cap80DDSevere), Cap80DDB: rupeesText(t.Cap80DDB),
 			Cap80DDBSenior: rupeesText(t.Cap80DDBSenior), Cap80GPercent: percentText(t.Cap80GPercent), CapNPS: rupeesText(t.CapNPS),
 			CapSavingsInterest: rupeesText(t.CapSavingsInterest), CapSeniorInterest: rupeesText(t.CapSeniorInterest),
+			LandlordPANAbove: optionalRupeesText(t.LandlordPANAbove),
 		}); err != nil {
 			return nil, err
 		}
@@ -725,7 +728,8 @@ func (r *Rules) add(fv FamilyVersion) error {
 			dst *Paise
 			src string
 		}{{&t.Cap80DD, j.Cap80DD}, {&t.Cap80DDSevere, j.Cap80DDSevere}, {&t.Cap80DDB, j.Cap80DDB}, {&t.Cap80DDBSenior, j.Cap80DDBSenior},
-			{&t.CapNPS, j.CapNPS}, {&t.CapSavingsInterest, j.CapSavingsInterest}, {&t.CapSeniorInterest, j.CapSeniorInterest}} {
+			{&t.CapNPS, j.CapNPS}, {&t.CapSavingsInterest, j.CapSavingsInterest}, {&t.CapSeniorInterest, j.CapSeniorInterest},
+			{&t.LandlordPANAbove, j.LandlordPANAbove}} {
 			if o.src == "" {
 				continue
 			}

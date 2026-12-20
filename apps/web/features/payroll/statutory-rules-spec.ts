@@ -139,6 +139,8 @@ export const SPECS: Record<Kind, Spec> = {
       { key: "capNps", label: "NPS 80CCD(1B) limit", kind: "rupees", optional: true },
       { key: "capSavingsInterest", label: "Savings interest limit (80TTA)", kind: "rupees", optional: true },
       { key: "capSeniorInterest", label: "Deposit interest limit from 60 (80TTB)", kind: "rupees", optional: true },
+      { key: "landlordPanAbove", label: "Landlord's PAN asked above this yearly rent (Form 124)", kind: "rupees", optional: true,
+        none: "None set: asked at any rent", hint: "Income-tax Rules 2026 rule 205. Left empty, the PAN is asked at any rent." },
     ],
   },
   no_pan: {

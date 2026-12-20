@@ -4383,6 +4383,48 @@ func (e TaxProofEventAction) Valid() bool {
 	}
 }
 
+// Defines values for TaxProofParticularsMissing.
+const (
+	TaxProofParticularsMissingAddress  TaxProofParticularsMissing = "address"
+	TaxProofParticularsMissingName     TaxProofParticularsMissing = "name"
+	TaxProofParticularsMissingPan      TaxProofParticularsMissing = "pan"
+	TaxProofParticularsMissingRelation TaxProofParticularsMissing = "relation"
+)
+
+// Valid indicates whether the value is a known member of the TaxProofParticularsMissing enum.
+func (e TaxProofParticularsMissing) Valid() bool {
+	switch e {
+	case TaxProofParticularsMissingAddress:
+		return true
+	case TaxProofParticularsMissingName:
+		return true
+	case TaxProofParticularsMissingPan:
+		return true
+	case TaxProofParticularsMissingRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaxProofParticularsParty.
+const (
+	Landlord TaxProofParticularsParty = "landlord"
+	Lender   TaxProofParticularsParty = "lender"
+)
+
+// Valid indicates whether the value is a known member of the TaxProofParticularsParty enum.
+func (e TaxProofParticularsParty) Valid() bool {
+	switch e {
+	case Landlord:
+		return true
+	case Lender:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TaxProofSection.
 const (
 	C80         TaxProofSection = "c80"
@@ -13386,10 +13428,13 @@ type StructureLineWrite struct {
 // TaxDeclaration defines model for TaxDeclaration.
 type TaxDeclaration struct {
 	// Editable Whether the employee may change it today.
-	Editable    bool                 `json:"editable"`
-	Employee    RunPeople            `json:"employee"`
-	Status      TaxDeclarationStatus `json:"status"`
-	SubmittedAt *time.Time           `json:"submittedAt"`
+	Editable bool      `json:"editable"`
+	Employee RunPeople `json:"employee"`
+
+	// LandlordPanAbove The tax rule's yearly rent above which Form No. 124 asks for the landlord's PAN (rule 205, Table Sl. 1; configurable on Payroll › Settings › Statutory rules); null when the rule sets none (the PAN is asked for at any rent). Z-21e.
+	LandlordPanAbove *Rupees              `json:"landlordPanAbove"`
+	Status           TaxDeclarationStatus `json:"status"`
+	SubmittedAt      *time.Time           `json:"submittedAt"`
 
 	// TaxYear The year the tax year starts (2026 is 2026-27).
 	TaxYear   int        `json:"taxYear"`
@@ -13452,6 +13497,15 @@ type TaxDeclarationValues struct {
 		// Interest Indian rupees as a decimal string, like "40000.00".
 		Interest Rupees  `json:"interest"`
 		Lender   *string `json:"lender"`
+
+		// LenderAddress Form No. 124 (rule 205, Table Sl. 3), Z-21e. Optional on a write; always returned.
+		LenderAddress *string `json:"lenderAddress"`
+
+		// LenderPan Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN replaces it. It is sealed and never returned (always null on a read); reads give lenderPanMasked instead.
+		LenderPan *string `json:"lenderPan"`
+
+		// LenderPanMasked The stored PAN masked to its last five characters; ignored on a write (a draft may send it back).
+		LenderPanMasked *string `json:"lenderPanMasked"`
 	} `json:"homeLoan"`
 
 	// OtherDeductions The Income-tax Act 2025's other old-regime deductions, applied to TDS within the tax rule's limits (Z-21): d80dd s.127 for a dependant with a disability, d80ddb s.128 for treatment, d80e s.129 education-loan interest, d80g s.133 donations (the deductible amount after the 50% or 100% rule), d80dSelf and d80dParents s.126 health insurance, nps s.124(3). The newer fields are optional on a write (absent is nil or false) and always returned.
@@ -13488,7 +13542,18 @@ type TaxDeclarationValues struct {
 	} `json:"previousEmployer"`
 	Regime TaxRegime `json:"regime"`
 	Rent   struct {
-		LandlordName *string `json:"landlordName"`
+		// LandlordAddress Form No. 124 (rule 205, Table Sl. 1), Z-21e. Optional on a write (left out is none); always returned.
+		LandlordAddress *string `json:"landlordAddress"`
+		LandlordName    *string `json:"landlordName"`
+
+		// LandlordPan Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN replaces it. It is sealed and never returned (always null on a read); reads give landlordPanMasked instead.
+		LandlordPan *string `json:"landlordPan"`
+
+		// LandlordPanMasked The stored PAN masked to its last five characters; ignored on a write (a draft may send it back).
+		LandlordPanMasked *string `json:"landlordPanMasked"`
+
+		// LandlordRelation The employee's relationship with the landlord, if any (Form No. 124), Z-21e. Optional on a write; always returned.
+		LandlordRelation *string `json:"landlordRelation"`
 
 		// Metro One of the cities the Income-tax Rules 2026 name for 50% of salary (reported as rule 279: Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad); otherwise 40%.
 		Metro bool `json:"metro"`
@@ -13754,6 +13819,9 @@ type TaxProofDetail struct {
 	History []TaxProofEvent    `json:"history"`
 	Id      openapi_types.UUID `json:"id"`
 
+	// Particulars For house rent and home-loan interest: the Form No. 124 particulars of the latest submitted declaration and those still missing (Z-21e); null for the other sections. Shown to the reviewer; a missing particular does not block a decision.
+	Particulars *TaxProofParticulars `json:"particulars"`
+
 	// Reason Payroll's reason for asking for information, rejecting, or verifying a lower amount.
 	Reason     *string           `json:"reason"`
 	ReviewedAt *time.Time        `json:"reviewedAt"`
@@ -13794,6 +13862,29 @@ type TaxProofEvent struct {
 
 // TaxProofEventAction defines model for TaxProofEvent.Action.
 type TaxProofEventAction string
+
+// TaxProofParticulars defines model for TaxProofParticulars.
+type TaxProofParticulars struct {
+	Address *string `json:"address"`
+
+	// Missing The particulars Form No. 124 asks for that the declaration lacks.
+	Missing []TaxProofParticularsMissing `json:"missing"`
+	Name    *string                      `json:"name"`
+
+	// PanAsked Whether Form No. 124 asks for the PAN: the lender's always; the landlord's when the yearly rent is above the tax rule's threshold.
+	PanAsked  bool                     `json:"panAsked"`
+	PanMasked *string                  `json:"panMasked"`
+	Party     TaxProofParticularsParty `json:"party"`
+
+	// Relation The relationship with the landlord; always null for a lender.
+	Relation *string `json:"relation"`
+}
+
+// TaxProofParticularsMissing defines model for TaxProofParticulars.Missing.
+type TaxProofParticularsMissing string
+
+// TaxProofParticularsParty defines model for TaxProofParticulars.Party.
+type TaxProofParticularsParty string
 
 // TaxProofQueue defines model for TaxProofQueue.
 type TaxProofQueue struct {
@@ -13945,10 +14036,13 @@ type TaxRule struct {
 	CapSeniorInterest *Rupees `json:"capSeniorInterest,omitempty"`
 
 	// CessPercent A percentage from 0 to 100 as a decimal string, like "50.00".
-	CessPercent Percent2      `json:"cessPercent"`
-	New         TaxRegimeRule `json:"new"`
-	Old         TaxRegimeRule `json:"old"`
-	Surcharge   []TaxSlab     `json:"surcharge"`
+	CessPercent Percent2 `json:"cessPercent"`
+
+	// LandlordPanAbove The yearly rent above which Form No. 124 asks for the landlord's PAN (Income-tax Rules 2026 rule 205, Table Sl. 1), Z-21e. Optional: left out, the PAN is asked at any rent.
+	LandlordPanAbove *Rupees       `json:"landlordPanAbove,omitempty"`
+	New              TaxRegimeRule `json:"new"`
+	Old              TaxRegimeRule `json:"old"`
+	Surcharge        []TaxSlab     `json:"surcharge"`
 }
 
 // TaxSlab defines model for TaxSlab.

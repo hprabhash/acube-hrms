@@ -66,9 +66,17 @@ TaxProofDetail:
   allOf:
     - $ref: "#/TaxProof"
     - type: object
-      required: [branch, eligibleLimit, reviewedBy, history, earlierFiles]
+      required: [branch, eligibleLimit, reviewedBy, history, earlierFiles, particulars]
       properties:
         branch: { type: [string, "null"], description: "The employee's branch today." }
+        particulars:
+          description: >-
+            For house rent and home-loan interest: the Form No. 124 particulars of the latest submitted
+            declaration and those still missing (Z-21e); null for the other sections. Shown to the
+            reviewer; a missing particular does not block a decision.
+          oneOf:
+            - $ref: "#/TaxProofParticulars"
+            - type: "null"
         eligibleLimit:
           type: [string, "null"]
           pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
@@ -87,6 +95,30 @@ TaxProofDetail:
           type: array
           description: Files of earlier rounds, kept for the record.
           items: { $ref: "./files.yaml#/FileInfo" }
+TaxProofParticulars:
+  type: object
+  required: [party, name, address, relation, panMasked, panAsked, missing]
+  properties:
+    party:
+      type: string
+      enum: [landlord, lender]
+    name: { type: [string, "null"] }
+    address: { type: [string, "null"] }
+    relation:
+      type: [string, "null"]
+      description: The relationship with the landlord; always null for a lender.
+    panMasked: { type: [string, "null"] }
+    panAsked:
+      type: boolean
+      description: >-
+        Whether Form No. 124 asks for the PAN: the lender's always; the landlord's when the yearly rent is
+        above the tax rule's threshold.
+    missing:
+      type: array
+      description: The particulars Form No. 124 asks for that the declaration lacks.
+      items:
+        type: string
+        enum: [name, address, relation, pan]
 MyTaxProofItem:
   type: object
   required: [section, declared, proof]

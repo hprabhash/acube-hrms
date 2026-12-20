@@ -260,6 +260,7 @@ tax-proof:
               <<: *proof
               branch: Chennai head office
               eligibleLimit: "150000.00"
+              particulars: null
               reviewedBy: null
               history:
                 - { action: submitted, status: submitted, claimed: "125000.00", verified: null, reason: null, round: 1, at: "2026-12-10T05:30:00Z" }

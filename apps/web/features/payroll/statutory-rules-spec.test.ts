@@ -86,6 +86,14 @@ describe("statutory rule families", () => {
     expect(validateRule("tax", { capNps: "50,000" })).toHaveProperty("capNps", "Enter rupees, like 21000.00.");
   });
 
+  it("shows the yearly rent above which Form 124 asks for the landlord's PAN, optional (Z-21e)", () => {
+    expect(ruleRows("tax", { cap80c: "150000.00", landlordPanAbove: "100000.00" })).toContainEqual([
+      "Landlord's PAN asked above this yearly rent (Form 124)", "₹1,00,000"]);
+    expect(ruleRows("tax", { cap80c: "150000.00" })).toContainEqual([
+      "Landlord's PAN asked above this yearly rent (Form 124)", "None set: asked at any rent"]);
+    expect(validateRule("tax", { landlordPanAbove: "1 lakh" })).toHaveProperty("landlordPanAbove", "Enter rupees, like 21000.00.");
+  });
+
   it("shows the PF rule's higher pension and deferred pension age, both optional (Z-21c)", () => {
     const pf = {
       ceiling: "25000.00", employeePercent: "12.00", employerPercent: "12.00", epsPercent: "8.33", edliPercent: "0.50",

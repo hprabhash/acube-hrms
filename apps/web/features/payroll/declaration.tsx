@@ -469,6 +469,7 @@ function DeclarationForm({
                 set={set}
                 estimate={est}
                 taxYear={year}
+                landlordPanAbove={decl.landlordPanAbove}
               />
             </fieldset>
           </div>
@@ -554,6 +555,7 @@ export function DeclarationSection({
   set,
   estimate: est,
   taxYear: year,
+  landlordPanAbove,
   compact = false,
 }: {
   step: Step;
@@ -561,6 +563,8 @@ export function DeclarationSection({
   set: (f: (v: V) => V) => void;
   estimate: TaxEstimate | undefined;
   taxYear: number;
+  /** The tax rule's yearly rent above which Form 124 asks for the landlord's PAN (Z-21e). */
+  landlordPanAbove?: string | null;
   compact?: boolean;
 }) {
   const pf = est ? est.section80C.providentFund : "0.00";
@@ -762,6 +766,50 @@ export function DeclarationSection({
                   className={textInput}
                 />
               </Field>
+              <Field label="Landlord's address" hint="As on the rental agreement">
+                <input
+                  type="text"
+                  value={draft.rent.landlordAddress ?? ""}
+                  aria-label="Landlord's address"
+                  maxLength={300}
+                  onChange={(e) => {
+                    const address = e.target.value;
+                    set((v) => ({
+                      ...v,
+                      rent: { ...v.rent, landlordAddress: address || null },
+                    }));
+                  }}
+                  className={textInput}
+                />
+              </Field>
+              <Field
+                label="Relationship with the landlord"
+                hint="Write None if you are not related"
+              >
+                <input
+                  type="text"
+                  value={draft.rent.landlordRelation ?? ""}
+                  aria-label="Relationship with the landlord"
+                  maxLength={60}
+                  onChange={(e) => {
+                    const relation = e.target.value;
+                    set((v) => ({
+                      ...v,
+                      rent: { ...v.rent, landlordRelation: relation || null },
+                    }));
+                  }}
+                  className={textInput}
+                />
+              </Field>
+              <PartyPan
+                label="Landlord's PAN"
+                hint={landlordPanHint(draft.rent.monthly, landlordPanAbove)}
+                value={draft.rent.landlordPan}
+                masked={draft.rent.landlordPanMasked}
+                onChange={(pan) =>
+                  set((v) => ({ ...v, rent: { ...v.rent, landlordPan: pan } }))
+                }
+              />
             </div>
             {!compact && (
               <aside
@@ -841,6 +889,31 @@ export function DeclarationSection({
                 className={textInput}
               />
             </Field>
+            <Field label="Lender's address" hint="As shown on the interest certificate">
+              <input
+                type="text"
+                value={draft.homeLoan.lenderAddress ?? ""}
+                  aria-label="Lender's address"
+                maxLength={300}
+                onChange={(e) => {
+                  const address = e.target.value;
+                  set((v) => ({
+                    ...v,
+                    homeLoan: { ...v.homeLoan, lenderAddress: address || null },
+                  }));
+                }}
+                className={textInput}
+              />
+            </Field>
+            <PartyPan
+              label="Lender's PAN"
+              hint="Form 124 asks for the lender's PAN, as on the interest certificate."
+              value={draft.homeLoan.lenderPan}
+              masked={draft.homeLoan.lenderPanMasked}
+              onChange={(pan) =>
+                set((v) => ({ ...v, homeLoan: { ...v.homeLoan, lenderPan: pan } }))
+              }
+            />
           </div>
         </>
       )}
@@ -1211,6 +1284,68 @@ function Row({
       <span role="cell" className="min-w-0">
         {children}
       </span>
+    </div>
+  );
+}
+
+/** When Form 124 asks for the landlord's PAN (rule 205): above the tax rule's yearly rent. */
+function landlordPanHint(monthly: string, above: string | null | undefined): string {
+  if (!above) return "Form 124 asks for the landlord's PAN.";
+  return paise(monthly) * 12n > paise(above)
+    ? `Form 124 asks for the landlord's PAN: your rent is above ${money(above)} a year.`
+    : `Form 124 asks for the landlord's PAN when the rent is above ${money(above)} a year.`;
+}
+
+/**
+ * A landlord's or lender's PAN (Z-21e). The saved PAN is never sent back: it shows masked; typing
+ * replaces it, Remove sends an empty string, and an untouched field (null) keeps it.
+ */
+function PartyPan({
+  label,
+  hint,
+  value,
+  masked,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: string | null | undefined;
+  masked: string | null | undefined;
+  onChange: (pan: string | null) => void;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <Field label={label} hint={hint}>
+        <input
+          type="text"
+          value={value ?? ""}
+          aria-label={label}
+          maxLength={10}
+          autoCapitalize="characters"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={masked ?? "ABCPK1234F"}
+          onChange={(e) => onChange(e.target.value.toUpperCase() || null)}
+          className={cn(textInput, "font-mono uppercase")}
+        />
+      </Field>
+      {masked && value == null && (
+        <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-ac-muted">
+          <span>Saved: {masked}. Type a new PAN to replace it.</span>
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="rounded-sm font-medium text-ac-link underline-offset-2 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+          >
+            Remove the saved PAN
+          </button>
+        </div>
+      )}
+      {masked && value === "" && (
+        <span className="text-[12px] text-ac-muted">
+          The saved PAN is removed when you save.
+        </span>
+      )}
     </div>
   );
 }

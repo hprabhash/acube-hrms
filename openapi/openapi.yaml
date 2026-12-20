@@ -13548,9 +13548,16 @@ paths:
                     monthly: "20000.00"
                     metro: true
                     landlordName: A. Landlord
+                    landlordAddress: 4 Hill Street, Mysuru
+                    landlordRelation: None
+                    landlordPan: null
+                    landlordPanMasked: •••••1234F
                   homeLoan:
                     interest: "0.00"
                     lender: null
+                    lenderAddress: null
+                    lenderPan: null
+                    lenderPanMasked: null
                   otherIncome:
                     savings: "4000.00"
                     deposits: "0.00"
@@ -13567,6 +13574,7 @@ paths:
                   closesOn: "2027-01-31"
                   proofsDue: "2027-02-15"
                 editable: true
+                landlordPanAbove: "100000.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -13632,9 +13640,16 @@ paths:
                 monthly: "20000.00"
                 metro: true
                 landlordName: A. Landlord
+                landlordAddress: 4 Hill Street, Mysuru
+                landlordRelation: None
+                landlordPan: null
+                landlordPanMasked: •••••1234F
               homeLoan:
                 interest: "0.00"
                 lender: null
+                lenderAddress: null
+                lenderPan: null
+                lenderPanMasked: null
               otherIncome:
                 savings: "4000.00"
                 deposits: "0.00"
@@ -13690,9 +13705,16 @@ paths:
                     monthly: "20000.00"
                     metro: true
                     landlordName: A. Landlord
+                    landlordAddress: 4 Hill Street, Mysuru
+                    landlordRelation: None
+                    landlordPan: null
+                    landlordPanMasked: •••••1234F
                   homeLoan:
                     interest: "0.00"
                     lender: null
+                    lenderAddress: null
+                    lenderPan: null
+                    lenderPanMasked: null
                   otherIncome:
                     savings: "4000.00"
                     deposits: "0.00"
@@ -13709,6 +13731,7 @@ paths:
                   closesOn: "2027-01-31"
                   proofsDue: "2027-02-15"
                 editable: true
+                landlordPanAbove: "100000.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -13790,9 +13813,16 @@ paths:
                     monthly: "20000.00"
                     metro: true
                     landlordName: A. Landlord
+                    landlordAddress: 4 Hill Street, Mysuru
+                    landlordRelation: None
+                    landlordPan: null
+                    landlordPanMasked: •••••1234F
                   homeLoan:
                     interest: "0.00"
                     lender: null
+                    lenderAddress: null
+                    lenderPan: null
+                    lenderPanMasked: null
                   otherIncome:
                     savings: "4000.00"
                     deposits: "0.00"
@@ -13809,6 +13839,7 @@ paths:
                   closesOn: "2027-01-31"
                   proofsDue: "2027-02-15"
                 editable: true
+                landlordPanAbove: "100000.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -14017,9 +14048,16 @@ paths:
                     monthly: "20000.00"
                     metro: true
                     landlordName: A. Landlord
+                    landlordAddress: 4 Hill Street, Mysuru
+                    landlordRelation: None
+                    landlordPan: null
+                    landlordPanMasked: •••••1234F
                   homeLoan:
                     interest: "0.00"
                     lender: null
+                    lenderAddress: null
+                    lenderPan: null
+                    lenderPanMasked: null
                   otherIncome:
                     savings: "4000.00"
                     deposits: "0.00"
@@ -14036,6 +14074,7 @@ paths:
                   closesOn: "2027-01-31"
                   proofsDue: "2027-02-15"
                 editable: true
+                landlordPanAbove: "100000.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -14095,9 +14134,16 @@ paths:
                   monthly: "20000.00"
                   metro: true
                   landlordName: A. Landlord
+                  landlordAddress: 4 Hill Street, Mysuru
+                  landlordRelation: None
+                  landlordPan: null
+                  landlordPanMasked: •••••1234F
                 homeLoan:
                   interest: "0.00"
                   lender: null
+                  lenderAddress: null
+                  lenderPan: null
+                  lenderPanMasked: null
                 otherIncome:
                   savings: "4000.00"
                   deposits: "0.00"
@@ -14155,9 +14201,16 @@ paths:
                     monthly: "20000.00"
                     metro: true
                     landlordName: A. Landlord
+                    landlordAddress: 4 Hill Street, Mysuru
+                    landlordRelation: None
+                    landlordPan: null
+                    landlordPanMasked: •••••1234F
                   homeLoan:
                     interest: "0.00"
                     lender: null
+                    lenderAddress: null
+                    lenderPan: null
+                    lenderPanMasked: null
                   otherIncome:
                     savings: "4000.00"
                     deposits: "0.00"
@@ -14174,6 +14227,7 @@ paths:
                   closesOn: "2027-01-31"
                   proofsDue: "2027-02-15"
                 editable: true
+                landlordPanAbove: "100000.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -14567,6 +14621,7 @@ paths:
                     createdAt: "2026-12-10T05:30:00Z"
                 branch: Chennai head office
                 eligibleLimit: "150000.00"
+                particulars: null
                 reviewedBy: null
                 history:
                   - action: submitted
@@ -42380,6 +42435,31 @@ components:
                 - "null"
               minLength: 1
               maxLength: 120
+            landlordAddress:
+              type:
+                - string
+                - "null"
+              minLength: 1
+              maxLength: 300
+              description: Form No. 124 (rule 205, Table Sl. 1), Z-21e. Optional on a write (left out is none); always returned.
+            landlordRelation:
+              type:
+                - string
+                - "null"
+              minLength: 1
+              maxLength: 60
+              description: The employee's relationship with the landlord, if any (Form No. 124), Z-21e. Optional on a write; always returned.
+            landlordPan:
+              type:
+                - string
+                - "null"
+              pattern: ^([A-Za-z]{5}[0-9]{4}[A-Za-z])?$
+              description: "Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN replaces it. It is sealed and never returned (always null on a read); reads give landlordPanMasked instead."
+            landlordPanMasked:
+              type:
+                - string
+                - "null"
+              description: The stored PAN masked to its last five characters; ignored on a write (a draft may send it back).
         homeLoan:
           type: object
           additionalProperties: false
@@ -42395,6 +42475,24 @@ components:
                 - "null"
               minLength: 1
               maxLength: 120
+            lenderAddress:
+              type:
+                - string
+                - "null"
+              minLength: 1
+              maxLength: 300
+              description: Form No. 124 (rule 205, Table Sl. 3), Z-21e. Optional on a write; always returned.
+            lenderPan:
+              type:
+                - string
+                - "null"
+              pattern: ^([A-Za-z]{5}[0-9]{4}[A-Za-z])?$
+              description: "Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN replaces it. It is sealed and never returned (always null on a read); reads give lenderPanMasked instead."
+            lenderPanMasked:
+              type:
+                - string
+                - "null"
+              description: The stored PAN masked to its last five characters; ignored on a write (a draft may send it back).
         otherIncome:
           type: object
           additionalProperties: false
@@ -42462,6 +42560,7 @@ components:
         - values
         - window
         - editable
+        - landlordPanAbove
       properties:
         employee:
           $ref: "#/components/schemas/RunPeople"
@@ -42494,6 +42593,11 @@ components:
         editable:
           type: boolean
           description: Whether the employee may change it today.
+        landlordPanAbove:
+          description: The tax rule's yearly rent above which Form No. 124 asks for the landlord's PAN (rule 205, Table Sl. 1; configurable on Payroll › Settings › Statutory rules); null when the rule sets none (the PAN is asked for at any rent). Z-21e.
+          oneOf:
+            - $ref: "#/components/schemas/Rupees"
+            - type: "null"
     TaxRegimeEstimate:
       type: object
       required:
@@ -42910,6 +43014,52 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaxProofQueueItem"
+    TaxProofParticulars:
+      type: object
+      required:
+        - party
+        - name
+        - address
+        - relation
+        - panMasked
+        - panAsked
+        - missing
+      properties:
+        party:
+          type: string
+          enum:
+            - landlord
+            - lender
+        name:
+          type:
+            - string
+            - "null"
+        address:
+          type:
+            - string
+            - "null"
+        relation:
+          type:
+            - string
+            - "null"
+          description: The relationship with the landlord; always null for a lender.
+        panMasked:
+          type:
+            - string
+            - "null"
+        panAsked:
+          type: boolean
+          description: "Whether Form No. 124 asks for the PAN: the lender's always; the landlord's when the yearly rent is above the tax rule's threshold."
+        missing:
+          type: array
+          description: The particulars Form No. 124 asks for that the declaration lacks.
+          items:
+            type: string
+            enum:
+              - name
+              - address
+              - relation
+              - pan
     TaxProofReviewer:
       type: object
       required:
@@ -42971,12 +43121,18 @@ components:
             - reviewedBy
             - history
             - earlierFiles
+            - particulars
           properties:
             branch:
               type:
                 - string
                 - "null"
               description: The employee's branch today.
+            particulars:
+              description: "For house rent and home-loan interest: the Form No. 124 particulars of the latest submitted declaration and those still missing (Z-21e); null for the other sections. Shown to the reviewer; a missing particular does not block a decision."
+              oneOf:
+                - $ref: "#/components/schemas/TaxProofParticulars"
+                - type: "null"
             eligibleLimit:
               type:
                 - string
@@ -49266,6 +49422,9 @@ components:
         capSeniorInterest:
           $ref: "#/components/schemas/Rupees"
           description: s.153 (was 80TTB), all deposit interest, 60 and over.
+        landlordPanAbove:
+          $ref: "#/components/schemas/Rupees"
+          description: "The yearly rent above which Form No. 124 asks for the landlord's PAN (Income-tax Rules 2026 rule 205, Table Sl. 1), Z-21e. Optional: left out, the PAN is asked at any rent."
     NoPanRule:
       type: object
       additionalProperties: false

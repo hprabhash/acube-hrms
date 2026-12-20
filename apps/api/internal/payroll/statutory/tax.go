@@ -63,9 +63,17 @@ type TaxRule struct {
 	CapNPS             Paise
 	CapSavingsInterest Paise // savings-account interest, under 60
 	CapSeniorInterest  Paise // all deposit interest, 60 and over
+	// Z-21e: the yearly rent above which Form No. 124 asks for the landlord's PAN (rule 205, Table
+	// Sl. 1); nil asks for it at any rent.
+	LandlordPANAbove Paise
 }
 
 func (r TaxRule) version() Version { return r.Version }
+
+// LandlordPANAsked is whether Form No. 124 asks for the landlord's PAN at this yearly rent.
+func (r TaxRule) LandlordPANAsked(yearlyRent Paise) bool {
+	return yearlyRent > 0 && yearlyRent > r.LandlordPANAbove
+}
 
 // Deductions are the employee's declared or verified old-regime deductions.
 type Deductions struct {

@@ -9,6 +9,7 @@ package payroll
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -17,6 +18,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
@@ -30,7 +32,8 @@ const declColumns = `regime, c80_fixed_deposit, c80_tuition, c80_nsc, c80_nss, c
 	c80_life_insurance, c80_elss, c80_nhb, c80_home_principal, c80_ppf, c80_pension_80ccc, d80dd, d80ddb, d80e, d80g,
 	rent_monthly, rent_metro, landlord_name, home_loan_interest, lender, income_savings, income_deposits, income_rental,
 	income_other, previous_employer, previous_income, previous_pf, previous_pt, previous_tds,
-	d80d_self, d80d_parents, d80d_parents_senior, d80dd_severe, d80ddb_senior, d80ccd_nps`
+	d80d_self, d80d_parents, d80d_parents_senior, d80dd_severe, d80ddb_senior, d80ccd_nps,
+	landlord_address, landlord_relation, lender_address`
 
 // declText is declColumns with the amounts as text.
 const declText = `regime, c80_fixed_deposit::text, c80_tuition::text, c80_nsc::text, c80_nss::text, c80_post_office::text,
@@ -39,7 +42,8 @@ const declText = `regime, c80_fixed_deposit::text, c80_tuition::text, c80_nsc::t
 	rent_monthly::text, rent_metro, landlord_name, home_loan_interest::text, lender, income_savings::text,
 	income_deposits::text, income_rental::text, income_other::text, previous_employer, previous_income::text,
 	previous_pf::text, previous_pt::text, previous_tds::text,
-	d80d_self::text, d80d_parents::text, d80d_parents_senior, d80dd_severe, d80ddb_senior, d80ccd_nps::text`
+	d80d_self::text, d80d_parents::text, d80d_parents_senior, d80dd_severe, d80ddb_senior, d80ccd_nps::text,
+	landlord_address, landlord_relation, lender_address`
 
 func valueTargets(v *api.TaxDeclarationValues, regime *string) []any {
 	c, o, r, h, i, p := &v.Section80C, &v.OtherDeductions, &v.Rent, &v.HomeLoan, &v.OtherIncome, &v.PreviousEmployer
@@ -47,7 +51,44 @@ func valueTargets(v *api.TaxDeclarationValues, regime *string) []any {
 		&c.LifeInsurance, &c.Elss, &c.Nhb, &c.HomePrincipal, &c.Ppf, &c.Pension80ccc, &o.D80dd, &o.D80ddb, &o.D80e, &o.D80g,
 		&r.Monthly, &r.Metro, &r.LandlordName, &h.Interest, &h.Lender, &i.Savings, &i.Deposits, &i.Rental, &i.Other,
 		&p.Employed, &p.Salary, &p.Pf, &p.Pt, &p.Tds,
-		&o.D80dSelf, &o.D80dParents, &o.D80dParentsSenior, &o.D80ddSevere, &o.D80ddbSenior, &o.Nps}
+		&o.D80dSelf, &o.D80dParents, &o.D80dParentsSenior, &o.D80ddSevere, &o.D80ddbSenior, &o.Nps,
+		&r.LandlordAddress, &r.LandlordRelation, &h.LenderAddress}
+}
+
+// PartyPANContext binds a declared landlord's or lender's sealed PAN (Z-21e, D4) to the company, the
+// employee, the tax year and the party, so a submission's copy opens and nothing else does.
+func PartyPANContext(tenantID, employeeID string, year int, party string) []byte {
+	return []byte("acube-tax-party-pan-v1\x00" + tenantID + "\x00" + employeeID + "\x00" + strconv.Itoa(year) + "\x00" + party)
+}
+
+// sealFunc seals a value under a context (the API's field cipher).
+type sealFunc func(context []byte, plain []byte) ([]byte, error)
+
+// writePartyPANs applies the write's PANs (Z-21e): left out or null keeps the stored one, an empty
+// string removes it, a PAN replaces it, sealed.
+func writePartyPANs(ctx context.Context, tx db.Tx, b db.Binding, emp openapi_types.UUID, year int, v api.TaxDeclarationValues, seal sealFunc) error {
+	for _, x := range []struct {
+		party string
+		pan   *string
+	}{{"landlord", v.Rent.LandlordPan}, {"lender", v.HomeLoan.LenderPan}} {
+		if x.pan == nil {
+			continue
+		}
+		var sealed []byte
+		var last5 *string
+		if pan := strings.ToUpper(strings.TrimSpace(*x.pan)); pan != "" {
+			var err error
+			if sealed, err = seal(PartyPANContext(b.TenantID, emp.String(), year, x.party), []byte(pan)); err != nil {
+				return err
+			}
+			last5 = module.Ptr(pan[5:])
+		}
+		if _, err := tx.Exec(ctx, `UPDATE tax_declarations SET `+x.party+`_pan_ciphertext = $3, `+x.party+`_pan_last5 = $4
+			WHERE employee_id = $1 AND tax_year = $2`, emp, year, sealed, last5); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // fillOptional gives the Z-21 deductions a value when a write leaves them out: nil amounts, no flags.
@@ -172,15 +213,25 @@ func readDeclaration(ctx context.Context, tx db.Tx, emp openapi_types.UUID, year
 		return out, err
 	}
 	var regime, status string
-	targets := append(valueTargets(&out.Values, &regime), &status, &out.UpdatedAt, &out.SubmittedAt)
-	err = tx.QueryRow(ctx, `SELECT `+declText+`, status, updated_at, submitted_at FROM tax_declarations WHERE employee_id = $1 AND tax_year = $2`,
-		emp, year).Scan(targets...)
+	var landlord5, lender5 *string
+	targets := append(valueTargets(&out.Values, &regime), &status, &out.UpdatedAt, &out.SubmittedAt, &landlord5, &lender5)
+	err = tx.QueryRow(ctx, `SELECT `+declText+`, status, updated_at, submitted_at, landlord_pan_last5, lender_pan_last5
+		FROM tax_declarations WHERE employee_id = $1 AND tax_year = $2`, emp, year).Scan(targets...)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 	case err != nil:
 		return out, err
 	default:
 		out.Values.Regime, out.Status = api.TaxRegime(regime), api.TaxDeclarationStatus(status)
+		out.Values.Rent.LandlordPanMasked, out.Values.HomeLoan.LenderPanMasked = maskedPAN(landlord5), maskedPAN(lender5)
+	}
+	// Z-21e: the yearly rent above which Form No. 124 asks for the landlord's PAN, from the year's tax rule.
+	rules, err := companyRules(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	if rule, err := rules.TaxRuleOn(time.Date(year, time.April, 1, 0, 0, 0, 0, time.UTC)); err == nil && rule.LandlordPANAbove > 0 {
+		out.LandlordPanAbove = module.Ptr(rule.LandlordPANAbove.String())
 	}
 	if out.Window, err = readWindow(ctx, tx, year); err != nil {
 		return out, err
@@ -206,11 +257,32 @@ func checkValues(v *api.TaxDeclarationValues) error {
 		return module.Ptr(strings.TrimSpace(*s))
 	}
 	v.Rent.LandlordName, v.HomeLoan.Lender = tidy(v.Rent.LandlordName), tidy(v.HomeLoan.Lender)
+	v.Rent.LandlordAddress, v.Rent.LandlordRelation = tidy(v.Rent.LandlordAddress), tidy(v.Rent.LandlordRelation)
+	v.HomeLoan.LenderAddress = tidy(v.HomeLoan.LenderAddress)
+	for _, x := range []struct {
+		pan  *string
+		path string
+	}{{v.Rent.LandlordPan, "/rent/landlordPan"}, {v.HomeLoan.LenderPan, "/homeLoan/lenderPan"}} {
+		if x.pan != nil && *x.pan != "" && !anyPAN.MatchString(strings.ToUpper(strings.TrimSpace(*x.pan))) {
+			return module.Invalid(x.path, "format", "Enter a PAN such as ABCPK1234F.")
+		}
+	}
 	return nil
 }
 
+// anyPAN is a PAN of any holder (a person, a firm, a company): five letters, four digits, a letter.
+var anyPAN = regexp.MustCompile(`^[A-Z]{5}[0-9]{4}[A-Z]$`)
+
+// maskedPAN shows a stored PAN's last five characters behind five bullets; nil when none is stored.
+func maskedPAN(last5 *string) *string {
+	if last5 == nil {
+		return nil
+	}
+	return module.Ptr(employees.MaskPAN(*last5))
+}
+
 // writeDeclaration saves the working copy with the status; submitting copies it for runs (00046).
-func writeDeclaration(ctx context.Context, tx db.Tx, b db.Binding, emp openapi_types.UUID, year int, v api.TaxDeclarationValues, status string) error {
+func writeDeclaration(ctx context.Context, tx db.Tx, b db.Binding, emp openapi_types.UUID, year int, v api.TaxDeclarationValues, status string, seal sealFunc) error {
 	cols := strings.Fields(strings.ReplaceAll(declColumns, ",", " "))
 	set := make([]string, len(cols))
 	marks := make([]string, len(cols))
@@ -222,7 +294,10 @@ func writeDeclaration(ctx context.Context, tx db.Tx, b db.Binding, emp openapi_t
 	_, err := tx.Exec(ctx, `INSERT INTO tax_declarations (tenant_id, employee_id, tax_year, status, `+declColumns+`)
 		VALUES ($1, $2, $3, $4, `+strings.Join(marks, ", ")+`)
 		ON CONFLICT (tenant_id, employee_id, tax_year) DO UPDATE SET status = EXCLUDED.status, `+strings.Join(set, ", "), args...)
-	return err
+	if err != nil {
+		return err
+	}
+	return writePartyPANs(ctx, tx, b, emp, year, v, seal)
 }
 
 // declAnswer is answer, with the database's window refusal (55000) as 409.
@@ -276,7 +351,7 @@ func (h *Handlers) SaveMyTaxDeclaration(ctx context.Context, req api.SaveMyTaxDe
 		if err := ownWindow(ctx, tx, year); err != nil {
 			return err
 		}
-		if err := writeDeclaration(ctx, tx, b, me, year, in, "draft"); err != nil {
+		if err := writeDeclaration(ctx, tx, b, me, year, in, "draft", h.Auth.Fields.Seal); err != nil {
 			return err
 		}
 		if out, err = readDeclaration(ctx, tx, me, year); err != nil {
@@ -472,7 +547,7 @@ func (h *Handlers) ChangeTaxDeclaration(ctx context.Context, req api.ChangeTaxDe
 		if in.Submit {
 			status = "submitted"
 		}
-		if err := writeDeclaration(ctx, tx, b, req.EmployeeId, year, in.Values, status); err != nil {
+		if err := writeDeclaration(ctx, tx, b, req.EmployeeId, year, in.Values, status, h.Auth.Fields.Seal); err != nil {
 			return err
 		}
 		if out, err = readDeclaration(ctx, tx, req.EmployeeId, year); err != nil {

@@ -135,6 +135,12 @@ test("my tax declaration", async ({ page }, info) => {
       await expect(main.getByLabel("Your own NPS contribution amount")).toBeVisible();
       await expect(main.getByRole("checkbox", { name: "A parent covered is a senior citizen" })).not.toBeChecked();
     }
+    if (shot === "rent") {
+      // Z-21e: the Form 124 particulars, the saved PAN masked.
+      await expect(main.getByLabel("Landlord's address")).toHaveValue("14 Fictional Street, Chennai 600001");
+      await expect(main.getByText("Saved: •••••4321K. Type a new PAN to replace it.")).toBeVisible();
+      await expect(main.getByText("Form 124 asks for the landlord's PAN: your rent is above ₹1,00,000 a year.")).toBeVisible();
+    }
     await expectClean(page);
     await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declaration-${shot}.png`, fullPage: true });
   }

@@ -693,6 +693,7 @@ function ChangeForm({
             set={setDraft}
             estimate={undefined}
             taxYear={taxYear}
+            landlordPanAbove={decl.landlordPanAbove}
             compact
           />
         ))}

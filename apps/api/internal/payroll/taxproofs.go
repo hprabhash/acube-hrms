@@ -405,6 +405,9 @@ func (h *Handlers) GetTaxProof(ctx context.Context, req api.GetTaxProofRequestOb
 		if out.EligibleLimit, err = eligibleLimit(rules, p.TaxYear, p.Section, f); err != nil {
 			return err
 		}
+		if out.Particulars, err = proofParticulars(ctx, tx, rules, p.Employee.Id, p.TaxYear, p.Section); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `SELECT action, status, claimed_amount::text, verified_amount::text, reason, round, created_at
 			FROM tax_proof_events WHERE proof_id = $1 ORDER BY created_at, id`, p.Id)
 		if err != nil {
@@ -434,6 +437,59 @@ func (h *Handlers) GetTaxProof(ctx context.Context, req api.GetTaxProofRequestOb
 		return pr, err
 	}
 	return api.GetTaxProof200JSONResponse{Body: out}, nil
+}
+
+// proofParticulars are the Form No. 124 particulars of the latest submission for a house-rent or
+// home-loan proof, and those missing (Z-21e; rule 205, Table Sl. 1 and 3). DEFAULT (D-10, for the
+// adviser): the landlord's name and address whenever rent is declared, the relationship and PAN when
+// the yearly rent is above the tax rule's threshold; the lender's name, address and PAN always.
+func proofParticulars(ctx context.Context, tx db.Tx, rules *statutory.Rules, emp openapi_types.UUID, year int, section api.TaxProofSection) (*api.TaxProofParticulars, error) {
+	if section != api.Hra && section != api.HomeLoan {
+		return nil, nil
+	}
+	var rentText string
+	var landlord, landlordAddress, relation, landlord5, lender, lenderAddress, lender5 *string
+	err := tx.QueryRow(ctx, `SELECT (rent_monthly * 12)::text, landlord_name, landlord_address, landlord_relation, landlord_pan_last5,
+		lender, lender_address, lender_pan_last5
+		FROM tax_declaration_submissions WHERE employee_id = $1 AND tax_year = $2 ORDER BY submitted_at DESC, id DESC LIMIT 1`, emp, year).
+		Scan(&rentText, &landlord, &landlordAddress, &relation, &landlord5, &lender, &lenderAddress, &lender5)
+	if errors.Is(err, pgx.ErrNoRows) {
+		rentText = "0"
+	} else if err != nil {
+		return nil, err
+	}
+	out := &api.TaxProofParticulars{Missing: []api.TaxProofParticularsMissing{}}
+	need := func(v *string, m api.TaxProofParticularsMissing) {
+		if v == nil {
+			out.Missing = append(out.Missing, m)
+		}
+	}
+	if section == api.HomeLoan {
+		out.Party, out.Name, out.Address, out.PanMasked, out.PanAsked = api.Lender, lender, lenderAddress, maskedPAN(lender5), true
+		need(lender, api.TaxProofParticularsMissingName)
+		need(lenderAddress, api.TaxProofParticularsMissingAddress)
+		need(lender5, api.TaxProofParticularsMissingPan)
+		return out, nil
+	}
+	rent, err := paise(rentText)
+	if err != nil {
+		return nil, err
+	}
+	rule, err := rules.TaxRuleOn(time.Date(year, time.April, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return nil, err
+	}
+	out.Party, out.Name, out.Address, out.Relation, out.PanMasked = api.Landlord, landlord, landlordAddress, relation, maskedPAN(landlord5)
+	out.PanAsked = rule.LandlordPANAsked(rent)
+	if rent > 0 {
+		need(landlord, api.TaxProofParticularsMissingName)
+		need(landlordAddress, api.TaxProofParticularsMissingAddress)
+	}
+	if out.PanAsked {
+		need(relation, api.TaxProofParticularsMissingRelation)
+		need(landlord5, api.TaxProofParticularsMissingPan)
+	}
+	return out, nil
 }
 
 // detailOf is the proof as the detail starts it, before the branch, reviewer, limit and history.

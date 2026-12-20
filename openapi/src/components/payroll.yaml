@@ -1694,6 +1694,25 @@ TaxDeclarationValues:
           type: [string, "null"]
           minLength: 1
           maxLength: 120
+        landlordAddress:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 300
+          description: "Form No. 124 (rule 205, Table Sl. 1), Z-21e. Optional on a write (left out is none); always returned."
+        landlordRelation:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 60
+          description: "The employee's relationship with the landlord, if any (Form No. 124), Z-21e. Optional on a write; always returned."
+        landlordPan:
+          type: [string, "null"]
+          pattern: "^([A-Za-z]{5}[0-9]{4}[A-Za-z])?$"
+          description: >-
+            Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN
+            replaces it. It is sealed and never returned (always null on a read); reads give landlordPanMasked instead.
+        landlordPanMasked:
+          type: [string, "null"]
+          description: The stored PAN masked to its last five characters; ignored on a write (a draft may send it back).
     homeLoan:
       type: object
       additionalProperties: false
@@ -1704,6 +1723,20 @@ TaxDeclarationValues:
           type: [string, "null"]
           minLength: 1
           maxLength: 120
+        lenderAddress:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 300
+          description: "Form No. 124 (rule 205, Table Sl. 3), Z-21e. Optional on a write; always returned."
+        lenderPan:
+          type: [string, "null"]
+          pattern: "^([A-Za-z]{5}[0-9]{4}[A-Za-z])?$"
+          description: >-
+            Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN
+            replaces it. It is sealed and never returned (always null on a read); reads give lenderPanMasked instead.
+        lenderPanMasked:
+          type: [string, "null"]
+          description: The stored PAN masked to its last five characters; ignored on a write (a draft may send it back).
     otherIncome:
       type: object
       additionalProperties: false
@@ -1736,7 +1769,7 @@ TaxDeclarationWindow:
     proofsDue: { type: string, format: date }
 TaxDeclaration:
   type: object
-  required: [employee, taxYear, status, updatedAt, submittedAt, values, window, editable]
+  required: [employee, taxYear, status, updatedAt, submittedAt, values, window, editable, landlordPanAbove]
   properties:
     employee:
       $ref: "#/RunPeople"
@@ -1758,6 +1791,14 @@ TaxDeclaration:
     editable:
       type: boolean
       description: Whether the employee may change it today.
+    landlordPanAbove:
+      description: >-
+        The tax rule's yearly rent above which Form No. 124 asks for the landlord's PAN (rule 205, Table
+        Sl. 1; configurable on Payroll › Settings › Statutory rules); null when the rule sets none (the PAN
+        is asked for at any rent). Z-21e.
+      oneOf:
+        - $ref: "#/Rupees"
+        - type: "null"
 TaxRegimeEstimate:
   type: object
   required: [taxable, tax]

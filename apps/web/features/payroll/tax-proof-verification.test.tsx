@@ -63,6 +63,7 @@ const detail = (r: Row, over: Partial<Detail> = {}): Detail => ({
   files: [fileInfo("f1", "PPF passbook.pdf"), fileInfo("f2", "Tuition fee receipts.pdf")],
   branch: r.branch,
   eligibleLimit: r.section === "c80" ? "150000.00" : null,
+  particulars: null,
   reviewedBy: r.status === "verified" ? { id: "u9", name: "Priya Venkatesh" } : null,
   history: [
     { action: "submitted", status: "submitted", claimed: "130000.00", verified: null, reason: null, round: 1, at: "2026-12-08T05:30:00Z" },
@@ -159,6 +160,25 @@ describe("TaxProofVerification", () => {
     expect(within(sheet).getByText("Old statement.pdf")).toBeTruthy();
     await userEvent.click(within(sheet).getByRole("button", { name: "Download PPF passbook.pdf" }));
     await waitFor(() => expect(open).toHaveBeenCalledWith("http://web.test/api/storage/local?k=f1"));
+    expect(await axeViolations(document.body)).toEqual([]);
+  });
+
+  it("shows the Form 124 particulars of a rent proof and those missing, without blocking a decision (Z-21e)", async () => {
+    const f = fake((c) =>
+      c.url === "/payroll/tax-proofs/p4" && c.method === "GET"
+        ? [200, detail(QUEUE.data.find((y) => y.id === "p4")!, {
+            particulars: { party: "landlord", name: "R. Landlord", address: null, relation: "None", panMasked: null, panAsked: true,
+              missing: ["address", "pan"] },
+          })]
+        : undefined,
+    );
+    render(<TaxProofVerification api={f.api} canDecide selfId={SELF} today="2026-12-15" openUrl={vi.fn()} />);
+    const sheet = await openSheet("Farhan Ahmed", "House rent (HRA)");
+    const box = await within(sheet).findByRole("region", { name: "Landlord (Form 124)" });
+    expect(within(box).getByText("R. Landlord")).toBeTruthy();
+    expect(within(box).getByText("None")).toBeTruthy();
+    expect(within(box).getByText("Form 124 asks for these and the declaration lacks them: address, PAN.")).toBeTruthy();
+    expect(within(sheet).getByRole("button", { name: "Verify ₹1,80,000" })).toBeTruthy();
     expect(await axeViolations(document.body)).toEqual([]);
   });
 

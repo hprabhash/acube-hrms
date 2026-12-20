@@ -14798,6 +14798,8 @@ export type components = {
             /** @description Whether the employee may change it today. */
             readonly editable: boolean;
             readonly employee: components["schemas"]["RunPeople"];
+            /** @description The tax rule's yearly rent above which Form No. 124 asks for the landlord's PAN (rule 205, Table Sl. 1; configurable on Payroll › Settings › Statutory rules); null when the rule sets none (the PAN is asked for at any rent). Z-21e. */
+            readonly landlordPanAbove: components["schemas"]["Rupees"] | null;
             /** @enum {string} */
             readonly status: "not_started" | "draft" | "submitted";
             /** Format: date-time */
@@ -14877,6 +14879,12 @@ export type components = {
             readonly homeLoan: {
                 readonly interest: components["schemas"]["Rupees"];
                 readonly lender: string | null;
+                /** @description Form No. 124 (rule 205, Table Sl. 3), Z-21e. Optional on a write; always returned. */
+                readonly lenderAddress?: string | null;
+                /** @description Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN replaces it. It is sealed and never returned (always null on a read); reads give lenderPanMasked instead. */
+                readonly lenderPan?: string | null;
+                /** @description The stored PAN masked to its last five characters; ignored on a write (a draft may send it back). */
+                readonly lenderPanMasked?: string | null;
             };
             /** @description The Income-tax Act 2025's other old-regime deductions, applied to TDS within the tax rule's limits (Z-21): d80dd s.127 for a dependant with a disability, d80ddb s.128 for treatment, d80e s.129 education-loan interest, d80g s.133 donations (the deductible amount after the 50% or 100% rule), d80dSelf and d80dParents s.126 health insurance, nps s.124(3). The newer fields are optional on a write (absent is nil or false) and always returned. */
             readonly otherDeductions: {
@@ -14911,7 +14919,15 @@ export type components = {
             };
             readonly regime: components["schemas"]["TaxRegime"];
             readonly rent: {
+                /** @description Form No. 124 (rule 205, Table Sl. 1), Z-21e. Optional on a write (left out is none); always returned. */
+                readonly landlordAddress?: string | null;
                 readonly landlordName: string | null;
+                /** @description Write only (Z-21e): left out or null keeps the stored PAN, an empty string removes it, a PAN replaces it. It is sealed and never returned (always null on a read); reads give landlordPanMasked instead. */
+                readonly landlordPan?: string | null;
+                /** @description The stored PAN masked to its last five characters; ignored on a write (a draft may send it back). */
+                readonly landlordPanMasked?: string | null;
+                /** @description The employee's relationship with the landlord, if any (Form No. 124), Z-21e. Optional on a write; always returned. */
+                readonly landlordRelation?: string | null;
                 /** @description One of the cities the Income-tax Rules 2026 name for 50% of salary (reported as rule 279: Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad); otherwise 40%. */
                 readonly metro: boolean;
                 readonly monthly: components["schemas"]["Rupees"];
@@ -15006,6 +15022,8 @@ export type components = {
             /** @description The engine's provisional limit for the section in the tax year (80C, home-loan interest), shown as guidance and not applied to the verified amount; null where none is configured (BR-TAX-001). */
             readonly eligibleLimit: string | null;
             readonly history: readonly components["schemas"]["TaxProofEvent"][];
+            /** @description For house rent and home-loan interest: the Form No. 124 particulars of the latest submitted declaration and those still missing (Z-21e); null for the other sections. Shown to the reviewer; a missing particular does not block a decision. */
+            readonly particulars: components["schemas"]["TaxProofParticulars"] | null;
             readonly reviewedBy: components["schemas"]["TaxProofReviewer"] | null;
         };
         readonly TaxProofEvent: {
@@ -15018,6 +15036,19 @@ export type components = {
             readonly round: number;
             readonly status: components["schemas"]["TaxProofStatus"];
             readonly verified: string | null;
+        };
+        readonly TaxProofParticulars: {
+            readonly address: string | null;
+            /** @description The particulars Form No. 124 asks for that the declaration lacks. */
+            readonly missing: readonly ("name" | "address" | "relation" | "pan")[];
+            readonly name: string | null;
+            /** @description Whether Form No. 124 asks for the PAN: the lender's always; the landlord's when the yearly rent is above the tax rule's threshold. */
+            readonly panAsked: boolean;
+            readonly panMasked: string | null;
+            /** @enum {string} */
+            readonly party: "landlord" | "lender";
+            /** @description The relationship with the landlord; always null for a lender. */
+            readonly relation: string | null;
         };
         readonly TaxProofQueue: {
             readonly counts: components["schemas"]["TaxProofCounts"];
@@ -15122,6 +15153,8 @@ export type components = {
             /** @description s.153 (was 80TTB), all deposit interest, 60 and over. */
             readonly capSeniorInterest?: components["schemas"]["Rupees"];
             readonly cessPercent: components["schemas"]["Percent-2"];
+            /** @description The yearly rent above which Form No. 124 asks for the landlord's PAN (Income-tax Rules 2026 rule 205, Table Sl. 1), Z-21e. Optional: left out, the PAN is asked at any rent. */
+            readonly landlordPanAbove?: components["schemas"]["Rupees"];
             readonly new: components["schemas"]["TaxRegimeRule"];
             readonly old: components["schemas"]["TaxRegimeRule"];
             readonly surcharge: readonly components["schemas"]["TaxSlab"][];
@@ -32363,11 +32396,18 @@ export interface operations {
                      *         "rent": {
                      *           "monthly": "20000.00",
                      *           "metro": true,
-                     *           "landlordName": "A. Landlord"
+                     *           "landlordName": "A. Landlord",
+                     *           "landlordAddress": "4 Hill Street, Mysuru",
+                     *           "landlordRelation": "None",
+                     *           "landlordPan": null,
+                     *           "landlordPanMasked": "•••••1234F"
                      *         },
                      *         "homeLoan": {
                      *           "interest": "0.00",
-                     *           "lender": null
+                     *           "lender": null,
+                     *           "lenderAddress": null,
+                     *           "lenderPan": null,
+                     *           "lenderPanMasked": null
                      *         },
                      *         "otherIncome": {
                      *           "savings": "4000.00",
@@ -32388,7 +32428,8 @@ export interface operations {
                      *         "closesOn": "2027-01-31",
                      *         "proofsDue": "2027-02-15"
                      *       },
-                     *       "editable": true
+                     *       "editable": true,
+                     *       "landlordPanAbove": "100000.00"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxDeclaration"];
@@ -32439,11 +32480,18 @@ export interface operations {
                  *       "rent": {
                  *         "monthly": "20000.00",
                  *         "metro": true,
-                 *         "landlordName": "A. Landlord"
+                 *         "landlordName": "A. Landlord",
+                 *         "landlordAddress": "4 Hill Street, Mysuru",
+                 *         "landlordRelation": "None",
+                 *         "landlordPan": null,
+                 *         "landlordPanMasked": "•••••1234F"
                  *       },
                  *       "homeLoan": {
                  *         "interest": "0.00",
-                 *         "lender": null
+                 *         "lender": null,
+                 *         "lenderAddress": null,
+                 *         "lenderPan": null,
+                 *         "lenderPanMasked": null
                  *       },
                  *       "otherIncome": {
                  *         "savings": "4000.00",
@@ -32508,11 +32556,18 @@ export interface operations {
                      *         "rent": {
                      *           "monthly": "20000.00",
                      *           "metro": true,
-                     *           "landlordName": "A. Landlord"
+                     *           "landlordName": "A. Landlord",
+                     *           "landlordAddress": "4 Hill Street, Mysuru",
+                     *           "landlordRelation": "None",
+                     *           "landlordPan": null,
+                     *           "landlordPanMasked": "•••••1234F"
                      *         },
                      *         "homeLoan": {
                      *           "interest": "0.00",
-                     *           "lender": null
+                     *           "lender": null,
+                     *           "lenderAddress": null,
+                     *           "lenderPan": null,
+                     *           "lenderPanMasked": null
                      *         },
                      *         "otherIncome": {
                      *           "savings": "4000.00",
@@ -32533,7 +32588,8 @@ export interface operations {
                      *         "closesOn": "2027-01-31",
                      *         "proofsDue": "2027-02-15"
                      *       },
-                     *       "editable": true
+                     *       "editable": true,
+                     *       "landlordPanAbove": "100000.00"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxDeclaration"];
@@ -32657,11 +32713,18 @@ export interface operations {
                      *         "rent": {
                      *           "monthly": "20000.00",
                      *           "metro": true,
-                     *           "landlordName": "A. Landlord"
+                     *           "landlordName": "A. Landlord",
+                     *           "landlordAddress": "4 Hill Street, Mysuru",
+                     *           "landlordRelation": "None",
+                     *           "landlordPan": null,
+                     *           "landlordPanMasked": "•••••1234F"
                      *         },
                      *         "homeLoan": {
                      *           "interest": "0.00",
-                     *           "lender": null
+                     *           "lender": null,
+                     *           "lenderAddress": null,
+                     *           "lenderPan": null,
+                     *           "lenderPanMasked": null
                      *         },
                      *         "otherIncome": {
                      *           "savings": "4000.00",
@@ -32682,7 +32745,8 @@ export interface operations {
                      *         "closesOn": "2027-01-31",
                      *         "proofsDue": "2027-02-15"
                      *       },
-                     *       "editable": true
+                     *       "editable": true,
+                     *       "landlordPanAbove": "100000.00"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxDeclaration"];
@@ -39875,11 +39939,18 @@ export interface operations {
                      *         "rent": {
                      *           "monthly": "20000.00",
                      *           "metro": true,
-                     *           "landlordName": "A. Landlord"
+                     *           "landlordName": "A. Landlord",
+                     *           "landlordAddress": "4 Hill Street, Mysuru",
+                     *           "landlordRelation": "None",
+                     *           "landlordPan": null,
+                     *           "landlordPanMasked": "•••••1234F"
                      *         },
                      *         "homeLoan": {
                      *           "interest": "0.00",
-                     *           "lender": null
+                     *           "lender": null,
+                     *           "lenderAddress": null,
+                     *           "lenderPan": null,
+                     *           "lenderPanMasked": null
                      *         },
                      *         "otherIncome": {
                      *           "savings": "4000.00",
@@ -39900,7 +39971,8 @@ export interface operations {
                      *         "closesOn": "2027-01-31",
                      *         "proofsDue": "2027-02-15"
                      *       },
-                     *       "editable": true
+                     *       "editable": true,
+                     *       "landlordPanAbove": "100000.00"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxDeclaration"];
@@ -39955,11 +40027,18 @@ export interface operations {
                  *         "rent": {
                  *           "monthly": "20000.00",
                  *           "metro": true,
-                 *           "landlordName": "A. Landlord"
+                 *           "landlordName": "A. Landlord",
+                 *           "landlordAddress": "4 Hill Street, Mysuru",
+                 *           "landlordRelation": "None",
+                 *           "landlordPan": null,
+                 *           "landlordPanMasked": "•••••1234F"
                  *         },
                  *         "homeLoan": {
                  *           "interest": "0.00",
-                 *           "lender": null
+                 *           "lender": null,
+                 *           "lenderAddress": null,
+                 *           "lenderPan": null,
+                 *           "lenderPanMasked": null
                  *         },
                  *         "otherIncome": {
                  *           "savings": "4000.00",
@@ -40027,11 +40106,18 @@ export interface operations {
                      *         "rent": {
                      *           "monthly": "20000.00",
                      *           "metro": true,
-                     *           "landlordName": "A. Landlord"
+                     *           "landlordName": "A. Landlord",
+                     *           "landlordAddress": "4 Hill Street, Mysuru",
+                     *           "landlordRelation": "None",
+                     *           "landlordPan": null,
+                     *           "landlordPanMasked": "•••••1234F"
                      *         },
                      *         "homeLoan": {
                      *           "interest": "0.00",
-                     *           "lender": null
+                     *           "lender": null,
+                     *           "lenderAddress": null,
+                     *           "lenderPan": null,
+                     *           "lenderPanMasked": null
                      *         },
                      *         "otherIncome": {
                      *           "savings": "4000.00",
@@ -40052,7 +40138,8 @@ export interface operations {
                      *         "closesOn": "2027-01-31",
                      *         "proofsDue": "2027-02-15"
                      *       },
-                     *       "editable": true
+                     *       "editable": true,
+                     *       "landlordPanAbove": "100000.00"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TaxDeclaration"];
@@ -40181,6 +40268,7 @@ export interface operations {
                      *       ],
                      *       "branch": "Chennai head office",
                      *       "eligibleLimit": "150000.00",
+                     *       "particulars": null,
                      *       "reviewedBy": null,
                      *       "history": [
                      *         {

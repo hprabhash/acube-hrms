@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00126
+- **Schema version:** migration 00127
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 173 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 606 functions of schema `app`.
@@ -4832,56 +4832,63 @@ An employee's income-tax declaration for a tax year, the working copy (IMP-105, 
 
 - **Row-level security:** yes
 - **Data class:** Sensitive
-- **Grants:** `acube_app` INSERT (c80_elss, c80_fixed_deposit, c80_home_principal, c80_infra_bonds, c80_life_insurance, c80_nhb, c80_nsc, c80_nsc_interest, c80_nss, c80_pension_80ccc, c80_post_office, c80_ppf, c80_tuition, d80ccd_nps, d80d_parents, d80d_parents_senior, d80d_self, d80dd, d80dd_severe, d80ddb, d80ddb_senior, d80e, d80g, employee_id, home_loan_interest, income_deposits, income_other, income_rental, income_savings, landlord_name, lender, previous_employer, previous_income, previous_pf, previous_pt, previous_tds, regime, rent_metro, rent_monthly, status, tax_year, tenant_id), UPDATE (c80_elss, c80_fixed_deposit, c80_home_principal, c80_infra_bonds, c80_life_insurance, c80_nhb, c80_nsc, c80_nsc_interest, c80_nss, c80_pension_80ccc, c80_post_office, c80_ppf, c80_tuition, d80ccd_nps, d80d_parents, d80d_parents_senior, d80d_self, d80dd, d80dd_severe, d80ddb, d80ddb_senior, d80e, d80g, home_loan_interest, income_deposits, income_other, income_rental, income_savings, landlord_name, lender, previous_employer, previous_income, previous_pf, previous_pt, previous_tds, regime, rent_metro, rent_monthly, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (c80_elss, c80_fixed_deposit, c80_home_principal, c80_infra_bonds, c80_life_insurance, c80_nhb, c80_nsc, c80_nsc_interest, c80_nss, c80_pension_80ccc, c80_post_office, c80_ppf, c80_tuition, d80ccd_nps, d80d_parents, d80d_parents_senior, d80d_self, d80dd, d80dd_severe, d80ddb, d80ddb_senior, d80e, d80g, employee_id, home_loan_interest, income_deposits, income_other, income_rental, income_savings, landlord_address, landlord_name, landlord_pan_ciphertext, landlord_pan_last5, landlord_relation, lender, lender_address, lender_pan_ciphertext, lender_pan_last5, previous_employer, previous_income, previous_pf, previous_pt, previous_tds, regime, rent_metro, rent_monthly, status, tax_year, tenant_id), UPDATE (c80_elss, c80_fixed_deposit, c80_home_principal, c80_infra_bonds, c80_life_insurance, c80_nhb, c80_nsc, c80_nsc_interest, c80_nss, c80_pension_80ccc, c80_post_office, c80_ppf, c80_tuition, d80ccd_nps, d80d_parents, d80d_parents_senior, d80d_self, d80dd, d80dd_severe, d80ddb, d80ddb_senior, d80e, d80g, home_loan_interest, income_deposits, income_other, income_rental, income_savings, landlord_address, landlord_name, landlord_pan_ciphertext, landlord_pan_last5, landlord_relation, lender, lender_address, lender_pan_ciphertext, lender_pan_last5, previous_employer, previous_income, previous_pf, previous_pt, previous_tds, regime, rent_metro, rent_monthly, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default         | Description                                                                               |
-| --------------------- | -------------------------- | ---- | --------------- | ----------------------------------------------------------------------------------------- |
-| `id`                  | `uuid`                     | no   | `uuidv7()`      |                                                                                           |
-| `tenant_id`           | `uuid`                     | no   |                 |                                                                                           |
-| `employee_id`         | `uuid`                     | no   |                 |                                                                                           |
-| `tax_year`            | `integer`                  | no   |                 |                                                                                           |
-| `regime`              | `text`                     | no   | `'new'::text`   |                                                                                           |
-| `status`              | `text`                     | no   | `'draft'::text` |                                                                                           |
-| `c80_fixed_deposit`   | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_tuition`         | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_nsc`             | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_nss`             | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_post_office`     | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_infra_bonds`     | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_nsc_interest`    | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_life_insurance`  | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_elss`            | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_nhb`             | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_home_principal`  | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_ppf`             | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `c80_pension_80ccc`   | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `d80dd`               | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `d80ddb`              | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `d80e`                | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `d80g`                | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `rent_monthly`        | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `rent_metro`          | `boolean`                  | no   | `false`         |                                                                                           |
-| `landlord_name`       | `text`                     | yes  |                 |                                                                                           |
-| `home_loan_interest`  | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `lender`              | `text`                     | yes  |                 |                                                                                           |
-| `income_savings`      | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `income_deposits`     | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `income_rental`       | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `income_other`        | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `previous_employer`   | `boolean`                  | no   | `false`         |                                                                                           |
-| `previous_income`     | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `previous_pf`         | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `previous_pt`         | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `previous_tds`        | `app.tax_amount`           | no   | `0`             |                                                                                           |
-| `updated_by`          | `uuid`                     | yes  |                 |                                                                                           |
-| `updated_at`          | `timestamp with time zone` | no   | `now()`         |                                                                                           |
-| `submitted_at`        | `timestamp with time zone` | yes  |                 |                                                                                           |
-| `d80d_self`           | `app.tax_amount`           | no   | `0`             | Health insurance for self, spouse and children (s.126, was 80D), Z-21.                    |
-| `d80d_parents`        | `app.tax_amount`           | no   | `0`             | Health insurance for parents (s.126, was 80D), Z-21.                                      |
-| `d80d_parents_senior` | `boolean`                  | no   | `false`         | Whether a parent covered is a senior citizen (the higher s.126 limit), Z-21.              |
-| `d80dd_severe`        | `boolean`                  | no   | `false`         | Whether the dependant's disability is severe, 80% or more (the higher s.127 limit), Z-21. |
-| `d80ddb_senior`       | `boolean`                  | no   | `false`         | Whether the patient is a senior citizen (the higher s.128 limit), Z-21.                   |
-| `d80ccd_nps`          | `app.tax_amount`           | no   | `0`             | Own NPS contribution (s.124(3), was 80CCD(1B)), Z-21.                                     |
+| Column                    | Type                       | Null | Default         | Description                                                                                                      |
+| ------------------------- | -------------------------- | ---- | --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `id`                      | `uuid`                     | no   | `uuidv7()`      |                                                                                                                  |
+| `tenant_id`               | `uuid`                     | no   |                 |                                                                                                                  |
+| `employee_id`             | `uuid`                     | no   |                 |                                                                                                                  |
+| `tax_year`                | `integer`                  | no   |                 |                                                                                                                  |
+| `regime`                  | `text`                     | no   | `'new'::text`   |                                                                                                                  |
+| `status`                  | `text`                     | no   | `'draft'::text` |                                                                                                                  |
+| `c80_fixed_deposit`       | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_tuition`             | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_nsc`                 | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_nss`                 | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_post_office`         | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_infra_bonds`         | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_nsc_interest`        | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_life_insurance`      | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_elss`                | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_nhb`                 | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_home_principal`      | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_ppf`                 | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `c80_pension_80ccc`       | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `d80dd`                   | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `d80ddb`                  | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `d80e`                    | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `d80g`                    | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `rent_monthly`            | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `rent_metro`              | `boolean`                  | no   | `false`         |                                                                                                                  |
+| `landlord_name`           | `text`                     | yes  |                 |                                                                                                                  |
+| `home_loan_interest`      | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `lender`                  | `text`                     | yes  |                 |                                                                                                                  |
+| `income_savings`          | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `income_deposits`         | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `income_rental`           | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `income_other`            | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `previous_employer`       | `boolean`                  | no   | `false`         |                                                                                                                  |
+| `previous_income`         | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `previous_pf`             | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `previous_pt`             | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `previous_tds`            | `app.tax_amount`           | no   | `0`             |                                                                                                                  |
+| `updated_by`              | `uuid`                     | yes  |                 |                                                                                                                  |
+| `updated_at`              | `timestamp with time zone` | no   | `now()`         |                                                                                                                  |
+| `submitted_at`            | `timestamp with time zone` | yes  |                 |                                                                                                                  |
+| `d80d_self`               | `app.tax_amount`           | no   | `0`             | Health insurance for self, spouse and children (s.126, was 80D), Z-21.                                           |
+| `d80d_parents`            | `app.tax_amount`           | no   | `0`             | Health insurance for parents (s.126, was 80D), Z-21.                                                             |
+| `d80d_parents_senior`     | `boolean`                  | no   | `false`         | Whether a parent covered is a senior citizen (the higher s.126 limit), Z-21.                                     |
+| `d80dd_severe`            | `boolean`                  | no   | `false`         | Whether the dependant's disability is severe, 80% or more (the higher s.127 limit), Z-21.                        |
+| `d80ddb_senior`           | `boolean`                  | no   | `false`         | Whether the patient is a senior citizen (the higher s.128 limit), Z-21.                                          |
+| `d80ccd_nps`              | `app.tax_amount`           | no   | `0`             | Own NPS contribution (s.124(3), was 80CCD(1B)), Z-21.                                                            |
+| `landlord_address`        | `text`                     | yes  |                 | The landlord's address (Form No. 124, rule 205 Table Sl. 1), Z-21e.                                              |
+| `landlord_relation`       | `text`                     | yes  |                 | The employee's relationship with the landlord, if any (Form No. 124), Z-21e.                                     |
+| `landlord_pan_ciphertext` | `bytea`                    | yes  |                 | The landlord's PAN sealed with the field cipher, bound to the company, employee, tax year and party (D4), Z-21e. |
+| `landlord_pan_last5`      | `text`                     | yes  |                 | The landlord's PAN's last five characters, in clear for masked answers.                                          |
+| `lender_address`          | `text`                     | yes  |                 | The home-loan lender's address (Form No. 124, rule 205 Table Sl. 3), Z-21e.                                      |
+| `lender_pan_ciphertext`   | `bytea`                    | yes  |                 | The lender's PAN sealed with the field cipher, bound to the company, employee, tax year and party (D4), Z-21e.   |
+| `lender_pan_last5`        | `text`                     | yes  |                 | The lender's PAN's last five characters, in clear for masked answers.                                            |
 
 Constraints and indexes:
 
@@ -4893,8 +4900,15 @@ Constraints and indexes:
 - Foreign key `tax_declarations_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
 - Check `tax_declarations_check`: `CHECK ((previous_employer OR (((previous_income)::numeric = (0)::numeric) AND ((previous_pf)::numeric = (0)::numeric) AND ((previous_pt)::numeric = (0)::numeric) AND ((previous_tds)::numeric = (0)::numeric))))`
 - Check `tax_declarations_check1`: `CHECK (((status = 'submitted'::text) = (submitted_at IS NOT NULL)))`
+- Check `tax_declarations_landlord_address_check`: `CHECK (((length(btrim(landlord_address)) >= 1) AND (length(btrim(landlord_address)) <= 300)))`
 - Check `tax_declarations_landlord_name_check`: `CHECK (((length(btrim(landlord_name)) >= 1) AND (length(btrim(landlord_name)) <= 120)))`
+- Check `tax_declarations_landlord_pan`: `CHECK (((landlord_pan_ciphertext IS NULL) = (landlord_pan_last5 IS NULL)))`
+- Check `tax_declarations_landlord_pan_last5_check`: `CHECK ((landlord_pan_last5 ~ '^[0-9]{4}[A-Z]$'::text))`
+- Check `tax_declarations_landlord_relation_check`: `CHECK (((length(btrim(landlord_relation)) >= 1) AND (length(btrim(landlord_relation)) <= 60)))`
+- Check `tax_declarations_lender_address_check`: `CHECK (((length(btrim(lender_address)) >= 1) AND (length(btrim(lender_address)) <= 300)))`
 - Check `tax_declarations_lender_check`: `CHECK (((length(btrim(lender)) >= 1) AND (length(btrim(lender)) <= 120)))`
+- Check `tax_declarations_lender_pan`: `CHECK (((lender_pan_ciphertext IS NULL) = (lender_pan_last5 IS NULL)))`
+- Check `tax_declarations_lender_pan_last5_check`: `CHECK ((lender_pan_last5 ~ '^[0-9]{4}[A-Z]$'::text))`
 - Check `tax_declarations_regime_check`: `CHECK ((regime = ANY (ARRAY['new'::text, 'old'::text])))`
 - Check `tax_declarations_status_check`: `CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text])))`
 - Check `tax_declarations_tax_year_check`: `CHECK (((tax_year >= 2020) AND (tax_year <= 2100)))`
@@ -4921,56 +4935,63 @@ A copy of a tax declaration as submitted, append-only; payroll runs use the late
 - **Data class:** Sensitive
 - **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default         |
-| --------------------- | -------------------------- | ---- | --------------- |
-| `id`                  | `uuid`                     | no   | `uuidv7()`      |
-| `tenant_id`           | `uuid`                     | no   |                 |
-| `employee_id`         | `uuid`                     | no   |                 |
-| `tax_year`            | `integer`                  | no   |                 |
-| `regime`              | `text`                     | no   | `'new'::text`   |
-| `status`              | `text`                     | no   | `'draft'::text` |
-| `c80_fixed_deposit`   | `app.tax_amount`           | no   | `0`             |
-| `c80_tuition`         | `app.tax_amount`           | no   | `0`             |
-| `c80_nsc`             | `app.tax_amount`           | no   | `0`             |
-| `c80_nss`             | `app.tax_amount`           | no   | `0`             |
-| `c80_post_office`     | `app.tax_amount`           | no   | `0`             |
-| `c80_infra_bonds`     | `app.tax_amount`           | no   | `0`             |
-| `c80_nsc_interest`    | `app.tax_amount`           | no   | `0`             |
-| `c80_life_insurance`  | `app.tax_amount`           | no   | `0`             |
-| `c80_elss`            | `app.tax_amount`           | no   | `0`             |
-| `c80_nhb`             | `app.tax_amount`           | no   | `0`             |
-| `c80_home_principal`  | `app.tax_amount`           | no   | `0`             |
-| `c80_ppf`             | `app.tax_amount`           | no   | `0`             |
-| `c80_pension_80ccc`   | `app.tax_amount`           | no   | `0`             |
-| `d80dd`               | `app.tax_amount`           | no   | `0`             |
-| `d80ddb`              | `app.tax_amount`           | no   | `0`             |
-| `d80e`                | `app.tax_amount`           | no   | `0`             |
-| `d80g`                | `app.tax_amount`           | no   | `0`             |
-| `rent_monthly`        | `app.tax_amount`           | no   | `0`             |
-| `rent_metro`          | `boolean`                  | no   | `false`         |
-| `landlord_name`       | `text`                     | yes  |                 |
-| `home_loan_interest`  | `app.tax_amount`           | no   | `0`             |
-| `lender`              | `text`                     | yes  |                 |
-| `income_savings`      | `app.tax_amount`           | no   | `0`             |
-| `income_deposits`     | `app.tax_amount`           | no   | `0`             |
-| `income_rental`       | `app.tax_amount`           | no   | `0`             |
-| `income_other`        | `app.tax_amount`           | no   | `0`             |
-| `previous_employer`   | `boolean`                  | no   | `false`         |
-| `previous_income`     | `app.tax_amount`           | no   | `0`             |
-| `previous_pf`         | `app.tax_amount`           | no   | `0`             |
-| `previous_pt`         | `app.tax_amount`           | no   | `0`             |
-| `previous_tds`        | `app.tax_amount`           | no   | `0`             |
-| `updated_by`          | `uuid`                     | yes  |                 |
-| `updated_at`          | `timestamp with time zone` | no   | `now()`         |
-| `submitted_at`        | `timestamp with time zone` | no   |                 |
-| `declaration_id`      | `uuid`                     | no   |                 |
-| `submitted_by`        | `uuid`                     | yes  |                 |
-| `d80d_self`           | `app.tax_amount`           | no   | `0`             |
-| `d80d_parents`        | `app.tax_amount`           | no   | `0`             |
-| `d80d_parents_senior` | `boolean`                  | no   | `false`         |
-| `d80dd_severe`        | `boolean`                  | no   | `false`         |
-| `d80ddb_senior`       | `boolean`                  | no   | `false`         |
-| `d80ccd_nps`          | `app.tax_amount`           | no   | `0`             |
+| Column                    | Type                       | Null | Default         |
+| ------------------------- | -------------------------- | ---- | --------------- |
+| `id`                      | `uuid`                     | no   | `uuidv7()`      |
+| `tenant_id`               | `uuid`                     | no   |                 |
+| `employee_id`             | `uuid`                     | no   |                 |
+| `tax_year`                | `integer`                  | no   |                 |
+| `regime`                  | `text`                     | no   | `'new'::text`   |
+| `status`                  | `text`                     | no   | `'draft'::text` |
+| `c80_fixed_deposit`       | `app.tax_amount`           | no   | `0`             |
+| `c80_tuition`             | `app.tax_amount`           | no   | `0`             |
+| `c80_nsc`                 | `app.tax_amount`           | no   | `0`             |
+| `c80_nss`                 | `app.tax_amount`           | no   | `0`             |
+| `c80_post_office`         | `app.tax_amount`           | no   | `0`             |
+| `c80_infra_bonds`         | `app.tax_amount`           | no   | `0`             |
+| `c80_nsc_interest`        | `app.tax_amount`           | no   | `0`             |
+| `c80_life_insurance`      | `app.tax_amount`           | no   | `0`             |
+| `c80_elss`                | `app.tax_amount`           | no   | `0`             |
+| `c80_nhb`                 | `app.tax_amount`           | no   | `0`             |
+| `c80_home_principal`      | `app.tax_amount`           | no   | `0`             |
+| `c80_ppf`                 | `app.tax_amount`           | no   | `0`             |
+| `c80_pension_80ccc`       | `app.tax_amount`           | no   | `0`             |
+| `d80dd`                   | `app.tax_amount`           | no   | `0`             |
+| `d80ddb`                  | `app.tax_amount`           | no   | `0`             |
+| `d80e`                    | `app.tax_amount`           | no   | `0`             |
+| `d80g`                    | `app.tax_amount`           | no   | `0`             |
+| `rent_monthly`            | `app.tax_amount`           | no   | `0`             |
+| `rent_metro`              | `boolean`                  | no   | `false`         |
+| `landlord_name`           | `text`                     | yes  |                 |
+| `home_loan_interest`      | `app.tax_amount`           | no   | `0`             |
+| `lender`                  | `text`                     | yes  |                 |
+| `income_savings`          | `app.tax_amount`           | no   | `0`             |
+| `income_deposits`         | `app.tax_amount`           | no   | `0`             |
+| `income_rental`           | `app.tax_amount`           | no   | `0`             |
+| `income_other`            | `app.tax_amount`           | no   | `0`             |
+| `previous_employer`       | `boolean`                  | no   | `false`         |
+| `previous_income`         | `app.tax_amount`           | no   | `0`             |
+| `previous_pf`             | `app.tax_amount`           | no   | `0`             |
+| `previous_pt`             | `app.tax_amount`           | no   | `0`             |
+| `previous_tds`            | `app.tax_amount`           | no   | `0`             |
+| `updated_by`              | `uuid`                     | yes  |                 |
+| `updated_at`              | `timestamp with time zone` | no   | `now()`         |
+| `submitted_at`            | `timestamp with time zone` | no   |                 |
+| `declaration_id`          | `uuid`                     | no   |                 |
+| `submitted_by`            | `uuid`                     | yes  |                 |
+| `d80d_self`               | `app.tax_amount`           | no   | `0`             |
+| `d80d_parents`            | `app.tax_amount`           | no   | `0`             |
+| `d80d_parents_senior`     | `boolean`                  | no   | `false`         |
+| `d80dd_severe`            | `boolean`                  | no   | `false`         |
+| `d80ddb_senior`           | `boolean`                  | no   | `false`         |
+| `d80ccd_nps`              | `app.tax_amount`           | no   | `0`             |
+| `landlord_address`        | `text`                     | yes  |                 |
+| `landlord_relation`       | `text`                     | yes  |                 |
+| `landlord_pan_ciphertext` | `bytea`                    | yes  |                 |
+| `landlord_pan_last5`      | `text`                     | yes  |                 |
+| `lender_address`          | `text`                     | yes  |                 |
+| `lender_pan_ciphertext`   | `bytea`                    | yes  |                 |
+| `lender_pan_last5`        | `text`                     | yes  |                 |
 
 Constraints and indexes:
 
@@ -4980,6 +5001,13 @@ Constraints and indexes:
 - Foreign key `tax_declaration_submissions_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `tax_declaration_submissions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `tax_declaration_submissions_tenant_id_submitted_by_fkey`: `FOREIGN KEY (tenant_id, submitted_by) REFERENCES users(tenant_id, id)`
+- Check `tax_declaration_submissions_landlord_address_check`: `CHECK (((length(btrim(landlord_address)) >= 1) AND (length(btrim(landlord_address)) <= 300)))`
+- Check `tax_declaration_submissions_landlord_pan`: `CHECK (((landlord_pan_ciphertext IS NULL) = (landlord_pan_last5 IS NULL)))`
+- Check `tax_declaration_submissions_landlord_pan_last5_check`: `CHECK ((landlord_pan_last5 ~ '^[0-9]{4}[A-Z]$'::text))`
+- Check `tax_declaration_submissions_landlord_relation_check`: `CHECK (((length(btrim(landlord_relation)) >= 1) AND (length(btrim(landlord_relation)) <= 60)))`
+- Check `tax_declaration_submissions_lender_address_check`: `CHECK (((length(btrim(lender_address)) >= 1) AND (length(btrim(lender_address)) <= 300)))`
+- Check `tax_declaration_submissions_lender_pan`: `CHECK (((lender_pan_ciphertext IS NULL) = (lender_pan_last5 IS NULL)))`
+- Check `tax_declaration_submissions_lender_pan_last5_check`: `CHECK ((lender_pan_last5 ~ '^[0-9]{4}[A-Z]$'::text))`
 - Check `tax_declarations_check`: `CHECK ((previous_employer OR (((previous_income)::numeric = (0)::numeric) AND ((previous_pf)::numeric = (0)::numeric) AND ((previous_pt)::numeric = (0)::numeric) AND ((previous_tds)::numeric = (0)::numeric))))`
 - Check `tax_declarations_check1`: `CHECK (((status = 'submitted'::text) = (submitted_at IS NOT NULL)))`
 - Check `tax_declarations_landlord_name_check`: `CHECK (((length(btrim(landlord_name)) >= 1) AND (length(btrim(landlord_name)) <= 120)))`

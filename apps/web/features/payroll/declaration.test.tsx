@@ -236,6 +236,46 @@ describe("MyDeclaration", () => {
       d80dParentsSenior: true, d80ddSevere: true, d80ddbSenior: false });
   });
 
+  it("takes the Form 124 particulars: the landlord's and lender's address and PAN, a saved PAN shown masked (Z-21e)", async () => {
+    const f = api((c) =>
+      c.url === "/me/tax-declaration" && c.method === "GET"
+        ? [200, declaration({ landlordPanAbove: "100000.00", values: values({
+            rent: { monthly: "20000.00", metro: true, landlordName: "R. Landlord", landlordAddress: null, landlordRelation: null,
+              landlordPan: null, landlordPanMasked: "•••••1234F" },
+            homeLoan: { interest: "150000.00", lender: "Fictional Bank", lenderAddress: null, lenderPan: null, lenderPanMasked: null },
+          }) })]
+        : undefined,
+    );
+    render(<MyDeclaration api={f.api} />);
+    await userEvent.click(await screen.findByRole("button", { name: /House rent/ }));
+    // ₹20,000 a month is above ₹1,00,000 a year: Form 124 asks for the landlord's PAN.
+    expect(screen.getByText("Form 124 asks for the landlord's PAN: your rent is above ₹1,00,000 a year.")).toBeTruthy();
+    expect(screen.getByText("Saved: •••••1234F. Type a new PAN to replace it.")).toBeTruthy();
+    await userEvent.type(screen.getByLabelText("Landlord's address"), "4 Hill Street, Mysuru");
+    await userEvent.type(screen.getByLabelText("Relationship with the landlord"), "None");
+    await userEvent.click(screen.getByRole("button", { name: "Remove the saved PAN" }));
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    await userEvent.type(screen.getByLabelText("Lender's address"), "1 Bank Road, Mumbai");
+    await userEvent.type(screen.getByLabelText("Lender's PAN"), "aaacf1234c");
+    await userEvent.click(screen.getByRole("button", { name: "Save declaration" }));
+    await waitFor(() => expect(f.calls.some((c) => c.method === "PUT")).toBe(true));
+    const body = f.calls.find((c) => c.method === "PUT")!.body as { rent: Record<string, unknown>; homeLoan: Record<string, unknown> };
+    expect(body.rent).toMatchObject({ landlordAddress: "4 Hill Street, Mysuru", landlordRelation: "None", landlordPan: "" });
+    expect(body.homeLoan).toMatchObject({ lenderAddress: "1 Bank Road, Mumbai", lenderPan: "AAACF1234C" });
+  });
+
+  it("does not ask for the landlord's PAN at or below the tax rule's yearly rent (Z-21e)", async () => {
+    const f = api((c) =>
+      c.url === "/me/tax-declaration" && c.method === "GET"
+        ? [200, declaration({ landlordPanAbove: "100000.00", values: values({ rent: { monthly: "8000.00", metro: false, landlordName: null } }) })]
+        : undefined,
+    );
+    render(<MyDeclaration api={f.api} />);
+    await userEvent.click(await screen.findByRole("button", { name: /House rent/ }));
+    expect(screen.getByText("Form 124 asks for the landlord's PAN when the rent is above ₹1,00,000 a year.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove the saved PAN" })).toBeNull();
+  });
+
   it("saves the declaration and submits it to payroll", async () => {
     const f = api();
     render(<MyDeclaration api={f.api} />);

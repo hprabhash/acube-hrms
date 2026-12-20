@@ -974,3 +974,12 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff.
 - **R3 (checked):** the employee's address goes only into the draft for holders of the Form 130 export permission (all-branch payroll), as the certificate itself carries it; no new endpoint exposes it.
 - **R4 (honest status):** KL-156 is partly resolved (F3 moves to Z-28); KL-162 moves to Z-28 and stays Open until then.
 - **Gates (run 2026-12-20):** database suite ALL PASSED (148 included); data dictionary, sqlc, tenant filter, permission codes and audit actions PASS; go vet (both tags) clean; Go payroll (7 packages), settlement, activity, attendance and reimbursements ok (the packages that read closed months). No contract or web change.
+
+### Z-21e (Form 124 particulars; landlord-PAN threshold), self-review 2026-12-20 (Codex unavailable until 11 Jan 2027)
+
+- **R1 (checked):** a PAN never leaves the server in clear: the write field is always null on a read, the masked field is ignored on a write, the audit records no values, and the test proves the ciphertext does not contain the PAN and opens only under its own party's context.
+- **R2 (checked):** "left out keeps" works because the upsert does not name the PAN columns; the PAN update runs only for a PAN given (`writePartyPANs`). An empty string removes both the ciphertext and the last five (the pair check in 00127 enforces both or neither).
+- **R3 (checked):** the submission snapshot copies the ciphertext, and the context binds the employee and the year, not the row, so the copy opens (Z-28 will open it).
+- **R4 (checked):** the particulars are read from the latest submission (what runs use), not the working copy, so the reviewer sees what was declared.
+- **R5 (fixed in the run):** the Remove link used `text-ac-primary`, which failed colour contrast in dark mode (axe in the e2e). It now uses `text-ac-link` with a focus ring.
+- **Gates (run 2026-12-20):** database suite ALL PASSED (149 included); dictionary, sqlc, tenant filter, permission codes and audit actions PASS; contract ALL PASSED; go vet (both tags) clean; Go payroll (7 packages), contract and apitest ok; vitest 1649/1649; tsc and lint clean; mocked payroll-pages, tax-proofs-pages and statutory-rules 96 passed (the declaration spec failed on contrast first, then passed); real-API tax-proofs, payroll and statutory-rules 6 passed.

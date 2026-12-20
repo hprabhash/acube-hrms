@@ -301,6 +301,32 @@ function ProofTable({ rows, onOpen }: { rows: readonly Row[]; onOpen: (r: Row, s
 
 // ---- The verification sheet (L1408-1560, L2262-2267) ----
 
+/** The Form 124 particulars of a rent or home-loan proof (Z-21e; rule 205): shown, never blocking. */
+function Particulars({ p }: { p: NonNullable<TaxProofDetail["particulars"]> }) {
+  const title = p.party === "landlord" ? "Landlord (Form 124)" : "Lender (Form 124)";
+  const id = `proof-${p.party}-h`;
+  const words: Record<string, string> = { name: "name", address: "address", relation: "relationship", pan: "PAN" };
+  const none = "Not given";
+  return (
+    <section aria-labelledby={id} className="grid gap-1">
+      <h3 id={id} className="text-[13px] font-semibold text-ac-fg">
+        {title}
+      </h3>
+      <dl className="text-[13px]">
+        <Kv k="Name" v={p.name ?? none} />
+        <Kv k="Address" v={p.address ?? none} />
+        {p.party === "landlord" && <Kv k="Relationship" v={p.relation ?? none} />}
+        <Kv k="PAN" v={p.panMasked ?? (p.panAsked ? none : "Not asked at this rent")} />
+      </dl>
+      {p.missing.length > 0 && (
+        <Alert tone="warning" title="Particulars missing">
+          {`Form 124 asks for these and the declaration lacks them: ${p.missing.map((m) => words[m] ?? m).join(", ")}.`}
+        </Alert>
+      )}
+    </section>
+  );
+}
+
 function Kv({ k, v }: { k: string; v: ReactNode }) {
   return (
     <div className="grid grid-cols-[130px_minmax(0,1fr)] gap-3 py-1.5">
@@ -546,6 +572,7 @@ function ProofPane({ d }: { d: TaxProofDetail }) {
           <Kv k="Round" v={`${d.round} · submitted ${dayOf(d.submittedAt)}`} />
         </dl>
       </section>
+      {d.particulars && <Particulars p={d.particulars} />}
       <section aria-labelledby="proof-history-h" className="grid gap-1.5">
         <h3 id="proof-history-h" className="text-[13px] font-semibold text-ac-fg">
           History
