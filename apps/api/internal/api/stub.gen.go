@@ -1300,6 +1300,10 @@ func (Unserved) ApprovePayrollLoan(context.Context, ApprovePayrollLoanRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SetLoanPerquisiteTerms(context.Context, SetLoanPerquisiteTermsRequestObject) (SetLoanPerquisiteTermsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) RejectPayrollLoan(context.Context, RejectPayrollLoanRequestObject) (RejectPayrollLoanResponseObject, error) {
 	return nil, ErrNotImplemented
 }

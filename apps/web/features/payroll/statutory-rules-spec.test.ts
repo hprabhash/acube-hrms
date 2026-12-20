@@ -88,9 +88,11 @@ describe("statutory rule families", () => {
 
   it("shows the cheap-loan perquisite, its benchmark rate optional (Z-25c, D-17 (7))", () => {
     expect(familyTitle("loan_perquisite")).toBe("Perquisite on loans");
-    expect(ruleRows("loan_perquisite", { threshold: "200000.00" })).toEqual([
+    // Z-25d added the medical switch.
+    expect(ruleRows("loan_perquisite", { threshold: "200000.00", medicalExempt: true })).toEqual([
       ["No perquisite while the loans in all are at most", "₹2,00,000"],
       ["Benchmark rate (SBI's on 1 April)", "None set: no perquisite valued"],
+      ["Medical-treatment loans exempt but on the insured part", "Yes"],
     ]);
     expect(ruleRows("loan_perquisite", { threshold: "200000.00", benchmarkPercent: "11.00" })).toContainEqual([
       "Benchmark rate (SBI's on 1 April)", "11.00%"]);

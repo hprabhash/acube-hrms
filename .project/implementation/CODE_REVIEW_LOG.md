@@ -1122,3 +1122,14 @@ Codex is unavailable until 11 Jan 2027, so this is a self-review of the diff (IM
   - Go integration, one package at a time: payroll (242s, after the template rebuild), loanplan, payrun, statutory, filings, structure, settlement, contract, serve, cmd/api, activity and authn: ok.
   - vitest: 162 files, 1690 tests passed. tsc and lint: clean.
   - Browser (mocked API, `--workers=1`): payroll pages, loan settings, statutory rules, settlements and statutory filings, 106 passed and 2 failed (the mobile schedule finding above); after the fix the loans test passed on all 6 projects.
+
+## Z-25d: the loan perquisite's medical exemption and a settlement's part month (IMP-259), self-review 2026-12-20
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **Security and tenancy.** `loan_perquisite_terms` is tenant-scoped, under row security: payroll readers or the borrower may read; writing needs `payroll.salary.manage` in every branch. The definer trigger refuses terms on one's own loan (55000), and the handler refuses with 403 before the database does. Rows are never deleted or truncated. The write is audited (`loan.perquisite_terms_set`), and the contract marks it sensitive. Insurance above the principal is refused in the handler (422) and in the trigger (23514).
+- **Correctness.** A medical loan is valued on min(balance, insured). The whole balance still counts towards the threshold, a conservative DEFAULT recorded for the adviser. The settlement prorates the month's value by the last working day over the month's days (half up, `PartOf`). It adds the value to taxable income and stores it on the line, so Form 130 picks it up. When no rule applies, the value is zero (ErrNoRule).
+- **Data migration.** 00140 adds `medicalExempt: true` to every company's loan_perquisite version, so the strict decoder accepts the old rows. Its Down removes the key.
+- **Contract.** `perquisiteTerms` is required (nullable) on Loan, an additive response field. The breaking-change check passed. The settle text is corrected for D-17 (4).
+- **UI.** "Tax terms" sits beside Settle early, for deciders only. The insurance field is disabled until medical is ticked. The reason is 3 to 300 characters. Refusals show in the dialog.
+- **Findings.** None open.

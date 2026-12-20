@@ -281,6 +281,9 @@ export const approveLoan = (api: ApiClient, loanId: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/approve", loanPath(loanId)));
 export const rejectLoan = (api: ApiClient, loanId: string, reason: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/reject", { ...loanPath(loanId), body: { reason } }));
+/** Z-25d (D-17 (7)): a loan's perquisite terms: medical treatment and the insurance reimbursed. */
+export const setLoanTerms = (api: ApiClient, loanId: string, body: Schemas["LoanPerquisiteTermsInput"]) =>
+  call<Schemas["PayrollLoan"]>(() => api.PUT("/payroll/loans/{loanId}/perquisite-terms", { ...loanPath(loanId), body }));
 export const settleLoan = (api: ApiClient, loanId: string, reason: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/settle", { ...loanPath(loanId), body: { reason } }));
 // ---- Reimbursement claims (CLM-001; IMP-111, IMP-112, IMP-113) ----

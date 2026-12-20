@@ -434,6 +434,7 @@ const LOAN = (over) => ({
     { month: 2, period: null, opening: "20000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "10000.00" },
     { month: 3, period: null, opening: "10000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "0.00" },
   ],
+  perquisiteTerms: null, // Z-25d
   ...over,
 });
 // Reimbursements (IMP-113): the suggested types' shape, claims in every status.

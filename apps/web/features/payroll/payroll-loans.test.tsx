@@ -32,6 +32,8 @@ const loan = (over: Record<string, unknown> = {}) => ({
   purpose: "Medical expense",
   requestedAt: "2026-12-01T05:30:00Z",
   decidedAt: null,
+  schedule: [],
+  perquisiteTerms: null,
   ...over,
 });
 const list = (over: Record<string, unknown> = {}) => ({
@@ -162,5 +164,41 @@ describe("PayrollLoans", () => {
     const { container } = render(<PayrollLoans api={setup().api} canManage selfId={null} />);
     await screen.findByRole("table", { name: "Active loans" });
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+// Z-25d (owner decision D-17 (7)): payroll records that a loan is for the medical treatment of a
+// specified disease, and what insurance reimbursed; the run values the perquisite on that part only.
+describe("A loan's tax terms (Z-25d)", () => {
+  it("marks a loan as medical, with the insurance reimbursed and a reason", async () => {
+    const user = userEvent.setup();
+    const f = setup(list(), (c) => (c.method === "PUT" ? [200, { employee: ravi, loan: loan({ status: "active" }) }] : undefined));
+    render(<PayrollLoans api={f.api} canManage selfId={null} />);
+    await user.click(await screen.findByRole("button", { name: "Tax terms for Ravi R" }));
+    const dialog = await screen.findByRole("dialog", { name: "Tax terms of LN-2026-002" });
+    const insured = within(dialog).getByLabelText(/^Insurance reimbursed/) as HTMLInputElement;
+    expect(insured.disabled).toBe(true);
+    await user.click(within(dialog).getByRole("checkbox", { name: /medical treatment of a specified disease/ }));
+    await user.clear(insured);
+    await user.type(insured, "12000.00");
+    await user.type(within(dialog).getByLabelText(/^Reason/), "Hospital letter seen");
+    await user.click(within(dialog).getByRole("button", { name: "Save tax terms" }));
+    await waitFor(() =>
+      expect(f.calls.find((c) => c.url === "/payroll/loans/l2/perquisite-terms")?.body).toEqual({
+        medical: true,
+        insuranceReimbursed: "12000.00",
+        reason: "Hospital letter seen",
+      }),
+    );
+  });
+
+  it("shows a medical loan's terms in the table", async () => {
+    const base = list();
+    const first = base.active[0]!;
+    const terms = { medical: true, insuranceReimbursed: "0.00", reason: "Letter seen", setAt: "2026-12-05T05:30:00Z" };
+    const f = setup({ ...base, active: [{ ...first, loan: { ...first.loan, perquisiteTerms: terms } }] });
+    render(<PayrollLoans api={f.api} canManage selfId={null} />);
+    const active = await screen.findByRole("table", { name: "Active loans" });
+    expect(within(active).getByText("Medical: no perquisite")).toBeTruthy();
   });
 });

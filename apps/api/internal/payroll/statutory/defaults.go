@@ -184,8 +184,8 @@ func Defaults() *Rules {
 			Rate: 2000,
 		}},
 		LoanPerquisiteRules: []LoanPerquisiteRule{{
-			Version:   v("2026-04-01", "Income-tax Act 2025 s.17 perquisites; Income-tax Rules 2026 r.15 (the table's interest-free or concessional loan entry), read from secondary sources 2026-12-20 (taxscan.in, vialtopartners.com): the interest at SBI's rate for the loan's kind on 1 April of the tax year, on the maximum outstanding monthly balance, less the interest charged; none while the loans in all are at most Rs 2,00,000 (Rs 20,000 before 2026-27). SBI's rate as on 1 April 2026 was not read (sbi.bank.in unavailable): payroll or the adviser enters it", TagSecondary),
-			Threshold: Rupees(200000),
+			Version:   v("2026-04-01", "Income-tax Act 2025 s.17 perquisites; Income-tax Rules 2026 r.15 (the table's interest-free or concessional loan entry), read from secondary sources 2026-12-20 (taxscan.in, vialtopartners.com): the interest at SBI's rate for the loan's kind on 1 April of the tax year, on the maximum outstanding monthly balance, less the interest charged; none while the loans in all are at most Rs 2,00,000 (Rs 20,000 before 2026-27). SBI's rate as on 1 April 2026 was not read (sbi.bank.in unavailable): payroll or the adviser enters it. A loan for the medical treatment of a disease Rule 18 specifies has none, but for the part reimbursed under medical insurance (secondary: cleartax.in, KPMG flash alert 2026-081; Z-25d)", TagSecondary),
+			Threshold: Rupees(200000), MedicalExempt: true,
 		}},
 	}
 }

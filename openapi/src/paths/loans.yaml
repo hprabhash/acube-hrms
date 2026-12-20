@@ -87,6 +87,7 @@ _loan: &loan
     - { month: 1, period: "2026-12", opening: "30000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "20000.00" }
     - { month: 2, period: "2027-01", opening: "20000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "10000.00" }
     - { month: 3, period: "2027-02", opening: "10000.00", interest: "0.00", principal: "10000.00", instalment: "10000.00", closing: "0.00" }
+  perquisiteTerms: null
 _payrollLoan: &payrollLoan
   employee: { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
   loan: *loan
@@ -333,8 +334,9 @@ payroll-loan-settle:
     tags: [Payroll]
     summary: Settle a loan early
     description: >-
-      The next regular run recovers the principal still owed, as far as net pay allows; interest
-      not yet due is waived. Only an active loan (409 not_active), once (409 settling).
+      The next regular run recovers the principal still owed and that month's interest on it, as far
+      as net pay allows; later interest is not charged (owner decision D-17 (4)). Only an active loan
+      (409 not_active), once (409 settling).
     security: *unsafe
     x-acube-authorization: *decide
     x-acube-rate-limit: standard-write
@@ -351,6 +353,46 @@ payroll-loan-settle:
       <<: *guarded
       "200":
         description: Marked to settle.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollLoan"
+            example: *payrollLoan
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+# Z-25d (owner decision D-17 (7)): the loan's perquisite terms.
+payroll-loan-perquisite-terms:
+  parameters:
+    - *loanId
+  put:
+    operationId: setLoanPerquisiteTerms
+    tags: [Payroll]
+    summary: Set a loan's perquisite terms
+    description: >-
+      Records that the loan is for the medical treatment of a disease the tax rules specify, and what
+      medical insurance reimbursed of it. While the company's loan perquisite rule exempts medical
+      loans, the run values the perquisite on the insured part only. Payroll changes it with a reason;
+      nobody sets their own loan's (403). Insurance only on a medical loan and never above the
+      principal (422). A rejected or cancelled loan cannot be changed (409 not_open).
+    security: *unsafe
+    x-acube-authorization: *decide
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: loan.perquisite_terms_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/LoanPerquisiteTermsInput"
+          example: { medical: true, insuranceReimbursed: "0.00", reason: "Treatment of a specified disease, hospital letter seen" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Set.
         headers: *requestId
         content:
           application/json:

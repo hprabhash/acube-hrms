@@ -641,6 +641,8 @@ paths:
     $ref: paths/loans.yaml#/payroll-loan-reject
   /payroll/loans/{loanId}/settle:
     $ref: paths/loans.yaml#/payroll-loan-settle
+  /payroll/loans/{loanId}/perquisite-terms:
+    $ref: paths/loans.yaml#/payroll-loan-perquisite-terms
   /loan-settings:
     $ref: paths/loans.yaml#/loan-settings
   /payroll/employees:
@@ -1229,11 +1231,6 @@ x-acube-reserved-modules:
       module: "Tax proofs (declarations are built on provisional limits, IMP-105)",
       requirements: TAX,
       decision: BR-TAX-001; BR-TAX-002,
-    }
-  - {
-      module: "Loan perquisite valuation, a manager approval step and per-loan recovery schedules (requests, payroll approval, recovery in payroll runs and early settlement are built on provisional rules, IMP-108)",
-      requirements: LOAN-003,
-      decision: BR-LOAN-001; BR-TAX-002,
     }
   - {
       module: "Reimbursement bills (uploads), checked business limits (per km, night or day), LTA trips and the March payout of unclaimed benefits (claims, the manager step, payroll verification and claim types are built on provisional rules, IMP-111)",

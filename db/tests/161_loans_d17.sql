@@ -13,7 +13,8 @@ SELECT pg_temp.assert_eq((SELECT (title !~ '[0-9{]')::text FROM app.notification
 -- The cheap-loan perquisite (D-17 (7), D-10): a rule family with its provisional default, no benchmark
 -- rate until one is entered (the key left out, as for other optional values), and the run line's perquisite, never below zero.
 SELECT pg_temp.assert_eq((SELECT concat_ws('|', effective_from, rule::text, tag) FROM app.statutory_rule_defaults WHERE family = 'loan_perquisite'),
-  '2026-04-01|{"threshold": "200000.00"}|S', 'the default perquisite rule');
+  -- 00140 (Z-25d) re-seeds the default with the medical switch.
+  '2026-04-01|{"threshold": "200000.00", "medicalExempt": true}|S', 'the default perquisite rule');
 SELECT pg_temp.assert_eq((SELECT pg_get_constraintdef(oid) ~ 'loan_perquisite' FROM pg_constraint WHERE conname = 'statutory_rule_versions_family_check')::text,
   'true', 'a company can version the family');
 SELECT pg_temp.assert_eq((SELECT concat_ws('|', data_type, is_nullable, column_default) FROM information_schema.columns

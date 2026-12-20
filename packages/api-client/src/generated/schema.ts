@@ -5452,6 +5452,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/loans/{loanId}/perquisite-terms": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set a loan's perquisite terms
+         * @description Records that the loan is for the medical treatment of a disease the tax rules specify, and what medical insurance reimbursed of it. While the company's loan perquisite rule exempts medical loans, the run values the perquisite on the insured part only. Payroll changes it with a reason; nobody sets their own loan's (403). Insurance only on a medical loan and never above the principal (422). A rejected or cancelled loan cannot be changed (409 not_open).
+         */
+        readonly put: operations["setLoanPerquisiteTerms"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/loans/{loanId}/reject": {
         readonly parameters: {
             readonly query?: never;
@@ -5487,7 +5509,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Settle a loan early
-         * @description The next regular run recovers the principal still owed, as far as net pay allows; interest not yet due is waived. Only an active loan (409 not_active), once (409 settling).
+         * @description The next regular run recovers the principal still owed and that month's interest on it, as far as net pay allows; later interest is not charged (owner decision D-17 (4)). Only an active loan (409 not_active), once (409 settling).
          */
         readonly post: operations["settlePayrollLoan"];
         readonly delete?: never;
@@ -11840,6 +11862,8 @@ export type components = {
             /** @example LN-2026-001 */
             readonly number: string;
             readonly outstanding: components["schemas"]["Rupees"];
+            /** @description Z-25d (owner decision D-17 (7)): payroll's record that the loan is for the medical treatment of a specified disease, and what medical insurance reimbursed of it; null until payroll sets it. */
+            readonly perquisiteTerms: components["schemas"]["LoanPerquisiteTerms"] | null;
             readonly principal: components["schemas"]["Rupees"];
             readonly purpose: string;
             readonly recovered: components["schemas"]["Rupees"];
@@ -11865,7 +11889,23 @@ export type components = {
         readonly LoanPerquisiteRule: {
             /** @description The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out until payroll or the adviser enters it, and until then no perquisite is valued. */
             readonly benchmarkPercent?: components["schemas"]["Percent-2"];
+            /** @description Z-25d: a loan for the medical treatment of a disease the tax rules specify has no perquisite but on the part reimbursed under medical insurance (payroll marks the loan). */
+            readonly medicalExempt: boolean;
             readonly threshold: components["schemas"]["Rupees"];
+        };
+        readonly LoanPerquisiteTerms: {
+            readonly insuranceReimbursed: components["schemas"]["Rupees"];
+            /** @description For the medical treatment of a disease the tax rules specify; no perquisite but on the insured part. */
+            readonly medical: boolean;
+            readonly reason: string;
+            /** Format: date-time */
+            readonly setAt: string;
+        };
+        readonly LoanPerquisiteTermsInput: {
+            /** @description What medical insurance reimbursed of the loan; 0.00 unless medical, never above the principal. */
+            readonly insuranceReimbursed: components["schemas"]["Rupees"];
+            readonly medical: boolean;
+            readonly reason: string;
         };
         readonly LoanProduct: {
             readonly available: boolean;
@@ -32949,7 +32989,8 @@ export interface operations {
                      *               "instalment": "10000.00",
                      *               "closing": "0.00"
                      *             }
-                     *           ]
+                     *           ],
+                     *           "perquisiteTerms": null
                      *         }
                      *       ]
                      *     }
@@ -33046,7 +33087,8 @@ export interface operations {
                      *           "instalment": "10000.00",
                      *           "closing": "0.00"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "perquisiteTerms": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Loan"];
@@ -33127,7 +33169,8 @@ export interface operations {
                      *           "instalment": "10000.00",
                      *           "closing": "0.00"
                      *         }
-                     *       ]
+                     *       ],
+                     *       "perquisiteTerms": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Loan"];
@@ -37166,7 +37209,8 @@ export interface operations {
                      *                 "instalment": "10000.00",
                      *                 "closing": "0.00"
                      *               }
-                     *             ]
+                     *             ],
+                     *             "perquisiteTerms": null
                      *           }
                      *         }
                      *       ]
@@ -37255,7 +37299,8 @@ export interface operations {
                      *             "instalment": "10000.00",
                      *             "closing": "0.00"
                      *           }
-                     *         ]
+                     *         ],
+                     *         "perquisiteTerms": null
                      *       }
                      *     }
                      */
@@ -37266,6 +37311,108 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setLoanPerquisiteTerms: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "medical": true,
+                 *       "insuranceReimbursed": "0.00",
+                 *       "reason": "Treatment of a specified disease, hospital letter seen"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanPerquisiteTermsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Set. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "loan": {
+                     *         "id": "00000000-0000-7000-8000-00000000c001",
+                     *         "number": "LN-2026-001",
+                     *         "kind": "advance",
+                     *         "principal": "30000.00",
+                     *         "months": 3,
+                     *         "annualRateBp": 0,
+                     *         "instalment": "10000.00",
+                     *         "interest": "0.00",
+                     *         "totalRepayable": "30000.00",
+                     *         "purpose": "Medical expense",
+                     *         "status": "active",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": null,
+                     *         "startPeriod": "2026-12",
+                     *         "endPeriod": "2027-02",
+                     *         "recovered": "10000.00",
+                     *         "outstanding": "20000.00",
+                     *         "recoveries": 1,
+                     *         "settleReason": null,
+                     *         "schedule": [
+                     *           {
+                     *             "month": 1,
+                     *             "period": "2026-12",
+                     *             "opening": "30000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "20000.00"
+                     *           },
+                     *           {
+                     *             "month": 2,
+                     *             "period": "2027-01",
+                     *             "opening": "20000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "10000.00"
+                     *           },
+                     *           {
+                     *             "month": 3,
+                     *             "period": "2027-02",
+                     *             "opening": "10000.00",
+                     *             "interest": "0.00",
+                     *             "principal": "10000.00",
+                     *             "instalment": "10000.00",
+                     *             "closing": "0.00"
+                     *           }
+                     *         ],
+                     *         "perquisiteTerms": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollLoan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -37353,7 +37500,8 @@ export interface operations {
                      *             "instalment": "10000.00",
                      *             "closing": "0.00"
                      *           }
-                     *         ]
+                     *         ],
+                     *         "perquisiteTerms": null
                      *       }
                      *     }
                      */
@@ -37452,7 +37600,8 @@ export interface operations {
                      *             "instalment": "10000.00",
                      *             "closing": "0.00"
                      *           }
-                     *         ]
+                     *         ],
+                     *         "perquisiteTerms": null
                      *       }
                      *     }
                      */

@@ -156,6 +156,7 @@ export const SPECS: Record<Kind, Spec> = {
     fields: [
       { key: "threshold", label: "No perquisite while the loans in all are at most", kind: "rupees" },
       { key: "benchmarkPercent", label: "Benchmark rate (SBI's on 1 April)", kind: "percent", optional: true, none: "None set: no perquisite valued" },
+      { key: "medicalExempt", label: "Medical-treatment loans exempt but on the insured part", kind: "bool" },
     ],
   },
 };

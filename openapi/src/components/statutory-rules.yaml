@@ -428,7 +428,7 @@ NoPanRule:
 LoanPerquisiteRule:
   type: object
   additionalProperties: false
-  required: [threshold]
+  required: [threshold, medicalExempt]
   description: >-
     The perquisite of an interest-free or concessional loan from the employer (Z-25c, owner decision
     D-17 (7)): none while a person's loans in all are at most the threshold; above it, each loan's
@@ -441,3 +441,8 @@ LoanPerquisiteRule:
       description: >-
         The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out
         until payroll or the adviser enters it, and until then no perquisite is valued.
+    medicalExempt:
+      type: boolean
+      description: >-
+        Z-25d: a loan for the medical treatment of a disease the tax rules specify has no perquisite
+        but on the part reimbursed under medical insurance (payroll marks the loan).

@@ -140,7 +140,8 @@ func TestLoanPerquisiteInTheRun(t *testing.T) {
 
 	apitest.Status(t, e.Do(http.MethodPost, versionPath("loan_perquisite", "versions"), k.pay, map[string]any{
 		"effectiveFrom": "2026-12-01", "reason": "SBI's rate entered (test)",
-		"rule":   map[string]any{"threshold": "200000.00", "benchmarkPercent": "11.00"},
+		// Z-25d made medicalExempt a required part of the rule.
+		"rule":   map[string]any{"threshold": "200000.00", "benchmarkPercent": "11.00", "medicalExempt": true},
 		"source": map[string]any{"ref": "Example rate (test)", "tag": "P", "alternative": nil}}), 201, "benchmark entered")
 	k.compute(dec)
 	after := line()

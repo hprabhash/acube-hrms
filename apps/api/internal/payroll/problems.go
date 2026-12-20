@@ -89,6 +89,7 @@ func (x problem) VisitListPayrollLoansResponse(w http.ResponseWriter) error     
 func (x problem) VisitApprovePayrollLoanResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitRejectPayrollLoanResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitSettlePayrollLoanResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitGetMyGratuityResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error      { return x.Write(w) }
 

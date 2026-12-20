@@ -43,6 +43,7 @@ const loan = (over: Record<string, unknown> = {}) => ({
   requestedAt: "2026-12-01T05:30:00Z",
   decidedAt: "2026-12-02T05:30:00Z",
   schedule: [], // required since Z-25a; the schedule tests give their own
+  perquisiteTerms: null, // Z-25d
   ...over,
 });
 const mine = (over: Record<string, unknown> = {}) => ({

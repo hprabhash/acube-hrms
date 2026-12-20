@@ -16614,6 +16614,7 @@ paths:
                         principal: "10000.00"
                         instalment: "10000.00"
                         closing: "0.00"
+                    perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -16709,6 +16710,7 @@ paths:
                     principal: "10000.00"
                     instalment: "10000.00"
                     closing: "0.00"
+                perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -16861,6 +16863,7 @@ paths:
                     principal: "10000.00"
                     instalment: "10000.00"
                     closing: "0.00"
+                perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -25762,6 +25765,7 @@ paths:
                           principal: "10000.00"
                           instalment: "10000.00"
                           closing: "0.00"
+                      perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -25853,6 +25857,7 @@ paths:
                       principal: "10000.00"
                       instalment: "10000.00"
                       closing: "0.00"
+                  perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -25956,6 +25961,7 @@ paths:
                       principal: "10000.00"
                       instalment: "10000.00"
                       closing: "0.00"
+                  perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -25983,7 +25989,7 @@ paths:
       tags:
         - Payroll
       summary: Settle a loan early
-      description: The next regular run recovers the principal still owed, as far as net pay allows; interest not yet due is waived. Only an active loan (409 not_active), once (409 settling).
+      description: The next regular run recovers the principal still owed and that month's interest on it, as far as net pay allows; later interest is not charged (owner decision D-17 (4)). Only an active loan (409 not_active), once (409 settling).
       security:
         - session: []
           csrfToken: []
@@ -26061,6 +26067,115 @@ paths:
                       principal: "10000.00"
                       instalment: "10000.00"
                       closing: "0.00"
+                  perquisiteTerms: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/loans/{loanId}/perquisite-terms:
+    parameters:
+      - name: loanId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setLoanPerquisiteTerms
+      tags:
+        - Payroll
+      summary: Set a loan's perquisite terms
+      description: Records that the loan is for the medical treatment of a disease the tax rules specify, and what medical insurance reimbursed of it. While the company's loan perquisite rule exempts medical loans, the run values the perquisite on the insured part only. Payroll changes it with a reason; nobody sets their own loan's (403). Insurance only on a medical loan and never above the principal (422). A rejected or cancelled loan cannot be changed (409 not_open).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.salary.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. Never the caller's own loan (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: loan.perquisite_terms_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoanPerquisiteTermsInput"
+            example:
+              medical: true
+              insuranceReimbursed: "0.00"
+              reason: Treatment of a specified disease, hospital letter seen
+      responses:
+        "200":
+          description: Set.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollLoan"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                loan:
+                  id: 00000000-0000-7000-8000-00000000c001
+                  number: LN-2026-001
+                  kind: advance
+                  principal: "30000.00"
+                  months: 3
+                  annualRateBp: 0
+                  instalment: "10000.00"
+                  interest: "0.00"
+                  totalRepayable: "30000.00"
+                  purpose: Medical expense
+                  status: active
+                  requestedAt: "2026-12-02T05:30:00Z"
+                  decidedAt: "2026-12-03T05:30:00Z"
+                  decisionReason: null
+                  startPeriod: 2026-12
+                  endPeriod: 2027-02
+                  recovered: "10000.00"
+                  outstanding: "20000.00"
+                  recoveries: 1
+                  settleReason: null
+                  schedule:
+                    - month: 1
+                      period: 2026-12
+                      opening: "30000.00"
+                      interest: "0.00"
+                      principal: "10000.00"
+                      instalment: "10000.00"
+                      closing: "20000.00"
+                    - month: 2
+                      period: 2027-01
+                      opening: "20000.00"
+                      interest: "0.00"
+                      principal: "10000.00"
+                      instalment: "10000.00"
+                      closing: "10000.00"
+                    - month: 3
+                      period: 2027-02
+                      opening: "10000.00"
+                      interest: "0.00"
+                      principal: "10000.00"
+                      instalment: "10000.00"
+                      closing: "0.00"
+                  perquisiteTerms: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -45626,6 +45741,27 @@ components:
           $ref: "#/components/schemas/Rupees"
         closing:
           $ref: "#/components/schemas/Rupees"
+    LoanPerquisiteTerms:
+      type: object
+      additionalProperties: false
+      required:
+        - medical
+        - insuranceReimbursed
+        - reason
+        - setAt
+      properties:
+        medical:
+          type: boolean
+          description: For the medical treatment of a disease the tax rules specify; no perquisite but on the insured part.
+        insuranceReimbursed:
+          $ref: "#/components/schemas/Rupees"
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
+        setAt:
+          type: string
+          format: date-time
     Loan:
       type: object
       required:
@@ -45650,6 +45786,7 @@ components:
         - recoveries
         - settleReason
         - schedule
+        - perquisiteTerms
       properties:
         id:
           type: string
@@ -45719,6 +45856,11 @@ components:
           description: "Z-25a (owner decision D-17 (4)): the plan month by month on the reducing balance. Each instalment pays the month's interest on the balance, then principal; the last is what is left, so the instalments add up to the total repayable."
           items:
             $ref: "#/components/schemas/LoanScheduleRow"
+        perquisiteTerms:
+          description: "Z-25d (owner decision D-17 (7)): payroll's record that the loan is for the medical treatment of a specified disease, and what medical insurance reimbursed of it; null until payroll sets it."
+          oneOf:
+            - $ref: "#/components/schemas/LoanPerquisiteTerms"
+            - type: "null"
     MyLoans:
       type: object
       required:
@@ -50230,6 +50372,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PayrollLoan"
+    LoanPerquisiteTermsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - medical
+        - insuranceReimbursed
+        - reason
+      properties:
+        medical:
+          type: boolean
+        insuranceReimbursed:
+          $ref: "#/components/schemas/Rupees"
+          description: What medical insurance reimbursed of the loan; 0.00 unless medical, never above the principal.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
     LoanSettings:
       type: object
       description: "The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under."
@@ -51893,6 +52052,7 @@ components:
       additionalProperties: false
       required:
         - threshold
+        - medicalExempt
       description: "The perquisite of an interest-free or concessional loan from the employer (Z-25c, owner decision D-17 (7)): none while a person's loans in all are at most the threshold; above it, each loan's balance at the benchmark rate less the rate charged."
       properties:
         threshold:
@@ -51900,6 +52060,9 @@ components:
         benchmarkPercent:
           $ref: "#/components/schemas/Percent-2"
           description: "The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out until payroll or the adviser enters it, and until then no perquisite is valued."
+        medicalExempt:
+          type: boolean
+          description: "Z-25d: a loan for the medical treatment of a disease the tax rules specify has no perquisite but on the part reimbursed under medical insurance (payroll marks the loan)."
     StatutoryRule:
       description: The family's rule. Amounts are rupees and rates percentages, as decimal strings.
       oneOf:
@@ -56092,9 +56255,6 @@ x-acube-reserved-modules:
   - module: Tax proofs (declarations are built on provisional limits, IMP-105)
     requirements: TAX
     decision: BR-TAX-001; BR-TAX-002
-  - module: Loan perquisite valuation, a manager approval step and per-loan recovery schedules (requests, payroll approval, recovery in payroll runs and early settlement are built on provisional rules, IMP-108)
-    requirements: LOAN-003
-    decision: BR-LOAN-001; BR-TAX-002
   - module: Reimbursement bills (uploads), checked business limits (per km, night or day), LTA trips and the March payout of unclaimed benefits (claims, the manager step, payroll verification and claim types are built on provisional rules, IMP-111)
     requirements: CLM
     decision: BR-CLM-001; BR-APR-001

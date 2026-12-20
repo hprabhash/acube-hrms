@@ -669,7 +669,9 @@ SELECT pg_temp.assert_eq(
   -- triggers on the late unpaid leave adjustments). 612 to 614. 00137 (Z-23f) replaces the first.
   -- 00138 (Z-24): +1. payroll_esi_disabled (definer, acube_app: whether an employee is a person with
   -- a disability for the ESI ceiling, to whoever records salaries). 614 to 615.
-  '615 5768ccf82dc92e5a7d523c176b4f5ea3', 'app function catalogue fingerprint');
+  -- 00140 (Z-25d): +1. loan_perquisite_terms_write (definer trigger, not granted: the writer is the
+  -- bound user, nobody sets their own loan's terms). 615 to 616.
+  '616 91bfc6d824d676e44bce444dd0f673c7', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

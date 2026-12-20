@@ -203,7 +203,8 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err := addClaims(ctx, tx, run, w.period, people); err != nil {
 		return nil, err
 	}
-	loans, err := settlementLoans(ctx, tx, run, w.employee, w.lwd)
+	var perquisite statutory.Paise // the loans' perquisite to the last working day (Z-25d)
+	loans, balances, share, err := settlementLoans(ctx, tx, run, w.employee, w.lwd)
 	if err != nil {
 		return nil, err
 	}
@@ -212,6 +213,15 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	}
 	// IMP-187: the statutory rules with the company's PF wage ceiling.
 	rules, err := payrollRules(ctx, tx)
+	if err == nil {
+		// Z-25d (D-17 (7)): the loans' perquisite for the part of the month to the last working day.
+		var rule statutory.LoanPerquisiteRule
+		if rule, err = rules.LoanPerquisite(w.period); err == nil {
+			perquisite = loanplan.PartOf(loanplan.Perquisite(rule, balances), share)
+		} else if errors.Is(err, statutory.ErrNoRule) {
+			err = nil
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -373,7 +383,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	for _, p := range e.Salary {
 		taxable[p.Code] = p.Taxable
 	}
-	income := settlement.TaxableIncome(first, s, taxable, claimsTaxed)
+	income := settlement.TaxableIncome(first, s, taxable, claimsTaxed) + perquisite
 	var tds, projected statutory.Paise
 	if income > 0 {
 		x := *e
@@ -400,7 +410,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	l := payrun.Line{EmployeeID: id, PeriodDays: r.PeriodDays, PaidTenths: r.PaidTenths, LOPTenths: r.LOPTenths, LOPLeaveTenths: r.LOPLeaveTenths,
 		Gross: r.Gross, Taxable: income, ProjectedTaxable: projected, PF: r.PF, PFParts: r.PFParts, ESIEmployee: r.ESIEmployee, ESIEmployer: r.ESIEmployer,
 		PT: r.PT, LWFEmployee: r.LWFEmployee, LWFEmployer: r.LWFEmployer, TDS: tds, ArrearsEarnings: r.ArrearsEarnings,
-		LeaveAdjustment: r.LeaveAdjustment, LeaveAdjust: r.LeaveAdjust, Recovered: r.Recovered, Recoveries: r.Recoveries,
+		LoanPerquisite: perquisite, LeaveAdjustment: r.LeaveAdjustment, LeaveAdjust: r.LeaveAdjust, Recovered: r.Recovered, Recoveries: r.Recoveries,
 		Deductions: r.Deductions, Net: r.Gross - r.Deductions, Flags: []string{payrun.FlagLeaver}}
 	component := map[string]string{}
 	for _, p := range e.Salary {
@@ -460,40 +470,52 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 // settlementLoans are the leaver's approved loans and advances with what is left to recover,
 // settled early (IMP-108): the balance on the reducing-balance schedule and the month's interest up
 // to the last working day (Z-25a, owner decision D-17 (4)).
-func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.UUID, lwd time.Time) ([]settlement.Loan, error) {
+//
+// Z-25d: with each loan's balance at the month's start and its perquisite terms, for the part month's
+// perquisite, and the share of the month to the last working day.
+func settlementLoans(ctx context.Context, tx db.Tx, run, employee openapi_types.UUID, lwd time.Time) ([]settlement.Loan, []loanplan.Balance, *big.Rat, error) {
 	days := time.Date(lwd.Year(), lwd.Month()+1, 0, 0, 0, 0, 0, time.UTC).Day()
 	share := big.NewRat(int64(lwd.Day()), int64(days))
 	rows, err := tx.Query(ctx, `SELECT o.id, o.kind, o.principal::text, o.months, o.annual_rate_bp, o.instalment::text, o.total_repayable::text,
 		coalesce((SELECT sum(x.amount) FROM payroll_run_loan_recoveries x JOIN payroll_runs p ON p.tenant_id = x.tenant_id AND p.id = x.run_id
-		   WHERE x.tenant_id = o.tenant_id AND x.loan_id = o.id AND x.run_id <> $1 AND p.status IN ('approved', 'disbursed')), 0)::text
-		FROM employee_loans o WHERE o.status = 'approved' AND o.employee_id = $2 ORDER BY o.number`, run, employee)
+		   WHERE x.tenant_id = o.tenant_id AND x.loan_id = o.id AND x.run_id <> $1 AND p.status IN ('approved', 'disbursed')), 0)::text,
+		coalesce(t.medical, false), coalesce(t.insurance_reimbursed, 0)::text
+		FROM employee_loans o LEFT JOIN loan_perquisite_terms t ON t.tenant_id = o.tenant_id AND t.loan_id = o.id
+		WHERE o.status = 'approved' AND o.employee_id = $2 ORDER BY o.number`, run, employee)
 	if err != nil {
-		return nil, err
+		return nil, nil, nil, err
 	}
 	defer rows.Close()
 	var out []settlement.Loan
+	var balances []loanplan.Balance
 	for rows.Next() {
 		var id openapi_types.UUID
-		var kind, principal, instalment, total, recovered string
+		var kind, principal, instalment, total, recovered, insured string
 		var months, rate int
-		if err := rows.Scan(&id, &kind, &principal, &months, &rate, &instalment, &total, &recovered); err != nil {
-			return nil, err
+		var medical bool
+		if err := rows.Scan(&id, &kind, &principal, &months, &rate, &instalment, &total, &recovered, &medical, &insured); err != nil {
+			return nil, nil, nil, err
 		}
 		p := loanplan.Plan{Months: months, RateBP: statutory.BP(rate)}
-		var errs [4]error
+		var errs [5]error
 		p.Principal, errs[0] = paise(principal)
 		p.Instalment, errs[1] = paise(instalment)
 		p.Total, errs[2] = paise(total)
 		done, err3 := paise(recovered)
 		errs[3] = err3
+		cover, err4 := paise(insured)
+		errs[4] = err4
 		if err := errors.Join(errs[:]...); err != nil {
-			return nil, err
+			return nil, nil, nil, err
 		}
 		if due := loanplan.DueBy(p, done, share); due > 0 {
 			out = append(out, settlement.Loan{ID: id.String(), Kind: kind, Balance: due})
 		}
+		if owed := loanplan.Opening(p, done); owed > 0 {
+			balances = append(balances, loanplan.Balance{Principal: owed, RateBP: p.RateBP, Medical: medical, Insured: cover})
+		}
 	}
-	return out, rows.Err()
+	return out, balances, share, rows.Err()
 }
 
 // settlementYTD is what approved runs of the tax year paid the leaver up to the settlement's

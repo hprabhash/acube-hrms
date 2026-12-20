@@ -33,9 +33,11 @@ import (
 // migration 00048: an employee does not see an approved run before it is paid).
 const loanSelect = `SELECT o.id, o.number, o.kind, o.principal::text, o.months, o.annual_rate_bp, o.instalment::text,
 	o.total_repayable::text, o.purpose, o.status, o.requested_at, o.decided_at, o.decision_reason, o.start_period, o.settle_reason,
-	coalesce(r.recovered, 0)::text, coalesce(r.recoveries, 0), r.last_period, e.id, e.employee_code, ` + personName + `
+	coalesce(r.recovered, 0)::text, coalesce(r.recoveries, 0), r.last_period, e.id, e.employee_code, ` + personName + `,
+	t.medical, t.insurance_reimbursed::text, t.reason, t.set_at
 	FROM employee_loans o JOIN employees e ON e.tenant_id = o.tenant_id AND e.id = o.employee_id
-	LEFT JOIN LATERAL app.employee_loan_recovered(o.id) r ON true `
+	LEFT JOIN LATERAL app.employee_loan_recovered(o.id) r ON true
+	LEFT JOIN loan_perquisite_terms t ON t.tenant_id = o.tenant_id AND t.loan_id = o.id `
 
 // loanRow is one loan as read, before its status and months are worked out.
 type loanRow struct {
@@ -55,10 +57,17 @@ func scanLoans(rows pgx.Rows) ([]loanRow, error) {
 		var x loanRow
 		l := &x.loan
 		var principal, instalment, total, recovered string
+		var medical *bool
+		var insured, reason *string
+		var setAt *time.Time
 		if err := rows.Scan(&l.Id, &l.Number, &l.Kind, &principal, &l.Months, &l.AnnualRateBp, &instalment, &total, &l.Purpose,
 			&x.stored, &l.RequestedAt, &l.DecidedAt, &l.DecisionReason, &x.start, &l.SettleReason, &recovered, &l.Recoveries,
-			&x.last, &x.employee.Id, &x.employee.Code, &x.employee.Name); err != nil {
+			&x.last, &x.employee.Id, &x.employee.Code, &x.employee.Name, &medical, &insured, &reason, &setAt); err != nil {
 			return nil, err
+		}
+		// Z-25d: the loan's perquisite terms, once payroll sets them.
+		if medical != nil && insured != nil && reason != nil && setAt != nil {
+			l.PerquisiteTerms = &api.LoanPerquisiteTerms{Medical: *medical, InsuranceReimbursed: *insured, Reason: *reason, SetAt: *setAt}
 		}
 		var errs [4]error
 		x.plan.Principal, errs[0] = paise(principal)
@@ -625,6 +634,43 @@ func (h *Handlers) SettlePayrollLoan(ctx context.Context, req api.SettlePayrollL
 	return api.SettlePayrollLoan200JSONResponse{Body: out}, nil
 }
 
+// SetLoanPerquisiteTerms records a loan's perquisite terms (Z-25d; owner decision D-17 (7)): whether
+// it is for the medical treatment of a specified disease, and what insurance reimbursed of it.
+func (h *Handlers) SetLoanPerquisiteTerms(ctx context.Context, req api.SetLoanPerquisiteTermsRequestObject) (api.SetLoanPerquisiteTermsResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	out, err := h.decide(ctx, req.LoanId, func(ctx context.Context, tx db.Tx, b db.Binding, x loanRow) (string, error) {
+		reason, err := reasonText(req.Body.Reason)
+		if err != nil {
+			return "", err
+		}
+		insured, err := paise(req.Body.InsuranceReimbursed)
+		if err != nil || insured < 0 {
+			return "", module.Invalid("/insuranceReimbursed", "format", "Enter rupees, like 40000.00.")
+		}
+		if insured > 0 && !req.Body.Medical {
+			return "", module.Invalid("/insuranceReimbursed", "not_medical", "Insurance is recorded only on a loan for medical treatment.")
+		}
+		if insured > x.plan.Principal {
+			return "", module.Invalid("/insuranceReimbursed", "above_principal", "Insurance reimbursed cannot be more than the loan.")
+		}
+		if x.stored != "pending" && x.stored != "approved" {
+			return "", module.Conflict("not_open", "A rejected or cancelled request has no perquisite.")
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO loan_perquisite_terms (tenant_id, loan_id, medical, insurance_reimbursed, reason, set_by)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (tenant_id, loan_id) DO UPDATE SET medical = EXCLUDED.medical, insurance_reimbursed = EXCLUDED.insurance_reimbursed,
+			  reason = EXCLUDED.reason, set_by = EXCLUDED.set_by`,
+			b.TenantID, req.LoanId, req.Body.Medical, insured.String(), reason, b.UserID)
+		return "loan.perquisite_terms_set", err
+	})
+	if pr, ok, err := loanAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.SetLoanPerquisiteTerms200JSONResponse{Body: out}, nil
+}
+
 // ---- Runs ----
 
 // addLoans gives each person the approved loans due in the month: from the month of approval,
@@ -640,8 +686,10 @@ func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time
 	rows, err := tx.Query(ctx, `SELECT o.id, o.employee_id, o.kind, o.principal::text, o.months, o.annual_rate_bp, o.instalment::text,
 		o.total_repayable::text, o.settle_reason IS NOT NULL,
 		coalesce((SELECT sum(x.amount) FROM payroll_run_loan_recoveries x JOIN payroll_runs p ON p.tenant_id = x.tenant_id AND p.id = x.run_id
-		   WHERE x.tenant_id = o.tenant_id AND x.loan_id = o.id AND x.run_id <> $1 AND p.status IN ('approved', 'disbursed')), 0)::text
-		FROM employee_loans o WHERE o.status = 'approved' AND o.start_period <= $2 ORDER BY o.number`, run, period)
+		   WHERE x.tenant_id = o.tenant_id AND x.loan_id = o.id AND x.run_id <> $1 AND p.status IN ('approved', 'disbursed')), 0)::text,
+		coalesce(t.medical, false), coalesce(t.insurance_reimbursed, 0)::text
+		FROM employee_loans o LEFT JOIN loan_perquisite_terms t ON t.tenant_id = o.tenant_id AND t.loan_id = o.id
+		WHERE o.status = 'approved' AND o.start_period <= $2 ORDER BY o.number`, run, period)
 	if err != nil {
 		return err
 	}
@@ -649,10 +697,10 @@ func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time
 	balances := map[*payrun.Employee][]loanplan.Balance{}
 	for rows.Next() {
 		var id, emp openapi_types.UUID
-		var kind, principal, instalment, total, recovered string
+		var kind, principal, instalment, total, recovered, insured string
 		var months, rate int
-		var settle bool
-		if err := rows.Scan(&id, &emp, &kind, &principal, &months, &rate, &instalment, &total, &settle, &recovered); err != nil {
+		var settle, medical bool
+		if err := rows.Scan(&id, &emp, &kind, &principal, &months, &rate, &instalment, &total, &settle, &recovered, &medical, &insured); err != nil {
 			return err
 		}
 		e := people[emp.String()]
@@ -666,14 +714,15 @@ func addLoans(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time
 		p.Total, errs[2] = paise(total)
 		done, err3 := paise(recovered)
 		errs[3] = err3
-		if err := errors.Join(errs[:]...); err != nil {
+		cover, err4 := paise(insured)
+		if err := errors.Join(append(errs[:], err4)...); err != nil {
 			return err
 		}
 		if due := loanplan.Due(p, done, settle); due > 0 {
 			e.Loans = append(e.Loans, payrun.LoanDue{ID: id.String(), Kind: kind, Due: due})
 		}
 		if owed := loanplan.Opening(p, done); owed > 0 {
-			balances[e] = append(balances[e], loanplan.Balance{Principal: owed, RateBP: p.RateBP})
+			balances[e] = append(balances[e], loanplan.Balance{Principal: owed, RateBP: p.RateBP, Medical: medical, Insured: cover})
 		}
 	}
 	if err := rows.Err(); err != nil {

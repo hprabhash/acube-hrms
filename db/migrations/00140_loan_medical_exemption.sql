@@ -1,0 +1,125 @@
+-- Migration 00140 (Z-25d, KL-105; owner decisions D-17 (7) and D-10, 2026-12-20): the cheap-loan
+-- perquisite's medical exemption. A loan for the medical treatment of a disease Rule 18 of the
+-- Income-tax Rules 2026 specifies has no perquisite, but for the part reimbursed under medical
+-- insurance (secondary sources; the adviser confirms).
+--   1. loan_perquisite_terms: payroll marks a loan as medical and records what insurance reimbursed,
+--      with a reason. Only those who manage salaries in every branch write it, never for their own
+--      loan; the borrower and the payroll readers read it.
+--   2. The rule family loan_perquisite gains the required switch medicalExempt (true by default):
+--      the defaults are re-seeded and any company version gets the default added. A company version
+--      confirmed before this shows as not confirmed (its fingerprint changes), which is the truth: the
+--      adviser has not seen the switch.
+--   3. The audit action loan.perquisite_terms_set.
+
+-- +goose Up
+CREATE TABLE loan_perquisite_terms (
+  tenant_id            uuid NOT NULL REFERENCES tenants (id),
+  loan_id              uuid NOT NULL,
+  medical              boolean NOT NULL,
+  insurance_reimbursed numeric(12, 2) NOT NULL DEFAULT 0 CHECK (insurance_reimbursed >= 0),
+  reason               text NOT NULL CHECK (length(btrim(reason)) BETWEEN 3 AND 300),
+  set_by               uuid NOT NULL,
+  set_at               timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (tenant_id, loan_id),
+  FOREIGN KEY (tenant_id, loan_id) REFERENCES employee_loans (tenant_id, id),
+  FOREIGN KEY (tenant_id, set_by) REFERENCES users (tenant_id, id),
+  CHECK (medical OR insurance_reimbursed = 0)
+);
+SELECT app.apply_tenant_policy('loan_perquisite_terms');
+COMMENT ON TABLE loan_perquisite_terms IS 'A loan''s perquisite terms: medical treatment of a specified disease, and what insurance reimbursed (Z-25d).';
+
+-- The writer is the bound user; nobody sets their own loan's terms; insurance never above the principal.
+-- +goose StatementBegin
+CREATE FUNCTION app.loan_perquisite_terms_write() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp
+AS $$
+DECLARE
+  v_user uuid := app.current_user_id();
+  v_employee uuid;
+  v_principal numeric;
+BEGIN
+  SELECT l.employee_id, l.principal INTO v_employee, v_principal FROM public.employee_loans l
+   WHERE l.tenant_id = NEW.tenant_id AND l.id = NEW.loan_id;
+  IF TG_OP = 'UPDATE' THEN
+    NEW.tenant_id := OLD.tenant_id; NEW.loan_id := OLD.loan_id;
+  END IF;
+  IF NEW.insurance_reimbursed > v_principal THEN
+    RAISE EXCEPTION 'insurance reimbursed is more than the loan' USING ERRCODE = '23514';
+  END IF;
+  IF v_user IS NOT NULL THEN
+    IF app.bound_user_is_employee(v_employee) THEN
+      RAISE EXCEPTION 'nobody sets their own loan''s terms' USING ERRCODE = '55000';
+    END IF;
+    NEW.set_by := v_user;
+  END IF;
+  NEW.set_at := now();
+  RETURN NEW;
+END
+$$;
+-- +goose StatementEnd
+REVOKE EXECUTE ON FUNCTION app.loan_perquisite_terms_write() FROM PUBLIC;
+CREATE TRIGGER loan_perquisite_terms_write BEFORE INSERT OR UPDATE ON loan_perquisite_terms
+  FOR EACH ROW EXECUTE FUNCTION app.loan_perquisite_terms_write();
+CREATE TRIGGER loan_perquisite_terms_no_delete BEFORE DELETE ON loan_perquisite_terms FOR EACH ROW EXECUTE FUNCTION app.reject_change();
+CREATE TRIGGER loan_perquisite_terms_no_truncate BEFORE TRUNCATE ON loan_perquisite_terms FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change();
+
+REVOKE ALL ON loan_perquisite_terms FROM acube_app;
+GRANT SELECT ON loan_perquisite_terms TO acube_app;
+GRANT INSERT (tenant_id, loan_id, medical, insurance_reimbursed, reason, set_by),
+  UPDATE (medical, insurance_reimbursed, reason, set_by) ON loan_perquisite_terms TO acube_app;
+CREATE POLICY loan_perquisite_terms_select ON loan_perquisite_terms AS RESTRICTIVE FOR SELECT TO acube_app
+  USING (app.bound_user_reads_declarations()
+         OR EXISTS (SELECT 1 FROM public.employee_loans l WHERE l.tenant_id = loan_perquisite_terms.tenant_id
+                     AND l.id = loan_perquisite_terms.loan_id AND app.bound_user_is_employee(l.employee_id)));
+CREATE POLICY loan_perquisite_terms_insert ON loan_perquisite_terms AS RESTRICTIVE FOR INSERT TO acube_app
+  WITH CHECK (app.bound_user_all_scope('payroll.salary.manage'));
+CREATE POLICY loan_perquisite_terms_update ON loan_perquisite_terms AS RESTRICTIVE FOR UPDATE TO acube_app
+  USING (app.bound_user_all_scope('payroll.salary.manage'))
+  WITH CHECK (app.bound_user_all_scope('payroll.salary.manage'));
+
+INSERT INTO app.application_audit_actions (action) VALUES ('loan.perquisite_terms_set');
+
+-- 2. The switch: company versions get the default, then the defaults are re-seeded.
+UPDATE statutory_rule_versions SET rule = rule || '{"medicalExempt": true}'::jsonb
+ WHERE family = 'loan_perquisite' AND NOT rule ? 'medicalExempt';
+
+DELETE FROM app.statutory_rule_defaults;
+-- SEED BEGIN: generated by `go test ./internal/payroll/statutory -run TestDefaultsSeed -update` (do not edit by hand).
+INSERT INTO app.statutory_rule_defaults (family, effective_from, rule, source_ref, tag, alternative) VALUES
+  ('bonus', '2025-11-21', '{"maxPercent": "20.00", "minPercent": "8.33", "calculationFloor": "7000.00", "eligibleWageLimit": "21000.00"}', 'Code on Wages ss.26, 31; S.O. 4710(E) and 4711(E), 25 Aug 2026 (central sphere; secondary)', 'S', NULL),
+  ('esi', '2025-11-21', '{"ceiling": "21000.00", "lowDailyWage": "176.00", "disabledCeiling": "25000.00", "employeePercent": "0.75", "employerPercent": "3.25"}', 'ESI rates from 1 Jul 2019; ceiling 21,000 (25,000 for persons with disability), re-notified under the Code (S.O. 6339(E), read on an unofficial host); contributions on actual wages, each share rounded up to the rupee (SS (Central) Rules 2026 r.19(1)); covered to the contribution period''s end after a rise above the ceiling (S.O. 2351(E), 8 May 2026); no employee share at an average daily wage up to 176 (S.O. 6338(E) citing the 1950 Rules r.52, G.S.R. 638(E) of 2019; Z-21)', 'C', 'the rule S.O. 6338(E) cites for the low daily wage was not readable in its text; rule 52 and 176 come from secondary sources'),
+  ('gratuity', '2025-11-21', '{"ceiling": "2000000.00", "divisor": 26, "minYears": 5, "taxFreeCap": "2000000.00", "daysPerYear": 15, "fixedTermMinYears": 1}', 'Code on Social Security 2020 s.53(1)-(3), in force 21 Nov 2025 (S.O. 5319(E)); fixed-term one year: Social Security (Central) Rules 2026 r.33(1)(a), G.S.R. 344(E); ceiling 20 lakh: S.O. 1420(E) of 29 Mar 2018 carried over by s.164(2)(a), gazette original not read; tax-free 20 lakh (old s.10(10)(iii))', 'S', NULL),
+  ('loan_perquisite', '2026-04-01', '{"threshold": "200000.00", "medicalExempt": true}', 'Income-tax Act 2025 s.17 perquisites; Income-tax Rules 2026 r.15 (the table''s interest-free or concessional loan entry), read from secondary sources 2026-12-20 (taxscan.in, vialtopartners.com): the interest at SBI''s rate for the loan''s kind on 1 April of the tax year, on the maximum outstanding monthly balance, less the interest charged; none while the loans in all are at most Rs 2,00,000 (Rs 20,000 before 2026-27). SBI''s rate as on 1 April 2026 was not read (sbi.bank.in unavailable): payroll or the adviser enters it. A loan for the medical treatment of a disease Rule 18 specifies has none, but for the part reimbursed under medical insurance (secondary: cleartax.in, KPMG flash alert 2026-081; Z-25d)', 'S', NULL),
+  ('lwf:KA', '2025-01-10', '{"months": [12], "employee": "50.00", "employer": "100.00"}', 'Karnataka LWF (Amendment) Act 2024, Gazette 10 Jan 2025 (secondary)', 'S', NULL),
+  ('lwf:MH', '2025-01-01', '{"months": [6, 12], "employee": "25.00", "employer": "75.00"}', 'Maharashtra LWF, half-yearly (secondary)', 'S', NULL),
+  ('lwf:TN', '2022-12-02', '{"months": [12], "employee": "20.00", "employer": "40.00"}', 'TN LWF (Amendment) Act 2021, G.O.(Ms) No. 161 (secondary)', 'C', 'labour.tn.gov.in shows employee 10, employer 20 (G.O. Ms. No. 16, 2015)'),
+  ('lwf:TS', '2025-01-01', '{"months": [12], "employee": "2.00", "employer": "5.00"}', 'Telangana LWF (secondary)', 'S', NULL),
+  ('no_pan', '2026-04-01', '{"percent": "20.00"}', 'Income-tax Act 2025 s.397(2)(b)(i), read: the highest of the rate in the provision, the rates in force and 20%; Rule 162(3)(c), read: the same while a PAN is inoperative. Nil below the taxable limit and no cess at 20% come only from CBDT Circular 08/2013 para 4.8.1 under the 1961 Act, not re-issued under the 2025 Act (none found)', 'C', 's.397(2) has no salary carve-out: without a current circular, 20% could apply below the taxable limit'),
+  ('pf', '2025-11-21', '{"ceiling": "15000.00", "epsPercent": "8.33", "edliPercent": "0.50", "adminMinimum": "500.00", "adminPercent": "0.50", "govtEpsCeiling": "15000.00", "employeePercent": "12.00", "employerPercent": "12.00", "deferredPensionAge": 60, "higherPensionExtraPercent": "1.16"}', 'Code on Social Security, 2020 in force (PIB factsheet 22 Nov 2025); ceiling 15,000 and rates unchanged (secondary); an EPS-1995 higher-pension member''s employer EPS 9.49% above 15,000 and deferral to 60 (EPS 1995, not read; Z-21c)', 'S', NULL),
+  ('pf', '2026-09-17', '{"ceiling": "25000.00", "epsPercent": "8.33", "edliPercent": "0.50", "adminMinimum": "500.00", "adminPercent": "0.50", "govtEpsCeiling": "15000.00", "employeePercent": "12.00", "employerPercent": "12.00", "deferredPensionAge": 60, "higherPensionExtraPercent": "1.16"}', 'S.O. 5109(E), Gazette 17 Sep 2026 (read official 2026-12-16): wage ceiling 25,000 for EPF, EPS and EDLI; September 2026 split by calendar days (EPFO FAQ Q7); EPS 8.33% rounded to the rupee (EPS 2026 para 4(3)); Central Government 1.16% on 15,000 (G.S.R. 890(E)); an EPS-1995 higher-pension member''s employer EPS 9.49% on wages above 15,000 (EPS 2026 para 4(2) second proviso, G.S.R. 527(E), read); a member who defers the pension contributes to 60 (para 12(9)); EPF on higher wages by joint option (EPF Scheme 2026 para 9(4), G.S.R. 525(E), read); provisional, CA to confirm', 'C', 'EPS 2026 para 4(2)''s 9.49% may be read as on the whole wage of a higher-pension member, not 8.33% up to 15,000 and 9.49% above it'),
+  ('pt:GJ', '2022-04-01', '{"bands": [{"tax": "200.00", "above": "12000.00"}], "exempt": [], "exemptAge": 0, "halfYearly": false}', 'Gujarat Commercial Tax rate schedule (commercialtax.gujarat.gov.in, read 2026-12-14)', 'P', NULL),
+  ('pt:KA', '2025-04-01', '{"bands": [{"tax": "200.00", "above": "24999.99", "february": "300.00"}], "exempt": [], "exemptAge": 65, "halfYearly": false}', 'Karnataka Act No. 33 of 2025', 'C', 'threshold given as below 25,000 or up to 24,999; equal for whole rupees'),
+  ('pt:MH', '2023-04-01', '{"bands": [{"tax": "175.00", "above": "7500.00"}, {"tax": "200.00", "above": "10000.00", "february": "300.00"}], "women": [{"tax": "200.00", "above": "25000.00", "february": "300.00"}], "exempt": ["armed_forces", "disability", "disability_guardian"], "exemptAge": 65, "halfYearly": false}', 'MahaGST rate schedule, Profession Tax Act 1975', 'P', NULL),
+  ('pt:TN-CHENNAI', '2024-10-01', '{"bands": [{"tax": "180.00", "above": "21000.00"}, {"tax": "425.00", "above": "30000.00"}, {"tax": "930.00", "above": "45000.00"}, {"tax": "1025.00", "above": "60000.00"}, {"tax": "1250.00", "above": "75000.00"}], "exempt": [], "exemptAge": 0, "halfYearly": true}', 'Greater Chennai Corporation revenue department page, half-year II/2024-25 table (chennaicorporation.gov.in, read 2026-12-14)', 'P', NULL),
+  ('pt:TS', '2025-04-01', '{"bands": [{"tax": "150.00", "above": "15000.00"}, {"tax": "200.00", "above": "20000.00"}], "exempt": ["disability"], "exemptAge": 0, "halfYearly": false}', 'Telangana Tax on Professions Act, First Schedule (tgct.gov.in, read 2026-12-14; no date of effect shown)', 'P', NULL),
+  ('pt:WB', '2026-10-01', '{"bands": [{"tax": "100.00", "above": "20000.00"}, {"tax": "140.00", "above": "30000.00"}, {"tax": "170.00", "above": "50000.00"}, {"tax": "208.00", "above": "100000.00"}], "exempt": [], "exemptAge": 0, "halfYearly": false}', 'WB Finance Act 2026 s.3(2A) (Gazette, read); Schedule Part A Sl. 1 read on wbxpress, notification 1407-F.T. of 18 Aug 2026', 'C', 'the notification is also cited as 1607-F.T. of 16 Sep 2026; the Schedule was not read on an official host'),
+  ('tax', '2026-04-01', '{"new": {"slabs": [{"above": "0.00", "percent": "0.00"}, {"above": "400000.00", "percent": "5.00"}, {"above": "800000.00", "percent": "10.00"}, {"above": "1200000.00", "percent": "15.00"}, {"above": "1600000.00", "percent": "20.00"}, {"above": "2000000.00", "percent": "25.00"}, {"above": "2400000.00", "percent": "30.00"}], "rebateMax": "60000.00", "rebateLimit": "1200000.00", "rebateMarginal": true, "allowsDeductions": false, "standardDeduction": "75000.00", "surchargeCapPercent": "25.00", "allowsProfessionalTax": false}, "old": {"slabs": [{"above": "0.00", "percent": "0.00"}, {"above": "250000.00", "percent": "5.00"}, {"above": "500000.00", "percent": "20.00"}, {"above": "1000000.00", "percent": "30.00"}], "rebateMax": "12500.00", "rebateLimit": "500000.00", "seniorSlabs": [{"above": "0.00", "percent": "0.00"}, {"above": "300000.00", "percent": "5.00"}, {"above": "500000.00", "percent": "20.00"}, {"above": "1000000.00", "percent": "30.00"}], "rebateMarginal": false, "allowsDeductions": true, "superSeniorSlabs": [{"above": "0.00", "percent": "0.00"}, {"above": "500000.00", "percent": "20.00"}, {"above": "1000000.00", "percent": "30.00"}], "standardDeduction": "50000.00", "surchargeCapPercent": "0.00", "allowsProfessionalTax": true}, "cap80c": "150000.00", "capNps": "50000.00", "cap80dd": "75000.00", "cap80ddb": "40000.00", "surcharge": [{"above": "5000000.00", "percent": "10.00"}, {"above": "10000000.00", "percent": "15.00"}, {"above": "20000000.00", "percent": "25.00"}, {"above": "50000000.00", "percent": "37.00"}], "cap80dSelf": "25000.00", "capHomeLoan": "200000.00", "cessPercent": "4.00", "cap80dSenior": "50000.00", "cap80ddSevere": "125000.00", "cap80gPercent": "10.00", "cap80ddbSenior": "100000.00", "landlordPanAbove": "100000.00", "capSeniorInterest": "50000.00", "capSavingsInterest": "10000.00"}', 'Income-tax Act 2025 (s.392 TDS, s.202 new regime); Finance Bill 2026 First Schedule (cess, surcharge, old slabs); new-regime slabs, standard deduction and rebate (secondary); old-regime deductions ss.124(3), 126-129, 133, 153 read on incometaxindia.gov.in 2026-12-20 (Z-21; the site''s text may predate Finance Act 2026); the landlord''s PAN above 1,00,000 rent a year: Income-tax Rules 2026 rule 205, Table Sl. 1 (read; Z-21e)', 'S', NULL);
+-- SEED END
+
+-- +goose Down
+-- LOCAL TEST TEARDOWN ONLY (fix-forward in production). Same guard as 00008.
+-- +goose StatementBegin
+DO $$
+BEGIN
+  IF current_database() !~ '^(acube_test(_[a-z0-9_]+)?|acube_attack_baseline)$'
+     OR NOT (inet_server_addr() IS NULL OR inet_server_addr() <<= inet '127.0.0.0/8' OR inet_server_addr() = inet '::1') THEN
+    RAISE EXCEPTION '00140 Down is for local test databases only';
+  END IF;
+END
+$$;
+-- +goose StatementEnd
+UPDATE statutory_rule_versions SET rule = rule - 'medicalExempt' WHERE family = 'loan_perquisite';
+UPDATE app.statutory_rule_defaults SET rule = rule - 'medicalExempt' WHERE family = 'loan_perquisite';
+DELETE FROM app.application_audit_actions WHERE action = 'loan.perquisite_terms_set';
+DROP TABLE loan_perquisite_terms;
+DROP FUNCTION app.loan_perquisite_terms_write();

@@ -6875,3 +6875,19 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go integration: TestLoanOnTheReducingBalance, TestLeaversLoanSettledToTheLastWorkingDay (red before 00139: the notice type did not exist), TestLoanPerquisiteInTheRun (red: 422 before the family, 500 before the column).
   - db 161 (red before 00139).
   - Web: loans.test.tsx, the schedule dialog and CSV (red first); statutory-rules-spec.test.ts, the family (red first); loan-perquisite.test.tsx, the payslip (red first). Browser: payroll-pages.spec.ts opens the schedule.
+
+## IMP-259: Z-25d, the loan perquisite's medical exemption and a settlement's part month (D-17 (7), D-10; KL-105); DECIDED
+
+- **Source.** Owner decision D-17 (7), 2026-12-20: the cheap-loan perquisite follows D-10 (researched rules, configurable, confirmed by the adviser). Research (secondary): under the Income-tax Rules 2026 a loan for the medical treatment of a disease Rule 18 specifies has a nil perquisite value, except the part reimbursed under medical insurance (cleartax.in; KPMG flash alert 2026-081; RSM India on the draft rules). The final rule text was not read.
+- **Built.**
+  - **The rule.** `loan_perquisite` gains the required switch `medicalExempt`, true by default (00140 re-seeds the defaults and adds the key to any company version; a version confirmed before shows as not confirmed, since the adviser has not seen the switch). The rules screen shows it.
+  - **The loan's terms.** `loan_perquisite_terms` (00140): medical, insurance reimbursed and a reason, written by those who manage salaries in every branch, never for their own loan (a definer trigger), never deleted; the borrower and payroll readers read it. `PUT /payroll/loans/{loanId}/perquisite-terms` (audited `loan.perquisite_terms_set`): insurance only on a medical loan and never above the principal (422); a rejected or cancelled loan, 409 `not_open`. Every loan carries `perquisiteTerms` (null until set). Payroll's Active loans table has "Tax terms" and shows "Medical: no perquisite" or the insured part.
+  - **Valuing.** While the rule exempts medical loans, a medical loan is valued on its insured part only (`min(balance, insured)`); its whole balance still counts towards the threshold.
+  - **Settlements.** A settlement values the month's perquisite for the share of the month to the last working day (`loanplan.PartOf`), adds it to the settlement's taxable income for TDS and stores it on the line.
+  - The settle dialog and the contract no longer say interest not yet due is waived; they say the run recovers the principal and that month's interest (D-17 (4)).
+- **DEFAULT (D-10, for the adviser).** The exemption is on by default; a medical loan counts towards the ₹2,00,000 threshold; payroll records the insurance reimbursed by hand from the employee's evidence; the part month is the last working day over the month's days.
+- **Tests.**
+  - Go unit: statutory TestLoanPerquisiteMedicalSwitch (red first; TestLoanPerquisiteFamily's canonical text updated with a comment); loanplan TestMedicalLoanPerquisite, TestPartOfMonth (red first).
+  - Go integration: TestMedicalLoanPerquisite and TestSettlementPartMonthPerquisite (red: 404 before the route, 0.00 before the settlement valued it). TestLoanPerquisiteInTheRun sends the switch (comment).
+  - db 162 (red before 00140); test 10's fingerprint 616 and test 16's audit list (comments).
+  - Web: payroll-loans.test.tsx, "A loan's tax terms" (red first); statutory-rules-spec.test.ts, the switch (red first).

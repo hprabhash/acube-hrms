@@ -29,7 +29,7 @@ GROUPS = [
      "payroll_bank_advice_payments statutory_output_settings statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
-    ("Loans and advances", "loan_settings employee_loans payroll_run_loan_recoveries"),
+    ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
     ("Announcements and policies", "announcements announcement_reads policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders"),
@@ -49,7 +49,7 @@ _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_change_requests employee_tax_ids employee_aadhaar employee_pt_exemptions employee_statutory_numbers employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments "
-    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
+    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans loan_perquisite_terms payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events export_jobs notifications "

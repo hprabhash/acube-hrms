@@ -12,9 +12,9 @@ import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Kpi, Kpis } from "./payroll-reports";
-import { approveLoan, payrollLoans, rejectLoan, settleLoan } from "./payroll-client";
+import { approveLoan, payrollLoans, rejectLoan, setLoanTerms, settleLoan } from "./payroll-client";
 import { KIND_WORDS } from "./loans";
-import { money, monthName, shortMonth } from "./payroll-logic";
+import { money, monthName, paise, shortMonth } from "./payroll-logic";
 
 type List = Schemas["PayrollLoans"];
 type Row = Schemas["PayrollLoan"];
@@ -48,6 +48,7 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [ask, setAsk] = useState<{ mode: "reject" | "settle"; row: Row } | null>(null);
+  const [terms, setTerms] = useState<Row | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -110,7 +111,20 @@ export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canMa
       </Kpis>
 
       <Requests rows={d.requests} decides={decides} own={(r) => canManage && r.employee.id === selfId} busy={busy} onApprove={approve} onReject={(row) => setAsk({ mode: "reject", row })} />
-      <Active rows={d.active} decides={decides} onSettle={(row) => setAsk({ mode: "settle", row })} />
+      <Active rows={d.active} decides={decides} onSettle={(row) => setAsk({ mode: "settle", row })} onTerms={setTerms} />
+
+      {terms && (
+        <TermsDialog
+          row={terms}
+          onClose={() => setTerms(null)}
+          send={(body) => setLoanTerms(api, terms.loan.id, body)}
+          onDone={() => {
+            setFlash({ title: "Tax terms saved", detail: `${terms.employee.name} · ${terms.loan.number}` });
+            setTerms(null);
+            reload();
+          }}
+        />
+      )}
 
       {ask && (
         <ReasonDialog
@@ -242,7 +256,17 @@ function Requests({
   );
 }
 
-function Active({ rows, decides, onSettle }: { rows: readonly Row[]; decides: (r: Row) => boolean; onSettle: (r: Row) => void }) {
+function Active({
+  rows,
+  decides,
+  onSettle,
+  onTerms,
+}: {
+  rows: readonly Row[];
+  decides: (r: Row) => boolean;
+  onSettle: (r: Row) => void;
+  onTerms: (r: Row) => void;
+}) {
   const [q, setQ] = useState("");
   const shown = useMemo(() => rows.filter((r) => matches(r, q)), [rows, q]);
   return (
@@ -292,13 +316,27 @@ function Active({ rows, decides, onSettle }: { rows: readonly Row[]; decides: (r
                   <td className="px-3 py-2.5 text-right tabular-nums">{money(r.loan.instalment)}</td>
                   <td className="px-3 py-2.5">{r.loan.endPeriod ? shortMonth(r.loan.endPeriod) : "—"}</td>
                   <td className="px-3 py-2.5 text-right">
-                    {r.loan.settleReason ? (
-                      <span className="text-[12px] font-medium text-ac-warning">Settling next run</span>
-                    ) : decides(r) ? (
-                      <button type="button" aria-label={`Settle early for ${r.employee.name}`} className={cn(buttonClass, "h-8")} onClick={() => onSettle(r)}>
-                        Settle early
-                      </button>
-                    ) : null}
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                      {r.loan.perquisiteTerms?.medical && (
+                        <span className="text-[12px] text-ac-muted">
+                          {paise(r.loan.perquisiteTerms.insuranceReimbursed) > 0n
+                            ? `Medical: perquisite on ${money(r.loan.perquisiteTerms.insuranceReimbursed)}`
+                            : "Medical: no perquisite"}
+                        </span>
+                      )}
+                      {decides(r) && (
+                        <button type="button" aria-label={`Tax terms for ${r.employee.name}`} className={cn(buttonClass, "h-8")} onClick={() => onTerms(r)}>
+                          Tax terms
+                        </button>
+                      )}
+                      {r.loan.settleReason ? (
+                        <span className="text-[12px] font-medium text-ac-warning">Settling next run</span>
+                      ) : decides(r) ? (
+                        <button type="button" aria-label={`Settle early for ${r.employee.name}`} className={cn(buttonClass, "h-8")} onClick={() => onSettle(r)}>
+                          Settle early
+                        </button>
+                      ) : null}
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -349,7 +387,7 @@ function ReasonDialog({
       description={
         reject
           ? `${row.employee.name} asked for ${KIND_WORDS[row.loan.kind].toLowerCase()} of ${money(row.loan.principal)}. They see your reason.`
-          : `The next monthly run recovers what ${row.employee.name} still owes of the principal; interest not yet due is waived.`
+          : `The next monthly run recovers what ${row.employee.name} still owes of the principal, with interest to the end of that month only (D-17).`
       }
       submitLabel={reject ? "Reject request" : "Settle in next run"}
       tone={reject ? "danger" : undefined}
@@ -362,3 +400,65 @@ function ReasonDialog({
   );
 }
 
+
+/** A loan's tax terms (Z-25d; owner decision D-17 (7)): a loan for the medical treatment of a
+ * specified disease has no perquisite but on what medical insurance reimbursed. */
+function TermsDialog({
+  row,
+  onClose,
+  send,
+  onDone,
+}: {
+  row: Row;
+  onClose: () => void;
+  send: (body: Schemas["LoanPerquisiteTermsInput"]) => Promise<Result<Row>>;
+  onDone: () => void;
+}) {
+  const now = row.loan.perquisiteTerms;
+  const [medical, setMedical] = useState(now?.medical ?? false);
+  const [insured, setInsured] = useState(now?.insuranceReimbursed ?? "0.00");
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const badReason = reason.trim().length < 3 || reason.trim().length > 300;
+  const badInsured = !/^\d{1,10}(\.\d{1,2})?$/.test(insured.trim());
+  async function submit() {
+    setTried(true);
+    setProblem(null);
+    if (badReason || (medical && badInsured)) return;
+    setBusy(true);
+    const amount = medical ? Number(insured.trim()).toFixed(2) : "0.00";
+    const r = await send({ medical, insuranceReimbursed: amount, reason: reason.trim() });
+    setBusy(false);
+    if (r.kind === "ok") onDone();
+    else if (r.kind === "signed_out") goToSignIn();
+    else setProblem(refusal(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Tax terms of ${row.loan.number}`}
+      description={`${row.employee.name}'s ${KIND_WORDS[row.loan.kind].toLowerCase()} of ${money(row.loan.principal)}. A loan for the medical treatment of a disease the tax rules specify has no perquisite, but on what medical insurance reimbursed (while the company's rule says so).`}
+      submitLabel="Save tax terms"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <label className="flex items-start gap-2 text-[13px] text-ac-fg">
+        <input type="checkbox" className="mt-0.5 size-4 accent-ac-primary" checked={medical} onChange={(e) => setMedical(e.target.checked)} />
+        <span>For the medical treatment of a specified disease</span>
+      </label>
+      <TextField
+        label="Insurance reimbursed (₹)"
+        inputMode="decimal"
+        value={medical ? insured : "0.00"}
+        disabled={!medical}
+        onChange={(e) => setInsured(e.target.value)}
+        error={tried && medical && badInsured ? "Enter rupees, like 40000.00." : undefined}
+      />
+      <TextField label="Reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} error={tried && badReason ? "Give a reason, in 3 to 300 characters." : undefined} />
+    </FormDialog>
+  );
+}

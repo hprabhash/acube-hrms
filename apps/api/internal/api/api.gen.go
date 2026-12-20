@@ -9363,6 +9363,9 @@ type Loan struct {
 	// Outstanding Indian rupees as a decimal string, like "40000.00".
 	Outstanding Rupees `json:"outstanding"`
 
+	// PerquisiteTerms Z-25d (owner decision D-17 (7)): payroll's record that the loan is for the medical treatment of a specified disease, and what medical insurance reimbursed of it; null until payroll sets it.
+	PerquisiteTerms *LoanPerquisiteTerms `json:"perquisiteTerms"`
+
 	// Principal Indian rupees as a decimal string, like "40000.00".
 	Principal Rupees `json:"principal"`
 	Purpose   string `json:"purpose"`
@@ -9398,8 +9401,30 @@ type LoanPerquisiteRule struct {
 	// BenchmarkPercent The benchmark rate (SBI's for the loan's kind on 1 April of the tax year). Optional: left out until payroll or the adviser enters it, and until then no perquisite is valued.
 	BenchmarkPercent *Percent2 `json:"benchmarkPercent,omitempty"`
 
+	// MedicalExempt Z-25d: a loan for the medical treatment of a disease the tax rules specify has no perquisite but on the part reimbursed under medical insurance (payroll marks the loan).
+	MedicalExempt bool `json:"medicalExempt"`
+
 	// Threshold Indian rupees as a decimal string, like "40000.00".
 	Threshold Rupees `json:"threshold"`
+}
+
+// LoanPerquisiteTerms defines model for LoanPerquisiteTerms.
+type LoanPerquisiteTerms struct {
+	// InsuranceReimbursed Indian rupees as a decimal string, like "40000.00".
+	InsuranceReimbursed Rupees `json:"insuranceReimbursed"`
+
+	// Medical For the medical treatment of a disease the tax rules specify; no perquisite but on the insured part.
+	Medical bool      `json:"medical"`
+	Reason  string    `json:"reason"`
+	SetAt   time.Time `json:"setAt"`
+}
+
+// LoanPerquisiteTermsInput defines model for LoanPerquisiteTermsInput.
+type LoanPerquisiteTermsInput struct {
+	// InsuranceReimbursed What medical insurance reimbursed of the loan; 0.00 unless medical, never above the principal.
+	InsuranceReimbursed Rupees `json:"insuranceReimbursed"`
+	Medical             bool   `json:"medical"`
+	Reason              string `json:"reason"`
 }
 
 // LoanProduct defines model for LoanProduct.
@@ -17265,6 +17290,9 @@ type ConfirmCtcReviewJSONRequestBody = CtcReviewConfirm
 // ExportPayrollForm130DraftJSONRequestBody defines body for ExportPayrollForm130Draft for application/json ContentType.
 type ExportPayrollForm130DraftJSONRequestBody = Form130DraftRequest
 
+// SetLoanPerquisiteTermsJSONRequestBody defines body for SetLoanPerquisiteTerms for application/json ContentType.
+type SetLoanPerquisiteTermsJSONRequestBody = LoanPerquisiteTermsInput
+
 // RejectPayrollLoanJSONRequestBody defines body for RejectPayrollLoan for application/json ContentType.
 type RejectPayrollLoanJSONRequestBody = LoanReason
 
@@ -18785,6 +18813,9 @@ type ServerInterface interface {
 	// ApprovePayrollLoan Approve a request
 	// (POST /payroll/loans/{loanId}/approve)
 	ApprovePayrollLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID)
+	// SetLoanPerquisiteTerms Set a loan's perquisite terms
+	// (PUT /payroll/loans/{loanId}/perquisite-terms)
+	SetLoanPerquisiteTerms(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID)
 	// RejectPayrollLoan Reject a request
 	// (POST /payroll/loans/{loanId}/reject)
 	RejectPayrollLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID)
@@ -21244,6 +21275,12 @@ func (_ Unimplemented) ListPayrollLoans(w http.ResponseWriter, r *http.Request) 
 // ApprovePayrollLoan Approve a request
 // (POST /payroll/loans/{loanId}/approve)
 func (_ Unimplemented) ApprovePayrollLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetLoanPerquisiteTerms Set a loan's perquisite terms
+// (PUT /payroll/loans/{loanId}/perquisite-terms)
+func (_ Unimplemented) SetLoanPerquisiteTerms(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32807,6 +32844,32 @@ func (siw *ServerInterfaceWrapper) ApprovePayrollLoan(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// SetLoanPerquisiteTerms operation middleware
+func (siw *ServerInterfaceWrapper) SetLoanPerquisiteTerms(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "loanId" -------------
+	var loanId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "loanId", chi.URLParam(r, "loanId"), &loanId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "loanId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetLoanPerquisiteTerms(w, r, loanId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RejectPayrollLoan operation middleware
 func (siw *ServerInterfaceWrapper) RejectPayrollLoan(w http.ResponseWriter, r *http.Request) {
 
@@ -39472,6 +39535,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/loans/{loanId}/settle", wrapper.SettlePayrollLoan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/payroll/loans/{loanId}/perquisite-terms", wrapper.SetLoanPerquisiteTerms)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/loan-settings", wrapper.GetLoanSettings)
@@ -106951,6 +107017,249 @@ func (response ApprovePayrollLoandefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type SetLoanPerquisiteTermsRequestObject struct {
+	LoanId openapi_types.UUID `json:"loanId"`
+	Body   *SetLoanPerquisiteTermsJSONRequestBody
+}
+
+type SetLoanPerquisiteTermsResponseObject interface {
+	VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error
+}
+
+type SetLoanPerquisiteTerms200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetLoanPerquisiteTerms200JSONResponse struct {
+	Body    PayrollLoan
+	Headers SetLoanPerquisiteTerms200ResponseHeaders
+}
+
+func (response SetLoanPerquisiteTerms200JSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTerms401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetLoanPerquisiteTerms401ApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTerms403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetLoanPerquisiteTerms403ApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTerms404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetLoanPerquisiteTerms404ApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTerms409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetLoanPerquisiteTerms409ApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTerms422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetLoanPerquisiteTerms422ApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTerms429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetLoanPerquisiteTerms429ApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetLoanPerquisiteTermsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetLoanPerquisiteTermsdefaultApplicationProblemPlusJSONResponse) VisitSetLoanPerquisiteTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RejectPayrollLoanRequestObject struct {
 	LoanId openapi_types.UUID `json:"loanId"`
 	Body   *RejectPayrollLoanJSONRequestBody
@@ -144656,6 +144965,9 @@ type StrictServerInterface interface {
 	// ApprovePayrollLoan Approve a request
 	// (POST /payroll/loans/{loanId}/approve)
 	ApprovePayrollLoan(ctx context.Context, request ApprovePayrollLoanRequestObject) (ApprovePayrollLoanResponseObject, error)
+	// SetLoanPerquisiteTerms Set a loan's perquisite terms
+	// (PUT /payroll/loans/{loanId}/perquisite-terms)
+	SetLoanPerquisiteTerms(ctx context.Context, request SetLoanPerquisiteTermsRequestObject) (SetLoanPerquisiteTermsResponseObject, error)
 	// RejectPayrollLoan Reject a request
 	// (POST /payroll/loans/{loanId}/reject)
 	RejectPayrollLoan(ctx context.Context, request RejectPayrollLoanRequestObject) (RejectPayrollLoanResponseObject, error)
@@ -154423,6 +154735,39 @@ func (sh *strictHandler) ApprovePayrollLoan(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApprovePayrollLoanResponseObject); ok {
 		if err := validResponse.VisitApprovePayrollLoanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetLoanPerquisiteTerms operation middleware
+func (sh *strictHandler) SetLoanPerquisiteTerms(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID) {
+	var request SetLoanPerquisiteTermsRequestObject
+
+	request.LoanId = loanId
+
+	var body SetLoanPerquisiteTermsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetLoanPerquisiteTerms(ctx, request.(SetLoanPerquisiteTermsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetLoanPerquisiteTerms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetLoanPerquisiteTermsResponseObject); ok {
+		if err := validResponse.VisitSetLoanPerquisiteTermsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

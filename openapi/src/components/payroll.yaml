@@ -2112,7 +2112,7 @@ LoanStatus:
 Loan:
   type: object
   required: [id, number, kind, principal, months, annualRateBp, instalment, interest, totalRepayable, purpose, status, requestedAt,
-    decidedAt, decisionReason, startPeriod, endPeriod, recovered, outstanding, recoveries, settleReason, schedule]
+    decidedAt, decisionReason, startPeriod, endPeriod, recovered, outstanding, recoveries, settleReason, schedule, perquisiteTerms]
   properties:
     id: { type: string, format: uuid }
     number: { type: string, example: LN-2026-001 }
@@ -2155,6 +2155,34 @@ Loan:
         instalment pays the month's interest on the balance, then principal; the last is what is
         left, so the instalments add up to the total repayable.
       items: { $ref: "#/LoanScheduleRow" }
+    perquisiteTerms:
+      description: >-
+        Z-25d (owner decision D-17 (7)): payroll's record that the loan is for the medical treatment of
+        a specified disease, and what medical insurance reimbursed of it; null until payroll sets it.
+      oneOf:
+        - $ref: "#/LoanPerquisiteTerms"
+        - type: "null"
+LoanPerquisiteTerms:
+  type: object
+  additionalProperties: false
+  required: [medical, insuranceReimbursed, reason, setAt]
+  properties:
+    medical:
+      type: boolean
+      description: For the medical treatment of a disease the tax rules specify; no perquisite but on the insured part.
+    insuranceReimbursed: { $ref: "#/Rupees" }
+    reason: { type: string, minLength: 3, maxLength: 300 }
+    setAt: { type: string, format: date-time }
+LoanPerquisiteTermsInput:
+  type: object
+  additionalProperties: false
+  required: [medical, insuranceReimbursed, reason]
+  properties:
+    medical: { type: boolean }
+    insuranceReimbursed:
+      $ref: "#/Rupees"
+      description: What medical insurance reimbursed of the loan; 0.00 unless medical, never above the principal.
+    reason: { type: string, minLength: 3, maxLength: 300 }
 LoanScheduleRow:
   type: object
   additionalProperties: false

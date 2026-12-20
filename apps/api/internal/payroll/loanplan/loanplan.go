@@ -256,16 +256,32 @@ func Opening(p Plan, recovered Paise) Paise {
 	return 0
 }
 
-// Balance is one loan's principal owed at the month's start and the rate it is charged.
+// Balance is one loan's principal owed at the month's start and the rate it is charged. Medical
+// marks a loan for the medical treatment of a specified disease, and Insured what medical insurance
+// reimbursed of it (Z-25d).
 type Balance struct {
 	Principal Paise
 	RateBP    statutory.BP
+	Medical   bool
+	Insured   Paise
+}
+
+// PartOf is a share of a month's amount, to the paisa, half up: a settlement's part month (Z-25d).
+func PartOf(p Paise, share *big.Rat) Paise {
+	x := new(big.Rat).Mul(new(big.Rat).SetInt64(int64(p)), share)
+	q, m := new(big.Int).QuoRem(x.Num(), x.Denom(), new(big.Int))
+	if new(big.Int).Mul(m, big.NewInt(2)).Cmp(x.Denom()) >= 0 {
+		q.Add(q, big.NewInt(1))
+	}
+	return Paise(q.Int64())
 }
 
 // Perquisite is a month's perquisite on a person's loans from the employer (Z-25c; owner decision
 // D-17 (7); provisional rule, D-10): nothing while their balances in all are at most the rule's
 // threshold, or while no benchmark rate is entered; above it, each loan's balance at the benchmark
-// rate less the rate charged, for a twelfth of a year, to the paisa (half up).
+// rate less the rate charged, for a twelfth of a year, to the paisa (half up). Z-25d: while the rule
+// exempts medical loans, a medical loan's value is on its insured part only; its whole balance still
+// counts towards the threshold.
 func Perquisite(rule statutory.LoanPerquisiteRule, loans []Balance) Paise {
 	if rule.Benchmark == nil {
 		return 0
@@ -278,8 +294,12 @@ func Perquisite(rule statutory.LoanPerquisiteRule, loans []Balance) Paise {
 		return 0
 	}
 	for _, l := range loans {
-		if gap := int64(*rule.Benchmark - l.RateBP); gap > 0 && l.Principal > 0 {
-			out += Paise((int64(l.Principal)*gap*2 + 120000) / 240000)
+		valued := l.Principal
+		if l.Medical && rule.MedicalExempt {
+			valued = min(l.Principal, l.Insured)
+		}
+		if gap := int64(*rule.Benchmark - l.RateBP); gap > 0 && valued > 0 {
+			out += Paise((int64(valued)*gap*2 + 120000) / 240000)
 		}
 	}
 	return out

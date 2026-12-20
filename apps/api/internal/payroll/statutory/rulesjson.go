@@ -136,6 +136,7 @@ type gratuityJSON struct {
 type loanPerquisiteJSON struct {
 	Threshold        string  `json:"threshold"`
 	BenchmarkPercent *string `json:"benchmarkPercent,omitempty"`
+	MedicalExempt    *bool   `json:"medicalExempt"` // required (Z-25d); a pointer so a missing one is refused
 }
 
 type bonusJSON struct {
@@ -396,7 +397,8 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 		}
 	}
 	for _, l := range r.LoanPerquisiteRules {
-		j := loanPerquisiteJSON{Threshold: rupeesText(l.Threshold)}
+		medical := l.MedicalExempt
+		j := loanPerquisiteJSON{Threshold: rupeesText(l.Threshold), MedicalExempt: &medical}
 		if l.Benchmark != nil {
 			b := percentText(*l.Benchmark)
 			j.BenchmarkPercent = &b
@@ -774,7 +776,10 @@ func (r *Rules) add(fv FamilyVersion) error {
 		if err := strict(fv.Rule, &j); err != nil {
 			return err
 		}
-		l := LoanPerquisiteRule{Version: v}
+		if j.MedicalExempt == nil {
+			return bad("say whether medical loans are exempt")
+		}
+		l := LoanPerquisiteRule{Version: v, MedicalExempt: *j.MedicalExempt}
 		if err := rupeesAll([]*Paise{&l.Threshold}, rupeeList{j.Threshold}); err != nil {
 			return err
 		}

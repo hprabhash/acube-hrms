@@ -35,14 +35,15 @@ func TestLoanPerquisiteFamily(t *testing.T) {
 	}
 	from := time.Date(2027, 4, 1, 0, 0, 0, 0, time.UTC)
 	raw, err := CheckVersion(FamilyVersion{Family: "loan_perquisite", EffectiveFrom: from,
-		Rule: json.RawMessage(`{"threshold": "200000", "benchmarkPercent": "12.6"}`), Source: Source{Ref: "SBI rates as on 1 Apr 2027", Tag: TagKnown}})
+		Rule: json.RawMessage(`{"threshold": "200000", "benchmarkPercent": "12.6", "medicalExempt": true}`), Source: Source{Ref: "SBI rates as on 1 Apr 2027", Tag: TagKnown}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(raw) != `{"threshold": "200000", "benchmarkPercent": "12.6"}` { // canonical: as jsonb writes it
+	// Z-25d added the required medicalExempt switch to the family.
+	if string(raw) != `{"threshold": "200000", "medicalExempt": true, "benchmarkPercent": "12.6"}` { // canonical: as jsonb writes it
 		t.Fatalf("canonical: %s", raw)
 	}
-	for _, bad := range []string{`{"threshold": "-1", "benchmarkPercent": null}`, `{"threshold": "200000", "benchmarkPercent": "101"}`} {
+	for _, bad := range []string{`{"threshold": "-1", "medicalExempt": true}`, `{"threshold": "200000", "benchmarkPercent": "101", "medicalExempt": true}`} {
 		if _, err := CheckVersion(FamilyVersion{Family: "loan_perquisite", EffectiveFrom: from, Rule: json.RawMessage(bad),
 			Source: Source{Ref: "x", Tag: TagKnown}}); !errors.Is(err, ErrBadRule) {
 			t.Fatalf("%s: %v", bad, err)

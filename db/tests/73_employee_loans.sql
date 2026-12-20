@@ -109,7 +109,8 @@ SELECT pg_temp.assert_eq(has_table_privilege('acube_app', 'public.payroll_run_lo
 SELECT pg_temp.assert_eq(has_table_privilege('acube_app', 'public.payroll_run_loan_recoveries', 'DELETE')::text, 'false', 'removed only with their line');
 SELECT pg_temp.assert_eq((SELECT confdeltype FROM pg_constraint WHERE conrelid = 'public.payroll_run_loan_recoveries'::regclass AND confrelid = 'public.payroll_run_lines'::regclass)::text,
   'c', 'a recomputed line takes its recoveries with it');
-SELECT pg_temp.assert_eq((SELECT count(*)::text FROM app.application_audit_actions WHERE action LIKE 'loan.%'), '7', 'seven audit actions (00077: loan.settings_updated)');
+-- 00140 (Z-25d) adds loan.perquisite_terms_set: eight.
+SELECT pg_temp.assert_eq((SELECT count(*)::text FROM app.application_audit_actions WHERE action LIKE 'loan.%'), '8', 'eight audit actions (00077: loan.settings_updated; 00140: loan.perquisite_terms_set)');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:view, format($q$SELECT recoveries || ' ' || recovered || ' ' || coalesce(last_period::text, '-') FROM app.employee_loan_recovered(%L)$q$,
   (SELECT id FROM employee_loans WHERE employee_id = :asha AND status = 'approved'))), '0 0 -', 'a run viewer is told nothing of a loan');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format($q$SELECT recoveries || ' ' || recovered FROM app.employee_loan_recovered(%L)$q$,

@@ -945,10 +945,14 @@ func (r *Rules) Bonus(monthlyWages, minimumWage Paise, rate BP, months int64, on
 // above it, the interest at the Benchmark rate on the maximum outstanding monthly balance, less the
 // interest charged. Benchmark is SBI's rate for the loan's kind on 1 April of the tax year; nil until
 // payroll or the adviser enters it, and then no perquisite is valued.
+//
+// MedicalExempt (Z-25d): a loan for the medical treatment of a specified disease has no perquisite
+// but for the part reimbursed under medical insurance.
 type LoanPerquisiteRule struct {
 	Version
-	Threshold Paise
-	Benchmark *BP
+	Threshold     Paise
+	Benchmark     *BP
+	MedicalExempt bool
 }
 
 func (r LoanPerquisiteRule) version() Version { return r.Version }
