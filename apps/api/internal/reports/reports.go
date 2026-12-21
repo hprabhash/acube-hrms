@@ -20,6 +20,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
@@ -40,15 +41,28 @@ func answer(ctx context.Context, err error) (problem, bool, error) {
 // MaxDays is the longest period a report covers (RPT-004).
 const MaxDays = 366
 
-// need refuses with 403 unless the caller holds reports.view, the directory and every code.
+// need refuses with 403 unless the caller holds reports.view, the directory and every code; a code
+// in allScope needs all branches (project billing, read company-wide only: 00022, D-26 (8)).
 func need(ctx context.Context, tx db.Tx, codes ...string) error {
 	for _, c := range append([]string{"reports.view", "employees.directory.view"}, codes...) {
 		if err := module.Need(ctx, tx, c); err != nil {
 			return err
 		}
+		if allScope[c] {
+			var all bool
+			if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, c).Scan(&all); err != nil {
+				return err
+			}
+			if !all {
+				return module.Refuse(httpx.Forbidden())
+			}
+		}
 	}
 	return nil
 }
+
+// allScope are the codes a report needs in all branches.
+var allScope = map[string]bool{"projects.billing.view": true}
 
 // moduleCodes are the read codes each report needs beyond reports.view and the directory.
 var moduleCodes = map[api.SavedReportKey][]string{
@@ -57,6 +71,8 @@ var moduleCodes = map[api.SavedReportKey][]string{
 	api.SavedReportKeyLeave:      {"leave.view"},
 	api.SavedReportKeyAttendance: {"attendance.view"},
 	api.SavedReportKeyTimesheets: {"timesheets.view", "projects.master.view"},
+	// Z-26e (D-18 (6)): claims billable to a client project; the billing code, all branches.
+	api.SavedReportKeyBillableExpenses: {"projects.master.view", "projects.billing.view"},
 }
 
 // period checks from and to: to on or after from, at most MaxDays days counting both ends.
@@ -350,6 +366,58 @@ func timesheetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s 
 		out.Rows = append(out.Rows, r)
 	}
 	return out, rows.Err()
+}
+
+// billableExpensesOf is the claims billable to a client project by client and project over a
+// checked period (Z-26e; owner decision D-18 (6)), for the people the caller's reports.view covers.
+// app.billable_expense_claims gives the claims to all-branch billing viewers only.
+func billableExpensesOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.BillableExpenseReport, error) {
+	out := api.BillableExpenseReport{From: from, To: to, Rows: []api.BillableExpenseReportRow{}}
+	args := []any{to.Time, from.Time}
+	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
+	         coalesce(sum(x.amount) FILTER (WHERE x.status = 'verified'), 0)::numeric(14, 2)::text,
+	         coalesce(sum(x.amount) FILTER (WHERE x.status <> 'verified'), 0)::numeric(14, 2)::text,
+	         count(*)::int, count(DISTINCT x.employee_id)::int
+	    FROM app.billable_expense_claims($2, $1) x
+	    JOIN people pp ON pp.id = x.employee_id
+	    JOIN projects pr ON pr.id = x.project_id
+	    JOIN clients c ON c.id = pr.client_id
+	   GROUP BY c.id, c.code, c.name, pr.id, pr.code, pr.name
+	   ORDER BY c.name, pr.name`, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.BillableExpenseReportRow
+		if err := rows.Scan(&r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name,
+			&r.Verified, &r.Waiting, &r.Claims, &r.People); err != nil {
+			return out, err
+		}
+		out.Rows = append(out.Rows, r)
+	}
+	return out, rows.Err()
+}
+
+func (h *Handlers) GetBillableExpenseReport(ctx context.Context, req api.GetBillableExpenseReportRequestObject) (api.GetBillableExpenseReportResponseObject, error) {
+	p := req.Params
+	var out api.BillableExpenseReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := need(ctx, tx, moduleCodes[api.SavedReportKeyBillableExpenses]...); err != nil {
+			return err
+		}
+		if err := period(p.From, p.To); err != nil {
+			return err
+		}
+		var err error
+		out, err = billableExpensesOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetBillableExpenseReport200JSONResponse{Body: out}, nil
 }
 
 func (h *Handlers) GetTimesheetReport(ctx context.Context, req api.GetTimesheetReportRequestObject) (api.GetTimesheetReportResponseObject, error) {

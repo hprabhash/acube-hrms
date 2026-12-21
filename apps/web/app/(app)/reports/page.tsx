@@ -29,13 +29,21 @@ export default async function ReportsPage() {
     can("projects.master.view")
   )
     available.push("timesheets");
+  // Z-26e (D-18 (6)): claims billable to a client project, read with the billing code (the API
+  // needs it in all branches).
+  if (
+    can("employees.directory.view") &&
+    can("projects.master.view") &&
+    can("projects.billing.view")
+  )
+    available.push("billable_expenses");
   return (
     <>
       <AppHeader title="Reports" />
       <PageMain>
         <PageHeader
           title="Reports"
-          description="Headcount, joiners and leavers, leave, attendance and timesheet hours, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it. Payroll, asset and help desk reports are not built yet."
+          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and billable expenses, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it. Payroll, asset and help desk reports are not built yet."
           actions={
             can("reports.view") ? (
               <Link href="/reports/saved" className={buttonClass}>

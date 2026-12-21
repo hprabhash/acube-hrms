@@ -30,6 +30,7 @@ import {
   LeaveResult,
   MovementResult,
   TimesheetResult,
+  BillableExpenseResult,
   TITLES,
 } from "./reports";
 import { SaveReportDialog } from "./save-report-dialog";
@@ -390,6 +391,8 @@ function RunView({ api, s, exportButton }: { api: ApiClient; s: SavedReport; exp
         <AttendanceResult r={r.attendance} exportButton={exportButton} />
       ) : r.timesheets ? (
         <TimesheetResult r={r.timesheets} exportButton={exportButton} />
+      ) : r.billableExpenses ? (
+        <BillableExpenseResult r={r.billableExpenses} exportButton={exportButton} />
       ) : null}
     </div>
   );

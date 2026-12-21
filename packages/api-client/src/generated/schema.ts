@@ -7693,6 +7693,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/billable-expenses": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Billable expenses by project
+         * @description Expense claims marked billable to a client project, by client and project, for expense dates in the period (Z-26e; owner decision D-18 (6)): verified by payroll, and still waiting with the approver or payroll; rejected and withdrawn claims are left out. No invoicing. Needs reports.view, employees.directory.view, projects.master.view and all-branch projects.billing.view (the code that reads project income, D-26 (8)); counts only people the grants cover.
+         */
+        readonly get: operations["getBillableExpenseReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/exports": {
         readonly parameters: {
             readonly query?: never;
@@ -10041,6 +10061,24 @@ export type components = {
             readonly ifsc: string;
             /** @default false */
             readonly makePrimary?: boolean;
+        };
+        /** @description Expense claims billable to a client project (Z-26e; owner decision D-18 (6)), by client and project, for expense dates in the period. Not an invoice: nothing is billed from it. */
+        readonly BillableExpenseReport: {
+            /** Format: date */
+            readonly from: string;
+            readonly rows: readonly components["schemas"]["BillableExpenseReportRow"][];
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly BillableExpenseReportRow: {
+            readonly claims: number;
+            readonly client: components["schemas"]["NamedRef"];
+            readonly people: number;
+            readonly project: components["schemas"]["NamedRef"];
+            /** @description Claims payroll verified (paid, or paid with the next salary). */
+            readonly verified: components["schemas"]["Rupees"];
+            /** @description Claims still with the approver or payroll. */
+            readonly waiting: components["schemas"]["Rupees"];
         };
         /** @enum {string} */
         readonly BloodGroup: "A+" | "A-" | "B+" | "B-" | "AB+" | "AB-" | "O+" | "O-";
@@ -15173,10 +15211,10 @@ export type components = {
             readonly to?: string | null;
         };
         /**
-         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
          * @enum {string}
          */
-        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets";
+        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses";
         /**
          * @description A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
          * @enum {string}
@@ -15185,6 +15223,7 @@ export type components = {
         /** @description The saved report run now under the caller's own permissions; only its report's field is set. */
         readonly SavedReportRun: {
             readonly attendance: components["schemas"]["AttendanceReport"] | null;
+            readonly billableExpenses: components["schemas"]["BillableExpenseReport"] | null;
             /** Format: date */
             readonly from: string;
             readonly headcount: components["schemas"]["HeadcountReport"] | null;
@@ -46313,6 +46352,65 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getBillableExpenseReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Billable expenses. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-11-01",
+                     *       "to": "2026-11-30",
+                     *       "rows": [
+                     *         {
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "verified": "1200.00",
+                     *           "waiting": "750.00",
+                     *           "claims": 3,
+                     *           "people": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BillableExpenseReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly exportReport: {
         readonly parameters: {
             readonly query?: never;
@@ -47018,7 +47116,8 @@ export interface operations {
                      *       "movement": null,
                      *       "leave": null,
                      *       "attendance": null,
-                     *       "timesheets": null
+                     *       "timesheets": null,
+                     *       "billableExpenses": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SavedReportRun"];

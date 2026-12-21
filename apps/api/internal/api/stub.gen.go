@@ -1776,6 +1776,10 @@ func (Unserved) GetAttendanceReport(context.Context, GetAttendanceReportRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetBillableExpenseReport(context.Context, GetBillableExpenseReportRequestObject) (GetBillableExpenseReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportReport(context.Context, ExportReportRequestObject) (ExportReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }

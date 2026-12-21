@@ -1339,3 +1339,15 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - A removal is final; the claim keeps one bill. A removed file cannot be attached to another claim (UNIQUE file_id), as before.
 - **What still reads removed bills.** File download rights (they keep the record readable to those who could read it); the claim's bills list leaves them out.
 - **RED.** db test 176 failed on the missing column; the integration test got 404s for the missing route; the 2 vitest tests failed on the missing control.
+
+## Z-26e: billable-expenses report (IMP-281), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Access.**
+  - The definer function returns rows only to a bound user with all-branch projects.billing.view. The API also refuses a branch-only holder with 403, so an empty report never stands in for a refusal.
+  - The people CTE limits rows to the employees the viewer's reports.view covers.
+  - Tenant: the function filters on the bound company.
+  - db test 177 covers a branch-only billing viewer, payroll, the claimant, another company and the owner.
+- **Exposure.** Rows are aggregates per client and project: amounts, number of claims and of people. No employee, purpose or bill is shown.
+- **Money.** Sums are numeric, formatted as numeric(14,2) strings; the web adds them in paise (BigInt). No floating point.
+- **Process.** The Go integration test was written after the handler and never seen red; IMP-281 records this, and the red-first evidence is db test 177 and the vitest test.

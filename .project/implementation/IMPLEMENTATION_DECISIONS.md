@@ -7308,3 +7308,24 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
 - **Tests.**
   - db test 176 (red without 00156); the integration test TestABillIsRemovedUntilTheApproverActs; 2 vitest tests.
   - Test 102's "nor removed" assertion (an owner DELETE fails with P0001) still holds, because a delete is still refused with the same code.
+
+## IMP-281: Z-26e, the billable-expenses report; DECIDED
+
+- **Owner decision D-18 (6) (2026-12-20); KL-106.**
+  - A claim is marked billable by choosing a client project on it (IMP-111, already built; the employee may choose only a project they are assigned to).
+  - Billable claims appear in a new report, **Billable expenses** (`GET /reports/billable-expenses`), by client and project. Nothing is invoiced.
+- **What it counts.**
+  - Claims with a project whose expense date falls in the period.
+  - Two columns: **verified** (by payroll: paid, or paid with the next salary) and **waiting** (with the approver or payroll). Rejected, withdrawn and sent-back claims are left out.
+  - Also the number of claims and of people.
+  - Only the people the viewer's reports.view covers, as in every report.
+- **Who (engineering default).**
+  - reports.view, the directory, projects.master.view, and **projects.billing.view in all branches**: the code that reads project income (D-26 (8)), which is read company-wide only (00022).
+  - Billing viewers cannot otherwise read claims, so `app.billable_expense_claims` (migration 00157, a definer function) gives them the project-linked claims of the period, and nothing to anyone else. A branch-only billing viewer is refused (403).
+- **Reused.** The table exports through the report export (D-08, reports.export) as `billable-expenses-{from}-to-{to}.csv`. A saved report may be this report (saved_reports.report_key `billable_expenses`), so it can be shared and scheduled like the others.
+- **Beside income.** Z-36 (D-26 (7)) shows the same figures beside project income, without adding them to it.
+- **Tests.**
+  - db test 177 (red without 00157: 42883).
+  - The Go integration test TestBillableExpenses: it was written after the handler, so it was never seen red. Its red-first evidence is the db test.
+  - A vitest test (red, then green).
+  - The saved-report, export, contract and catalogue tests pass.

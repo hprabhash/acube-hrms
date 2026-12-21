@@ -4,9 +4,10 @@
 # company, by email with a link and never the figures, once the company sends email (IMP-172).
 SavedReportKey:
   type: string
-  enum: [headcount, movement, leave, attendance, timesheets]
+  enum: [headcount, movement, leave, attendance, timesheets, billable_expenses]
   description: >-
-    The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours.
+    The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours
+    or billable expenses (Z-26e).
     Each also needs its module's read codes when it is run (RPT-001).
 SavedReportPeriod:
   type: string
@@ -217,7 +218,7 @@ SavedReports:
 SavedReportRun:
   type: object
   additionalProperties: false
-  required: [savedReport, from, to, headcount, movement, leave, attendance, timesheets]
+  required: [savedReport, from, to, headcount, movement, leave, attendance, timesheets, billableExpenses]
   description: The saved report run now under the caller's own permissions; only its report's field is set.
   properties:
     savedReport:
@@ -248,6 +249,10 @@ SavedReportRun:
     timesheets:
       oneOf:
         - $ref: "./reports.yaml#/TimesheetReport"
+        - type: "null"
+    billableExpenses:
+      oneOf:
+        - $ref: "./reports.yaml#/BillableExpenseReport"
         - type: "null"
 SavedReportExport:
   type: object

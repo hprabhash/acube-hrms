@@ -234,6 +234,45 @@ timesheet-hours:
                   awaitingHours: 16
                   people: 3
 
+billable-expenses:
+  get:
+    operationId: getBillableExpenseReport
+    tags: [Reports]
+    summary: Billable expenses by project
+    description: >-
+      Expense claims marked billable to a client project, by client and project, for expense dates in
+      the period (Z-26e; owner decision D-18 (6)): verified by payroll, and still waiting with the
+      approver or payroll; rejected and withdrawn claims are left out. No invoicing. Needs reports.view,
+      employees.directory.view, projects.master.view and all-branch projects.billing.view (the code
+      that reads project income, D-26 (8)); counts only people the grants cover.
+    x-acube-authorization:
+      permission: reports.view
+      scopes: [branch, all]
+      resourceCheck: Also employees.directory.view, projects.master.view and all-branch projects.billing.view; people the grants cover.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters: [*from, *to, *branchId, *departmentId]
+    responses:
+      <<: *guarded
+      "200":
+        description: Billable expenses.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reports.yaml#/BillableExpenseReport"
+            example:
+              from: "2026-11-01"
+              to: "2026-11-30"
+              rows:
+                - client: { id: "00000000-0000-7000-8000-0000000000a7", code: "CL1", name: "Client CL1" }
+                  project: { id: "00000000-0000-7000-8000-0000000000a8", code: "P1", name: "Project P1" }
+                  verified: "1200.00"
+                  waiting: "750.00"
+                  claims: 3
+                  people: 1
+
 exports:
   post:
     operationId: exportReport

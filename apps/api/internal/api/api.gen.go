@@ -4133,17 +4133,20 @@ func (e SafeguardItem) Valid() bool {
 
 // Defines values for SavedReportKey.
 const (
-	SavedReportKeyAttendance SavedReportKey = "attendance"
-	SavedReportKeyHeadcount  SavedReportKey = "headcount"
-	SavedReportKeyLeave      SavedReportKey = "leave"
-	SavedReportKeyMovement   SavedReportKey = "movement"
-	SavedReportKeyTimesheets SavedReportKey = "timesheets"
+	SavedReportKeyAttendance       SavedReportKey = "attendance"
+	SavedReportKeyBillableExpenses SavedReportKey = "billable_expenses"
+	SavedReportKeyHeadcount        SavedReportKey = "headcount"
+	SavedReportKeyLeave            SavedReportKey = "leave"
+	SavedReportKeyMovement         SavedReportKey = "movement"
+	SavedReportKeyTimesheets       SavedReportKey = "timesheets"
 )
 
 // Valid indicates whether the value is a known member of the SavedReportKey enum.
 func (e SavedReportKey) Valid() bool {
 	switch e {
 	case SavedReportKeyAttendance:
+		return true
+	case SavedReportKeyBillableExpenses:
 		return true
 	case SavedReportKeyHeadcount:
 		return true
@@ -6785,6 +6788,27 @@ type BankChangeInput struct {
 	BranchName    *string     `json:"branchName,omitempty"`
 	Ifsc          string      `json:"ifsc"`
 	MakePrimary   *bool       `json:"makePrimary,omitempty"`
+}
+
+// BillableExpenseReport Expense claims billable to a client project (Z-26e; owner decision D-18 (6)), by client and project, for expense dates in the period. Not an invoice: nothing is billed from it.
+type BillableExpenseReport struct {
+	From openapi_types.Date         `json:"from"`
+	Rows []BillableExpenseReportRow `json:"rows"`
+	To   openapi_types.Date         `json:"to"`
+}
+
+// BillableExpenseReportRow defines model for BillableExpenseReportRow.
+type BillableExpenseReportRow struct {
+	Claims  int      `json:"claims"`
+	Client  NamedRef `json:"client"`
+	People  int      `json:"people"`
+	Project NamedRef `json:"project"`
+
+	// Verified Claims payroll verified (paid, or paid with the next salary).
+	Verified Rupees `json:"verified"`
+
+	// Waiting Claims still with the approver or payroll.
+	Waiting Rupees `json:"waiting"`
 }
 
 // BloodGroup defines model for BloodGroup.
@@ -12689,7 +12713,7 @@ type ReportExportRequest struct {
 	// From First day of the period; not for headcount.
 	From *openapi_types.Date `json:"from,omitempty"`
 
-	// Report The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+	// Report The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
 	Report SavedReportKey `json:"report"`
 
 	// To Last day of the period, or headcount's day.
@@ -13432,7 +13456,7 @@ type SavedReport struct {
 	// Period A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
 	Period SavedReportPeriod `json:"period"`
 
-	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
 	ReportKey SavedReportKey  `json:"reportKey"`
 	Schedule  *ReportSchedule `json:"schedule"`
 
@@ -13476,7 +13500,7 @@ type SavedReportInput struct {
 	// Period A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
 	Period SavedReportPeriod `json:"period"`
 
-	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+	// ReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
 	ReportKey SavedReportKey `json:"reportKey"`
 
 	// SharedRoleIds Roles of the company whose holders (with reports.view) may open it. None by default.
@@ -13486,7 +13510,7 @@ type SavedReportInput struct {
 	To *openapi_types.Date `json:"to"`
 }
 
-// SavedReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance or timesheet hours. Each also needs its module's read codes when it is run (RPT-001).
+// SavedReportKey The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours or billable expenses (Z-26e). Each also needs its module's read codes when it is run (RPT-001).
 type SavedReportKey string
 
 // SavedReportPeriod A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
@@ -13494,13 +13518,14 @@ type SavedReportPeriod string
 
 // SavedReportRun The saved report run now under the caller's own permissions; only its report's field is set.
 type SavedReportRun struct {
-	Attendance  *AttendanceReport  `json:"attendance"`
-	From        openapi_types.Date `json:"from"`
-	Headcount   *HeadcountReport   `json:"headcount"`
-	Leave       *LeaveReport       `json:"leave"`
-	Movement    *MovementReport    `json:"movement"`
-	SavedReport SavedReport        `json:"savedReport"`
-	Timesheets  *TimesheetReport   `json:"timesheets"`
+	Attendance       *AttendanceReport      `json:"attendance"`
+	BillableExpenses *BillableExpenseReport `json:"billableExpenses"`
+	From             openapi_types.Date     `json:"from"`
+	Headcount        *HeadcountReport       `json:"headcount"`
+	Leave            *LeaveReport           `json:"leave"`
+	Movement         *MovementReport        `json:"movement"`
+	SavedReport      SavedReport            `json:"savedReport"`
+	Timesheets       *TimesheetReport       `json:"timesheets"`
 
 	// To The period's last day (headcount counts on it).
 	To openapi_types.Date `json:"to"`
@@ -17092,6 +17117,21 @@ type GetAttendanceReportParams struct {
 	DepartmentId *openapi_types.UUID `form:"departmentId,omitempty" json:"departmentId,omitempty"`
 }
 
+// GetBillableExpenseReportParams defines parameters for GetBillableExpenseReport.
+type GetBillableExpenseReportParams struct {
+	// From First day of the period.
+	From openapi_types.Date `form:"from" json:"from"`
+
+	// To Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).
+	To openapi_types.Date `form:"to" json:"to"`
+
+	// BranchId Only people in this branch, by their position on the last day of the period.
+	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+
+	// DepartmentId Only people in this department, by their position on the last day of the period.
+	DepartmentId *openapi_types.UUID `form:"departmentId,omitempty" json:"departmentId,omitempty"`
+}
+
 // GetHeadcountReportParams defines parameters for GetHeadcountReport.
 type GetHeadcountReportParams struct {
 	// On The day to count.
@@ -19608,6 +19648,9 @@ type ServerInterface interface {
 	// GetAttendanceReport Attendance by branch and department
 	// (GET /reports/attendance)
 	GetAttendanceReport(w http.ResponseWriter, r *http.Request, params GetAttendanceReportParams)
+	// GetBillableExpenseReport Billable expenses by project
+	// (GET /reports/billable-expenses)
+	GetBillableExpenseReport(w http.ResponseWriter, r *http.Request, params GetBillableExpenseReportParams)
 	// ExportReport Export a report's table as CSV
 	// (POST /reports/exports)
 	ExportReport(w http.ResponseWriter, r *http.Request)
@@ -22463,6 +22506,12 @@ func (_ Unimplemented) ListProjectRatesOn(w http.ResponseWriter, r *http.Request
 // GetAttendanceReport Attendance by branch and department
 // (GET /reports/attendance)
 func (_ Unimplemented) GetAttendanceReport(w http.ResponseWriter, r *http.Request, params GetAttendanceReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetBillableExpenseReport Billable expenses by project
+// (GET /reports/billable-expenses)
+func (_ Unimplemented) GetBillableExpenseReport(w http.ResponseWriter, r *http.Request, params GetBillableExpenseReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37079,6 +37128,78 @@ func (siw *ServerInterfaceWrapper) GetAttendanceReport(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetBillableExpenseReport operation middleware
+func (siw *ServerInterfaceWrapper) GetBillableExpenseReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBillableExpenseReportParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "departmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "departmentId", r.URL.Query(), &params.DepartmentId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "departmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "departmentId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBillableExpenseReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportReport operation middleware
 func (siw *ServerInterfaceWrapper) ExportReport(w http.ResponseWriter, r *http.Request) {
 
@@ -39891,6 +40012,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/reports/timesheet-hours", wrapper.GetTimesheetReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/reports/billable-expenses", wrapper.GetBillableExpenseReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/reports/exports", wrapper.ExportReport)
@@ -133236,6 +133360,198 @@ func (response GetAttendanceReportdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type GetBillableExpenseReportRequestObject struct {
+	Params GetBillableExpenseReportParams
+}
+
+type GetBillableExpenseReportResponseObject interface {
+	VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error
+}
+
+type GetBillableExpenseReport200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetBillableExpenseReport200JSONResponse struct {
+	Body    BillableExpenseReport
+	Headers GetBillableExpenseReport200ResponseHeaders
+}
+
+func (response GetBillableExpenseReport200JSONResponse) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillableExpenseReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetBillableExpenseReport401ApplicationProblemPlusJSONResponse) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillableExpenseReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetBillableExpenseReport403ApplicationProblemPlusJSONResponse) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillableExpenseReport422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetBillableExpenseReport422ApplicationProblemPlusJSONResponse) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillableExpenseReport429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetBillableExpenseReport429ApplicationProblemPlusJSONResponse) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillableExpenseReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetBillableExpenseReportdefaultApplicationProblemPlusJSONResponse) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportReportRequestObject struct {
 	Body *ExportReportJSONRequestBody
 }
@@ -148924,6 +149240,9 @@ type StrictServerInterface interface {
 	// GetAttendanceReport Attendance by branch and department
 	// (GET /reports/attendance)
 	GetAttendanceReport(ctx context.Context, request GetAttendanceReportRequestObject) (GetAttendanceReportResponseObject, error)
+	// GetBillableExpenseReport Billable expenses by project
+	// (GET /reports/billable-expenses)
+	GetBillableExpenseReport(ctx context.Context, request GetBillableExpenseReportRequestObject) (GetBillableExpenseReportResponseObject, error)
 	// ExportReport Export a report's table as CSV
 	// (POST /reports/exports)
 	ExportReport(ctx context.Context, request ExportReportRequestObject) (ExportReportResponseObject, error)
@@ -161782,6 +162101,32 @@ func (sh *strictHandler) GetAttendanceReport(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAttendanceReportResponseObject); ok {
 		if err := validResponse.VisitGetAttendanceReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBillableExpenseReport operation middleware
+func (sh *strictHandler) GetBillableExpenseReport(w http.ResponseWriter, r *http.Request, params GetBillableExpenseReportParams) {
+	var request GetBillableExpenseReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBillableExpenseReport(ctx, request.(GetBillableExpenseReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBillableExpenseReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBillableExpenseReportResponseObject); ok {
+		if err := validResponse.VisitGetBillableExpenseReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

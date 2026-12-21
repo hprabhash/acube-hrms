@@ -642,6 +642,10 @@ func run(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (ap
 		r, err := timesheetsOf(ctx, tx, from, to, sc)
 		out.Timesheets = &r
 		return out, err
+	case api.SavedReportKeyBillableExpenses:
+		r, err := billableExpensesOf(ctx, tx, from, to, sc)
+		out.BillableExpenses = &r
+		return out, err
 	}
 	return out, fmt.Errorf("reports: unknown saved report %q", s.ReportKey)
 }
@@ -704,6 +708,11 @@ func Table(r api.SavedReportRun) ([]string, [][]string) {
 			rows = append(rows, []string{x.Client.Name, x.Project.Name, num(x.ApprovedHours), num(x.AwaitingHours), strconv.Itoa(x.People)})
 		}
 		return []string{"Client", "Project", "Approved hours", "Waiting hours", "People"}, rows
+	case r.BillableExpenses != nil:
+		for _, x := range r.BillableExpenses.Rows {
+			rows = append(rows, []string{x.Client.Name, x.Project.Name, x.Verified, x.Waiting, strconv.Itoa(x.Claims), strconv.Itoa(x.People)})
+		}
+		return []string{"Client", "Project", "Verified (Rs)", "Waiting (Rs)", "Claims", "People"}, rows
 	}
 	return []string{}, rows
 }
@@ -717,7 +726,8 @@ func exportName(r api.SavedReportRun) string {
 		return "headcount-" + r.To.Format("2006-01-02") + ".csv"
 	}
 	names := map[api.SavedReportKey]string{api.SavedReportKeyMovement: "joiners-leavers", api.SavedReportKeyLeave: "leave",
-		api.SavedReportKeyAttendance: "attendance", api.SavedReportKeyTimesheets: "timesheet-hours"}
+		api.SavedReportKeyAttendance: "attendance", api.SavedReportKeyTimesheets: "timesheet-hours",
+		api.SavedReportKeyBillableExpenses: "billable-expenses"}
 	return names[r.SavedReport.ReportKey] + "-" + r.From.Format("2006-01-02") + "-to-" + r.To.Format("2006-01-02") + ".csv"
 }
 
@@ -837,6 +847,10 @@ func runPeriod(ctx context.Context, tx db.Tx, r *api.SavedReportRun, sc scope) e
 		var x api.TimesheetReport
 		x, err = timesheetsOf(ctx, tx, r.From, r.To, sc)
 		r.Timesheets = &x
+	case api.SavedReportKeyBillableExpenses:
+		var x api.BillableExpenseReport
+		x, err = billableExpensesOf(ctx, tx, r.From, r.To, sc)
+		r.BillableExpenses = &x
 	default:
 		err = fmt.Errorf("reports: unknown report %q", r.SavedReport.ReportKey)
 	}

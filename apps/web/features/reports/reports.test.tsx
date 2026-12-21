@@ -97,6 +97,24 @@ function api(exportReply: [number, unknown?] = [200, { exportId: "x1", fileId: "
           ],
         },
       ];
+    if (c.url === "/reports/billable-expenses")
+      return [
+        200,
+        {
+          from: "2026-01-01",
+          to: "2026-12-12",
+          rows: [
+            {
+              client: { id: "c1", code: "KAV", name: "Kaveri Retail" },
+              project: { id: "p1", code: "POS", name: "POS Modernisation" },
+              verified: "12400.00",
+              waiting: "750.50",
+              claims: 5,
+              people: 2,
+            },
+          ],
+        },
+      ];
     return [500];
   });
 }
@@ -205,6 +223,31 @@ describe("Reports", () => {
         name: "Timesheet hours: 120.5 h approved",
       }),
     ).toBeTruthy();
+  });
+
+  // Z-26e (owner decision D-18 (6)): claims billable to a client project; no invoicing.
+  it("lists billable expenses by project, verified and waiting apart", async () => {
+    const { api: a, calls } = api();
+    render(
+      <Reports
+        api={a}
+        today="2026-12-12"
+        available={["timesheets", "billable_expenses"]}
+      />,
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Billable expenses" }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Billable expenses: ₹12,400 verified",
+      }),
+    ).toBeTruthy();
+    const table = screen.getByRole("table", { name: "Billable expenses by project" });
+    expect(within(table).getByText("POS Modernisation")).toBeTruthy();
+    expect(table.textContent).toContain("₹750.50");
+    expect(screen.getByText(/Nothing is invoiced from them/)).toBeTruthy();
+    expect(calls.some((c) => c.url === "/reports/billable-expenses")).toBe(true);
   });
 
   it("says so when no report is open to the viewer", () => {

@@ -271,6 +271,7 @@ saved-report-run:
               leave: null
               attendance: null
               timesheets: null
+              billableExpenses: null
       "404": *r404
 
 saved-report-export:

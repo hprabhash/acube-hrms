@@ -34,6 +34,7 @@ import {
   num,
   periodProblem,
   timesheetHours,
+  billableExpenses,
   exportReport,
   type AttendanceReport,
   type HeadcountReport,
@@ -42,17 +43,20 @@ import {
   type Period,
   type Scope,
   type TimesheetReport,
+  type BillableExpenseReport,
 } from "./reports-client";
+import { money, paise, rupees } from "@/features/payroll/payroll-logic";
 import { SaveReportDialog } from "./save-report-dialog";
 
 export type ReportId =
-  "headcount" | "movement" | "leave" | "attendance" | "timesheets";
+  "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses";
 export const TITLES: Record<ReportId, string> = {
   headcount: "Headcount",
   movement: "Joiners and leavers",
   leave: "Leave",
   attendance: "Attendance",
   timesheets: "Timesheet hours",
+  billable_expenses: "Billable expenses",
 };
 
 function Bar({ value, max }: { value: number; max: number }) {
@@ -294,8 +298,10 @@ export function Reports({
         <LeaveView api={api} period={period} exportFor={exportFor} />
       ) : tab === "attendance" ? (
         <AttendanceView api={api} period={period} exportFor={exportFor} />
-      ) : (
+      ) : tab === "timesheets" ? (
         <TimesheetView api={api} period={period} exportFor={exportFor} />
+      ) : (
+        <BillableExpenseView api={api} period={period} exportFor={exportFor} />
       )}
       {saving && (
         <SaveReportDialog
@@ -726,6 +732,70 @@ export function TimesheetResult({ r, exportButton }: Shown<TimesheetReport>) {
               cell: (x) => `${num(x.awaitingHours)} h`,
               numeric: true,
             },
+            { head: "People", cell: (x) => num(x.people), numeric: true },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+function BillableExpenseView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
+  const [state, reload] = useLoad(
+    () => billableExpenses(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const rows = Array.from(state.data.rows);
+  return (
+    <BillableExpenseResult
+      r={state.data}
+      exportButton={
+        rows.length > 0 && (
+          exportFor?.({ report: "billable_expenses", ...period })
+        )
+      }
+    />
+  );
+}
+
+/** Rupees as a whole number of paise, for the bars. */
+const asNumber = (v: string) => Number(paise(v));
+
+export function BillableExpenseResult({ r, exportButton }: Shown<BillableExpenseReport>) {
+  const rows = Array.from(r.rows);
+  const verified = rows.reduce((n, x) => n + paise(x.verified), 0n);
+  return (
+    <ReportCard
+      title={`Billable expenses: ${money(rupees(verified))} verified`}
+      note="Expense claims marked billable to a client project, by the day of the expense: verified by payroll, and still with the approver or payroll. Nothing is invoiced from them."
+      exportButton={exportButton}
+    >
+      {rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No billable expenses">
+            No claim billable to a client project falls in this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Billable expenses by project"
+          rows={rows}
+          measure={(x) => asNumber(x.verified)}
+          columns={[
+            { head: "Client", cell: (x) => x.client.name },
+            {
+              head: "Project",
+              cell: (x) => (
+                <span className="font-medium text-ac-fg">{x.project.name}</span>
+              ),
+            },
+            { head: "Verified", cell: (x) => money(x.verified), numeric: true },
+            { head: "Waiting", cell: (x) => money(x.waiting), numeric: true },
+            { head: "Claims", cell: (x) => num(x.claims), numeric: true },
             { head: "People", cell: (x) => num(x.people), numeric: true },
           ]}
         />

@@ -8,6 +8,7 @@ export type MovementReport = Schemas["MovementReport"];
 export type LeaveReport = Schemas["LeaveReport"];
 export type AttendanceReport = Schemas["AttendanceReport"];
 export type TimesheetReport = Schemas["TimesheetReport"];
+export type BillableExpenseReport = Schemas["BillableExpenseReport"];
 
 export type Scope = { branchId?: string; departmentId?: string };
 export type Period = Scope & { from: string; to: string };
@@ -42,6 +43,14 @@ export const attendance = (api: ApiClient, p: Period) =>
 export const timesheetHours = (api: ApiClient, p: Period) =>
   call<TimesheetReport>(() =>
     api.GET("/reports/timesheet-hours", {
+      params: { query: { from: p.from, to: p.to, ...scope(p) } },
+    }),
+  );
+
+/** Z-26e (D-18 (6)): claims billable to a client project, by client and project. */
+export const billableExpenses = (api: ApiClient, p: Period) =>
+  call<BillableExpenseReport>(() =>
+    api.GET("/reports/billable-expenses", {
       params: { query: { from: p.from, to: p.to, ...scope(p) } },
     }),
   );
