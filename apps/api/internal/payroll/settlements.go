@@ -1151,7 +1151,12 @@ func (h *Handlers) GetSettlementStatementPdf(ctx context.Context, req api.GetSet
 		if err != nil {
 			return err
 		}
-		body, name = settlementdoc.StatementPDF(company, s, legal, time.Now())
+		// Z-27e: the logo of the legal details the approval recorded.
+		logo, err := legaldetails.Image(ctx, tx, h.Store, legal.LogoFileID)
+		if err != nil {
+			return err
+		}
+		body, name = settlementdoc.StatementOn(logo, company, s, legal, time.Now())
 		return audit(ctx, tx, b, "settlement.statement_downloaded", "payroll_run", req.RunId.String())
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {

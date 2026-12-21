@@ -430,7 +430,7 @@ export function interviewErrors(
   return e;
 }
 
-export type SettingsDraft = { probation: string; confirmed: string };
+export type SettingsDraft = { probation: string; confirmed: string; relieving?: string; service?: string };
 export function settingsErrors(
   d: SettingsDraft,
 ): Partial<Record<keyof SettingsDraft, string>> {
@@ -439,6 +439,10 @@ export function settingsErrors(
     const v = d[k].trim();
     if (!/^\d+$/.test(v) || Number(v) > 365)
       e[k] = "Enter whole days from 0 to 365.";
+  }
+  for (const k of ["relieving", "service"] as const) {
+    const msg = d[k] === undefined ? undefined : letterError(d[k]);
+    if (msg) e[k] = msg;
   }
   return e;
 }
@@ -476,3 +480,25 @@ export function exitRefusal(f: Fail): string {
 }
 
 export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+// ---- Letter wording (Z-27e; owner decision D-14 (4)), as the API checks it ----
+
+export const LETTER_PLACEHOLDERS = ["name", "code", "designation", "company", "joined", "lwd"] as const;
+const PLACEHOLDER_LIST = "{name}, {code}, {designation}, {company}, {joined} or {lwd}";
+// eslint-disable-next-line no-control-regex
+const LETTER_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
+
+/** The letter as stored: line breaks as \n, trimmed. */
+export const letterText = (typed: string) => typed.replace(/\r\n?/g, "\n").trim();
+
+/** Why a letter's wording is refused, or undefined. */
+export function letterError(typed: string): string | undefined {
+  const t = letterText(typed);
+  if (!t) return "Write the letter, or use the built-in wording.";
+  if (Array.from(t).length > 4000) return "Keep the letter to 4,000 characters.";
+  if (LETTER_CONTROL.test(t)) return "Remove tabs and other control characters; use line breaks only.";
+  for (const m of t.matchAll(/\{([^{}]*)\}/g))
+    if (!(LETTER_PLACEHOLDERS as readonly string[]).includes(m[1]!)) return `"${m[0]}" is not a placeholder. Use ${PLACEHOLDER_LIST}.`;
+  if (/[{}]/.test(t.replace(/\{[^{}]*\}/g, ""))) return "Use braces only around a placeholder.";
+  return undefined;
+}

@@ -2931,6 +2931,9 @@ Object.assign(LISTS, {
     shopsActRegistration: null,
     signatoryName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
     signatoryDesignation: "Director",
+    // Z-27e: no letterhead images yet.
+    logoFileId: null,
+    signatureFileId: null,
     detailsVersion: 2,
     source: "Owner decision 2026-12-16 (item 28): entered by the org admin; formats checked only, not verified (BR-ORG-002)",
     effectiveFrom: "2026-12-16",
@@ -3506,7 +3509,21 @@ const EX_MINE = {
   exit: exDetail(exRow(102, "Divya Natarajan", { id: "01937000-0000-7000-8000-0000000f1102" }), false),
   terms: EX_TERMS,
 };
-const EX_SETTINGS = { noticeDaysProbation: 30, noticeDaysConfirmed: 60, noticeRecoveryTypes: ["resignation"], isDefault: true, source: EX_TERMS.source, version: '"0"' };
+const EX_SETTINGS = {
+  noticeDaysProbation: 30,
+  noticeDaysConfirmed: 60,
+  noticeRecoveryTypes: ["resignation"],
+  // Z-27e: the built-in letter wording, as the API gives it.
+  relievingLetter: null,
+  serviceCertificate: null,
+  defaultRelievingLetter:
+    "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well.",
+  defaultServiceCertificate:
+    "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
+  isDefault: true,
+  source: EX_TERMS.source,
+  version: '"0"',
+};
 // ---- Full-and-final settlements (IMP-125, IMP-126b): Zoë's computed and awaiting approval, with a
 // gratuity review and a receivable; Lalitha's approved, with crore-scale gratuity and both due dates
 // overdue; Om's paid. Two exits are ready to settle, one with the longest name. Amounts are fictional.

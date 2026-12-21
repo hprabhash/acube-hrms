@@ -270,13 +270,22 @@ ExitInterviewInput:
         - type: "null"
 ExitSettings:
   type: object
-  required: [noticeDaysProbation, noticeDaysConfirmed, noticeRecoveryTypes, isDefault, source, version]
+  required: [noticeDaysProbation, noticeDaysConfirmed, noticeRecoveryTypes, relievingLetter, serviceCertificate, defaultRelievingLetter,
+    defaultServiceCertificate, isDefault, source, version]
   properties:
     noticeDaysProbation: { type: integer }
     noticeDaysConfirmed: { type: integer }
     noticeRecoveryTypes:
       type: array
       items: { $ref: "#/ExitSeparationType" }
+    relievingLetter:
+      type: [string, "null"]
+      description: The company's relieving letter wording (Z-27e, D-14 (4)); null uses defaultRelievingLetter.
+    serviceCertificate:
+      type: [string, "null"]
+      description: The company's service certificate wording; null uses defaultServiceCertificate.
+    defaultRelievingLetter: { type: string, description: "The built-in relieving letter wording, with its placeholders." }
+    defaultServiceCertificate: { type: string, description: "The built-in service certificate wording, with its placeholders." }
     isDefault: { type: boolean, description: The company has saved none; the provisional defaults apply. }
     source: { type: string }
     version: { $ref: "./common.yaml#/schemas/Version" }
@@ -291,3 +300,15 @@ ExitSettingsInput:
       type: array
       maxItems: 7
       items: { $ref: "#/ExitSeparationType" }
+    relievingLetter:
+      type: string
+      maxLength: 4000
+      description: &letterText >-
+        A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the
+        placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent
+        keeps the current wording; an empty string returns to the built-in one. The letterhead, date,
+        title and signature are added around it.
+    serviceCertificate:
+      type: string
+      maxLength: 4000
+      description: *letterText

@@ -105,7 +105,11 @@ func (h *Handlers) GetExitSettlementStatementPdf(ctx context.Context, req api.Ge
 		if err != nil {
 			return err
 		}
-		body, name = settlementdoc.StatementPDF(company, s, legal, time.Now())
+		logo, err := legaldetails.Image(ctx, tx, h.Store, legal.LogoFileID)
+		if err != nil {
+			return err
+		}
+		body, name = settlementdoc.StatementOn(logo, company, s, legal, time.Now())
 		return db.RecordAudit(ctx, tx, b, "settlement.statement_downloaded", "payroll_run", s.RunId.String(), httpx.RequestIDFrom(ctx))
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -159,7 +163,12 @@ func (h *Handlers) GetExitLetterPdf(ctx context.Context, req api.GetExitLetterPd
 		if x.Designation != nil {
 			designation = x.Designation.Name
 		}
-		body, name = letterPDF(req.Letter, company, legal, x.Employee, designation, joined, x.FinalLastWorkingDay.Time, now)
+		// Z-27e: the company's wording and letterhead images.
+		lh, err := h.letterhead(ctx, tx, req.Letter, legal)
+		if err != nil {
+			return err
+		}
+		body, name = letterOn(lh, req.Letter, company, legal, x.Employee, designation, joined, x.FinalLastWorkingDay.Time, now)
 		return auditDetails(ctx, tx, b, "exit.letter_downloaded", req.ExitId.String(), map[string]string{"letter": string(req.Letter)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -172,10 +181,28 @@ func (h *Handlers) GetExitLetterPdf(ctx context.Context, req api.GetExitLetterPd
 
 // letterPDF draws a letter on one A4 page.
 func letterPDF(letter api.ExitLetter, company string, legal legaldetails.Details, who api.PersonRef, designation string, joined, lwd, issued time.Time) ([]byte, string) {
+	return letterOn(letterhead{}, letter, company, legal, who, designation, joined, lwd, issued)
+}
+
+// letterhead is what the company sets for its letters (Z-27e; owner decision D-14 (4)): the wording
+// (empty for the built-in one), the logo and the signatory's signature (nil when not set).
+type letterhead struct {
+	wording         string
+	logo, signature *pdf.Image
+}
+
+// letterOn draws a letter on the company's letterhead.
+func letterOn(lh letterhead, letter api.ExitLetter, company string, legal legaldetails.Details, who api.PersonRef, designation string, joined, lwd, issued time.Time) ([]byte, string) {
 	const left, right = 64.0, pdf.PageWidth - 64
 	top := 72.0
 	d := pdf.New()
 	d.Page()
+	// Z-27e: the logo above the company's name.
+	if lh.logo != nil {
+		w, h := lh.logo.Fit(160, 48)
+		d.Image(left, 36, w, h, lh.logo)
+		top = 36 + h + 22
+	}
 	d.Gray(0.42)
 	d.Text(left, top, 9, true, strings.ToUpper(company))
 	// IMP-174: the registered name and office under the company's name, "Not set" until entered.
@@ -202,30 +229,16 @@ func letterPDF(letter api.ExitLetter, company string, legal legaldetails.Details
 	}
 	d.Gray(0)
 	d.Text(left, top+20, 10, false, issued.Format("2 January 2006"))
-	title, file := "Service certificate", "Service_certificate_"
-	role := ""
-	if designation != "" {
-		role = " as " + designation
+	title, file, wording := "Service certificate", "Service_certificate_", DefaultServiceCertificate
+	if letter != api.ServiceCertificate {
+		title, file, wording = "Relieving letter", "Relieving_letter_", DefaultRelievingLetter
 	}
-	var paragraphs []string
-	switch letter {
-	case api.ServiceCertificate:
-		paragraphs = []string{
-			"To whom it may concern",
-			"This is to certify that " + who.DisplayName + " (employee code " + who.EmployeeCode + ") was employed with " + signer + role +
-				" from " + joined.Format("2 January 2006") + " to " + lwd.Format("2 January 2006") + ".",
-			"This certificate is issued at the employee's request on leaving the company.",
-		}
-	default:
-		title, file = "Relieving letter", "Relieving_letter_"
-		paragraphs = []string{
-			"Dear " + who.DisplayName + ",",
-			"This is to confirm that you are relieved of your duties" + role + " with " + signer + " at the close of business on " +
-				lwd.Format("2 January 2006") + ", your last working day.",
-			"Your full-and-final settlement is handled separately, and its statement is issued once it is approved.",
-			"We thank you for your contribution and wish you well.",
-		}
+	if lh.wording != "" {
+		wording = lh.wording
 	}
+	// Z-27e: the company's wording, or the built-in one, with the placeholders filled in.
+	paragraphs := fillLetter(wording, map[string]string{"name": who.DisplayName, "code": who.EmployeeCode, "designation": designation,
+		"company": signer, "joined": joined.Format("2 January 2006"), "lwd": lwd.Format("2 January 2006")})
 	// The company's registrations at the foot of every page, "Not set" for each not entered. The body
 	// stops above them and continues on a new page when it would reach them (Codex, Medium).
 	show := legaldetails.Show
@@ -245,7 +258,11 @@ func letterPDF(letter api.ExitLetter, company string, legal legaldetails.Details
 			d.Text(left, fy, 8, false, line)
 			fy += 11
 		}
-		d.Text(left, 805, 8, false, "Generated by ACUBE HRMS from the exit record; a provisional template (KL-111).")
+		if lh.wording == "" {
+			d.Text(left, 805, 8, false, "Generated by ACUBE HRMS from the exit record; a provisional template (KL-111).")
+		} else {
+			d.Text(left, 805, 8, false, "Generated by ACUBE HRMS from the exit record, in the company's wording.")
+		}
 		d.Gray(0)
 	}
 	y := top + 60
@@ -269,9 +286,20 @@ func letterPDF(letter api.ExitLetter, company string, legal legaldetails.Details
 	for _, line := range wrapText(d, "For "+signer, 11, right-left) {
 		put(11, false, line, 16)
 	}
-	// The signatory's name and role under the space for the signature, "Authorised signatory" alone
-	// until a name is entered.
-	y += 24
+	// The signatory's name and role under the signature (Z-27e: the image the org admin set, or a space
+	// to sign), "Authorised signatory" alone until a name is entered.
+	if lh.signature != nil {
+		w, h := lh.signature.Fit(150, 44)
+		if y+h > footTop-60 {
+			drawFoot()
+			d.Page()
+			y = 72
+		}
+		d.Image(left, y-4, w, h, lh.signature)
+		y += h + 10
+	} else {
+		y += 24
+	}
 	signs := []string{"Authorised signatory"}
 	if set(legal.SignatoryName) {
 		role := "Authorised signatory"

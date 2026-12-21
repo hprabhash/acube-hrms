@@ -72,6 +72,16 @@ var Policies = map[string]Policy{
 		Hint:        "PDF, up to 10 MB",
 		PerRecord:   1,
 	},
+	// Z-27e (D-14 (4)): the company logo or the signatory's signature, drawn on letters (pdf.DecodeImage
+	// also refuses more than 3,000 pixels a side).
+	"letterhead_image": {
+		MaxBytes:    1 * MiB,
+		Types:       map[string][]string{PNG: {".png"}, JPEG: {".jpg", ".jpeg"}},
+		UploadTTL:   15 * time.Minute,
+		DownloadTTL: 5 * time.Minute,
+		Hint:        "PNG or JPG, up to 1 MB",
+		PerRecord:   1,
+	},
 }
 
 // ServerFiles are purposes the server writes and nobody uploads, with their download link

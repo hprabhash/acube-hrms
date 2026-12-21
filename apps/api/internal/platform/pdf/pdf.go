@@ -1,5 +1,5 @@
 // Package pdf writes simple A4 documents (PDF 1.4) with text, rules and filled boxes in the
-// standard Helvetica fonts, using only the standard library (IMP-100). Positions are in points
+// standard Helvetica fonts, and PNG or JPEG images (Z-27e), using only the standard library (IMP-100). Positions are in points
 // from the top-left of the page. Text is encoded in WinAnsi; a character it cannot hold prints
 // as "?" (no font is embedded). Output is deterministic for the same input.
 package pdf
@@ -26,8 +26,9 @@ type Info struct {
 
 // Doc is a document being drawn, one page at a time.
 type Doc struct {
-	pages []*bytes.Buffer
-	gray  float64
+	pages  []*bytes.Buffer
+	gray   float64
+	images []*Image // drawn images, numbered from 1 (Z-27e)
 }
 
 // New starts an empty document; call Page before drawing.
@@ -122,10 +123,23 @@ func (d *Doc) Bytes(info Info) []byte {
 		meta += " /CreationDate (D:" + info.Created.UTC().Format("20060102150405") + "Z)"
 	}
 	obj(meta + " >>")
+	// The images follow the pages; every page may draw any of them.
+	xobjects := ""
+	if len(d.images) > 0 {
+		refs := make([]string, len(d.images))
+		for i := range d.images {
+			refs[i] = fmt.Sprintf("/Im%d %d 0 R", i+1, 6+2*len(d.pages)+i)
+		}
+		xobjects = " /XObject << " + strings.Join(refs, " ") + " >>"
+	}
 	for i, p := range d.pages {
-		obj(fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents %d 0 R >>",
-			num(PageWidth), num(PageHeight), 7+2*i))
+		obj(fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %s %s] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>%s >> /Contents %d 0 R >>",
+			num(PageWidth), num(PageHeight), xobjects, 7+2*i))
 		obj(fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", p.Len(), p.Bytes()))
+	}
+	for _, img := range d.images {
+		obj(fmt.Sprintf("<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 /Filter %s /Length %d >>\nstream\n%s\nendstream",
+			img.Width, img.Height, img.colorSpace, img.filter, len(img.data), img.data))
 	}
 	xref := b.Len()
 	fmt.Fprintf(&b, "xref\n0 %d\n0000000000 65535 f \n", len(offsets)+1)

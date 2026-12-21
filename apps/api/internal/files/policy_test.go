@@ -22,7 +22,9 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 	if p.PerRecord != 1 {
 		t.Fatalf("an employee document takes %d files, want 1", p.PerRecord)
 	}
-	if len(Policies) != 4 { // employee_document, tax_proof, claim_bill and policy_document (IMP-176)
+	// employee_document, tax_proof, claim_bill, policy_document (IMP-176) and letterhead_image (Z-27e,
+	// which raised the count from 4).
+	if len(Policies) != 5 {
 		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
 	}
 }
@@ -131,5 +133,16 @@ func TestExportFilesAreDownloadOnly(t *testing.T) {
 	}
 	if _, ok := DownloadTTL("nothing"); ok {
 		t.Fatal("an unknown purpose has a download link")
+	}
+}
+
+// Z-27e (D-14 (4)): a letterhead image is one PNG or JPEG of up to 1 MB.
+func TestTheLetterheadImagePolicyIsOneSmallImage(t *testing.T) {
+	p, ok := Policies["letterhead_image"]
+	if !ok {
+		t.Fatal("no letterhead_image policy")
+	}
+	if p.MaxBytes != 1024*1024 || len(p.Types) != 2 || p.Types[PNG] == nil || p.Types[JPEG] == nil || p.PerRecord != 1 || p.Hint != "PNG or JPG, up to 1 MB" {
+		t.Fatalf("policy %+v", p)
 	}
 }

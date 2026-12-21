@@ -367,6 +367,10 @@ hr-exits-settings:
               noticeDaysProbation: 30
               noticeDaysConfirmed: 60
               noticeRecoveryTypes: [resignation]
+              relievingLetter: null
+              serviceCertificate: null
+              defaultRelievingLetter: "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well."
+              defaultServiceCertificate: "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company."
               isDefault: true
               source: Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)
               version: '"0"'
@@ -377,7 +381,8 @@ hr-exits-settings:
     description: >-
       Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the
       separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep
-      their notice. If-Match is the settings' version ("0" for the defaults).
+      their notice. If-Match is the settings' version ("0" for the defaults). Z-27e: a letter's wording
+      is checked (422 /relievingLetter, /serviceCertificate); absent keeps it, "" returns to the built-in one.
     security: *unsafe
     x-acube-authorization: *settings
     x-acube-rate-limit: standard-write
@@ -395,6 +400,7 @@ hr-exits-settings:
             noticeDaysProbation: 15
             noticeDaysConfirmed: 60
             noticeRecoveryTypes: [resignation]
+            relievingLetter: "Dear {name},\n\nYou are relieved of your duties with {company} on {lwd}."
     responses:
       <<: *guarded
       "409": *r409
@@ -409,6 +415,10 @@ hr-exits-settings:
               noticeDaysProbation: 15
               noticeDaysConfirmed: 60
               noticeRecoveryTypes: [resignation]
+              relievingLetter: "Dear {name},\n\nYou are relieved of your duties with {company} on {lwd}."
+              serviceCertificate: null
+              defaultRelievingLetter: "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well."
+              defaultServiceCertificate: "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company."
               isDefault: false
               source: Company setting
               version: '"1"'

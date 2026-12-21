@@ -1822,6 +1822,7 @@ func (e FileInfoStatus) Valid() bool {
 const (
 	FilePurposeClaimBill        FilePurpose = "claim_bill"
 	FilePurposeEmployeeDocument FilePurpose = "employee_document"
+	FilePurposeLetterheadImage  FilePurpose = "letterhead_image"
 	FilePurposePolicyDocument   FilePurpose = "policy_document"
 	FilePurposeTaxProof         FilePurpose = "tax_proof"
 )
@@ -1832,6 +1833,8 @@ func (e FilePurpose) Valid() bool {
 	case FilePurposeClaimBill:
 		return true
 	case FilePurposeEmployeeDocument:
+		return true
+	case FilePurposeLetterheadImage:
 		return true
 	case FilePurposePolicyDocument:
 		return true
@@ -8395,12 +8398,24 @@ type ExitSeparationType string
 
 // ExitSettings defines model for ExitSettings.
 type ExitSettings struct {
+	// DefaultRelievingLetter The built-in relieving letter wording, with its placeholders.
+	DefaultRelievingLetter string `json:"defaultRelievingLetter"`
+
+	// DefaultServiceCertificate The built-in service certificate wording, with its placeholders.
+	DefaultServiceCertificate string `json:"defaultServiceCertificate"`
+
 	// IsDefault The company has saved none; the provisional defaults apply.
 	IsDefault           bool                 `json:"isDefault"`
 	NoticeDaysConfirmed int                  `json:"noticeDaysConfirmed"`
 	NoticeDaysProbation int                  `json:"noticeDaysProbation"`
 	NoticeRecoveryTypes []ExitSeparationType `json:"noticeRecoveryTypes"`
-	Source              string               `json:"source"`
+
+	// RelievingLetter The company's relieving letter wording (Z-27e, D-14 (4)); null uses defaultRelievingLetter.
+	RelievingLetter *string `json:"relievingLetter"`
+
+	// ServiceCertificate The company's service certificate wording; null uses defaultServiceCertificate.
+	ServiceCertificate *string `json:"serviceCertificate"`
+	Source             string  `json:"source"`
 
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
@@ -8411,6 +8426,12 @@ type ExitSettingsInput struct {
 	NoticeDaysConfirmed int                  `json:"noticeDaysConfirmed"`
 	NoticeDaysProbation int                  `json:"noticeDaysProbation"`
 	NoticeRecoveryTypes []ExitSeparationType `json:"noticeRecoveryTypes"`
+
+	// RelievingLetter A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it.
+	RelievingLetter *string `json:"relievingLetter,omitempty"`
+
+	// ServiceCertificate A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it.
+	ServiceCertificate *string `json:"serviceCertificate,omitempty"`
 }
 
 // ExitStart defines model for ExitStart.
@@ -8552,7 +8573,7 @@ type FileInfo struct {
 	Id           openapi_types.UUID `json:"id"`
 	OriginalName string             `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
 	Purpose FilePurpose `json:"purpose"`
 
 	// RejectionReason Why a `rejected` file was refused when its upload was completed.
@@ -8567,7 +8588,7 @@ type FileInfoRejectionReason string
 // FileInfoStatus defines model for FileInfo.Status.
 type FileInfoStatus string
 
-// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`.
+// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
 type FilePurpose string
 
 // Form130DraftRequest defines model for Form130DraftRequest.
@@ -9402,6 +9423,9 @@ type LegalDetails struct {
 	// LegalName The registered legal name, as on the certificate of incorporation.
 	LegalName *string `json:"legalName"`
 
+	// LogoFileId The company logo printed on letters and statements (Z-27e, owner decision D-14 (4)); changed with PUT /organization/legal-details/letterhead.
+	LogoFileId *openapi_types.UUID `json:"logoFileId"`
+
 	// LwfRegistration The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -.
 	LwfRegistration *string `json:"lwfRegistration"`
 
@@ -9422,6 +9446,9 @@ type LegalDetails struct {
 
 	// SignatoryName The authorised signatory printed on letters.
 	SignatoryName *string `json:"signatoryName"`
+
+	// SignatureFileId The authorised signatory's signature image printed above their name on letters (Z-27e); changed with PUT /organization/legal-details/letterhead.
+	SignatureFileId *openapi_types.UUID `json:"signatureFileId"`
 
 	// Source The source of the version in force (the owner's decision, or a company setting).
 	Source string `json:"source"`
@@ -9484,6 +9511,12 @@ type LegalDetailsPut struct {
 
 	// Tan The TAN for TDS, AAAA99999A.
 	Tan *string `json:"tan"`
+}
+
+// LetterheadPut The company logo and the signatory's signature image (Z-27e, owner decision D-14 (4)), both given: the current id to keep one, another to replace it, null to remove it. A new image is a ready letterhead_image upload of the caller's (PNG or JPEG, scanned); anything else is 422 with its pointer.
+type LetterheadPut struct {
+	LogoFileId      *openapi_types.UUID `json:"logoFileId"`
+	SignatureFileId *openapi_types.UUID `json:"signatureFileId"`
 }
 
 // LineCalc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
@@ -15536,7 +15569,7 @@ type UploadCreate struct {
 	ContentType    string `json:"contentType"`
 	OriginalName   string `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
 	Purpose   FilePurpose `json:"purpose"`
 	SizeBytes int         `json:"sizeBytes"`
 }
@@ -16673,6 +16706,12 @@ type UpdateLegalDetailsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateLetterheadParams defines parameters for UpdateLetterhead.
+type UpdateLetterheadParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // UpdateOrganizationSettingsParams defines parameters for UpdateOrganizationSettings.
 type UpdateOrganizationSettingsParams struct {
 	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
@@ -17515,6 +17554,9 @@ type UpdateNotificationSettingsJSONRequestBody = NotificationSettingsUpdate
 
 // UpdateLegalDetailsJSONRequestBody defines body for UpdateLegalDetails for application/json ContentType.
 type UpdateLegalDetailsJSONRequestBody = LegalDetailsPut
+
+// UpdateLetterheadJSONRequestBody defines body for UpdateLetterhead for application/json ContentType.
+type UpdateLetterheadJSONRequestBody = LetterheadPut
 
 // UpdateOrganizationSettingsJSONRequestBody defines body for UpdateOrganizationSettings for application/json ContentType.
 type UpdateOrganizationSettingsJSONRequestBody = OrganizationSettingsPatch
@@ -19059,6 +19101,9 @@ type ServerInterface interface {
 	// UpdateLegalDetails Change the company legal details
 	// (PUT /organization/legal-details)
 	UpdateLegalDetails(w http.ResponseWriter, r *http.Request, params UpdateLegalDetailsParams)
+	// UpdateLetterhead Change the letterhead images
+	// (PUT /organization/legal-details/letterhead)
+	UpdateLetterhead(w http.ResponseWriter, r *http.Request, params UpdateLetterheadParams)
 	// GetOrganizationSettings Organization security settings
 	// (GET /organization/settings)
 	GetOrganizationSettings(w http.ResponseWriter, r *http.Request)
@@ -21494,6 +21539,12 @@ func (_ Unimplemented) GetLegalDetails(w http.ResponseWriter, r *http.Request) {
 // UpdateLegalDetails Change the company legal details
 // (PUT /organization/legal-details)
 func (_ Unimplemented) UpdateLegalDetails(w http.ResponseWriter, r *http.Request, params UpdateLegalDetailsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLetterhead Change the letterhead images
+// (PUT /organization/legal-details/letterhead)
+func (_ Unimplemented) UpdateLetterhead(w http.ResponseWriter, r *http.Request, params UpdateLetterheadParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32793,6 +32844,51 @@ func (siw *ServerInterfaceWrapper) UpdateLegalDetails(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateLetterhead operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLetterhead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateLetterheadParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLetterhead(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOrganizationSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetOrganizationSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -39030,6 +39126,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/organization/legal-details", wrapper.UpdateLegalDetails)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/organization/legal-details/letterhead", wrapper.UpdateLetterhead)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/notification-settings", wrapper.GetNotificationSettings)
@@ -104493,6 +104592,284 @@ func (response UpdateLegalDetailsdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type UpdateLetterheadRequestObject struct {
+	Params UpdateLetterheadParams
+	Body   *UpdateLetterheadJSONRequestBody
+}
+
+type UpdateLetterheadResponseObject interface {
+	VisitUpdateLetterheadResponse(w http.ResponseWriter) error
+}
+
+type UpdateLetterhead200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateLetterhead200JSONResponse struct {
+	Body    LegalDetails
+	Headers UpdateLetterhead200ResponseHeaders
+}
+
+func (response UpdateLetterhead200JSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead401ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead403ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead409ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead412ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead422ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead428ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterhead429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLetterhead429ApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLetterheaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateLetterheaddefaultApplicationProblemPlusJSONResponse) VisitUpdateLetterheadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOrganizationSettingsRequestObject struct {
 }
 
@@ -146552,6 +146929,9 @@ type StrictServerInterface interface {
 	// UpdateLegalDetails Change the company legal details
 	// (PUT /organization/legal-details)
 	UpdateLegalDetails(ctx context.Context, request UpdateLegalDetailsRequestObject) (UpdateLegalDetailsResponseObject, error)
+	// UpdateLetterhead Change the letterhead images
+	// (PUT /organization/legal-details/letterhead)
+	UpdateLetterhead(ctx context.Context, request UpdateLetterheadRequestObject) (UpdateLetterheadResponseObject, error)
 	// GetOrganizationSettings Organization security settings
 	// (GET /organization/settings)
 	GetOrganizationSettings(ctx context.Context, request GetOrganizationSettingsRequestObject) (GetOrganizationSettingsResponseObject, error)
@@ -155977,6 +156357,39 @@ func (sh *strictHandler) UpdateLegalDetails(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLegalDetailsResponseObject); ok {
 		if err := validResponse.VisitUpdateLegalDetailsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLetterhead operation middleware
+func (sh *strictHandler) UpdateLetterhead(w http.ResponseWriter, r *http.Request, params UpdateLetterheadParams) {
+	var request UpdateLetterheadRequestObject
+
+	request.Params = params
+
+	var body UpdateLetterheadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLetterhead(ctx, request.(UpdateLetterheadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLetterhead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLetterheadResponseObject); ok {
+		if err := validResponse.VisitUpdateLetterheadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

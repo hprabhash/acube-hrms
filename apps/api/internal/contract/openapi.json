@@ -3685,6 +3685,8 @@
          "shopsActRegistration": null,
          "signatoryName": "Asha A",
          "signatoryDesignation": "Director",
+         "logoFileId": null,
+         "signatureFileId": null,
          "detailsVersion": 2,
          "source": "Company setting",
          "effectiveFrom": "2026-12-17",
@@ -3789,6 +3791,118 @@
          "shopsActRegistration": null,
          "signatoryName": "Asha A",
          "signatoryDesignation": "Director",
+         "logoFileId": null,
+         "signatureFileId": null,
+         "detailsVersion": 2,
+         "source": "Company setting",
+         "effectiveFrom": "2026-12-17",
+         "canChange": true,
+         "version": "\"1765965600000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/organization/legal-details/letterhead": {
+   "put": {
+    "operationId": "updateLetterhead",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Change the letterhead images",
+    "description": "Sets the company logo and the signatory's signature image that letters and settlement statements print (Z-27e, owner decision D-14 (4)). A change is a new version of the legal_details area from today, with the same lock (409 setting_locked) and If-Match as the details; letters issued earlier are not reissued.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "organization.legal_details_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LetterheadPut"
+       },
+       "example": {
+        "logoFileId": "0193e9c2-7a10-7000-8000-000000000001",
+        "signatureFileId": null
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The legal details.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LegalDetails"
+        },
+        "example": {
+         "legalName": "Fictional Example Technologies Private Limited",
+         "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+         "pan": "AAACF1234E",
+         "tan": "BLRF12345E",
+         "gstin": "29AAACF1234E1Z5",
+         "epfEstablishmentCode": "KNBNG0012345000",
+         "esiEmployerCode": "53000123450001001",
+         "ptRegistration": "PTEC/BLR/000123",
+         "lwfRegistration": null,
+         "shopsActRegistration": null,
+         "signatoryName": "Asha A",
+         "signatoryDesignation": "Director",
+         "logoFileId": null,
+         "signatureFileId": null,
          "detailsVersion": 2,
          "source": "Company setting",
          "effectiveFrom": "2026-12-17",
@@ -34313,6 +34427,10 @@
          "noticeRecoveryTypes": [
           "resignation"
          ],
+         "relievingLetter": null,
+         "serviceCertificate": null,
+         "defaultRelievingLetter": "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well.",
+         "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
          "isDefault": true,
          "source": "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",
          "version": "\"0\""
@@ -34340,7 +34458,7 @@
      "Exits"
     ],
     "summary": "Save exit settings",
-    "description": "Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep their notice. If-Match is the settings' version (\"0\" for the defaults).",
+    "description": "Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep their notice. If-Match is the settings' version (\"0\" for the defaults). Z-27e: a letter's wording is checked (422 /relievingLetter, /serviceCertificate); absent keeps it, \"\" returns to the built-in one.",
     "security": [
      {
       "session": [],
@@ -34374,7 +34492,8 @@
         "noticeDaysConfirmed": 60,
         "noticeRecoveryTypes": [
          "resignation"
-        ]
+        ],
+        "relievingLetter": "Dear {name},\n\nYou are relieved of your duties with {company} on {lwd}."
        }
       }
      }
@@ -34401,6 +34520,10 @@
          "noticeRecoveryTypes": [
           "resignation"
          ],
+         "relievingLetter": "Dear {name},\n\nYou are relieved of your duties with {company} on {lwd}.",
+         "serviceCertificate": null,
+         "defaultRelievingLetter": "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well.",
+         "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
          "isDefault": false,
          "source": "Company setting",
          "version": "\"1\""
@@ -54787,6 +54910,8 @@
      "shopsActRegistration",
      "signatoryName",
      "signatoryDesignation",
+     "logoFileId",
+     "signatureFileId",
      "detailsVersion",
      "source",
      "effectiveFrom",
@@ -54889,6 +55014,22 @@
       ],
       "maxLength": 120,
       "description": "The authorised signatory's designation."
+     },
+     "logoFileId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The company logo printed on letters and statements (Z-27e, owner decision D-14 (4)); changed with PUT /organization/legal-details/letterhead."
+     },
+     "signatureFileId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The authorised signatory's signature image printed above their name on letters (Z-27e); changed with PUT /organization/legal-details/letterhead."
      },
      "detailsVersion": {
       "type": "integer",
@@ -55031,6 +55172,31 @@
       ],
       "maxLength": 120,
       "description": "The authorised signatory's designation."
+     }
+    }
+   },
+   "LetterheadPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "The company logo and the signatory's signature image (Z-27e, owner decision D-14 (4)), both given: the current id to keep one, another to replace it, null to remove it. A new image is a ready letterhead_image upload of the caller's (PNG or JPEG, scanned); anything else is 422 with its pointer.",
+    "required": [
+     "logoFileId",
+     "signatureFileId"
+    ],
+    "properties": {
+     "logoFileId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "signatureFileId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
      }
     }
    },
@@ -58332,9 +58498,10 @@
      "employee_document",
      "tax_proof",
      "claim_bill",
-     "policy_document"
+     "policy_document",
+     "letterhead_image"
     ],
-    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`."
+    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`."
    },
    "FileInfo": {
     "type": "object",
@@ -71325,6 +71492,10 @@
      "noticeDaysProbation",
      "noticeDaysConfirmed",
      "noticeRecoveryTypes",
+     "relievingLetter",
+     "serviceCertificate",
+     "defaultRelievingLetter",
+     "defaultServiceCertificate",
      "isDefault",
      "source",
      "version"
@@ -71341,6 +71512,28 @@
       "items": {
        "$ref": "#/components/schemas/ExitSeparationType"
       }
+     },
+     "relievingLetter": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The company's relieving letter wording (Z-27e, D-14 (4)); null uses defaultRelievingLetter."
+     },
+     "serviceCertificate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The company's service certificate wording; null uses defaultServiceCertificate."
+     },
+     "defaultRelievingLetter": {
+      "type": "string",
+      "description": "The built-in relieving letter wording, with its placeholders."
+     },
+     "defaultServiceCertificate": {
+      "type": "string",
+      "description": "The built-in service certificate wording, with its placeholders."
      },
      "isDefault": {
       "type": "boolean",
@@ -71379,6 +71572,16 @@
       "items": {
        "$ref": "#/components/schemas/ExitSeparationType"
       }
+     },
+     "relievingLetter": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
+     },
+     "serviceCertificate": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
      }
     }
    },

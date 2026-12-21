@@ -2830,7 +2830,7 @@ export type paths = {
         readonly get: operations["getExitSettings"];
         /**
          * Save exit settings
-         * @description Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep their notice. If-Match is the settings' version ("0" for the defaults).
+         * @description Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep their notice. If-Match is the settings' version ("0" for the defaults). Z-27e: a letter's wording is checked (422 /relievingLetter, /serviceCertificate); absent keeps it, "" returns to the built-in one.
          */
         readonly put: operations["updateExitSettings"];
         readonly post?: never;
@@ -5220,6 +5220,26 @@ export type paths = {
          * @description Replaces every field (null or blank clears one). The API trims, upper-cases identifiers and drops their spaces before checking each format; a wrong shape is 422 with its pointer (for example /pan), never shortened. A change is a new version of the legal_details area from today; payslips of runs approved earlier keep theirs. A locked area is 409 setting_locked; a stale If-Match 412. Formats only: a value of the right shape is not verified with any department.
          */
         readonly put: operations["updateLegalDetails"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/organization/legal-details/letterhead": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change the letterhead images
+         * @description Sets the company logo and the signatory's signature image that letters and settlement statements print (Z-27e, owner decision D-14 (4)). A change is a new version of the legal_details area from today, with the same lock (409 setting_locked) and If-Match as the details; letters issued earlier are not reissued.
+         */
+        readonly put: operations["updateLetterhead"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -11146,11 +11166,19 @@ export type components = {
         /** @enum {string} */
         readonly ExitSeparationType: "resignation" | "termination" | "retirement" | "end_of_contract" | "absconding" | "medical" | "death";
         readonly ExitSettings: {
+            /** @description The built-in relieving letter wording, with its placeholders. */
+            readonly defaultRelievingLetter: string;
+            /** @description The built-in service certificate wording, with its placeholders. */
+            readonly defaultServiceCertificate: string;
             /** @description The company has saved none; the provisional defaults apply. */
             readonly isDefault: boolean;
             readonly noticeDaysConfirmed: number;
             readonly noticeDaysProbation: number;
             readonly noticeRecoveryTypes: readonly components["schemas"]["ExitSeparationType"][];
+            /** @description The company's relieving letter wording (Z-27e, D-14 (4)); null uses defaultRelievingLetter. */
+            readonly relievingLetter: string | null;
+            /** @description The company's service certificate wording; null uses defaultServiceCertificate. */
+            readonly serviceCertificate: string | null;
             readonly source: string;
             readonly version: components["schemas"]["Version"];
         };
@@ -11158,6 +11186,10 @@ export type components = {
             readonly noticeDaysConfirmed: number;
             readonly noticeDaysProbation: number;
             readonly noticeRecoveryTypes: readonly components["schemas"]["ExitSeparationType"][];
+            /** @description A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it. */
+            readonly relievingLetter?: string;
+            /** @description A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it. */
+            readonly serviceCertificate?: string;
         };
         readonly ExitStart: {
             /** Format: uuid */
@@ -11295,10 +11327,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds `ticket_attachment`.
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image";
         readonly Form130DraftRequest: {
             /** Format: uuid */
             readonly employeeId: string;
@@ -11915,6 +11947,11 @@ export type components = {
             readonly gstin: string | null;
             /** @description The registered legal name, as on the certificate of incorporation. */
             readonly legalName: string | null;
+            /**
+             * Format: uuid
+             * @description The company logo printed on letters and statements (Z-27e, owner decision D-14 (4)); changed with PUT /organization/legal-details/letterhead.
+             */
+            readonly logoFileId: string | null;
             /** @description The labour welfare fund registration; 3 to 30 of A-Z, 0-9, / and -. */
             readonly lwfRegistration: string | null;
             /** @description The company's PAN, AAAAA9999A. */
@@ -11929,6 +11966,11 @@ export type components = {
             readonly signatoryDesignation: string | null;
             /** @description The authorised signatory printed on letters. */
             readonly signatoryName: string | null;
+            /**
+             * Format: uuid
+             * @description The authorised signatory's signature image printed above their name on letters (Z-27e); changed with PUT /organization/legal-details/letterhead.
+             */
+            readonly signatureFileId: string | null;
             /** @description The source of the version in force (the owner's decision, or a company setting). */
             readonly source: string;
             /** @description The TAN for TDS, AAAA99999A. */
@@ -11975,6 +12017,13 @@ export type components = {
             readonly signatoryName: string | null;
             /** @description The TAN for TDS, AAAA99999A. */
             readonly tan: string | null;
+        };
+        /** @description The company logo and the signatory's signature image (Z-27e, owner decision D-14 (4)), both given: the current id to keep one, another to replace it, null to remove it. A new image is a ready letterhead_image upload of the caller's (PNG or JPEG, scanned); anything else is 422 with its pointer. */
+        readonly LetterheadPut: {
+            /** Format: uuid */
+            readonly logoFileId: string | null;
+            /** Format: uuid */
+            readonly signatureFileId: string | null;
         };
         /**
          * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
@@ -27159,6 +27208,10 @@ export interface operations {
                      *       "noticeRecoveryTypes": [
                      *         "resignation"
                      *       ],
+                     *       "relievingLetter": null,
+                     *       "serviceCertificate": null,
+                     *       "defaultRelievingLetter": "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well.",
+                     *       "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
                      *       "isDefault": true,
                      *       "source": "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",
                      *       "version": "\"0\""
@@ -27191,7 +27244,8 @@ export interface operations {
                  *       "noticeDaysConfirmed": 60,
                  *       "noticeRecoveryTypes": [
                  *         "resignation"
-                 *       ]
+                 *       ],
+                 *       "relievingLetter": "Dear {name},\n\nYou are relieved of your duties with {company} on {lwd}."
                  *     }
                  */
                 readonly "application/json": components["schemas"]["ExitSettingsInput"];
@@ -27213,6 +27267,10 @@ export interface operations {
                      *       "noticeRecoveryTypes": [
                      *         "resignation"
                      *       ],
+                     *       "relievingLetter": "Dear {name},\n\nYou are relieved of your duties with {company} on {lwd}.",
+                     *       "serviceCertificate": null,
+                     *       "defaultRelievingLetter": "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well.",
+                     *       "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
                      *       "isDefault": false,
                      *       "source": "Company setting",
                      *       "version": "\"1\""
@@ -36584,6 +36642,8 @@ export interface operations {
                      *       "shopsActRegistration": null,
                      *       "signatoryName": "Asha A",
                      *       "signatoryDesignation": "Director",
+                     *       "logoFileId": null,
+                     *       "signatureFileId": null,
                      *       "detailsVersion": 2,
                      *       "source": "Company setting",
                      *       "effectiveFrom": "2026-12-17",
@@ -36654,6 +36714,74 @@ export interface operations {
                      *       "shopsActRegistration": null,
                      *       "signatoryName": "Asha A",
                      *       "signatoryDesignation": "Director",
+                     *       "logoFileId": null,
+                     *       "signatureFileId": null,
+                     *       "detailsVersion": 2,
+                     *       "source": "Company setting",
+                     *       "effectiveFrom": "2026-12-17",
+                     *       "canChange": true,
+                     *       "version": "\"1765965600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LegalDetails"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLetterhead: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "logoFileId": "0193e9c2-7a10-7000-8000-000000000001",
+                 *       "signatureFileId": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LetterheadPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The legal details. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "legalName": "Fictional Example Technologies Private Limited",
+                     *       "registeredAddress": "No. 1, Example Road, Indiranagar\nBengaluru 560038, Karnataka",
+                     *       "pan": "AAACF1234E",
+                     *       "tan": "BLRF12345E",
+                     *       "gstin": "29AAACF1234E1Z5",
+                     *       "epfEstablishmentCode": "KNBNG0012345000",
+                     *       "esiEmployerCode": "53000123450001001",
+                     *       "ptRegistration": "PTEC/BLR/000123",
+                     *       "lwfRegistration": null,
+                     *       "shopsActRegistration": null,
+                     *       "signatoryName": "Asha A",
+                     *       "signatoryDesignation": "Director",
+                     *       "logoFileId": null,
+                     *       "signatureFileId": null,
                      *       "detailsVersion": 2,
                      *       "source": "Company setting",
                      *       "effectiveFrom": "2026-12-17",

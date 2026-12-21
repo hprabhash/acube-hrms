@@ -1256,3 +1256,14 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Unknown carry-forward.** When the year before is not closed, the balance counts no carried days, and the line says so. Payroll can enter the days instead. It is not refused, because a late year-end close is common in January.
 - **Append-only closings.** The test covers the unclosed case with a later year rather than deleting a closing.
 - **Checkpoint cp3** (the full db suite) found three stale lists from 00145, 00147 and 00149: tests 14, 39 and 146. They were fixed in their own commit, with comments.
+
+## Z-27e: letterhead (IMP-274), self-review 2026-12-21
+
+- **Image safety.**
+  - Decompression bombs: the PNG size is checked from the header before decoding (3,000 pixels a side at most, so a bitmap of 27 MB or less). The stored file is limited to 1 MB.
+  - Files: only scanned, ready files of the caller's own upload are accepted, checked by the API and the trigger alike. The storage key never leaves the server.
+- **Who sees the signature.** The download link is limited to the uploader and the settings readers. Any bound user's letter request gets the key server-side, but only the exit module's own permissions decide who gets a letter.
+- **Versions.** The key function also accepts images from recorded versions, so a statement keeps the logo its approval saw after the logo is replaced.
+- **Failure mode.** A missing image never blocks a letter; it is logged.
+- **Contract.** Two flow-style YAML descriptions with commas broke the lint; quoted. The exit settings examples carry the new fields.
+- **RED.** The Go tests were written before the code: they failed to compile without it. The db test was red on the missing columns (42703); the web tests were red on the missing component and section.

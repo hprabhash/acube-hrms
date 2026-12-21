@@ -33,6 +33,8 @@ type Details struct {
 	ShopsActRegistration *string `json:"shops_act_registration"`
 	SignatoryName        *string `json:"signatory_name"`
 	SignatoryDesignation *string `json:"signatory_designation"`
+	LogoFileID           *string `json:"logo_file_id"`      // Z-27e: the company logo on letters and statements
+	SignatureFileID      *string `json:"signature_file_id"` // Z-27e: the signatory's signature on letters
 	Version              int     `json:"version"`
 }
 

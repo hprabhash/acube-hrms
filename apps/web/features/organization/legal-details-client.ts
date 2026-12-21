@@ -14,6 +14,9 @@ export type LegalKey = keyof LegalDetailsPut;
 export const getLegalDetails = (api: ApiClient) => call<LegalDetails>(() => api.GET("/organization/legal-details"));
 export const saveLegalDetails = (api: ApiClient, body: LegalDetailsPut, etag: string) =>
   call<LegalDetails>(() => api.PUT("/organization/legal-details", { params: { header: { "If-Match": etag } }, body }));
+/** Z-27e: the logo and the signature image, both given (the current id keeps one; null removes it). */
+export const saveLetterhead = (api: ApiClient, body: Schemas["LetterheadPut"], etag: string) =>
+  call<LegalDetails>(() => api.PUT("/organization/legal-details/letterhead", { params: { header: { "If-Match": etag } }, body }));
 
 /** What a document prints for a field not yet entered. */
 export const NOT_SET = "Not set";

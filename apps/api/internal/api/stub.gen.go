@@ -1244,6 +1244,10 @@ func (Unserved) UpdateLegalDetails(context.Context, UpdateLegalDetailsRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) UpdateLetterhead(context.Context, UpdateLetterheadRequestObject) (UpdateLetterheadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetOrganizationSettings(context.Context, GetOrganizationSettingsRequestObject) (GetOrganizationSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

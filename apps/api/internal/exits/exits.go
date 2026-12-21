@@ -26,6 +26,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/settlement"
 )
 
@@ -39,7 +40,11 @@ const (
 const RequestType = "exit.resignation"
 
 // Handlers serves the exit operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store reads the letterhead images (Z-27e).
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 

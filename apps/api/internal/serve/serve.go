@@ -114,7 +114,7 @@ func New(a *authn.Handlers, p Providers) *API {
 		Activity: &activity.Handlers{Base: base, Email: p.Email}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
 		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base, Store: p.Storage}, Reports: &reports.Handlers{Base: base, Store: p.Storage}, Claims: &reimbursements.Handlers{Base: base},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
-		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base}, Policies: &policies.Handlers{Base: base},
+		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base, Store: p.Storage}, Policies: &policies.Handlers{Base: base},
 		Appraisals: &appraisals.Handlers{Base: base}, Privacy: &privacy.Handlers{Base: base},
 		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner},
 		PlatformZone: &platformadmin.Handlers{DB: p.Platform, Signer: a.Signer, Limiter: a.Limiter, CSRFKey: a.CSRFKey, Fields: a.Fields,

@@ -14,6 +14,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
+import { LetterheadImages } from "./letterhead-images";
 import { LEGAL_FIELDS, LEGAL_GROUPS, asText, fieldError, getLegalDetails, saveLegalDetails, toBody, type LegalDetails, type LegalField, type LegalKey } from "./legal-details-client";
 
 type Text = Record<LegalKey, string>;
@@ -213,6 +214,8 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
           </div>
         )}
       </form>
+      {/* Z-27e (D-14 (4)): saved on their own, as each image is chosen. */}
+      <LetterheadImages api={api} details={d} etag={etag} editable={editable} onSaved={reload} />
     </section>
   );
 }

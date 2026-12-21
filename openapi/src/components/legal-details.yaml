@@ -65,9 +65,17 @@ LegalDetails:
     set". A change is a new version of the legal_details area from today; an approved payroll run's
     payslips keep the version in force when it was approved.
   required: [legalName, registeredAddress, pan, tan, gstin, epfEstablishmentCode, esiEmployerCode, ptRegistration, lwfRegistration, shopsActRegistration, signatoryName, signatoryDesignation,
-    detailsVersion, source, effectiveFrom, canChange, version]
+    logoFileId, signatureFileId, detailsVersion, source, effectiveFrom, canChange, version]
   properties:
     <<: *fields
+    logoFileId:
+      type: [string, "null"]
+      format: uuid
+      description: The company logo printed on letters and statements (Z-27e, owner decision D-14 (4)); changed with PUT /organization/legal-details/letterhead.
+    signatureFileId:
+      type: [string, "null"]
+      format: uuid
+      description: The authorised signatory's signature image printed above their name on letters (Z-27e); changed with PUT /organization/legal-details/letterhead.
     detailsVersion:
       type: integer
       minimum: 0
@@ -112,3 +120,18 @@ LegalDetailsOnDocument:
       type: [string, "null"]
     shopsActRegistration:
       type: [string, "null"]
+LetterheadPut:
+  type: object
+  additionalProperties: false
+  description: >-
+    The company logo and the signatory's signature image (Z-27e, owner decision D-14 (4)), both given:
+    the current id to keep one, another to replace it, null to remove it. A new image is a ready
+    letterhead_image upload of the caller's (PNG or JPEG, scanned); anything else is 422 with its pointer.
+  required: [logoFileId, signatureFileId]
+  properties:
+    logoFileId:
+      type: [string, "null"]
+      format: uuid
+    signatureFileId:
+      type: [string, "null"]
+      format: uuid

@@ -57,6 +57,8 @@ _example: &example
   shopsActRegistration: null
   signatoryName: Asha A
   signatoryDesignation: Director
+  logoFileId: null
+  signatureFileId: null
   detailsVersion: 2
   source: Company setting
   effectiveFrom: "2026-12-17"
@@ -121,6 +123,47 @@ legal-details:
             shopsActRegistration: null
             signatoryName: Asha A
             signatoryDesignation: Director
+    responses:
+      <<: *guarded
+      "200":
+        description: The legal details.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/legal-details.yaml#/LegalDetails"
+            example: *example
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+legal-details-letterhead:
+  put:
+    operationId: updateLetterhead
+    tags: [Organization]
+    summary: Change the letterhead images
+    description: >-
+      Sets the company logo and the signatory's signature image that letters and settlement statements
+      print (Z-27e, owner decision D-14 (4)). A change is a new version of the legal_details area from
+      today, with the same lock (409 setting_locked) and If-Match as the details; letters issued earlier
+      are not reissued.
+    security: *unsafe
+    x-acube-authorization: *write
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.legal_details_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/legal-details.yaml#/LetterheadPut"
+          example:
+            logoFileId: 0193e9c2-7a10-7000-8000-000000000001
+            signatureFileId: null
     responses:
       <<: *guarded
       "200":

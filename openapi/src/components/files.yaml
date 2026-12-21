@@ -2,12 +2,14 @@
 # Object keys and bucket details are never exposed.
 FilePurpose:
   type: string
-  enum: [employee_document, tax_proof, claim_bill, policy_document]
+  enum: [employee_document, tax_proof, claim_bill, policy_document, letterhead_image]
   description: >-
     What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax
     proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills,
     uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's
-    version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches). A later unit adds
+    version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since
+    Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side,
+    uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds
     `ticket_attachment`.
 FileInfo:
   type: object

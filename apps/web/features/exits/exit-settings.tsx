@@ -30,11 +30,19 @@ import {
   type SeparationType,
 } from "./exits-client";
 import {
+  letterText,
   settingsErrors,
   TYPE_WORDS,
   TYPES,
   type SettingsDraft,
 } from "./exits-logic";
+
+const LETTER_HINT =
+  "Placeholders: {name}, {code}, {designation}, {company}, {joined} and {lwd}. Separate paragraphs with a blank line. The letterhead, date, title and signature are added around the wording.";
+const LETTERS = [
+  { key: "relieving", label: "Relieving letter", saved: "relievingLetter", builtIn: "defaultRelievingLetter" },
+  { key: "service", label: "Service certificate", saved: "serviceCertificate", builtIn: "defaultServiceCertificate" },
+] as const;
 
 const DESCRIPTION =
   "The notice an employee owes when they resign, by tier, and the separation types a notice shortfall is recovered on. Exits already submitted keep their notice.";
@@ -144,6 +152,12 @@ function ReadOnly({ settings: s }: { settings: ExitSettings }) {
           </div>
         ))}
       </dl>
+      {LETTERS.map((l) => (
+        <div key={l.key} className="grid gap-1 border-t border-ac-border pt-2 text-[13px]">
+          <h3 className="font-semibold text-ac-fg">{l.label}</h3>
+          <p className="whitespace-pre-wrap text-ac-fg-2">{s[l.saved] ?? s[l.builtIn]}</p>
+        </div>
+      ))}
       <p className="text-[12px] text-ac-muted">
         Only exit managers with access to every branch can change them.
       </p>
@@ -163,6 +177,8 @@ function SettingsForm({
   const [v, setV] = useState<SettingsDraft>({
     probation: String(settings.noticeDaysProbation),
     confirmed: String(settings.noticeDaysConfirmed),
+    relieving: settings.relievingLetter ?? settings.defaultRelievingLetter,
+    service: settings.serviceCertificate ?? settings.defaultServiceCertificate,
   });
   const [types, setTypes] = useState<SeparationType[]>(
     [...settings.noticeRecoveryTypes],
@@ -189,10 +205,18 @@ function SettingsForm({
     setProblem(null);
     if (Object.keys(errors).length) return focusFirstError();
     setBusy(true);
+    // Z-27e: a letter is sent only when changed; the built-in wording is sent as "".
+    const letters: { relievingLetter?: string; serviceCertificate?: string } = {};
+    for (const l of LETTERS) {
+      const typed = letterText(v[l.key] ?? "");
+      if (typed !== (settings[l.saved] ?? settings[l.builtIn]))
+        letters[l.saved] = typed === settings[l.builtIn] ? "" : typed;
+    }
     const r = await saveExitSettings(api, settings.version, {
       noticeDaysProbation: Number(v.probation.trim()),
       noticeDaysConfirmed: Number(v.confirmed.trim()),
       noticeRecoveryTypes: TYPES.filter((t) => types.includes(t)),
+      ...letters,
     });
     setBusy(false);
     if (r.kind === "ok") {
@@ -209,6 +233,10 @@ function SettingsForm({
         placed.probation = "Enter whole days from 0 to 365.";
       if (r.fields.noticeDaysConfirmed)
         placed.confirmed = "Enter whole days from 0 to 365.";
+      if (r.fields.relievingLetter)
+        placed.relieving = "Check the wording: only the listed placeholders, up to 4,000 characters.";
+      if (r.fields.serviceCertificate)
+        placed.service = "Check the wording: only the listed placeholders, up to 4,000 characters.";
       if (Object.keys(placed).length) {
         setServer(placed);
         return focusFirstError();
@@ -217,7 +245,49 @@ function SettingsForm({
     setProblem(refusal(r));
   }
 
-  const input = (k: keyof SettingsDraft, label: string) => {
+  const letter = (l: (typeof LETTERS)[number]) => {
+    const id = `${base}-${l.key}`;
+    const err = shown[l.key];
+    return (
+      <div key={l.key} className="grid content-start gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <label htmlFor={id} className="text-[13px] font-semibold text-ac-fg">
+            {l.label}
+          </label>
+          <button
+            type="button"
+            className="text-[12px] font-medium text-ac-primary underline-offset-2 hover:underline"
+            onClick={() => {
+              setV((x) => ({ ...x, [l.key]: settings[l.builtIn] }));
+              setServer({});
+            }}
+          >
+            Use the built-in {l.label.toLowerCase()}
+          </button>
+        </div>
+        <textarea
+          id={id}
+          rows={8}
+          maxLength={4000}
+          value={v[l.key] ?? ""}
+          onChange={(e) => {
+            setV((x) => ({ ...x, [l.key]: e.target.value }));
+            setServer({});
+          }}
+          aria-invalid={err ? true : undefined}
+          aria-describedby={[`${base}-lh`, err ? `${id}-e` : ""].filter(Boolean).join(" ")}
+          className={cn(inputClass, "h-auto min-h-40 resize-y bg-ac-surface-2 py-2 leading-relaxed")}
+        />
+        {err && (
+          <p id={`${id}-e`} role="alert" className="text-[12px] text-ac-error">
+            {err}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  const input = (k: "probation" | "confirmed", label: string) => {
     const id = `${base}-${k}`;
     return (
       <div className="grid content-start gap-1.5">
@@ -313,6 +383,20 @@ function SettingsForm({
           Recovered from the final settlement only with the employee&apos;s
           consent; otherwise shown as owed.
         </p>
+      </section>
+      <section
+        aria-labelledby={`${base}-l`}
+        className={cn(cardClass, "grid gap-4 px-5 py-4 shadow-xs")}
+      >
+        <div>
+          <h2 id={`${base}-l`} className="text-[15px] font-semibold text-ac-fg">
+            Letters
+          </h2>
+          <p id={`${base}-lh`} className="mt-0.5 text-[12.5px] text-ac-muted">
+            {LETTER_HINT}
+          </p>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">{LETTERS.map(letter)}</div>
       </section>
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>

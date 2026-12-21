@@ -221,9 +221,20 @@ var kinds = []struct {
 // StatementPDF draws the settlement statement and names its file.
 // legal are the company's legal details the settlement run's approval recorded (KL-150).
 func StatementPDF(company string, s api.Settlement, legal legaldetails.Details, generated time.Time) ([]byte, string) {
+	return StatementOn(nil, company, s, legal, generated)
+}
+
+// StatementOn draws the statement with the company logo at the top (Z-27e; owner decision D-14 (4));
+// a nil logo draws it as StatementPDF.
+func StatementOn(logo *pdf.Image, company string, s api.Settlement, legal legaldetails.Details, generated time.Time) ([]byte, string) {
 	d := pdf.New()
 	d.Page()
 	p := &page{d: d, y: top, generated: generated}
+	if logo != nil {
+		w, h := logo.Fit(140, 40)
+		d.Image(left, 30, w, h, logo)
+		p.y = max(top, 30+h+20)
+	}
 	title := "Full and final settlement"
 	d.Gray(0.42)
 	d.Text(left, p.y, 9, true, strings.ToUpper(company))

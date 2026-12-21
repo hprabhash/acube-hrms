@@ -23,6 +23,11 @@ func readSettings(ctx context.Context, tx db.Tx) (api.ExitSettings, error) {
 	for _, t := range rl.recovery {
 		out.NoticeRecoveryTypes = append(out.NoticeRecoveryTypes, api.ExitSeparationType(t))
 	}
+	// Z-27e: the letters' wording, with the built-in wording for the form.
+	out.DefaultRelievingLetter, out.DefaultServiceCertificate = DefaultRelievingLetter, DefaultServiceCertificate
+	if out.RelievingLetter, out.ServiceCertificate, err = letterWording(ctx, tx); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -83,11 +88,35 @@ func (h *Handlers) UpdateExitSettings(ctx context.Context, req api.UpdateExitSet
 			}
 			types = append(types, string(t))
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO exit_settings (tenant_id, notice_days_probation, notice_days_confirmed, notice_recovery_types)
-			VALUES ($1, $2, $3, $4)
+		// Z-27e: a letter given replaces the wording ("" returns to the built-in one); absent keeps it.
+		relieving, service, err := letterWording(ctx, tx)
+		if err != nil {
+			return err
+		}
+		for _, l := range []struct {
+			pointer string
+			in      *string
+			to      **string
+		}{{"/relievingLetter", in.RelievingLetter, &relieving}, {"/serviceCertificate", in.ServiceCertificate, &service}} {
+			switch {
+			case l.in == nil:
+			case *l.in == "":
+				*l.to = nil
+			default:
+				text, msg := normalizeLetter(*l.in)
+				if msg != "" {
+					return module.Invalid(l.pointer, "letter", msg)
+				}
+				*l.to = &text
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO exit_settings (tenant_id, notice_days_probation, notice_days_confirmed, notice_recovery_types,
+			  relieving_letter, service_certificate)
+			VALUES ($1, $2, $3, $4, $5, $6)
 			ON CONFLICT (tenant_id) DO UPDATE SET notice_days_probation = EXCLUDED.notice_days_probation,
-			  notice_days_confirmed = EXCLUDED.notice_days_confirmed, notice_recovery_types = EXCLUDED.notice_recovery_types`,
-			b.TenantID, in.NoticeDaysProbation, in.NoticeDaysConfirmed, types); err != nil {
+			  notice_days_confirmed = EXCLUDED.notice_days_confirmed, notice_recovery_types = EXCLUDED.notice_recovery_types,
+			  relieving_letter = EXCLUDED.relieving_letter, service_certificate = EXCLUDED.service_certificate`,
+			b.TenantID, in.NoticeDaysProbation, in.NoticeDaysConfirmed, types, relieving, service); err != nil {
 			return err
 		}
 		if out, err = readSettings(ctx, tx); err != nil {

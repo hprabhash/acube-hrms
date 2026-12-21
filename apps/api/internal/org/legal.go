@@ -56,10 +56,10 @@ func readLegal(ctx context.Context, tx db.Tx, lock bool) (api.LegalDetails, time
 	for _, t := range legalTargets(&l) {
 		targets = append(targets, t)
 	}
-	targets = append(targets, &v, &l.Source, &from, &l.DetailsVersion)
+	targets = append(targets, &l.LogoFileId, &l.SignatureFileId, &v, &l.Source, &from, &l.DetailsVersion)
 	// The source and date are the latest version's (IMP-152), else the area's default; the company
 	// filter is explicit as well as row-level security's.
-	err := tx.QueryRow(ctx, `SELECT `+legalColumns+`, s.updated_at,
+	err := tx.QueryRow(ctx, `SELECT `+legalColumns+`, s.logo_file_id, s.signature_file_id, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'legal_details' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'legal_details')),
 		(SELECT x.effective_from FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'legal_details' ORDER BY x.version DESC LIMIT 1),

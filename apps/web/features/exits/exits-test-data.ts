@@ -200,6 +200,13 @@ export const SETTINGS: ExitSettings = {
   noticeDaysProbation: 30,
   noticeDaysConfirmed: 60,
   noticeRecoveryTypes: ["resignation"],
+  // Z-27e: the built-in wording, as the API gives it.
+  relievingLetter: null,
+  serviceCertificate: null,
+  defaultRelievingLetter:
+    "Dear {name},\n\nThis is to confirm that you are relieved of your duties as {designation} with {company} at the close of business on {lwd}, your last working day.\n\nYour full-and-final settlement is handled separately, and its statement is issued once it is approved.\n\nWe thank you for your contribution and wish you well.",
+  defaultServiceCertificate:
+    "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
   isDefault: true,
   source:
     "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",

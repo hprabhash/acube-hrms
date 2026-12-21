@@ -7138,3 +7138,32 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - `app.settlement_leave_carried` gives the days carried into the year from the closing of the year before: 0 for a joiner of the year, and NULL when that year is not closed. Its scope is the same as the settlement's.
 - **The line.** The leave encashment's basis now says how the balance was reached: the accrual, the days carried, or that the year before is not closed, so none are counted. Payroll may still enter the days instead.
 - **Tests.** db test 170 (7 assertions; red first: 29 days for a March leaver of a 24-day type with 5 carried); Go `TestTheLeaveEncashmentSaysHowTheBalanceWasReached` and `TestLeaveBalanceNote`.
+
+## IMP-274: Z-27e, letters on the company letterhead; DECIDED
+
+- **D-14 (4).** The relieving letter and the service certificate are printed on the company letterhead: the logo, the registered name and address from the legal details, and the signatory's name and designation under their signature image. HR edits the wording. The settlement statement prints the logo.
+- **The images (migration 00151).**
+  - `organization_legal_details` gains `logo_file_id` and `signature_file_id`. They are versioned, locked and audited with the rest of the area. A trigger accepts only a ready `letterhead_image` file the caller uploaded.
+  - The new upload purpose `letterhead_image` takes one PNG or JPEG of up to 1 MB. Only an org admin with all branches may upload one. The PDF writer refuses more than 3,000 pixels a side.
+  - The new endpoint `PUT /organization/legal-details/letterhead` takes both ids, under the same If-Match and lock as the details. The generated Go code cannot tell an absent field from a null one, so the images are not on the details' PUT.
+  - Reading: `bound_user_reads_file` gains a branch for the uploader and the settings readers. `app.letterhead_image_key` gives the server the key of an image that is, or was in a recorded version, the company's. A settlement statement therefore prints the logo of the version its approval recorded.
+  - An image that cannot be read or drawn is logged and left out; the document is still issued.
+- **The PDF writer** (`platform/pdf`) draws images.
+  - A JPEG is embedded as it is (DCT); CMYK is refused.
+  - A PNG is flattened onto white and Flate-compressed, because PDF 1.4 has no soft masks.
+  - An image drawn twice is stored once.
+- **The wording.** `exit_settings` gains `relieving_letter` and `service_certificate`. Each is paragraphs with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; the API and the web form check them alike.
+  - Absent keeps the wording; "" returns to the built-in one, which is the earlier text.
+  - When no designation is recorded, it reads "an employee".
+- **Web.**
+  - Admin › Settings › Organisation gains a Letterhead section to upload, preview, replace and remove each image.
+  - Exit settings gain a Letters section with the built-in wording to edit, and a button to return to it.
+- **Tests.**
+  - db test 171 (20 assertions).
+  - Go:
+    - `pdf` TestImagesAreEmbedded, TestImagesAreRefused and TestFit.
+    - `exits` TestNormalizeLetter, TestFillLetter and TestTheLetterCarriesTheLetterhead.
+    - `files` TestTheLetterheadImagePolicyIsOneSmallImage, and the purpose count raised from 4 to 5 with a comment.
+    - Integration `TestLettersCarryTheLetterhead`.
+  - Web: letterhead-images (6 tests) and exit-letters (6).
+  - Browser: legal details and exit pages on desktop and mobile (20 passed).

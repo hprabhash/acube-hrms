@@ -21,10 +21,20 @@ const TYPES: Record<string, readonly string[]> = {
 /** For a file input's `accept`. */
 export const UPLOAD_ACCEPT = ".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg";
 
-/** Why the file cannot be uploaded, or null when it may be. */
-export function checkFile(file: File): string | null {
-  const exts = TYPES[file.type];
-  if (!exts || file.size > MAX_BYTES) return `Upload a ${UPLOAD_HINT}.`;
+/** Purposes with narrower limits than the default (mirrored from the API's policy table). */
+const PURPOSE_LIMITS: Partial<Record<FilePurpose, { hint: string; max: number; types: readonly string[] }>> = {
+  // Z-27e (D-14 (4)): the company logo or the signatory's signature.
+  letterhead_image: { hint: "PNG or JPG, up to 1 MB", max: 1024 * 1024, types: ["image/png", "image/jpeg"] },
+};
+/** For a letterhead image input's `accept`. */
+export const IMAGE_ACCEPT = ".png,.jpg,.jpeg,image/png,image/jpeg";
+
+/** Why the file cannot be uploaded for the purpose, or null when it may be. */
+export function checkFile(file: File, purpose?: FilePurpose): string | null {
+  const limit = purpose ? PURPOSE_LIMITS[purpose] : undefined;
+  const hint = limit?.hint ?? UPLOAD_HINT;
+  const exts = limit && !limit.types.includes(file.type) ? undefined : TYPES[file.type];
+  if (!exts || file.size > (limit?.max ?? MAX_BYTES)) return `Upload a ${hint}.`;
   const name = file.name.toLowerCase();
   if (!exts.some((e) => name.endsWith(e))) return "The file name's extension does not match its type.";
   if (file.size === 0) return "This file is empty.";
@@ -70,7 +80,7 @@ export async function uploadFile(
   }: { purpose?: FilePurpose; fetch?: typeof globalThis.fetch; onStage?: (s: UploadStage) => void; resume?: string } = {},
 ): Promise<UploadOutcome> {
   if (resume) return complete(api, resume, onStage);
-  const local = checkFile(file);
+  const local = checkFile(file, purpose);
   if (local) return { kind: "failed", message: local };
   const checksumSha256 = await sha256(file);
   const started = await call<UploadTicket>(() =>
