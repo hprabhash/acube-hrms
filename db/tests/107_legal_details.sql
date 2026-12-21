@@ -79,14 +79,18 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'gstin', '29AAACA1234
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'gstin', '29AAACA1234F1X5')), 'error 23514', 'a GSTIN without the Z');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'gstin', '29AAACA1234F0Z5')), 'error 23514', 'a GSTIN with entity 0');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'epf_establishment_code', 'KNBNG0012345000')), '1', 'an EPF establishment code');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'epf_establishment_code', 'KN/BNG/0012345/000')), 'error 23514', 'with separators (the API drops them)');
+-- Z-28a2 (00160, D-28 (3)): these five numbers' formats are the statutory rule family id_formats, which
+-- the API checks; the database keeps a safe envelope (a letter or digit, then up to 39 of A-Z, 0-9, / and -),
+-- so the edges below are the envelope's, not the old fixed shapes.
+SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'epf_establishment_code', 'KN BNG 0012345')), 'error 23514', 'with spaces (the API drops them)');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'esi_employer_code', '53000123450001001')), '1', 'an ESI employer code');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'esi_employer_code', '5300012345000100')), 'error 23514', 'an ESI code of 16 digits');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'esi_employer_code', '5300012345000100')), '1', 'an ESI code of 16 digits: the format in force decides, in the API');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'esi_employer_code', '-5300012345000100')), 'error 23514', 'a separator first');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'esi_employer_code', U&'\0665300012345000100')), 'error 23514', 'non-ASCII digits');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'pt_registration', 'PTEC/BLR/000123')), '1', 'a PT registration');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'pt_registration', 'PT')), 'error 23514', 'too short');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'pt_registration', '/PT')), 'error 23514', 'a separator first');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'lwf_registration', 'pt ec 1')), 'error 23514', 'lower case and spaces');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'shops_act_registration', repeat('A', 31))), 'error 23514', 'too long');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'shops_act_registration', repeat('A', 41))), 'error 23514', 'too long');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'legal_name', ' Fictional Pvt Ltd')), 'error 23514', 'a name not trimmed');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'legal_name', E'Fictional\tPvt Ltd')), 'error 23514', 'a control character');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, format(:put, 'legal_name', repeat('x', 301))), 'error 23514', 'over 300 characters');

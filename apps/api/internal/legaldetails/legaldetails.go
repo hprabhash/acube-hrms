@@ -7,6 +7,7 @@ package legaldetails
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -131,8 +132,11 @@ type Field struct {
 	kind            kind
 	pattern         *regexp.Regexp
 	check           func(string) bool // an official check rule beyond the pattern (Z-28a; D-28 (3))
-	max             int
-	Message         string
+	// Format names the field's pattern in the statutory rule family id_formats (Z-28a2): epf, esi, pt,
+	// lwf or shops; empty for a field with a fixed format. noun names the field in a message.
+	Format, noun string
+	max          int
+	Message      string
 }
 
 type kind int
@@ -161,14 +165,16 @@ var Fields = []Field{
 	{Column: "tan", Pointer: "/tan", kind: identifier, pattern: tanRe, Message: "Enter the TAN as 10 characters, like BLRA12345B."},
 	{Column: "gstin", Pointer: "/gstin", kind: identifier, pattern: gstinRe, check: GSTINCheck,
 		Message: "Enter the GSTIN as 15 characters, like 29AAACA1234F1Z6; its last character is a check character."},
-	{Column: "epf_establishment_code", Pointer: "/epfEstablishmentCode", kind: identifier, pattern: epfRe,
+	{Column: "epf_establishment_code", Pointer: "/epfEstablishmentCode", kind: identifier, pattern: epfRe, Format: "epf", noun: "the EPF establishment code",
 		Message: "Enter the EPF establishment code as 5 letters and 10 digits, like KNBNG0012345000."},
-	{Column: "esi_employer_code", Pointer: "/esiEmployerCode", kind: identifier, pattern: esiRe, Message: "Enter the ESI employer code as 17 digits."},
-	{Column: "pt_registration", Pointer: "/ptRegistration", kind: registration, pattern: registrationRe,
+	{Column: "esi_employer_code", Pointer: "/esiEmployerCode", kind: identifier, pattern: esiRe, Format: "esi", noun: "the ESI employer code",
+		Message: "Enter the ESI employer code as 17 digits."},
+	{Column: "pt_registration", Pointer: "/ptRegistration", kind: registration, pattern: registrationRe, Format: "pt", noun: "the professional tax registration",
 		Message: "Use 3 to 30 letters, digits, / or -."},
-	{Column: "lwf_registration", Pointer: "/lwfRegistration", kind: registration, pattern: registrationRe,
+	{Column: "lwf_registration", Pointer: "/lwfRegistration", kind: registration, pattern: registrationRe, Format: "lwf", noun: "the labour welfare fund registration",
 		Message: "Use 3 to 30 letters, digits, / or -."},
-	{Column: "shops_act_registration", Pointer: "/shopsActRegistration", kind: registration, pattern: registrationRe,
+	{Column: "shops_act_registration", Pointer: "/shopsActRegistration", kind: registration, pattern: registrationRe, Format: "shops",
+		noun:    "the shops and establishments registration",
 		Message: "Use 3 to 30 letters, digits, / or -."},
 	{Column: "signatory_name", Pointer: "/signatoryName", kind: text, max: 120, Message: "Enter the signatory's name in up to 120 characters, on one line."},
 	{Column: "signatory_designation", Pointer: "/signatoryDesignation", kind: text, max: 120, Message: "Enter the designation in up to 120 characters, on one line."},
@@ -212,6 +218,36 @@ func (f Field) Normalize(v *string) (*string, bool) {
 	default:
 		return &s, len([]rune(s)) <= f.max && !hasControl(s)
 	}
+}
+
+// Pattern is the field's own (default) format.
+func (f Field) Pattern() string {
+	if f.pattern == nil {
+		return ""
+	}
+	return f.pattern.String()
+}
+
+// NormalizeAs normalises like Normalize but checks the value against a format in force (Z-28a2): a
+// pattern that does not compile accepts nothing.
+func (f Field) NormalizeAs(v *string, pattern string) (*string, bool) {
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		n, _ := f.Normalize(v)
+		return n, n == nil
+	}
+	g := f
+	g.pattern = re
+	return g.Normalize(v)
+}
+
+// MessageFor is the refusal for a value not in the format given: the field's own words for its
+// default, else the format itself.
+func (f Field) MessageFor(pattern string) string {
+	if f.Format == "" || pattern == f.Pattern() {
+		return f.Message
+	}
+	return fmt.Sprintf("Enter %s in the format the payroll adviser set: %s.", f.noun, pattern)
 }
 
 func hasControl(s string) bool {

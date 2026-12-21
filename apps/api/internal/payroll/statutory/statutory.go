@@ -985,6 +985,22 @@ type SettlementRule struct {
 
 func (r SettlementRule) version() Version { return r.Version }
 
+// IDFormatRule is the formats of the company's registration numbers in force (Z-28a2; owner decision
+// D-28 (3)): whole-value patterns for the EPF establishment code, the ESI employer code and the
+// professional tax, labour welfare fund and shops and establishments registrations, checked by the
+// legal details after normalising. Provisional shapes from public examples until the adviser confirms.
+type IDFormatRule struct {
+	Version
+	EPF, ESI, PT, LWF, Shops string
+}
+
+func (r IDFormatRule) version() Version { return r.Version }
+
+// IDFormats is the rule in force on a day.
+func (r *Rules) IDFormats(on time.Time) (IDFormatRule, error) {
+	return pick(r.IDFormatRules, on)
+}
+
 // Settlement is the rule in force on a day.
 func (r *Rules) Settlement(on time.Time) (SettlementRule, error) {
 	return pick(r.SettlementRules, on)

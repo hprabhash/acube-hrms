@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00159
+- **Schema version:** migration 00160
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 186 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 652 functions of schema `app`.
@@ -303,24 +303,24 @@ Per company: the legal details printed on payslips, letters and statutory output
 - **Data class:** Personal
 - **Grants:** `acube_app` SELECT; `acube_app` UPDATE (epf_establishment_code, esi_employer_code, gstin, legal_name, logo_file_id, lwf_registration, pan, pt_registration, registered_address, shops_act_registration, signatory_designation, signatory_name, signature_file_id, tan); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                   | Type                       | Null | Default | Description                                                                                                           |
-| ------------------------ | -------------------------- | ---- | ------- | --------------------------------------------------------------------------------------------------------------------- |
-| `tenant_id`              | `uuid`                     | no   |         |                                                                                                                       |
-| `legal_name`             | `text`                     | yes  |         | The registered legal name, as on the certificate of incorporation; the company's display name stays tenants.name.     |
-| `registered_address`     | `text`                     | yes  |         | The registered office address; several lines allowed.                                                                 |
-| `pan`                    | `text`                     | yes  |         | The company's PAN, format AAAAA9999A.                                                                                 |
-| `tan`                    | `text`                     | yes  |         | The TAN for TDS, format AAAA99999A.                                                                                   |
-| `gstin`                  | `text`                     | yes  |         | The GSTIN, format 99AAAAA9999A9Z9 (the check character is not computed).                                              |
-| `epf_establishment_code` | `text`                     | yes  |         | The EPFO establishment code, format AAAAA9999999999 (region, office, establishment, extension).                       |
-| `esi_employer_code`      | `text`                     | yes  |         | The ESIC employer code, 17 digits.                                                                                    |
-| `pt_registration`        | `text`                     | yes  |         | The professional tax employer registration (Karnataka), 3 to 30 of A-Z, 0-9, / and -.                                 |
-| `lwf_registration`       | `text`                     | yes  |         | The labour welfare fund registration, 3 to 30 of A-Z, 0-9, / and -.                                                   |
-| `shops_act_registration` | `text`                     | yes  |         | The shops and establishments registration, 3 to 30 of A-Z, 0-9, / and -.                                              |
-| `signatory_name`         | `text`                     | yes  |         | The authorised signatory printed on letters.                                                                          |
-| `signatory_designation`  | `text`                     | yes  |         | The authorised signatory's designation.                                                                               |
-| `updated_at`             | `timestamp with time zone` | no   | `now()` |                                                                                                                       |
-| `logo_file_id`           | `uuid`                     | yes  |         | The company logo printed on letters and statements (Z-27e, D-14 (4)): a ready letterhead_image file.                  |
-| `signature_file_id`      | `uuid`                     | yes  |         | The authorised signatory's signature image printed above their name (Z-27e, D-14 (4)): a ready letterhead_image file. |
+| Column                   | Type                       | Null | Default | Description                                                                                                                                                          |
+| ------------------------ | -------------------------- | ---- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`              | `uuid`                     | no   |         |                                                                                                                                                                      |
+| `legal_name`             | `text`                     | yes  |         | The registered legal name, as on the certificate of incorporation; the company's display name stays tenants.name.                                                    |
+| `registered_address`     | `text`                     | yes  |         | The registered office address; several lines allowed.                                                                                                                |
+| `pan`                    | `text`                     | yes  |         | The company's PAN, format AAAAA9999A.                                                                                                                                |
+| `tan`                    | `text`                     | yes  |         | The TAN for TDS, format AAAA99999A.                                                                                                                                  |
+| `gstin`                  | `text`                     | yes  |         | The GSTIN, format 99AAAAA9999A9Z9 (the check character is not computed).                                                                                             |
+| `epf_establishment_code` | `text`                     | yes  |         | The EPFO establishment code; its format is the statutory rule family id_formats in force (Z-28a2, D-28 (3)), checked by the API; the database keeps a safe envelope. |
+| `esi_employer_code`      | `text`                     | yes  |         | The ESIC employer code; format: id_formats (Z-28a2).                                                                                                                 |
+| `pt_registration`        | `text`                     | yes  |         | The professional tax employer registration; format: id_formats (Z-28a2).                                                                                             |
+| `lwf_registration`       | `text`                     | yes  |         | The labour welfare fund registration; format: id_formats (Z-28a2).                                                                                                   |
+| `shops_act_registration` | `text`                     | yes  |         | The shops and establishments registration; format: id_formats (Z-28a2).                                                                                              |
+| `signatory_name`         | `text`                     | yes  |         | The authorised signatory printed on letters.                                                                                                                         |
+| `signatory_designation`  | `text`                     | yes  |         | The authorised signatory's designation.                                                                                                                              |
+| `updated_at`             | `timestamp with time zone` | no   | `now()` |                                                                                                                                                                      |
+| `logo_file_id`           | `uuid`                     | yes  |         | The company logo printed on letters and statements (Z-27e, D-14 (4)): a ready letterhead_image file.                                                                 |
+| `signature_file_id`      | `uuid`                     | yes  |         | The authorised signatory's signature image printed above their name (Z-27e, D-14 (4)): a ready letterhead_image file.                                                |
 
 Constraints and indexes:
 
@@ -330,14 +330,14 @@ Constraints and indexes:
 - Foreign key `organization_legal_details_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `legal_details_address`: `CHECK (((registered_address IS NULL) OR (((length(registered_address) >= 1) AND (length(registered_address) <= 1000)) AND (registered_address = btrim(registered_address)) AND (replace(registered_address, ' '::text, ''::text) !~ '[[:cntrl:]]'::text))))`
 - Check `legal_details_designation`: `CHECK (((signatory_designation IS NULL) OR (((length(signatory_designation) >= 1) AND (length(signatory_designation) <= 120)) AND (signatory_designation = btrim(signatory_designation)) AND (signatory_designation !~ '[[:cntrl:]]'::text))))`
-- Check `legal_details_epf`: `CHECK ((epf_establishment_code ~ '^[A-Z]{5}[0-9]{10}$'::text))`
-- Check `legal_details_esi`: `CHECK ((esi_employer_code ~ '^[0-9]{17}$'::text))`
+- Check `legal_details_epf`: `CHECK ((epf_establishment_code ~ '^[A-Z0-9][A-Z0-9/-]{0,39}$'::text))`
+- Check `legal_details_esi`: `CHECK ((esi_employer_code ~ '^[A-Z0-9][A-Z0-9/-]{0,39}$'::text))`
 - Check `legal_details_gstin`: `CHECK ((gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'::text))`
 - Check `legal_details_legal_name`: `CHECK (((legal_name IS NULL) OR (((length(legal_name) >= 1) AND (length(legal_name) <= 300)) AND (legal_name = btrim(legal_name)) AND (legal_name !~ '[[:cntrl:]]'::text))))`
-- Check `legal_details_lwf`: `CHECK ((lwf_registration ~ '^[A-Z0-9][A-Z0-9/-]{2,29}$'::text))`
+- Check `legal_details_lwf`: `CHECK ((lwf_registration ~ '^[A-Z0-9][A-Z0-9/-]{0,39}$'::text))`
 - Check `legal_details_pan`: `CHECK ((pan ~ '^[A-Z]{5}[0-9]{4}[A-Z]$'::text))`
-- Check `legal_details_pt`: `CHECK ((pt_registration ~ '^[A-Z0-9][A-Z0-9/-]{2,29}$'::text))`
-- Check `legal_details_shops`: `CHECK ((shops_act_registration ~ '^[A-Z0-9][A-Z0-9/-]{2,29}$'::text))`
+- Check `legal_details_pt`: `CHECK ((pt_registration ~ '^[A-Z0-9][A-Z0-9/-]{0,39}$'::text))`
+- Check `legal_details_shops`: `CHECK ((shops_act_registration ~ '^[A-Z0-9][A-Z0-9/-]{0,39}$'::text))`
 - Check `legal_details_signatory`: `CHECK (((signatory_name IS NULL) OR (((length(signatory_name) >= 1) AND (length(signatory_name) <= 120)) AND (signatory_name = btrim(signatory_name)) AND (signatory_name !~ '[[:cntrl:]]'::text))))`
 - Check `legal_details_tan`: `CHECK ((tan ~ '^[A-Z]{4}[0-9]{5}[A-Z]$'::text))`
 
@@ -4969,7 +4969,7 @@ Constraints and indexes:
 - Foreign key `statutory_rule_versions_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
 - Foreign key `statutory_rule_versions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `statutory_rule_versions_check`: `CHECK ((((tag = 'C'::text) = (alternative IS NOT NULL)) AND ((alternative IS NULL) OR ((length(alternative) >= 1) AND (length(alternative) <= 2000)))))`
-- Check `statutory_rule_versions_family_check`: `CHECK ((family ~ '^(pf\|esi\|gratuity\|bonus\|tax\|no_pan\|loan_perquisite\|settlement\|exit_compensation\|pt:[A-Z][A-Z-]*\|lwf:[A-Z]+)$'::text))`
+- Check `statutory_rule_versions_family_check`: `CHECK ((family ~ '^(pf\|esi\|gratuity\|bonus\|tax\|no_pan\|loan_perquisite\|settlement\|exit_compensation\|id_formats\|pt:[A-Z][A-Z-]*\|lwf:[A-Z]+)$'::text))`
 - Check `statutory_rule_versions_reason_check`: `CHECK (((reason = btrim(reason)) AND ((length(reason) >= 1) AND (length(reason) <= 500))))`
 - Check `statutory_rule_versions_rule_check`: `CHECK ((jsonb_typeof(rule) = 'object'::text))`
 - Check `statutory_rule_versions_source_ref_check`: `CHECK (((source_ref = btrim(source_ref)) AND ((length(source_ref) >= 1) AND (length(source_ref) <= 2000))))`

@@ -22,9 +22,10 @@ export type Field =
   | (Num & { kind: "bands"; amount: "rupees" | "percent"; february?: boolean; optional?: boolean; zeroFirst?: boolean })
   | (Num & { kind: "months" })
   | (Num & { kind: "classes" })
-  | (Num & { kind: "group"; fields: Field[] });
+  | (Num & { kind: "group"; fields: Field[] })
+  | (Num & { kind: "pattern" });
 
-export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite" | "settlement" | "exit_compensation";
+export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite" | "settlement" | "exit_compensation" | "id_formats";
 type Spec = { title: string; description: string; fields: Field[] };
 
 const regime = (label: string, key: string): Field => ({
@@ -45,7 +46,22 @@ const regime = (label: string, key: string): Field => ({
   ],
 });
 
+const pattern = (key: string, label: string): Field => ({ key, label, kind: "pattern", hint: "A whole-value pattern, from ^ to $" });
+
 export const SPECS: Record<Kind, Spec> = {
+  // Z-28a2 (owner decision D-28 (3)): the registration number formats, for the adviser to confirm.
+  id_formats: {
+    title: "Registration number formats",
+    description:
+      "The shapes the company's EPF, ESI, professional tax, labour welfare fund and shops and establishments numbers must have. Provisional, from public examples, until the adviser confirms them.",
+    fields: [
+      pattern("epf", "EPF establishment code"),
+      pattern("esi", "ESI employer code"),
+      pattern("pt", "Professional tax registration"),
+      pattern("lwf", "Labour welfare fund registration"),
+      pattern("shops", "Shops and establishments registration"),
+    ],
+  },
   pf: {
     title: "Employees' Provident Fund (EPF)",
     description: "Contributions on the PF wage, the pension (EPS) and insurance (EDLI) shares and the admin charge.",
@@ -306,6 +322,8 @@ function valueText(f: Field, v: unknown, kind: Kind): string {
       return (v as string[]).length ? (v as string[]).map((c) => CLASS_WORDS[c] ?? c).join("; ") : "None";
     case "group":
       return "";
+    case "pattern":
+      return String(v ?? "");
   }
 }
 
@@ -328,6 +346,17 @@ export function ruleRows(family: string, rule: Record<string, unknown>): [string
 }
 
 const RUPEES = /^\d{1,10}(\.\d{1,2})?$/;
+
+/** A whole-value pattern of 3 to 200 characters that compiles (Z-28a2). */
+function wholePattern(v: unknown): boolean {
+  if (typeof v !== "string" || v.length < 3 || v.length > 200 || !v.startsWith("^") || !v.endsWith("$")) return false;
+  try {
+    new RegExp(v);
+    return true;
+  } catch {
+    return false;
+  }
+}
 const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;
 const asNumber = (s: string) => Number(s);
 
@@ -384,6 +413,9 @@ export function validateRule(family: string, rule: Record<string, unknown>): Rec
           break;
         case "group":
           walk(f.fields, (v ?? {}) as Record<string, unknown>, `${path}.`);
+          break;
+        case "pattern":
+          if (!wholePattern(v)) errors[path] = "Enter a pattern that starts with ^ and ends with $, like ^[0-9]{17}$.";
           break;
         default:
           break;

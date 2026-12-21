@@ -1383,3 +1383,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **No database check, by choice.** A CHECK constraint would make a company's existing row, entered under the shape-only rule, refuse every later update with a database error. The API's 422 names the field instead.
 - **The cross check's slice.** It runs only after both values passed their patterns, so the GSTIN has 15 characters and `[2:12]` is safe.
 - **Process slip, caught.** While proving the cross check red, `git checkout` reset the uncommitted legal.go. It was restored from the copy taken just before, and the test rerun green.
+
+## Z-28a2: registration number formats as a rule family (IMP-286), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Two pattern engines.** Go checks with RE2 and the web with JavaScript. The patterns allowed (anchored character classes and counts) behave the same in both; a construct only one engine accepts is refused by the Go check when the version is saved, so the web never meets it.
+- **The default fill.** `formatsInForce` fills a missing key from the field's own pattern. `formatOf` first took the struct by value, so the fill wrote into a copy; caught on reading and changed to a pointer before any test ran.
+- **The envelope widens the database's check.** The API is now the only shape check for these five numbers. Every write goes through `org.UpdateLegalDetails`, which always reads the formats in force, so nothing reaches the columns unchecked except a direct database write, which the envelope still bounds.
+- **A read before the write.** The formats are read in their own transaction before the update's. A version added between the two applies to the next save; the window is harmless.

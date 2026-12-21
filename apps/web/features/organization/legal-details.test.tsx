@@ -32,9 +32,44 @@ const details = (over: Record<string, unknown> = {}) => ({
   effectiveFrom: null,
   canChange: true,
   version: '"1"',
+  formats: DEFAULT_FORMATS,
   ...over,
 });
 const area = (lock: unknown = null) => ({ data: [{ area: "legal_details", label: "Company legal details", lock }] });
+
+const DEFAULT_FORMATS = {
+  epf: "^[A-Z]{5}[0-9]{10}$",
+  esi: "^[0-9]{17}$",
+  pt: "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+  lwf: "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+  shops: "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+};
+
+describe("registration formats set by the adviser (Z-28a2)", () => {
+  it("checks against the format in force, naming it when it is not the default", () => {
+    const epf = f("epfEstablishmentCode");
+    expect(fieldError(epf, "KN/BNG/0012345/000", DEFAULT_FORMATS)).toBeUndefined();
+    const set = { ...DEFAULT_FORMATS, epf: "^[A-Z]{5}[0-9]{7,10}$" };
+    expect(fieldError(epf, "KNBNG0012345", set)).toBeUndefined();
+    expect(fieldError(epf, "KNBNG001", set)).toBe("Enter the EPF establishment code in the format the payroll adviser set: ^[A-Z]{5}[0-9]{7,10}$.");
+    expect(fieldError(epf, "KNBNG001", DEFAULT_FORMATS)).toBe("Enter the EPF establishment code as 5 letters and 10 digits, like KNBNG0012345000.");
+  });
+
+  it("uses the formats the page was given", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/organization/legal-details" && c.method === "GET"
+        ? [200, details({ formats: { ...DEFAULT_FORMATS, esi: "^[0-9]{10}$" } }), { etag: '"1"' }]
+        : c.url === "/policy-settings"
+          ? [200, area()]
+          : [500],
+    );
+    const user = userEvent.setup();
+    render(<LegalDetailsForm api={api} />);
+    await user.type(await screen.findByLabelText("ESI employer code"), "53000123450001001");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    expect(await screen.findByText("Enter the ESI employer code in the format the payroll adviser set: ^[0-9]{10}$.")).toBeTruthy();
+  });
+});
 
 describe("legal details rules", () => {
   it("normalises identifiers and checks only their format, never shortening", () => {

@@ -58,6 +58,20 @@ LegalDetailsPut:
       type: [string, "null"]
       maxLength: 120
       description: The authorised signatory's designation.
+IdFormats:
+  type: object
+  additionalProperties: false
+  description: >-
+    The formats in force today for the registration numbers (Z-28a2; owner decision D-28 (3)): the
+    statutory rule family id_formats, whole-value patterns the payroll adviser confirms and locks.
+    Values are checked after upper-casing and dropping spaces (and, for the EPF and ESI codes, / and -).
+  required: [epf, esi, pt, lwf, shops]
+  properties:
+    epf: { type: string, maxLength: 200 }
+    esi: { type: string, maxLength: 200 }
+    pt: { type: string, maxLength: 200 }
+    lwf: { type: string, maxLength: 200 }
+    shops: { type: string, maxLength: 200 }
 LegalDetails:
   type: object
   description: >-
@@ -65,9 +79,10 @@ LegalDetails:
     set". A change is a new version of the legal_details area from today; an approved payroll run's
     payslips keep the version in force when it was approved.
   required: [legalName, registeredAddress, pan, tan, gstin, epfEstablishmentCode, esiEmployerCode, ptRegistration, lwfRegistration, shopsActRegistration, signatoryName, signatoryDesignation,
-    logoFileId, signatureFileId, detailsVersion, source, effectiveFrom, canChange, version]
+    logoFileId, signatureFileId, detailsVersion, source, effectiveFrom, canChange, version, formats]
   properties:
     <<: *fields
+    formats: { $ref: "#/IdFormats" }
     logoFileId:
       type: [string, "null"]
       format: uuid

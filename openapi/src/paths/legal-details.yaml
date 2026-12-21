@@ -64,6 +64,12 @@ _example: &example
   effectiveFrom: "2026-12-17"
   canChange: true
   version: '"1765965600000000"'
+  formats:
+    epf: "^[A-Z]{5}[0-9]{10}$"
+    esi: "^[0-9]{17}$"
+    pt: "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+    lwf: "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+    shops: "^[A-Z0-9][A-Z0-9/-]{2,29}$"
 
 legal-details:
   get:

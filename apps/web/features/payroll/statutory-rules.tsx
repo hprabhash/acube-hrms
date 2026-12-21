@@ -137,6 +137,19 @@ function RuleFields({
                 }}
               />
             );
+          case "pattern":
+            return (
+              <TextField
+                key={key}
+                label={f.label}
+                hint={f.hint}
+                spellCheck={false}
+                value={String(v ?? "")}
+                error={errors[key]}
+                disabled={disabled}
+                onChange={(e) => onChange(here, e.target.value.trim())}
+              />
+            );
           case "int":
             return (
               <TextField

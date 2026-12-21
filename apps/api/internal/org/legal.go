@@ -10,6 +10,7 @@ package org
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -72,7 +73,54 @@ func readLegal(ctx context.Context, tx db.Tx, lock bool) (api.LegalDetails, time
 		l.EffectiveFrom = &openapi_types.Date{Time: *from}
 	}
 	l.Version = module.ETag(v)
+	if l.Formats, err = formatsInForce(ctx, tx); err != nil {
+		return l, v, err
+	}
 	return l, v, nil
+}
+
+// formatsInForce are the registration number formats in force today (Z-28a2; owner decision D-28 (3)):
+// the statutory rule family id_formats, the company's version over the default; each field's own
+// format if the family has none. Today is the company's business date (app.company_today is not
+// executable by the app).
+func formatsInForce(ctx context.Context, tx db.Tx) (api.IdFormats, error) {
+	out := api.IdFormats{}
+	var raw *string
+	err := tx.QueryRow(ctx, `SELECT (SELECT r.rule::text FROM app.company_statutory_rules() r
+		WHERE r.family = 'id_formats'
+		  AND r.effective_from <= (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t WHERE t.id = app.current_tenant_id())
+		ORDER BY r.effective_from DESC LIMIT 1)`).Scan(&raw)
+	if err != nil {
+		return out, err
+	}
+	if raw != nil {
+		if err := json.Unmarshal([]byte(*raw), &out); err != nil {
+			return out, err
+		}
+	}
+	for _, f := range legaldetails.Fields {
+		if p := formatOf(&out, f.Format); p != nil && *p == "" {
+			*p = f.Pattern()
+		}
+	}
+	return out, nil
+}
+
+// formatOf is the place of a field's format in the formats, nil for a field without one.
+func formatOf(x *api.IdFormats, key string) *string {
+	switch key {
+	case "epf":
+		return &x.Epf
+	case "esi":
+		return &x.Esi
+	case "pt":
+		return &x.Pt
+	case "lwf":
+		return &x.Lwf
+	case "shops":
+		return &x.Shops
+	}
+	return nil
 }
 
 func allScope(ctx context.Context, tx db.Tx, code string) (bool, error) {
@@ -117,10 +165,25 @@ func (h *Handlers) UpdateLegalDetails(ctx context.Context, req api.UpdateLegalDe
 	}
 	inputs := legalInputs(req.Body)
 	values := make([]*string, len(inputs))
+	// Z-28a2 (D-28 (3)): the registration numbers take the formats in force.
+	var formats api.IdFormats
+	if err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		var err error
+		formats, err = formatsInForce(ctx, tx)
+		return err
+	}); err != nil {
+		p, _, err := answer(ctx, err)
+		return p, err
+	}
 	for i, f := range legaldetails.Fields {
 		v, ok := f.Normalize(inputs[i])
+		message := f.Message
+		if p := formatOf(&formats, f.Format); p != nil {
+			v, ok = f.NormalizeAs(inputs[i], *p)
+			message = f.MessageFor(*p)
+		}
 		if !ok {
-			p, _, err := answer(ctx, module.Invalid(f.Pointer, "format", f.Message))
+			p, _, err := answer(ctx, module.Invalid(f.Pointer, "format", message))
 			return p, err
 		}
 		values[i] = v

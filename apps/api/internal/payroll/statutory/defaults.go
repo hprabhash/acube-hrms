@@ -16,6 +16,8 @@ type Rules struct {
 	LoanPerquisiteRules []LoanPerquisiteRule
 	// SettlementRules give the settlement's legal due dates (Z-27a).
 	SettlementRules []SettlementRule
+	// IDFormatRules give the registration number formats (Z-28a2).
+	IDFormatRules []IDFormatRule
 	// ExitCompensationRules give the settlement's statutory heads (Z-27c).
 	ExitCompensationRules []ExitCompensationRule
 }
@@ -194,6 +196,10 @@ func Defaults() *Rules {
 		SettlementRules: []SettlementRule{{
 			Version:            v("2025-11-21", "Code on Wages 2019 s.17(2), in force 21 Nov 2025: on removal, dismissal, retrenchment, resignation or closure, wages within two working days (it adds resignation to the Payment of Wages Act 1936 s.5(2)); read from secondary sources 2026-12-21 (advocatekhoj.com bare act, livelaw.in, taxguru.in; the Ministry's FAQ as reported: only wages, not other dues). The two days run from the last working day, the reading in practice; the literal reading runs from the resignation, so the trigger is a setting (EXIT_SETTLEMENT_RESEARCH_2026-12-15 1.2, 8.6, point 9.1). Gratuity within 30 days: SS Code s.56(3). The service certificate and relieving letter within 10 days: Model Standing Orders 2026 para 14(1)(ii), research section 6", TagSecondary),
 			WageDueWorkingDays: 2, DueFrom: DueFromLWD, GratuityDueDays: 30, LettersDueDays: 10,
+		}},
+		IDFormatRules: []IDFormatRule{{
+			Version: v("2020-01-01", "Provisional default (owner decision D-28 (3), 2026-12-20; KL-149): the shapes the legal details checked since IMP-174, from public examples (EPFO establishment codes of 5 letters and 10 digits, ESIC employer codes of 17 digits; state registrations of 3 to 30 letters, digits, / or -), not a confirmed format; the payroll adviser confirms or changes them", TagSecondary),
+			EPF:     `^[A-Z]{5}[0-9]{10}$`, ESI: `^[0-9]{17}$`, PT: `^[A-Z0-9][A-Z0-9/-]{2,29}$`, LWF: `^[A-Z0-9][A-Z0-9/-]{2,29}$`, Shops: `^[A-Z0-9][A-Z0-9/-]{2,29}$`,
 		}},
 		ExitCompensationRules: []ExitCompensationRule{{
 			Version:                 v("2025-11-21", "Industrial Relations Code 2020, in force 21 Nov 2025: s.70(b) retrenchment compensation, 15 days' average pay for every completed year of continuous service or any part of one in excess of six months, to a worker in continuous service for at least one year; s.2(d) average pay, the average of the wages of the three complete calendar months before; s.83 the employer's 15 days' last drawn wages into the Worker Re-skilling Fund (prsindia.org bill text, not the Gazette; read 2026-12-21). A day's pay as monthly ÷ 26, the practice under the Industrial Disputes Act s.25F (adviser to confirm). Tax-free up to Rs 5,00,000 (old s.10(10B); carry-over into the Income-tax Act 2025 s.19 unverified). Telangana Shops and Establishments Act 1988 s.47 (indiankanoon.org, read 2026-12-21; no repeal found): 15 days' average wages for each year of continuous employment after a year, a half year or more counting as a year, on termination without reasonable cause, resignation, retirement, infirmity, death or disablement; not where gratuity under the Payment of Gratuity Act is paid (s.47(5)). Statutory bonus: Code on Wages 2019 s.26 (30 days worked in the accounting year), s.27 (proportionate), s.41(2) (20 or more persons employed on any day of the year) (prsindia.org)", TagSecondary),

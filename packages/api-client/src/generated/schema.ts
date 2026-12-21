@@ -11804,6 +11804,22 @@ export type components = {
         };
         /** @description Decimal hours as a string. */
         readonly Hours: string;
+        /** @description The formats in force today for the registration numbers (Z-28a2; owner decision D-28 (3)): the statutory rule family id_formats, whole-value patterns the payroll adviser confirms and locks. Values are checked after upper-casing and dropping spaces (and, for the EPF and ESI codes, / and -). */
+        readonly IdFormats: {
+            readonly epf: string;
+            readonly esi: string;
+            readonly lwf: string;
+            readonly pt: string;
+            readonly shops: string;
+        };
+        /** @description The formats of the company's registration numbers (Z-28a2; owner decision D-28 (3)): whole-value patterns, from ^ to $, for the EPF establishment code, the ESI employer code and the professional tax, labour welfare fund and shops and establishments registrations. A value is checked after upper-casing and dropping spaces (and / and - for the EPF and ESI codes). Provisional shapes from public examples until the adviser confirms them. */
+        readonly IdFormatsRule: {
+            readonly epf: string;
+            readonly esi: string;
+            readonly lwf: string;
+            readonly pt: string;
+            readonly shops: string;
+        };
         readonly Integration: {
             readonly bankAdvice?: components["schemas"]["BankAdviceIntegration"];
             /** @enum {string} */
@@ -12157,6 +12173,7 @@ export type components = {
             readonly epfEstablishmentCode: string | null;
             /** @description The ESIC employer code, 17 digits. */
             readonly esiEmployerCode: string | null;
+            readonly formats: components["schemas"]["IdFormats"];
             /** @description The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed). */
             readonly gstin: string | null;
             /** @description The registered legal name, as on the certificate of incorporation. */
@@ -15763,7 +15780,7 @@ export type components = {
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
-        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"];
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"] | components["schemas"]["IdFormatsRule"];
         readonly StatutoryRuleConfirm: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -15783,7 +15800,7 @@ export type components = {
             /** @description Every version, oldest first. */
             readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
         };
-        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
         readonly StatutoryRuleFamilyKey: string;
         readonly StatutoryRuleList: {
             /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */
@@ -37257,7 +37274,14 @@ export interface operations {
                      *       "source": "Company setting",
                      *       "effectiveFrom": "2026-12-17",
                      *       "canChange": true,
-                     *       "version": "\"1765965600000000\""
+                     *       "version": "\"1765965600000000\"",
+                     *       "formats": {
+                     *         "epf": "^[A-Z]{5}[0-9]{10}$",
+                     *         "esi": "^[0-9]{17}$",
+                     *         "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+                     *         "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+                     *         "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LegalDetails"];
@@ -37329,7 +37353,14 @@ export interface operations {
                      *       "source": "Company setting",
                      *       "effectiveFrom": "2026-12-17",
                      *       "canChange": true,
-                     *       "version": "\"1765965600000000\""
+                     *       "version": "\"1765965600000000\"",
+                     *       "formats": {
+                     *         "epf": "^[A-Z]{5}[0-9]{10}$",
+                     *         "esi": "^[0-9]{17}$",
+                     *         "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+                     *         "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+                     *         "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LegalDetails"];
@@ -37395,7 +37426,14 @@ export interface operations {
                      *       "source": "Company setting",
                      *       "effectiveFrom": "2026-12-17",
                      *       "canChange": true,
-                     *       "version": "\"1765965600000000\""
+                     *       "version": "\"1765965600000000\"",
+                     *       "formats": {
+                     *         "epf": "^[A-Z]{5}[0-9]{10}$",
+                     *         "esi": "^[0-9]{17}$",
+                     *         "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+                     *         "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+                     *         "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LegalDetails"];

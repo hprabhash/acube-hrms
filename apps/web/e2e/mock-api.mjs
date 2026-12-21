@@ -2947,6 +2947,8 @@ Object.assign(LISTS, {
     effectiveFrom: "2026-12-16",
     canChange: true,
     version: '"2"',
+    // Z-28a2: the registration formats in force (the defaults).
+    formats: { epf: "^[A-Z]{5}[0-9]{10}$", esi: "^[0-9]{17}$", pt: "^[A-Z0-9][A-Z0-9/-]{2,29}$", lwf: "^[A-Z0-9][A-Z0-9/-]{2,29}$", shops: "^[A-Z0-9][A-Z0-9/-]{2,29}$" },
   },
   // Assets (S13).
   "/api/v1/me/assets": {

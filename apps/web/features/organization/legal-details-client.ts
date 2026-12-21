@@ -23,7 +23,9 @@ export const NOT_SET = "Not set";
 export const shown = (v: string | null | undefined) => (v && v.trim() ? v : NOT_SET);
 
 type Kind = "text" | "address" | "identifier" | "registration";
-export type LegalField = { key: LegalKey; label: string; kind: Kind; hint?: string; example?: string; max?: number; pattern?: RegExp; check?: (v: string) => boolean; message: string };
+export type LegalField = { key: LegalKey; label: string; kind: Kind; hint?: string; example?: string; max?: number; pattern?: RegExp; check?: (v: string) => boolean; message: string; format?: FormatKey; noun?: string };
+/** The registration numbers whose formats are the statutory rule family id_formats (Z-28a2). */
+export type FormatKey = keyof LegalDetails["formats"];
 export type LegalGroup = { title: string; description: string; fields: LegalField[] };
 
 const REGISTRATION = /^[A-Z0-9][A-Z0-9/-]{2,29}$/;
@@ -82,12 +84,14 @@ export const LEGAL_GROUPS: LegalGroup[] = [
         kind: "identifier",
         example: "KNBNG0012345000",
         pattern: /^[A-Z]{5}[0-9]{10}$/,
+        format: "epf",
+        noun: "the EPF establishment code",
         message: "Enter the EPF establishment code as 5 letters and 10 digits, like KNBNG0012345000.",
       },
-      { key: "esiEmployerCode", label: "ESI employer code", kind: "identifier", example: "17 digits", pattern: /^[0-9]{17}$/, message: "Enter the ESI employer code as 17 digits." },
-      { key: "ptRegistration", label: "Professional tax registration (Karnataka)", kind: "registration", pattern: REGISTRATION, message: registrationMessage },
-      { key: "lwfRegistration", label: "Labour welfare fund registration", kind: "registration", pattern: REGISTRATION, message: registrationMessage },
-      { key: "shopsActRegistration", label: "Shops and establishments registration", kind: "registration", pattern: REGISTRATION, message: registrationMessage },
+      { key: "esiEmployerCode", label: "ESI employer code", kind: "identifier", example: "17 digits", pattern: /^[0-9]{17}$/, format: "esi", noun: "the ESI employer code", message: "Enter the ESI employer code as 17 digits." },
+      { key: "ptRegistration", label: "Professional tax registration (Karnataka)", kind: "registration", pattern: REGISTRATION, format: "pt", noun: "the professional tax registration", message: registrationMessage },
+      { key: "lwfRegistration", label: "Labour welfare fund registration", kind: "registration", pattern: REGISTRATION, format: "lwf", noun: "the labour welfare fund registration", message: registrationMessage },
+      { key: "shopsActRegistration", label: "Shops and establishments registration", kind: "registration", pattern: REGISTRATION, format: "shops", noun: "the shops and establishments registration", message: registrationMessage },
     ],
   },
   {
@@ -120,9 +124,20 @@ export function normalize(f: LegalField, typed: string): string | null {
 }
 
 /** Why the typed value is refused, or undefined when it has its format (or is blank). */
-export function fieldError(f: LegalField, typed: string): string | undefined {
+export function fieldError(f: LegalField, typed: string, formats?: LegalDetails["formats"]): string | undefined {
   const v = normalize(f, typed);
   if (v === null) return undefined;
+  // Z-28a2 (D-28 (3)): a registration number has the format in force, which the adviser may change.
+  const set = f.format && formats ? formats[f.format] : undefined;
+  if (set !== undefined && set !== f.pattern?.source) {
+    let re: RegExp | null = null;
+    try {
+      re = new RegExp(set);
+    } catch {
+      re = null;
+    }
+    return re && re.test(v) ? undefined : `Enter ${f.noun} in the format the payroll adviser set: ${set}.`;
+  }
   if (f.pattern) return f.pattern.test(v) && (!f.check || f.check(v)) ? undefined : f.message;
   const flat = f.kind === "address" ? v.replace(/\n/g, "") : v;
   if (Array.from(v).length > (f.max ?? Infinity) || CONTROL.test(flat)) return f.message;

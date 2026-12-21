@@ -7402,3 +7402,21 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Unit tests TestGSTINCheckCharacter, TestPANHolderStatus and TestLegalDetailsUseTheChecks (red: undefined).
   - TestLegalDetails's new cases: seen red with the cross check disabled.
   - vitest legal-details (red, then green).
+
+## IMP-286: Z-28a2, the registration number formats as an adviser-confirmable rule family; DECIDED
+
+- **Owner decision D-28 (3) (2026-12-20); KL-149.** The EPF, ESI, PT, LWF and Shops Act number formats are settings the payroll adviser confirms, not fixed code.
+- **The family `id_formats`** (migration 00160) joins the statutory rule families. Its rule is five whole-value patterns, `epf`, `esi`, `pt`, `lwf` and `shops`, each from `^` to `$`, 3 to 200 characters, compiling as a Go (RE2) and a JavaScript pattern.
+  - The default, effective 2020-01-01, is the shapes checked since IMP-174: EPF 5 letters and 10 digits; ESI 17 digits; PT, LWF and Shops 3 to 30 letters, digits, `/` or `-`. Its source says it is a provisional default from public examples (tag S), for the adviser to confirm or change.
+  - A company changes it like any family: a version on Payroll settings, Statutory rules, which the adviser confirms and locks.
+- **Where the formats apply.** The API reads the version in force today (`app.company_statutory_rules()`, the company's version over the default) on every save of the legal details. GET returns it as `formats`, and the web form checks with it.
+  - A changed format's refusal names it: "Enter the EPF establishment code in the format the payroll adviser set: ^…$." The default keeps its plain words.
+  - A pattern that does not compile accepts nothing (the family refuses one in any case).
+- **The database's envelope.** The five columns' CHECKs become one safe envelope, `^[A-Z0-9][A-Z0-9/-]{0,39}$`, so a format the adviser sets is not refused by a fixed shape below it. The API is the shape check, as for the PAN and GSTIN check rules (IMP-285).
+  - db test 107's assertions on the old fixed shapes were changed to the envelope's edges, with a comment: the rule changed.
+- **Still open under Z-28:** per-branch registrations (Z-28b) and the filing work (Z-28c to e).
+- **Tests.**
+  - vitest: statutory-id-formats (the family's spec) and legal-details "registration formats set by the adviser" (red, then green).
+  - Go unit: TestIDFormatsFamily, TestRegistrationFormatsInForce (red: undefined).
+  - Integration: TestLegalDetailsTakeTheRegistrationFormatsInForce.
+  - db test 180 (red before 00160: the family name is refused).

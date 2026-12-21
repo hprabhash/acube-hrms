@@ -97,7 +97,7 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
     setProblem(null);
     const found: Partial<Record<LegalKey, string>> = {};
     for (const f of LEGAL_FIELDS) {
-      const e = fieldError(f, text[f.key]);
+      const e = fieldError(f, text[f.key], d.formats);
       if (e) found[f.key] = e;
     }
     setErrors(found);
@@ -118,7 +118,7 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
     }
     if (r.kind === "invalid") {
       const byField: Partial<Record<LegalKey, string>> = {};
-      for (const f of LEGAL_FIELDS) if (r.fields[f.key]) byField[f.key] = f.message;
+      for (const f of LEGAL_FIELDS) if (r.fields[f.key]) byField[f.key] = fieldError(f, text[f.key], d.formats) ?? f.message;
       // Z-28a (D-28 (3)): the GSTIN must carry the company's PAN.
       if (r.fields.gstin === "pan_mismatch") byField.gstin = "The GSTIN's 3rd to 12th characters are the company's PAN; check both.";
       setErrors(byField);

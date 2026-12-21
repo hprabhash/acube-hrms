@@ -30,6 +30,7 @@ const details = (over: Record<string, unknown> = {}) => ({
   effectiveFrom: "2026-12-01",
   canChange: true,
   version: '"3"',
+  formats: { epf: "^[A-Z]{5}[0-9]{10}$", esi: "^[0-9]{17}$", pt: "^[A-Z0-9][A-Z0-9/-]{2,29}$", lwf: "^[A-Z0-9][A-Z0-9/-]{2,29}$", shops: "^[A-Z0-9][A-Z0-9/-]{2,29}$" },
   ...over,
 });
 const fileInfo = (id: string, name: string, type = "image/png") => ({

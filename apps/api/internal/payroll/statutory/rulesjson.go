@@ -154,6 +154,24 @@ type exitCompensationJSON struct {
 	BonusMinDays            *int   `json:"bonusMinDays"`
 }
 
+type idFormatsJSON struct {
+	EPF   *string `json:"epf"`
+	ESI   *string `json:"esi"`
+	PT    *string `json:"pt"`
+	LWF   *string `json:"lwf"`
+	Shops *string `json:"shops"`
+}
+
+// WholePattern reports whether a registration format is a whole-value pattern of 3 to 200
+// characters, from ^ to $, that compiles (Z-28a2).
+func WholePattern(p string) bool {
+	if len(p) < 3 || len(p) > 200 || !strings.HasPrefix(p, "^") || !strings.HasSuffix(p, "$") {
+		return false
+	}
+	_, err := regexp.Compile(p)
+	return err == nil
+}
+
 type settlementJSON struct {
 	WageDueWorkingDays *int   `json:"wageDueWorkingDays"`
 	DueFrom            string `json:"dueFrom"`
@@ -429,6 +447,12 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			return nil, err
 		}
 	}
+	for _, x := range r.IDFormatRules {
+		x := x
+		if err := addVersion(&out, "id_formats", x.Version, idFormatsJSON{EPF: &x.EPF, ESI: &x.ESI, PT: &x.PT, LWF: &x.LWF, Shops: &x.Shops}); err != nil {
+			return nil, err
+		}
+	}
 	for _, st := range r.SettlementRules {
 		w, g, l := st.WageDueWorkingDays, st.GratuityDueDays, st.LettersDueDays
 		if err := addVersion(&out, "settlement", st.Version, settlementJSON{WageDueWorkingDays: &w, DueFrom: st.DueFrom, GratuityDueDays: &g, LettersDueDays: &l}); err != nil {
@@ -581,7 +605,7 @@ func regimeOf(j regimeJSON, what string) (RegimeRule, error) {
 	return r, nil
 }
 
-var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
+var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
 
 // ValidFamily says whether a family name is one this API knows.
 func ValidFamily(family string) bool { return familyPattern.MatchString(family) }
@@ -833,6 +857,17 @@ func (r *Rules) add(fv FamilyVersion) error {
 			l.Benchmark = &b
 		}
 		r.LoanPerquisiteRules = append(r.LoanPerquisiteRules, l)
+	case "id_formats":
+		var j idFormatsJSON
+		if err := strict(fv.Rule, &j); err != nil {
+			return err
+		}
+		for _, p := range []*string{j.EPF, j.ESI, j.PT, j.LWF, j.Shops} {
+			if p == nil || !WholePattern(*p) {
+				return bad("give each format as a pattern from ^ to $, of 3 to 200 characters")
+			}
+		}
+		r.IDFormatRules = append(r.IDFormatRules, IDFormatRule{Version: v, EPF: *j.EPF, ESI: *j.ESI, PT: *j.PT, LWF: *j.LWF, Shops: *j.Shops})
 	case "settlement":
 		var j settlementJSON
 		if err := strict(fv.Rule, &j); err != nil {

@@ -9037,6 +9037,24 @@ type HolidayList struct {
 // Hours Decimal hours as a string.
 type Hours = string
 
+// IdFormats The formats in force today for the registration numbers (Z-28a2; owner decision D-28 (3)): the statutory rule family id_formats, whole-value patterns the payroll adviser confirms and locks. Values are checked after upper-casing and dropping spaces (and, for the EPF and ESI codes, / and -).
+type IdFormats struct {
+	Epf   string `json:"epf"`
+	Esi   string `json:"esi"`
+	Lwf   string `json:"lwf"`
+	Pt    string `json:"pt"`
+	Shops string `json:"shops"`
+}
+
+// IdFormatsRule The formats of the company's registration numbers (Z-28a2; owner decision D-28 (3)): whole-value patterns, from ^ to $, for the EPF establishment code, the ESI employer code and the professional tax, labour welfare fund and shops and establishments registrations. A value is checked after upper-casing and dropping spaces (and / and - for the EPF and ESI codes). Provisional shapes from public examples until the adviser confirms them.
+type IdFormatsRule struct {
+	Epf   string `json:"epf"`
+	Esi   string `json:"esi"`
+	Lwf   string `json:"lwf"`
+	Pt    string `json:"pt"`
+	Shops string `json:"shops"`
+}
+
 // Integration defines model for Integration.
 type Integration struct {
 	BankAdvice *BankAdviceIntegration `json:"bankAdvice,omitempty"`
@@ -9523,6 +9541,9 @@ type LegalDetails struct {
 
 	// EsiEmployerCode The ESIC employer code, 17 digits.
 	EsiEmployerCode *string `json:"esiEmployerCode"`
+
+	// Formats The formats in force today for the registration numbers (Z-28a2; owner decision D-28 (3)): the statutory rule family id_formats, whole-value patterns the payroll adviser confirms and locks. Values are checked after upper-casing and dropping spaces (and, for the EPF and ESI codes, / and -).
+	Formats IdFormats `json:"formats"`
 
 	// Gstin The GSTIN, 99AAAAA9999A9Z9 (the check character is not computed).
 	Gstin *string `json:"gstin"`
@@ -14330,7 +14351,7 @@ type StatutoryRuleConfirmation struct {
 
 // StatutoryRuleFamily defines model for StatutoryRuleFamily.
 type StatutoryRuleFamily struct {
-	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 	Family StatutoryRuleFamilyKey `json:"family"`
 
 	// Locked Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed.
@@ -14340,7 +14361,7 @@ type StatutoryRuleFamily struct {
 	Versions []StatutoryRuleVersion `json:"versions"`
 }
 
-// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 type StatutoryRuleFamilyKey = string
 
 // StatutoryRuleList defines model for StatutoryRuleList.
@@ -18337,6 +18358,32 @@ func (t *StatutoryRule) FromExitCompensationRule(v ExitCompensationRule) error {
 
 // MergeExitCompensationRule performs a merge with any union data inside the StatutoryRule, using the provided ExitCompensationRule
 func (t *StatutoryRule) MergeExitCompensationRule(v ExitCompensationRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdFormatsRule returns the union data inside the StatutoryRule as a IdFormatsRule
+func (t StatutoryRule) AsIdFormatsRule() (IdFormatsRule, error) {
+	var body IdFormatsRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdFormatsRule overwrites any union data inside the StatutoryRule as the provided IdFormatsRule
+func (t *StatutoryRule) FromIdFormatsRule(v IdFormatsRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeIdFormatsRule performs a merge with any union data inside the StatutoryRule, using the provided IdFormatsRule
+func (t *StatutoryRule) MergeIdFormatsRule(v IdFormatsRule) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err

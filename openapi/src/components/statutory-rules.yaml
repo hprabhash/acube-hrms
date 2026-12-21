@@ -7,10 +7,10 @@
 # "Owner-approved; awaiting adviser confirmation". No compliance is claimed.
 StatutoryRuleFamilyKey:
   type: string
-  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
+  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
   maxLength: 40
   description: >-
-    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS,
+    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS,
     TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 StatutoryRuleTag:
   type: string
@@ -161,6 +161,7 @@ StatutoryRule:
     - $ref: "#/LoanPerquisiteRule"
     - $ref: "#/SettlementRule"
     - $ref: "#/ExitCompensationRule"
+    - $ref: "#/IdFormatsRule"
 Rupees:
   $ref: "./payroll.yaml#/Rupees"
 Percent:
@@ -444,6 +445,22 @@ SettlementRule:
       description: lwd, the last working day (the reading in practice), or acceptance, the resignation's acceptance (the literal reading).
     gratuityDueDays: { type: integer, minimum: 0, maximum: 365 }
     lettersDueDays: { type: integer, minimum: 0, maximum: 365 }
+IdFormatsRule:
+  type: object
+  additionalProperties: false
+  required: [epf, esi, pt, lwf, shops]
+  description: >-
+    The formats of the company's registration numbers (Z-28a2; owner decision D-28 (3)): whole-value
+    patterns, from ^ to $, for the EPF establishment code, the ESI employer code and the professional
+    tax, labour welfare fund and shops and establishments registrations. A value is checked after
+    upper-casing and dropping spaces (and / and - for the EPF and ESI codes). Provisional shapes from
+    public examples until the adviser confirms them.
+  properties:
+    epf: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
+    esi: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
+    pt: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
+    lwf: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
+    shops: { type: string, minLength: 3, maxLength: 200, pattern: "^\\^.*\\$$" }
 ExitCompensationRule:
   type: object
   additionalProperties: false

@@ -3691,7 +3691,14 @@
          "source": "Company setting",
          "effectiveFrom": "2026-12-17",
          "canChange": true,
-         "version": "\"1765965600000000\""
+         "version": "\"1765965600000000\"",
+         "formats": {
+          "epf": "^[A-Z]{5}[0-9]{10}$",
+          "esi": "^[0-9]{17}$",
+          "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+          "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+          "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+         }
         }
        }
       }
@@ -3797,7 +3804,14 @@
          "source": "Company setting",
          "effectiveFrom": "2026-12-17",
          "canChange": true,
-         "version": "\"1765965600000000\""
+         "version": "\"1765965600000000\"",
+         "formats": {
+          "epf": "^[A-Z]{5}[0-9]{10}$",
+          "esi": "^[0-9]{17}$",
+          "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+          "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+          "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+         }
         }
        }
       }
@@ -3907,7 +3921,14 @@
          "source": "Company setting",
          "effectiveFrom": "2026-12-17",
          "canChange": true,
-         "version": "\"1765965600000000\""
+         "version": "\"1765965600000000\"",
+         "formats": {
+          "epf": "^[A-Z]{5}[0-9]{10}$",
+          "esi": "^[0-9]{17}$",
+          "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+          "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
+          "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
+         }
         }
        }
       }
@@ -55636,6 +55657,40 @@
      }
     }
    },
+   "IdFormats": {
+    "type": "object",
+    "additionalProperties": false,
+    "description": "The formats in force today for the registration numbers (Z-28a2; owner decision D-28 (3)): the statutory rule family id_formats, whole-value patterns the payroll adviser confirms and locks. Values are checked after upper-casing and dropping spaces (and, for the EPF and ESI codes, / and -).",
+    "required": [
+     "epf",
+     "esi",
+     "pt",
+     "lwf",
+     "shops"
+    ],
+    "properties": {
+     "epf": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "esi": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "pt": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "lwf": {
+      "type": "string",
+      "maxLength": 200
+     },
+     "shops": {
+      "type": "string",
+      "maxLength": 200
+     }
+    }
+   },
    "LegalDetails": {
     "type": "object",
     "description": "The company's legal details with the version in force and its source. Null fields print as \"Not set\". A change is a new version of the legal_details area from today; an approved payroll run's payslips keep the version in force when it was approved.",
@@ -55658,7 +55713,8 @@
      "source",
      "effectiveFrom",
      "canChange",
-     "version"
+     "version",
+     "formats"
     ],
     "properties": {
      "legalName": {
@@ -55756,6 +55812,9 @@
       ],
       "maxLength": 120,
       "description": "The authorised signatory's designation."
+     },
+     "formats": {
+      "$ref": "#/components/schemas/IdFormats"
      },
      "logoFileId": {
       "type": [
@@ -75631,9 +75690,9 @@
    },
    "StatutoryRuleFamilyKey": {
     "type": "string",
-    "pattern": "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$",
+    "pattern": "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$",
     "maxLength": 40,
-    "description": "The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN)."
+    "description": "The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, id_formats, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN)."
    },
    "PfRule": {
     "type": "object",
@@ -76176,6 +76235,50 @@
      }
     }
    },
+   "IdFormatsRule": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "epf",
+     "esi",
+     "pt",
+     "lwf",
+     "shops"
+    ],
+    "description": "The formats of the company's registration numbers (Z-28a2; owner decision D-28 (3)): whole-value patterns, from ^ to $, for the EPF establishment code, the ESI employer code and the professional tax, labour welfare fund and shops and establishments registrations. A value is checked after upper-casing and dropping spaces (and / and - for the EPF and ESI codes). Provisional shapes from public examples until the adviser confirms them.",
+    "properties": {
+     "epf": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200,
+      "pattern": "^\\^.*\\$$"
+     },
+     "esi": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200,
+      "pattern": "^\\^.*\\$$"
+     },
+     "pt": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200,
+      "pattern": "^\\^.*\\$$"
+     },
+     "lwf": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200,
+      "pattern": "^\\^.*\\$$"
+     },
+     "shops": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200,
+      "pattern": "^\\^.*\\$$"
+     }
+    }
+   },
    "StatutoryRule": {
     "description": "The family's rule. Amounts are rupees and rates percentages, as decimal strings.",
     "oneOf": [
@@ -76211,6 +76314,9 @@
      },
      {
       "$ref": "#/components/schemas/ExitCompensationRule"
+     },
+     {
+      "$ref": "#/components/schemas/IdFormatsRule"
      }
     ]
    },
