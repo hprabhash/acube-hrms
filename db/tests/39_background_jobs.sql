@@ -92,7 +92,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname) F
   -- file_object_purge_done and file_object_purge_failed (the storage sweeper).
   -- 00111 (Z-08, KL-16): second_admin_expiry_purge (the maintenance purge closes expired second-admin requests).
   -- 00112 (Z-09a, D-08): the export job's begin, rows, finish and fail (job-bound) and the expiry purge.
-  'approval_reminders_run,assertion_purge,bind_job,export_audit_rows,export_expiry_purge,export_job_begin,export_job_fail,export_job_finish,file_object_purge_done,file_object_purge_failed,file_object_purges_due,job_token_purge,rate_limit_purge,report_schedules_run,retention_due_companies,retention_run_company,second_admin_expiry_purge,timesheet_reminders_run', 'J5 J6 acube_worker executes only its own functions');
+  -- 00147 (Z-45b): announcements_due_run (scheduled announcements); 00149 (Z-27a): settlement_due_warnings_run
+  -- (the settlement due and overdue warnings). Missed in their own checks, caught by checkpoint cp3.
+  'announcements_due_run,approval_reminders_run,assertion_purge,bind_job,export_audit_rows,export_expiry_purge,export_job_begin,export_job_fail,export_job_finish,file_object_purge_done,file_object_purge_failed,file_object_purges_due,job_token_purge,rate_limit_purge,report_schedules_run,retention_due_companies,retention_run_company,second_admin_expiry_purge,settlement_due_warnings_run,timesheet_reminders_run', 'J5 J6 acube_worker executes only its own functions');
 SELECT pg_temp.assert_eq((SELECT string_agg(polname || ':' || r::regrole::text, ',') FROM pg_policy, unnest(polroles) r
    WHERE r IN ('acube_worker'::regrole, 'acube_mailer'::regrole)), NULL::text, 'no row-level policy names acube_worker or acube_mailer');
 SET ROLE acube_worker;
