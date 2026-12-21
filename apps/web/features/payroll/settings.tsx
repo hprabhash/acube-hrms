@@ -318,16 +318,11 @@ function SettingsForm({ api }: { api: ApiClient }) {
           />
           <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
             {pct("gratuityPercent", "Gratuity provision (% of Basic)", "4.81% is 15/26 of a month's Basic for each year of service, over 12 months. Provisional; the CA confirms it.")}
-            <TextField
-              label="Maternity medical bonus (₹)"
-              inputMode="decimal"
-              value={f.maternityMedicalBonus}
-              error={errors.maternityMedicalBonus}
-              hint="₹3,500 or the amount notified. Paid as a one-time earning on the run. Provisional; the CA confirms it."
-              disabled={locked || busy}
-              onChange={(e) => set("maternityMedicalBonus", e.target.value)}
-            />
           </div>
+          {/* Z-29a (KL-141): the run pays the leave policy's bonus; maternityMedicalBonus is kept in the body unchanged. */}
+          <p className="text-[12px] text-ac-muted">
+            The maternity medical bonus is set in Leave › Policy, with whether the company provides free pre-natal and post-natal care. The payroll run of the month a birth&apos;s maternity leave starts pays it once.
+          </p>
         </Section>
         <Section title="Statutory deductions" description="Turn on what the company is registered for. Rates, ceilings and slabs come from the versioned statutory rules.">
           <Check label="Deduct provident fund (EPF)" checked={f.pfEnabled} onChange={(v) => set("pfEnabled", v)} hint="Employee 12% and employer share on PF wages, up to the wage ceiling." />

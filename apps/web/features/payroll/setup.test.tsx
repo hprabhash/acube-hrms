@@ -125,9 +125,10 @@ describe("PayrollSettings", () => {
     await userEvent.type(basicField, "45");
     await userEvent.click(screen.getByRole("checkbox", { name: /counts as a metro/ }));
     await userEvent.click(screen.getByRole("checkbox", { name: /CTC includes the employer's PF and gratuity/ }));
-    const bonus = screen.getByLabelText("Maternity medical bonus (₹)");
-    await userEvent.clear(bonus);
-    await userEvent.type(bonus, "4000");
+    // Z-29a (KL-141): the run pays the leave policy's medical bonus, so this form no longer edits its
+    // own (the field is kept in the body unchanged for older clients) and points to the leave policy.
+    expect(screen.queryByLabelText("Maternity medical bonus (₹)")).toBeNull();
+    expect(screen.getByText(/maternity medical bonus is set in Leave › Policy/)).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
       payDateRule: "last_working_day",
@@ -139,7 +140,7 @@ describe("PayrollSettings", () => {
       hraMetro: false,
       ctcIncludesEmployerCosts: false,
       gratuityPercent: "4.81",
-      maternityMedicalBonus: "4000",
+      maternityMedicalBonus: "3500.00",
     });
     expect((await screen.findByRole("status")).textContent).toMatch(/already approved keeps the values it used/);
   });

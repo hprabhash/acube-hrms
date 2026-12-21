@@ -9356,9 +9356,12 @@ type LeavePolicy struct {
 	MaternityWeeksAdoption          int `json:"maternityWeeksAdoption"`
 	MaternityWeeksTwoOrMoreChildren int `json:"maternityWeeksTwoOrMoreChildren"`
 
-	// MedicalBonus The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162).
-	MedicalBonus     string `json:"medicalBonus"`
-	MiscarriageWeeks int    `json:"miscarriageWeeks"`
+	// MedicalBonus The maternity medical bonus in rupees (Code on Social Security 2020 s.64; Rs 3,500 or as notified). Since Z-29a the regular payroll run of the month a birth's maternity leave starts pays it once a birth, as taxable one-time pay that is not wages (provisional), unless medicalBonusFreeCare.
+	MedicalBonus string `json:"medicalBonus"`
+
+	// MedicalBonusFreeCare The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value.
+	MedicalBonusFreeCare bool `json:"medicalBonusFreeCare"`
+	MiscarriageWeeks     int  `json:"miscarriageWeeks"`
 
 	// PaternityDays Working days.
 	PaternityDays          int `json:"paternityDays"`
@@ -9407,9 +9410,12 @@ type LeavePolicyValues struct {
 	MaternityWeeksAdoption          int `json:"maternityWeeksAdoption"`
 	MaternityWeeksTwoOrMoreChildren int `json:"maternityWeeksTwoOrMoreChildren"`
 
-	// MedicalBonus The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162).
-	MedicalBonus     string `json:"medicalBonus"`
-	MiscarriageWeeks int    `json:"miscarriageWeeks"`
+	// MedicalBonus The maternity medical bonus in rupees (Code on Social Security 2020 s.64; Rs 3,500 or as notified). Since Z-29a the regular payroll run of the month a birth's maternity leave starts pays it once a birth, as taxable one-time pay that is not wages (provisional), unless medicalBonusFreeCare.
+	MedicalBonus string `json:"medicalBonus"`
+
+	// MedicalBonusFreeCare The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value.
+	MedicalBonusFreeCare *bool `json:"medicalBonusFreeCare,omitempty"`
+	MiscarriageWeeks     int   `json:"miscarriageWeeks"`
 
 	// PaternityDays Working days.
 	PaternityDays          int `json:"paternityDays"`
@@ -11637,7 +11643,7 @@ type PayrollSettings struct {
 	InputCutoffDay int       `json:"inputCutoffDay"`
 	LwfState       *LwfState `json:"lwfState"`
 
-	// MaternityMedicalBonus The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
+	// MaternityMedicalBonus Not used since Z-29a (IMP-293): the run pays the leave policy's medical bonus (Leave policy, medicalBonus), which the leave law's minimum checks. Kept so older clients still read and send it.
 	MaternityMedicalBonus Rupees `json:"maternityMedicalBonus"`
 
 	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month), moved to the previous working day by the same calendar when it falls on a weekly off or holiday (D-16 (7), Z-23a).

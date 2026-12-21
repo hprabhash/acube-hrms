@@ -459,7 +459,15 @@ LeavePolicyValues:
     medicalBonus:
       type: string
       pattern: '^\d{1,7}(\.\d{1,2})?$'
-      description: The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162).
+      description: >-
+        The maternity medical bonus in rupees (Code on Social Security 2020 s.64; Rs 3,500 or as notified).
+        Since Z-29a the regular payroll run of the month a birth's maternity leave starts pays it once a
+        birth, as taxable one-time pay that is not wages (provisional), unless medicalBonusFreeCare.
+    medicalBonusFreeCare:
+      type: boolean
+      description: >-
+        The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus
+        is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value.
     wfhMonthlyCap:
       type: [integer, "null"]
       minimum: 0
@@ -481,7 +489,7 @@ LeavePolicy:
   required:
     [leaveLaw, carryForwardCapShopsAct, carryForwardCapOsh, encashmentRate, sickLeaveCode, sickPaidOnDischarge, maternityWeeks,
      maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks, tubectomyWeeks,
-     pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, wfhMonthlyCap, source, belowMinimum, version]
+     pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, medicalBonusFreeCare, wfhMonthlyCap, source, belowMinimum, version]
   properties:
     <<: *leavePolicyProps
     source:

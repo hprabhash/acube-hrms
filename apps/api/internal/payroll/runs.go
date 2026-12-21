@@ -1391,6 +1391,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := loadUnusedBenefits(ctx, tx, period, people, order); err != nil {
 		return err
 	}
+	// Z-29a (KL-141; s.64): the maternity medical bonus of a birth whose leave has started.
+	if err := loadMedicalBonuses(ctx, tx, run, period, people); err != nil {
+		return err
+	}
 
 	// Compute, then replace the lines in two statements, with the company's rules (above).
 	var l lineArrays

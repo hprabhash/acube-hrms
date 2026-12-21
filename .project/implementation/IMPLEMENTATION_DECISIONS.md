@@ -7548,3 +7548,23 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Format counts move to 7 in two integration tests, with comments.
   - vitest: 3 red, then green.
   - Playwright statutory-filings: red with the button removed, then green on desktop-light and mobile-light.
+
+## IMP-293: Z-29a, the maternity medical bonus paid by payroll; KL-141 closed; DECIDED
+
+- **Owner decision F3 (2026-12-16):** the medical bonus is a payroll earning, Rs 3,500 or as notified. Code on Social Security 2020 s.64 pays it where the employer provides no pre-natal confinement and post-natal care free of charge.
+- **Which amount.** The run pays the leave policy's `medical_bonus` (Leave › Policy), which the leave law's minimum already checks. The payroll setting `maternity_medical_bonus` is no longer used: the column stays, the contract says so, and Payroll › Settings shows a note pointing to Leave › Policy instead of the field.
+- **When (engineering defaults, provisional, for the adviser to confirm):**
+  - The regular run of the month an approved maternity-kind leave for a birth starts pays it. A later regular run pays it when the leave was approved after that month's run.
+  - Once a birth: the payslip code is `MMB_` and the expected delivery date (the leave's start where none) as YYYYMMDD. No run pays a code that an approved or paid run, or a live run of an earlier month, already carries for the person.
+  - Adoption and commissioning cases are left out: the bonus stands in for confinement care.
+  - Off-cycle runs do not pay it.
+- **Free care.** New leave policy setting `medical_bonus_free_care` (false by default; migration 00166, versioned with the policy area). When true, no bonus is paid. Optional on update, so an older client's PUT keeps it.
+- **Tax and wages.** Taxable one-time pay, not wages for PF, ESI or PT, like the unused benefit payout (Z-26g). Provisional; the CA confirms.
+- **Access.** Payroll reads the births through `app.payroll_maternity_births` (security definer, all-branch payroll run users, the caller's tenant), as it reads unpaid leave through `app.payroll_unpaid_leave`: leave rows are not payroll's to read.
+- **Tests.**
+  - payrun: TestMaternityMedicalBonusIsTaxablePayButNotWages (red: undefined).
+  - db 185_maternity_medical_bonus (red without 00166).
+  - Integration TestTheMaternityMedicalBonus: red at first because payroll could not see leave rows, which led to the definer function; then green (November not paid, free care not paid, December paid at the policy's 4,000, January never again, before or after December's approval).
+  - Integration TestTheMedicalBonusFreeCareSetting: green, and red with the update ignoring the flag.
+  - vitest: the leave policy form's free-care select and the payroll settings note, red, then green. setup.test.tsx no longer types into the removed field; the body keeps the amount unchanged (comment in the test).
+  - Playwright leave-pages and payroll-setup-pages: red by probe, then green on desktop-light and mobile-light.

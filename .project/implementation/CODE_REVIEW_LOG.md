@@ -1446,3 +1446,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **A state the filing_due rule does not know** gives "Not set", never an invented date. A company with versions that start after the run's month (ErrNoRule) gets the same.
 - **The LWF state and registration** are the company's current ones, like the PT register's code. A branch's own LWF registration (Z-28b) is not used in this register; the PT register alone takes a branch. Recorded as a known simplification.
 - **cp8 finding fixed in the same unit:** claim-type-threshold.test.tsx's POST mock returned `{}`, and the success message then read `value` from it after the test ended (an unhandled rejection that made the full vitest exit 1 with every test passing). The mock now returns the claim's value and approver.
+
+## Z-29a: the maternity medical bonus (IMP-293), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Tenant isolation.** The definer function filters on `app.current_tenant_id()` and the caller's all-branch payroll scope, and takes only the run's people. The duplicate check reads the caller's own run lines under row security.
+- **Once a birth.** The check skips the run being computed, so a recompute keeps the bonus; an earlier month's live run blocks it so two open runs cannot both pay it. A deleted run's lines go with it, so the bonus becomes payable again, as intended.
+- **Two leave requests for one birth** (a cancelled one and a new one with the same date) give one code; DISTINCT keeps one row.
+- **Known simplification:** a birth with no expected delivery date takes the leave's start date for its code, so two such leaves for one birth with different starts would pay twice. Maternity leave for a birth asks for the expected date (migration 00072), so this is an edge case; recorded.
+- **Removed UI field.** CYCLE_FIELDS still maps a 422 on maternityMedicalBonus; the field is unchanged in the body, so the server never refuses it now.

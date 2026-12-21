@@ -204,6 +204,8 @@ type Employee struct {
 	LeaveEncash []LeaveEncash
 	// UnusedBenefits are the unused yearly benefit limits paid in this run (Z-26g).
 	UnusedBenefits []UnusedBenefit
+	// MedicalBonuses are the maternity medical bonuses paid in this run (Z-29a).
+	MedicalBonuses []MedicalBonus
 	YTD            YTD
 }
 
@@ -213,6 +215,17 @@ type UnusedBenefit struct {
 	Code, Name string // the claim type's code, and the payslip line's name
 	Amount     Paise
 }
+
+// MedicalBonus is the maternity medical bonus of one birth (Z-29a; Code on Social Security 2020 s.64),
+// priced by the caller; its code is MedicalBonusPrefix and the expected delivery date (YYYYMMDD), so a
+// birth's bonus is paid once.
+type MedicalBonus struct {
+	Code, Name string
+	Amount     Paise
+}
+
+// MedicalBonusPrefix starts a maternity medical bonus's payslip code.
+const MedicalBonusPrefix = "MMB_"
 
 // UnusedBenefitPrefix starts the payslip code of an unused benefit payout: UB_ and the type's code
 // (at most 20 characters, as RB_ for claims).
@@ -649,6 +662,16 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 			return Line{}, fmt.Errorf("%w: unused benefit payout of %s", ErrInput, x.Amount)
 		}
 		l.Items = append(l.Items, Item{Code: UnusedBenefitPrefix + x.Code, Name: x.Name, Kind: Earning, Amount: x.Amount})
+		l.Gross += x.Amount
+		l.VariableEarnings += x.Amount
+		l.Taxable += x.Amount
+	}
+	// Z-29a (s.64): the maternity medical bonus, likewise: taxable one-time pay, not wages (provisional, IMP-293).
+	for _, x := range e.MedicalBonuses {
+		if x.Amount <= 0 {
+			return Line{}, fmt.Errorf("%w: maternity medical bonus of %s", ErrInput, x.Amount)
+		}
+		l.Items = append(l.Items, Item{Code: x.Code, Name: x.Name, Kind: Earning, Amount: x.Amount})
 		l.Gross += x.Amount
 		l.VariableEarnings += x.Amount
 		l.Taxable += x.Amount

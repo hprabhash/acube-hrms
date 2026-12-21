@@ -14,6 +14,8 @@ test("payroll settings", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("table", { name: "Salary components" })).toContainText("Notice period recovery", { timeout: 15_000 });
   await expect(main.getByText(/nothing is saved yet/)).toBeVisible();
+  // Z-29a (KL-141): the bonus is the leave policy's; this form points there.
+  await expect(main.getByText(/maternity medical bonus is set in Leave › Policy/)).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
   await main.getByRole("button", { name: "Add component" }).click();

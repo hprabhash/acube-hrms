@@ -59,7 +59,7 @@ const INT_KEYS = new Set<keyof LeavePolicyValues>(POLICY_FIELDS.filter((f) => ![
 function fromDraft(d: Draft): LeavePolicyValues {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(d) as [keyof LeavePolicyValues, string][]) {
-    if (k === "sickPaidOnDischarge") out[k] = v === "true";
+    if (k === "sickPaidOnDischarge" || k === "medicalBonusFreeCare") out[k] = v === "true";
     else if (k === "wfhMonthlyCap") out[k] = v.trim() === "" ? null : Number(v);
     else if (INT_KEYS.has(k)) out[k] = Number(v);
     else out[k] = v.trim();
@@ -205,6 +205,16 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
               ]}
             />
             {POLICY_FIELDS.filter((f) => f.group === "pay").map(field)}
+            <SelectField
+              label="Free pre-natal and post-natal care"
+              value={d.medicalBonusFreeCare}
+              disabled={!editable || busy}
+              onChange={(e) => set("medicalBonusFreeCare", e.target.value)}
+              options={[
+                { value: "false", label: "Not provided: payroll pays the medical bonus" },
+                { value: "true", label: "Provided free: no medical bonus" },
+              ]}
+            />
           </div>
         </fieldset>
         <fieldset className="grid gap-4" disabled={!editable || busy}>

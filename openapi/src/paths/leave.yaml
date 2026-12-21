@@ -112,6 +112,7 @@ _policyValues: &policyValues
   paternityDays: 5
   bereavementDays: 3
   medicalBonus: "3500.00"
+  medicalBonusFreeCare: false
   wfhMonthlyCap: null
 _wfhA: &wfhA
   id: 00000000-0000-7000-8000-0000000000f6

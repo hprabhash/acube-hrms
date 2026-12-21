@@ -164,7 +164,9 @@ PayrollSettings:
       description: The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional.
     maternityMedicalBonus:
       $ref: "#/Rupees"
-      description: The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
+      description: >-
+        Not used since Z-29a (IMP-293): the run pays the leave policy's medical bonus (Leave policy,
+        medicalBonus), which the leave law's minimum checks. Kept so older clients still read and send it.
     gratuityCovered:
       type: boolean
       description: >-

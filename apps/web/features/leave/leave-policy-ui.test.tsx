@@ -29,6 +29,7 @@ const POLICY = {
   paternityDays: 5,
   bereavementDays: 3,
   medicalBonus: "3500.00",
+  medicalBonusFreeCare: false,
   wfhMonthlyCap: null,
   source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional",
   belowMinimum: [],
@@ -95,6 +96,24 @@ describe("LeavePolicySettings", () => {
     // The request body is the values only: the API refuses unknown fields (closed body).
     for (const k of ["source", "belowMinimum", "version"]) expect(put.body as object).not.toHaveProperty(k);
     expect(put.headers.get("If-Match")).toBe('"1"');
+  });
+
+  // Z-29a (KL-141; s.64): payroll pays the policy's medical bonus unless the company provides free
+  // pre-natal and post-natal care; HR records that here.
+  it("records whether the company provides free maternity care, which stops the medical bonus", async () => {
+    const { api, calls } = policyApi((c) => (c.url === "/leave/policy" && c.method === "PUT" ? [200, { ...POLICY, medicalBonusFreeCare: true, version: '"2"' }] : null));
+    const user = userEvent.setup();
+    const { container } = render(<LeavePolicySettings api={api} canManage thisYear={2026} />);
+    const section = await screen.findByRole("region", { name: /Leave policy/ });
+    const care = within(section).getByLabelText("Free pre-natal and post-natal care");
+    expect((care as HTMLSelectElement).value).toBe("false");
+    expect(within(section).getByLabelText("Maternity medical bonus (rupees)")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.selectOptions(care, "true");
+    await user.click(within(section).getByRole("button", { name: "Save leave policy" }));
+    await screen.findByRole("status");
+    const put = calls.find((c) => c.method === "PUT" && c.url === "/leave/policy")!;
+    expect(put.body).toMatchObject({ medicalBonusFreeCare: true, medicalBonus: "3500.00" });
   });
 
   it("shows a value below the minimum with its source", async () => {

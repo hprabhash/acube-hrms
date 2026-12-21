@@ -12095,8 +12095,10 @@ export type components = {
             /** @description For adopting and commissioning mothers. */
             readonly maternityWeeksAdoption: number;
             readonly maternityWeeksTwoOrMoreChildren: number;
-            /** @description The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162). */
+            /** @description The maternity medical bonus in rupees (Code on Social Security 2020 s.64; Rs 3,500 or as notified). Since Z-29a the regular payroll run of the month a birth's maternity leave starts pays it once a birth, as taxable one-time pay that is not wages (provisional), unless medicalBonusFreeCare. */
             readonly medicalBonus: string;
+            /** @description The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value. */
+            readonly medicalBonusFreeCare: boolean;
             readonly miscarriageWeeks: number;
             /** @description Working days. */
             readonly paternityDays: number;
@@ -12128,8 +12130,10 @@ export type components = {
             /** @description For adopting and commissioning mothers. */
             readonly maternityWeeksAdoption: number;
             readonly maternityWeeksTwoOrMoreChildren: number;
-            /** @description The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162). */
+            /** @description The maternity medical bonus in rupees (Code on Social Security 2020 s.64; Rs 3,500 or as notified). Since Z-29a the regular payroll run of the month a birth's maternity leave starts pays it once a birth, as taxable one-time pay that is not wages (provisional), unless medicalBonusFreeCare. */
             readonly medicalBonus: string;
+            /** @description The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value. */
+            readonly medicalBonusFreeCare?: boolean;
             readonly miscarriageWeeks: number;
             /** @description Working days. */
             readonly paternityDays: number;
@@ -13749,7 +13753,7 @@ export type components = {
             /** @description The day of the month paid after which inputs are flagged on the run (the 25th by default). */
             readonly inputCutoffDay: number;
             readonly lwfState: components["schemas"]["LwfState"];
-            /** @description The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional. */
+            /** @description Not used since Z-29a (IMP-293): the run pays the leave policy's medical bonus (Leave policy, medicalBonus), which the leave law's minimum checks. Kept so older clients still read and send it. */
             readonly maternityMedicalBonus: components["schemas"]["Rupees"];
             readonly payableDaysBasis: components["schemas"]["PayableDaysBasis"];
             readonly payDateRule: components["schemas"]["PayDateRule"];
@@ -29742,6 +29746,7 @@ export interface operations {
                      *       "paternityDays": 5,
                      *       "bereavementDays": 3,
                      *       "medicalBonus": "3500.00",
+                     *       "medicalBonusFreeCare": false,
                      *       "wfhMonthlyCap": null,
                      *       "source": "Owner decision 2026-12-16",
                      *       "belowMinimum": [],
@@ -29787,6 +29792,7 @@ export interface operations {
                  *       "paternityDays": 5,
                  *       "bereavementDays": 3,
                  *       "medicalBonus": "3500.00",
+                 *       "medicalBonusFreeCare": false,
                  *       "wfhMonthlyCap": null
                  *     }
                  */
@@ -29820,6 +29826,7 @@ export interface operations {
                      *       "paternityDays": 5,
                      *       "bereavementDays": 3,
                      *       "medicalBonus": "3500.00",
+                     *       "medicalBonusFreeCare": false,
                      *       "wfhMonthlyCap": null,
                      *       "source": "Company setting",
                      *       "belowMinimum": [],

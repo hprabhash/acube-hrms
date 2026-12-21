@@ -2238,7 +2238,7 @@ Object.assign(LISTS, {
     leaveLaw: "karnataka_shops_act", carryForwardCapShopsAct: "45", carryForwardCapOsh: "30", encashmentRate: "higher_of_both",
     sickLeaveCode: "SL", sickPaidOnDischarge: true, maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12,
     maternityEligibilityDays: 80, miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, paternityDays: 3, bereavementDays: 3,
-    medicalBonus: "3500.00", wfhMonthlyCap: 6,
+    medicalBonus: "3500.00", medicalBonusFreeCare: false, wfhMonthlyCap: 6,
     source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional, CA or legal adviser to confirm (BR-LVE-001, BR-LVE-002)",
     belowMinimum: [{ field: "paternityDays", minimum: "5 working days", source: "Owner decision 2026-12-16 (item 5)" }],
     version: '"3"',

@@ -91,7 +91,7 @@ export function wfhMonthUsed(rows: readonly Pick<WorkFromHome, "startDate" | "da
   return rows.filter((r) => r.startDate.slice(0, 7) === month && (r.status === "pending" || r.status === "approved")).reduce((s, r) => s + r.days, 0);
 }
 
-type NumberKey = Exclude<keyof LeavePolicyValues, "leaveLaw" | "encashmentRate" | "sickLeaveCode" | "sickPaidOnDischarge">;
+type NumberKey = Exclude<keyof LeavePolicyValues, "leaveLaw" | "encashmentRate" | "sickLeaveCode" | "sickPaidOnDischarge" | "medicalBonusFreeCare">;
 
 /** The policy's number values in the order shown, with their units and groups. */
 export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group: "carry" | "special" | "pay" | "wfh"; hint?: string }[] = [
@@ -106,6 +106,6 @@ export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group
   { key: "pregnancyIllnessMonths", label: "Illness from pregnancy", unit: "months", group: "special" },
   { key: "paternityDays", label: "Paternity leave", unit: "working days", group: "special" },
   { key: "bereavementDays", label: "Bereavement leave", unit: "working days", group: "special" },
-  { key: "medicalBonus", label: "Maternity medical bonus", unit: "rupees", group: "pay", hint: "Paid through payroll." },
+  { key: "medicalBonus", label: "Maternity medical bonus", unit: "rupees", group: "pay", hint: "Paid once a birth, by the payroll run of the month the maternity leave starts, unless the company provides free care." },
   { key: "wfhMonthlyCap", label: "Work-from-home days a month", unit: "days", group: "wfh", hint: "Leave empty for no limit." },
 ];

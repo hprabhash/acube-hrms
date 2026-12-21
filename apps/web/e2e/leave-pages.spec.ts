@@ -55,6 +55,8 @@ test("the leave policy tab", async ({ page }, info) => {
   const policy = main.getByRole("region", { name: /Leave policy/ });
   await expect(policy).toContainText("Carry forward up to 45 days; the rest lapses at the year's end.", { timeout: 15_000 });
   await expect(policy).toContainText("Below the minimum of 5 working days (Owner decision 2026-12-16 (item 5))");
+  // Z-29a (KL-141; s.64): free maternity care stops the medical bonus payroll pays.
+  await expect(policy.getByLabel("Free pre-natal and post-natal care")).toHaveValue("false");
   await expect(main.getByRole("list", { name: "Closed leave years" })).toContainText("2025: closed under the Karnataka");
   await expectClean(page);
   await page.screenshot({ path: `../../.project/implementation/evidence/imp-155/${info.project.name}-policy-tab.png`, fullPage: true });

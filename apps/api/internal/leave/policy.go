@@ -32,19 +32,20 @@ type policy struct {
 	eligibility, miscarriage, tubectomy   int
 	illnessMonths, paternity, bereavement int
 	bonus                                 string
+	freeCare, freeCareSet                 bool // Z-29a (s.64): no medical bonus; set: the update gave it
 	wfhCap                                *int
 	updated                               time.Time
 }
 
 const policyCols = `leave_law, (carry_forward_cap_shops_act * 2)::int, (carry_forward_cap_osh * 2)::int, encashment_rate, sick_leave_code,
 	sick_paid_on_discharge, maternity_weeks, maternity_weeks_two_children, maternity_weeks_adoption, maternity_eligibility_days,
-	miscarriage_weeks, tubectomy_weeks, pregnancy_illness_months, paternity_days, bereavement_days, medical_bonus::text, wfh_monthly_cap, updated_at`
+	miscarriage_weeks, tubectomy_weeks, pregnancy_illness_months, paternity_days, bereavement_days, medical_bonus::text, wfh_monthly_cap, updated_at, medical_bonus_free_care`
 
 func readPolicy(ctx context.Context, tx db.Tx) (policy, error) {
 	var p policy
 	err := tx.QueryRow(ctx, `SELECT `+policyCols+` FROM leave_policy_settings`).Scan(&p.law, &p.capShops, &p.capOSH, &p.encashment, &p.sickCode,
 		&p.sickOnDischarge, &p.maternity, &p.maternityTwo, &p.adoption, &p.eligibility, &p.miscarriage, &p.tubectomy, &p.illnessMonths,
-		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated)
+		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated, &p.freeCare)
 	return p, err
 }
 
@@ -112,7 +113,7 @@ func (h *Handlers) policyOut(ctx context.Context, tx db.Tx) (api.LeavePolicy, ti
 		MaternityWeeks: p.maternity, MaternityWeeksTwoOrMoreChildren: p.maternityTwo, MaternityWeeksAdoption: p.adoption,
 		MaternityEligibilityDays: p.eligibility, MiscarriageWeeks: p.miscarriage, TubectomyWeeks: p.tubectomy,
 		PregnancyIllnessMonths: p.illnessMonths, PaternityDays: p.paternity, BereavementDays: p.bereavement, MedicalBonus: p.bonus,
-		WfhMonthlyCap: p.wfhCap, Source: source, BelowMinimum: p.warnings(sick), Version: module.ETag(p.updated),
+		MedicalBonusFreeCare: p.freeCare, WfhMonthlyCap: p.wfhCap, Source: source, BelowMinimum: p.warnings(sick), Version: module.ETag(p.updated),
 	}
 	return out, p.updated, nil
 }
@@ -192,6 +193,9 @@ func checkPolicy(in api.LeavePolicyValues) (policy, error) {
 	p.maternity, p.maternityTwo, p.adoption, p.eligibility = in.MaternityWeeks, in.MaternityWeeksTwoOrMoreChildren, in.MaternityWeeksAdoption, in.MaternityEligibilityDays
 	p.miscarriage, p.tubectomy, p.illnessMonths = in.MiscarriageWeeks, in.TubectomyWeeks, in.PregnancyIllnessMonths
 	p.paternity, p.bereavement, p.bonus, p.wfhCap = in.PaternityDays, in.BereavementDays, in.MedicalBonus, in.WfhMonthlyCap
+	if in.MedicalBonusFreeCare != nil {
+		p.freeCare, p.freeCareSet = *in.MedicalBonusFreeCare, true
+	}
 	return p, nil
 }
 
@@ -224,9 +228,9 @@ func (h *Handlers) UpdateLeavePolicy(ctx context.Context, req api.UpdateLeavePol
 			carry_forward_cap_osh = $3::numeric / 2, encashment_rate = $4, sick_leave_code = $5, sick_paid_on_discharge = $6, maternity_weeks = $7,
 			maternity_weeks_two_children = $8, maternity_weeks_adoption = $9, maternity_eligibility_days = $10, miscarriage_weeks = $11,
 			tubectomy_weeks = $12, pregnancy_illness_months = $13, paternity_days = $14, bereavement_days = $15, medical_bonus = $16::numeric,
-			wfh_monthly_cap = $17`,
+			wfh_monthly_cap = $17, medical_bonus_free_care = CASE WHEN $18 THEN $19 ELSE medical_bonus_free_care END`,
 			p.law, p.capShops, p.capOSH, p.encashment, p.sickCode, p.sickOnDischarge, p.maternity, p.maternityTwo, p.adoption, p.eligibility,
-			p.miscarriage, p.tubectomy, p.illnessMonths, p.paternity, p.bereavement, p.bonus, p.wfhCap); err != nil {
+			p.miscarriage, p.tubectomy, p.illnessMonths, p.paternity, p.bereavement, p.bonus, p.wfhCap, p.freeCareSet, p.freeCare); err != nil {
 			return err
 		}
 		// Record the version now (the trigger is deferred), so the answer shows its source.
