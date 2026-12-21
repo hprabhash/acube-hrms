@@ -32,12 +32,13 @@ import { listPolicySettings } from "@/features/policy-settings/policy-settings-c
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { listRuns, yearToDatePeople, type PayrollRun } from "./payroll-client";
 import { listBranches } from "@/features/organization/org-client";
-import { money, runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
+import { money, monthName, runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
 import { taxYearName } from "./report-logic";
 import { downloadLink } from "@/features/files/documents-client";
 import { isWebUrl } from "@/features/files/file-parts";
 import {
   exportForm130Draft,
+  exportMonthEcr,
   exportRunOutput,
   getStatutoryOutputSettings,
   FORM130_FIRST_YEAR,
@@ -123,8 +124,8 @@ function LastFile({ file, onDownload }: { file: StatutoryFile; onDownload: () =>
             To check before filing ({file.warnings.length})
           </h3>
           <ul className="grid list-disc gap-1 pl-5 text-[12.5px] text-ac-fg">
-            {file.warnings.map((w) => (
-              <li key={`${w.code}-${w.employeeCode}`}>{w.message}</li>
+            {file.warnings.map((w, i) => (
+              <li key={`${w.code}-${w.employeeCode}-${i}`}>{w.message}</li>
             ))}
           </ul>
         </div>
@@ -172,6 +173,7 @@ export function StatutoryFilings({
   const [branchList] = useLoad(() => listBranches(api), [api]);
   const ptBranches = branchList.kind === "ok" ? branchList.data.filter((b) => b.status === "active").sort((a, b) => a.name.localeCompare(b.name)) : [];
   const [ptBranch, setPtBranch] = useState("");
+  const [ecrMonth, setEcrMonth] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<StatutoryFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -201,6 +203,14 @@ export function StatutoryFilings({
     const r = await exportRunOutput(api, run.id, what, what === "pt-register" ? ptBranch || undefined : undefined);
     setBusy(null);
     await keep(r, word);
+  }
+
+  async function monthEcr(period: string) {
+    setBusy("month-ecr");
+    setProblem(null);
+    const r = await exportMonthEcr(api, period);
+    setBusy(null);
+    await keep(r, "the month's ECR");
   }
 
   async function form130(year: number, employeeId: string) {
@@ -246,10 +256,56 @@ export function StatutoryFilings({
             />
           )}
           <ApprovedRuns runs={state.data} busy={busy} onExport={canExport ? runOutput : undefined} />
+          {canExport && <MonthEcr runs={state.data} month={ecrMonth} onMonth={setEcrMonth} busy={busy} onExport={(p) => void monthEcr(p)} />}
         </>
       )}
       {canExport && <Form130Draft api={api} today={today} busy={busy === "form130"} disabled={busy !== null} onDraft={form130} />}
     </div>
+  );
+}
+
+/** One ECR for a wage month across its approved runs (Z-28c1): EPFO's revamped ECR takes a member once a month. */
+function MonthEcr({
+  runs,
+  month,
+  onMonth,
+  busy,
+  onExport,
+}: {
+  runs: PayrollRun[];
+  month: string;
+  onMonth: (p: string) => void;
+  busy: string | null;
+  onExport: (period: string) => void;
+}) {
+  const periods = [...new Set(runs.filter((r) => r.status === "approved" || r.status === "disbursed").map((r) => r.period))].sort().reverse();
+  if (!periods.length) return null;
+  const chosen = periods.includes(month) ? month : (periods[0] ?? "");
+  return (
+    <section aria-labelledby="month-ecr-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+      <div className="grid gap-1">
+        <h2 id="month-ecr-h" className="text-[15px] font-semibold text-ac-fg">
+          ECR for a month
+        </h2>
+        <p className="text-[13px] text-ac-fg-2">
+          One file for every approved run of the month, the monthly run with its off-cycle and settlement runs, one line per member. EPFO takes a member once a month.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <SelectField label="Wage month" className="w-52" value={chosen} onChange={(e) => onMonth(e.target.value)} options={periods.map((p) => ({ value: p, label: monthName(p) }))} />
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={busy !== null}
+          aria-busy={busy === "month-ecr"}
+          aria-label={`ECR for all runs of ${monthName(chosen)} (download)`}
+          onClick={() => onExport(chosen)}
+        >
+          <Download aria-hidden="true" className="size-4" />
+          ECR for the month
+        </button>
+      </div>
+    </section>
   );
 }
 

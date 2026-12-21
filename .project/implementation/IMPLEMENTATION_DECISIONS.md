@@ -7443,3 +7443,20 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go unit TestBranchRegistrationsReplaceTheCompanys (red: undefined).
   - Integration: TestBranchRegistrations (org); TestBranchRegistrationsOnPayslipsAndThePTRegister (payroll), seen red with the payslip's override disabled.
   - vitest: legal-details "registrations by branch (Z-28b)"; statutory-outputs "makes one branch's PT register…" (red, then green).
+
+## IMP-288: Z-28c1, one ECR for a wage month across its runs; DECIDED
+
+- **Owner decisions D-10 and D-15 (researched formats, configurable, adviser lock); KL-154.** Research: `.project/implementation/STATUTORY_RESEARCH_2026-12-21_ECR.md`.
+- **The rule.** EPFO's revamped ECR (wage month September 2025 on, P) takes a member already filed in a month's Regular or Supplementary return in no later Supplementary return. A month paid by several runs is therefore filed once (an inference from the P rules).
+- **What is built.** `POST /payroll/ecr-months/{period}` writes one ECR for the wage month from every approved or paid run of it: the monthly run with its off-cycle and settlement runs, one line per member (`filings.MergeMembers`).
+  - Wages and shares are summed. The month's loss-of-pay days count once (the largest). The earliest joining date and the latest exit stand, and NCP days follow from them.
+  - The legal details, NCP rounding and settings are the latest approved run's.
+  - A run of the month not approved is named in a warning, `run_not_approved`, and its pay is not in the file. With no run approved the request is refused with 409 `not_approved`.
+  - Otherwise as the run's ECR: a private export, the same permissions, limits and audit action (`payroll_run.ecr_exported`, on the latest run, with the month and the run count). The file name carries `ALL-RUNS`.
+  - The run's own ECR stays, for a month paid by one run.
+- **The screen.** Payroll › Statutory filings, "ECR for a month": a wage month and a download.
+- **Next, Z-28c2:** the arrear return. The engine folds arrear PF into the paying month's line (IMP-193 caps it across the month's runs), so a separate arrear file needs that PF split by arrear month. KL-154's arrear part and KL-162 stay open until then.
+- **Tests.**
+  - Go unit TestMergeMembersIsOneLinePerMember (red: undefined).
+  - Integration TestOneECRForAWageMonthAcrossItsRuns, seen red with the merge replaced by the first run.
+  - vitest "makes one ECR for a month's approved runs" (red, then green).

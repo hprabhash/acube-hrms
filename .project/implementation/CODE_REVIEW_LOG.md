@@ -1400,3 +1400,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Which branch.** The payslip and PT register both use the position in force at the month's end, so one person is never on two branches' registers for a month.
 - **A change is a real change.** The stored map and the sent map are both marshalled through the same Go type before comparing, so key order and null spelling cannot make a version out of nothing.
 - **Test assumption corrected.** The first org test expected "pt 1" to be refused, but registrations drop spaces like the company's. The test now uses "PT#1"; it had never passed, so no test was weakened.
+
+## Z-28c1: one ECR per wage month (IMP-288), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Loss of pay is not summed.** Two runs of one month see the same loss-of-pay days (an off-cycle run takes none), so the merge keeps the largest; summing would double the NCP days.
+- **No double ceiling.** Since IMP-193 the engine charges PF across a month's approved runs within one ceiling, so the summed EPS and EDLI wages never pass it. The run lines already carry the capped figures.
+- **Settings drift.** Each run keeps the settings of its own approval. The month's file takes the latest approved run's NCP rounding and legal details, as the latest statement of the company's choices; that is written in the contract.
+- **Warnings with no employee.** `run_not_approved` has an empty employee code, so the web list's key now includes the index, which avoids duplicate React keys.

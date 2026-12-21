@@ -99,7 +99,8 @@ StatutoryWarning:
   properties:
     code:
       type: string
-      enum: [uan_missing, esi_number_missing, esi_reason_needed]
+      enum: [uan_missing, esi_number_missing, esi_reason_needed, run_not_approved]
+      description: run_not_approved (Z-28c1) names a run of the wage month whose pay is not in the month's file; its employee code is empty.
     employeeCode:
       type: string
     message:

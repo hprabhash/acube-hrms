@@ -4522,6 +4522,7 @@ func (e StatutoryRuleVersionOrigin) Valid() bool {
 const (
 	EsiNumberMissing StatutoryWarningCode = "esi_number_missing"
 	EsiReasonNeeded  StatutoryWarningCode = "esi_reason_needed"
+	RunNotApproved   StatutoryWarningCode = "run_not_approved"
 	UanMissing       StatutoryWarningCode = "uan_missing"
 )
 
@@ -4531,6 +4532,8 @@ func (e StatutoryWarningCode) Valid() bool {
 	case EsiNumberMissing:
 		return true
 	case EsiReasonNeeded:
+		return true
+	case RunNotApproved:
 		return true
 	case UanMissing:
 		return true
@@ -14449,12 +14452,13 @@ type StatutoryRuleVersionCreate struct {
 
 // StatutoryWarning defines model for StatutoryWarning.
 type StatutoryWarning struct {
+	// Code run_not_approved (Z-28c1) names a run of the wage month whose pay is not in the month's file; its employee code is empty.
 	Code         StatutoryWarningCode `json:"code"`
 	EmployeeCode string               `json:"employeeCode"`
 	Message      string               `json:"message"`
 }
 
-// StatutoryWarningCode defines model for StatutoryWarning.Code.
+// StatutoryWarningCode run_not_approved (Z-28c1) names a run of the wage month whose pay is not in the month's file; its employee code is empty.
 type StatutoryWarningCode string
 
 // StructureLine defines model for StructureLine.
@@ -19412,6 +19416,9 @@ type ServerInterface interface {
 	// ConfirmCtcReview Revise the confirmed CTC salaries
 	// (POST /payroll/ctc-review)
 	ConfirmCtcReview(w http.ResponseWriter, r *http.Request, params ConfirmCtcReviewParams)
+	// ExportPayrollMonthEcr One EPF ECR file for a wage month, across its runs
+	// (POST /payroll/ecr-months/{period})
+	ExportPayrollMonthEcr(w http.ResponseWriter, r *http.Request, period string)
 	// ListPayrollEmployees Employees with their salary
 	// (GET /payroll/employees)
 	ListPayrollEmployees(w http.ResponseWriter, r *http.Request)
@@ -21925,6 +21932,12 @@ func (_ Unimplemented) GetCtcReview(w http.ResponseWriter, r *http.Request, para
 // ConfirmCtcReview Revise the confirmed CTC salaries
 // (POST /payroll/ctc-review)
 func (_ Unimplemented) ConfirmCtcReview(w http.ResponseWriter, r *http.Request, params ConfirmCtcReviewParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollMonthEcr One EPF ECR file for a wage month, across its runs
+// (POST /payroll/ecr-months/{period})
+func (_ Unimplemented) ExportPayrollMonthEcr(w http.ResponseWriter, r *http.Request, period string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33687,6 +33700,32 @@ func (siw *ServerInterfaceWrapper) ConfirmCtcReview(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ExportPayrollMonthEcr operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollMonthEcr(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "period" -------------
+	var period string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "period", chi.URLParam(r, "period"), &period, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollMonthEcr(w, r, period)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPayrollEmployees operation middleware
 func (siw *ServerInterfaceWrapper) ListPayrollEmployees(w http.ResponseWriter, r *http.Request) {
 
@@ -40743,6 +40782,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/bank-advice", wrapper.ExportPayrollBankAdvice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/ecr-months/{period}", wrapper.ExportPayrollMonthEcr)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/ecr", wrapper.ExportPayrollEcr)
@@ -109100,6 +109142,248 @@ func (response ConfirmCtcReviewdefaultApplicationProblemPlusJSONResponse) VisitC
 	return err
 }
 
+type ExportPayrollMonthEcrRequestObject struct {
+	Period string `json:"period"`
+}
+
+type ExportPayrollMonthEcrResponseObject interface {
+	VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollMonthEcr200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollMonthEcr200JSONResponse struct {
+	Body    StatutoryFile
+	Headers ExportPayrollMonthEcr200ResponseHeaders
+}
+
+func (response ExportPayrollMonthEcr200JSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcr401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollMonthEcr401ApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcr403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollMonthEcr403ApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcr404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollMonthEcr404ApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcr409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollMonthEcr409ApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcr422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollMonthEcr422ApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcr429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollMonthEcr429ApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollMonthEcrdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollMonthEcrdefaultApplicationProblemPlusJSONResponse) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPayrollEmployeesRequestObject struct {
 }
 
@@ -149021,6 +149305,9 @@ type StrictServerInterface interface {
 	// ConfirmCtcReview Revise the confirmed CTC salaries
 	// (POST /payroll/ctc-review)
 	ConfirmCtcReview(ctx context.Context, request ConfirmCtcReviewRequestObject) (ConfirmCtcReviewResponseObject, error)
+	// ExportPayrollMonthEcr One EPF ECR file for a wage month, across its runs
+	// (POST /payroll/ecr-months/{period})
+	ExportPayrollMonthEcr(ctx context.Context, request ExportPayrollMonthEcrRequestObject) (ExportPayrollMonthEcrResponseObject, error)
 	// ListPayrollEmployees Employees with their salary
 	// (GET /payroll/employees)
 	ListPayrollEmployees(ctx context.Context, request ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error)
@@ -158930,6 +159217,32 @@ func (sh *strictHandler) ConfirmCtcReview(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConfirmCtcReviewResponseObject); ok {
 		if err := validResponse.VisitConfirmCtcReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollMonthEcr operation middleware
+func (sh *strictHandler) ExportPayrollMonthEcr(w http.ResponseWriter, r *http.Request, period string) {
+	var request ExportPayrollMonthEcrRequestObject
+
+	request.Period = period
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollMonthEcr(ctx, request.(ExportPayrollMonthEcrRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollMonthEcr")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollMonthEcrResponseObject); ok {
+		if err := validResponse.VisitExportPayrollMonthEcrResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

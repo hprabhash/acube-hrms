@@ -5519,6 +5519,29 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/ecr-months/{period}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The wage month, YYYY-MM. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * One EPF ECR file for a wage month, across its runs
+         * @description The wage month's ECR 2.0 member lines (as the run's ECR) from every approved or paid run of the month, the regular run with its off-cycle and settlement runs, one line per member (Z-28c1; KL-154): EPFO's revamped ECR (wage month September 2025 on) does not take a member already filed in the month's return in a later supplementary return, so a month is filed once. Wages and contributions are summed; the month's loss-of-pay days count once; NCP days and the legal details follow the latest approved run. A run of the month not yet approved is named in the warnings (run_not_approved) and its pay is not in the file. 409 not_approved when no run of the month is approved. Otherwise as the run's ECR: a private export file of the caller's (owner decision D-08), the same permissions, limits and audit.
+         */
+        readonly post: operations["exportPayrollMonthEcr"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/employees": {
         readonly parameters: {
             readonly query?: never;
@@ -15873,8 +15896,11 @@ export type components = {
             readonly source: components["schemas"]["StatutoryRuleSource"];
         };
         readonly StatutoryWarning: {
-            /** @enum {string} */
-            readonly code: "uan_missing" | "esi_number_missing" | "esi_reason_needed";
+            /**
+             * @description run_not_approved (Z-28c1) names a run of the wage month whose pay is not in the month's file; its employee code is empty.
+             * @enum {string}
+             */
+            readonly code: "uan_missing" | "esi_number_missing" | "esi_reason_needed" | "run_not_approved";
             readonly employeeCode: string;
             readonly message: string;
         };
@@ -38126,6 +38152,86 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollMonthEcr: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The wage month, YYYY-MM. */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The ECR file. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "ecr",
+                     *       "fileName": "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
+                     *       "mediaType": "text/plain",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ],
+                     *         "confirmation": null
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [
+                     *         {
+                     *           "code": "uan_missing",
+                     *           "employeeCode": "E003",
+                     *           "message": "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again."
+                     *         }
+                     *       ],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];

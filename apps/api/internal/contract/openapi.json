@@ -42302,6 +42302,129 @@
     }
    }
   },
+  "/payroll/ecr-months/{period}": {
+   "parameters": [
+    {
+     "name": "period",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+     },
+     "description": "The wage month, YYYY-MM."
+    }
+   ],
+   "post": {
+    "operationId": "exportPayrollMonthEcr",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "One EPF ECR file for a wage month, across its runs",
+    "description": "The wage month's ECR 2.0 member lines (as the run's ECR) from every approved or paid run of the month, the regular run with its off-cycle and settlement runs, one line per member (Z-28c1; KL-154): EPFO's revamped ECR (wage month September 2025 on) does not take a member already filed in the month's return in a later supplementary return, so a month is filed once. Wages and contributions are summed; the month's loss-of-pay days count once; NCP days and the legal details follow the latest approved run. A run of the month not yet approved is named in the warnings (run_not_approved) and its pay is not in the file. 409 not_approved when no run of the month is approved. Otherwise as the run's ECR: a private export file of the caller's (owner decision D-08), the same permissions, limits and audit.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.filings.export",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage."
+    },
+    "x-acube-rate-limit": "export",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_run.ecr_exported",
+    "responses": {
+     "200": {
+      "description": "The ECR file.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatutoryFile"
+        },
+        "example": {
+         "kind": "ecr",
+         "fileName": "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
+         "mediaType": "text/plain",
+         "exportId": "00000000-0000-7000-8000-0000000000cf",
+         "fileId": "00000000-0000-7000-8000-0000000000d3",
+         "expiresAt": "2026-12-01T09:00:00Z",
+         "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+         "format": {
+          "key": "epfo_ecr_2_0",
+          "name": "EPFO ECR 2.0, regular return, member lines",
+          "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+          "tag": "C",
+          "provisional": true,
+          "unverified": [
+           "the #~# separator and no header line (official file-structure PDF not reachable)"
+          ],
+          "confirmation": null
+         },
+         "rows": 1,
+         "warnings": [
+          {
+           "code": "uan_missing",
+           "employeeCode": "E003",
+           "message": "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again."
+          }
+         ],
+         "totals": {
+          "gross": "60000.00",
+          "epfWages": "25000.00",
+          "eeShare": "3000.00",
+          "epsGovtWages": "15000.00"
+         },
+         "issuer": {
+          "legalName": "Fictional Example Technologies Private Limited",
+          "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+          "pan": "AAACF1234E",
+          "tan": "BLRF12345E",
+          "gstin": null,
+          "epfEstablishmentCode": "KNBNG0012345000",
+          "esiEmployerCode": null,
+          "ptRegistration": null,
+          "lwfRegistration": null,
+          "shopsActRegistration": null
+         },
+         "settingsVersion": 1
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/runs/{runId}/ecr": {
    "parameters": [
     {
@@ -75560,8 +75683,10 @@
       "enum": [
        "uan_missing",
        "esi_number_missing",
-       "esi_reason_needed"
-      ]
+       "esi_reason_needed",
+       "run_not_approved"
+      ],
+      "description": "run_not_approved (Z-28c1) names a run of the wage month whose pay is not in the month's file; its employee code is empty."
      },
      "employeeCode": {
       "type": "string"

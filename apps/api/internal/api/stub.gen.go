@@ -1316,6 +1316,10 @@ func (Unserved) ConfirmCtcReview(context.Context, ConfirmCtcReviewRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollMonthEcr(context.Context, ExportPayrollMonthEcrRequestObject) (ExportPayrollMonthEcrResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

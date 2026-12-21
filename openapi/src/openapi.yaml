@@ -709,6 +709,8 @@ paths:
     $ref: paths/payroll.yaml#/run-variance
   /payroll/runs/{runId}/bank-advice:
     $ref: paths/payroll.yaml#/run-bank-advice
+  /payroll/ecr-months/{period}:
+    $ref: paths/statutory-outputs.yaml#/month-ecr
   /payroll/runs/{runId}/ecr:
     $ref: paths/statutory-outputs.yaml#/run-ecr
   /payroll/runs/{runId}/esi-upload:

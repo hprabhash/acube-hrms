@@ -175,6 +175,31 @@ describe("StatutoryFilings", () => {
     expect(saved.files).toHaveLength(0);
   });
 
+  // Z-28c1 (KL-154): one ECR for a wage month across its approved runs.
+  it("makes one ECR for a month's approved runs", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server((c) =>
+      c.url === "/payroll/ecr-months/2026-11"
+        ? [
+            200,
+            file({
+              fileName: "ECR_2026-11_KNBNG0012345000_ALL-RUNS_VERIFY-BEFORE-FILING.txt",
+              fileId: "f7",
+              warnings: [{ code: "run_not_approved", employeeCode: "", message: "The off-cycle (Correction) run of this month is not approved, so its pay is not in the file. Approve it and export again." }],
+            }),
+          ]
+        : undefined,
+    );
+    const { container } = render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    const pick = await screen.findByLabelText("Wage month");
+    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["November 2026", "October 2026"]);
+    await user.click(screen.getByRole("button", { name: "ECR for all runs of November 2026 (download)" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/ecr-months/2026-11")).toHaveLength(1));
+    const result = await screen.findByRole("region", { name: "Last file" });
+    expect(result.textContent).toContain("The off-cycle (Correction) run of this month is not approved");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   // Z-28b (D-28 (4)): one branch's PT register, under its own registration.
   it("makes one branch's PT register when a branch is chosen", async () => {
     const user = userEvent.setup();

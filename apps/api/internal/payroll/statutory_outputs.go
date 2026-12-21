@@ -44,6 +44,7 @@ func (x problem) VisitExportPayrollEsiRegisterResponse(w http.ResponseWriter) er
 	return x.Write(w)
 }
 func (x problem) VisitExportPayrollPtRegisterResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitExportPayrollForm130DraftResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -412,6 +413,91 @@ func (h *Handlers) ExportPayrollEcr(ctx context.Context, req api.ExportPayrollEc
 		return p, err
 	}
 	return api.ExportPayrollEcr200JSONResponse{Body: out}, nil
+}
+
+// ExportPayrollMonthEcr is one ECR for a wage month across its approved or paid runs, one line per
+// member (Z-28c1; KL-154): the revamped ECR takes a member once a month. The legal details, NCP rounding
+// and settings are the latest approved run's; a run of the month not approved is a warning.
+func (h *Handlers) ExportPayrollMonthEcr(ctx context.Context, req api.ExportPayrollMonthEcrRequestObject) (api.ExportPayrollMonthEcrResponseObject, error) {
+	period, err := time.Parse("2006-01", req.Period)
+	if err != nil {
+		p, _, err := runAnswer(ctx, module.Invalid("/period", "format", "Give the wage month as YYYY-MM."))
+		return p, err
+	}
+	var out api.StatutoryFile
+	err = module.Translate(h.Auth.Session(ctx, db.Write, ratelimit.Export, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeRunsManage); err != nil {
+			return err
+		}
+		if err := needAll(ctx, tx, codeFilingsExport); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id, status, coalesce(label, ''), kind FROM payroll_runs
+			WHERE tenant_id = app.current_tenant_id() AND period = $1::date ORDER BY approved_at NULLS LAST, created_at`, period)
+		if err != nil {
+			return err
+		}
+		var approved []openapi_types.UUID
+		var waiting []string
+		for rows.Next() {
+			var id openapi_types.UUID
+			var status, label, kind string
+			if err := rows.Scan(&id, &status, &label, &kind); err != nil {
+				rows.Close()
+				return err
+			}
+			if status == "approved" || status == "disbursed" {
+				approved = append(approved, id)
+				continue
+			}
+			name := map[string]string{"regular": "monthly", "off_cycle": "off-cycle", "settlement": "settlement"}[kind]
+			if label != "" {
+				name += " (" + label + ")"
+			}
+			waiting = append(waiting, name)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(approved) == 0 {
+			return module.Conflict("not_approved", "Statutory outputs are made from approved payroll runs only. Approve a run of this month first.")
+		}
+		lists := make([][]filings.Member, 0, len(approved))
+		var last approvedRun
+		for _, id := range approved {
+			r, err := loadApprovedRun(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			lists, last = append(lists, r.members), r
+		}
+		f, err := filings.ECR(period, issuer(last.details), filings.MergeMembers(lists...), last.settings.Rounding)
+		if err != nil {
+			return err
+		}
+		f.Name = strings.Replace(f.Name, "_VERIFY-BEFORE-FILING", "_ALL-RUNS_VERIFY-BEFORE-FILING", 1)
+		for _, w := range waiting {
+			f.Warnings = append(f.Warnings, filings.Warning{Code: "run_not_approved",
+				Message: "The " + w + " run of this month is not approved, so its pay is not in the file. Approve it and export again."})
+		}
+		m, err := h.keepFile(ctx, tx, b, f, map[string]any{"kind": string(api.Ecr), "period": req.Period, "runs": len(approved)})
+		if err != nil {
+			return err
+		}
+		confirmed, err := formatConfirmations(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out = apiFile(api.Ecr, f, m, last.details, last.settings.Version, confirmed)
+		return db.RecordAuditDetails(ctx, tx, b, "payroll_run.ecr_exported", "payroll_run", last.id.String(), httpx.RequestIDFrom(ctx),
+			withExport(map[string]string{"period": req.Period, "runs": strconv.Itoa(len(approved)), "rows": strconv.Itoa(f.Rows),
+				"format": f.Format.Key, "settingsVersion": strconv.Itoa(last.settings.Version)}, m))
+	}))
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollMonthEcr200JSONResponse{Body: out}, nil
 }
 
 // ExportPayrollEsiRegister is the run's ESI register.

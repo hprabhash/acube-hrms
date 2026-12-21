@@ -22,6 +22,9 @@ export const exportRunOutput = (api: ApiClient, runId: string, what: RunOutput, 
   what === "pt-register" && branchId
     ? call<StatutoryFile>(() => api.POST("/payroll/runs/{runId}/pt-register", { params: { path: { runId }, query: { branchId } } }))
     : call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } } }));
+/** One ECR for a wage month across its approved runs, one line per member (Z-28c1; KL-154). */
+export const exportMonthEcr = (api: ApiClient, period: string) =>
+  call<StatutoryFile>(() => api.POST("/payroll/ecr-months/{period}", { params: { path: { period } } }));
 export const exportForm130Draft = (api: ApiClient, taxYear: number, employeeId: string) =>
   call<StatutoryFile>(() => api.POST("/payroll/form130-draft/{taxYear}", { params: { path: { taxYear } }, body: { employeeId } }));
 export const getStatutoryOutputSettings = (api: ApiClient) =>
