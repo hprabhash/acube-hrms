@@ -875,6 +875,9 @@ type GratuityResult struct {
 	Version  Version
 }
 
+// BonusRuleOn is the bonus rule in force on a day (Z-27c).
+func (r *Rules) BonusRuleOn(on time.Time) (BonusRule, error) { return pick(r.BonusRules, on) }
+
 // GratuityRuleOn is the gratuity rule in force on a day.
 func (r *Rules) GratuityRuleOn(on time.Time) (GratuityRule, error) { return pick(r.GratuityRules, on) }
 
@@ -985,4 +988,37 @@ func (r SettlementRule) version() Version { return r.Version }
 // Settlement is the rule in force on a day.
 func (r *Rules) Settlement(on time.Time) (SettlementRule, error) {
 	return pick(r.SettlementRules, on)
+}
+
+// ExitCompensationRule is the settlement's statutory heads (Z-27c; owner decisions D-14 and D-10):
+//   - retrenchment compensation (Industrial Relations Code 2020 s.70(b)): RetrenchmentDaysPerYear
+//     days' average pay for every completed year of continuous service, or part of one above
+//     PartYearMonths months, after RetrenchmentMinYears years; a day's pay is the average monthly pay ÷
+//     RetrenchmentDivisor. The employer also pays ReskillingDays days' last drawn wages into the
+//     Worker Re-skilling Fund (s.83). RetrenchmentTaxFree is the compensation's exemption for TDS;
+//   - Telangana's service compensation (Telangana Shops and Establishments Act 1988 s.47):
+//     TelanganaDaysPerYear days' average wages a year after TelanganaMinYears years (none on death),
+//     a half year or more counting as a year; not paid where gratuity is, unless TelanganaWithGratuity;
+//   - the statutory bonus at exit (Code on Wages ss.26, 27): where BonusMinEmployees or more persons
+//     are employed (s.41(2)), to a leaver who worked BonusMinDays days of the accounting year.
+type ExitCompensationRule struct {
+	Version
+	RetrenchmentDaysPerYear int
+	RetrenchmentDivisor     int
+	RetrenchmentMinYears    int
+	PartYearMonths          int
+	ReskillingDays          int
+	RetrenchmentTaxFree     Paise
+	TelanganaDaysPerYear    int
+	TelanganaMinYears       int
+	TelanganaWithGratuity   bool
+	BonusMinEmployees       int
+	BonusMinDays            int
+}
+
+func (r ExitCompensationRule) version() Version { return r.Version }
+
+// ExitCompensation is the rule in force on a day.
+func (r *Rules) ExitCompensation(on time.Time) (ExitCompensationRule, error) {
+	return pick(r.ExitCompensationRules, on)
 }

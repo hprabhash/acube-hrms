@@ -24,7 +24,7 @@ export type Field =
   | (Num & { kind: "classes" })
   | (Num & { kind: "group"; fields: Field[] });
 
-export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite" | "settlement";
+export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite" | "settlement" | "exit_compensation";
 type Spec = { title: string; description: string; fields: Field[] };
 
 const regime = (label: string, key: string): Field => ({
@@ -178,6 +178,25 @@ export const SPECS: Record<Kind, Spec> = {
       },
       { key: "gratuityDueDays", label: "Gratuity paid within (days)", kind: "int", min: 0, max: 365 },
       { key: "lettersDueDays", label: "Service certificate and relieving letter within (days)", kind: "int", min: 0, max: 365 },
+    ],
+  },
+  // Z-27c (owner decisions D-14 and D-10): the settlement's statutory heads.
+  exit_compensation: {
+    title: "Retrenchment, Telangana compensation and bonus at exit",
+    description:
+      "Retrenchment compensation (IR Code s.70) and the re-skilling fund (s.83), Telangana's service compensation (S&E Act s.47) and when a leaver gets the statutory bonus (Code on Wages ss.26, 41).",
+    fields: [
+      { key: "retrenchmentDaysPerYear", label: "Retrenchment: days' average pay a year", kind: "int", min: 0, max: 60 },
+      { key: "retrenchmentDivisor", label: "Retrenchment: a day's pay is the monthly pay ÷", kind: "int", min: 1, max: 31 },
+      { key: "retrenchmentMinYears", label: "Retrenchment: minimum years of service", kind: "int", min: 0, max: 10 },
+      { key: "partYearMonths", label: "A part of a year counts above (months)", kind: "int", min: 0, max: 11 },
+      { key: "reskillingDays", label: "Re-skilling fund: days' wages", kind: "int", min: 0, max: 60 },
+      { key: "retrenchmentTaxFree", label: "Retrenchment compensation tax-free up to", kind: "rupees" },
+      { key: "telanganaDaysPerYear", label: "Telangana: days' average wages a year", kind: "int", min: 0, max: 60 },
+      { key: "telanganaMinYears", label: "Telangana: minimum years of service", kind: "int", min: 0, max: 10 },
+      { key: "telanganaWithGratuity", label: "Telangana compensation paid with gratuity", kind: "bool" },
+      { key: "bonusMinEmployees", label: "Statutory bonus: persons employed at least", kind: "int", min: 0, max: 10000 },
+      { key: "bonusMinDays", label: "Statutory bonus: days worked in the year at least", kind: "int", min: 0, max: 366 },
     ],
   },
 };

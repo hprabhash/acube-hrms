@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -137,6 +138,20 @@ type loanPerquisiteJSON struct {
 	Threshold        string  `json:"threshold"`
 	BenchmarkPercent *string `json:"benchmarkPercent,omitempty"`
 	MedicalExempt    *bool   `json:"medicalExempt"` // required (Z-25d); a pointer so a missing one is refused
+}
+
+type exitCompensationJSON struct {
+	RetrenchmentDaysPerYear *int   `json:"retrenchmentDaysPerYear"`
+	RetrenchmentDivisor     *int   `json:"retrenchmentDivisor"`
+	RetrenchmentMinYears    *int   `json:"retrenchmentMinYears"`
+	PartYearMonths          *int   `json:"partYearMonths"`
+	ReskillingDays          *int   `json:"reskillingDays"`
+	RetrenchmentTaxFree     string `json:"retrenchmentTaxFree"`
+	TelanganaDaysPerYear    *int   `json:"telanganaDaysPerYear"`
+	TelanganaMinYears       *int   `json:"telanganaMinYears"`
+	TelanganaWithGratuity   *bool  `json:"telanganaWithGratuity"`
+	BonusMinEmployees       *int   `json:"bonusMinEmployees"`
+	BonusMinDays            *int   `json:"bonusMinDays"`
 }
 
 type settlementJSON struct {
@@ -420,6 +435,17 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			return nil, err
 		}
 	}
+	for _, x := range r.ExitCompensationRules {
+		x := x
+		j := exitCompensationJSON{RetrenchmentDaysPerYear: &x.RetrenchmentDaysPerYear, RetrenchmentDivisor: &x.RetrenchmentDivisor,
+			RetrenchmentMinYears: &x.RetrenchmentMinYears, PartYearMonths: &x.PartYearMonths, ReskillingDays: &x.ReskillingDays,
+			RetrenchmentTaxFree: rupeesText(x.RetrenchmentTaxFree), TelanganaDaysPerYear: &x.TelanganaDaysPerYear,
+			TelanganaMinYears: &x.TelanganaMinYears, TelanganaWithGratuity: &x.TelanganaWithGratuity,
+			BonusMinEmployees: &x.BonusMinEmployees, BonusMinDays: &x.BonusMinDays}
+		if err := addVersion(&out, "exit_compensation", x.Version, j); err != nil {
+			return nil, err
+		}
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Family != out[j].Family {
 			return out[i].Family < out[j].Family
@@ -555,7 +581,7 @@ func regimeOf(j regimeJSON, what string) (RegimeRule, error) {
 	return r, nil
 }
 
-var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
+var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
 
 // ValidFamily says whether a family name is one this API knows.
 func ValidFamily(family string) bool { return familyPattern.MatchString(family) }
@@ -824,6 +850,37 @@ func (r *Rules) add(fv FamilyVersion) error {
 		}
 		r.SettlementRules = append(r.SettlementRules, SettlementRule{Version: v, WageDueWorkingDays: *j.WageDueWorkingDays,
 			DueFrom: j.DueFrom, GratuityDueDays: *j.GratuityDueDays, LettersDueDays: *j.LettersDueDays})
+	case "exit_compensation":
+		var j exitCompensationJSON
+		if err := strict(fv.Rule, &j); err != nil {
+			return err
+		}
+		ints := []*int{j.RetrenchmentDaysPerYear, j.RetrenchmentDivisor, j.RetrenchmentMinYears, j.PartYearMonths, j.ReskillingDays,
+			j.TelanganaDaysPerYear, j.TelanganaMinYears, j.BonusMinEmployees, j.BonusMinDays}
+		if slices.Contains(ints, nil) || j.TelanganaWithGratuity == nil {
+			return bad("give every day count, divisor, minimum and whether Telangana's compensation is paid with gratuity")
+		}
+		switch {
+		case *j.RetrenchmentDaysPerYear < 0 || *j.RetrenchmentDaysPerYear > 60 || *j.ReskillingDays < 0 || *j.ReskillingDays > 60 ||
+			*j.TelanganaDaysPerYear < 0 || *j.TelanganaDaysPerYear > 60:
+			return bad("the days a year are 0 to 60")
+		case *j.RetrenchmentDivisor < 1 || *j.RetrenchmentDivisor > 31:
+			return bad("a day's pay is the monthly pay ÷ 1 to 31")
+		case *j.RetrenchmentMinYears < 0 || *j.RetrenchmentMinYears > 10 || *j.TelanganaMinYears < 0 || *j.TelanganaMinYears > 10:
+			return bad("the minimum service is 0 to 10 years")
+		case *j.PartYearMonths < 0 || *j.PartYearMonths > 11:
+			return bad("a part of a year counts above 0 to 11 months")
+		case *j.BonusMinEmployees < 0 || *j.BonusMinEmployees > 10000 || *j.BonusMinDays < 0 || *j.BonusMinDays > 366:
+			return bad("the bonus applies from 0 to 10,000 persons and 0 to 366 days worked")
+		}
+		x := ExitCompensationRule{Version: v, RetrenchmentDaysPerYear: *j.RetrenchmentDaysPerYear, RetrenchmentDivisor: *j.RetrenchmentDivisor,
+			RetrenchmentMinYears: *j.RetrenchmentMinYears, PartYearMonths: *j.PartYearMonths, ReskillingDays: *j.ReskillingDays,
+			TelanganaDaysPerYear: *j.TelanganaDaysPerYear, TelanganaMinYears: *j.TelanganaMinYears, TelanganaWithGratuity: *j.TelanganaWithGratuity,
+			BonusMinEmployees: *j.BonusMinEmployees, BonusMinDays: *j.BonusMinDays}
+		if err := rupeesAll([]*Paise{&x.RetrenchmentTaxFree}, rupeeList{j.RetrenchmentTaxFree}); err != nil {
+			return err
+		}
+		r.ExitCompensationRules = append(r.ExitCompensationRules, x)
 	default:
 		return bad("no family %q", fv.Family)
 	}

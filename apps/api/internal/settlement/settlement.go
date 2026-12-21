@@ -84,13 +84,21 @@ const (
 	CodeGratuityReview     = "GRATUITY_REVIEW"
 	CodeGratuityInterest   = "GRATUITY_INTEREST"    // s.56(4) interest on gratuity paid late (Z-22a)
 	CodeGratuityNotCovered = "GRATUITY_NOT_COVERED" // a note: the company is not covered by Chapter V (Z-22b)
-	CodeClaims             = "CLAIMS"
-	CodeTDS                = "TDS"
-	CodeNoticeRecovery     = "NOTICE_RECOVERY"
-	CodeNoticeShortfall    = "NOTICE_SHORTFALL"
-	CodeReceivableLoan     = "RECEIVABLE_LOAN"
-	CodeReceivableNotice   = "RECEIVABLE_NOTICE"
-	CodeReceivableDeficit  = "RECEIVABLE_DEFICIT"
+	// Z-27c: the statutory heads (IR Code s.70, s.83; Code on Wages ss.26-29; Telangana S&E Act s.47).
+	CodeRetrenchment              = "RETRENCHMENT"
+	CodeRetrenchmentNotDue        = "RETRENCHMENT_NOT_DUE"         // a note: under the minimum service
+	CodeReskillingFund            = "RESKILLING_FUND"              // a note: the employer pays it into the fund
+	CodeStatutoryBonus            = "STATUTORY_BONUS"              // the proportionate bonus of the accounting year
+	CodeBonusWithheld             = "BONUS_WITHHELD"               // a note: disqualified under s.29
+	CodeServiceCompensation       = "SERVICE_COMPENSATION"         // Telangana
+	CodeServiceCompensationNotDue = "SERVICE_COMPENSATION_NOT_DUE" // a note: gratuity is paid (s.47(5))
+	CodeClaims                    = "CLAIMS"
+	CodeTDS                       = "TDS"
+	CodeNoticeRecovery            = "NOTICE_RECOVERY"
+	CodeNoticeShortfall           = "NOTICE_SHORTFALL"
+	CodeReceivableLoan            = "RECEIVABLE_LOAN"
+	CodeReceivableNotice          = "RECEIVABLE_NOTICE"
+	CodeReceivableDeficit         = "RECEIVABLE_DEFICIT"
 	// CodeReceivableAdjust: late unpaid leave charged and a back-dated decrease that half the final
 	// month's net could not take (Z-23f).
 	CodeReceivableAdjust = "RECEIVABLE_ADJUST"
@@ -139,6 +147,7 @@ type Settings struct {
 	EarnedLeaveCode          Value[string]       // the leave type whose balance is encashed (IMP-125)
 	TaxExemptLeaveEncashment Value[Paise]        // leave encashment taxed only above this, for TDS (IMP-125)
 	TaxExemptGratuity        Value[Paise]        // gratuity taxed only above this, for TDS (IMP-125)
+	TaxExemptRetrenchment    Value[Paise]        // retrenchment compensation taxed only above this, for TDS (Z-27c)
 }
 
 const (
@@ -196,6 +205,8 @@ func DefaultSettings() Settings {
 			"the other three limits and earlier employers' exemptions are not (point 9.13, CA to confirm)"},
 		TaxExemptGratuity: Value[Paise]{statutory.Rupees(2000000), brExt + research + "section 4 and point 9.13: gratuity under the SS Code " +
 			"formula is exempt up to Rs 20 lakh; CA to confirm the section and its availability under the new regime"},
+		TaxExemptRetrenchment: Value[Paise]{statutory.Rupees(500000), "Provisional default (Z-27c, D-10): retrenchment compensation exempt up to Rs 5,00,000 " +
+			"(old s.10(10B)); its carry-over into the Income-tax Act 2025 s.19 is unverified, CA to confirm; the exit_compensation rule's limit replaces it"},
 	}
 }
 
@@ -338,6 +349,17 @@ type Input struct {
 	// the person (it prorates someone on notice to their exit date). The settlement then pays only
 	// what that line did not (IMP-125, the double-payment rule).
 	MonthPaid *payrun.Line
+	// Z-27c: the statutory heads. ExitRule is the exit_compensation rule in force on the LWD; nil
+	// computes none of them. Retrenchment and Misconduct are payroll's record of a termination: a
+	// retrenchment (IR Code s.2(zh)) or a dismissal for misconduct (no bonus, Code on Wages s.29; no
+	// Telangana compensation, s.47(1)). Telangana: the establishment is in Telangana. PersonsEmployed is
+	// the most persons employed on a day of the accounting year (s.41(2)).
+	ExitRule        *statutory.ExitCompensationRule
+	Retrenchment    bool
+	Misconduct      bool
+	Telangana       bool
+	PersonsEmployed int
+
 	// PFCharged is the PF that the final month's other approved runs (off-cycle runs; not the monthly run
 	// in MonthPaid) charged, each figure summed (IMP-193, M1): the ceiling is per member per wage month, so
 	// the final month charges only what one computation on all the month's PF wages would, less them.
@@ -755,7 +777,14 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 			}
 		}
 	}
+	heads, notes, setOff, err := exitHeads(rules, in, res.FixedGross, grat.amount > 0)
+	if err != nil {
+		return Result{}, err
+	}
+	res.Lines = append(res.Lines, heads...)
+	pool += setOff
 	var info []Line
+	info = append(info, notes...)
 	if adjustRest > 0 {
 		info = append(info, Line{Code: CodeReceivableAdjust, Label: "Receivable: late unpaid leave and excess salary not recovered", Kind: Info,
 			Amount: adjustRest, Basis: "More than half the final month's net pay, and no later run follows (D-16; DEFAULT for the adviser)"})
@@ -900,6 +929,10 @@ func TaxableIncome(r Result, s Settings, componentTaxable map[string]bool, claim
 			t += max(0, l.Amount-s.TaxExemptLeaveEncashment.Value)
 		case CodeGratuity:
 			t += max(0, l.Amount-s.TaxExemptGratuity.Value)
+		case CodeStatutoryBonus, CodeServiceCompensation:
+			t += l.Amount
+		case CodeRetrenchment:
+			t += max(0, l.Amount-s.TaxExemptRetrenchment.Value)
 		case CodeClaims:
 			t += min(l.Amount, claimsTaxed)
 		default:
@@ -937,16 +970,7 @@ const q4Note = "BR-GRT-001 Q4 (SS Code s.54(B); High Court view: Madras 1996 and
 // minimum and are left to the strict rule. When attendance cannot show the days, strict five
 // years applies and the case is flagged for manual review.
 func gratuityAmount(rules *statutory.Rules, in Input, s Settings) (gratuity, error) {
-	var wages, excluded Paise
-	for _, p := range in.Salary {
-		switch p.Class {
-		case payrun.ClassWages:
-			wages += p.Amount
-		case payrun.ClassExcluded:
-			excluded += p.Amount
-		}
-	}
-	monthly := statutory.CodeWages(wages, excluded, payrun.ExcludedShare)
+	monthly := codeWagesOf(in)
 	years, months := statutory.CompletedService(in.Joined, in.LWD)
 	g, err := rules.Gratuity(monthly, years, months, in.FixedTerm, in.LWD)
 	if err != nil {
@@ -1042,6 +1066,10 @@ func check(in Input, s Settings) error {
 	case in.Forfeiture != nil && (in.Forfeiture.Amount < 0 || !slices.Contains([]string{ForfeitDamage, ForfeitMisconduct, ForfeitMoralTurpitude}, in.Forfeiture.Ground) ||
 		len(strings.TrimSpace(in.Forfeiture.Reason)) < 3):
 		return bad("a forfeiture needs an amount, its s.53(6) ground and a reason")
+	case (in.Retrenchment || in.Misconduct) && in.Type != Termination:
+		return bad("a retrenchment or a dismissal for misconduct is a termination")
+	case in.Retrenchment && in.Misconduct:
+		return bad("a termination is a retrenchment or a dismissal for misconduct, not both")
 	case in.FifthYearDaysWorked != nil && (*in.FifthYearDaysWorked < 0 || *in.FifthYearDaysWorked > 366):
 		return bad("days worked in the 12 months before exit")
 	case s.DueTrigger.Value == DueFromAcceptance && in.AcceptedOn.IsZero():
@@ -1066,4 +1094,131 @@ func noteOf(note string) string {
 		return ""
 	}
 	return "; " + note
+}
+
+// codeWagesOf is the monthly wages of the salary in force on the LWD (Code on Wages s.2(y)).
+func codeWagesOf(in Input) Paise {
+	var wages, excluded Paise
+	for _, p := range in.Salary {
+		switch p.Class {
+		case payrun.ClassWages:
+			wages += p.Amount
+		case payrun.ClassExcluded:
+			excluded += p.Amount
+		}
+	}
+	return statutory.CodeWages(wages, excluded, payrun.ExcludedShare)
+}
+
+// exitHeads works out the statutory heads of Z-27c (owner decisions D-14 and D-10) from the rule in
+// force on the LWD: the earning lines, the notes, and what may be set off against (Telangana's
+// compensation, a non-wage due like leave encashment). gratuityPaid: the settlement pays gratuity.
+func exitHeads(rules *statutory.Rules, in Input, fixedGross Paise, gratuityPaid bool) ([]Line, []Line, Paise, error) {
+	r := in.ExitRule
+	if r == nil {
+		return nil, nil, 0, nil
+	}
+	var lines, notes []Line
+	var setOff Paise
+	years, months := statutory.CompletedService(in.Joined, in.LWD)
+	service := fmt.Sprintf("%dy %dm", years, months)
+	code := codeWagesOf(in)
+	source := r.Version.Source.Ref
+
+	// Retrenchment compensation (IR Code s.70(b)); continuous service of a year, or 240 days worked in
+	// the twelve months before (s.66).
+	if in.Retrenchment {
+		counted := years
+		if months > r.PartYearMonths {
+			counted++
+		}
+		deemed := years < r.RetrenchmentMinYears && in.FifthYearDaysWorked != nil && *in.FifthYearDaysWorked >= 240
+		if years >= r.RetrenchmentMinYears || deemed {
+			counted = max(counted, 1)
+			why := ""
+			if deemed {
+				why = fmt.Sprintf("; %d days worked in the twelve months before is a year (s.66)", *in.FifthYearDaysWorked)
+			}
+			amount := perDay(code, int64(r.RetrenchmentDaysPerYear*counted), int64(r.RetrenchmentDivisor))
+			lines = append(lines, Line{Code: CodeRetrenchment, Label: "Retrenchment compensation", Kind: Earning, Amount: amount,
+				Basis: fmt.Sprintf("Code wages %s ÷ %d × %d days × %d years counted (%s; a part above %d months counts%s), IR Code s.70(b); "+
+					"average pay is the code wages of the salary in force (s.2(d) averages three months, adviser to confirm). Rule: %s",
+					code, r.RetrenchmentDivisor, r.RetrenchmentDaysPerYear, counted, service, r.PartYearMonths, why, source)})
+		} else {
+			notes = append(notes, Line{Code: CodeRetrenchmentNotDue, Label: "No retrenchment compensation: under a year's service", Kind: Info,
+				Basis: fmt.Sprintf("Service %s, under %d year and fewer than 240 days worked in the twelve months before (IR Code s.70, s.66)", service, r.RetrenchmentMinYears)})
+		}
+		if r.ReskillingDays > 0 {
+			notes = append(notes, Line{Code: CodeReskillingFund, Label: "Worker Re-skilling Fund: paid by the employer, not in this settlement", Kind: Info,
+				Amount: perDay(code, int64(r.ReskillingDays), int64(r.RetrenchmentDivisor)),
+				Basis: fmt.Sprintf("Code wages %s ÷ %d × %d days' wages last drawn, paid by the employer into the fund, which credits the worker within 45 days (IR Code s.83)",
+					code, r.RetrenchmentDivisor, r.ReskillingDays)})
+		}
+	}
+
+	// The statutory bonus of the accounting year to the LWD (Code on Wages ss.26, 27, 41(2)).
+	if in.PersonsEmployed >= r.BonusMinEmployees && r.BonusMinEmployees >= 0 {
+		yearStart := time.Date(in.LWD.Year(), time.April, 1, 0, 0, 0, 0, time.UTC)
+		if in.LWD.Before(yearStart) {
+			yearStart = yearStart.AddDate(-1, 0, 0)
+		}
+		from := yearStart
+		if in.Joined.After(from) {
+			from = in.Joined
+		}
+		worked := int64(in.LWD.Sub(from).Hours()/24+0.5) + 1
+		yearDays := int64(yearStart.AddDate(1, 0, 0).Sub(yearStart).Hours()/24 + 0.5)
+		if worked >= int64(r.BonusMinDays) {
+			rule, err := rules.BonusRuleOn(in.LWD)
+			if err != nil && !errors.Is(err, statutory.ErrNoRule) {
+				return nil, nil, 0, err
+			}
+			if err == nil {
+				b, err := rules.Bonus(code, 0, rule.MinBP, 12, in.LWD)
+				if err != nil {
+					return nil, nil, 0, err
+				}
+				switch {
+				case !b.Eligible:
+				case in.Misconduct:
+					notes = append(notes, Line{Code: CodeBonusWithheld, Label: "Statutory bonus withheld: dismissed for misconduct", Kind: Info,
+						Amount: perDay(b.Amount, worked, yearDays), Basis: "Payroll recorded a dismissal for misconduct: disqualified under the Code on Wages s.29"})
+				default:
+					amount := perDay(b.Amount, worked, yearDays)
+					lines = append(lines, Line{Code: CodeStatutoryBonus, Label: "Statutory bonus (proportionate)", Kind: Earning, Amount: amount,
+						Basis: fmt.Sprintf("Calculation base %s × 12 × %s%% = %s a year, for %d of %d days of the accounting year from %s; code wages %s, within the %s limit "+
+							"(Code on Wages ss.26, 27; the minimum rate, and the base as the calculation floor: the minimum wage is not recorded). Rule: %s",
+							rule.CalculationFloor, bpText(rule.MinBP), b.Amount, worked, yearDays, yearStart.Format("2 Jan 2006"), code, rule.EligibleWageLimit, b.Version.Source.Ref)})
+				}
+			}
+		}
+	}
+
+	// Telangana's service compensation (S&E Act s.47).
+	eligible := (in.Type == Termination && !in.Misconduct) || slices.Contains([]string{Resignation, Retirement, Medical, Death}, in.Type)
+	if in.Telangana && eligible && (years >= r.TelanganaMinYears || in.Type == Death) {
+		counted := years
+		if months >= 6 {
+			counted++
+		}
+		if counted > 0 {
+			n := int64(r.TelanganaDaysPerYear * counted)
+			amount := perDay(fixedGross, n, 26)
+			rate := fmt.Sprintf("fixed gross %s ÷ 26 (the previous month's days worked are not known)", fixedGross)
+			if in.PrevDaysWorked > 0 {
+				amount = perDay(in.PrevEarnings, n*100, int64(in.PrevDaysWorked))
+				rate = fmt.Sprintf("the previous month's earnings %s ÷ %s days worked", in.PrevEarnings, days(in.PrevDaysWorked))
+			}
+			basis := fmt.Sprintf("Average wages a day, %s, × %d days × %d years counted (%s; half a year or more counts), Telangana Shops and Establishments Act s.47. Rule: %s",
+				rate, r.TelanganaDaysPerYear, counted, service, source)
+			if gratuityPaid && !r.TelanganaWithGratuity {
+				notes = append(notes, Line{Code: CodeServiceCompensationNotDue, Label: "Telangana service compensation not paid: gratuity is paid", Kind: Info,
+					Amount: amount, Basis: "Not payable where gratuity is paid (s.47(5)). As worked out: " + basis})
+			} else {
+				lines = append(lines, Line{Code: CodeServiceCompensation, Label: "Service compensation (Telangana)", Kind: Earning, Amount: amount, Basis: basis})
+				setOff += amount
+			}
+		}
+	}
+	return lines, notes, setOff, nil
 }

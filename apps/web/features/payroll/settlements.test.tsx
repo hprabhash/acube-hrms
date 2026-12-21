@@ -265,11 +265,14 @@ describe("SettlementPage", () => {
     await userEvent.type(leave, "12.5");
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
     expect((await screen.findByRole("status")).textContent).toBe("Computed again from today's records. Someone else approves it.");
+    // Z-27c: a termination's compute also says how it is recorded (before Z-27c, the four inputs only).
     expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({
       noticePayInLieuDays: 10,
       earnedLeaveDays: "12.5",
       gratuityDaysWorked: null,
       gratuityForfeiture: null,
+      retrenchment: false,
+      misconduct: false,
     });
 
     reply = [409, { code: "run_locked" }];
@@ -309,12 +312,42 @@ describe("SettlementPage", () => {
     await userEvent.type(reason, "Violence at the site");
     await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
     await screen.findByRole("status");
+    // Z-27c: a termination's compute also says how it is recorded (both false: a plain termination);
+    // before Z-27c the body had only the four inputs.
     expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toEqual({
       noticePayInLieuDays: null,
       earnedLeaveDays: null,
       gratuityDaysWorked: 244,
       gratuityForfeiture: { forfeited: "40000", ground: "misconduct", reason: "Violence at the site" },
+      retrenchment: false,
+      misconduct: false,
     });
+  });
+
+  it("records a termination as a retrenchment or a dismissal for misconduct, and shows it (Z-27c)", async () => {
+    const { api, calls } = pageApi(detailOf({ separationType: "termination", misconduct: true }));
+    page(api);
+    const facts = await screen.findByRole("region", { name: "Worked out from" });
+    expect(within(facts).getByText("Termination recorded as").nextSibling?.textContent).toBe("A dismissal for misconduct: no statutory bonus");
+    await userEvent.click(screen.getByRole("button", { name: "Compute again" }));
+    const d = screen.getByRole("dialog", { name: "Compute the settlement again" });
+    const record = within(d).getByLabelText("Termination recorded as") as HTMLSelectElement;
+    expect(record.value).toBe("misconduct");
+    await userEvent.selectOptions(record, "retrenchment");
+    await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
+    await screen.findByRole("status");
+    expect(calls.find((c) => c.url.endsWith("/compute"))!.body).toMatchObject({ retrenchment: true, misconduct: false });
+  });
+
+  it("offers the termination record only on a termination (Z-27c)", async () => {
+    const { api, calls } = pageApi(detailOf());
+    page(api);
+    await userEvent.click(await screen.findByRole("button", { name: "Compute again" }));
+    const d = screen.getByRole("dialog", { name: "Compute the settlement again" });
+    expect(within(d).queryByLabelText("Termination recorded as")).toBeNull();
+    await userEvent.click(within(d).getByRole("button", { name: "Compute" }));
+    await screen.findByRole("status");
+    expect(calls.find((c) => c.url.endsWith("/compute"))!.body).not.toHaveProperty("retrenchment");
   });
 
   it("shows the gratuity nominees and their shares on a death, a minor's with the guardian (Z-22c)", async () => {

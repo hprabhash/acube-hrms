@@ -1275,3 +1275,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Known edge.** A leaver paid in a later month (for example, arrears) has their own row, and the exit row is not added. Payroll gets the existing zero-contribution warning only if that row is zero.
 - **Wording.** Every step names its source tier; the UI says to check each on the portal. EPFO's superannuation age of 58 is the EPS age; this is the only place it is used.
 - **RED.** The Go unit test failed to compile; the integration test failed on November's missing row; the db test failed on the missing function; the web tests failed on the missing function and section.
+
+## Z-27c: the settlement's statutory heads (IMP-276), self-review 2026-12-21
+
+- **Defaults.** No head is paid without the rule in force on the LWD. Retrenchment needs payroll's record, Telangana needs the TS setting, and the bonus needs coverage and wages within the limit. Existing settlements change only for a covered low-wage leaver (bonus) or a Telangana company.
+- **Simplifications, recorded.** Average pay is the salary in force, not three months' wages. The bonus is at the minimum rate on the floor (no minimum wage on file). The accounting year runs April to March. Contract labour is not counted. Telangana's notice forfeiture is not applied. KL-111 and section 13 say so.
+- **Set-off.** Only Telangana's compensation joins the pool (research 8.3). Retrenchment compensation and the bonus never do.
+- **Access.** The persons count is for all-branch run managers and returns only a number; a branch-limited caller gets 0.
+- **Compute rule.** The new entries count as inputs, so any entry given replaces all of them, as before; the test was corrected to that rule.
+- **RED.** The family and engine tests failed to compile; the db test failed on the missing family; the web tests failed on the missing select and spec.

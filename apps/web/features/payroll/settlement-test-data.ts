@@ -48,6 +48,8 @@ export function settlementOf(over: Partial<Settlement> = {}): Settlement {
       { position: 7, code: "NOTICE_SHORTFALL", label: "Notice shortfall", kind: "info", value: "2000.00", wage: false, basis: "Fixed gross 60000.00 ÷ 30 × 1 days" },
     ],
     lettersAvailable: true,
+    retrenchment: false,
+    misconduct: false,
     ...over,
   };
 }

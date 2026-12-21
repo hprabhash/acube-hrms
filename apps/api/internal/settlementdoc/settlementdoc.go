@@ -28,7 +28,7 @@ const selectSettlement = `SELECT s.run_id, s.exit_case_id, e.id, e.employee_code
 	trim_scale(s.earned_leave_days)::text, trim_scale(s.earned_leave_entered)::text, s.cap_base::text, s.cap::text,
 	s.settlement_due, s.gratuity_due, s.letters_due, s.gratuity_review, s.gratuity_review_reason, s.month_paid_run,
 	e.employment_type, s.gratuity_days_entered, s.gratuity_days_counted, s.gratuity_forfeited::text, s.gratuity_forfeit_ground,
-	s.gratuity_forfeit_reason, s.gratuity_interest::text,
+	s.gratuity_forfeit_reason, s.gratuity_interest::text, s.retrenchment, s.misconduct,
 	EXISTS (SELECT 1 FROM settlement_lines g WHERE g.tenant_id = s.tenant_id AND g.run_id = s.run_id AND g.code = 'GRATUITY' AND g.value > 0)
 	FROM settlements s
 	JOIN exit_cases c ON c.tenant_id = s.tenant_id AND c.id = s.exit_case_id
@@ -57,7 +57,8 @@ func Read(ctx context.Context, tx db.Tx, by string, id openapi_types.UUID, today
 		&x.Employee.DisplayName, &sepType, &status, &lwd, &x.FixedGross, &x.Gross, &x.Deductions, &x.Net, &x.Receivable,
 		&x.ShortfallDays, &x.ShortfallValue, &x.NoticePayDays, &x.NoticePayInLieuDays, &x.EarnedLeaveDays, &x.EarnedLeaveEntered,
 		&x.CapBase, &x.Cap, &dueS, &dueG, &dueL, &x.GratuityReview, &x.GratuityReviewReason, &x.MonthPaidByRun,
-		&employment, &x.GratuityDaysEntered, &x.GratuityDaysCounted, &forfeited, &ground, &reason, &x.GratuityInterest, &gratuity)
+		&employment, &x.GratuityDaysEntered, &x.GratuityDaysCounted, &forfeited, &ground, &reason, &x.GratuityInterest,
+		&x.Retrenchment, &x.Misconduct, &gratuity)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, false, nil
 	}

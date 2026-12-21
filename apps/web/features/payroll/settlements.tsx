@@ -218,6 +218,20 @@ function gratuityServerErrors(fields: Record<string, string>): GratuityErrors {
   return e;
 }
 
+// Z-27c: how payroll records a termination: a retrenchment pays retrenchment compensation (IR Code
+// s.70); a dismissal for misconduct pays no statutory bonus (Code on Wages s.29) and no Telangana
+// service compensation.
+type TerminationRecord = "" | "retrenchment" | "misconduct";
+const RECORD_WORDS: Record<Exclude<TerminationRecord, "">, string> = {
+  retrenchment: "A retrenchment: retrenchment compensation is paid",
+  misconduct: "A dismissal for misconduct: no statutory bonus",
+};
+const RECORD_OPTIONS = [
+  { value: "", label: "A termination" },
+  { value: "retrenchment", label: "A retrenchment (IR Code s.70)" },
+  { value: "misconduct", label: "A dismissal for misconduct (Code on Wages s.29)" },
+];
+
 const GROUND_OPTIONS = [
   { value: "", label: "No forfeiture" },
   ...(Object.keys(GROUND_WORDS) as ForfeitureGround[]).map((g) => ({ value: g, label: GROUND_WORDS[g][0]!.toUpperCase() + GROUND_WORDS[g].slice(1) })),
@@ -402,6 +416,8 @@ function ComputeDialog({ api, s, onClose, onDone }: { api: ApiClient; s: Settlem
   const focusError = useFirstErrorFocus(root);
   const employer = employerInitiated(s.separationType);
   const draft: GratuityDraft = s.separationType === "termination" ? g : { ...g, ground: "" };
+  const [record, setRecord] = useState<TerminationRecord>(s.retrenchment ? "retrenchment" : s.misconduct ? "misconduct" : "");
+  const [recordError, setRecordError] = useState<string | undefined>();
 
   async function submit() {
     const e = inputErrors({ inLieu: employer ? inLieu : "", leave });
@@ -410,12 +426,14 @@ function ComputeDialog({ api, s, onClose, onDone }: { api: ApiClient; s: Settlem
     setGErrors(ge);
     if (Object.keys(e).length || Object.keys(ge).length) return focusError();
     setBusy(true);
-    const r = await computeSettlement(api, s.runId, { ...inputsOf(employer ? inLieu : "", leave), ...gratuityInputsOf(draft) });
+    const termination = s.separationType === "termination" ? { retrenchment: record === "retrenchment", misconduct: record === "misconduct" } : {};
+    const r = await computeSettlement(api, s.runId, { ...inputsOf(employer ? inLieu : "", leave), ...gratuityInputsOf(draft), ...termination });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "invalid") {
       setErrors(serverErrors(r.fields));
       setGErrors(gratuityServerErrors(r.fields));
+      setRecordError(r.fields.retrenchment || r.fields.misconduct ? "Record a retrenchment or a dismissal for misconduct on a termination only, not both." : undefined);
       return focusError();
     }
     onDone(r.kind === "ok", r.kind === "ok" ? undefined : settlementRefusal(r));
@@ -434,6 +452,16 @@ function ComputeDialog({ api, s, onClose, onDone }: { api: ApiClient; s: Settlem
       <div ref={root} className="grid gap-4">
         <InputFields employer={employer} inLieu={inLieu} leave={leave} errors={errors} setInLieu={setInLieu} setLeave={setLeave} />
         <GratuityFields s={s} d={g} errors={gErrors} set={(k, v) => setG((x) => ({ ...x, [k]: v }))} />
+        {s.separationType === "termination" && (
+          <SelectField
+            label="Termination recorded as"
+            value={record}
+            error={recordError}
+            hint="A retrenchment pays retrenchment compensation (IR Code s.70); a dismissal for misconduct pays no statutory bonus (Code on Wages s.29) and no Telangana service compensation."
+            options={RECORD_OPTIONS}
+            onChange={(e) => setRecord(e.target.value as TerminationRecord)}
+          />
+        )}
       </div>
     </FormDialog>
   );
@@ -666,6 +694,7 @@ export function SettlementPage({
               <Fact k="Gratuity forfeited" v={`${money(s.gratuityForfeiture.forfeited)} · ${GROUND_WORDS[s.gratuityForfeiture.ground]}`} />
             )}
             {!isZero(s.gratuityInterest) && <Fact k="Interest on late gratuity" v={money(s.gratuityInterest)} />}
+            {(s.retrenchment || s.misconduct) && <Fact k="Termination recorded as" v={RECORD_WORDS[s.retrenchment ? "retrenchment" : "misconduct"]} />}
             <Fact k="Set-off base" v={money(s.capBase)} />
             <Fact k="Set-off limit" v={money(s.cap)} />
             <Fact k="Computed on" v={when(s.computedAt)} />

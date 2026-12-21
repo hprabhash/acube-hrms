@@ -165,3 +165,24 @@ Read 2026-12-21. No primary EPFO or ESIC page was reachable; the ESIC user manua
 | EPFO: Mark Exit | Listed for HR: Member › Member Profile, the UAN, Mark Exit; the exit reason; the date of exit for EPF and EPS (the last working day, by practice); then Member › Approval. Reasons: Cessation (Short Service), Superannuation, Retirement, Death in Service, Permanent Disablement. | hrstop.thedocs.in (EPFO employer guide, secondary); the reasons as in the old Annexure-II codes C, S, R, D, P | S |
 | ECR | No exit column: the ECR 2.0 file has 11 fields per member. The product adds nothing to it. | EPFO ECR 2.0 file structure (section 10) | S |
 
+## 13. Settlement's statutory heads (Z-27c, IMP-276; owner decisions D-14 and D-10; tag S, provisional; rule family exit_compensation)
+
+Read 2026-12-21. The central Codes come from the PRS bill texts, not the Gazette. Telangana comes from Indian Kanoon. The adviser confirms each value.
+
+| Value | Default | Source | Tag |
+|---|---|---|---|
+| Retrenchment compensation | 15 days' average pay for every completed year of continuous service, or part above 6 months, after 1 year | IR Code 2020 s.70(b); s.66 (240 days in 12 months is a year) | S |
+| A day's pay | Monthly pay ÷ 26 | Practice under the Industrial Disputes Act s.25F (adviser to confirm) | S |
+| Average pay | The code wages of the salary in force | s.2(d) averages the three complete calendar months before; simplified, adviser to confirm | S |
+| Worker Re-skilling Fund | 15 days' last drawn wages, paid by the employer into the fund; shown as a note | IR Code s.83 | S |
+| Retrenchment compensation tax-free | Rs 5,00,000 | Old s.10(10B); its carry-over into the Income-tax Act 2025 s.19 is unverified (eztax.in, secondary) | S |
+| Telangana service compensation | 15 days' average wages for each year of continuous employment after 1 year (none needed on death); half a year or more counts | Telangana Shops and Establishments Act 1988 s.47(1), (3), Explanation (1)(b), (e) | S |
+| Who gets it | Termination other than for misconduct, resignation, retirement, medical (infirmity), death | s.47(1), (3). Not end of contract or absconding | S |
+| With gratuity | Not paid where gratuity is paid | s.47(5) names the Payment of Gratuity Act, now the SS Code (reading carried over) | S |
+| Average wages a day | The previous month's earnings ÷ the days worked, otherwise fixed gross ÷ 26 | Explanation (1)(b): the 30 days before | S |
+| Statutory bonus at exit | The minimum 8.33% on the calculation floor (Rs 7,000) × 12, for the share of the accounting year (April to March) to the LWD | Code on Wages ss.26, 27; bonus family (section 7) | S |
+| Bonus coverage | 20 or more persons on the rolls on a day of the accounting year; 30 days worked | s.41(2), s.26(1) | S |
+| Bonus disqualification | Payroll records a dismissal for misconduct | s.29 | S |
+
+Not applied: the notice forfeiture of Telangana's Explanation (2), the minimum wage as the bonus base, and the Rs 100 minimum bonus (s.26(1), which never binds above one month on the floor).
+

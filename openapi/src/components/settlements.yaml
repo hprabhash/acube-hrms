@@ -47,7 +47,7 @@ Settlement:
   required: [runId, exitId, employee, separationType, status, lastWorkingDay, fixedGross, gross, deductions, net, receivable,
     shortfallDays, shortfallValue, noticePayDays, noticePayInLieuDays, earnedLeaveDays, earnedLeaveEntered, capBase, cap, due,
     gratuityReview, gratuityReviewReason, employmentType, gratuityDaysCounted, gratuityDaysEntered, gratuityForfeiture,
-    gratuityInterest, gratuityNominees, monthPaidByRun, lines, lettersAvailable]
+    gratuityInterest, gratuityNominees, monthPaidByRun, lines, lettersAvailable, retrenchment, misconduct]
   properties:
     runId: { type: string, format: uuid }
     exitId: { type: string, format: uuid }
@@ -105,6 +105,8 @@ Settlement:
       type: array
       items: { $ref: "#/SettlementLine" }
     lettersAvailable: { type: boolean, description: "The LWD has passed, so the service certificate and relieving letter may be issued." }
+    retrenchment: { type: boolean, description: "Payroll recorded the termination as a retrenchment (Z-27c)." }
+    misconduct: { type: boolean, description: "Payroll recorded the termination as a dismissal for misconduct (Z-27c)." }
 SettlementDetail:
   description: A settlement as payroll sees it, with its run.
   allOf:
@@ -199,6 +201,12 @@ SettlementInputs:
         - $ref: "#/GratuityForfeiture"
         - type: "null"
       description: On a termination only; null for none.
+    retrenchment:
+      type: boolean
+      description: On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false.
+    misconduct:
+      type: boolean
+      description: On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
 SettlementCreate:
   type: object
   additionalProperties: false
@@ -221,6 +229,12 @@ SettlementCreate:
       oneOf:
         - $ref: "#/GratuityForfeiture"
         - type: "null"
+    retrenchment:
+      type: boolean
+      description: On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false.
+    misconduct:
+      type: boolean
+      description: On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
 ExitLetter:
   type: string
   enum: [service_certificate, relieving_letter]

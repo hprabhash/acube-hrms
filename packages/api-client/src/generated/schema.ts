@@ -11107,6 +11107,20 @@ export type components = {
          * @enum {string}
          */
         readonly ExitClearanceTeam: "it" | "finance" | "manager" | "hr";
+        /** @description The settlement's statutory heads (Z-27c; owner decisions D-14 and D-10): retrenchment compensation, retrenchmentDaysPerYear days' average pay (monthly ÷ retrenchmentDivisor) for each completed year or part above partYearMonths months, after retrenchmentMinYears years (IR Code s.70(b)); reskillingDays days' wages the employer pays into the Worker Re-skilling Fund (s.83); the compensation's tax-free limit; Telangana's service compensation, telanganaDaysPerYear days' average wages a year after telanganaMinYears years (S&E Act s.47), not with gratuity unless telanganaWithGratuity; the statutory bonus at exit where bonusMinEmployees or more persons are employed, to a leaver who worked bonusMinDays days of the accounting year (Code on Wages ss.26, 41(2)). */
+        readonly ExitCompensationRule: {
+            readonly bonusMinDays: number;
+            readonly bonusMinEmployees: number;
+            readonly partYearMonths: number;
+            readonly reskillingDays: number;
+            readonly retrenchmentDaysPerYear: number;
+            readonly retrenchmentDivisor: number;
+            readonly retrenchmentMinYears: number;
+            readonly retrenchmentTaxFree: components["schemas"]["Rupees"];
+            readonly telanganaDaysPerYear: number;
+            readonly telanganaMinYears: number;
+            readonly telanganaWithGratuity: boolean;
+        };
         readonly ExitConfirm: {
             /** Format: date */
             readonly finalLastWorkingDay: string;
@@ -15143,6 +15157,8 @@ export type components = {
             /** @description The LWD has passed, so the service certificate and relieving letter may be issued. */
             readonly lettersAvailable: boolean;
             readonly lines: readonly components["schemas"]["SettlementLine"][];
+            /** @description Payroll recorded the termination as a dismissal for misconduct (Z-27c). */
+            readonly misconduct: boolean;
             /**
              * Format: uuid
              * @description The approved monthly run that already paid the final month; the settlement pays only what it did not.
@@ -15155,6 +15171,8 @@ export type components = {
             readonly noticePayInLieuDays: number | null;
             /** @description Still owed by the employee. */
             readonly receivable: components["schemas"]["Rupees"];
+            /** @description Payroll recorded the termination as a retrenchment (Z-27c). */
+            readonly retrenchment: boolean;
             /** Format: uuid */
             readonly runId: string;
             readonly separationType: components["schemas"]["ExitSeparationType"];
@@ -15177,12 +15195,16 @@ export type components = {
             readonly exitId: string;
             readonly gratuityDaysWorked?: number | null;
             readonly gratuityForfeiture?: components["schemas"]["GratuityForfeiture"] | null;
+            /** @description On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment. */
+            readonly misconduct?: boolean;
             readonly noticePayInLieuDays?: number | null;
             /**
              * Format: date
              * @description On or after the first of the LWD's month.
              */
             readonly payDate: string;
+            /** @description On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false. */
+            readonly retrenchment?: boolean;
         };
         /** @description A settlement as payroll sees it, with its run. */
         readonly SettlementDetail: components["schemas"]["Settlement"] & {
@@ -15227,8 +15249,12 @@ export type components = {
             readonly gratuityDaysWorked?: number | null;
             /** @description On a termination only; null for none. */
             readonly gratuityForfeiture?: components["schemas"]["GratuityForfeiture"] | null;
+            /** @description On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment. */
+            readonly misconduct?: boolean;
             /** @description Notice pay in lieu, on a termination, end of contract or retirement only; null for none. */
             readonly noticePayInLieuDays?: number | null;
+            /** @description On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false. */
+            readonly retrenchment?: boolean;
         };
         readonly SettlementLine: {
             /** @description How the value was worked out. */
@@ -15529,7 +15555,7 @@ export type components = {
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
-        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"];
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"] | components["schemas"]["ExitCompensationRule"];
         readonly StatutoryRuleConfirm: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -15549,7 +15575,7 @@ export type components = {
             /** @description Every version, oldest first. */
             readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
         };
-        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
         readonly StatutoryRuleFamilyKey: string;
         readonly StatutoryRuleList: {
             /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */
@@ -27138,7 +27164,9 @@ export interface operations {
                      *           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
                      *         }
                      *       ],
-                     *       "lettersAvailable": true
+                     *       "lettersAvailable": true,
+                     *       "retrenchment": false,
+                     *       "misconduct": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Settlement"];
@@ -41903,6 +41931,8 @@ export interface operations {
                      *         }
                      *       ],
                      *       "lettersAvailable": true,
+                     *       "retrenchment": false,
+                     *       "misconduct": false,
                      *       "runStatus": "computed",
                      *       "payDate": "2027-02-02",
                      *       "youComputed": false,
@@ -42048,6 +42078,8 @@ export interface operations {
                      *         }
                      *       ],
                      *       "lettersAvailable": true,
+                     *       "retrenchment": false,
+                     *       "misconduct": false,
                      *       "runStatus": "computed",
                      *       "payDate": "2027-02-02",
                      *       "youComputed": false,
@@ -42192,6 +42224,8 @@ export interface operations {
                      *         }
                      *       ],
                      *       "lettersAvailable": true,
+                     *       "retrenchment": false,
+                     *       "misconduct": false,
                      *       "runStatus": "computed",
                      *       "payDate": "2027-02-02",
                      *       "youComputed": false,
@@ -42347,6 +42381,8 @@ export interface operations {
                      *         }
                      *       ],
                      *       "lettersAvailable": true,
+                     *       "retrenchment": false,
+                     *       "misconduct": false,
                      *       "runStatus": "computed",
                      *       "payDate": "2027-02-02",
                      *       "youComputed": false,

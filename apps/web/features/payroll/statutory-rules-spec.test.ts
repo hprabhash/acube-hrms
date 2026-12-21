@@ -178,3 +178,43 @@ describe("the settlement family", () => {
     });
   });
 });
+
+// Z-27c (owner decisions D-14 and D-10): the settlement's statutory heads are a family too.
+describe("the exit compensation family", () => {
+  const rule = {
+    retrenchmentDaysPerYear: 15,
+    retrenchmentDivisor: 26,
+    retrenchmentMinYears: 1,
+    partYearMonths: 6,
+    reskillingDays: 15,
+    retrenchmentTaxFree: "500000.00",
+    telanganaDaysPerYear: 15,
+    telanganaMinYears: 1,
+    telanganaWithGratuity: false,
+    bonusMinEmployees: 20,
+    bonusMinDays: 30,
+  };
+  it("shows the heads in words", () => {
+    expect(familyTitle("exit_compensation")).toBe("Retrenchment, Telangana compensation and bonus at exit");
+    expect(ruleRows("exit_compensation", rule)).toEqual([
+      ["Retrenchment: days' average pay a year", "15"],
+      ["Retrenchment: a day's pay is the monthly pay ÷", "26"],
+      ["Retrenchment: minimum years of service", "1"],
+      ["A part of a year counts above (months)", "6"],
+      ["Re-skilling fund: days' wages", "15"],
+      ["Retrenchment compensation tax-free up to", "₹5,00,000"],
+      ["Telangana: days' average wages a year", "15"],
+      ["Telangana: minimum years of service", "1"],
+      ["Telangana compensation paid with gratuity", "No"],
+      ["Statutory bonus: persons employed at least", "20"],
+      ["Statutory bonus: days worked in the year at least", "30"],
+    ]);
+  });
+  it("checks the form", () => {
+    expect(validateRule("exit_compensation", rule)).toEqual({});
+    expect(validateRule("exit_compensation", { ...rule, retrenchmentDivisor: 0, partYearMonths: 12 })).toEqual({
+      retrenchmentDivisor: "Enter a whole number from 1 to 31.",
+      partYearMonths: "Enter a whole number from 0 to 11.",
+    });
+  });
+});

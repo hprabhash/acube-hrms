@@ -25041,6 +25041,8 @@ paths:
                     wage: false
                     basis: Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)
                 lettersAvailable: true
+                retrenchment: false
+                misconduct: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -30223,6 +30225,8 @@ paths:
                     wage: false
                     basis: Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)
                 lettersAvailable: true
+                retrenchment: false
+                misconduct: false
                 runStatus: computed
                 payDate: "2027-02-02"
                 youComputed: false
@@ -30363,6 +30367,8 @@ paths:
                     wage: false
                     basis: Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)
                 lettersAvailable: true
+                retrenchment: false
+                misconduct: false
                 runStatus: computed
                 payDate: "2027-02-02"
                 youComputed: false
@@ -30513,6 +30519,8 @@ paths:
                     wage: false
                     basis: Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)
                 lettersAvailable: true
+                retrenchment: false
+                misconduct: false
                 runStatus: computed
                 payDate: "2027-02-02"
                 youComputed: false
@@ -30658,6 +30666,8 @@ paths:
                     wage: false
                     basis: Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)
                 lettersAvailable: true
+                retrenchment: false
+                misconduct: false
                 runStatus: computed
                 payDate: "2027-02-02"
                 youComputed: false
@@ -50818,6 +50828,8 @@ components:
         - monthPaidByRun
         - lines
         - lettersAvailable
+        - retrenchment
+        - misconduct
       properties:
         runId:
           type: string
@@ -50917,6 +50929,12 @@ components:
         lettersAvailable:
           type: boolean
           description: The LWD has passed, so the service certificate and relieving letter may be issued.
+        retrenchment:
+          type: boolean
+          description: Payroll recorded the termination as a retrenchment (Z-27c).
+        misconduct:
+          type: boolean
+          description: Payroll recorded the termination as a dismissal for misconduct (Z-27c).
     ExitLetter:
       type: string
       enum:
@@ -52840,9 +52858,9 @@ components:
           format: date
     StatutoryRuleFamilyKey:
       type: string
-      pattern: ^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$
+      pattern: ^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$
       maxLength: 40
-      description: "The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN)."
+      description: "The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN)."
     PfRule:
       type: object
       additionalProperties: false
@@ -53192,6 +53210,63 @@ components:
           type: integer
           minimum: 0
           maximum: 365
+    ExitCompensationRule:
+      type: object
+      additionalProperties: false
+      required:
+        - retrenchmentDaysPerYear
+        - retrenchmentDivisor
+        - retrenchmentMinYears
+        - partYearMonths
+        - reskillingDays
+        - retrenchmentTaxFree
+        - telanganaDaysPerYear
+        - telanganaMinYears
+        - telanganaWithGratuity
+        - bonusMinEmployees
+        - bonusMinDays
+      description: "The settlement's statutory heads (Z-27c; owner decisions D-14 and D-10): retrenchment compensation, retrenchmentDaysPerYear days' average pay (monthly ÷ retrenchmentDivisor) for each completed year or part above partYearMonths months, after retrenchmentMinYears years (IR Code s.70(b)); reskillingDays days' wages the employer pays into the Worker Re-skilling Fund (s.83); the compensation's tax-free limit; Telangana's service compensation, telanganaDaysPerYear days' average wages a year after telanganaMinYears years (S&E Act s.47), not with gratuity unless telanganaWithGratuity; the statutory bonus at exit where bonusMinEmployees or more persons are employed, to a leaver who worked bonusMinDays days of the accounting year (Code on Wages ss.26, 41(2))."
+      properties:
+        retrenchmentDaysPerYear:
+          type: integer
+          minimum: 0
+          maximum: 60
+        retrenchmentDivisor:
+          type: integer
+          minimum: 1
+          maximum: 31
+        retrenchmentMinYears:
+          type: integer
+          minimum: 0
+          maximum: 10
+        partYearMonths:
+          type: integer
+          minimum: 0
+          maximum: 11
+        reskillingDays:
+          type: integer
+          minimum: 0
+          maximum: 60
+        retrenchmentTaxFree:
+          $ref: "#/components/schemas/Rupees"
+        telanganaDaysPerYear:
+          type: integer
+          minimum: 0
+          maximum: 60
+        telanganaMinYears:
+          type: integer
+          minimum: 0
+          maximum: 10
+        telanganaWithGratuity:
+          type: boolean
+        bonusMinEmployees:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        bonusMinDays:
+          type: integer
+          minimum: 0
+          maximum: 366
     StatutoryRule:
       description: The family's rule. Amounts are rupees and rates percentages, as decimal strings.
       oneOf:
@@ -53205,6 +53280,7 @@ components:
         - $ref: "#/components/schemas/NoPanRule"
         - $ref: "#/components/schemas/LoanPerquisiteRule"
         - $ref: "#/components/schemas/SettlementRule"
+        - $ref: "#/components/schemas/ExitCompensationRule"
     StatutoryRuleTag:
       type: string
       enum:
@@ -53470,6 +53546,12 @@ components:
           oneOf:
             - $ref: "#/components/schemas/GratuityForfeiture"
             - type: "null"
+        retrenchment:
+          type: boolean
+          description: On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false.
+        misconduct:
+          type: boolean
+          description: On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
     SettlementDetail:
       description: A settlement as payroll sees it, with its run.
       allOf:
@@ -53542,6 +53624,12 @@ components:
             - $ref: "#/components/schemas/GratuityForfeiture"
             - type: "null"
           description: On a termination only; null for none.
+        retrenchment:
+          type: boolean
+          description: On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false.
+        misconduct:
+          type: boolean
+          description: On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
     EmployeeSalary:
       type: object
       required:

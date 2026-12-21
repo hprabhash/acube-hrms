@@ -7,10 +7,10 @@
 # "Owner-approved; awaiting adviser confirmation". No compliance is claimed.
 StatutoryRuleFamilyKey:
   type: string
-  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
+  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
   maxLength: 40
   description: >-
-    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS,
+    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS,
     TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 StatutoryRuleTag:
   type: string
@@ -160,6 +160,7 @@ StatutoryRule:
     - $ref: "#/NoPanRule"
     - $ref: "#/LoanPerquisiteRule"
     - $ref: "#/SettlementRule"
+    - $ref: "#/ExitCompensationRule"
 Rupees:
   $ref: "./payroll.yaml#/Rupees"
 Percent:
@@ -443,6 +444,33 @@ SettlementRule:
       description: lwd, the last working day (the reading in practice), or acceptance, the resignation's acceptance (the literal reading).
     gratuityDueDays: { type: integer, minimum: 0, maximum: 365 }
     lettersDueDays: { type: integer, minimum: 0, maximum: 365 }
+ExitCompensationRule:
+  type: object
+  additionalProperties: false
+  required: [retrenchmentDaysPerYear, retrenchmentDivisor, retrenchmentMinYears, partYearMonths, reskillingDays, retrenchmentTaxFree,
+    telanganaDaysPerYear, telanganaMinYears, telanganaWithGratuity, bonusMinEmployees, bonusMinDays]
+  description: >-
+    The settlement's statutory heads (Z-27c; owner decisions D-14 and D-10): retrenchment compensation,
+    retrenchmentDaysPerYear days' average pay (monthly ÷ retrenchmentDivisor) for each completed year or
+    part above partYearMonths months, after retrenchmentMinYears years (IR Code s.70(b)); reskillingDays
+    days' wages the employer pays into the Worker Re-skilling Fund (s.83); the compensation's tax-free
+    limit; Telangana's service compensation, telanganaDaysPerYear days' average wages a year after
+    telanganaMinYears years (S&E Act s.47), not with gratuity unless telanganaWithGratuity; the
+    statutory bonus at exit where bonusMinEmployees or more persons are employed, to a leaver who
+    worked bonusMinDays days of the accounting year (Code on Wages ss.26, 41(2)).
+  properties:
+    retrenchmentDaysPerYear: { type: integer, minimum: 0, maximum: 60 }
+    retrenchmentDivisor: { type: integer, minimum: 1, maximum: 31 }
+    retrenchmentMinYears: { type: integer, minimum: 0, maximum: 10 }
+    partYearMonths: { type: integer, minimum: 0, maximum: 11 }
+    reskillingDays: { type: integer, minimum: 0, maximum: 60 }
+    retrenchmentTaxFree:
+      $ref: "#/Rupees"
+    telanganaDaysPerYear: { type: integer, minimum: 0, maximum: 60 }
+    telanganaMinYears: { type: integer, minimum: 0, maximum: 10 }
+    telanganaWithGratuity: { type: boolean }
+    bonusMinEmployees: { type: integer, minimum: 0, maximum: 10000 }
+    bonusMinDays: { type: integer, minimum: 0, maximum: 366 }
 LoanPerquisiteRule:
   type: object
   additionalProperties: false

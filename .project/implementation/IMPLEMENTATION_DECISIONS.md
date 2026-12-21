@@ -7187,3 +7187,30 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - The November golden file changed by Chitra's row only (`2,20/11/2026` became `0,`), with a comment in TestESIRegisterGolden.
   - Web: exit-portals (3 tests).
   - Browser: the exit pages on desktop and mobile (14 passed).
+
+## IMP-276: Z-27c, the settlement's statutory heads; DECIDED
+
+- **D-14 and D-10.** The settlement computes retrenchment compensation, Telangana's service compensation and the proportionate statutory bonus. The values are a new statutory rule family, `exit_compensation` (migration 00153). It is versioned, editable and confirmed by the adviser like the other families. Sources: PAYROLL_STATUTORY_SOURCES section 13 (secondary, provisional).
+- **The termination record.** Payroll records a termination as a retrenchment or as a dismissal for misconduct. It is never both, and only on a termination (422 otherwise). New columns `settlements.retrenchment` and `misconduct`; the inputs on create and compute; shown on the statement page.
+- **Retrenchment.**
+  - Code wages ÷ 26 × 15 days × the years counted (a part above six months counts). After a year's service, or 240 days worked in the twelve months before, as payroll entered or attendance showed (s.66).
+  - The re-skilling fund's 15 days is a note: the employer pays it into the fund.
+  - For TDS, the compensation is taxed only above the family's tax-free limit.
+- **Telangana.** Applies when the payroll settings' PT or LWF state is TS.
+  - The amount is average wages a day (the previous month's earnings ÷ days worked, otherwise fixed gross ÷ 26) × 15 × the years counted.
+  - Paid on a termination other than for misconduct, a resignation, a retirement, a medical exit or a death.
+  - Where gratuity is paid, it is a note instead (s.47(5)). It may be set off against, like leave encashment.
+- **Bonus.**
+  - Where 20 or more persons were on the rolls on a day of the accounting year (`app.persons_employed_max`, a definer function for all-branch run managers) and the leaver worked 30 days of it.
+  - The bonus engine's minimum rate on the calculation floor, × 12, for the share of the accounting year to the LWD, when the code wages are within the limit.
+  - A dismissal for misconduct withholds it, with a note.
+- **Tests.**
+  - db test 173 (9 assertions; red on the missing family). db test 146 raised from 19 to 20 defaults, with a comment.
+  - Go:
+    - `statutory` TestTheExitCompensationIsARuleFamily; the seed moved to 00153.
+    - `settlement` TestRetrenchmentCompensation, TestTheEntriesAreForATermination, TestProportionateStatutoryBonus and TestTelanganaServiceCompensation.
+    - Integration TestTheSettlementsStatutoryHeads.
+  - Web:
+    - The settlement page (2 new tests). The compute body of two termination tests now carries the record, with a comment.
+    - The rule spec (2 tests).
+  - Browser: the settlement and statutory-rules pages on desktop and mobile (10 passed).

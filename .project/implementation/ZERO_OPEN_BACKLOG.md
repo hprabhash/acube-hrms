@@ -55,7 +55,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | in progress; split into Z-27a to Z-27g |
 | Z-27a | Settlement: the legal due date (wages within 2 working days of the LWD, Code on Wages s.17(2); adviser-lockable) on the settlement, and a warning to payroll as it approaches (D-14 (2)) | KL-111 | done (IMP-272, migration 00149) |
 | Z-27b | Settlement: earned leave encashed on the LWD balance, accrual to that day plus carry-forward (D-14 (1)) | KL-111 | done (IMP-273) |
-| Z-27c | Settlement: the statutory heads (retrenchment compensation, proportionate statutory bonus, Telangana service compensation), researched, versioned and adviser-lockable (D-14, D-10) | KL-111 | todo |
+| Z-27c | Settlement: the statutory heads (retrenchment compensation, proportionate statutory bonus, Telangana service compensation), researched, versioned and adviser-lockable (D-14, D-10) | KL-111 | done (IMP-276) |
 | Z-27d | Settlement: the exit date in the month's PF and ESI files, and HR's government-portal checklist (D-14 (5)) | KL-111 | done (IMP-275) |
 | Z-27e | Letters on the company letterhead: logo, address, signatory with signature image, editable templates (D-14 (4)) | KL-111, KL-150 | done (IMP-274) |
 | Z-27f | Former-employee access: a limited, read-only invitation for 12 months to their own payslips, tax forms, letters and settlement statement (D-14 (3)) | KL-111, AUTH-013 | todo |

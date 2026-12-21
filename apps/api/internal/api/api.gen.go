@@ -8326,6 +8326,23 @@ type ExitClearanceState string
 // ExitClearanceTeam it (laptop, accessories and access; exits.clear.it), finance (advances, loans and expense claims; exits.clear.finance), manager (handover and project access; the employee's manager), hr (No Dues certificate and exit interview; exits.manage).
 type ExitClearanceTeam string
 
+// ExitCompensationRule The settlement's statutory heads (Z-27c; owner decisions D-14 and D-10): retrenchment compensation, retrenchmentDaysPerYear days' average pay (monthly ÷ retrenchmentDivisor) for each completed year or part above partYearMonths months, after retrenchmentMinYears years (IR Code s.70(b)); reskillingDays days' wages the employer pays into the Worker Re-skilling Fund (s.83); the compensation's tax-free limit; Telangana's service compensation, telanganaDaysPerYear days' average wages a year after telanganaMinYears years (S&E Act s.47), not with gratuity unless telanganaWithGratuity; the statutory bonus at exit where bonusMinEmployees or more persons are employed, to a leaver who worked bonusMinDays days of the accounting year (Code on Wages ss.26, 41(2)).
+type ExitCompensationRule struct {
+	BonusMinDays            int `json:"bonusMinDays"`
+	BonusMinEmployees       int `json:"bonusMinEmployees"`
+	PartYearMonths          int `json:"partYearMonths"`
+	ReskillingDays          int `json:"reskillingDays"`
+	RetrenchmentDaysPerYear int `json:"retrenchmentDaysPerYear"`
+	RetrenchmentDivisor     int `json:"retrenchmentDivisor"`
+	RetrenchmentMinYears    int `json:"retrenchmentMinYears"`
+
+	// RetrenchmentTaxFree Indian rupees as a decimal string, like "40000.00".
+	RetrenchmentTaxFree   Rupees `json:"retrenchmentTaxFree"`
+	TelanganaDaysPerYear  int    `json:"telanganaDaysPerYear"`
+	TelanganaMinYears     int    `json:"telanganaMinYears"`
+	TelanganaWithGratuity bool   `json:"telanganaWithGratuity"`
+}
+
 // ExitConfirm defines model for ExitConfirm.
 type ExitConfirm struct {
 	FinalLastWorkingDay openapi_types.Date `json:"finalLastWorkingDay"`
@@ -13593,6 +13610,9 @@ type Settlement struct {
 	LettersAvailable bool             `json:"lettersAvailable"`
 	Lines            []SettlementLine `json:"lines"`
 
+	// Misconduct Payroll recorded the termination as a dismissal for misconduct (Z-27c).
+	Misconduct bool `json:"misconduct"`
+
 	// MonthPaidByRun The approved monthly run that already paid the final month; the settlement pays only what it did not.
 	MonthPaidByRun *openapi_types.UUID `json:"monthPaidByRun"`
 
@@ -13604,7 +13624,10 @@ type Settlement struct {
 	NoticePayInLieuDays *int `json:"noticePayInLieuDays"`
 
 	// Receivable Still owed by the employee.
-	Receivable     Rupees             `json:"receivable"`
+	Receivable Rupees `json:"receivable"`
+
+	// Retrenchment Payroll recorded the termination as a retrenchment (Z-27c).
+	Retrenchment   bool               `json:"retrenchment"`
 	RunId          openapi_types.UUID `json:"runId"`
 	SeparationType ExitSeparationType `json:"separationType"`
 	ShortfallDays  int                `json:"shortfallDays"`
@@ -13630,14 +13653,20 @@ type SettlementCandidate struct {
 
 // SettlementCreate defines model for SettlementCreate.
 type SettlementCreate struct {
-	EarnedLeaveDays     *string             `json:"earnedLeaveDays"`
-	ExitId              openapi_types.UUID  `json:"exitId"`
-	GratuityDaysWorked  *int                `json:"gratuityDaysWorked"`
-	GratuityForfeiture  *GratuityForfeiture `json:"gratuityForfeiture"`
-	NoticePayInLieuDays *int                `json:"noticePayInLieuDays"`
+	EarnedLeaveDays    *string             `json:"earnedLeaveDays"`
+	ExitId             openapi_types.UUID  `json:"exitId"`
+	GratuityDaysWorked *int                `json:"gratuityDaysWorked"`
+	GratuityForfeiture *GratuityForfeiture `json:"gratuityForfeiture"`
+
+	// Misconduct On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
+	Misconduct          *bool `json:"misconduct,omitempty"`
+	NoticePayInLieuDays *int  `json:"noticePayInLieuDays"`
 
 	// PayDate On or after the first of the LWD's month.
 	PayDate openapi_types.Date `json:"payDate"`
+
+	// Retrenchment On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false.
+	Retrenchment *bool `json:"retrenchment,omitempty"`
 }
 
 // SettlementDetail A settlement as payroll sees it, with its run.
@@ -13697,6 +13726,9 @@ type SettlementDetail struct {
 	LettersAvailable bool             `json:"lettersAvailable"`
 	Lines            []SettlementLine `json:"lines"`
 
+	// Misconduct Payroll recorded the termination as a dismissal for misconduct (Z-27c).
+	Misconduct bool `json:"misconduct"`
+
 	// MonthPaidByRun The approved monthly run that already paid the final month; the settlement pays only what it did not.
 	MonthPaidByRun *openapi_types.UUID `json:"monthPaidByRun"`
 
@@ -13712,8 +13744,11 @@ type SettlementDetail struct {
 	Problems []SettlementDetailProblems `json:"problems"`
 
 	// Receivable Still owed by the employee.
-	Receivable Rupees             `json:"receivable"`
-	RunId      openapi_types.UUID `json:"runId"`
+	Receivable Rupees `json:"receivable"`
+
+	// Retrenchment Payroll recorded the termination as a retrenchment (Z-27c).
+	Retrenchment bool               `json:"retrenchment"`
+	RunId        openapi_types.UUID `json:"runId"`
 
 	// RunStatus draft: inputs open, not computed since the last change. computed: ready for review and approval. approved: locked; approved by someone other than who computed it. disbursed: paid, payslips released to employees.
 	RunStatus      PayrollRunStatus   `json:"runStatus"`
@@ -13760,8 +13795,14 @@ type SettlementInputs struct {
 	// GratuityForfeiture On a termination only; null for none.
 	GratuityForfeiture *GratuityForfeiture `json:"gratuityForfeiture"`
 
+	// Misconduct On a termination only, payroll's record of a dismissal for misconduct; no statutory bonus (Code on Wages s.29) or Telangana compensation. Absent is false; never with retrenchment.
+	Misconduct *bool `json:"misconduct,omitempty"`
+
 	// NoticePayInLieuDays Notice pay in lieu, on a termination, end of contract or retirement only; null for none.
 	NoticePayInLieuDays *int `json:"noticePayInLieuDays"`
+
+	// Retrenchment On a termination only, payroll's record that it is a retrenchment (IR Code s.2(zh)); retrenchment compensation is paid. Absent is false.
+	Retrenchment *bool `json:"retrenchment,omitempty"`
 }
 
 // SettlementLine defines model for SettlementLine.
@@ -14189,7 +14230,7 @@ type StatutoryRuleConfirmation struct {
 
 // StatutoryRuleFamily defines model for StatutoryRuleFamily.
 type StatutoryRuleFamily struct {
-	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 	Family StatutoryRuleFamilyKey `json:"family"`
 
 	// Locked Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed.
@@ -14199,7 +14240,7 @@ type StatutoryRuleFamily struct {
 	Versions []StatutoryRuleVersion `json:"versions"`
 }
 
-// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, exit_compensation, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 type StatutoryRuleFamilyKey = string
 
 // StatutoryRuleList defines model for StatutoryRuleList.
@@ -18152,6 +18193,32 @@ func (t *StatutoryRule) FromSettlementRule(v SettlementRule) error {
 
 // MergeSettlementRule performs a merge with any union data inside the StatutoryRule, using the provided SettlementRule
 func (t *StatutoryRule) MergeSettlementRule(v SettlementRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsExitCompensationRule returns the union data inside the StatutoryRule as a ExitCompensationRule
+func (t StatutoryRule) AsExitCompensationRule() (ExitCompensationRule, error) {
+	var body ExitCompensationRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromExitCompensationRule overwrites any union data inside the StatutoryRule as the provided ExitCompensationRule
+func (t *StatutoryRule) FromExitCompensationRule(v ExitCompensationRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeExitCompensationRule performs a merge with any union data inside the StatutoryRule, using the provided ExitCompensationRule
+func (t *StatutoryRule) MergeExitCompensationRule(v ExitCompensationRule) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err
