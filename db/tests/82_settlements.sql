@@ -168,6 +168,31 @@ SELECT pg_temp.assert_eq((pg_temp.as_app(:chk, format(:marks, :'run', 'leave')) 
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format($q$UPDATE payroll_runs SET status = 'approved' WHERE id = %L RETURNING status$q$, :'run')), 'error 23514', 'not by its maker');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:chk, format($q$UPDATE payroll_runs SET status = 'approved' WHERE id = %L RETURNING status$q$, :'run')), 'approved', 'the checker approves');
 SELECT pg_temp.assert_eq((SELECT status FROM exit_cases WHERE id = :case1), 'settled', 'the exit is settled');
+-- 00149 (Z-27a; D-14 (2)): the worker warns those who manage payroll runs once when the wages fall
+-- due (its due date is today here) and once when the date passes unpaid; nothing once it is paid.
+CREATE FUNCTION pg_temp.due_job(d date) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  SET LOCAL ROLE acube_worker;
+  v := app.settlement_due_warnings_run(d)::text;
+  RESET ROLE;
+  RETURN v;
+EXCEPTION WHEN OTHERS THEN
+  RESET ROLE;
+  RETURN 'error ' || SQLSTATE;
+END
+$$;
+SELECT pg_temp.assert_eq(pg_temp.due_job(:'today'::date - 30), '0', 'a month ahead: no warning');
+SELECT pg_temp.assert_eq(pg_temp.due_job(:'today'), '1', 'due today: warned');
+SELECT pg_temp.assert_eq(pg_temp.due_job(:'today'), '0', 'once');
+SELECT pg_temp.assert_eq((SELECT count(*)::text FROM notifications WHERE notification_type = 'settlement.wage_due' AND recipient_user_id = :uPay), '1', 'payroll is told');
+SELECT pg_temp.assert_eq((SELECT count(*)::text FROM notifications WHERE notification_type = 'settlement.wage_due' AND recipient_user_id IN (:uChk, :uHr)), '0', 'not those who do not manage runs');
+SELECT pg_temp.assert_eq((SELECT title FROM notifications WHERE notification_type = 'settlement.wage_due' AND recipient_user_id = :uPay), 'A settlement''s wages are due by the next working day', 'no name or amount in the title');
+SELECT pg_temp.assert_eq(pg_temp.due_job(:'today'::date + 1), '1', 'overdue the next day');
+SELECT pg_temp.assert_eq(pg_temp.due_job(:'today'::date + 2), '0', 'overdue once');
+SELECT pg_temp.assert_eq((SELECT string_agg(stage || ':' || recipients, ',' ORDER BY stage) FROM settlement_due_notices WHERE run_id = :'run'), 'due:' || (SELECT count(*) FROM notifications WHERE notification_type = 'settlement.wage_due' AND tenant_id = :A) || ',overdue:' || (SELECT count(*) FROM notifications WHERE notification_type = 'settlement.wage_overdue' AND tenant_id = :A), 'the warnings are recorded');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, 'SELECT count(*)::text FROM settlement_due_notices'), 'error 42501', 'the app does not read the warning log');
+SELECT pg_temp.assert_eq((SELECT rule::text FROM app.statutory_rule_defaults WHERE family = 'settlement'), '{"dueFrom": "lwd", "lettersDueDays": 10, "gratuityDueDays": 30, "wageDueWorkingDays": 2}', 'the due dates are a statutory rule family');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format($q$UPDATE payroll_runs SET status = 'disbursed' WHERE id = %L RETURNING status$q$, :'run')), 'disbursed', 'paid');
 SELECT pg_temp.assert_eq((SELECT status FROM exit_cases WHERE id = :case1), 'closed', 'the exit is closed');
 SELECT pg_temp.assert_eq((SELECT string_agg(version::text, ',') FROM exit_cases WHERE id = :case1), '5', 'each move counts a version (and the waiver above)');

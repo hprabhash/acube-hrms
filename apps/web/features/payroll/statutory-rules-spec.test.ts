@@ -156,3 +156,25 @@ describe("statutory rule families", () => {
     for (const kind of Object.keys(SPECS)) expect(SPECS[kind as keyof typeof SPECS].fields.length).toBeGreaterThan(0);
   });
 });
+
+// Z-27a (owner decisions D-14 (2) and D-10): the settlement's legal due dates are a family too.
+describe("the settlement family", () => {
+  const rule = { wageDueWorkingDays: 2, dueFrom: "lwd", gratuityDueDays: 30, lettersDueDays: 10 };
+  it("shows the due dates in words", () => {
+    expect(familyTitle("settlement")).toBe("Full and final settlement due dates");
+    expect(ruleRows("settlement", rule)).toEqual([
+      ["Wages paid within (working days)", "2"],
+      ["Counted from", "The last working day"],
+      ["Gratuity paid within (days)", "30"],
+      ["Service certificate and relieving letter within (days)", "10"],
+    ]);
+    expect(ruleRows("settlement", { ...rule, dueFrom: "acceptance" })[1]).toEqual(["Counted from", "The resignation's acceptance"]);
+  });
+  it("checks the form", () => {
+    expect(validateRule("settlement", rule)).toEqual({});
+    expect(validateRule("settlement", { ...rule, dueFrom: "whenever", wageDueWorkingDays: 31 })).toEqual({
+      wageDueWorkingDays: "Enter a whole number from 0 to 30.",
+      dueFrom: "Choose one.",
+    });
+  });
+});

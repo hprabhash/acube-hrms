@@ -263,6 +263,16 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	case !errors.Is(err, pgx.ErrNoRows):
 		return nil, err
 	}
+	// The legal due dates (Z-27a; D-14 (2), D-10): the settlement rule family in force on the LWD,
+	// the company's version or the researched default, confirmed by the adviser like the others.
+	due, err := rules.Settlement(w.lwd)
+	if err != nil {
+		return nil, err
+	}
+	s.SettlementDueWorkingDays = settlement.Value[int]{Value: due.WageDueWorkingDays, Source: due.Source.Ref}
+	s.DueTrigger = settlement.Value[string]{Value: due.DueFrom, Source: due.Source.Ref}
+	s.GratuityDueDays = settlement.Value[int]{Value: due.GratuityDueDays, Source: due.Source.Ref}
+	s.LettersDueDays = settlement.Value[int]{Value: due.LettersDueDays, Source: due.Source.Ref}
 	// The days worked in the 12 months before exit: what payroll entered, or attendance's count.
 	if err := tx.QueryRow(ctx, `SELECT app.gratuity_days_worked($1, $2)`, w.employee, w.lwd).Scan(&w.daysCounted); err != nil {
 		return nil, err

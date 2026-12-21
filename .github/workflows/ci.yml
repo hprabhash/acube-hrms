@@ -187,7 +187,8 @@ jobs:
       - name: Go integration tests (with the race detector)
         run: |
           bash db/scripts/go-test-template.sh
-          cd apps/api && go test -count=1 -race -tags integration ./...
+          # Z-56: the payroll package takes about 11 minutes, past go test's 10-minute default.
+          cd apps/api && go test -count=1 -race -timeout 45m -tags integration ./...
       - name: Server log on failure
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/pg19.log" || true

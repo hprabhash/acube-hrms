@@ -961,3 +961,28 @@ func (r LoanPerquisiteRule) version() Version { return r.Version }
 func (r *Rules) LoanPerquisite(on time.Time) (LoanPerquisiteRule, error) {
 	return pick(r.LoanPerquisiteRules, on)
 }
+
+// Settlement due dates (Z-27a; owner decisions D-14 (2) and D-10). The settlement's wages are due
+// WageDueWorkingDays working days after the trigger (the last working day, or the resignation's
+// acceptance on the literal reading of Code on Wages s.17(2)); gratuity GratuityDueDays calendar days
+// after the last working day (SS Code s.56(3)); the service certificate and relieving letter
+// LettersDueDays calendar days after it.
+const (
+	DueFromLWD        = "lwd"
+	DueFromAcceptance = "acceptance"
+)
+
+type SettlementRule struct {
+	Version
+	WageDueWorkingDays int
+	DueFrom            string
+	GratuityDueDays    int
+	LettersDueDays     int
+}
+
+func (r SettlementRule) version() Version { return r.Version }
+
+// Settlement is the rule in force on a day.
+func (r *Rules) Settlement(on time.Time) (SettlementRule, error) {
+	return pick(r.SettlementRules, on)
+}

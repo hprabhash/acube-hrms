@@ -4254,6 +4254,24 @@ func (e SettlementLineKind) Valid() bool {
 	}
 }
 
+// Defines values for SettlementRuleDueFrom.
+const (
+	Acceptance SettlementRuleDueFrom = "acceptance"
+	Lwd        SettlementRuleDueFrom = "lwd"
+)
+
+// Valid indicates whether the value is a known member of the SettlementRuleDueFrom enum.
+func (e SettlementRuleDueFrom) Valid() bool {
+	switch e {
+	case Acceptance:
+		return true
+	case Lwd:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ShiftAssignmentsCurrentFrom.
 const (
 	ShiftAssignmentsCurrentFromAssignment ShiftAssignmentsCurrentFrom = "assignment"
@@ -13742,6 +13760,18 @@ type SettlementList struct {
 	ToSettle []SettlementCandidate `json:"toSettle"`
 }
 
+// SettlementRule The full and final settlement's legal due dates (Z-27a; owner decisions D-14 (2) and D-10): the wages within wageDueWorkingDays working days of the trigger (Code on Wages s.17(2)), gratuity within gratuityDueDays calendar days of the last working day (SS Code s.56(3)), the service certificate and relieving letter within lettersDueDays.
+type SettlementRule struct {
+	// DueFrom lwd, the last working day (the reading in practice), or acceptance, the resignation's acceptance (the literal reading).
+	DueFrom            SettlementRuleDueFrom `json:"dueFrom"`
+	GratuityDueDays    int                   `json:"gratuityDueDays"`
+	LettersDueDays     int                   `json:"lettersDueDays"`
+	WageDueWorkingDays int                   `json:"wageDueWorkingDays"`
+}
+
+// SettlementRuleDueFrom lwd, the last working day (the reading in practice), or acceptance, the resignation's acceptance (the literal reading).
+type SettlementRuleDueFrom string
+
 // SettlementSummary defines model for SettlementSummary.
 type SettlementSummary struct {
 	Due *SettlementDue `json:"due"`
@@ -14126,7 +14156,7 @@ type StatutoryRuleConfirmation struct {
 
 // StatutoryRuleFamily defines model for StatutoryRuleFamily.
 type StatutoryRuleFamily struct {
-	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+	// Family The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 	Family StatutoryRuleFamilyKey `json:"family"`
 
 	// Locked Whether an adviser has confirmed a version of this family: then only an adviser may add a version, and theirs is recorded as confirmed.
@@ -14136,7 +14166,7 @@ type StatutoryRuleFamily struct {
 	Versions []StatutoryRuleVersion `json:"versions"`
 }
 
-// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
+// StatutoryRuleFamilyKey The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 type StatutoryRuleFamilyKey = string
 
 // StatutoryRuleList defines model for StatutoryRuleList.
@@ -18054,6 +18084,32 @@ func (t *StatutoryRule) FromLoanPerquisiteRule(v LoanPerquisiteRule) error {
 
 // MergeLoanPerquisiteRule performs a merge with any union data inside the StatutoryRule, using the provided LoanPerquisiteRule
 func (t *StatutoryRule) MergeLoanPerquisiteRule(v LoanPerquisiteRule) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsSettlementRule returns the union data inside the StatutoryRule as a SettlementRule
+func (t StatutoryRule) AsSettlementRule() (SettlementRule, error) {
+	var body SettlementRule
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromSettlementRule overwrites any union data inside the StatutoryRule as the provided SettlementRule
+func (t *StatutoryRule) FromSettlementRule(v SettlementRule) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeSettlementRule performs a merge with any union data inside the StatutoryRule, using the provided SettlementRule
+func (t *StatutoryRule) MergeSettlementRule(v SettlementRule) error {
 	b, err := runtime.JSONMarshal(v)
 	if err != nil {
 		return err

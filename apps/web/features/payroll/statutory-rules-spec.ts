@@ -18,12 +18,13 @@ export type Field =
   | (Num & { kind: "rupees" | "percent"; optional?: boolean; none?: string })
   | (Num & { kind: "int"; min: number; max: number; optional?: boolean; none?: string })
   | (Num & { kind: "bool" })
+  | (Num & { kind: "choice"; options: [string, string][] })
   | (Num & { kind: "bands"; amount: "rupees" | "percent"; february?: boolean; optional?: boolean; zeroFirst?: boolean })
   | (Num & { kind: "months" })
   | (Num & { kind: "classes" })
   | (Num & { kind: "group"; fields: Field[] });
 
-export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite";
+export type Kind = "pf" | "esi" | "pt" | "lwf" | "gratuity" | "bonus" | "tax" | "no_pan" | "loan_perquisite" | "settlement";
 type Spec = { title: string; description: string; fields: Field[] };
 
 const regime = (label: string, key: string): Field => ({
@@ -159,6 +160,26 @@ export const SPECS: Record<Kind, Spec> = {
       { key: "medicalExempt", label: "Medical-treatment loans exempt but on the insured part", kind: "bool" },
     ],
   },
+  // Z-27a (owner decisions D-14 (2) and D-10): the settlement's legal due dates.
+  settlement: {
+    title: "Full and final settlement due dates",
+    description:
+      "When a leaver's final wages, gratuity and letters are due. Settlements show the dates, and payroll is warned the working day before the wages are due.",
+    fields: [
+      { key: "wageDueWorkingDays", label: "Wages paid within (working days)", kind: "int", min: 0, max: 30 },
+      {
+        key: "dueFrom",
+        label: "Counted from",
+        kind: "choice",
+        options: [
+          ["lwd", "The last working day"],
+          ["acceptance", "The resignation's acceptance"],
+        ],
+      },
+      { key: "gratuityDueDays", label: "Gratuity paid within (days)", kind: "int", min: 0, max: 365 },
+      { key: "lettersDueDays", label: "Service certificate and relieving letter within (days)", kind: "int", min: 0, max: 365 },
+    ],
+  },
 };
 
 const STATES: Record<string, string> = {
@@ -256,6 +277,8 @@ function valueText(f: Field, v: unknown, kind: Kind): string {
       return String(v);
     case "bool":
       return v ? "Yes" : "No";
+    case "choice":
+      return f.options.find(([value]) => value === v)?.[1] ?? String(v);
     case "bands":
       return Array.isArray(v) && v.length ? bandsText(v as Band[], f.amount) : "None";
     case "months":
@@ -336,6 +359,9 @@ export function validateRule(family: string, rule: Record<string, unknown>): Rec
         }
         case "months":
           if (!Array.isArray(v) || v.length === 0) errors[path] = "Choose at least one month.";
+          break;
+        case "choice":
+          if (!f.options.some(([value]) => value === v)) errors[path] = "Choose one.";
           break;
         case "group":
           walk(f.fields, (v ?? {}) as Record<string, unknown>, `${path}.`);

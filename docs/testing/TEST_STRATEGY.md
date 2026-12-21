@@ -14,7 +14,7 @@ Updated 2026-12-10 (P10/18, IMP-031). The tools below are installed. Their last 
 | SQL behaviour and security | pgTAP-style SQL files, two-connection and concurrency scripts | `db/tests/` | `bash db/scripts/test.sh` |
 | Static SQL checks | Node scripts | `db/scripts/check-*.mjs` | `node db/scripts/check-queries.mjs` and the two others |
 | Go unit, contract and fuzz-ready tests | `go test` (Go 1.27.4) | `apps/api` | `go test ./...` |
-| Go PostgreSQL integration | `go test -tags integration`, pgx v5.11.0, harness `internal/testdb` | `apps/api` | `bash db/scripts/go-test-template.sh`, then `go test -tags integration ./...` |
+| Go PostgreSQL integration | `go test -tags integration`, pgx v5.11.0, harness `internal/testdb` | `apps/api` | `bash db/scripts/go-test-template.sh`, then `go test -tags integration -timeout 45m ./...` (the payroll package takes about 11 minutes) |
 | Provider contracts | Shared suites (`*/…test` packages) run by every fake and adapter | `apps/api/internal/providers` | part of `go test ./...` |
 | Web unit and component | Vitest 5.1.2, Testing Library (React 16.3.3, user-event 14.6.14), jsdom 31.0.1, axe-core 4.14.1 | `apps/web/test`, `packages/api-client/test` | `pnpm test` |
 | Browser | Playwright 1.65.2, @axe-core/playwright 4.14.1, Chromium | `apps/web/e2e` | `pnpm --filter web test:e2e` |

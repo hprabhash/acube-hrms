@@ -1240,3 +1240,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Failing closed.** ClamAV returns ErrUnavailable on any unexpected reply, a timeout or a size limit, and the upload stays held. The API refuses to start in production without a scanner, and without AWS credentials when S3 is chosen.
 - **Secrets.** The inline mailer key is a Secret and never prints (test). The credential cache refreshes 5 minutes before expiry, and the endpoint is the fixed ECS link-local address.
 - **Email.** The ses and resend choices were silent no-ops in production, and are now refused at start-up.
+
+## Z-27a: settlement due dates and warning (IMP-272), self-review 2026-12-21
+
+- **Unchanged dates.** The default family values equal the old coded values, so existing settlements and tests keep their dates. TestSettlementRun still expects 24 November.
+- **The job is idempotent.** One row per run and stage, under FOR UPDATE SKIP LOCKED. A disbursed run is never warned about. The leaver is never a recipient.
+- **Calendar.** The job uses the company calendar (approval_working_days: weekly offs and the company-wide holidays), the same calendar the compute uses for working days. Branch holiday calendars are not counted in either, as before.
+- **The generator fix.** The seed generator had a hard-coded target file and wrote into 00140, an applied migration. That was reverted, and it now targets 00149, the latest re-seeding migration.
+- **The catalogue comment.** A test-10 comment for 00148 that went missing in the Z-42b commit is restored here.

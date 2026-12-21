@@ -7,10 +7,10 @@
 # "Owner-approved; awaiting adviser confirmation". No compliance is claimed.
 StatutoryRuleFamilyKey:
   type: string
-  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
+  pattern: "^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$"
   maxLength: 40
   description: >-
-    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS,
+    The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS,
     TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN).
 StatutoryRuleTag:
   type: string
@@ -159,6 +159,7 @@ StatutoryRule:
     - $ref: "#/TaxRule"
     - $ref: "#/NoPanRule"
     - $ref: "#/LoanPerquisiteRule"
+    - $ref: "#/SettlementRule"
 Rupees:
   $ref: "./payroll.yaml#/Rupees"
 Percent:
@@ -425,6 +426,23 @@ NoPanRule:
   properties:
     percent:
       $ref: "#/Percent"
+SettlementRule:
+  type: object
+  additionalProperties: false
+  required: [wageDueWorkingDays, dueFrom, gratuityDueDays, lettersDueDays]
+  description: >-
+    The full and final settlement's legal due dates (Z-27a; owner decisions D-14 (2) and D-10): the
+    wages within wageDueWorkingDays working days of the trigger (Code on Wages s.17(2)), gratuity
+    within gratuityDueDays calendar days of the last working day (SS Code s.56(3)), the service
+    certificate and relieving letter within lettersDueDays.
+  properties:
+    wageDueWorkingDays: { type: integer, minimum: 0, maximum: 30 }
+    dueFrom:
+      type: string
+      enum: [lwd, acceptance]
+      description: lwd, the last working day (the reading in practice), or acceptance, the resignation's acceptance (the literal reading).
+    gratuityDueDays: { type: integer, minimum: 0, maximum: 365 }
+    lettersDueDays: { type: integer, minimum: 0, maximum: 365 }
 LoanPerquisiteRule:
   type: object
   additionalProperties: false

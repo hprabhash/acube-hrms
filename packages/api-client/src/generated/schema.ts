@@ -15202,6 +15202,17 @@ export type components = {
             /** @description Confirmed exits whose LWD has passed and that have no settlement yet. */
             readonly toSettle: readonly components["schemas"]["SettlementCandidate"][];
         };
+        /** @description The full and final settlement's legal due dates (Z-27a; owner decisions D-14 (2) and D-10): the wages within wageDueWorkingDays working days of the trigger (Code on Wages s.17(2)), gratuity within gratuityDueDays calendar days of the last working day (SS Code s.56(3)), the service certificate and relieving letter within lettersDueDays. */
+        readonly SettlementRule: {
+            /**
+             * @description lwd, the last working day (the reading in practice), or acceptance, the resignation's acceptance (the literal reading).
+             * @enum {string}
+             */
+            readonly dueFrom: "lwd" | "acceptance";
+            readonly gratuityDueDays: number;
+            readonly lettersDueDays: number;
+            readonly wageDueWorkingDays: number;
+        };
         readonly SettlementSummary: {
             readonly due: null | components["schemas"]["SettlementDue"];
             readonly employee: components["schemas"]["PersonRef"];
@@ -15469,7 +15480,7 @@ export type components = {
             readonly ptStatementFrequency?: components["schemas"]["PtStatementFrequency"];
         };
         /** @description The family's rule. Amounts are rupees and rates percentages, as decimal strings. */
-        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"];
+        readonly StatutoryRule: components["schemas"]["PfRule"] | components["schemas"]["EsiRule"] | components["schemas"]["PtRule"] | components["schemas"]["LwfRule"] | components["schemas"]["GratuityRule"] | components["schemas"]["BonusRule"] | components["schemas"]["TaxRule"] | components["schemas"]["NoPanRule"] | components["schemas"]["LoanPerquisiteRule"] | components["schemas"]["SettlementRule"];
         readonly StatutoryRuleConfirm: {
             /** Format: date */
             readonly effectiveFrom: string;
@@ -15489,7 +15500,7 @@ export type components = {
             /** @description Every version, oldest first. */
             readonly versions: readonly components["schemas"]["StatutoryRuleVersion"][];
         };
-        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
+        /** @description The rule family: pf, esi, gratuity, bonus, tax, no_pan, loan_perquisite, settlement, pt:<state scheme> (MH, KA, TS, TN-CHENNAI, GJ, WB) or lwf:<state> (MH, KA, TS, TN). */
         readonly StatutoryRuleFamilyKey: string;
         readonly StatutoryRuleList: {
             /** @description Whether the caller is a payroll adviser (payroll.statutory.confirm across all branches). */

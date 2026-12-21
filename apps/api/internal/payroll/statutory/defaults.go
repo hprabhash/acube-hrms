@@ -14,6 +14,8 @@ type Rules struct {
 	NoPANRules    []NoPANRule
 	// LoanPerquisiteRules value the cheap-loan perquisite (Z-25c).
 	LoanPerquisiteRules []LoanPerquisiteRule
+	// SettlementRules give the settlement's legal due dates (Z-27a).
+	SettlementRules []SettlementRule
 }
 
 func d(s string) time.Time {
@@ -186,6 +188,10 @@ func Defaults() *Rules {
 		LoanPerquisiteRules: []LoanPerquisiteRule{{
 			Version:   v("2026-04-01", "Income-tax Act 2025 s.17 perquisites; Income-tax Rules 2026 r.15 (the table's interest-free or concessional loan entry), read from secondary sources 2026-12-20 (taxscan.in, vialtopartners.com): the interest at SBI's rate for the loan's kind on 1 April of the tax year, on the maximum outstanding monthly balance, less the interest charged; none while the loans in all are at most Rs 2,00,000 (Rs 20,000 before 2026-27). SBI's rate as on 1 April 2026 was not read (sbi.bank.in unavailable): payroll or the adviser enters it. A loan for the medical treatment of a disease Rule 18 specifies has none, but for the part reimbursed under medical insurance (secondary: cleartax.in, KPMG flash alert 2026-081; Z-25d)", TagSecondary),
 			Threshold: Rupees(200000), MedicalExempt: true,
+		}},
+		SettlementRules: []SettlementRule{{
+			Version:            v("2025-11-21", "Code on Wages 2019 s.17(2), in force 21 Nov 2025: on removal, dismissal, retrenchment, resignation or closure, wages within two working days (it adds resignation to the Payment of Wages Act 1936 s.5(2)); read from secondary sources 2026-12-21 (advocatekhoj.com bare act, livelaw.in, taxguru.in; the Ministry's FAQ as reported: only wages, not other dues). The two days run from the last working day, the reading in practice; the literal reading runs from the resignation, so the trigger is a setting (EXIT_SETTLEMENT_RESEARCH_2026-12-15 1.2, 8.6, point 9.1). Gratuity within 30 days: SS Code s.56(3). The service certificate and relieving letter within 10 days: Model Standing Orders 2026 para 14(1)(ii), research section 6", TagSecondary),
+			WageDueWorkingDays: 2, DueFrom: DueFromLWD, GratuityDueDays: 30, LettersDueDays: 10,
 		}},
 	}
 }

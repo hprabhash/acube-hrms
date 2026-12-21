@@ -139,6 +139,13 @@ type loanPerquisiteJSON struct {
 	MedicalExempt    *bool   `json:"medicalExempt"` // required (Z-25d); a pointer so a missing one is refused
 }
 
+type settlementJSON struct {
+	WageDueWorkingDays *int   `json:"wageDueWorkingDays"`
+	DueFrom            string `json:"dueFrom"`
+	GratuityDueDays    *int   `json:"gratuityDueDays"`
+	LettersDueDays     *int   `json:"lettersDueDays"`
+}
+
 type bonusJSON struct {
 	EligibleWageLimit string `json:"eligibleWageLimit"`
 	CalculationFloor  string `json:"calculationFloor"`
@@ -407,6 +414,12 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			return nil, err
 		}
 	}
+	for _, st := range r.SettlementRules {
+		w, g, l := st.WageDueWorkingDays, st.GratuityDueDays, st.LettersDueDays
+		if err := addVersion(&out, "settlement", st.Version, settlementJSON{WageDueWorkingDays: &w, DueFrom: st.DueFrom, GratuityDueDays: &g, LettersDueDays: &l}); err != nil {
+			return nil, err
+		}
+	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Family != out[j].Family {
 			return out[i].Family < out[j].Family
@@ -542,7 +555,7 @@ func regimeOf(j regimeJSON, what string) (RegimeRule, error) {
 	return r, nil
 }
 
-var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
+var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
 
 // ValidFamily says whether a family name is one this API knows.
 func ValidFamily(family string) bool { return familyPattern.MatchString(family) }
@@ -794,6 +807,23 @@ func (r *Rules) add(fv FamilyVersion) error {
 			l.Benchmark = &b
 		}
 		r.LoanPerquisiteRules = append(r.LoanPerquisiteRules, l)
+	case "settlement":
+		var j settlementJSON
+		if err := strict(fv.Rule, &j); err != nil {
+			return err
+		}
+		if j.WageDueWorkingDays == nil || j.GratuityDueDays == nil || j.LettersDueDays == nil {
+			return bad("give the wage, gratuity and letters due days")
+		}
+		if *j.WageDueWorkingDays < 0 || *j.WageDueWorkingDays > 30 || *j.GratuityDueDays < 0 || *j.GratuityDueDays > 365 ||
+			*j.LettersDueDays < 0 || *j.LettersDueDays > 365 {
+			return bad("the due days are 0 to 30 working days for wages and 0 to 365 days for gratuity and letters")
+		}
+		if j.DueFrom != DueFromLWD && j.DueFrom != DueFromAcceptance {
+			return bad("the wages are due from the last working day (lwd) or the acceptance")
+		}
+		r.SettlementRules = append(r.SettlementRules, SettlementRule{Version: v, WageDueWorkingDays: *j.WageDueWorkingDays,
+			DueFrom: j.DueFrom, GratuityDueDays: *j.GratuityDueDays, LettersDueDays: *j.LettersDueDays})
 	default:
 		return bad("no family %q", fv.Family)
 	}

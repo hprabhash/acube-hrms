@@ -685,7 +685,11 @@ SELECT pg_temp.assert_eq(
   -- shared by notify_in and the reminder jobs, which it also replaces). 629 to 630.
   -- 00147 (Z-45b): +2, audience_in (definer, no grant) and announcements_due_run (definer, the worker's);
   -- notification_audience now calls audience_in. 630 to 632.
-  '633 0d55c6353c36ebef56433a9ee0815710', 'app function catalogue fingerprint');
+  -- 00148 (Z-42b): +1, erasure_former_employees_search (definer, acube_app: HR's search of former
+  -- employees beyond the latest 1,000). 632 to 633.
+  -- 00149 (Z-27a): +1, settlement_due_warnings_run (definer, the worker's: the settlement due and
+  -- overdue warnings). 633 to 634.
+  '634 9efd6a0d54eb73aa7be54d2fb72210f2', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

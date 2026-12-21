@@ -196,6 +196,50 @@ func AnnouncementsDue(ctx context.Context, pool *pgxpool.Pool, now time.Time) (i
 	return n, nil
 }
 
+// SettlementDueInterval is how often the settlement due-date job runs (Z-27a). An operational
+// DEFAULT: a warning goes within the hour after the day it is due on begins.
+const SettlementDueInterval = time.Hour
+
+// indiaTime is the companies' calendar (IST): a settlement's due day is an Indian date.
+var indiaTime = time.FixedZone("IST", 5*3600+1800)
+
+// settlementDueArgs warns payroll once when a settlement's wages fall due by the next working day and
+// once when the date passes unpaid (Z-27a; owner decision D-14 (2)), through
+// app.settlement_due_warnings_run, granted to acube_worker alone.
+type settlementDueArgs struct{}
+
+func (settlementDueArgs) Kind() string { return "settlements.due" }
+
+func (settlementDueArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type settlementDueWorker struct {
+	river.WorkerDefaults[settlementDueArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *settlementDueWorker) Work(ctx context.Context, _ *river.Job[settlementDueArgs]) error {
+	n, err := SettlementDue(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("settlement due warnings sent", "warnings", n)
+	return nil
+}
+
+// SettlementDue runs app.settlement_due_warnings_run for the Indian date of now and returns how many
+// warnings went. Running it again the same day sends none.
+func SettlementDue(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.settlement_due_warnings_run($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: settlement due warnings failed: %w", err)
+	}
+	return n, nil
+}
+
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational
 // DEFAULT, short enough that a schedule goes within a quarter hour of its set time; how often and
 // when are each schedule's own.
@@ -262,6 +306,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &approvalRemindersWorker{pool: pool, log: log})
 	river.AddWorker(workers, &timesheetRemindersWorker{pool: pool, log: log})
 	river.AddWorker(workers, &announcementsDueWorker{pool: pool, log: log})
+	river.AddWorker(workers, &settlementDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
@@ -281,6 +326,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return timesheetRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AnnouncementInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return announcementsDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(SettlementDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return settlementDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),

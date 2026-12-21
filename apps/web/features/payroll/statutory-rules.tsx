@@ -166,6 +166,18 @@ function RuleFields({
                 <span>{f.label}</span>
               </label>
             );
+          case "choice":
+            return (
+              <SelectField
+                key={key}
+                label={f.label}
+                value={String(v ?? "")}
+                error={errors[key]}
+                disabled={disabled}
+                options={f.options.map(([value, label]) => ({ value, label }))}
+                onChange={(e) => onChange(here, e.target.value)}
+              />
+            );
           case "months":
           case "classes": {
             const chosen = (v ?? []) as (number | string)[];

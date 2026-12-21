@@ -7106,3 +7106,24 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - `cmd/api` `TestUploadProviders` replaces the D8 and KL-28 refusal test: both refusals were the gaps now closed.
   - The config test's production helper now uses SMTP email, a bucket, a region and a scanner.
 - **Not run.** The adapters have not met the real S3 and ClamAV. That happens at the staging deployment, which needs the owner's approval (the runbook).
+
+## IMP-272: Z-27a, the settlement's legal due dates as an adviser-lockable rule, and payroll's warning; DECIDED
+
+- **D-14 (2) and D-10.**
+  - The due dates are now a statutory rule family, `settlement`. They were fixed in code (`settlement.DefaultSettings`), not editable and not lockable.
+  - The family holds the wages within 2 working days of the trigger, the trigger (the last working day, or the resignation's acceptance), gratuity within 30 days and the letters within 10 days.
+  - It is versioned, edited on Payroll › Statutory rules (a new "choice" field for the trigger) and confirmed by the adviser like the other families.
+  - The settlement compute uses the version in force on the LWD.
+- **Research (PAYROLL_STATUTORY_SOURCES.md section 11).** Code on Wages 2019 s.17(2) covers resignation, unlike the Payment of Wages Act s.5(2). The Ministry's FAQ, as reported, limits the two days to wages. Tag S (secondary sources).
+- **The warning (migration 00149).**
+  - The worker's hourly `settlements.due` job warns those who manage payroll runs (all branches, or the leaver's branch, never the leaver) once.
+    - Due: when a computed or approved, unpaid settlement's wages are due the next working day or sooner (company calendar).
+    - Overdue: once more when the date has passed.
+  - The types are `settlement.wage_due` (77) and `settlement.wage_overdue` (78). They are emailed, with no name or amount in the title.
+  - `settlement_due_notices` records each warning; it has a tenant policy and no app grant.
+- **Also.** The Go integration timeout in CI is 45 minutes, since the payroll package takes about 11 (Z-56).
+- **Tests.**
+  - Go statutory: the family, its check and the seed (the generator now targets 00149).
+  - db test 82 +11 assertions: due, once, overdue, recipients, title, the log, the default.
+  - Go `TestTheSettlementDueDateIsARuleAndPayrollIsWarned`: a company version changes the date, a bad trigger is 422, and the job warns on the working day before and once overdue.
+  - Web spec tests: the settlement family's words and checks.
