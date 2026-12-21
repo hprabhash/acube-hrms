@@ -307,6 +307,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	}
 
 	// The earned-leave balance: what payroll entered, or the leave records' for the LWD's year.
+	var leaveNote string
 	if in.leave != nil {
 		v, _ := ParseDecimal(*in.leave)
 		w.earnedLeave = settlement.Hundredths(v)
@@ -321,6 +322,15 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 				return nil, err
 			}
 			w.earnedLeave = settlement.Hundredths(v)
+		}
+		// Z-27b (owner decision D-14 (1)): the balance is the allowance accrued to the LWD plus the days
+		// carried from the year before; the line says so, or that the year before is not closed.
+		if bal != nil {
+			var carried *string
+			if err := tx.QueryRow(ctx, `SELECT app.settlement_leave_carried($1, $2, $3)::text`, w.employee, s.EarnedLeaveCode.Value, w.lwd.Year()).Scan(&carried); err != nil {
+				return nil, err
+			}
+			leaveNote = leaveBalanceNote(carried, w.lwd.Year())
 		}
 	}
 
@@ -371,7 +381,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		Type: sepType, Probation: prior != nil && *prior == "probation", Joined: e.Joined, LWD: w.lwd, AcceptedOn: acceptedOn,
 		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, LeaveAdjust: e.LeaveAdjust, Born: e.Born, Female: e.Female,
 		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, PFOption: e.PFOption, EPSDeferred: e.EPSDeferred, PFCharged: pfCharged,
-		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
+		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave, LeaveNote: leaveNote,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
 		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue,
 		FixedTerm: w.employment == string(api.FixedTerm), FifthYearDaysWorked: daysWorked, Forfeiture: forfeiture, PayDate: payDate,
@@ -1163,4 +1173,17 @@ func settledLeaver(ctx context.Context, tx db.Tx, run openapi_types.UUID) (bool,
 		LEFT JOIN settlements t ON t.tenant_id = s.tenant_id AND t.run_id = s.id
 		WHERE m.id = $1 AND m.kind = 'regular' AND s.period <= m.period AND t.month_paid_run IS DISTINCT FROM m.id)`, run).Scan(&found)
 	return found, err
+}
+
+// leaveBalanceNote explains the encashed balance (Z-27b): the accrual to the LWD and the days carried
+// from the year before; nil carried means that year is not closed, so none were counted.
+func leaveBalanceNote(carried *string, year int) string {
+	switch {
+	case carried == nil:
+		return fmt.Sprintf("the balance on the LWD: the allowance accrued to it less leave taken; the %d leave year is not closed, so no days are carried from it", year-1)
+	case *carried == "0" || *carried == "0.00" || *carried == "0.0":
+		return "the balance on the LWD: the allowance accrued to it less leave taken"
+	default:
+		return fmt.Sprintf("the balance on the LWD: the allowance accrued to it, %s days carried from %d, less leave taken", strings.TrimSuffix(strings.TrimSuffix(*carried, ".00"), ".0"), year-1)
+	}
 }

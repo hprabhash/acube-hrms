@@ -7127,3 +7127,14 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db test 82 +11 assertions: due, once, overdue, recipients, title, the log, the default.
   - Go `TestTheSettlementDueDateIsARuleAndPayrollIsWarned`: a company version changes the date, a bad trigger is 422, and the job warns on the working day before and once overdue.
   - Web spec tests: the settlement family's words and checks.
+
+## IMP-273: Z-27b, the settlement's earned leave is the balance on the last working day; DECIDED
+
+- **D-14 (1).** A settlement encashes the earned-leave balance on the LWD: the allowance accrued to that day, plus the days carried from the year before, less leave taken.
+- **The gap.** `app.settlement_earned_leave` counted a yearly allowance given up front in full, whatever the LWD. A leaver in March was paid the whole year's days.
+- **The change (migration 00150).**
+  - `app.leave_accrued_to` is the leave module's entitlement with one difference: a yearly allowance accrues a twelfth a month to the as-of day's month, in half days down. That is the rule the monthly path already applies to a month under yearly values. A monthly allowance is unchanged.
+  - The leave module's own `leave_entitlement_of` is unchanged: an employee still sees the year up front.
+  - `app.settlement_leave_carried` gives the days carried into the year from the closing of the year before: 0 for a joiner of the year, and NULL when that year is not closed. Its scope is the same as the settlement's.
+- **The line.** The leave encashment's basis now says how the balance was reached: the accrual, the days carried, or that the year before is not closed, so none are counted. Payroll may still enter the days instead.
+- **Tests.** db test 170 (7 assertions; red first: 29 days for a March leaver of a 24-day type with 5 carried); Go `TestTheLeaveEncashmentSaysHowTheBalanceWasReached` and `TestLeaveBalanceNote`.

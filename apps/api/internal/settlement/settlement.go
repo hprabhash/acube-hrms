@@ -302,8 +302,11 @@ type Input struct {
 	Notice          Notice
 	RecoveryConsent bool // the employee consented to the shortfall being set off against non-wage dues
 
-	EarnedLeave Hundredths  // the earned-leave balance at the LWD
-	FloorLeave  *Hundredths // the days the law forces to be paid, for EncashStatutoryFloor
+	EarnedLeave Hundredths // the earned-leave balance at the LWD
+	// LeaveNote says how the balance was reached (Z-27b): the accrual to the LWD and the days carried
+	// from the year before, or that the year before is not closed. Empty when payroll entered the days.
+	LeaveNote  string
+	FloorLeave *Hundredths // the days the law forces to be paid, for EncashStatutoryFloor
 
 	// The previous month's earnings and the days worked in it, for the statutory daily average
 	// (IMP-154, F2); PrevDaysWorked 0 when unknown, and then only fixed gross ÷ the divisor applies.
@@ -710,7 +713,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	}
 	if enc, basis := atRate(encashDays, "earned leave"); enc > 0 {
 		res.Lines = append(res.Lines, Line{Code: CodeLeaveEncashment, Label: "Leave encashment", Kind: Earning, Amount: enc,
-			Basis: basis + " (" + s.EncashmentMode.Value + ")"})
+			Basis: basis + " (" + s.EncashmentMode.Value + ")" + noteOf(in.LeaveNote)})
 		pool += enc
 	}
 	if sick, basis := atRate(in.SickLeave, "sick leave due"); in.SickLeave > 0 && sick > 0 {
@@ -1055,4 +1058,12 @@ func check(in Input, s Settings) error {
 // adjustment reports whether a payroll engine item is late unpaid leave or a decrease recovered (Z-23f).
 func adjustment(it payrun.Item) bool {
 	return it.ComponentID == "" && (it.Code == payrun.LeaveAdjustCode || it.Code == payrun.RecoveryCode)
+}
+
+// noteOf appends a basis note after a semicolon, or nothing.
+func noteOf(note string) string {
+	if note == "" {
+		return ""
+	}
+	return "; " + note
 }

@@ -1248,3 +1248,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Calendar.** The job uses the company calendar (approval_working_days: weekly offs and the company-wide holidays), the same calendar the compute uses for working days. Branch holiday calendars are not counted in either, as before.
 - **The generator fix.** The seed generator had a hard-coded target file and wrote into 00140, an applied migration. That was reverted, and it now targets 00149, the latest re-seeding migration.
 - **The catalogue comment.** A test-10 comment for 00148 that went missing in the Z-42b commit is restored here.
+
+## Z-27b: earned leave on the LWD balance (IMP-273), self-review 2026-12-21
+
+- **The leave module is untouched.** Only the settlement uses the new accrual, so employees' balances and the year-end close are unchanged.
+- **Rounding.** The accrual returns tenths, as the leave columns hold. The monthly path returned unrounded numerics before; the settlement parser takes them either way.
+- **Unknown carry-forward.** When the year before is not closed, the balance counts no carried days, and the line says so. Payroll can enter the days instead. It is not refused, because a late year-end close is common in January.
+- **Append-only closings.** The test covers the unclosed case with a later year rather than deleting a closing.
+- **Checkpoint cp3** (the full db suite) found three stale lists from 00145, 00147 and 00149: tests 14, 39 and 146. They were fixed in their own commit, with comments.
