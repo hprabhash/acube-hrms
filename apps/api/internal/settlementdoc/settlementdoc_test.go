@@ -30,12 +30,12 @@ func TestStatementLegalDetails(t *testing.T) {
 
 	name, addr := "Fictional Example Technologies Private Limited", "No. 1, Example Road\nBengaluru 560038"
 	pan, tan, epf, esi := "AAACF1234E", "BLRF12345E", "KNBNG0012345000", "53000123450001001"
-	pt, lwf, shops, gstin := "PTEC/BLR/000123", "LWF/KA/000123", "SE/BLR/000123", "29AAACF1234E1Z5"
+	pt, lwf, shops, gstin := "PTEC/BLR/000123", "LWF/KA/000123", "SE/BLR/000123", "29AAACF1234E1Z3"
 	d := legaldetails.Details{LegalName: &name, RegisteredAddress: &addr, Pan: &pan, Tan: &tan, Gstin: &gstin, EpfEstablishmentCode: &epf,
 		EsiEmployerCode: &esi, PtRegistration: &pt, LwfRegistration: &lwf, ShopsActRegistration: &shops}
 	b, _ = StatementPDF("Acube", sample(), d, time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC))
 	for _, want := range []string{"(" + name + ") Tj", "(No. 1, Example Road) Tj", "(Bengaluru 560038) Tj", "(AAACF1234E) Tj", "(BLRF12345E) Tj",
-		"(KNBNG0012345000) Tj", "(53000123450001001) Tj", "(PTEC/BLR/000123) Tj", "(LWF/KA/000123) Tj", "(SE/BLR/000123) Tj", "(29AAACF1234E1Z5) Tj"} {
+		"(KNBNG0012345000) Tj", "(53000123450001001) Tj", "(PTEC/BLR/000123) Tj", "(LWF/KA/000123) Tj", "(SE/BLR/000123) Tj", "(29AAACF1234E1Z3) Tj"} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("missing %s", want)
 		}

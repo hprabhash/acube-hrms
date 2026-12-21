@@ -60,7 +60,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-27e | Letters on the company letterhead: logo, address, signatory with signature image, editable templates (D-14 (4)) | KL-111, KL-150 | done (IMP-274) |
 | Z-27f | Former-employee access: a limited, read-only invitation for 12 months to their own payslips, tax forms, letters and settlement statement (D-14 (3)) | KL-111, AUTH-013 | done (IMP-277) |
 | Z-27g | Settlement screens: each line explained; the employee's view of the statement (D-14 (6)); KL-122's OSH-encashed days paid | KL-111, KL-122 | done (IMP-278, IMP-279) |
-| Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker with TDS deposits and Form 138 receipt numbers (KL-156 F3), the EPFO arrear or correction return (KL-162), check digits (D-28) | KL-149, 154, 155, 156 (F3), 157, 158, 162 | todo |
+| Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker with TDS deposits and Form 138 receipt numbers (KL-156 F3), the EPFO arrear or correction return (KL-162), check digits (D-28) | KL-149, 154, 155, 156 (F3), 157, 158, 162 | in progress (Z-28a1 done: PAN and GSTIN check rules, IMP-285) |
 | Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | todo |
 
 ## C. Time, leave and people

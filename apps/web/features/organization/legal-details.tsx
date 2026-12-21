@@ -119,6 +119,8 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
     if (r.kind === "invalid") {
       const byField: Partial<Record<LegalKey, string>> = {};
       for (const f of LEGAL_FIELDS) if (r.fields[f.key]) byField[f.key] = f.message;
+      // Z-28a (D-28 (3)): the GSTIN must carry the company's PAN.
+      if (r.fields.gstin === "pan_mismatch") byField.gstin = "The GSTIN's 3rd to 12th characters are the company's PAN; check both.";
       setErrors(byField);
       return setProblem("A field is not in its format. Fix the highlighted fields, then save.");
     }

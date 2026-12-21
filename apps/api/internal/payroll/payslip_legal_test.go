@@ -27,14 +27,14 @@ func TestPayslipPDFLegalDetails(t *testing.T) {
 	p := slip()
 	name, addr, pan, tan := "Fictional Example Technologies Private Limited", "No. 1, Example Road\nBengaluru 560038", "AAACF1234E", "BLRF12345E"
 	epf, esi, pt := "KNBNG0012345000", "53000123450001001", "PTEC/BLR/000123"
-	gstin, lwf, shops := "29AAACF1234E1Z5", "LWF/KA/000123", "SE/BLR/000123"
+	gstin, lwf, shops := "29AAACF1234E1Z3", "LWF/KA/000123", "SE/BLR/000123"
 	p.Issuer.LegalName, p.Issuer.RegisteredAddress, p.Issuer.Pan, p.Issuer.Tan = &name, &addr, &pan, &tan
 	p.Issuer.EpfEstablishmentCode, p.Issuer.EsiEmployerCode, p.Issuer.PtRegistration = &epf, &esi, &pt
 	p.Issuer.Gstin, p.Issuer.LwfRegistration, p.Issuer.ShopsActRegistration = &gstin, &lwf, &shops
 	b, _ = payslipPDF("Acube", p, generated)
 	for _, want := range []string{"(Fictional Example Technologies Private Limited) Tj", "(No. 1, Example Road) Tj", "(Bengaluru 560038) Tj",
 		"(AAACF1234E) Tj", "(BLRF12345E) Tj", "(KNBNG0012345000) Tj", "(53000123450001001) Tj", "(PTEC/BLR/000123) Tj",
-		"(29AAACF1234E1Z5) Tj", "(LWF/KA/000123) Tj", "(SE/BLR/000123) Tj"} {
+		"(29AAACF1234E1Z3) Tj", "(LWF/KA/000123) Tj", "(SE/BLR/000123) Tj"} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("missing %s", want)
 		}

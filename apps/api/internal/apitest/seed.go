@@ -27,8 +27,8 @@ func SeedDemo(e *Env) {
 	// payslips print them; the labour welfare fund and shops registrations are left "Not set". None of
 	// these identifiers is real.
 	e.Exec(`UPDATE organization_legal_details SET legal_name = 'Acubetech Solutions Private Limited (demo)',
-	  registered_address = E'No. 0, Demo Street, Guindy\nChennai 600032, Tamil Nadu', pan = 'ABCDE1234F', tan = 'CHEA99999Z',
-	  gstin = '33ABCDE1234F1Z5', epf_establishment_code = 'TNMAS0099999000', esi_employer_code = '51000000000000000',
+	  registered_address = E'No. 0, Demo Street, Guindy\nChennai 600032, Tamil Nadu', pan = 'ABCCD1234F', tan = 'CHEA99999Z',
+	  gstin = '33ABCCD1234F1ZA', epf_establishment_code = 'TNMAS0099999000', esi_employer_code = '51000000000000000',
 	  pt_registration = 'PTEC/DEMO/000001', signatory_name = 'Asha A', signatory_designation = 'Director (demo)' WHERE tenant_id = $1`, TenantA)
 	e.Exec(`UPDATE branches SET name = 'Chennai head office', city = 'Chennai', state = 'Tamil Nadu' WHERE id = '00000000-0000-7000-8000-0000000000a2'`)
 	e.Exec(`INSERT INTO branches (tenant_id, code, name, city, state) VALUES

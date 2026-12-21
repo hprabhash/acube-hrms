@@ -1375,3 +1375,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **The scan's reach.** It walks the API module, skipping dot folders. Its regex matches the statements on one line, case-insensitively; comment lines are skipped. A role switch split across lines inside a string literal would slip through. That is accepted: Go SQL in this code base keeps each such statement on one line, and the test documents the rule.
 - **The pin's effect.** PGHOSTADDR changes only where psql connects, not which server answers. The guard's server checks (loopback address, data directory, version) now run over the pinned connection. The template rebuild and the guard self-test passed after the change.
 - **What was reverted.** Goose on 127.0.0.1 failed authentication: the developer's `.pgpass` names localhost only. Goose and CI were restored to the name, and the template was rebuilt (version 159).
+
+## Z-28a1: PAN and GSTIN check rules (IMP-285), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **One algorithm, two places.** Go and TypeScript implement the same loop, and both are tested on the same known-valid and one-off values. Python computed the corrected samples, and it agrees with the published valid number.
+- **No database check, by choice.** A CHECK constraint would make a company's existing row, entered under the shape-only rule, refuse every later update with a database error. The API's 422 names the field instead.
+- **The cross check's slice.** It runs only after both values passed their patterns, so the GSTIN has 15 characters and `[2:12]` is safe.
+- **Process slip, caught.** While proving the cross check red, `git checkout` reset the uncommitted legal.go. It was restored from the copy taken just before, and the test rerun green.

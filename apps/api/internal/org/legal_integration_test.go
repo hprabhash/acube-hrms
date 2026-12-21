@@ -25,7 +25,7 @@ type legalDetails struct {
 func legalBody(over map[string]any) map[string]any {
 	b := map[string]any{
 		"legalName": "Fictional Example Technologies Private Limited", "registeredAddress": " No. 1, Example Road \r\n Bengaluru 560038 ",
-		"pan": "aaacf 1234 e", "tan": "BLRF12345E", "gstin": "29AAACF1234E1Z5", "epfEstablishmentCode": "KN/BNG/0012345/000",
+		"pan": "aaacf 1234 e", "tan": "BLRF12345E", "gstin": "29AAACF1234E1Z3", "epfEstablishmentCode": "KN/BNG/0012345/000",
 		"esiEmployerCode": "53000123450001001", "ptRegistration": "ptec/blr/000123", "lwfRegistration": nil, "shopsActRegistration": "",
 		"signatoryName": "Asha A", "signatoryDesignation": "Director",
 	}
@@ -82,6 +82,21 @@ func TestLegalDetails(t *testing.T) {
 		body := apitest.Status(t, e.Do(http.MethodPut, "/api/v1/organization/legal-details", s, legalBody(map[string]any{field: bad}), "If-Match", etag), 422, field)
 		if p := pointerOf(t, body); p != "/"+field {
 			t.Errorf("%s: pointer %q", field, p)
+		}
+	}
+	// Z-28a (D-28 (3)): a GSTIN's check character, a PAN's holder status, and the GSTIN carrying the PAN.
+	for name, over := range map[string]map[string]any{
+		"check character": {"gstin": "29AAACF1234E1Z5"},
+		"holder status":   {"pan": "AAADF1234E", "gstin": nil},
+		"another PAN":     {"gstin": "29AAACA1234F1Z6"},
+	} {
+		body := apitest.Status(t, e.Do(http.MethodPut, "/api/v1/organization/legal-details", s, legalBody(over), "If-Match", etag), 422, name)
+		want := "/gstin"
+		if over["pan"] != nil {
+			want = "/pan"
+		}
+		if p := pointerOf(t, body); p != want {
+			t.Errorf("%s: pointer %q, want %s", name, p, want)
 		}
 	}
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/organization/legal-details", s, legalBody(map[string]any{"cin": "U72200KA2026PTC000000"}), "If-Match", etag), 422, "no other field")

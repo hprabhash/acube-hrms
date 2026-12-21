@@ -125,6 +125,11 @@ func (h *Handlers) UpdateLegalDetails(ctx context.Context, req api.UpdateLegalDe
 		}
 		values[i] = v
 	}
+	// Z-28a (D-28 (3)): a GSTIN's 3rd to 12th characters are the holder's PAN.
+	if pan, gstin := values[2], values[4]; pan != nil && gstin != nil && (*gstin)[2:12] != *pan {
+		p, _, err := answer(ctx, module.Invalid("/gstin", "pan_mismatch", "The GSTIN's 3rd to 12th characters are the company's PAN; check both."))
+		return p, err
+	}
 	var l api.LegalDetails
 	var v time.Time
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {

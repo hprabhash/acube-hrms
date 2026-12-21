@@ -1497,7 +1497,7 @@ _payslip: &payslip
     registeredAddress: "No. 1, Example Road\nBengaluru 560038"
     pan: AAACF1234E
     tan: null
-    gstin: 29AAACF1234E1Z5
+    gstin: 29AAACF1234E1Z3
     epfEstablishmentCode: KNBNG0012345000
     esiEmployerCode: null
     ptRegistration: null

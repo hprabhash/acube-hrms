@@ -26,14 +26,14 @@ func TestLetterLegalDetails(t *testing.T) {
 	}
 
 	name, addr, sig, role := "Fictional Example Technologies Private Limited", "No. 1, Example Road\nBengaluru 560038", "Asha A", "Director"
-	pan, tan, gstin, epf, esi := "AAACF1234E", "BLRF12345E", "29AAACF1234E1Z5", "KNBNG0012345000", "53000123450001001"
+	pan, tan, gstin, epf, esi := "AAACF1234E", "BLRF12345E", "29AAACF1234E1Z3", "KNBNG0012345000", "53000123450001001"
 	pt, lwf, shops := "PTEC/BLR/000123", "LWF/KA/000123", "SE/BLR/000123"
 	d := legaldetails.Details{LegalName: &name, RegisteredAddress: &addr, SignatoryName: &sig, SignatoryDesignation: &role, Pan: &pan, Tan: &tan,
 		Gstin: &gstin, EpfEstablishmentCode: &epf, EsiEmployerCode: &esi, PtRegistration: &pt, LwfRegistration: &lwf, ShopsActRegistration: &shops}
 	b, _ = letterPDF(api.ServiceCertificate, "Acube", d, who, "Engineer", day(1), day(10), day(11))
 	for _, want := range []string{"(Fictional Example Technologies Private Limited) Tj", "(No. 1, Example Road, Bengaluru 560038) Tj",
 		"(For Fictional Example Technologies Private Limited) Tj", "(Asha A) Tj", "(Director, authorised signatory) Tj",
-		"(PAN: AAACF1234E; TAN: BLRF12345E; GSTIN: 29AAACF1234E1Z5) Tj", "(EPF: KNBNG0012345000; ESI: 53000123450001001; PT: PTEC/BLR/000123) Tj",
+		"(PAN: AAACF1234E; TAN: BLRF12345E; GSTIN: 29AAACF1234E1Z3) Tj", "(EPF: KNBNG0012345000; ESI: 53000123450001001; PT: PTEC/BLR/000123) Tj",
 		"(LWF: LWF/KA/000123; Shops and establishments: SE/BLR/000123) Tj"} {
 		if !bytes.Contains(b, []byte(want)) {
 			t.Errorf("missing %s", want)
@@ -66,7 +66,7 @@ func TestLetterLegalDetails(t *testing.T) {
 	if pages < 2 {
 		t.Fatalf("a long letter fits on %d page", pages)
 	}
-	if n := bytes.Count(b, []byte("(PAN: AAACF1234E; TAN: BLRF12345E; GSTIN: 29AAACF1234E1Z5) Tj")); n != pages {
+	if n := bytes.Count(b, []byte("(PAN: AAACF1234E; TAN: BLRF12345E; GSTIN: 29AAACF1234E1Z3) Tj")); n != pages {
 		t.Errorf("the registrations are on %d of %d pages", n, pages)
 	}
 }

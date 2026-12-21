@@ -23,11 +23,28 @@ export const NOT_SET = "Not set";
 export const shown = (v: string | null | undefined) => (v && v.trim() ? v : NOT_SET);
 
 type Kind = "text" | "address" | "identifier" | "registration";
-export type LegalField = { key: LegalKey; label: string; kind: Kind; hint?: string; example?: string; max?: number; pattern?: RegExp; message: string };
+export type LegalField = { key: LegalKey; label: string; kind: Kind; hint?: string; example?: string; max?: number; pattern?: RegExp; check?: (v: string) => boolean; message: string };
 export type LegalGroup = { title: string; description: string; fields: LegalField[] };
 
 const REGISTRATION = /^[A-Z0-9][A-Z0-9/-]{2,29}$/;
 const registrationMessage = "Use 3 to 30 letters, digits, / or -.";
+
+// Z-28a (owner decision D-28 (3)): the official check rules, as the API applies them.
+/** A PAN's 4th character is the holder's status (Income Tax Department, "About PAN"). */
+export const panStatus = (pan: string) => pan.length === 10 && "ABCFGHJLPT".includes(pan.charAt(3));
+const BASE36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+/** A GSTIN's 15th character is its check character: Luhn mod 36 over the first 14. */
+export function gstinCheck(g: string): boolean {
+  if (g.length !== 15) return false;
+  let sum = 0;
+  for (let i = 0; i < 14; i++) {
+    const v = BASE36.indexOf(g.charAt(i));
+    if (v < 0) return false;
+    const p = v * (1 + (i % 2));
+    sum += Math.floor(p / 36) + (p % 36);
+  }
+  return g.charAt(14) === BASE36.charAt((36 - (sum % 36)) % 36);
+}
 
 export const LEGAL_GROUPS: LegalGroup[] = [
   {
@@ -42,15 +59,16 @@ export const LEGAL_GROUPS: LegalGroup[] = [
     title: "Tax registrations",
     description: "Printed on payslips and tax documents",
     fields: [
-      { key: "pan", label: "PAN", kind: "identifier", example: "AAACA1234F", pattern: /^[A-Z]{5}[0-9]{4}[A-Z]$/, message: "Enter the PAN as 10 characters, like AAACA1234F." },
+      { key: "pan", label: "PAN", kind: "identifier", example: "AAACA1234F", pattern: /^[A-Z]{5}[0-9]{4}[A-Z]$/, check: panStatus, message: "Enter the PAN as 10 characters, like AAACA1234F; its 4th letter is the holder's status (C for a company)." },
       { key: "tan", label: "TAN", kind: "identifier", example: "BLRA12345B", pattern: /^[A-Z]{4}[0-9]{5}[A-Z]$/, message: "Enter the TAN as 10 characters, like BLRA12345B." },
       {
         key: "gstin",
         label: "GSTIN",
         kind: "identifier",
-        example: "29AAACA1234F1Z5",
+        example: "29AAACA1234F1Z6",
         pattern: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/,
-        message: "Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5.",
+        check: gstinCheck,
+        message: "Enter the GSTIN as 15 characters, like 29AAACA1234F1Z6; its last character is a check character.",
       },
     ],
   },
@@ -105,7 +123,7 @@ export function normalize(f: LegalField, typed: string): string | null {
 export function fieldError(f: LegalField, typed: string): string | undefined {
   const v = normalize(f, typed);
   if (v === null) return undefined;
-  if (f.pattern) return f.pattern.test(v) ? undefined : f.message;
+  if (f.pattern) return f.pattern.test(v) && (!f.check || f.check(v)) ? undefined : f.message;
   const flat = f.kind === "address" ? v.replace(/\n/g, "") : v;
   if (Array.from(v).length > (f.max ?? Infinity) || CONTROL.test(flat)) return f.message;
   return undefined;

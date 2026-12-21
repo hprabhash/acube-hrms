@@ -2507,7 +2507,7 @@ paths:
                   Bengaluru 560038, Karnataka
                 pan: AAACF1234E
                 tan: BLRF12345E
-                gstin: 29AAACF1234E1Z5
+                gstin: 29AAACF1234E1Z3
                 epfEstablishmentCode: KNBNG0012345000
                 esiEmployerCode: "53000123450001001"
                 ptRegistration: PTEC/BLR/000123
@@ -2535,7 +2535,7 @@ paths:
       tags:
         - Organization
       summary: Change the company legal details
-      description: "Replaces every field (null or blank clears one). The API trims, upper-cases identifiers and drops their spaces before checking each format; a wrong shape is 422 with its pointer (for example /pan), never shortened. A change is a new version of the legal_details area from today; payslips of runs approved earlier keep theirs. A locked area is 409 setting_locked; a stale If-Match 412. Formats only: a value of the right shape is not verified with any department."
+      description: "Replaces every field (null or blank clears one). The API trims, upper-cases identifiers and drops their spaces before checking each format; a wrong shape is 422 with its pointer (for example /pan), never shortened. A change is a new version of the legal_details area from today; payslips of runs approved earlier keep theirs. A locked area is 409 setting_locked; a stale If-Match 412. Z-28a (owner decision D-28 (3)): the official check rules apply too: a PAN's 4th character is a holder status (A, B, C, F, G, H, J, L, P or T), a GSTIN's 15th character is its check character (Luhn mod 36), and a GSTIN's 3rd to 12th characters are the PAN (422 /gstin pan_mismatch). Nothing is verified with any department."
       security:
         - session: []
           csrfToken: []
@@ -2562,7 +2562,7 @@ paths:
                 Bengaluru 560038, Karnataka
               pan: aaacf 1234 e
               tan: BLRF12345E
-              gstin: 29AAACF1234E1Z5
+              gstin: 29AAACF1234E1Z3
               epfEstablishmentCode: KN/BNG/0012345/000
               esiEmployerCode: "53000123450001001"
               ptRegistration: PTEC/BLR/000123
@@ -2589,7 +2589,7 @@ paths:
                   Bengaluru 560038, Karnataka
                 pan: AAACF1234E
                 tan: BLRF12345E
-                gstin: 29AAACF1234E1Z5
+                gstin: 29AAACF1234E1Z3
                 epfEstablishmentCode: KNBNG0012345000
                 esiEmployerCode: "53000123450001001"
                 ptRegistration: PTEC/BLR/000123
@@ -2668,7 +2668,7 @@ paths:
                   Bengaluru 560038, Karnataka
                 pan: AAACF1234E
                 tan: BLRF12345E
-                gstin: 29AAACF1234E1Z5
+                gstin: 29AAACF1234E1Z3
                 epfEstablishmentCode: KNBNG0012345000
                 esiEmployerCode: "53000123450001001"
                 ptRegistration: PTEC/BLR/000123
@@ -14556,7 +14556,7 @@ paths:
                     Bengaluru 560038
                   pan: AAACF1234E
                   tan: null
-                  gstin: 29AAACF1234E1Z5
+                  gstin: 29AAACF1234E1Z3
                   epfEstablishmentCode: KNBNG0012345000
                   esiEmployerCode: null
                   ptRegistration: null

@@ -7381,3 +7381,24 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - the race detector (KL-29: a C compiler);
   - TypeScript lint (KL-102: typescript-eslint, a new dev dependency).
   - KL-61 (a real Ctrl+C in a Windows console) and KL-79 (the real Organization admin, with two-step, in browser journeys) remain.
+
+## IMP-285: Z-28a1, the official check rules for the company's PAN and GSTIN; DECIDED
+
+- **Owner decision D-28 (3) (2026-12-20); KL-149.** Official check rules apply where they exist. Nothing is verified with a department.
+- **PAN holder status.** The 4th character is one of A, B, C, F, G, H, J, L, P or T.
+  - Source: Income Tax Department, "About PAN" and the PAN FAQ (primary): incometaxindia.gov.in/Documents/about-pan.htm.
+  - It is applied to the company's PAN. Employees' PANs keep their own check.
+- **GSTIN check character.** The 15th character is the Luhn mod 36 check character over the first 14: weights 1 and 2 alternating from the first, each product's base-36 digits summed, check = (36 − sum mod 36) mod 36.
+  - Sources (secondary; GSTN's system validation, not in the CGST Act or Rules): python-stdnum `stdnum.in_.gstin`, arthurdejong.org/python-stdnum/doc/stdnum.in_.gstin; a worked example, 06AAGCH6000C1Z9 (total 171, check 9).
+  - Checked against 27AAPFU0939F1ZV, python-stdnum's documented valid number.
+- **GSTIN and PAN.** A GSTIN's 3rd to 12th characters are the holder's PAN. When both are entered they must agree: 422 /gstin `pan_mismatch`.
+- **Where the checks run.** In the API (package legaldetails; org's update) and in the web form, with the same messages.
+  - The database keeps its shape checks only (migration 00083). A stored GSTIN that fails the check stays readable. The next save asks for it to be corrected.
+- **Sample values corrected** (fictional): 29AAACA1234F1Z5 to …Z6, 29AAACF1234E1Z5 to …Z3. The demo company's PAN ABCDE1234F (holder status D, which does not exist) becomes ABCCD1234F, with GSTIN 33ABCCD1234F1ZA.
+  - Tests that asserted the old valid example were updated with a comment: the rule changed.
+  - db test 107 checks only the database's shapes, and is unchanged.
+- **Next, Z-28a2:** the EPF, ESI, PT, LWF and Shops Act formats as adviser-confirmable settings (D-28 (3)).
+- **Tests.**
+  - Unit tests TestGSTINCheckCharacter, TestPANHolderStatus and TestLegalDetailsUseTheChecks (red: undefined).
+  - TestLegalDetails's new cases: seen red with the cross check disabled.
+  - vitest legal-details (red, then green).

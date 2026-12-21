@@ -30,7 +30,9 @@ func TestNormalizeFormats(t *testing.T) {
 		{"pan", "AAAC11234F", "AAAC11234F", false},
 		{"tan", "blra12345b", "BLRA12345B", true},
 		{"tan", "BLR123456B", "BLR123456B", false},
-		{"gstin", "29AAACA1234F1Z5", "29AAACA1234F1Z5", true},
+		// Z-28a (D-28 (3)): the check character is now computed, so the example ends in 6, not 5.
+		{"gstin", "29AAACA1234F1Z6", "29AAACA1234F1Z6", true},
+		{"gstin", "29AAACA1234F1Z5", "29AAACA1234F1Z5", false},
 		{"gstin", "29AAACA1234F1X5", "29AAACA1234F1X5", false},
 		{"gstin", "29AAACA1234F0Z5", "29AAACA1234F0Z5", false},
 		{"epf_establishment_code", "KN/BNG/0012345/000", "KNBNG0012345000", true},

@@ -44,10 +44,14 @@ describe("legal details rules", () => {
     expect(normalize(f("registeredAddress"), " No. 1, Example Road \r\n Bengaluru 560038 ")).toBe("No. 1, Example Road\nBengaluru 560038");
     expect(normalize(f("legalName"), "   ")).toBeNull();
     expect(fieldError(f("pan"), "AAACA1234F")).toBeUndefined();
-    expect(fieldError(f("pan"), "AAACA1234FX")).toBe("Enter the PAN as 10 characters, like AAACA1234F.");
+    // Z-28a (D-28 (3)): the messages now name the official checks, which are applied too.
+    expect(fieldError(f("pan"), "AAACA1234FX")).toBe("Enter the PAN as 10 characters, like AAACA1234F; its 4th letter is the holder's status (C for a company).");
+    expect(fieldError(f("pan"), "AAADA1234F")).toBe("Enter the PAN as 10 characters, like AAACA1234F; its 4th letter is the holder's status (C for a company).");
     expect(fieldError(f("tan"), "BLR123456B")).toBe("Enter the TAN as 10 characters, like BLRA12345B.");
-    expect(fieldError(f("gstin"), "29AAACA1234F1X5")).toBe("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5.");
-    expect(fieldError(f("gstin"), "29AAACA1234F1Z5")).toBeUndefined();
+    expect(fieldError(f("gstin"), "29AAACA1234F1X5")).toBe("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z6; its last character is a check character.");
+    expect(fieldError(f("gstin"), "29AAACA1234F1Z5")).toBe("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z6; its last character is a check character.");
+    expect(fieldError(f("gstin"), "27AAPFU0939F1ZV")).toBeUndefined();
+    expect(fieldError(f("gstin"), "29AAACA1234F1Z6")).toBeUndefined();
     expect(fieldError(f("esiEmployerCode"), "5300012345000100")).toBe("Enter the ESI employer code as 17 digits.");
     expect(fieldError(f("esiEmployerCode"), "53 000 123 450 001 001")).toBeUndefined();
     expect(fieldError(f("lwfRegistration"), "LWF NO. 1")).toBe("Use 3 to 30 letters, digits, / or -.");
@@ -118,7 +122,24 @@ describe("LegalDetailsForm", () => {
     render(<LegalDetailsForm api={api} />);
     await user.type(await screen.findByLabelText("Signatory's designation"), "Director");
     await user.click(screen.getByRole("button", { name: "Save legal details" }));
-    expect(await screen.findByText("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5.")).toBeTruthy();
+    expect(await screen.findByText("Enter the GSTIN as 15 characters, like 29AAACA1234F1Z6; its last character is a check character.")).toBeTruthy();
+  });
+
+  it("says when the GSTIN does not carry the company's PAN (Z-28a)", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/organization/legal-details" && c.method === "PUT"
+        ? [422, { code: "invalid", errors: [{ pointer: "/gstin", code: "pan_mismatch" }] }]
+        : c.url === "/organization/legal-details"
+          ? [200, details(), { etag: '"1"' }]
+          : c.url === "/policy-settings"
+            ? [200, area()]
+            : [500],
+    );
+    const user = userEvent.setup();
+    render(<LegalDetailsForm api={api} />);
+    await user.type(await screen.findByLabelText("Signatory's designation"), "Director");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    expect(await screen.findByText("The GSTIN's 3rd to 12th characters are the company's PAN; check both.")).toBeTruthy();
   });
 
   it("is read-only under an org admin's lock", async () => {

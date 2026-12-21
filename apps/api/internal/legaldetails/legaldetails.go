@@ -92,6 +92,37 @@ func (d Details) OnDocument() api.LegalDetailsOnDocument {
 		PtRegistration: d.PtRegistration, LwfRegistration: d.LwfRegistration, ShopsActRegistration: d.ShopsActRegistration}
 }
 
+// ---- Official check rules (Z-28a; owner decision D-28 (3)) ----
+
+// PANStatus reports whether a PAN's 4th character is a holder status the Income Tax Department
+// lists ("About PAN", primary): A association of persons, B body of individuals, C company, F firm,
+// G government, H Hindu undivided family, J artificial juridical person, L local authority,
+// P individual, T trust.
+func PANStatus(pan string) bool {
+	return len(pan) == 10 && strings.IndexByte("ABCFGHJLPT", pan[3]) >= 0
+}
+
+const base36 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+// GSTINCheck reports whether a GSTIN's 15th character is its check character: Luhn mod 36 over the
+// first 14 characters, weights 1 and 2 alternating from the first, each product's base-36 digits
+// summed (GSTN's validation, as python-stdnum's stdnum.in_.gstin implements it; secondary).
+func GSTINCheck(g string) bool {
+	if len(g) != 15 {
+		return false
+	}
+	sum := 0
+	for i := 0; i < 14; i++ {
+		v := strings.IndexByte(base36, g[i])
+		if v < 0 {
+			return false
+		}
+		p := v * (1 + i%2)
+		sum += p/36 + p%36
+	}
+	return g[14] == base36[(36-sum%36)%36]
+}
+
 // ---- Formats (migration 00083's checks, applied first so a refusal names its field) ----
 
 // Field is one legal detail: its column, its JSON pointer, how it is normalised and checked.
@@ -99,6 +130,7 @@ type Field struct {
 	Column, Pointer string
 	kind            kind
 	pattern         *regexp.Regexp
+	check           func(string) bool // an official check rule beyond the pattern (Z-28a; D-28 (3))
 	max             int
 	Message         string
 }
@@ -125,9 +157,10 @@ var (
 var Fields = []Field{
 	{Column: "legal_name", Pointer: "/legalName", kind: text, max: 300, Message: "Enter the registered name in up to 300 characters, on one line."},
 	{Column: "registered_address", Pointer: "/registeredAddress", kind: address, max: 1000, Message: "Enter the registered address in up to 1000 characters."},
-	{Column: "pan", Pointer: "/pan", kind: identifier, pattern: panRe, Message: "Enter the PAN as 10 characters, like AAACA1234F."},
+	{Column: "pan", Pointer: "/pan", kind: identifier, pattern: panRe, check: PANStatus, Message: "Enter the PAN as 10 characters, like AAACA1234F; its 4th letter is the holder's status (C for a company)."},
 	{Column: "tan", Pointer: "/tan", kind: identifier, pattern: tanRe, Message: "Enter the TAN as 10 characters, like BLRA12345B."},
-	{Column: "gstin", Pointer: "/gstin", kind: identifier, pattern: gstinRe, Message: "Enter the GSTIN as 15 characters, like 29AAACA1234F1Z5."},
+	{Column: "gstin", Pointer: "/gstin", kind: identifier, pattern: gstinRe, check: GSTINCheck,
+		Message: "Enter the GSTIN as 15 characters, like 29AAACA1234F1Z6; its last character is a check character."},
 	{Column: "epf_establishment_code", Pointer: "/epfEstablishmentCode", kind: identifier, pattern: epfRe,
 		Message: "Enter the EPF establishment code as 5 letters and 10 digits, like KNBNG0012345000."},
 	{Column: "esi_employer_code", Pointer: "/esiEmployerCode", kind: identifier, pattern: esiRe, Message: "Enter the ESI employer code as 17 digits."},
@@ -173,7 +206,7 @@ func (f Field) Normalize(v *string) (*string, bool) {
 	}
 	switch f.kind {
 	case identifier, registration:
-		return &s, f.pattern.MatchString(s)
+		return &s, f.pattern.MatchString(s) && (f.check == nil || f.check(s))
 	case address:
 		return &s, len([]rune(s)) <= f.max && !hasControl(strings.ReplaceAll(s, "\n", ""))
 	default:

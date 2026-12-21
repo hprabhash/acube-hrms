@@ -30,7 +30,8 @@ test("the org admin enters the company's legal details", async ({ browser }, inf
   await main.getByLabel("Registered address", { exact: true }).fill("No. 1, Example Road\nBengaluru 560038");
   await main.getByLabel("PAN", { exact: true }).fill("AAACF1234");
   await main.getByRole("button", { name: "Save legal details" }).click();
-  await expect(main.getByText("Enter the PAN as 10 characters, like AAACA1234F.")).toBeVisible();
+  // Z-28a (D-28 (3)): the message names the holder-status check.
+  await expect(main.getByText("Enter the PAN as 10 characters, like AAACA1234F; its 4th letter is the holder's status (C for a company).")).toBeVisible();
 
   await main.getByLabel("PAN", { exact: true }).fill("aaacf 1234 e");
   await main.getByLabel("EPF establishment code", { exact: true }).fill("KN/BNG/0012345/000");
