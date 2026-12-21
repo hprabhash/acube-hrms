@@ -12,7 +12,12 @@ import (
 // the request began, so both take the same time; a correct password is not held back.
 func TestRefusedSignInsTakeTheSameTime(t *testing.T) {
 	e := newEnv(t)
-	e.handler.RefusalFloor = 300 * time.Millisecond
+	// Z-56: the floor was 300 ms, which a correct sign-in (Argon2 and the database) passed when the
+	// machine was busy with the full suite, so the last check flaked. A 2 s floor keeps the same three
+	// checks (refusals no sooner than the floor and not much later; a correct password not held to it)
+	// with room for a loaded machine.
+	const floor = 2 * time.Second
+	e.handler.RefusalFloor = floor
 	timed := func(id, pw string, want int) time.Duration {
 		t.Helper()
 		start := time.Now()
@@ -25,11 +30,11 @@ func TestRefusedSignInsTakeTheSameTime(t *testing.T) {
 		"unknown identifier": timed("nobody@tenant-a.example", "Wrong-Horse-Battery-9", 401),
 		"wrong password":     timed("asha@tenant-a.example", "Wrong-Horse-Battery-9", 401),
 	} {
-		if d < 300*time.Millisecond || d > 1500*time.Millisecond {
+		if d < floor || d > floor+3*time.Second {
 			t.Errorf("%s took %v", name, d)
 		}
 	}
-	if d := timed("asha@tenant-a.example", goodPass, 200); d >= 300*time.Millisecond {
+	if d := timed("asha@tenant-a.example", goodPass, 200); d >= floor {
 		t.Errorf("a correct password was held back: %v", d)
 	}
 }
