@@ -644,3 +644,24 @@ WorkFromHomeCreate:
       type: string
       minLength: 1
       maxLength: 500
+MaternityBenefits:
+  type: object
+  description: The leave policy's maternity values for the maternity benefits notice (Z-29b).
+  required: [maternityWeeks, maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks,
+    tubectomyWeeks, pregnancyIllnessMonths, medicalBonus, medicalBonusPaid, source]
+  properties:
+    maternityWeeks: { type: integer, description: Weeks of maternity leave with fewer than two surviving children. }
+    maternityWeeksTwoOrMoreChildren: { type: integer }
+    maternityWeeksAdoption: { type: integer, description: "Adoption of a child below three months, or a commissioning mother." }
+    maternityEligibilityDays: { type: integer, description: Days worked in the 12 months before the expected delivery. }
+    miscarriageWeeks: { type: integer }
+    tubectomyWeeks: { type: integer }
+    pregnancyIllnessMonths: { type: integer }
+    medicalBonus:
+      type: string
+      pattern: '^\d{1,7}(\.\d{1,2})?$'
+      description: The medical bonus in rupees (s.64).
+    medicalBonusPaid:
+      type: boolean
+      description: False when the company provides pre-natal confinement and post-natal care free of charge (medicalBonusFreeCare).
+    source: { type: string, description: Where the values come from. }

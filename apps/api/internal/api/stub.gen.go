@@ -1056,6 +1056,10 @@ func (Unserved) CancelMyLoan(context.Context, CancelMyLoanRequestObject) (Cancel
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMaternityBenefits(context.Context, GetMaternityBenefitsRequestObject) (GetMaternityBenefitsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyNotificationPreferences(context.Context, GetMyNotificationPreferencesRequestObject) (GetMyNotificationPreferencesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

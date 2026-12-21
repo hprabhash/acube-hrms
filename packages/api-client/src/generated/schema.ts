@@ -4413,6 +4413,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/maternity-benefits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The maternity benefits notice
+         * @description Z-29b (KL-123; owner decision 2026-12-16 F3): the company's maternity benefits from the leave policy, for every signed-in person of the company, shown as the maternity benefits notice a joiner reads during onboarding (Maternity Benefit Act 1961 s.11A, carried into the Code on Social Security 2020; provisional). The nursing breaks (s.66) and the creche (s.67) are stated by the screen. Values only, no personal data.
+         */
+        readonly get: operations["getMaternityBenefits"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/notification-preferences": {
         readonly parameters: {
             readonly query?: never;
@@ -12709,6 +12729,25 @@ export type components = {
             readonly list: components["schemas"]["MasterList"];
             /** @description An editable list's suggested values; null for a fixed list. */
             readonly suggested: components["schemas"]["MasterSuggestions"] | null;
+        };
+        /** @description The leave policy's maternity values for the maternity benefits notice (Z-29b). */
+        readonly MaternityBenefits: {
+            /** @description Days worked in the 12 months before the expected delivery. */
+            readonly maternityEligibilityDays: number;
+            /** @description Weeks of maternity leave with fewer than two surviving children. */
+            readonly maternityWeeks: number;
+            /** @description Adoption of a child below three months, or a commissioning mother. */
+            readonly maternityWeeksAdoption: number;
+            readonly maternityWeeksTwoOrMoreChildren: number;
+            /** @description The medical bonus in rupees (s.64). */
+            readonly medicalBonus: string;
+            /** @description False when the company provides pre-natal confinement and post-natal care free of charge (medicalBonusFreeCare). */
+            readonly medicalBonusPaid: boolean;
+            readonly miscarriageWeeks: number;
+            readonly pregnancyIllnessMonths: number;
+            /** @description Where the values come from. */
+            readonly source: string;
+            readonly tubectomyWeeks: number;
         };
         /**
          * @description F3 (IMP-154). Required for a maternity leave type.
@@ -34284,6 +34323,44 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMaternityBenefits: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The company's maternity benefits. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "maternityWeeks": 26,
+                     *       "maternityWeeksTwoOrMoreChildren": 12,
+                     *       "maternityWeeksAdoption": 12,
+                     *       "maternityEligibilityDays": 80,
+                     *       "miscarriageWeeks": 6,
+                     *       "tubectomyWeeks": 2,
+                     *       "pregnancyIllnessMonths": 1,
+                     *       "medicalBonus": "3500.00",
+                     *       "medicalBonusPaid": true,
+                     *       "source": "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MaternityBenefits"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

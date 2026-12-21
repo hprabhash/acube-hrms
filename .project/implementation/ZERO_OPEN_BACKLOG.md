@@ -61,7 +61,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-27f | Former-employee access: a limited, read-only invitation for 12 months to their own payslips, tax forms, letters and settlement statement (D-14 (3)) | KL-111, AUTH-013 | done (IMP-277) |
 | Z-27g | Settlement screens: each line explained; the employee's view of the statement (D-14 (6)); KL-122's OSH-encashed days paid | KL-111, KL-122 | done (IMP-278, IMP-279) |
 | Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker with TDS deposits and Form 138 receipt numbers (KL-156 F3), the EPFO arrear or correction return (KL-162), check digits (D-28) | KL-149, 154, 155, 156 (F3), 157, 158, 162 | done (Z-28a1 done: PAN and GSTIN check rules, IMP-285. Z-28a2 done: the registration formats as the rule family id_formats, IMP-286. Z-28b done: registrations per branch, IMP-287. Z-28c1 done: one ECR per wage month, IMP-288. Z-28c2 done: EPFO's arrear return, IMP-289. Z-28d done: ESI reason codes, IMP-290. Z-28e done: the filing tracker and Form 130's challans and receipt numbers, IMP-291; KL-156 F3 resolved, KL-157 partly. Z-28f done: the LWF register, IMP-292; KL-157 resolved, KL-158 closed by D-28 (3), KL-162 closed by D-10) |
-| Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | Z-29a done (KL-141, IMP-293); Z-29b (KL-123) todo |
+| Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | done (Z-29a KL-141, IMP-293; Z-29b KL-123 notices, IMP-294; KL-123's 80-day count approximation stays for the handover) |
 
 ## C. Time, leave and people
 

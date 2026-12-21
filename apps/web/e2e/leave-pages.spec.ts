@@ -16,6 +16,8 @@ test("my leave", async ({ page }, info) => {
   // IMP-155: days carried forward and work from home against the monthly cap.
   await expect(main.getByRole("list", { name: "Balances for 2026" })).toContainText("28.5 days carried forward from last year");
   await expect(main.getByRole("region", { name: "Work from home", exact: true })).toContainText("of 6 days");
+  // Z-29b (KL-123): the maternity benefits notice, nursing breaks included.
+  await expect(main.getByRole("region", { name: "Maternity benefits" })).toContainText("until your child is 15 months old");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-leave.png`, fullPage: true });
 });

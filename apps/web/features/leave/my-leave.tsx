@@ -50,6 +50,7 @@ import {
   type StartHalf,
 } from "./leave-client";
 import { wfhMonthUsed, wfhProblem } from "./leave-policy-logic";
+import { MaternityBenefits } from "./maternity-benefits";
 
 const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
   pending: "Pending",
@@ -313,6 +314,7 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
       </section>
 
       <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
+      <MaternityBenefits api={api} />
 
       {requestingWfh && (
         <WfhDialog

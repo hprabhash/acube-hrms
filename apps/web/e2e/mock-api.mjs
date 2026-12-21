@@ -2244,6 +2244,12 @@ Object.assign(LISTS, {
     version: '"3"',
   },
   "/api/v1/leave/year-closings": { data: [{ year: 2025, leaveLaw: "karnataka_shops_act", closedAt: "2026-01-03T05:00:00Z", closedBy: "Meenakshi Sundaram Ramachandran Venkataraghavan" }] },
+  // Z-29b (KL-123): the maternity benefits notice on My leave.
+  "/api/v1/me/maternity-benefits": {
+    maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12, maternityEligibilityDays: 80,
+    miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, medicalBonus: "3500.00", medicalBonusPaid: true,
+    source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional",
+  },
   "/api/v1/me/work-from-home": {
     monthlyCap: 6,
     data: [

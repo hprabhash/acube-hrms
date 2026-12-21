@@ -7568,3 +7568,20 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Integration TestTheMedicalBonusFreeCareSetting: green, and red with the update ignoring the flag.
   - vitest: the leave policy form's free-care select and the payroll settings note, red, then green. setup.test.tsx no longer types into the removed field; the body keeps the amount unchanged (comment in the test).
   - Playwright leave-pages and payroll-setup-pages: red by probe, then green on desktop-light and mobile-light.
+
+## IMP-294: Z-29b, the maternity benefits notice and the nursing-break note; KL-123 partly closed; DECIDED
+
+- **Owner decision F3 (2026-12-16):** the nursing-break note and the maternity benefits notice among the onboarding documents; the creche noted only.
+- **Sources (research of 2026-12-21, provisional, the adviser confirms):**
+  - Code on Social Security 2020 s.64 (medical bonus), s.66 (two nursing breaks a day, besides the rest interval, until the child is fifteen months old) and s.67 (creche, establishments of 50 or more employees). Taken from search summaries pointing to the Code's text on indiacode.nic.in (aA2020-36.pdf), not from the text itself; tag S until the adviser or a reading of the text confirms them.
+  - The creche's four visits a day: a secondary comparison table only; tag S.
+  - The duty to inform a woman of her maternity benefits at her appointment: Maternity Benefit Act 1961 s.11A (amendment of 2017), its place in the Code not confirmed; tag S.
+- **`GET /me/maternity-benefits`** (operation getMaternityBenefits; any signed-in person of the company, row security keeps it to the caller's company; values only): the leave policy's maternity weeks, eligibility days, miscarriage, tubectomy and illness values, the medical bonus and whether it is paid (not when `medicalBonusFreeCare`), and the source.
+- **Screen.** My leave shows the "Maternity benefits" section (`#maternity-benefits`) after work from home, with the nursing breaks and the creche stated, and "Provisional".
+- **Onboarding.** The suggested checklist gains `maternity` (documents, the joiner's own, no verification): "Read the maternity benefits notice". It goes to every joiner: the joiner form does not ask for gender, and the notice is harmless to others. A company that saved its own template keeps it and adds the item by hand.
+- **Left in KL-123:** the 80-day count and the event approximations.
+- **Tests.**
+  - Integration TestTheMaternityBenefitsNotice: red (404), then green, including another company's values never shown and 401 signed out.
+  - Integration TestTheChecklistHasTheMaternityBenefitsNotice: red, then green. TestOnboarding's four template counts move from 13 to 14, with a comment.
+  - vitest maternity-benefits.test.tsx: red (no module), then 3 green.
+  - Playwright leave-pages "my leave": red by probe, then 12 passed on desktop-light and mobile-light.

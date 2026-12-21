@@ -19,6 +19,7 @@ export type LeaveYearClosing = Schemas["LeaveYearClosing"];
 export type LeaveYearClosingList = Schemas["LeaveYearClosingList"];
 export type WorkFromHome = Schemas["WorkFromHomeRequest"];
 export type WorkFromHomeList = Schemas["WorkFromHomeList"];
+export type MaternityBenefitsNotice = Schemas["MaternityBenefits"];
 export type WorkFromHomeEntry = Schemas["WorkFromHomeEntry"];
 export type LeaveKind = Schemas["LeaveKind"];
 export type LeaveAccrual = Schemas["LeaveAccrual"];
@@ -48,6 +49,8 @@ export const closeYear = (api: ApiClient, year: number, confirm: boolean) =>
 
 // ---- Work from home (IMP-154; item 21) ----
 export const myWorkFromHome = (api: ApiClient) => call<WorkFromHomeList>(() => api.GET("/me/work-from-home"));
+/** The maternity benefits notice (Z-29b; KL-123): the leave policy's maternity values, for every employee. */
+export const maternityBenefits = (api: ApiClient) => call<MaternityBenefitsNotice>(() => api.GET("/me/maternity-benefits"));
 export const requestWorkFromHome = (api: ApiClient, body: Schemas["WorkFromHomeCreate"]) =>
   call<WorkFromHome>(() => api.POST("/me/work-from-home", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
 export const getWorkFromHome = (api: ApiClient, id: string) =>

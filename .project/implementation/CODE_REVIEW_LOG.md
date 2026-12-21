@@ -1455,3 +1455,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Two leave requests for one birth** (a cancelled one and a new one with the same date) give one code; DISTINCT keeps one row.
 - **Known simplification:** a birth with no expected delivery date takes the leave's start date for its code, so two such leaves for one birth with different starts would pay twice. Maternity leave for a birth asks for the expected date (migration 00072), so this is an edge case; recorded.
 - **Removed UI field.** CYCLE_FIELDS still maps a 422 on maternityMedicalBonus; the field is unchanged in the body, so the server never refuses it now.
+
+## Z-29b: the maternity benefits notice (IMP-294), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Access.** The endpoint is the caller's own kind (x-acube-authorization own) but reads only company values, no personal data; leave_policy_settings has the tenant row policy, so another company's values cannot be read (tested). The access suite passed.
+- **Copy.** The statutory statements carry no figure beyond the Code's (15 months, 50 employees, four visits); the four visits are tagged S in IMP-294. The screen says the values are provisional.
+- **The checklist item for every joiner** is a deliberate simplification (no gender at joining).
+- **Other leave tests** render My leave with a fake API that answers 500 for the new route; the section shows its retry state and no test depends on it. No unhandled rejection in the leave tests.

@@ -29,7 +29,7 @@ var defaultThresholds = api.OnboardingThresholds{
 // defaultJoinedStatus: a joiner starts on probation (BR-ONB-001, provisional).
 const defaultJoinedStatus = api.OnboardingJoinedStatusProbation
 
-// defaultTemplate is the design's suggested checklist of 13 items (Onboarding.dc.html CHECK,
+// defaultTemplate is the design's suggested checklist of 13 items, and since Z-29b the maternity benefits notice (Onboarding.dc.html CHECK,
 // L2096-2098; BR-ONB-001, provisional). Sub-texts that stated a rule (a default tax regime, a
 // signature) or a sample device or address are made neutral. The payroll forms (Form 11,
 // nominations, tax regime, previous employer's salary, UAN) are tasks the joiner ticks; their
@@ -39,6 +39,8 @@ var defaultTemplate = []api.OnboardingTemplateItem{
 	{Key: "edu", Group: "documents", Title: "Attested education certificates", Detail: "Degree and mark sheets", Owner: "joiner", NeedsVerification: true},
 	{Key: "rel", Group: "documents", Title: "Release letter from previous employer", Detail: "If applicable", Owner: "joiner", NeedsVerification: true},
 	{Key: "ack", Group: "documents", Title: "Acknowledge HR policies and Code of Conduct", Detail: "Read the employee handbook", Owner: "joiner"},
+	// Z-29b (KL-123; F3): the maternity benefits notice, nursing breaks included (My leave).
+	{Key: "maternity", Group: "documents", Title: "Read the maternity benefits notice", Detail: "My leave › Maternity benefits: leave, the medical bonus, nursing breaks and the creche", Owner: "joiner"},
 	{Key: "bank", Group: "payroll", Title: "Bank account and PAN", Detail: "For salary credit and TDS", Owner: "joiner", NeedsVerification: true},
 	{Key: "uan", Group: "payroll", Title: "UAN (if you have one)", Detail: "Carries your PF across employers", Owner: "joiner"},
 	{Key: "f11", Group: "payroll", Title: "PF declaration (Form 11)", Detail: "Whether you were a PF member before", Owner: "joiner"},

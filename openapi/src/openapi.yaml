@@ -307,6 +307,8 @@ paths:
     $ref: paths/leave.yaml#/leave-year-closings
   /me/work-from-home:
     $ref: paths/leave.yaml#/me-work-from-home
+  /me/maternity-benefits:
+    $ref: paths/leave.yaml#/me-maternity-benefits
   /me/work-from-home/{requestId}/cancel:
     $ref: paths/leave.yaml#/me-work-from-home-cancel
   /leave/work-from-home:

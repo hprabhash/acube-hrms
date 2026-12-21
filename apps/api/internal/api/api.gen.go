@@ -10220,6 +10220,31 @@ type MasterValues struct {
 	Suggested *MasterSuggestions `json:"suggested"`
 }
 
+// MaternityBenefits The leave policy's maternity values for the maternity benefits notice (Z-29b).
+type MaternityBenefits struct {
+	// MaternityEligibilityDays Days worked in the 12 months before the expected delivery.
+	MaternityEligibilityDays int `json:"maternityEligibilityDays"`
+
+	// MaternityWeeks Weeks of maternity leave with fewer than two surviving children.
+	MaternityWeeks int `json:"maternityWeeks"`
+
+	// MaternityWeeksAdoption Adoption of a child below three months, or a commissioning mother.
+	MaternityWeeksAdoption          int `json:"maternityWeeksAdoption"`
+	MaternityWeeksTwoOrMoreChildren int `json:"maternityWeeksTwoOrMoreChildren"`
+
+	// MedicalBonus The medical bonus in rupees (s.64).
+	MedicalBonus string `json:"medicalBonus"`
+
+	// MedicalBonusPaid False when the company provides pre-natal confinement and post-natal care free of charge (medicalBonusFreeCare).
+	MedicalBonusPaid       bool `json:"medicalBonusPaid"`
+	MiscarriageWeeks       int  `json:"miscarriageWeeks"`
+	PregnancyIllnessMonths int  `json:"pregnancyIllnessMonths"`
+
+	// Source Where the values come from.
+	Source         string `json:"source"`
+	TubectomyWeeks int    `json:"tubectomyWeeks"`
+}
+
 // MaternityCase F3 (IMP-154). Required for a maternity leave type.
 type MaternityCase string
 
@@ -19420,6 +19445,9 @@ type ServerInterface interface {
 	// CancelMyLoan Cancel my request
 	// (POST /me/loans/{loanId}/cancel)
 	CancelMyLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID)
+	// GetMaternityBenefits The maternity benefits notice
+	// (GET /me/maternity-benefits)
+	GetMaternityBenefits(w http.ResponseWriter, r *http.Request)
 	// GetMyNotificationPreferences My notification preferences
 	// (GET /me/notification-preferences)
 	GetMyNotificationPreferences(w http.ResponseWriter, r *http.Request)
@@ -21756,6 +21784,12 @@ func (_ Unimplemented) QuoteMyLoan(w http.ResponseWriter, r *http.Request, param
 // CancelMyLoan Cancel my request
 // (POST /me/loans/{loanId}/cancel)
 func (_ Unimplemented) CancelMyLoan(w http.ResponseWriter, r *http.Request, loanId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMaternityBenefits The maternity benefits notice
+// (GET /me/maternity-benefits)
+func (_ Unimplemented) GetMaternityBenefits(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32184,6 +32218,20 @@ func (siw *ServerInterfaceWrapper) CancelMyLoan(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetMaternityBenefits operation middleware
+func (siw *ServerInterfaceWrapper) GetMaternityBenefits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMaternityBenefits(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyNotificationPreferences operation middleware
 func (siw *ServerInterfaceWrapper) GetMyNotificationPreferences(w http.ResponseWriter, r *http.Request) {
 
@@ -40440,6 +40488,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/work-from-home", wrapper.RequestWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/maternity-benefits", wrapper.GetMaternityBenefits)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/work-from-home/{requestId}/cancel", wrapper.CancelMyWorkFromHome)
@@ -97210,6 +97261,147 @@ func (response CancelMyLoandefaultApplicationProblemPlusJSONResponse) VisitCance
 	return err
 }
 
+type GetMaternityBenefitsRequestObject struct {
+}
+
+type GetMaternityBenefitsResponseObject interface {
+	VisitGetMaternityBenefitsResponse(w http.ResponseWriter) error
+}
+
+type GetMaternityBenefits200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMaternityBenefits200JSONResponse struct {
+	Body    MaternityBenefits
+	Headers GetMaternityBenefits200ResponseHeaders
+}
+
+func (response GetMaternityBenefits200JSONResponse) VisitGetMaternityBenefitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMaternityBenefits401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMaternityBenefits401ApplicationProblemPlusJSONResponse) VisitGetMaternityBenefitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMaternityBenefits429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMaternityBenefits429ApplicationProblemPlusJSONResponse) VisitGetMaternityBenefitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMaternityBenefitsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMaternityBenefitsdefaultApplicationProblemPlusJSONResponse) VisitGetMaternityBenefitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyNotificationPreferencesRequestObject struct {
 }
 
@@ -150581,6 +150773,9 @@ type StrictServerInterface interface {
 	// CancelMyLoan Cancel my request
 	// (POST /me/loans/{loanId}/cancel)
 	CancelMyLoan(ctx context.Context, request CancelMyLoanRequestObject) (CancelMyLoanResponseObject, error)
+	// GetMaternityBenefits The maternity benefits notice
+	// (GET /me/maternity-benefits)
+	GetMaternityBenefits(ctx context.Context, request GetMaternityBenefitsRequestObject) (GetMaternityBenefitsResponseObject, error)
 	// GetMyNotificationPreferences My notification preferences
 	// (GET /me/notification-preferences)
 	GetMyNotificationPreferences(ctx context.Context, request GetMyNotificationPreferencesRequestObject) (GetMyNotificationPreferencesResponseObject, error)
@@ -158896,6 +159091,30 @@ func (sh *strictHandler) CancelMyLoan(w http.ResponseWriter, r *http.Request, lo
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CancelMyLoanResponseObject); ok {
 		if err := validResponse.VisitCancelMyLoanResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMaternityBenefits operation middleware
+func (sh *strictHandler) GetMaternityBenefits(w http.ResponseWriter, r *http.Request) {
+	var request GetMaternityBenefitsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMaternityBenefits(ctx, request.(GetMaternityBenefitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMaternityBenefits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMaternityBenefitsResponseObject); ok {
+		if err := validResponse.VisitGetMaternityBenefitsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

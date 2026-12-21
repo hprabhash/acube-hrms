@@ -136,7 +136,7 @@ func TestOnboarding(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", a, nil), 403, "an employee does not see the pipeline")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/onboarding", a, nil), 404, "Asha is no joiner")
 	s := apitest.JSON[settingsOut](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/settings", h, nil), 200)
-	if !s.IsDefault || s.Version != `"0"` || len(s.Template) != 13 || s.Thresholds["atRiskDays"] != 7 || s.Thresholds["behindPercent"] != 50 ||
+	if !s.IsDefault || s.Version != `"0"` || len(s.Template) != 14 /* 13, and the maternity benefits notice since Z-29b */ || s.Thresholds["atRiskDays"] != 7 || s.Thresholds["behindPercent"] != 50 ||
 		s.JoinedStatus != "probation" || !strings.Contains(s.Source, "BR-ONB-001") {
 		t.Fatalf("default settings: %+v", s)
 	}
@@ -180,7 +180,7 @@ func TestOnboarding(t *testing.T) {
 	// Rahul joins in 6 days; Karan today; Ananya in 20 days, with Asha as buddy.
 	rahul := apitest.JSON[onboarding](t, e.Do(http.MethodPost, "/api/v1/hr/onboarding", h, input("Rahul", "Menon", hq, on(6), nil), "Idempotency-Key", "ob-rahul"), 201)
 	if rahul.Stage != "offer_accepted" || rahul.Version != `"1"` || rahul.CtcOffered == nil || *rahul.CtcOffered != "600000.00" ||
-		len(rahul.Items) != 13 || rahul.Progress.Total != 13 || rahul.Progress.Done != 0 || rahul.DaysToJoining != 6 ||
+		len(rahul.Items) != 14 || rahul.Progress.Total != 14 || rahul.Progress.Done != 0 || rahul.DaysToJoining != 6 ||
 		rahul.Manager == nil || rahul.Manager.ID != asha || rahul.HrPartner == nil || rahul.HrPartner.DisplayName != "Priya HR" ||
 		!strings.HasPrefix(rahul.Employee.EmployeeCode, "ATS-") || rahul.Readiness != "at_risk" {
 		t.Fatalf("rahul: %+v", rahul)
@@ -247,7 +247,7 @@ func TestOnboarding(t *testing.T) {
 	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, ru, rahul.Employee.ID)
 	r := e.SignIn("ob-rahul@tenant-a.example")
 	m := apitest.JSON[mine](t, e.Do(http.MethodGet, "/api/v1/me/onboarding", r, nil), 200)
-	if m.ID != rahul.ID || m.FirstName != "Rahul" || len(m.Items) != 13 || m.People.Manager == nil || m.People.Manager.DisplayName != "Asha A" ||
+	if m.ID != rahul.ID || m.FirstName != "Rahul" || len(m.Items) != 14 || m.People.Manager == nil || m.People.Manager.DisplayName != "Asha A" ||
 		m.People.Buddy != nil || m.People.HrPartner == nil || len(m.Agenda) == 0 {
 		t.Fatalf("my onboarding: %+v", m)
 	}
@@ -417,7 +417,7 @@ func TestOnboarding(t *testing.T) {
 	if s.IsDefault || s.Version != `"1"` || len(s.Template) != 2 || s.JoinedStatus != "active" || s.Thresholds["calendarWeeks"] != 4 {
 		t.Fatalf("saved settings: %+v", s)
 	}
-	if x := apitest.JSON[onboarding](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, h, nil), 200); len(x.Items) != 13 {
+	if x := apitest.JSON[onboarding](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, h, nil), 200); len(x.Items) != 14 {
 		t.Fatalf("rahul keeps his copy: %d", len(x.Items))
 	}
 	deepa := apitest.JSON[onboarding](t, e.Do(http.MethodPost, "/api/v1/hr/onboarding", h, input("Deepa", "Nair", hq, on(0), asha), "Idempotency-Key", "ob-deepa"), 201)
