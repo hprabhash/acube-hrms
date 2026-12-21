@@ -95,6 +95,8 @@ _typeA: &typeA
   carryForwardCap: null
   lapseAtYearEnd: true
   encashOnExit: false
+  noticeDays: 0
+  documentAfterDays: null
 _policyValues: &policyValues
   leaveLaw: karnataka_shops_act
   carryForwardCapShopsAct: "45"
@@ -142,6 +144,8 @@ _requestA: &requestA
   decisionComment: null
   createdAt: "2026-12-11T05:00:00Z"
   version: '"1777593600000000"'
+  shortNotice: false
+  certificateMissing: false
 
 leave-settings:
   get:

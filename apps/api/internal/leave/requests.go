@@ -256,7 +256,7 @@ func (h *Handlers) ListEmployeeLeaveBalances(ctx context.Context, req api.ListEm
 
 const requestCols = `r.id, e.id, e.employee_code, ` + displayName + `, t.id, t.code, t.name, t.paid,
 	r.start_date, r.end_date, r.start_half, r.end_half, r.days::text, r.reason, r.status, r.approval_request_id,
-	r.decision_comment, r.created_at, r.updated_at`
+	r.decision_comment, r.created_at, r.updated_at, r.short_notice, r.document_required`
 
 const requestFrom = ` FROM leave_requests r
 	JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
@@ -269,7 +269,7 @@ func scanRequest(row pgx.Row) (api.LeaveRequest, time.Time, error) {
 	var v time.Time
 	err := row.Scan(&r.Id, &r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &r.LeaveType.Id, &r.LeaveType.Code,
 		&r.LeaveType.Name, &r.LeaveType.Paid, &start, &end, &sh, &eh, &days, &r.Reason, &status, &r.ApprovalRequestId,
-		&r.DecisionComment, &r.CreatedAt, &v)
+		&r.DecisionComment, &r.CreatedAt, &v, &r.ShortNotice, &r.CertificateMissing)
 	r.StartDate, r.EndDate = openapi_types.Date{Time: start}, openapi_types.Date{Time: end}
 	r.StartHalf, r.EndHalf, r.Status = api.StartHalf(sh), api.EndHalf(eh), api.LeaveRequestStatus(status)
 	if n, ok := halvesOf(days); ok {
@@ -575,9 +575,12 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 		if in.MaternityCase != nil {
 			mcase = module.Ptr(string(*in.MaternityCase))
 		}
+		// Z-30a1 (D-20 (2), (3)): short notice and a needed document are recorded as made, never refused.
 		if _, err := tx.Exec(ctx, `INSERT INTO leave_requests (id, tenant_id, employee_id, leave_type_id, start_date, end_date, start_half, end_half, days, reason,
-			approval_request_id, maternity_case, surviving_children, expected_delivery_date)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric / 2, $10, $11, $12, $13, $14)`,
+			approval_request_id, maternity_case, surviving_children, expected_delivery_date, short_notice, document_required)
+			SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9::numeric / 2, $10, $11, $12, $13, $14,
+			       $5::date - `+today+` < lt.notice_days, coalesce($9::numeric / 2 > lt.document_after_days, false)
+			  FROM leave_types lt WHERE lt.id = $4`,
 			id, b.TenantID, me, in.LeaveTypeId, start, end, string(sh), string(eh), n, reason, apr, mcase, in.SurvivingChildren, edd); err != nil {
 			return err
 		}

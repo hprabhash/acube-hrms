@@ -16,8 +16,8 @@ func TestTheMaternityBenefitsNotice(t *testing.T) {
 	e, h, _, a, _ := setup(t)
 	type notice struct {
 		MaternityWeeks, MaternityWeeksAdoption, MaternityEligibilityDays int
-		MedicalBonus, Source                                            string
-		MedicalBonusPaid                                                bool
+		MedicalBonus, Source                                             string
+		MedicalBonusPaid                                                 bool
 	}
 	n := apitest.JSON[notice](t, e.Do(http.MethodGet, "/api/v1/me/maternity-benefits", a, nil), 200)
 	if n.MaternityWeeks != 26 || n.MaternityWeeksAdoption != 12 || n.MaternityEligibilityDays != 80 || n.MedicalBonus != "3500.00" || !n.MedicalBonusPaid || n.Source == "" {

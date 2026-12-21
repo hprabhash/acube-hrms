@@ -9895,6 +9895,8 @@ paths:
                     carryForwardCap: null
                     lapseAtYearEnd: true
                     encashOnExit: false
+                    noticeDays: 0
+                    documentAfterDays: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -9959,6 +9961,8 @@ paths:
                 carryForwardCap: null
                 lapseAtYearEnd: true
                 encashOnExit: false
+                noticeDays: 0
+                documentAfterDays: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -10032,6 +10036,8 @@ paths:
                 carryForwardCap: null
                 lapseAtYearEnd: true
                 encashOnExit: false
+                noticeDays: 0
+                documentAfterDays: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -10214,6 +10220,8 @@ paths:
                     decisionComment: null
                     createdAt: "2026-12-11T05:00:00Z"
                     version: '"1777593600000000"'
+                    shortNotice: false
+                    certificateMissing: false
                 page:
                   limit: 25
                   nextCursor: null
@@ -10292,6 +10300,8 @@ paths:
                 decisionComment: null
                 createdAt: "2026-12-11T05:00:00Z"
                 version: '"1777593600000000"'
+                shortNotice: false
+                certificateMissing: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -10359,6 +10369,8 @@ paths:
                 decisionComment: null
                 createdAt: "2026-12-11T05:00:00Z"
                 version: '"1777593600000000"'
+                shortNotice: false
+                certificateMissing: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -10447,6 +10459,8 @@ paths:
                     decisionComment: null
                     createdAt: "2026-12-11T05:00:00Z"
                     version: '"1777593600000000"'
+                    shortNotice: false
+                    certificateMissing: false
                 page:
                   limit: 25
                   nextCursor: null
@@ -10517,6 +10531,8 @@ paths:
                 decisionComment: null
                 createdAt: "2026-12-11T05:00:00Z"
                 version: '"1777593600000000"'
+                shortNotice: false
+                certificateMissing: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -43366,6 +43382,8 @@ components:
         - carryForwardCap
         - lapseAtYearEnd
         - encashOnExit
+        - noticeDays
+        - documentAfterDays
       properties:
         id:
           type: string
@@ -43408,6 +43426,16 @@ components:
         encashOnExit:
           type: boolean
           description: The balance is paid on exit (earned leave).
+        noticeDays:
+          type: integer
+          minimum: 0
+          maximum: 90
+          description: Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
+        documentAfterDays:
+          description: A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
     LeaveTypeList:
       type: object
       required:
@@ -43454,6 +43482,16 @@ components:
           type: boolean
         encashOnExit:
           type: boolean
+        noticeDays:
+          type: integer
+          minimum: 0
+          maximum: 90
+          description: "Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. Left out: 3 for the codes EL and PL, otherwise 0."
+        documentAfterDays:
+          description: "A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. Left out: 2 for the leave policy's sick leave code, otherwise null."
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
     LeaveTypePatch:
       type: object
       additionalProperties: false
@@ -43484,6 +43522,16 @@ components:
           type: boolean
         encashOnExit:
           type: boolean
+        noticeDays:
+          type: integer
+          minimum: 0
+          maximum: 90
+          description: Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
+        documentAfterDays:
+          description: A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
     LeaveBalance:
       type: object
       required:
@@ -43590,6 +43638,8 @@ components:
         - decisionComment
         - createdAt
         - version
+        - shortNotice
+        - certificateMissing
       properties:
         id:
           type: string
@@ -43631,6 +43681,12 @@ components:
           format: date-time
         version:
           $ref: "#/components/schemas/Version"
+        shortNotice:
+          type: boolean
+          description: Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused.
+        certificateMissing:
+          type: boolean
+          description: Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused.
     LeaveRequestPage:
       type: object
       required:

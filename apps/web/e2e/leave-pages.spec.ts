@@ -29,6 +29,9 @@ test("the approvals inbox", async ({ page }, info) => {
   const list = page.getByRole("list", { name: "Waiting for your decision" });
   await expect(list).toContainText("Meenakshi Sundaram Ramachandran Venkataraghavan", { timeout: 15_000 });
   await expect(list.getByRole("listitem")).toHaveCount(2);
+  // Z-30a1 (D-20 (2), (3)): Meena's request came at short notice and lacks its certificate.
+  await expect(list).toContainText("Short notice");
+  await expect(list).toContainText("Certificate missing");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-approvals.png`, fullPage: true });
   await list.getByRole("button", { name: /^Reject Meena Krishnan/ }).click();

@@ -68,7 +68,7 @@ LeaveAccrual:
     annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
 LeaveType:
   type: object
-  required: [id, code, name, paid, annualDays, status, version, kind, accrual, accrualPerMonth, carryForwardCap, lapseAtYearEnd, encashOnExit]
+  required: [id, code, name, paid, annualDays, status, version, kind, accrual, accrualPerMonth, carryForwardCap, lapseAtYearEnd, encashOnExit, noticeDays, documentAfterDays]
   properties:
     id:
       type: string
@@ -111,6 +111,20 @@ LeaveType:
     encashOnExit:
       type: boolean
       description: The balance is paid on exit (earned leave).
+    noticeDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+      description: >-
+        Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is
+        flagged short notice, never refused. 0 for none.
+    documentAfterDays:
+      description: >-
+        A request of more days than this needs a document, such as a medical certificate (Z-30a1;
+        D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
 LeaveTypeList:
   type: object
   required: [data]
@@ -153,6 +167,20 @@ LeaveTypeCreate:
       type: boolean
     encashOnExit:
       type: boolean
+    noticeDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+      description: >-
+        Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is
+        flagged short notice, never refused. 0 for none. Left out: 3 for the codes EL and PL, otherwise 0.
+    documentAfterDays:
+      description: >-
+        A request of more days than this needs a document, such as a medical certificate (Z-30a1;
+        D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. Left out: 2 for the leave policy's sick leave code, otherwise null.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
 LeaveTypePatch:
   type: object
   additionalProperties: false
@@ -183,6 +211,20 @@ LeaveTypePatch:
       type: boolean
     encashOnExit:
       type: boolean
+    noticeDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+      description: >-
+        Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is
+        flagged short notice, never refused. 0 for none.
+    documentAfterDays:
+      description: >-
+        A request of more days than this needs a document, such as a medical certificate (Z-30a1;
+        D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
 LeaveBalance:
   type: object
   required: [leaveType, year, allowance, carriedForward, adjusted, taken, pending, available]
@@ -257,7 +299,8 @@ LeaveRequestStatus:
 LeaveRequest:
   type: object
   required:
-    [id, employee, leaveType, startDate, endDate, startHalf, endHalf, days, reason, status, approvalRequestId, decisionComment, createdAt, version]
+    [id, employee, leaveType, startDate, endDate, startHalf, endHalf, days, reason, status, approvalRequestId, decisionComment, createdAt, version,
+     shortNotice, certificateMissing]
   properties:
     id:
       type: string
@@ -293,6 +336,14 @@ LeaveRequest:
       format: date-time
     version:
       $ref: "./common.yaml#/schemas/Version"
+    shortNotice:
+      type: boolean
+      description: Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused.
+    certificateMissing:
+      type: boolean
+      description: >-
+        Longer than its type's documentAfterDays at the time, so it needs a document, and none is
+        attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused.
 LeaveRequestPage:
   type: object
   required: [data, page]

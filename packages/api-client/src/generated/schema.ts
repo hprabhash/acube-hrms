@@ -12189,6 +12189,8 @@ export type components = {
         readonly LeaveRequest: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
+            /** @description Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused. */
+            readonly certificateMissing: boolean;
             /** Format: date-time */
             readonly createdAt: string;
             readonly days: components["schemas"]["Days"];
@@ -12202,6 +12204,8 @@ export type components = {
             readonly id: string;
             readonly leaveType: components["schemas"]["LeaveTypeRef"];
             readonly reason: string | null;
+            /** @description Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused. */
+            readonly shortNotice: boolean;
             /** Format: date */
             readonly startDate: string;
             readonly startHalf: components["schemas"]["StartHalf"];
@@ -12250,6 +12254,8 @@ export type components = {
             /** @description The most days carried into the next year; null takes the leave law's cap (45 Shops Act, 30 OSH Code by default). */
             readonly carryForwardCap: components["schemas"]["Days"] | null;
             readonly code: string;
+            /** @description A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. */
+            readonly documentAfterDays: components["schemas"]["Days"] | null;
             /** @description The balance is paid on exit (earned leave). */
             readonly encashOnExit: boolean;
             /** Format: uuid */
@@ -12258,6 +12264,8 @@ export type components = {
             /** @description The year's remaining balance lapses (no carry-forward). */
             readonly lapseAtYearEnd: boolean;
             readonly name: string;
+            /** @description Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. */
+            readonly noticeDays: number;
             readonly paid: boolean;
             readonly status: components["schemas"]["ActiveStatus"];
             readonly version: components["schemas"]["Version"];
@@ -12268,10 +12276,14 @@ export type components = {
             readonly annualDays?: components["schemas"]["Days"] | null;
             readonly carryForwardCap?: components["schemas"]["Days"] | null;
             readonly code: string;
+            /** @description A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. Left out: 2 for the leave policy's sick leave code, otherwise null. */
+            readonly documentAfterDays?: components["schemas"]["Days"] | null;
             readonly encashOnExit?: boolean;
             readonly kind?: components["schemas"]["LeaveKind"];
             readonly lapseAtYearEnd?: boolean;
             readonly name: string;
+            /** @description Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. Left out: 3 for the codes EL and PL, otherwise 0. */
+            readonly noticeDays?: number;
             readonly paid: boolean;
         };
         readonly LeaveTypeList: {
@@ -12283,9 +12295,13 @@ export type components = {
             readonly accrualPerMonth?: components["schemas"]["Days"] | null;
             readonly annualDays?: components["schemas"]["Days"] | null;
             readonly carryForwardCap?: components["schemas"]["Days"] | null;
+            /** @description A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. */
+            readonly documentAfterDays?: components["schemas"]["Days"] | null;
             readonly encashOnExit?: boolean;
             readonly lapseAtYearEnd?: boolean;
             readonly name?: string;
+            /** @description Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. */
+            readonly noticeDays?: number;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
         readonly LeaveTypeRef: {
@@ -29614,7 +29630,9 @@ export interface operations {
                      *           "accrualPerMonth": null,
                      *           "carryForwardCap": null,
                      *           "lapseAtYearEnd": true,
-                     *           "encashOnExit": false
+                     *           "encashOnExit": false,
+                     *           "noticeDays": 0,
+                     *           "documentAfterDays": null
                      *         }
                      *       ]
                      *     }
@@ -29674,7 +29692,9 @@ export interface operations {
                      *       "accrualPerMonth": null,
                      *       "carryForwardCap": null,
                      *       "lapseAtYearEnd": true,
-                     *       "encashOnExit": false
+                     *       "encashOnExit": false,
+                     *       "noticeDays": 0,
+                     *       "documentAfterDays": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveType"];
@@ -29733,7 +29753,9 @@ export interface operations {
                      *       "accrualPerMonth": null,
                      *       "carryForwardCap": null,
                      *       "lapseAtYearEnd": true,
-                     *       "encashOnExit": false
+                     *       "encashOnExit": false,
+                     *       "noticeDays": 0,
+                     *       "documentAfterDays": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveType"];
@@ -29939,7 +29961,9 @@ export interface operations {
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
                      *           "decisionComment": null,
                      *           "createdAt": "2026-12-11T05:00:00Z",
-                     *           "version": "\"1777593600000000\""
+                     *           "version": "\"1777593600000000\"",
+                     *           "shortNotice": false,
+                     *           "certificateMissing": false
                      *         }
                      *       ],
                      *       "page": {
@@ -30000,7 +30024,9 @@ export interface operations {
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
                      *       "decisionComment": null,
                      *       "createdAt": "2026-12-11T05:00:00Z",
-                     *       "version": "\"1777593600000000\""
+                     *       "version": "\"1777593600000000\"",
+                     *       "shortNotice": false,
+                     *       "certificateMissing": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -33843,7 +33869,9 @@ export interface operations {
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
                      *           "decisionComment": null,
                      *           "createdAt": "2026-12-11T05:00:00Z",
-                     *           "version": "\"1777593600000000\""
+                     *           "version": "\"1777593600000000\"",
+                     *           "shortNotice": false,
+                     *           "certificateMissing": false
                      *         }
                      *       ],
                      *       "page": {
@@ -33919,7 +33947,9 @@ export interface operations {
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
                      *       "decisionComment": null,
                      *       "createdAt": "2026-12-11T05:00:00Z",
-                     *       "version": "\"1777593600000000\""
+                     *       "version": "\"1777593600000000\"",
+                     *       "shortNotice": false,
+                     *       "certificateMissing": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -33974,7 +34004,9 @@ export interface operations {
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
                      *       "decisionComment": null,
                      *       "createdAt": "2026-12-11T05:00:00Z",
-                     *       "version": "\"1777593600000000\""
+                     *       "version": "\"1777593600000000\"",
+                     *       "shortNotice": false,
+                     *       "certificateMissing": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];

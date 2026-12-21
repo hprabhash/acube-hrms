@@ -14465,7 +14465,9 @@
            "accrualPerMonth": null,
            "carryForwardCap": null,
            "lapseAtYearEnd": true,
-           "encashOnExit": false
+           "encashOnExit": false,
+           "noticeDays": 0,
+           "documentAfterDays": null
           }
          ]
         }
@@ -14559,7 +14561,9 @@
          "accrualPerMonth": null,
          "carryForwardCap": null,
          "lapseAtYearEnd": true,
-         "encashOnExit": false
+         "encashOnExit": false,
+         "noticeDays": 0,
+         "documentAfterDays": null
         }
        }
       }
@@ -14667,7 +14671,9 @@
          "accrualPerMonth": null,
          "carryForwardCap": null,
          "lapseAtYearEnd": true,
-         "encashOnExit": false
+         "encashOnExit": false,
+         "noticeDays": 0,
+         "documentAfterDays": null
         }
        }
       }
@@ -14934,7 +14940,9 @@
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
            "decisionComment": null,
            "createdAt": "2026-12-11T05:00:00Z",
-           "version": "\"1777593600000000\""
+           "version": "\"1777593600000000\"",
+           "shortNotice": false,
+           "certificateMissing": false
           }
          ],
          "page": {
@@ -15046,7 +15054,9 @@
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
          "decisionComment": null,
          "createdAt": "2026-12-11T05:00:00Z",
-         "version": "\"1777593600000000\""
+         "version": "\"1777593600000000\"",
+         "shortNotice": false,
+         "certificateMissing": false
         }
        }
       }
@@ -15140,7 +15150,9 @@
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
          "decisionComment": null,
          "createdAt": "2026-12-11T05:00:00Z",
-         "version": "\"1777593600000000\""
+         "version": "\"1777593600000000\"",
+         "shortNotice": false,
+         "certificateMissing": false
         }
        }
       }
@@ -15269,7 +15281,9 @@
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
            "decisionComment": null,
            "createdAt": "2026-12-11T05:00:00Z",
-           "version": "\"1777593600000000\""
+           "version": "\"1777593600000000\"",
+           "shortNotice": false,
+           "certificateMissing": false
           }
          ],
          "page": {
@@ -15366,7 +15380,9 @@
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
          "decisionComment": null,
          "createdAt": "2026-12-11T05:00:00Z",
-         "version": "\"1777593600000000\""
+         "version": "\"1777593600000000\"",
+         "shortNotice": false,
+         "certificateMissing": false
         }
        }
       }
@@ -61519,7 +61535,9 @@
      "accrualPerMonth",
      "carryForwardCap",
      "lapseAtYearEnd",
-     "encashOnExit"
+     "encashOnExit",
+     "noticeDays",
+     "documentAfterDays"
     ],
     "properties": {
      "id": {
@@ -61590,6 +61608,23 @@
      "encashOnExit": {
       "type": "boolean",
       "description": "The balance is paid on exit (earned leave)."
+     },
+     "noticeDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none."
+     },
+     "documentAfterDays": {
+      "description": "A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Days"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -61669,6 +61704,23 @@
      },
      "encashOnExit": {
       "type": "boolean"
+     },
+     "noticeDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. Left out: 3 for the codes EL and PL, otherwise 0."
+     },
+     "documentAfterDays": {
+      "description": "A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. Left out: 2 for the leave policy's sick leave code, otherwise null.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Days"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -61724,6 +61776,23 @@
      },
      "encashOnExit": {
       "type": "boolean"
+     },
+     "noticeDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none."
+     },
+     "documentAfterDays": {
+      "description": "A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Days"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -61876,7 +61945,9 @@
      "approvalRequestId",
      "decisionComment",
      "createdAt",
-     "version"
+     "version",
+     "shortNotice",
+     "certificateMissing"
     ],
     "properties": {
      "id": {
@@ -61935,6 +62006,14 @@
      },
      "version": {
       "$ref": "#/components/schemas/Version"
+     },
+     "shortNotice": {
+      "type": "boolean",
+      "description": "Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused."
+     },
+     "certificateMissing": {
+      "type": "boolean",
+      "description": "Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused."
      }
     }
    },

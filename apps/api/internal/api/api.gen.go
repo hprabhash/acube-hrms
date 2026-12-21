@@ -9462,7 +9462,10 @@ type LeaveReportRow struct {
 // LeaveRequest defines model for LeaveRequest.
 type LeaveRequest struct {
 	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
-	CreatedAt         time.Time           `json:"createdAt"`
+
+	// CertificateMissing Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused.
+	CertificateMissing bool      `json:"certificateMissing"`
+	CreatedAt          time.Time `json:"createdAt"`
 
 	// Days A count of days in halves, as a string (for example `"1.5"`).
 	Days Days `json:"days"`
@@ -9479,7 +9482,10 @@ type LeaveRequest struct {
 	Id        openapi_types.UUID `json:"id"`
 	LeaveType LeaveTypeRef       `json:"leaveType"`
 	Reason    *string            `json:"reason"`
-	StartDate openapi_types.Date `json:"startDate"`
+
+	// ShortNotice Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused.
+	ShortNotice bool               `json:"shortNotice"`
+	StartDate   openapi_types.Date `json:"startDate"`
 
 	// StartHalf `second_half`: the first day starts after the midday break.
 	StartHalf StartHalf          `json:"startHalf"`
@@ -9550,6 +9556,9 @@ type LeaveType struct {
 	CarryForwardCap *Days  `json:"carryForwardCap"`
 	Code            string `json:"code"`
 
+	// DocumentAfterDays A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+	DocumentAfterDays *Days `json:"documentAfterDays"`
+
 	// EncashOnExit The balance is paid on exit (earned leave).
 	EncashOnExit bool               `json:"encashOnExit"`
 	Id           openapi_types.UUID `json:"id"`
@@ -9558,10 +9567,13 @@ type LeaveType struct {
 	Kind LeaveKind `json:"kind"`
 
 	// LapseAtYearEnd The year's remaining balance lapses (no carry-forward).
-	LapseAtYearEnd bool         `json:"lapseAtYearEnd"`
-	Name           string       `json:"name"`
-	Paid           bool         `json:"paid"`
-	Status         ActiveStatus `json:"status"`
+	LapseAtYearEnd bool   `json:"lapseAtYearEnd"`
+	Name           string `json:"name"`
+
+	// NoticeDays Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
+	NoticeDays int          `json:"noticeDays"`
+	Paid       bool         `json:"paid"`
+	Status     ActiveStatus `json:"status"`
 
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
@@ -9575,13 +9587,19 @@ type LeaveTypeCreate struct {
 	AnnualDays      *Days         `json:"annualDays"`
 	CarryForwardCap *Days         `json:"carryForwardCap"`
 	Code            string        `json:"code"`
-	EncashOnExit    *bool         `json:"encashOnExit,omitempty"`
+
+	// DocumentAfterDays A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. Left out: 2 for the leave policy's sick leave code, otherwise null.
+	DocumentAfterDays *Days `json:"documentAfterDays"`
+	EncashOnExit      *bool `json:"encashOnExit,omitempty"`
 
 	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
 	Kind           *LeaveKind `json:"kind,omitempty"`
 	LapseAtYearEnd *bool      `json:"lapseAtYearEnd,omitempty"`
 	Name           string     `json:"name"`
-	Paid           bool       `json:"paid"`
+
+	// NoticeDays Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. Left out: 3 for the codes EL and PL, otherwise 0.
+	NoticeDays *int `json:"noticeDays,omitempty"`
+	Paid       bool `json:"paid"`
 }
 
 // LeaveTypeList defines model for LeaveTypeList.
@@ -9596,10 +9614,16 @@ type LeaveTypePatch struct {
 	AccrualPerMonth *Days         `json:"accrualPerMonth"`
 	AnnualDays      *Days         `json:"annualDays"`
 	CarryForwardCap *Days         `json:"carryForwardCap"`
-	EncashOnExit    *bool         `json:"encashOnExit,omitempty"`
-	LapseAtYearEnd  *bool         `json:"lapseAtYearEnd,omitempty"`
-	Name            *string       `json:"name,omitempty"`
-	Status          *ActiveStatus `json:"status,omitempty"`
+
+	// DocumentAfterDays A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+	DocumentAfterDays *Days   `json:"documentAfterDays"`
+	EncashOnExit      *bool   `json:"encashOnExit,omitempty"`
+	LapseAtYearEnd    *bool   `json:"lapseAtYearEnd,omitempty"`
+	Name              *string `json:"name,omitempty"`
+
+	// NoticeDays Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
+	NoticeDays *int          `json:"noticeDays,omitempty"`
+	Status     *ActiveStatus `json:"status,omitempty"`
 }
 
 // LeaveTypeRef defines model for LeaveTypeRef.

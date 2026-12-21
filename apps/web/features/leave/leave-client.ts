@@ -142,6 +142,16 @@ export function dateRange(r: Pick<LeaveRequest, "startDate" | "endDate" | "start
 }
 
 /** "1 day", "2.5 days", "0.5 day" */
+/** A request's flags for the approver (Z-30a1; D-20 (2), (3)): flagged, never refused. */
+export function leaveFlags(r: Pick<LeaveRequest, "shortNotice" | "certificateMissing">): string[] {
+  return [...(r.shortNotice ? ["Short notice"] : []), ...(r.certificateMissing ? ["Certificate missing"] : [])];
+}
+
+/** A type's notice and document rule as people read it (Z-30a1), or none. */
+export function noticeText(days: number): string | null {
+  return days > 0 ? `${days} ${days === 1 ? "day's" : "days'"} notice` : null;
+}
+
 export function daysLabel(days: string): string {
   const n = Number(days);
   return `${days} ${n === 1 || n === 0.5 ? "day" : "days"}`;

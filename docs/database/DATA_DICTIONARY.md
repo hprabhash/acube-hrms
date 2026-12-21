@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00166
+- **Schema version:** migration 00167
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 187 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 655 functions of schema `app`.
@@ -3152,25 +3152,27 @@ Company leave types. Null annual_days means unlimited, only for unpaid types (de
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` INSERT (accrual, accrual_per_month, annual_days, carry_forward_cap, code, encash_on_exit, kind, lapse_at_year_end, name, paid, tenant_id), UPDATE (accrual, accrual_per_month, annual_days, carry_forward_cap, encash_on_exit, lapse_at_year_end, name, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (accrual, accrual_per_month, annual_days, carry_forward_cap, code, document_after_days, encash_on_exit, kind, lapse_at_year_end, name, notice_days, paid, tenant_id), UPDATE (accrual, accrual_per_month, annual_days, carry_forward_cap, document_after_days, encash_on_exit, lapse_at_year_end, name, notice_days, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column              | Type                       | Null | Default                  | Description                                                                                                                                                                                                       |
-| ------------------- | -------------------------- | ---- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                | `uuid`                     | no   | `uuidv7()`               |                                                                                                                                                                                                                   |
-| `tenant_id`         | `uuid`                     | no   |                          |                                                                                                                                                                                                                   |
-| `code`              | `text`                     | no   |                          |                                                                                                                                                                                                                   |
-| `name`              | `text`                     | no   |                          |                                                                                                                                                                                                                   |
-| `paid`              | `boolean`                  | no   |                          |                                                                                                                                                                                                                   |
-| `annual_days`       | `numeric(4,1)`             | yes  |                          |                                                                                                                                                                                                                   |
-| `status`            | `text`                     | no   | `'active'::text`         |                                                                                                                                                                                                                   |
-| `created_at`        | `timestamp with time zone` | no   | `now()`                  |                                                                                                                                                                                                                   |
-| `updated_at`        | `timestamp with time zone` | no   | `now()`                  |                                                                                                                                                                                                                   |
-| `kind`              | `text`                     | no   | `'regular'::text`        | IMP-154: regular (a yearly allowance), unpaid, or a special leave whose quantity per event comes from the leave policy (maternity, paternity, bereavement, miscarriage, tubectomy, pregnancy_illness).            |
-| `accrual`           | `text`                     | no   | `'yearly_upfront'::text` | IMP-154: monthly (accrual_per_month from each month's first day, the joining month counted), yearly_upfront (annual_days from January; null annual_days is unlimited, unpaid only) or none (no yearly allowance). |
-| `accrual_per_month` | `numeric(4,1)`             | yes  |                          |                                                                                                                                                                                                                   |
-| `carry_forward_cap` | `numeric(5,1)`             | yes  |                          | IMP-154: the most days carried into the next year when the balance does not lapse; null takes the leave law's cap (leave_policy_settings). Refused days carry beyond it (F2).                                     |
-| `lapse_at_year_end` | `boolean`                  | no   | `true`                   | IMP-154: true: the year's remaining balance lapses (no carry-forward); false: it carries forward up to the cap.                                                                                                   |
-| `encash_on_exit`    | `boolean`                  | no   | `false`                  | IMP-154: the balance is paid on exit (earned leave). The settlement still reads the type its earned-leave code names.                                                                                             |
+| Column                | Type                       | Null | Default                  | Description                                                                                                                                                                                                       |
+| --------------------- | -------------------------- | ---- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`               |                                                                                                                                                                                                                   |
+| `tenant_id`           | `uuid`                     | no   |                          |                                                                                                                                                                                                                   |
+| `code`                | `text`                     | no   |                          |                                                                                                                                                                                                                   |
+| `name`                | `text`                     | no   |                          |                                                                                                                                                                                                                   |
+| `paid`                | `boolean`                  | no   |                          |                                                                                                                                                                                                                   |
+| `annual_days`         | `numeric(4,1)`             | yes  |                          |                                                                                                                                                                                                                   |
+| `status`              | `text`                     | no   | `'active'::text`         |                                                                                                                                                                                                                   |
+| `created_at`          | `timestamp with time zone` | no   | `now()`                  |                                                                                                                                                                                                                   |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`                  |                                                                                                                                                                                                                   |
+| `kind`                | `text`                     | no   | `'regular'::text`        | IMP-154: regular (a yearly allowance), unpaid, or a special leave whose quantity per event comes from the leave policy (maternity, paternity, bereavement, miscarriage, tubectomy, pregnancy_illness).            |
+| `accrual`             | `text`                     | no   | `'yearly_upfront'::text` | IMP-154: monthly (accrual_per_month from each month's first day, the joining month counted), yearly_upfront (annual_days from January; null annual_days is unlimited, unpaid only) or none (no yearly allowance). |
+| `accrual_per_month`   | `numeric(4,1)`             | yes  |                          |                                                                                                                                                                                                                   |
+| `carry_forward_cap`   | `numeric(5,1)`             | yes  |                          | IMP-154: the most days carried into the next year when the balance does not lapse; null takes the leave law's cap (leave_policy_settings). Refused days carry beyond it (F2).                                     |
+| `lapse_at_year_end`   | `boolean`                  | no   | `true`                   | IMP-154: true: the year's remaining balance lapses (no carry-forward); false: it carries forward up to the cap.                                                                                                   |
+| `encash_on_exit`      | `boolean`                  | no   | `false`                  | IMP-154: the balance is paid on exit (earned leave). The settlement still reads the type its earned-leave code names.                                                                                             |
+| `notice_days`         | `smallint`                 | no   | `0`                      | Z-30a1 (D-20 (3)): calendar days of notice before the leave starts; a request with less is flagged short notice, never refused. 0: none.                                                                          |
+| `document_after_days` | `numeric(4,1)`             | yes  |                          | Z-30a1 (D-20 (2)): a request of more days than this needs a document (a medical certificate); it is still accepted, and the approver sees the document missing. Null: never.                                      |
 
 Constraints and indexes:
 
@@ -3183,10 +3185,12 @@ Constraints and indexes:
 - Check `leave_types_annual_days_check`: `CHECK (((annual_days >= (0)::numeric) AND ((annual_days * (2)::numeric) = trunc((annual_days * (2)::numeric)))))`
 - Check `leave_types_carry_forward_cap_check`: `CHECK ((((carry_forward_cap >= (0)::numeric) AND (carry_forward_cap <= (365)::numeric)) AND ((carry_forward_cap * (2)::numeric) = trunc((carry_forward_cap * (2)::numeric)))))`
 - Check `leave_types_code_check`: `CHECK ((code ~ '^[A-Z][A-Z0-9_]{0,9}$'::text))`
+- Check `leave_types_document_after_days_check`: `CHECK (((document_after_days >= (0)::numeric) AND ((document_after_days * (2)::numeric) = trunc((document_after_days * (2)::numeric)))))`
 - Check `leave_types_kind_check`: `CHECK ((kind = ANY (ARRAY['regular'::text, 'unpaid'::text, 'maternity'::text, 'paternity'::text, 'bereavement'::text, 'miscarriage'::text, 'tubectomy'::text, 'pregnancy_illness'::text])))`
 - Check `leave_types_monthly_rate`: `CHECK (((accrual = 'monthly'::text) = (accrual_per_month IS NOT NULL)))`
 - Check `leave_types_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100)))`
 - Check `leave_types_no_allowance`: `CHECK (((accrual <> 'none'::text) OR (annual_days IS NULL)))`
+- Check `leave_types_notice_days_check`: `CHECK (((notice_days >= 0) AND (notice_days <= 90)))`
 - Check `leave_types_paid_allowance`: `CHECK (((NOT paid) OR (kind <> 'regular'::text) OR (accrual = 'monthly'::text) OR ((accrual = 'yearly_upfront'::text) AND (annual_days IS NOT NULL))))`
 - Check `leave_types_special_per_event`: `CHECK (((kind = ANY (ARRAY['regular'::text, 'unpaid'::text])) OR ((accrual = 'none'::text) AND (annual_days IS NULL))))`
 - Check `leave_types_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
@@ -3239,7 +3243,7 @@ Triggers:
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` INSERT (approval_request_id, days, employee_id, end_date, end_half, expected_delivery_date, id, leave_type_id, maternity_case, reason, start_date, start_half, surviving_children, tenant_id), UPDATE (decision_comment, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (approval_request_id, days, document_required, employee_id, end_date, end_half, expected_delivery_date, id, leave_type_id, maternity_case, reason, short_notice, start_date, start_half, surviving_children, tenant_id), UPDATE (decision_comment, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                   | Type                       | Null | Default           | Description                                                                                                                                                                 |
 | ------------------------ | -------------------------- | ---- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3261,6 +3265,8 @@ Triggers:
 | `maternity_case`         | `text`                     | yes  |                   | IMP-154 (F3): a maternity request's case: birth (26 weeks, 12 with two or more surviving children), adoption or commissioning (12 weeks); the weeks are the leave policy's. |
 | `surviving_children`     | `smallint`                 | yes  |                   |                                                                                                                                                                             |
 | `expected_delivery_date` | `date`                     | yes  |                   | IMP-154 (F3): for a birth, the expected delivery date: the days worked in the 12 months before it are checked against the eligibility days.                                 |
+| `short_notice`           | `boolean`                  | no   | `false`           | Z-30a1 (D-20 (3)): made with less notice than its type asked for at the time.                                                                                               |
+| `document_required`      | `boolean`                  | no   | `false`           | Z-30a1 (D-20 (2)): longer than its type's document_after_days at the time, so it needs a document.                                                                          |
 
 Constraints and indexes:
 

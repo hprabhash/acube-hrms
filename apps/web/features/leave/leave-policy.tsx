@@ -29,6 +29,7 @@ import {
   createType,
   dateRange,
   daysLabel,
+  noticeText,
   getSettings,
   listRequests,
   listTypes,
@@ -150,6 +151,8 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
                   <td className={tdClass}>
                     {typeRule(t)}
                     {t.encashOnExit && <div className="text-[12px] text-ac-muted">Encashed on exit</div>}
+                    {noticeText(t.noticeDays) && <div className="text-[12px] text-ac-muted">{noticeText(t.noticeDays)}</div>}
+                    {t.documentAfterDays != null && <div className="text-[12px] text-ac-muted">Certificate needed beyond {daysLabel(t.documentAfterDays)}</div>}
                   </td>
                   <td className={tdClass}>
                     <StatusPill status={t.status} />
@@ -194,6 +197,9 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
   const [carry, setCarry] = useState<"lapse" | "law" | "cap">(type ? (type.lapseAtYearEnd ? "lapse" : type.carryForwardCap == null ? "law" : "cap") : "lapse");
   const [cap, setCap] = useState(type?.carryForwardCap ?? "");
   const [encash, setEncash] = useState(type?.encashOnExit ?? false);
+  // Z-30a1 (D-20 (2), (3)): empty on a new type takes the defaults (earned leave 3 days' notice, sick leave a certificate beyond 2 days).
+  const [notice, setNotice] = useState(type ? String(type.noticeDays) : "");
+  const [docAfter, setDocAfter] = useState(type?.documentAfterDays ?? "");
   const [status, setStatus] = useState<LeaveType["status"]>(type?.status ?? "active");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -214,7 +220,10 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
       carryForwardCap: allowance && carry === "cap" ? cap.trim() || null : null,
       lapseAtYearEnd: !allowance || carry === "lapse",
       encashOnExit: allowance && encash,
+      ...(notice.trim() !== "" ? { noticeDays: Number(notice) } : type ? { noticeDays: 0 } : {}),
+      ...(docAfter.trim() !== "" ? { documentAfterDays: docAfter.trim() } : type ? { documentAfterDays: null } : {}),
     };
+    if (notice.trim() !== "" && (!/^\d{1,2}$/.test(notice.trim()) || Number(notice) > 90)) return setErrors({ noticeDays: "Enter 0 to 90 days." });
     if (allowance && accrual === "monthly" && !rule.accrualPerMonth) return setErrors({ accrualPerMonth: "Enter the days credited each month." });
     if (allowance && accrual === "yearly_upfront" && isPaid && annualDays == null) return setErrors({ annualDays: "A paid leave type needs its days a year." });
     if (allowance && carry === "cap" && !rule.carryForwardCap) return setErrors({ carryForwardCap: "Enter the most days carried forward." });
@@ -328,6 +337,26 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
           )}
         </>
       )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="Notice needed (days)"
+          inputMode="numeric"
+          value={notice}
+          placeholder={type ? undefined : "Default"}
+          hint={type ? "A request with less notice is flagged, never refused." : "A request with less notice is flagged, never refused. Empty: 3 for EL and PL, otherwise none."}
+          error={errors.noticeDays}
+          onChange={(e) => setNotice(e.target.value)}
+        />
+        <TextField
+          label="Certificate needed beyond (days)"
+          inputMode="decimal"
+          value={docAfter}
+          placeholder={type ? "Never" : "Default"}
+          hint={type ? "A longer request is flagged until a document is attached. Leave empty for never." : "A longer request is flagged until a document is attached. Empty: 2 for the sick leave type, otherwise never."}
+          error={errors.documentAfterDays}
+          onChange={(e) => setDocAfter(e.target.value)}
+        />
+      </div>
       {type && (
         <SelectField
           label="Status"

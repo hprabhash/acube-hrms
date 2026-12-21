@@ -393,11 +393,20 @@ const SAVED_REPORT = {
   createdAt: "2026-12-16T05:00:00Z", updatedAt: "2026-12-16T05:00:00Z", version: '"1"',
 };// ---- Notifications (IMP-136) ----
 const LONGEST = "Meenakshi Sundaram Ramachandran Venkataraghavan";
-const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+// Dated from today at 12:30 local, worked out per request, so Today, Yesterday and Earlier hold
+// whatever the hour of the run (a run after midnight broke them, found by checkpoint cp9); the
+// notifications spec fixes the browser's clock at the same moment.
+const notesNoon = () => {
+  const d = new Date();
+  d.setHours(12, 30, 0, 0);
+  return d.getTime();
+};
+let noteAnchor = notesNoon();
+const ago = (minutes) => new Date(noteAnchor - minutes * 60000).toISOString();
 const note = (n, category, type, title, linkPath, minutes, read, body = null) => ({
   id: id(3100 + n), type, category, title, body, linkPath, createdAt: ago(minutes), readAt: read ? ago(minutes - 1) : null, deliveries: [{ channel: "email", status: "queued" }],
 });
-const NOTES = [
+const notes = () => [
   note(1, "approvals", "leave.requested", "A leave request is waiting for your decision", "/team/approvals", 5, false),
   note(2, "payroll", "payroll.payslip_ready", "Your payslip for November 2026 is ready", "/me/payroll", 40, false),
   note(3, "helpdesk", "helpdesk.ticket_replied", "There is a new reply on your ticket HD-2026-0001", "/helpdesk", 70, false),
@@ -436,7 +445,8 @@ function notificationsFor(url, body) {
   const q = new URL(url, "http://mock").searchParams;
   const category = q.get("category");
   const unread = q.get("unreadOnly") === "true";
-  return { ...body, data: body.data.filter((n) => (!category || n.category === category) && (!unread || !n.readAt)) };
+  noteAnchor = notesNoon();
+  return { ...body, data: notes().filter((n) => (!category || n.category === category) && (!unread || !n.readAt)) };
 }
 const LOAN_RULE = {
   version: 2, effectiveFrom: "2026-12-16", source: "Company setting", advanceNetPercent: 100, advanceMonths: { min: 2, max: 6 }, loanMonths: { min: 2, max: 24 },
@@ -1236,6 +1246,9 @@ const LEAVE_REQUESTS = [
     endDate: "2027-01-08",
     days: "5",
     reason: null,
+    // Z-30a1 (D-20): flagged for the approver.
+    shortNotice: true,
+    certificateMissing: true,
     employee: {
       id: id(804),
       employeeCode: "ATS-000104",
@@ -1886,7 +1899,7 @@ Object.assign(LISTS, {
   // Notifications (IMP-136): every category, many unread, the longest titles and bodies, a link
   // that would leave the site, and Today, Yesterday and Earlier in the company's time zone.
   "/api/v1/me/notifications/unread-count": { unread: 128 },
-  "/api/v1/me/notifications": { data: NOTES, page: { limit: 25, nextCursor: null } },
+  "/api/v1/me/notifications": { data: [], page: { limit: 25, nextCursor: null } },
   "/api/v1/me/notification-preferences": {
     data: ["leave.approved", "payroll.payslip_ready", "security.access_removed"].map((t) => ({ notificationType: t, channel: "in_app", enabled: true, mandatory: true })),
     email: ["approvals", "payroll", "system", "announcements", "helpdesk"].map((category) => ({ category, enabled: category !== "announcements" })),

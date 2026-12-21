@@ -7585,3 +7585,16 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Integration TestTheChecklistHasTheMaternityBenefitsNotice: red, then green. TestOnboarding's four template counts move from 13 to 14, with a comment.
   - vitest maternity-benefits.test.tsx: red (no module), then 3 green.
   - Playwright leave-pages "my leave": red by probe, then 12 passed on desktop-light and mobile-light.
+
+## IMP-295: Z-30a1, a leave type's notice and certificate rule, flagged never refused; DECIDED
+
+- **Owner decision D-20 (2) and (3):** a type may need a document beyond N days (sick leave beyond 2 by default); a minimum notice per type (none by default, earned or privilege leave 3 days). The request is accepted either way and the approver sees it flagged. Every number is a setting.
+- **Migration 00167:** `leave_types.notice_days` (0 to 90, default 0) and `document_after_days` (half days, null for never); `leave_requests.short_notice` and `document_required`, recorded when the request is made and never changed by the application (no UPDATE grant). Existing types: the company's sick leave code (leave policy) gets 2, codes EL and PL get 3 days' notice.
+- **API:** LeaveType gains `noticeDays` and `documentAfterDays`. Creating a type without them takes the same defaults (an explicit null document rule means never, told apart by `httpx.BodyHas`). LeaveRequest gains `shortNotice` and `certificateMissing` (for now the request's document_required; Z-30a2 clears it once a document is attached).
+- **Rules (provisional):** notice counts calendar days from the company's today to the start; a document is needed when the request's days are more than the rule.
+- **Screens:** the leave types table shows "N days' notice" and "Certificate needed beyond N days"; the type dialog has "Notice needed (days)" and "Certificate needed beyond (days)"; the approvals inbox shows the flags as warning pills.
+- **Tests.**
+  - db 186 (red without 00167).
+  - Integration TestLeaveNoticeAndDocuments: green, and red with the notice comparison probed away.
+  - vitest notice-documents.test.tsx: 3 red (no helper, no fields), then green.
+  - Playwright leave-pages "the approvals inbox" asserts both pills (run in cp9).

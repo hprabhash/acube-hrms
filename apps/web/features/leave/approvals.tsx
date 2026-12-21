@@ -48,6 +48,7 @@ import {
   allPages,
   dateRange,
   daysLabel,
+  leaveFlags,
   decide,
   getRequest,
   getWorkFromHome,
@@ -377,6 +378,15 @@ export function ApprovalsInbox({
                       <p className="text-[12px] break-words text-ac-muted">
                         {item.leave.reason ?? "No reason given"}
                       </p>
+                      {leaveFlags(item.leave).length > 0 && (
+                        <p className="flex flex-wrap gap-1.5">
+                          {leaveFlags(item.leave).map((f) => (
+                            <span key={f} className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">
+                              {f}
+                            </span>
+                          ))}
+                        </p>
+                      )}
                     </>
                   ) : (
                     <p className="text-[13px] text-ac-muted">

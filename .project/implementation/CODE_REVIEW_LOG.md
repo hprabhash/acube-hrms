@@ -1463,3 +1463,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Copy.** The statutory statements carry no figure beyond the Code's (15 months, 50 employees, four visits); the four visits are tagged S in IMP-294. The screen says the values are provisional.
 - **The checklist item for every joiner** is a deliberate simplification (no gender at joining).
 - **Other leave tests** render My leave with a fake API that answers 500 for the new route; the section shows its retry state and no test depends on it. No unhandled rejection in the leave tests.
+
+## Z-30a1: leave notice and certificate rules (IMP-295), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **As made.** The flags are computed in the INSERT from the type's row in the same transaction, and the application has no UPDATE on them, so a later rule change cannot rewrite history.
+- **Defaults on create** depend on the code (EL, PL) and the leave policy's sick code, as D-20 names the leave by kind of use, not by a stored kind; recorded as provisional.
+- **Omitted and null** are told apart for documentAfterDays with httpx.BodyHas on create and update, as the type's other nullable fields are.
+- **Not refused:** no new 409 or 422 for short notice or length; only noticeDays above 90 is a 422.
+- **cp9 finding fixed separately (7b914126):** db test 16's audit allowlist lacked Z-28e's and Z-28f's names.

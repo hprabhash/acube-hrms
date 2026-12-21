@@ -239,14 +239,15 @@ func (h *Handlers) UpdateLeaveSettings(ctx context.Context, req api.UpdateLeaveS
 var errNoBody = errors.New("leave: no body")
 
 const typeCols = `id, code, name, paid, annual_days::text, status, updated_at, kind, accrual, accrual_per_month::text, carry_forward_cap::text,
-	lapse_at_year_end, encash_on_exit`
+	lapse_at_year_end, encash_on_exit, notice_days, document_after_days::text`
 
 func scanType(row pgx.Row) (api.LeaveType, time.Time, error) {
 	var t api.LeaveType
 	var v time.Time
-	var annual, perMonth, cpt *string
+	var annual, perMonth, cpt, doc *string
 	var status, kind, accrual string
-	err := row.Scan(&t.Id, &t.Code, &t.Name, &t.Paid, &annual, &status, &v, &kind, &accrual, &perMonth, &cpt, &t.LapseAtYearEnd, &t.EncashOnExit)
+	err := row.Scan(&t.Id, &t.Code, &t.Name, &t.Paid, &annual, &status, &v, &kind, &accrual, &perMonth, &cpt, &t.LapseAtYearEnd, &t.EncashOnExit,
+		&t.NoticeDays, &doc)
 	days := func(s *string) *string {
 		if s == nil {
 			return nil
@@ -256,7 +257,7 @@ func scanType(row pgx.Row) (api.LeaveType, time.Time, error) {
 		}
 		return nil
 	}
-	t.AnnualDays, t.AccrualPerMonth, t.CarryForwardCap = days(annual), days(perMonth), days(cpt)
+	t.AnnualDays, t.AccrualPerMonth, t.CarryForwardCap, t.DocumentAfterDays = days(annual), days(perMonth), days(cpt), days(doc)
 	t.Status, t.Version = api.ActiveStatus(status), module.ETag(v)
 	t.Kind, t.Accrual = api.LeaveKind(kind), api.LeaveAccrual(accrual)
 	return t, v, err
@@ -419,10 +420,35 @@ func (h *Handlers) CreateLeaveType(ctx context.Context, req api.CreateLeaveTypeR
 		if err := r.check(); err != nil {
 			return err
 		}
+		// Z-30a1 (D-20 (2), (3)): left out, earned or privilege leave (EL, PL) needs 3 days' notice
+		// and the leave policy's sick leave type a document beyond 2 days; otherwise none.
+		notice, doc := 0, (*string)(nil)
+		if code == "EL" || code == "PL" {
+			notice = 3
+		}
+		if in.NoticeDays != nil {
+			notice = *in.NoticeDays
+		}
+		if httpx.BodyHas(ctx, "documentAfterDays") {
+			if doc, err = daysOf(in.DocumentAfterDays, "/documentAfterDays"); err != nil {
+				return err
+			}
+		} else {
+			var sick bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM leave_policy_settings WHERE sick_leave_code = $1)`, code).Scan(&sick); err != nil {
+				return err
+			}
+			if sick {
+				doc = module.Ptr("2")
+			}
+		}
+		if notice < 0 || notice > 90 {
+			return module.Invalid("/noticeDays", "invalid", "Enter 0 to 90 days of notice.")
+		}
 		t, v, err = scanType(tx.QueryRow(ctx, `INSERT INTO leave_types (tenant_id, code, name, paid, annual_days, kind, accrual, accrual_per_month,
-			carry_forward_cap, lapse_at_year_end, encash_on_exit)
-			VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8::numeric, $9::numeric, $10, $11) RETURNING `+typeCols,
-			b.TenantID, code, name, in.Paid, r.annual, string(r.kind), string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit))
+			carry_forward_cap, lapse_at_year_end, encash_on_exit, notice_days, document_after_days)
+			VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8::numeric, $9::numeric, $10, $11, $12, $13::numeric) RETURNING `+typeCols,
+			b.TenantID, code, name, in.Paid, r.annual, string(r.kind), string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit, notice, doc))
 		if err != nil {
 			if db.SQLState(err) == db.StateUnique {
 				return module.Conflict("duplicate_code", "Another leave type already uses this code")
@@ -512,6 +538,17 @@ func (h *Handlers) UpdateLeaveType(ctx context.Context, req api.UpdateLeaveTypeR
 		if err := r.check(); err != nil {
 			return err
 		}
+		notice, doc := cur.NoticeDays, cur.DocumentAfterDays
+		if req.Body.NoticeDays != nil {
+			if notice = *req.Body.NoticeDays; notice < 0 || notice > 90 {
+				return module.Invalid("/noticeDays", "invalid", "Enter 0 to 90 days of notice.")
+			}
+		}
+		if httpx.BodyHas(ctx, "documentAfterDays") {
+			if doc, err = daysOf(req.Body.DocumentAfterDays, "/documentAfterDays"); err != nil {
+				return err
+			}
+		}
 		// Fewer days a year never takes anyone's balance below zero (review CL-S10-1 #5). A
 		// monthly rate change applies from the next month only (IMP-154), so it is not checked.
 		if r.accrual == api.LeaveAccrualYearlyUpfront && annual != nil && (cur.AnnualDays == nil || *annual != *cur.AnnualDays) {
@@ -529,8 +566,9 @@ func (h *Handlers) UpdateLeaveType(ctx context.Context, req api.UpdateLeaveTypeR
 			}
 		}
 		t, v, err = scanType(tx.QueryRow(ctx, `UPDATE leave_types SET name = $2, annual_days = $3::numeric, status = $4, accrual = $5,
-			accrual_per_month = $6::numeric, carry_forward_cap = $7::numeric, lapse_at_year_end = $8, encash_on_exit = $9 WHERE id = $1 RETURNING `+typeCols,
-			req.LeaveTypeId, name, annual, status, string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit))
+			accrual_per_month = $6::numeric, carry_forward_cap = $7::numeric, lapse_at_year_end = $8, encash_on_exit = $9, notice_days = $10,
+			document_after_days = $11::numeric WHERE id = $1 RETURNING `+typeCols,
+			req.LeaveTypeId, name, annual, status, string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit, notice, doc))
 		if err != nil {
 			return err
 		}
