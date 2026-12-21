@@ -18,6 +18,9 @@ export default defineConfig({
   testIgnore: "real-api/**", // playwright.real-api.config.ts runs those
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // KL-73 (Z-56): Playwright's default (half the cores) ran out of memory on the 8 GB development
+  // machine; 2 workers fit it and a GitHub runner. Override with --workers.
+  workers: 2,
   retries: 0, // a flaky test is fixed at the root, never retried into a pass
   reporter: [
     ["list"],
