@@ -50,6 +50,7 @@ import {
   type StartHalf,
 } from "./leave-client";
 import { wfhMonthUsed, wfhProblem } from "./leave-policy-logic";
+import { CompOffSection } from "./comp-off";
 import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
 import { MaternityBenefits } from "./maternity-benefits";
 
@@ -345,6 +346,7 @@ export function MyLeave({
       </section>
 
       <WorkFromHomeSection state={wfh} today={today} cancelling={cancelling} onCancel={(r) => void doCancelWfh(r)} onRetry={reloadWfh} />
+      <CompOffSection api={api} today={today} />
       <MaternityBenefits api={api} />
 
       {requestingWfh && (

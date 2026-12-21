@@ -311,6 +311,12 @@ paths:
     $ref: paths/leave.yaml#/me-maternity-benefits
   /me/work-from-home/{requestId}/cancel:
     $ref: paths/leave.yaml#/me-work-from-home-cancel
+  /me/comp-off:
+    $ref: paths/leave.yaml#/me-comp-off
+  /me/comp-off/{compOffId}/cancel:
+    $ref: paths/leave.yaml#/me-comp-off-cancel
+  /comp-off/{compOffId}:
+    $ref: paths/leave.yaml#/leave-comp-off
   /leave/work-from-home:
     $ref: paths/leave.yaml#/leave-work-from-home-list
   /leave/work-from-home/{requestId}:

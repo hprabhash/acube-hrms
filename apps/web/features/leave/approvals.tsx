@@ -52,6 +52,10 @@ import {
   decide,
   getRequest,
   getWorkFromHome,
+  getCompOff,
+  compOffVerdict,
+  shortDate,
+  type CompOff,
   inbox,
   type ApprovalRequest,
   type LeaveRequest,
@@ -69,11 +73,13 @@ type Item = {
   exit?: Exit | null;
   change?: ChangeRequest | null;
   wfh?: WorkFromHome | null;
+  compOff?: CompOff | null;
 };
 type Kind =
   | "timesheet.week"
   | "leave.request"
   | "wfh.request"
+  | "comp_off.request"
   | "attendance.correction"
   | "exit.resignation"
   | "employee.bank_change"
@@ -90,6 +96,11 @@ const KINDS: { id: Kind; label: string; empty: string }[] = [
     id: "wfh.request",
     label: "Work from home",
     empty: "When someone you approve for asks to work from home, the request appears here.",
+  },
+  {
+    id: "comp_off.request",
+    label: "Compensatory off",
+    empty: "When someone you approve for asks for compensatory off for a day they worked, it appears here.",
   },
   {
     id: "timesheet.week",
@@ -147,6 +158,10 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
       if (CHANGE_TYPES.includes(a.requestType)) {
         const x = await getChangeRequest(api, a.subjectId);
         return { approval: a, leave: null, change: x.kind === "ok" ? x.data : null };
+      }
+      if (a.requestType === "comp_off.request") {
+        const x = await getCompOff(api, a.subjectId);
+        return { approval: a, leave: null, compOff: x.kind === "ok" ? x.data : null };
       }
       if (a.requestType === "wfh.request") {
         const x = await getWorkFromHome(api, a.subjectId);
@@ -210,7 +225,9 @@ export function ApprovalsInbox({
     else
       setProblem(
         r.kind === "conflict"
-          ? "This request was already decided or withdrawn."
+          ? r.code === "no_attendance"
+            ? "Attendance does not show enough work that day to approve compensatory off. Reject it, or approve once the day's attendance is corrected."
+            : "This request was already decided or withdrawn."
           : failMessage(r),
       );
     reload();
@@ -368,6 +385,18 @@ export function ApprovalsInbox({
                       </p>
                       <p className="text-[12px] break-words text-ac-muted">{item.wfh.reason}</p>
                     </>
+                  ) : item.compOff ? (
+                    <>
+                      <p className="text-[13px] text-ac-fg">
+                        Compensatory off for {shortDate(item.compOff.workDate)}, a day off worked
+                      </p>
+                      <p className={cn("text-[12px]", item.compOff.creditIfApproved ? "text-ac-muted" : "font-medium text-ac-warning")}>
+                        {compOffVerdict(item.compOff)}
+                      </p>
+                      <p className="text-[12px] break-words text-ac-muted">{item.compOff.reason}</p>
+                    </>
+                  ) : item.approval.requestType === "comp_off.request" ? (
+                    <p className="text-[13px] text-ac-muted">The request&apos;s details could not be loaded. Refresh the page to decide it.</p>
                   ) : item.approval.requestType === "wfh.request" ? (
                     <p className="text-[13px] text-ac-muted">The request&apos;s details could not be loaded. Refresh the page to decide it.</p>
                   ) : item.leave ? (
@@ -447,7 +476,7 @@ export function ApprovalsInbox({
                   type="button"
                   className={buttonClass}
                   // Never decided unseen: a work-from-home request needs its dates loaded.
-                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh)}
+                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Reject ${describe(item)}`}
                   onClick={() => {
                     setMessage(null);
@@ -461,7 +490,7 @@ export function ApprovalsInbox({
                 <button
                   type="button"
                   className={primaryClass}
-                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh)}
+                  disabled={busy === item.approval.id || (item.approval.requestType === "wfh.request" && !item.wfh) || (item.approval.requestType === "comp_off.request" && !item.compOff)}
                   aria-label={`Approve ${describe(item)}`}
                   onClick={() => void approve(item)}
                 >
@@ -543,6 +572,7 @@ function describe(item: Item): string {
   if (item.correction)
     return `${who(item)}'s correction for ${shortDay(item.correction.workDate)}`;
   if (item.wfh) return `${who(item)}'s work from home for ${wfhRange(item.wfh)}`;
+  if (item.compOff) return `${who(item)}'s compensatory off for ${shortDate(item.compOff.workDate)}`;
   return item.leave
     ? `${who(item)}'s ${item.leave.leaveType.name.toLowerCase()} for ${dateRange(item.leave)}`
     : `${who(item)}'s request`;

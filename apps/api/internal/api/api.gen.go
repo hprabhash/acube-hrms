@@ -939,6 +939,48 @@ func (e ClaimStatus) Valid() bool {
 	}
 }
 
+// Defines values for CompOffRequestCreditIfApproved.
+const (
+	CompOffRequestCreditIfApprovedLessThannil CompOffRequestCreditIfApproved = "<nil>"
+	CompOffRequestCreditIfApprovedN05         CompOffRequestCreditIfApproved = "0.5"
+	CompOffRequestCreditIfApprovedN1          CompOffRequestCreditIfApproved = "1"
+)
+
+// Valid indicates whether the value is a known member of the CompOffRequestCreditIfApproved enum.
+func (e CompOffRequestCreditIfApproved) Valid() bool {
+	switch e {
+	case CompOffRequestCreditIfApprovedLessThannil:
+		return true
+	case CompOffRequestCreditIfApprovedN05:
+		return true
+	case CompOffRequestCreditIfApprovedN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CompOffRequestDays.
+const (
+	CompOffRequestDaysLessThannil CompOffRequestDays = "<nil>"
+	CompOffRequestDaysN05         CompOffRequestDays = "0.5"
+	CompOffRequestDaysN1          CompOffRequestDays = "1"
+)
+
+// Valid indicates whether the value is a known member of the CompOffRequestDays enum.
+func (e CompOffRequestDays) Valid() bool {
+	switch e {
+	case CompOffRequestDaysLessThannil:
+		return true
+	case CompOffRequestDaysN05:
+		return true
+	case CompOffRequestDaysN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ComponentKind.
 const (
 	ComponentKindDeduction ComponentKind = "deduction"
@@ -1586,37 +1628,37 @@ func (e ErasureRequestStatus) Valid() bool {
 
 // Defines values for EsiZeroDayCode.
 const (
-	N0  EsiZeroDayCode = "0"
-	N1  EsiZeroDayCode = "1"
-	N11 EsiZeroDayCode = "11"
-	N12 EsiZeroDayCode = "12"
-	N13 EsiZeroDayCode = "13"
-	N6  EsiZeroDayCode = "6"
-	N7  EsiZeroDayCode = "7"
-	N8  EsiZeroDayCode = "8"
-	N9  EsiZeroDayCode = "9"
+	EsiZeroDayCodeN0  EsiZeroDayCode = "0"
+	EsiZeroDayCodeN1  EsiZeroDayCode = "1"
+	EsiZeroDayCodeN11 EsiZeroDayCode = "11"
+	EsiZeroDayCodeN12 EsiZeroDayCode = "12"
+	EsiZeroDayCodeN13 EsiZeroDayCode = "13"
+	EsiZeroDayCodeN6  EsiZeroDayCode = "6"
+	EsiZeroDayCodeN7  EsiZeroDayCode = "7"
+	EsiZeroDayCodeN8  EsiZeroDayCode = "8"
+	EsiZeroDayCodeN9  EsiZeroDayCode = "9"
 )
 
 // Valid indicates whether the value is a known member of the EsiZeroDayCode enum.
 func (e EsiZeroDayCode) Valid() bool {
 	switch e {
-	case N0:
+	case EsiZeroDayCodeN0:
 		return true
-	case N1:
+	case EsiZeroDayCodeN1:
 		return true
-	case N11:
+	case EsiZeroDayCodeN11:
 		return true
-	case N12:
+	case EsiZeroDayCodeN12:
 		return true
-	case N13:
+	case EsiZeroDayCodeN13:
 		return true
-	case N6:
+	case EsiZeroDayCodeN6:
 		return true
-	case N7:
+	case EsiZeroDayCodeN7:
 		return true
-	case N8:
+	case EsiZeroDayCodeN8:
 		return true
-	case N9:
+	case EsiZeroDayCodeN9:
 		return true
 	default:
 		return false
@@ -2274,6 +2316,7 @@ func (e LeaveAccrual) Valid() bool {
 // Defines values for LeaveKind.
 const (
 	LeaveKindBereavement      LeaveKind = "bereavement"
+	LeaveKindCompOff          LeaveKind = "comp_off"
 	LeaveKindMaternity        LeaveKind = "maternity"
 	LeaveKindMiscarriage      LeaveKind = "miscarriage"
 	LeaveKindPaternity        LeaveKind = "paternity"
@@ -2287,6 +2330,8 @@ const (
 func (e LeaveKind) Valid() bool {
 	switch e {
 	case LeaveKindBereavement:
+		return true
+	case LeaveKindCompOff:
 		return true
 	case LeaveKindMaternity:
 		return true
@@ -7439,6 +7484,59 @@ type ClientPatch struct {
 // ClockTime A company time of day, HH:MM.
 type ClockTime = string
 
+// CompOffCreate defines model for CompOffCreate.
+type CompOffCreate struct {
+	Reason   string             `json:"reason"`
+	WorkDate openapi_types.Date `json:"workDate"`
+}
+
+// CompOffList defines model for CompOffList.
+type CompOffList struct {
+	// Available A count of days in halves, as a string (for example `"1.5"`).
+	Available Days `json:"available"`
+
+	// Data Newest first, the last 100.
+	Data []CompOffRequest `json:"data"`
+
+	// Enabled The company's setting; when false, no new request is taken.
+	Enabled        bool `json:"enabled"`
+	ExpiryDays     int  `json:"expiryDays"`
+	FullDayMinutes int  `json:"fullDayMinutes"`
+	HalfDayMinutes int  `json:"halfDayMinutes"`
+}
+
+// CompOffRequest Compensatory off asked for a worked weekly off or holiday (Z-30b; D-20 (1)). Approved, it is a credit of `days`, from the day's worked time at the decision, that expires unused on `expiresOn`.
+type CompOffRequest struct {
+	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
+	CreatedAt         time.Time           `json:"createdAt"`
+
+	// CreditIfApproved While pending: the credit an approval now would give by the company's rule and the worked time above; null when it is too little to approve (409 no_attendance) or the request is decided.
+	CreditIfApproved *CompOffRequestCreditIfApproved `json:"creditIfApproved"`
+	CreditedOn       *openapi_types.Date             `json:"creditedOn"`
+
+	// Days The credit, once approved.
+	Days            *CompOffRequestDays `json:"days"`
+	DecisionComment *string             `json:"decisionComment"`
+
+	// ExpiresOn The credit expires at the end of this day if unused.
+	ExpiresOn *openapi_types.Date `json:"expiresOn"`
+	Id        openapi_types.UUID  `json:"id"`
+	Reason    string              `json:"reason"`
+	Status    LeaveRequestStatus  `json:"status"`
+
+	// WorkDate The weekly off or holiday worked.
+	WorkDate openapi_types.Date `json:"workDate"`
+
+	// WorkedMinutes The day's worked time in attendance: as recorded at the decision once decided; while pending, as attendance shows it now, so the approver sees it before deciding.
+	WorkedMinutes *int `json:"workedMinutes"`
+}
+
+// CompOffRequestCreditIfApproved While pending: the credit an approval now would give by the company's rule and the worked time above; null when it is too little to approve (409 no_attendance) or the request is decided.
+type CompOffRequestCreditIfApproved string
+
+// CompOffRequestDays The credit, once approved.
+type CompOffRequestDays string
+
 // ComponentCode Unique in the company. BASIC is the line percent-of-basic lines refer to.
 type ComponentCode = string
 
@@ -9331,7 +9429,7 @@ type LeaveDocumentAttach struct {
 	FileId openapi_types.UUID `json:"fileId"`
 }
 
-// LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+// LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
 type LeaveKind string
 
 // LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
@@ -9350,6 +9448,18 @@ type LeavePolicy struct {
 
 	// CarryForwardCapShopsAct A count of days in halves, as a string (for example `"1.5"`).
 	CarryForwardCapShopsAct Days `json:"carryForwardCapShopsAct"`
+
+	// CompOffEnabled Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value.
+	CompOffEnabled bool `json:"compOffEnabled"`
+
+	// CompOffExpiryDays Days after crediting when an unused credit expires; 90 by default.
+	CompOffExpiryDays int `json:"compOffExpiryDays"`
+
+	// CompOffFullDayMinutes Worked time on the day that earns a full day of credit; 480 (8 hours) by default.
+	CompOffFullDayMinutes int `json:"compOffFullDayMinutes"`
+
+	// CompOffHalfDayMinutes Worked time that earns half a day, at most the full day's; 240 (4 hours) by default.
+	CompOffHalfDayMinutes int `json:"compOffHalfDayMinutes"`
 
 	// EncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
 	EncashmentRate LeavePolicyEncashmentRate `json:"encashmentRate"`
@@ -9404,6 +9514,18 @@ type LeavePolicyValues struct {
 
 	// CarryForwardCapShopsAct A count of days in halves, as a string (for example `"1.5"`).
 	CarryForwardCapShopsAct Days `json:"carryForwardCapShopsAct"`
+
+	// CompOffEnabled Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value.
+	CompOffEnabled *bool `json:"compOffEnabled,omitempty"`
+
+	// CompOffExpiryDays Days after crediting when an unused credit expires; 90 by default.
+	CompOffExpiryDays *int `json:"compOffExpiryDays,omitempty"`
+
+	// CompOffFullDayMinutes Worked time on the day that earns a full day of credit; 480 (8 hours) by default.
+	CompOffFullDayMinutes *int `json:"compOffFullDayMinutes,omitempty"`
+
+	// CompOffHalfDayMinutes Worked time that earns half a day, at most the full day's; 240 (4 hours) by default.
+	CompOffHalfDayMinutes *int `json:"compOffHalfDayMinutes,omitempty"`
 
 	// EncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
 	EncashmentRate LeavePolicyValuesEncashmentRate `json:"encashmentRate"`
@@ -9575,7 +9697,7 @@ type LeaveType struct {
 	EncashOnExit bool               `json:"encashOnExit"`
 	Id           openapi_types.UUID `json:"id"`
 
-	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
 	Kind LeaveKind `json:"kind"`
 
 	// LapseAtYearEnd The year's remaining balance lapses (no carry-forward).
@@ -9604,7 +9726,7 @@ type LeaveTypeCreate struct {
 	DocumentAfterDays *Days `json:"documentAfterDays"`
 	EncashOnExit      *bool `json:"encashOnExit,omitempty"`
 
-	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
 	Kind           *LeaveKind `json:"kind,omitempty"`
 	LapseAtYearEnd *bool      `json:"lapseAtYearEnd,omitempty"`
 	Name           string     `json:"name"`
@@ -16951,6 +17073,12 @@ type CreateMyChangeRequestParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// RequestCompOffParams defines parameters for RequestCompOff.
+type RequestCompOffParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // AttachMyDocumentParams defines parameters for AttachMyDocument.
 type AttachMyDocumentParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -17940,6 +18068,9 @@ type PunchMyAttendanceJSONRequestBody = PunchCreate
 // CreateMyChangeRequestJSONRequestBody defines body for CreateMyChangeRequest for application/json ContentType.
 type CreateMyChangeRequestJSONRequestBody = ChangeRequestCreate
 
+// RequestCompOffJSONRequestBody defines body for RequestCompOff for application/json ContentType.
+type RequestCompOffJSONRequestBody = CompOffCreate
+
 // AttachMyDocumentJSONRequestBody defines body for AttachMyDocument for application/json ContentType.
 type AttachMyDocumentJSONRequestBody = EmployeeDocumentCreate
 
@@ -18893,6 +19024,9 @@ type ServerInterface interface {
 	// UpdateClient Change a client
 	// (PATCH /clients/{clientId})
 	UpdateClient(w http.ResponseWriter, r *http.Request, clientId openapi_types.UUID, params UpdateClientParams)
+	// GetCompOff A compensatory off request
+	// (GET /comp-off/{compOffId})
+	GetCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID)
 	// ListDepartments Departments
 	// (GET /departments)
 	ListDepartments(w http.ResponseWriter, r *http.Request)
@@ -19400,6 +19534,15 @@ type ServerInterface interface {
 	// CancelMyChangeRequest Cancel my change request
 	// (POST /me/change-requests/{changeRequestId}/cancel)
 	CancelMyChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID)
+	// ListMyCompOff My compensatory off
+	// (GET /me/comp-off)
+	ListMyCompOff(w http.ResponseWriter, r *http.Request)
+	// RequestCompOff Ask for compensatory off
+	// (POST /me/comp-off)
+	RequestCompOff(w http.ResponseWriter, r *http.Request, params RequestCompOffParams)
+	// CancelMyCompOff Withdraw my compensatory off request
+	// (POST /me/comp-off/{compOffId}/cancel)
+	CancelMyCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID)
 	// ListMyDocuments My documents
 	// (GET /me/documents)
 	ListMyDocuments(w http.ResponseWriter, r *http.Request)
@@ -20647,6 +20790,12 @@ func (_ Unimplemented) UpdateClient(w http.ResponseWriter, r *http.Request, clie
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetCompOff A compensatory off request
+// (GET /comp-off/{compOffId})
+func (_ Unimplemented) GetCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListDepartments Departments
 // (GET /departments)
 func (_ Unimplemented) ListDepartments(w http.ResponseWriter, r *http.Request) {
@@ -21658,6 +21807,24 @@ func (_ Unimplemented) CreateMyChangeRequest(w http.ResponseWriter, r *http.Requ
 // CancelMyChangeRequest Cancel my change request
 // (POST /me/change-requests/{changeRequestId}/cancel)
 func (_ Unimplemented) CancelMyChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyCompOff My compensatory off
+// (GET /me/comp-off)
+func (_ Unimplemented) ListMyCompOff(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestCompOff Ask for compensatory off
+// (POST /me/comp-off)
+func (_ Unimplemented) RequestCompOff(w http.ResponseWriter, r *http.Request, params RequestCompOffParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyCompOff Withdraw my compensatory off request
+// (POST /me/comp-off/{compOffId}/cancel)
+func (_ Unimplemented) CancelMyCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25698,6 +25865,32 @@ func (siw *ServerInterfaceWrapper) UpdateClient(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateClient(w, r, clientId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCompOff operation middleware
+func (siw *ServerInterfaceWrapper) GetCompOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "compOffId" -------------
+	var compOffId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "compOffId", chi.URLParam(r, "compOffId"), &compOffId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "compOffId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCompOff(w, r, compOffId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31384,6 +31577,87 @@ func (siw *ServerInterfaceWrapper) CancelMyChangeRequest(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelMyChangeRequest(w, r, changeRequestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyCompOff operation middleware
+func (siw *ServerInterfaceWrapper) ListMyCompOff(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyCompOff(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestCompOff operation middleware
+func (siw *ServerInterfaceWrapper) RequestCompOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestCompOffParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestCompOff(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyCompOff operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyCompOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "compOffId" -------------
+	var compOffId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "compOffId", chi.URLParam(r, "compOffId"), &compOffId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "compOffId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyCompOff(w, r, compOffId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40568,6 +40842,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/work-from-home/{requestId}/cancel", wrapper.CancelMyWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/comp-off", wrapper.ListMyCompOff)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/comp-off", wrapper.RequestCompOff)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/comp-off/{compOffId}/cancel", wrapper.CancelMyCompOff)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/comp-off/{compOffId}", wrapper.GetCompOff)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave/work-from-home", wrapper.ListWorkFromHome)
@@ -55108,6 +55394,173 @@ type UpdateClientdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateClientdefaultApplicationProblemPlusJSONResponse) VisitUpdateClientResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompOffRequestObject struct {
+	CompOffId openapi_types.UUID `json:"compOffId"`
+}
+
+type GetCompOffResponseObject interface {
+	VisitGetCompOffResponse(w http.ResponseWriter) error
+}
+
+type GetCompOff200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetCompOff200JSONResponse struct {
+	Body    CompOffRequest
+	Headers GetCompOff200ResponseHeaders
+}
+
+func (response GetCompOff200JSONResponse) VisitGetCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompOff401ApplicationProblemPlusJSONResponse) VisitGetCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompOff404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompOff404ApplicationProblemPlusJSONResponse) VisitGetCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompOff429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompOff429ApplicationProblemPlusJSONResponse) VisitGetCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetCompOffdefaultApplicationProblemPlusJSONResponse) VisitGetCompOffResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -91947,6 +92400,532 @@ type CancelMyChangeRequestdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CancelMyChangeRequestdefaultApplicationProblemPlusJSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCompOffRequestObject struct {
+}
+
+type ListMyCompOffResponseObject interface {
+	VisitListMyCompOffResponse(w http.ResponseWriter) error
+}
+
+type ListMyCompOff200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyCompOff200JSONResponse struct {
+	Body    CompOffList
+	Headers ListMyCompOff200ResponseHeaders
+}
+
+func (response ListMyCompOff200JSONResponse) VisitListMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCompOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyCompOff401ApplicationProblemPlusJSONResponse) VisitListMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCompOff429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyCompOff429ApplicationProblemPlusJSONResponse) VisitListMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyCompOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyCompOffdefaultApplicationProblemPlusJSONResponse) VisitListMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompOffRequestObject struct {
+	Params RequestCompOffParams
+	Body   *RequestCompOffJSONRequestBody
+}
+
+type RequestCompOffResponseObject interface {
+	VisitRequestCompOffResponse(w http.ResponseWriter) error
+}
+
+type RequestCompOff201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RequestCompOff201JSONResponse struct {
+	Body    CompOffRequest
+	Headers RequestCompOff201ResponseHeaders
+}
+
+func (response RequestCompOff201JSONResponse) VisitRequestCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompOff401ApplicationProblemPlusJSONResponse) VisitRequestCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompOff409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompOff409ApplicationProblemPlusJSONResponse) VisitRequestCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompOff422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompOff422ApplicationProblemPlusJSONResponse) VisitRequestCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompOff429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestCompOff429ApplicationProblemPlusJSONResponse) VisitRequestCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestCompOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestCompOffdefaultApplicationProblemPlusJSONResponse) VisitRequestCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyCompOffRequestObject struct {
+	CompOffId openapi_types.UUID `json:"compOffId"`
+}
+
+type CancelMyCompOffResponseObject interface {
+	VisitCancelMyCompOffResponse(w http.ResponseWriter) error
+}
+
+type CancelMyCompOff200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyCompOff200JSONResponse struct {
+	Body    CompOffRequest
+	Headers CancelMyCompOff200ResponseHeaders
+}
+
+func (response CancelMyCompOff200JSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyCompOff401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyCompOff401ApplicationProblemPlusJSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyCompOff404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyCompOff404ApplicationProblemPlusJSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyCompOff409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyCompOff409ApplicationProblemPlusJSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyCompOff429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyCompOff429ApplicationProblemPlusJSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyCompOffdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyCompOffdefaultApplicationProblemPlusJSONResponse) VisitCancelMyCompOffResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -150477,6 +151456,9 @@ type StrictServerInterface interface {
 	// UpdateClient Change a client
 	// (PATCH /clients/{clientId})
 	UpdateClient(ctx context.Context, request UpdateClientRequestObject) (UpdateClientResponseObject, error)
+	// GetCompOff A compensatory off request
+	// (GET /comp-off/{compOffId})
+	GetCompOff(ctx context.Context, request GetCompOffRequestObject) (GetCompOffResponseObject, error)
 	// ListDepartments Departments
 	// (GET /departments)
 	ListDepartments(ctx context.Context, request ListDepartmentsRequestObject) (ListDepartmentsResponseObject, error)
@@ -150984,6 +151966,15 @@ type StrictServerInterface interface {
 	// CancelMyChangeRequest Cancel my change request
 	// (POST /me/change-requests/{changeRequestId}/cancel)
 	CancelMyChangeRequest(ctx context.Context, request CancelMyChangeRequestRequestObject) (CancelMyChangeRequestResponseObject, error)
+	// ListMyCompOff My compensatory off
+	// (GET /me/comp-off)
+	ListMyCompOff(ctx context.Context, request ListMyCompOffRequestObject) (ListMyCompOffResponseObject, error)
+	// RequestCompOff Ask for compensatory off
+	// (POST /me/comp-off)
+	RequestCompOff(ctx context.Context, request RequestCompOffRequestObject) (RequestCompOffResponseObject, error)
+	// CancelMyCompOff Withdraw my compensatory off request
+	// (POST /me/comp-off/{compOffId}/cancel)
+	CancelMyCompOff(ctx context.Context, request CancelMyCompOffRequestObject) (CancelMyCompOffResponseObject, error)
 	// ListMyDocuments My documents
 	// (GET /me/documents)
 	ListMyDocuments(ctx context.Context, request ListMyDocumentsRequestObject) (ListMyDocumentsResponseObject, error)
@@ -153763,6 +154754,32 @@ func (sh *strictHandler) UpdateClient(w http.ResponseWriter, r *http.Request, cl
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateClientResponseObject); ok {
 		if err := validResponse.VisitUpdateClientResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCompOff operation middleware
+func (sh *strictHandler) GetCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID) {
+	var request GetCompOffRequestObject
+
+	request.CompOffId = compOffId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCompOff(ctx, request.(GetCompOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCompOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCompOffResponseObject); ok {
+		if err := validResponse.VisitGetCompOffResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -158618,6 +159635,89 @@ func (sh *strictHandler) CancelMyChangeRequest(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CancelMyChangeRequestResponseObject); ok {
 		if err := validResponse.VisitCancelMyChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyCompOff operation middleware
+func (sh *strictHandler) ListMyCompOff(w http.ResponseWriter, r *http.Request) {
+	var request ListMyCompOffRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyCompOff(ctx, request.(ListMyCompOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyCompOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyCompOffResponseObject); ok {
+		if err := validResponse.VisitListMyCompOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestCompOff operation middleware
+func (sh *strictHandler) RequestCompOff(w http.ResponseWriter, r *http.Request, params RequestCompOffParams) {
+	var request RequestCompOffRequestObject
+
+	request.Params = params
+
+	var body RequestCompOffJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestCompOff(ctx, request.(RequestCompOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestCompOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestCompOffResponseObject); ok {
+		if err := validResponse.VisitRequestCompOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyCompOff operation middleware
+func (sh *strictHandler) CancelMyCompOff(w http.ResponseWriter, r *http.Request, compOffId openapi_types.UUID) {
+	var request CancelMyCompOffRequestObject
+
+	request.CompOffId = compOffId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyCompOff(ctx, request.(CancelMyCompOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyCompOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyCompOffResponseObject); ok {
+		if err := validResponse.VisitCancelMyCompOffResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

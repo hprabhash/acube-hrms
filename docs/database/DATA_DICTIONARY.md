@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00168
+- **Schema version:** migration 00169
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 188 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 657 functions of schema `app`.
+- **Contents:** 189 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 657 functions of schema `app`.
 
 ## Conventions
 
@@ -3186,7 +3186,7 @@ Constraints and indexes:
 - Check `leave_types_carry_forward_cap_check`: `CHECK ((((carry_forward_cap >= (0)::numeric) AND (carry_forward_cap <= (365)::numeric)) AND ((carry_forward_cap * (2)::numeric) = trunc((carry_forward_cap * (2)::numeric)))))`
 - Check `leave_types_code_check`: `CHECK ((code ~ '^[A-Z][A-Z0-9_]{0,9}$'::text))`
 - Check `leave_types_document_after_days_check`: `CHECK (((document_after_days >= (0)::numeric) AND ((document_after_days * (2)::numeric) = trunc((document_after_days * (2)::numeric)))))`
-- Check `leave_types_kind_check`: `CHECK ((kind = ANY (ARRAY['regular'::text, 'unpaid'::text, 'maternity'::text, 'paternity'::text, 'bereavement'::text, 'miscarriage'::text, 'tubectomy'::text, 'pregnancy_illness'::text])))`
+- Check `leave_types_kind_check`: `CHECK ((kind = ANY (ARRAY['regular'::text, 'unpaid'::text, 'maternity'::text, 'paternity'::text, 'bereavement'::text, 'miscarriage'::text, 'tubectomy'::text, 'pregnancy_illness'::text, 'comp_off'::text])))`
 - Check `leave_types_monthly_rate`: `CHECK (((accrual = 'monthly'::text) = (accrual_per_month IS NOT NULL)))`
 - Check `leave_types_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100)))`
 - Check `leave_types_no_allowance`: `CHECK (((accrual <> 'none'::text) OR (annual_days IS NULL)))`
@@ -3195,6 +3195,7 @@ Constraints and indexes:
 - Check `leave_types_special_per_event`: `CHECK (((kind = ANY (ARRAY['regular'::text, 'unpaid'::text])) OR ((accrual = 'none'::text) AND (annual_days IS NULL))))`
 - Check `leave_types_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
 - Check `leave_types_unpaid_kind`: `CHECK (((kind <> 'unpaid'::text) OR (NOT paid)))`
+- Index `leave_types_one_comp_off`: `btree (tenant_id) WHERE (kind = 'comp_off'::text)`
 
 Row-level security policies:
 
@@ -3344,6 +3345,60 @@ Triggers:
 - `leave_request_files_no_update`: `BEFORE UPDATE ON public.leave_request_files FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `leave_request_files_purged`: `AFTER DELETE ON public.leave_request_files FOR EACH ROW EXECUTE FUNCTION app.leave_request_file_purged()`
 
+### `comp_off_requests`
+
+Z-30b (D-20 (1)): compensatory off asked for a worked weekly off or holiday, decided by the leave approver (approval request type comp_off.request). An approved request is a credit of a full or half day, from the day's worked time at the decision, expiring unused on expires_on.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (approval_request_id, employee_id, id, reason, tenant_id, work_date), UPDATE (credited_on, days, decision_comment, expires_on, status, worked_minutes); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default           |
+| --------------------- | -------------------------- | ---- | ----------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`        |
+| `tenant_id`           | `uuid`                     | no   |                   |
+| `employee_id`         | `uuid`                     | no   |                   |
+| `work_date`           | `date`                     | no   |                   |
+| `reason`              | `text`                     | no   |                   |
+| `status`              | `text`                     | no   | `'pending'::text` |
+| `approval_request_id` | `uuid`                     | yes  |                   |
+| `decision_comment`    | `text`                     | yes  |                   |
+| `worked_minutes`      | `integer`                  | yes  |                   |
+| `days`                | `numeric(2,1)`             | yes  |                   |
+| `credited_on`         | `date`                     | yes  |                   |
+| `expires_on`          | `date`                     | yes  |                   |
+| `created_at`          | `timestamp with time zone` | no   | `now()`           |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`           |
+
+Constraints and indexes:
+
+- Primary key `comp_off_requests_pkey`: `PRIMARY KEY (id)`
+- Unique `comp_off_requests_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `comp_off_requests_tenant_id_approval_request_id_fkey`: `FOREIGN KEY (tenant_id, approval_request_id) REFERENCES approval_requests(tenant_id, id)`
+- Foreign key `comp_off_requests_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `comp_off_requests_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `comp_off_requests_credit`: `CHECK (((status = 'approved'::text) = ((days IS NOT NULL) AND (worked_minutes IS NOT NULL) AND (credited_on IS NOT NULL) AND (expires_on IS NOT NULL))))`
+- Check `comp_off_requests_days_check`: `CHECK ((days = ANY (ARRAY[0.5, (1)::numeric])))`
+- Check `comp_off_requests_decision_comment_check`: `CHECK ((length(decision_comment) <= 2000))`
+- Check `comp_off_requests_expiry`: `CHECK ((expires_on > credited_on))`
+- Check `comp_off_requests_reason_check`: `CHECK (((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 500)))`
+- Check `comp_off_requests_status_check`: `CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])))`
+- Check `comp_off_requests_worked_minutes_check`: `CHECK (((worked_minutes >= 0) AND (worked_minutes <= 1440)))`
+- Index `comp_off_requests_employee_idx`: `btree (tenant_id, employee_id, work_date DESC)`
+- Index `comp_off_requests_one_open`: `btree (tenant_id, employee_id, work_date) WHERE (status = ANY (ARRAY['pending'::text, 'approved'::text]))`
+
+Row-level security policies:
+
+- `comp_off_requests_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_is_employee(employee_id) AND (status = 'pending'::text))`
+- `comp_off_requests_select` (restrictive, SELECT, to acube_app); using `(( SELECT app.bound_user_all_scope('leave.manage'::text) AS bound_user_all_scope) OR ( SELECT app.bound_user_all_scope('leave.view'::text) AS bound_user_all_scope) OR (employee_id IN ( SELECT app.bound_user_employees() AS bound_user_employees)) OR (employee_id IN ( SELECT app.bound_user_reports() AS bound_user_reports)) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR (employee_id IN ( SELECT app.bound_user_covered_employees('leave.view'::text) AS bound_user_covered_employees)) OR (employee_id IN ( SELECT app.bound_user_covered_employees('leave.manage'::text) AS bound_user_covered_employees)))`
+- `comp_off_requests_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)))`; with check `((app.bound_user_is_employee(employee_id) AND (status = 'cancelled'::text) AND (days IS NULL)) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id) AND (NOT app.bound_user_is_employee(employee_id))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `comp_off_requests_status`: `BEFORE UPDATE ON public.comp_off_requests FOR EACH ROW EXECUTE FUNCTION app.guard_leave_status()`
+- `comp_off_requests_updated_at`: `BEFORE UPDATE ON public.comp_off_requests FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
 ### `leave_adjustments`
 
 - **Row-level security:** yes
@@ -3387,7 +3442,7 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, paternity_days, pregnancy_illness_months, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, paternity_days, pregnancy_illness_months, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                         | Type                       | Null | Default                       | Description                                                                                                                                                                                                                                                 |
 | ------------------------------ | -------------------------- | ---- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3411,6 +3466,10 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 | `wfh_monthly_cap`              | `smallint`                 | yes  |                               | Item 21: work-from-home days a month an employee may request; null for no cap (the default).                                                                                                                                                                |
 | `updated_at`                   | `timestamp with time zone` | no   | `now()`                       |                                                                                                                                                                                                                                                             |
 | `medical_bonus_free_care`      | `boolean`                  | no   | `false`                       | Z-29a (s.64): true when the company provides pre-natal confinement and post-natal care free of charge; then no maternity medical bonus is paid. False (the default): the regular run of the month a birth's maternity leave starts pays medical_bonus once. |
+| `comp_off_enabled`             | `boolean`                  | no   | `true`                        | Z-30b (D-20 (1)): employees may ask for compensatory off for a weekly off or holiday they worked. On by default.                                                                                                                                            |
+| `comp_off_full_minutes`        | `smallint`                 | no   | `480`                         | Z-30b (D-20 (1)): the worked time on the day that earns a full day of credit; 480 (8 hours) by default.                                                                                                                                                     |
+| `comp_off_half_minutes`        | `smallint`                 | no   | `240`                         | Z-30b (D-20 (1)): the worked time that earns half a day; 240 (4 hours) by default. Less earns nothing.                                                                                                                                                      |
+| `comp_off_expiry_days`         | `smallint`                 | no   | `90`                          | Z-30b (D-20 (1)): days after crediting when an unused credit expires; 90 by default.                                                                                                                                                                        |
 
 Constraints and indexes:
 
@@ -3419,6 +3478,10 @@ Constraints and indexes:
 - Check `leave_policy_settings_bereavement_days_check`: `CHECK (((bereavement_days >= 0) AND (bereavement_days <= 60)))`
 - Check `leave_policy_settings_carry_forward_cap_osh_check`: `CHECK ((((carry_forward_cap_osh >= (0)::numeric) AND (carry_forward_cap_osh <= (365)::numeric)) AND ((carry_forward_cap_osh * (2)::numeric) = trunc((carry_forward_cap_osh * (2)::numeric)))))`
 - Check `leave_policy_settings_carry_forward_cap_shops_act_check`: `CHECK ((((carry_forward_cap_shops_act >= (0)::numeric) AND (carry_forward_cap_shops_act <= (365)::numeric)) AND ((carry_forward_cap_shops_act * (2)::numeric) = trunc((carry_forward_cap_shops_act * (2)::numeric)))))`
+- Check `leave_policy_settings_comp_off_expiry_days_check`: `CHECK (((comp_off_expiry_days >= 1) AND (comp_off_expiry_days <= 365)))`
+- Check `leave_policy_settings_comp_off_full_minutes_check`: `CHECK (((comp_off_full_minutes >= 30) AND (comp_off_full_minutes <= 1440)))`
+- Check `leave_policy_settings_comp_off_half`: `CHECK ((comp_off_half_minutes <= comp_off_full_minutes))`
+- Check `leave_policy_settings_comp_off_half_minutes_check`: `CHECK ((comp_off_half_minutes >= 30))`
 - Check `leave_policy_settings_encashment_rate_check`: `CHECK ((encashment_rate = ANY (ARRAY['higher_of_both'::text, 'gross_26'::text])))`
 - Check `leave_policy_settings_leave_law_check`: `CHECK ((leave_law = ANY (ARRAY['karnataka_shops_act'::text, 'osh_code'::text])))`
 - Check `leave_policy_settings_maternity_eligibility_days_check`: `CHECK (((maternity_eligibility_days >= 0) AND (maternity_eligibility_days <= 365)))`

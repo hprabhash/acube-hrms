@@ -56,8 +56,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00073 (IMP-156): attendance.flag_decided.
   'attendance.correction_cancelled,attendance.correction_requested,attendance.flag_decided,attendance.night_consent_recorded,attendance.night_consent_revoked,attendance.night_safeguards_confirmed,attendance.punched,attendance.settings_updated,audit.export_started,auth.oidc_sign_in_succeeded,'
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
-  -- 00079 (IMP-166): claim.settings_updated.
-  'auth.two_step_succeeded,branch.default_shift_set,claim.settings_updated,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
+  -- 00079 (IMP-166): claim.settings_updated. 00169 (Z-30b, IMP-297): comp_off.cancelled and comp_off.requested.
+  'auth.two_step_succeeded,branch.default_shift_set,claim.settings_updated,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,comp_off.cancelled,comp_off.requested,department.created,department.updated,'
   -- 00082 (IMP-172): email.sending_updated.
   'designation.created,designation.updated,email.sending_updated,employee.aadhaar_removed,employee.aadhaar_set,employee.bank_account_added,employee.bank_account_closed,employee.bank_account_primary_set,employee.bank_account_verified,employee.bank_accounts_viewed,employee.bank_change_approved,employee.bank_change_cancelled,employee.bank_change_rejected,employee.bank_change_requested,employee.change_request_revealed,employee.document_attached,employee.document_rejected,employee.document_verified,employee.eps_membership_set,'
   -- 00089 (IMP-185): employee.erasure_approved, _cancelled, _rejected, _requested and retention.settings_updated.

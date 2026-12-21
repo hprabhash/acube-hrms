@@ -53,6 +53,7 @@ const KIND_LABEL: Record<LeaveKind, string> = {
   miscarriage: "Miscarriage or medical termination",
   tubectomy: "Tubectomy",
   pregnancy_illness: "Illness from pregnancy",
+  comp_off: "Compensatory off, from approved requests",
 };
 import { RequestStatus } from "./my-leave";
 
@@ -246,7 +247,13 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
       setErrors(e);
       return setProblem(Object.keys(e).some((f) => !["code", "name", "annualDays", "accrualPerMonth", "carryForwardCap"].includes(f)) ? "These settings don't fit together. Check them." : null);
     }
-    setProblem(r.kind === "conflict" ? "Another leave type already uses this code." : failMessage(r));
+    setProblem(
+      r.kind === "conflict"
+        ? r.code === "comp_off_type_exists"
+          ? "The company already has a compensatory off leave type."
+          : "Another leave type already uses this code."
+        : failMessage(r),
+    );
   }
 
   return (

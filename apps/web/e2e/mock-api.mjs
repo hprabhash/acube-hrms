@@ -2258,6 +2258,7 @@ Object.assign(LISTS, {
     sickLeaveCode: "SL", sickPaidOnDischarge: true, maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12,
     maternityEligibilityDays: 80, miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, paternityDays: 3, bereavementDays: 3,
     medicalBonus: "3500.00", medicalBonusFreeCare: false, wfhMonthlyCap: 6,
+    compOffEnabled: true, compOffFullDayMinutes: 480, compOffHalfDayMinutes: 240, compOffExpiryDays: 90,
     source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional, CA or legal adviser to confirm (BR-LVE-001, BR-LVE-002)",
     belowMinimum: [{ field: "paternityDays", minimum: "5 working days", source: "Owner decision 2026-12-16 (item 5)" }],
     version: '"3"',
@@ -2268,6 +2269,18 @@ Object.assign(LISTS, {
     maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12, maternityEligibilityDays: 80,
     miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, medicalBonus: "3500.00", medicalBonusPaid: true,
     source: "Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional",
+  },
+  // Z-30b (D-20 (1)): compensatory off on My leave, a worst-case long reason included.
+  "/api/v1/me/comp-off": {
+    enabled: true, fullDayMinutes: 480, halfDayMinutes: 240, expiryDays: 90, available: "1.5",
+    data: [
+      { id: id(1721), workDate: "2026-12-20", reason: "Cut-over weekend for the Northwind portal release, with the database migration and the smoke tests after it",
+        status: "pending", approvalRequestId: id(1731), decisionComment: null, workedMinutes: 525, creditIfApproved: "1", days: null, creditedOn: null, expiresOn: null, createdAt: "2026-12-21T04:00:00Z" },
+      { id: id(1722), workDate: "2026-12-13", reason: "Release support", status: "approved", approvalRequestId: id(1732), decisionComment: null,
+        workedMinutes: 510, creditIfApproved: null, days: "1", creditedOn: "2026-12-15", expiresOn: "2027-03-15", createdAt: "2026-12-14T04:00:00Z" },
+      { id: id(1723), workDate: "2026-12-06", reason: "Data centre move", status: "approved", approvalRequestId: id(1733), decisionComment: null,
+        workedMinutes: 300, creditIfApproved: null, days: "0.5", creditedOn: "2026-12-08", expiresOn: "2027-03-08", createdAt: "2026-12-07T04:00:00Z" },
+    ],
   },
   "/api/v1/me/work-from-home": {
     monthlyCap: 6,

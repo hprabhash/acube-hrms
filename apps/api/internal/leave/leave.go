@@ -279,12 +279,15 @@ type typeRule struct {
 func (r typeRule) check() error {
 	switch r.kind {
 	case api.LeaveKindRegular, api.LeaveKindUnpaid, api.LeaveKindMaternity, api.LeaveKindPaternity, api.LeaveKindBereavement,
-		api.LeaveKindMiscarriage, api.LeaveKindTubectomy, api.LeaveKindPregnancyIllness:
+		api.LeaveKindMiscarriage, api.LeaveKindTubectomy, api.LeaveKindPregnancyIllness, api.LeaveKindCompOff:
 	default:
 		return module.Invalid("/kind", "invalid", "Choose the kind of leave.")
 	}
 	if r.kind == api.LeaveKindUnpaid && r.paid {
 		return module.Invalid("/kind", "invalid", "Unpaid leave cannot be paid.")
+	}
+	if r.kind == api.LeaveKindCompOff && !r.paid {
+		return module.Invalid("/paid", "invalid", "Compensatory off is paid leave.")
 	}
 	switch r.accrual {
 	case api.LeaveAccrualMonthly, api.LeaveAccrualYearlyUpfront, api.LeaveAccrualNone:
@@ -444,6 +447,15 @@ func (h *Handlers) CreateLeaveType(ctx context.Context, req api.CreateLeaveTypeR
 		}
 		if notice < 0 || notice > 90 {
 			return module.Invalid("/noticeDays", "invalid", "Enter 0 to 90 days of notice.")
+		}
+		if r.kind == api.LeaveKindCompOff {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM leave_types WHERE kind = 'comp_off')`).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				return module.Conflict("comp_off_type_exists", "The company already has a compensatory off leave type")
+			}
 		}
 		t, v, err = scanType(tx.QueryRow(ctx, `INSERT INTO leave_types (tenant_id, code, name, paid, annual_days, kind, accrual, accrual_per_month,
 			carry_forward_cap, lapse_at_year_end, encash_on_exit, notice_days, document_after_days)

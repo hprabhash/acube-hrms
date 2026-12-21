@@ -1151,6 +1151,28 @@ export type paths = {
         readonly patch: operations["updateClient"];
         readonly trace?: never;
     };
+    readonly "/comp-off/{compOffId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly compOffId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A compensatory off request
+         * @description Z-30b. Visible to the employee, the approvers of its request, and leave.view holders in scope, so an approver sees the day's worked time before deciding.
+         */
+        readonly get: operations["getCompOff"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/departments": {
         readonly parameters: {
             readonly query?: never;
@@ -3933,6 +3955,52 @@ export type paths = {
          * @description Cancels the caller's own pending request (409 not_pending otherwise) and withdraws its approval request.
          */
         readonly post: operations["cancelMyChangeRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/comp-off": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My compensatory off
+         * @description Z-30b (D-20 (1)): the company's setting and numbers, the credit available today (approved, not expired, less compensatory off leave taken or asked for), and the requests, newest first.
+         */
+        readonly get: operations["listMyCompOff"];
+        readonly put?: never;
+        /**
+         * Ask for compensatory off
+         * @description Z-30b (D-20 (1)). For a past day (today included) that was the employee's weekly off or a holiday (422 /workDate not_off_day), within the expiry period (422 /workDate too_old), one open request a day (409 already_requested), while the company's setting is on (409 comp_off_off). Goes to the leave approver (approval request type `comp_off.request`), who approves it only if attendance shows at least the half-day time that day; the credit is a full or half day by the worked time at the decision.
+         */
+        readonly post: operations["requestCompOff"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/comp-off/{compOffId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly compOffId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw my compensatory off request
+         * @description A pending request only; anything else is a 409 not_cancellable (Z-30b).
+         */
+        readonly post: operations["cancelMyCompOff"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -10618,6 +10686,57 @@ export type components = {
         };
         /** @description A company time of day, HH:MM. */
         readonly ClockTime: string;
+        readonly CompOffCreate: {
+            readonly reason: string;
+            /** Format: date */
+            readonly workDate: string;
+        };
+        readonly CompOffList: {
+            readonly available: components["schemas"]["Days"];
+            /** @description Newest first, the last 100. */
+            readonly data: readonly components["schemas"]["CompOffRequest"][];
+            /** @description The company's setting; when false, no new request is taken. */
+            readonly enabled: boolean;
+            readonly expiryDays: number;
+            readonly fullDayMinutes: number;
+            readonly halfDayMinutes: number;
+        };
+        /** @description Compensatory off asked for a worked weekly off or holiday (Z-30b; D-20 (1)). Approved, it is a credit of `days`, from the day's worked time at the decision, that expires unused on `expiresOn`. */
+        readonly CompOffRequest: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: date */
+            readonly creditedOn: string | null;
+            /**
+             * @description While pending: the credit an approval now would give by the company's rule and the worked time above; null when it is too little to approve (409 no_attendance) or the request is decided.
+             * @enum {string|null}
+             */
+            readonly creditIfApproved: "1" | "0.5" | null;
+            /**
+             * @description The credit, once approved.
+             * @enum {string|null}
+             */
+            readonly days: "1" | "0.5" | null;
+            readonly decisionComment: string | null;
+            /**
+             * Format: date
+             * @description The credit expires at the end of this day if unused.
+             */
+            readonly expiresOn: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly reason: string;
+            readonly status: components["schemas"]["LeaveRequestStatus"];
+            /**
+             * Format: date
+             * @description The weekly off or holiday worked.
+             */
+            readonly workDate: string;
+            /** @description The day's worked time in attendance: as recorded at the decision once decided; while pending, as attendance shows it now, so the approver sees it before deciding. */
+            readonly workedMinutes: number | null;
+        };
         /** @description Unique in the company. BASIC is the line percent-of-basic lines refer to. */
         readonly ComponentCode: string;
         /** @enum {string} */
@@ -12115,10 +12234,10 @@ export type components = {
             readonly fileId: string;
         };
         /**
-         * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+         * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
          * @enum {string}
          */
-        readonly LeaveKind: "regular" | "unpaid" | "maternity" | "paternity" | "bereavement" | "miscarriage" | "tubectomy" | "pregnancy_illness";
+        readonly LeaveKind: "regular" | "unpaid" | "maternity" | "paternity" | "bereavement" | "miscarriage" | "tubectomy" | "pregnancy_illness" | "comp_off";
         /**
          * @description F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
          * @enum {string}
@@ -12132,6 +12251,14 @@ export type components = {
             readonly bereavementDays: number;
             readonly carryForwardCapOsh: components["schemas"]["Days"];
             readonly carryForwardCapShopsAct: components["schemas"]["Days"];
+            /** @description Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value. */
+            readonly compOffEnabled: boolean;
+            /** @description Days after crediting when an unused credit expires; 90 by default. */
+            readonly compOffExpiryDays: number;
+            /** @description Worked time on the day that earns a full day of credit; 480 (8 hours) by default. */
+            readonly compOffFullDayMinutes: number;
+            /** @description Worked time that earns half a day, at most the full day's; 240 (4 hours) by default. */
+            readonly compOffHalfDayMinutes: number;
             /**
              * @description F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
              * @enum {string}
@@ -12167,6 +12294,14 @@ export type components = {
             readonly bereavementDays: number;
             readonly carryForwardCapOsh: components["schemas"]["Days"];
             readonly carryForwardCapShopsAct: components["schemas"]["Days"];
+            /** @description Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value. */
+            readonly compOffEnabled?: boolean;
+            /** @description Days after crediting when an unused credit expires; 90 by default. */
+            readonly compOffExpiryDays?: number;
+            /** @description Worked time on the day that earns a full day of credit; 480 (8 hours) by default. */
+            readonly compOffFullDayMinutes?: number;
+            /** @description Worked time that earns half a day, at most the full day's; 240 (4 hours) by default. */
+            readonly compOffHalfDayMinutes?: number;
             /**
              * @description F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
              * @enum {string}
@@ -21051,6 +21186,49 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getCompOff: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly compOffId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "workDate": "2026-12-13",
+                     *       "reason": "Release support on Sunday",
+                     *       "status": "approved",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000fb",
+                     *       "decisionComment": null,
+                     *       "workedMinutes": 495,
+                     *       "creditIfApproved": null,
+                     *       "days": "1",
+                     *       "creditedOn": "2026-12-15",
+                     *       "expiresOn": "2027-03-15",
+                     *       "createdAt": "2026-12-14T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CompOffRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listDepartments: {
         readonly parameters: {
             readonly query?: never;
@@ -29840,6 +30018,10 @@ export interface operations {
                      *       "medicalBonus": "3500.00",
                      *       "medicalBonusFreeCare": false,
                      *       "wfhMonthlyCap": null,
+                     *       "compOffEnabled": true,
+                     *       "compOffFullDayMinutes": 480,
+                     *       "compOffHalfDayMinutes": 240,
+                     *       "compOffExpiryDays": 90,
                      *       "source": "Owner decision 2026-12-16",
                      *       "belowMinimum": [],
                      *       "version": "\"1777593600000000\""
@@ -29885,7 +30067,11 @@ export interface operations {
                  *       "bereavementDays": 3,
                  *       "medicalBonus": "3500.00",
                  *       "medicalBonusFreeCare": false,
-                 *       "wfhMonthlyCap": null
+                 *       "wfhMonthlyCap": null,
+                 *       "compOffEnabled": true,
+                 *       "compOffFullDayMinutes": 480,
+                 *       "compOffHalfDayMinutes": 240,
+                 *       "compOffExpiryDays": 90
                  *     }
                  */
                 readonly "application/json": components["schemas"]["LeavePolicyValues"];
@@ -29920,6 +30106,10 @@ export interface operations {
                      *       "medicalBonus": "3500.00",
                      *       "medicalBonusFreeCare": false,
                      *       "wfhMonthlyCap": null,
+                     *       "compOffEnabled": true,
+                     *       "compOffFullDayMinutes": 480,
+                     *       "compOffHalfDayMinutes": 240,
+                     *       "compOffExpiryDays": 90,
                      *       "source": "Company setting",
                      *       "belowMinimum": [],
                      *       "version": "\"1777593600000001\""
@@ -32303,6 +32493,154 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyCompOff: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The setting, the credit and the requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "enabled": true,
+                     *       "fullDayMinutes": 480,
+                     *       "halfDayMinutes": 240,
+                     *       "expiryDays": 90,
+                     *       "available": "1",
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fa",
+                     *           "workDate": "2026-12-13",
+                     *           "reason": "Release support on Sunday",
+                     *           "status": "approved",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-0000000000fb",
+                     *           "decisionComment": null,
+                     *           "workedMinutes": 495,
+                     *           "creditIfApproved": null,
+                     *           "days": "1",
+                     *           "creditedOn": "2026-12-15",
+                     *           "expiresOn": "2027-03-15",
+                     *           "createdAt": "2026-12-14T05:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CompOffList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestCompOff: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "workDate": "2026-12-13",
+                 *       "reason": "Release support on Sunday"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CompOffCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Asked. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "workDate": "2026-12-13",
+                     *       "reason": "Release support on Sunday",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000fb",
+                     *       "decisionComment": null,
+                     *       "workedMinutes": 495,
+                     *       "creditIfApproved": "1",
+                     *       "days": null,
+                     *       "creditedOn": null,
+                     *       "expiresOn": null,
+                     *       "createdAt": "2026-12-14T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CompOffRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyCompOff: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly compOffId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request after withdrawing. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "workDate": "2026-12-13",
+                     *       "reason": "Release support on Sunday",
+                     *       "status": "cancelled",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000fb",
+                     *       "decisionComment": null,
+                     *       "workedMinutes": null,
+                     *       "creditIfApproved": null,
+                     *       "days": null,
+                     *       "creditedOn": null,
+                     *       "expiresOn": null,
+                     *       "createdAt": "2026-12-14T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CompOffRequest"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

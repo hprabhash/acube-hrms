@@ -35,17 +35,21 @@ type policy struct {
 	freeCare, freeCareSet                 bool // Z-29a (s.64): no medical bonus; set: the update gave it
 	wfhCap                                *int
 	updated                               time.Time
+	// Z-30b (D-20 (1)): compensatory off, its full- and half-day worked minutes and its expiry days.
+	compOff                        bool
+	compFull, compHalf, compExpiry int
 }
 
 const policyCols = `leave_law, (carry_forward_cap_shops_act * 2)::int, (carry_forward_cap_osh * 2)::int, encashment_rate, sick_leave_code,
 	sick_paid_on_discharge, maternity_weeks, maternity_weeks_two_children, maternity_weeks_adoption, maternity_eligibility_days,
-	miscarriage_weeks, tubectomy_weeks, pregnancy_illness_months, paternity_days, bereavement_days, medical_bonus::text, wfh_monthly_cap, updated_at, medical_bonus_free_care`
+	miscarriage_weeks, tubectomy_weeks, pregnancy_illness_months, paternity_days, bereavement_days, medical_bonus::text, wfh_monthly_cap, updated_at, medical_bonus_free_care,
+	comp_off_enabled, comp_off_full_minutes, comp_off_half_minutes, comp_off_expiry_days`
 
 func readPolicy(ctx context.Context, tx db.Tx) (policy, error) {
 	var p policy
 	err := tx.QueryRow(ctx, `SELECT `+policyCols+` FROM leave_policy_settings`).Scan(&p.law, &p.capShops, &p.capOSH, &p.encashment, &p.sickCode,
 		&p.sickOnDischarge, &p.maternity, &p.maternityTwo, &p.adoption, &p.eligibility, &p.miscarriage, &p.tubectomy, &p.illnessMonths,
-		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated, &p.freeCare)
+		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated, &p.freeCare, &p.compOff, &p.compFull, &p.compHalf, &p.compExpiry)
 	return p, err
 }
 
@@ -114,6 +118,7 @@ func (h *Handlers) policyOut(ctx context.Context, tx db.Tx) (api.LeavePolicy, ti
 		MaternityEligibilityDays: p.eligibility, MiscarriageWeeks: p.miscarriage, TubectomyWeeks: p.tubectomy,
 		PregnancyIllnessMonths: p.illnessMonths, PaternityDays: p.paternity, BereavementDays: p.bereavement, MedicalBonus: p.bonus,
 		MedicalBonusFreeCare: p.freeCare, WfhMonthlyCap: p.wfhCap, Source: source, BelowMinimum: p.warnings(sick), Version: module.ETag(p.updated),
+		CompOffEnabled: p.compOff, CompOffFullDayMinutes: p.compFull, CompOffHalfDayMinutes: p.compHalf, CompOffExpiryDays: p.compExpiry,
 	}
 	return out, p.updated, nil
 }
@@ -137,7 +142,8 @@ func (h *Handlers) GetLeavePolicy(ctx context.Context, _ api.GetLeavePolicyReque
 
 var bonusPattern = regexp.MustCompile(`^\d{1,7}(\.\d{1,2})?$`)
 
-func checkPolicy(in api.LeavePolicyValues) (policy, error) {
+// checkPolicy checks the values given; cur gives what an optional value left out keeps.
+func checkPolicy(in api.LeavePolicyValues, cur policy) (policy, error) {
 	var p policy
 	if in.LeaveLaw != api.KarnatakaShopsAct && in.LeaveLaw != api.OshCode {
 		return p, module.Invalid("/leaveLaw", "invalid", "Choose the Karnataka Shops Act or the OSH Code.")
@@ -196,6 +202,28 @@ func checkPolicy(in api.LeavePolicyValues) (policy, error) {
 	if in.MedicalBonusFreeCare != nil {
 		p.freeCare, p.freeCareSet = *in.MedicalBonusFreeCare, true
 	}
+	p.compOff, p.compFull, p.compHalf, p.compExpiry = cur.compOff, cur.compFull, cur.compHalf, cur.compExpiry
+	if in.CompOffEnabled != nil {
+		p.compOff = *in.CompOffEnabled
+	}
+	if in.CompOffFullDayMinutes != nil {
+		p.compFull = *in.CompOffFullDayMinutes
+	}
+	if in.CompOffHalfDayMinutes != nil {
+		p.compHalf = *in.CompOffHalfDayMinutes
+	}
+	if in.CompOffExpiryDays != nil {
+		p.compExpiry = *in.CompOffExpiryDays
+	}
+	if p.compFull < 30 || p.compFull > 1440 {
+		return p, module.Invalid("/compOffFullDayMinutes", "invalid", "Enter 30 minutes to 24 hours.")
+	}
+	if p.compHalf < 30 || p.compHalf > p.compFull {
+		return p, module.Invalid("/compOffHalfDayMinutes", "invalid", "Enter at least 30 minutes, and no more than the full day's time.")
+	}
+	if p.compExpiry < 1 || p.compExpiry > 365 {
+		return p, module.Invalid("/compOffExpiryDays", "invalid", "Enter 1 to 365 days.")
+	}
 	return p, nil
 }
 
@@ -213,7 +241,11 @@ func (h *Handlers) UpdateLeavePolicy(ctx context.Context, req api.UpdateLeavePol
 		if err != nil {
 			return err
 		}
-		p, err := checkPolicy(*req.Body)
+		stored, err := readPolicy(ctx, tx)
+		if err != nil {
+			return err
+		}
+		p, err := checkPolicy(*req.Body, stored)
 		if err != nil {
 			return err
 		}
@@ -228,9 +260,11 @@ func (h *Handlers) UpdateLeavePolicy(ctx context.Context, req api.UpdateLeavePol
 			carry_forward_cap_osh = $3::numeric / 2, encashment_rate = $4, sick_leave_code = $5, sick_paid_on_discharge = $6, maternity_weeks = $7,
 			maternity_weeks_two_children = $8, maternity_weeks_adoption = $9, maternity_eligibility_days = $10, miscarriage_weeks = $11,
 			tubectomy_weeks = $12, pregnancy_illness_months = $13, paternity_days = $14, bereavement_days = $15, medical_bonus = $16::numeric,
-			wfh_monthly_cap = $17, medical_bonus_free_care = CASE WHEN $18 THEN $19 ELSE medical_bonus_free_care END`,
+			wfh_monthly_cap = $17, medical_bonus_free_care = CASE WHEN $18 THEN $19 ELSE medical_bonus_free_care END,
+			comp_off_enabled = $20, comp_off_full_minutes = $21, comp_off_half_minutes = $22, comp_off_expiry_days = $23`,
 			p.law, p.capShops, p.capOSH, p.encashment, p.sickCode, p.sickOnDischarge, p.maternity, p.maternityTwo, p.adoption, p.eligibility,
-			p.miscarriage, p.tubectomy, p.illnessMonths, p.paternity, p.bereavement, p.bonus, p.wfhCap, p.freeCareSet, p.freeCare); err != nil {
+			p.miscarriage, p.tubectomy, p.illnessMonths, p.paternity, p.bereavement, p.bonus, p.wfhCap, p.freeCareSet, p.freeCare,
+			p.compOff, p.compFull, p.compHalf, p.compExpiry); err != nil {
 			return err
 		}
 		// Record the version now (the trigger is deferred), so the answer shows its source.

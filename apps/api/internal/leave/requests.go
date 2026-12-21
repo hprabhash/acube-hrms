@@ -179,7 +179,15 @@ func balances(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year i
 		}
 		out = append(out, x)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	co, err := compOffBalance(ctx, tx, employee, year, asOf)
+	if err != nil || co == nil {
+		return out, err
+	}
+	return append(out, *co), nil
 }
 
 func (x balance) available() *int {
@@ -571,7 +579,16 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 		if overlap {
 			return module.Conflict("overlapping_leave", "You already have leave requested or approved on these dates")
 		}
-		if special(kind) {
+		if kind == api.LeaveKindCompOff {
+			// Z-30b (D-20 (1)): the credits that have not expired by the leave's start.
+			left, err := CompOffAvailable(ctx, tx, me, start)
+			if err != nil {
+				return err
+			}
+			if left < n {
+				return module.Conflict("insufficient_balance", fmt.Sprintf("You have %s days of compensatory off to use by then", daysText(left)))
+			}
+		} else if special(kind) {
 			if err := checkSpecial(ctx, tx, me, kind, in, n); err != nil {
 				return err
 			}
@@ -787,12 +804,16 @@ func (h *Handlers) AdjustLeaveBalance(ctx context.Context, req api.AdjustLeaveBa
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('leave:' || $1::text, 0))`, req.EmployeeId); err != nil {
 			return err
 		}
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM leave_types WHERE id = $1)`, in.LeaveTypeId).Scan(&exists); err != nil {
+		var kind *string
+		if err := tx.QueryRow(ctx, `SELECT (SELECT kind FROM leave_types WHERE id = $1)`, in.LeaveTypeId).Scan(&kind); err != nil {
 			return err
 		}
-		if !exists {
+		if kind == nil {
 			return module.Invalid("/leaveTypeId", "invalid", "Choose a leave type.")
+		}
+		// Z-30b (D-20 (1)): compensatory off comes only from approved requests, each with its expiry.
+		if *kind == string(api.LeaveKindCompOff) {
+			return module.Conflict("comp_off_credit", "Compensatory off is credited only by approved requests")
 		}
 		if n < 0 {
 			bs, err := balances(ctx, tx, req.EmployeeId, in.Year)

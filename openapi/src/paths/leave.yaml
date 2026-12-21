@@ -116,6 +116,10 @@ _policyValues: &policyValues
   medicalBonus: "3500.00"
   medicalBonusFreeCare: false
   wfhMonthlyCap: null
+  compOffEnabled: true
+  compOffFullDayMinutes: 480
+  compOffHalfDayMinutes: 240
+  compOffExpiryDays: 90
 _wfhA: &wfhA
   id: 00000000-0000-7000-8000-0000000000f6
   startDate: "2026-12-18"
@@ -126,6 +130,19 @@ _wfhA: &wfhA
   approvalRequestId: 00000000-0000-7000-8000-0000000000f7
   decisionComment: null
   createdAt: "2026-12-16T05:00:00Z"
+_compOffA: &compOffA
+  id: 00000000-0000-7000-8000-0000000000fa
+  workDate: "2026-12-13"
+  reason: Release support on Sunday
+  status: approved
+  approvalRequestId: 00000000-0000-7000-8000-0000000000fb
+  decisionComment: null
+  workedMinutes: 495
+  creditIfApproved: null
+  days: "1"
+  creditedOn: "2026-12-15"
+  expiresOn: "2027-03-15"
+  createdAt: "2026-12-14T05:00:00Z"
 _typeRef: &typeRef
   { id: 00000000-0000-7000-8000-0000000000f1, code: CL, name: Casual leave, paid: true }
 _requestA: &requestA
@@ -917,6 +934,131 @@ me-maternity-benefits:
               medicalBonus: "3500.00"
               medicalBonusPaid: true
               source: Owner decision 2026-12-16 (items 4, 5, 21, 30; F1 to F3); provisional
+
+me-comp-off:
+  get:
+    operationId: listMyCompOff
+    tags: [Leave]
+    summary: My compensatory off
+    description: >-
+      Z-30b (D-20 (1)): the company's setting and numbers, the credit available today (approved,
+      not expired, less compensatory off leave taken or asked for), and the requests, newest first.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The setting, the credit and the requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/CompOffList"
+            example: { enabled: true, fullDayMinutes: 480, halfDayMinutes: 240, expiryDays: 90, available: "1", data: [*compOffA] }
+  post:
+    operationId: requestCompOff
+    tags: [Leave]
+    summary: Ask for compensatory off
+    description: >-
+      Z-30b (D-20 (1)). For a past day (today included) that was the employee's weekly off or a
+      holiday (422 /workDate not_off_day), within the expiry period (422 /workDate too_old), one open
+      request a day (409 already_requested), while the company's setting is on (409 comp_off_off).
+      Goes to the leave approver (approval request type `comp_off.request`), who approves it only if
+      attendance shows at least the half-day time that day; the credit is a full or half day by the
+      worked time at the decision.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: comp_off.requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/CompOffCreate"
+          example: { workDate: "2026-12-13", reason: Release support on Sunday }
+    responses:
+      <<: *self
+      "201":
+        description: Asked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/CompOffRequest"
+            example: { <<: *compOffA, status: pending, workedMinutes: 495, creditIfApproved: "1", days: null, creditedOn: null, expiresOn: null }
+      "409": *r409
+      "422": *r422
+
+me-comp-off-cancel:
+  parameters:
+    - name: compOffId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: cancelMyCompOff
+    tags: [Leave]
+    summary: Withdraw my compensatory off request
+    description: A pending request only; anything else is a 409 not_cancellable (Z-30b).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: comp_off.cancelled
+    responses:
+      <<: *self
+      "200":
+        description: The request after withdrawing.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/CompOffRequest"
+            example: { <<: *compOffA, status: cancelled, workedMinutes: null, days: null, creditedOn: null, expiresOn: null }
+      "404": *r404
+      "409": *r409
+
+leave-comp-off:
+  parameters:
+    - name: compOffId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getCompOff
+    tags: [Leave]
+    summary: A compensatory off request
+    description: >-
+      Z-30b. Visible to the employee, the approvers of its request, and leave.view holders in scope,
+      so an approver sees the day's worked time before deciding.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, team, branch, all]
+      resourceCheck: The caller's own request, one they approve, or one within their leave.view grant; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/CompOffRequest"
+            example: *compOffA
+      "404": *r404
 
 me-work-from-home-cancel:
   parameters:

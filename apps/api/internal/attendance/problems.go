@@ -37,3 +37,7 @@ func (x problem) VisitGetNightConsentResponse(w http.ResponseWriter) error      
 func (x problem) VisitRecordNightConsentResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListMyCompOffResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitRequestCompOffResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitCancelMyCompOffResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitGetCompOffResponse(w http.ResponseWriter) error             { return x.Write(w) }

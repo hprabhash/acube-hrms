@@ -58,6 +58,38 @@ export const getWorkFromHome = (api: ApiClient, id: string) =>
 export const cancelWorkFromHome = (api: ApiClient, id: string) =>
   call<WorkFromHome>(() => api.POST("/me/work-from-home/{requestId}/cancel", { params: { path: { requestId: id } } }));
 
+// ---- Compensatory off (Z-30b; D-20 (1)) ----
+export type CompOff = Schemas["CompOffRequest"];
+export type CompOffList = Schemas["CompOffList"];
+export const myCompOff = (api: ApiClient) => call<CompOffList>(() => api.GET("/me/comp-off"));
+export const askCompOff = (api: ApiClient, body: Schemas["CompOffCreate"]) =>
+  call<CompOff>(() => api.POST("/me/comp-off", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const withdrawCompOff = (api: ApiClient, id: string) =>
+  call<CompOff>(() => api.POST("/me/comp-off/{compOffId}/cancel", { params: { path: { compOffId: id } } }));
+export const getCompOff = (api: ApiClient, id: string) => call<CompOff>(() => api.GET("/comp-off/{compOffId}", { params: { path: { compOffId: id } } }));
+
+/** Worked minutes as people say them: "8 h", "8 h 30 min", "45 min". */
+export function hoursText(m: number): string {
+  if (m < 60) return `${m} min`;
+  return m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+/** "15 Mar 2027" */
+export function dayMonthYear(d: string): string {
+  const p = parts(d);
+  return `${p.d} ${MONTHS[p.m - 1]} ${p.y}`;
+}
+
+/** What the approver reads of a pending request: its recorded time and the credit an approval gives. */
+export function compOffVerdict(c: Pick<CompOff, "workedMinutes" | "creditIfApproved">): string {
+  const m = c.workedMinutes ?? 0;
+  if (m === 0) return "No worked time recorded yet: it cannot be approved";
+  const t = `${hoursText(m)} recorded`;
+  if (c.creditIfApproved === "1") return `${t}: a full day`;
+  if (c.creditIfApproved === "0.5") return `${t}: half a day`;
+  return `${t}: too little to approve`;
+}
+
 // ---- My leave ----
 export const myBalances = async (api: ApiClient, year: number) => {
   const r = await call<{ readonly data: readonly LeaveBalance[] }>(() => api.GET("/me/leave/balances", { params: { query: { year } } }));

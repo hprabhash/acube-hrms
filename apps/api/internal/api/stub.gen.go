@@ -268,6 +268,10 @@ func (Unserved) UpdateClient(context.Context, UpdateClientRequestObject) (Update
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetCompOff(context.Context, GetCompOffRequestObject) (GetCompOffResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListDepartments(context.Context, ListDepartmentsRequestObject) (ListDepartmentsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -941,6 +945,18 @@ func (Unserved) CreateMyChangeRequest(context.Context, CreateMyChangeRequestRequ
 }
 
 func (Unserved) CancelMyChangeRequest(context.Context, CancelMyChangeRequestRequestObject) (CancelMyChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyCompOff(context.Context, ListMyCompOffRequestObject) (ListMyCompOffResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestCompOff(context.Context, RequestCompOffRequestObject) (RequestCompOffResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyCompOff(context.Context, CancelMyCompOffRequestObject) (CancelMyCompOffResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

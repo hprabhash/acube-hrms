@@ -1484,3 +1484,17 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **The file read rule** is SECURITY DEFINER, so it cannot lean on the request's row security. The leave read policy of 00102 is written out in the new branch; the integration test checks the employee, the approver and HR (allowed) and a colleague and another company (refused).
 - **Checked twice:** the API checks the file, status and limit for clear errors, and the database guard checks the same.
 - **Not done here:** HR's leave list and Team leave do not yet show the documents (the approver does). Recorded as part of KL-91's note.
+
+## Z-30b: compensatory off (IMP-297), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Placement:**
+  - The endpoints and the approval hook are in attendance, because the attendance package imports leave.
+  - An init-time hook into leave was considered and rejected; the repository has no precedent for one.
+  - The leave package reads comp_off_requests only by SQL, for the credit arithmetic.
+- **Found in review and fixed before commit:**
+  - An HR adjustment on the comp-off type would have been ignored silently by the credit balance. It is refused now (409 comp_off_credit, tested).
+  - The approver could not see the policy thresholds. creditIfApproved is computed server-side.
+  - The duplicate-ask test reused an Idempotency-Key and got a replay. The test now uses a fresh key, which is the server behaving correctly.
+- **Read with the decider's access:** worked time is read with the decider's access (monthDays under row security). An approver who cannot read the employee's punches, such as a delegate outside the reporting line, would see 0 and be refused. This is recorded in KL-91's note as a limit to review at the owner's acceptance.
+- **Expiry is computed, not swept:** an expired credit stops counting at read time, and nothing is deleted.

@@ -18,6 +18,11 @@ test("my leave", async ({ page }, info) => {
   await expect(main.getByRole("region", { name: "Work from home", exact: true })).toContainText("of 6 days");
   // Z-29b (KL-123): the maternity benefits notice, nursing breaks included.
   await expect(main.getByRole("region", { name: "Maternity benefits" })).toContainText("until your child is 15 months old");
+  // Z-30b (D-20 (1)): compensatory off, its credit to use and each day worked.
+  const co = main.getByRole("region", { name: "Compensatory off", exact: true });
+  await expect(co).toContainText("1.5 days to use");
+  await expect(co).toContainText("8 h 45 min");
+  await expect(co.getByRole("button", { name: "Ask for compensatory off" })).toBeVisible();
   // Z-30a2 (D-20 (2)): the certificate is attached where one is missing, and an attached one opens.
   const requests = main.getByRole("table", { name: "My requests" });
   await expect(requests.getByLabel(/^Attach certificate for /)).toHaveCount(1);

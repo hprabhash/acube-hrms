@@ -16,7 +16,7 @@ import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { closedLine, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { closeYear, getPolicy, listClosings, savePolicy, type LeavePolicy, type LeavePolicyValues, type LeaveYearClosing } from "./leave-client";
-import { POLICY_FIELDS, carryForwardLine, closingProblem, closingTotals, lawLabel, policyProblem } from "./leave-policy-logic";
+import { HOUR_KEYS, POLICY_FIELDS, carryForwardLine, closingProblem, closingTotals, lawLabel, policyProblem } from "./leave-policy-logic";
 
 function Notice({ message, problem }: { message: string | null; problem: string | null }) {
   return (
@@ -52,14 +52,19 @@ type Draft = Record<keyof LeavePolicyValues, string>;
 const READ_ONLY = new Set(["source", "belowMinimum", "version"]);
 
 const toDraft = (p: LeavePolicyValues): Draft =>
-  Object.fromEntries(Object.entries(p).filter(([k]) => !READ_ONLY.has(k)).map(([k, v]) => [k, v == null ? "" : String(v)])) as Draft;
+  Object.fromEntries(
+    Object.entries(p)
+      .filter(([k]) => !READ_ONLY.has(k))
+      .map(([k, v]) => [k, v == null ? "" : HOUR_KEYS.has(k) ? String(Math.round((Number(v) / 60) * 100) / 100) : String(v)]),
+  ) as Draft;
 
 const INT_KEYS = new Set<keyof LeavePolicyValues>(POLICY_FIELDS.filter((f) => !["carryForwardCapShopsAct", "carryForwardCapOsh", "medicalBonus"].includes(f.key)).map((f) => f.key));
 
 function fromDraft(d: Draft): LeavePolicyValues {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(d) as [keyof LeavePolicyValues, string][]) {
-    if (k === "sickPaidOnDischarge" || k === "medicalBonusFreeCare") out[k] = v === "true";
+    if (k === "sickPaidOnDischarge" || k === "medicalBonusFreeCare" || k === "compOffEnabled") out[k] = v === "true";
+    else if (HOUR_KEYS.has(k)) out[k] = Math.round(Number(v) * 60);
     else if (k === "wfhMonthlyCap") out[k] = v.trim() === "" ? null : Number(v);
     else if (INT_KEYS.has(k)) out[k] = Number(v);
     else out[k] = v.trim();
@@ -122,7 +127,7 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
       <div key={f.key} className="grid gap-1">
         <TextField
           label={`${f.label} (${f.unit})`}
-          inputMode={f.key === "medicalBonus" || f.key.startsWith("carry") ? "decimal" : "numeric"}
+          inputMode={f.key === "medicalBonus" || f.key.startsWith("carry") || HOUR_KEYS.has(f.key) ? "decimal" : "numeric"}
           value={d[f.key]}
           disabled={!editable || busy}
           hint={f.hint}
@@ -224,6 +229,22 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
         <fieldset className="grid gap-4" disabled={!editable || busy}>
           <legend className="mb-2 text-[13px] font-semibold text-ac-fg">Work from home</legend>
           <div className="grid gap-4 sm:grid-cols-3">{POLICY_FIELDS.filter((f) => f.group === "wfh").map(field)}</div>
+        </fieldset>
+        <fieldset className="grid gap-4" disabled={!editable || busy}>
+          <legend className="mb-2 text-[13px] font-semibold text-ac-fg">Compensatory off</legend>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <SelectField
+              label="Compensatory off requests"
+              value={d.compOffEnabled}
+              disabled={!editable || busy}
+              onChange={(e) => set("compOffEnabled", e.target.value)}
+              options={[
+                { value: "true", label: "Taken: for a weekly off or holiday worked" },
+                { value: "false", label: "Not taken" },
+              ]}
+            />
+            {POLICY_FIELDS.filter((f) => f.group === "comp").map(field)}
+          </div>
         </fieldset>
       </div>
       {canManage && (

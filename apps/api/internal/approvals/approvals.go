@@ -260,6 +260,8 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return leave.Lock(ctx, tx, id)
 	case leave.WFHRequestType:
 		return leave.LockWFH(ctx, tx, id)
+	case attendance.CompOffRequestType:
+		return attendance.LockCompOff(ctx, tx, id)
 	case attendance.RequestType:
 		return attendance.Lock(ctx, tx, id)
 	case timesheets.RequestType:
@@ -284,6 +286,8 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 		return leave.Settle(ctx, tx, id, approve, comment)
 	case leave.WFHRequestType:
 		return leave.SettleWFH(ctx, tx, id, approve, comment)
+	case attendance.CompOffRequestType:
+		return attendance.SettleCompOff(ctx, tx, id, approve, comment)
 	case attendance.RequestType:
 		return attendance.Settle(ctx, tx, id, approve, comment)
 	case timesheets.RequestType:
@@ -312,6 +316,8 @@ func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_ty
 		n.Type = pick("leave.approved", "leave.rejected")
 	case leave.WFHRequestType:
 		n.Type = pick("wfh.approved", "wfh.rejected") // KL-124
+	case attendance.CompOffRequestType:
+		n.Type = pick("comp_off.approved", "comp_off.rejected") // Z-30b
 	case attendance.RequestType:
 		n.Type = pick("attendance.correction_approved", "attendance.correction_rejected")
 	case timesheets.RequestType:

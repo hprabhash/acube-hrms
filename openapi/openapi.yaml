@@ -9305,6 +9305,10 @@ paths:
                 medicalBonus: "3500.00"
                 medicalBonusFreeCare: false
                 wfhMonthlyCap: null
+                compOffEnabled: true
+                compOffFullDayMinutes: 480
+                compOffHalfDayMinutes: 240
+                compOffExpiryDays: 90
                 source: Owner decision 2026-12-16
                 belowMinimum: []
                 version: '"1777593600000000"'
@@ -9360,6 +9364,10 @@ paths:
               medicalBonus: "3500.00"
               medicalBonusFreeCare: false
               wfhMonthlyCap: null
+              compOffEnabled: true
+              compOffFullDayMinutes: 480
+              compOffHalfDayMinutes: 240
+              compOffExpiryDays: 90
       responses:
         "200":
           description: The policy after the change.
@@ -9391,6 +9399,10 @@ paths:
                 medicalBonus: "3500.00"
                 medicalBonusFreeCare: false
                 wfhMonthlyCap: null
+                compOffEnabled: true
+                compOffFullDayMinutes: 480
+                compOffHalfDayMinutes: 240
+                compOffExpiryDays: 90
                 source: Company setting
                 belowMinimum: []
                 version: '"1777593600000001"'
@@ -9714,6 +9726,231 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/comp-off:
+    get:
+      operationId: listMyCompOff
+      tags:
+        - Leave
+      summary: My compensatory off
+      description: "Z-30b (D-20 (1)): the company's setting and numbers, the credit available today (approved, not expired, less compensatory off leave taken or asked for), and the requests, newest first."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The setting, the credit and the requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompOffList"
+              example:
+                enabled: true
+                fullDayMinutes: 480
+                halfDayMinutes: 240
+                expiryDays: 90
+                available: "1"
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000fa
+                    workDate: "2026-12-13"
+                    reason: Release support on Sunday
+                    status: approved
+                    approvalRequestId: 00000000-0000-7000-8000-0000000000fb
+                    decisionComment: null
+                    workedMinutes: 495
+                    creditIfApproved: null
+                    days: "1"
+                    creditedOn: "2026-12-15"
+                    expiresOn: "2027-03-15"
+                    createdAt: "2026-12-14T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: requestCompOff
+      tags:
+        - Leave
+      summary: Ask for compensatory off
+      description: Z-30b (D-20 (1)). For a past day (today included) that was the employee's weekly off or a holiday (422 /workDate not_off_day), within the expiry period (422 /workDate too_old), one open request a day (409 already_requested), while the company's setting is on (409 comp_off_off). Goes to the leave approver (approval request type `comp_off.request`), who approves it only if attendance shows at least the half-day time that day; the credit is a full or half day by the worked time at the decision.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: comp_off.requested
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompOffCreate"
+            example:
+              workDate: "2026-12-13"
+              reason: Release support on Sunday
+      responses:
+        "201":
+          description: Asked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompOffRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                workDate: "2026-12-13"
+                reason: Release support on Sunday
+                status: pending
+                approvalRequestId: 00000000-0000-7000-8000-0000000000fb
+                decisionComment: null
+                workedMinutes: 495
+                creditIfApproved: "1"
+                days: null
+                creditedOn: null
+                expiresOn: null
+                createdAt: "2026-12-14T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/comp-off/{compOffId}/cancel:
+    parameters:
+      - name: compOffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelMyCompOff
+      tags:
+        - Leave
+      summary: Withdraw my compensatory off request
+      description: A pending request only; anything else is a 409 not_cancellable (Z-30b).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: comp_off.cancelled
+      responses:
+        "200":
+          description: The request after withdrawing.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompOffRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                workDate: "2026-12-13"
+                reason: Release support on Sunday
+                status: cancelled
+                approvalRequestId: 00000000-0000-7000-8000-0000000000fb
+                decisionComment: null
+                workedMinutes: null
+                creditIfApproved: null
+                days: null
+                creditedOn: null
+                expiresOn: null
+                createdAt: "2026-12-14T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /comp-off/{compOffId}:
+    parameters:
+      - name: compOffId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getCompOff
+      tags:
+        - Leave
+      summary: A compensatory off request
+      description: Z-30b. Visible to the employee, the approvers of its request, and leave.view holders in scope, so an approver sees the day's worked time before deciding.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - team
+          - branch
+          - all
+        resourceCheck: The caller's own request, one they approve, or one within their leave.view grant; otherwise 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The request.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompOffRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                workDate: "2026-12-13"
+                reason: Release support on Sunday
+                status: approved
+                approvalRequestId: 00000000-0000-7000-8000-0000000000fb
+                decisionComment: null
+                workedMinutes: 495
+                creditIfApproved: null
+                days: "1"
+                creditedOn: "2026-12-15"
+                expiresOn: "2027-03-15"
+                createdAt: "2026-12-14T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -42993,6 +43230,10 @@ components:
         - medicalBonus
         - medicalBonusFreeCare
         - wfhMonthlyCap
+        - compOffEnabled
+        - compOffFullDayMinutes
+        - compOffHalfDayMinutes
+        - compOffExpiryDays
         - source
         - belowMinimum
         - version
@@ -43069,6 +43310,24 @@ components:
           minimum: 0
           maximum: 31
           description: Work-from-home days a month an employee may request; null for no cap (item 21).
+        compOffEnabled:
+          type: boolean
+          description: "Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value."
+        compOffFullDayMinutes:
+          type: integer
+          minimum: 30
+          maximum: 1440
+          description: Worked time on the day that earns a full day of credit; 480 (8 hours) by default.
+        compOffHalfDayMinutes:
+          type: integer
+          minimum: 30
+          maximum: 1440
+          description: Worked time that earns half a day, at most the full day's; 240 (4 hours) by default.
+        compOffExpiryDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: Days after crediting when an unused credit expires; 90 by default.
         source:
           type: string
           description: Where the values come from (the owner's decision, or a company setting).
@@ -43173,6 +43432,24 @@ components:
           minimum: 0
           maximum: 31
           description: Work-from-home days a month an employee may request; null for no cap (item 21).
+        compOffEnabled:
+          type: boolean
+          description: "Employees may ask for compensatory off for a weekly off or holiday they worked (Z-30b; D-20 (1)). On by default. Optional on update, as are the three below: left out, each keeps its value."
+        compOffFullDayMinutes:
+          type: integer
+          minimum: 30
+          maximum: 1440
+          description: Worked time on the day that earns a full day of credit; 480 (8 hours) by default.
+        compOffHalfDayMinutes:
+          type: integer
+          minimum: 30
+          maximum: 1440
+          description: Worked time that earns half a day, at most the full day's; 240 (4 hours) by default.
+        compOffExpiryDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          description: Days after crediting when an unused credit expires; 90 by default.
     LeaveYearClosingList:
       type: object
       required:
@@ -43410,6 +43687,120 @@ components:
         source:
           type: string
           description: Where the values come from.
+    CompOffRequest:
+      type: object
+      description: Compensatory off asked for a worked weekly off or holiday (Z-30b; D-20 (1)). Approved, it is a credit of `days`, from the day's worked time at the decision, that expires unused on `expiresOn`.
+      required:
+        - id
+        - workDate
+        - reason
+        - status
+        - approvalRequestId
+        - decisionComment
+        - workedMinutes
+        - creditIfApproved
+        - days
+        - creditedOn
+        - expiresOn
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+          description: The weekly off or holiday worked.
+        reason:
+          type: string
+        status:
+          $ref: "#/components/schemas/LeaveRequestStatus"
+        approvalRequestId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        decisionComment:
+          type:
+            - string
+            - "null"
+        workedMinutes:
+          type:
+            - integer
+            - "null"
+          description: "The day's worked time in attendance: as recorded at the decision once decided; while pending, as attendance shows it now, so the approver sees it before deciding."
+        creditIfApproved:
+          type:
+            - string
+            - "null"
+          enum:
+            - "1"
+            - "0.5"
+            - null
+          description: "While pending: the credit an approval now would give by the company's rule and the worked time above; null when it is too little to approve (409 no_attendance) or the request is decided."
+        days:
+          type:
+            - string
+            - "null"
+          enum:
+            - "1"
+            - "0.5"
+            - null
+          description: The credit, once approved.
+        creditedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        expiresOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The credit expires at the end of this day if unused.
+        createdAt:
+          type: string
+          format: date-time
+    CompOffList:
+      type: object
+      required:
+        - enabled
+        - fullDayMinutes
+        - halfDayMinutes
+        - expiryDays
+        - available
+        - data
+      properties:
+        enabled:
+          type: boolean
+          description: The company's setting; when false, no new request is taken.
+        fullDayMinutes:
+          type: integer
+        halfDayMinutes:
+          type: integer
+        expiryDays:
+          type: integer
+        available:
+          $ref: "#/components/schemas/Days"
+        data:
+          type: array
+          description: Newest first, the last 100.
+          items:
+            $ref: "#/components/schemas/CompOffRequest"
+    CompOffCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - workDate
+        - reason
+      properties:
+        workDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
     WorkFromHomeEntry:
       type: object
       description: One work-from-home request with its employee, for managers and HR (KL-124).
@@ -43444,7 +43835,8 @@ components:
         - miscarriage
         - tubectomy
         - pregnancy_illness
-      description: "`regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154)."
+        - comp_off
+      description: "`regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual."
     LeaveAccrual:
       type: string
       enum:

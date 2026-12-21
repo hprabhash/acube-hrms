@@ -7625,3 +7625,42 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - certificateMissing: red by probe.
   - vitest leave-documents.test.tsx: red (no component, no wiring), then 6 green.
   - Playwright leave-pages: "my leave" asserts the attach control and the link (red by probe); the inbox asserts the link. Its listitem count now counts the inbox's own items, because an item may hold a list of documents; the count is unchanged.
+
+## IMP-297: Z-30b, compensatory off, approved only on attendance, credited by the day's worked time, expiring unused; DECIDED
+
+- **Owner decision D-20 (1):** the employee asks for credit for a weekly off or holiday they worked; the approver approves it only if attendance shows work that day; a full day for at least 8 hours, half a day for at least 4; the credit expires after 90 days unused; a company setting, on by default. Every number is a setting.
+- **Provisional choices (recorded, not in D-20):**
+  - The 90 days count from the day the credit is given (the approval), not from the day worked.
+  - A request may be made up to the expiry period after the day worked, for a past day only. An off day means the company's weekly offs or a holiday of the employee's branch calendar, as attendance reads them.
+  - Credits are used earliest-to-expire first. Each covers leave that starts on or before its expiry, and pending leave holds its credit.
+  - An approved credit cannot be withdrawn, and HR cannot adjust the comp-off balance (409 comp_off_credit).
+- **Migration 00169:**
+  - leave_policy_settings gains comp_off_enabled (true), comp_off_full_minutes (480), comp_off_half_minutes (240, at most the full) and comp_off_expiry_days (90).
+  - Table comp_off_requests:
+    - The employee asks; the approver credits (insert and update grants split accordingly).
+    - One open request per day. Approved exactly when days, worked_minutes, credited_on and expires_on are set.
+    - Read rules as work from home's.
+  - Leave kind comp_off, one type per company. Notifications comp_off.approved and comp_off.rejected; audit names comp_off.requested and comp_off.cancelled.
+- **API:**
+  - The comp-off endpoints are in the attendance package (the day's worked time is attendance's, and attendance imports leave):
+    - `GET`/`POST /me/comp-off`, `POST /me/comp-off/{id}/cancel` and `GET /comp-off/{id}`.
+    - The approvals module locks, settles and notifies the approval request type `comp_off.request`.
+    - Approval reads the day's worked time (punches or an approved correction) and refuses with 409 no_attendance below the half-day time.
+    - A pending request shows workedMinutes and creditIfApproved, so the approver sees the outcome before deciding.
+  - The leave package owns the credit arithmetic (leave.CompOffAvailable), the comp-off balance line on My leave's balances, and the comp_off branch of applying for leave (409 insufficient_balance with the days usable by then).
+  - LeavePolicy gains the four settings (optional on update). requestCompOff takes an Idempotency-Key, like requestWorkFromHome, so the contract test's count rose from 63 to 64, with a comment.
+- **Screens:**
+  - My leave › Compensatory off: the credit to use, the rule, each day worked with its recorded time, credit and expiry, Ask for compensatory off, and Withdraw.
+  - Approvals inbox: a Compensatory off tab, each request with its recorded time and the credit an approval gives. Approve and Reject are disabled until its details load; a no_attendance refusal is explained.
+  - Leave policy: a Compensatory off group, set in hours and days; the leave types table and kind list name the kind.
+- **Tests.**
+  - db 188: red before 00169, then green.
+  - Go TestCompOffAllocation (unit).
+  - Integration TestCompOff (attendance):
+    - Red on the policy defaults first, then green; the full-day threshold is red by probe.
+    - Requests: a working day, a future day, a day too old, no employee record, a duplicate, withdrawing pending but not approved, another's request.
+    - Approval: refused without attendance; 5 h gives a half day and 8 h 30 a full day, with expiry at credited + 90; the decision notices.
+    - Credit: expiry, the one comp_off type, no adjustment, applying beyond and within the credit, and the balance line.
+    - Settings: the setting off and new numbers through PUT /leave/policy; the audit.
+  - vitest comp-off.test.tsx: red (no component), then 6 green. A first expectation that a pending row reads "Waiting for approval" was changed to the leave table's "Pending" pill before implementation, for consistency.
+  - Playwright leave-pages "my leave" asserts the section (red by probe).
