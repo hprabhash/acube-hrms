@@ -253,6 +253,19 @@ run-esi-upload:
     x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll_run.esi_upload_exported
+    requestBody:
+      required: false
+      description: >-
+        Optional (Z-28d; KL-155): the reason code for zero working days that payroll chose for each
+        zero row the file would otherwise leave blank (a person with an ESI insurance number and no
+        contribution who did not leave). Leavers get their code from the exit: 2 left service, 3
+        retired, 5 expired, 10 retrenchment. A code for someone without such a row is refused (422
+        not_zero_row), as is a person named twice (422 duplicate).
+      content:
+        application/json:
+          schema:
+            $ref: "../components/statutory-outputs.yaml#/EsiZeroDayReasons"
+          example: { zeroDayReasons: [{ employeeCode: E006, code: "1" }] }
     responses:
       <<: *guarded
       "200":
@@ -294,6 +307,19 @@ run-esi-register:
     x-acube-rate-limit: export
     x-acube-sensitivity: sensitive
     x-acube-audit: payroll_run.esi_register_exported
+    requestBody:
+      required: false
+      description: >-
+        Optional (Z-28d; KL-155): the reason code for zero working days that payroll chose for each
+        zero row the file would otherwise leave blank (a person with an ESI insurance number and no
+        contribution who did not leave). Leavers get their code from the exit: 2 left service, 3
+        retired, 5 expired, 10 retrenchment. A code for someone without such a row is refused (422
+        not_zero_row), as is a person named twice (422 duplicate).
+      content:
+        application/json:
+          schema:
+            $ref: "../components/statutory-outputs.yaml#/EsiZeroDayReasons"
+          example: { zeroDayReasons: [{ employeeCode: E006, code: "1" }] }
     responses:
       <<: *guarded
       "200":

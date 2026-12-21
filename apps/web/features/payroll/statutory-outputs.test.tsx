@@ -277,6 +277,54 @@ describe("StatutoryFilings", () => {
       "ESI upload saved as ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv: 1 insured person.",
     );
   });
+  // Z-28d (KL-155): payroll chooses ESIC's reason code for each zero row the file left blank, and the
+  // file is made again with them.
+  it("makes the ESI upload again with the reasons for zero days chosen", async () => {
+    const user = userEvent.setup();
+    const esi = (warnings: unknown[]) =>
+      file({
+        kind: "esi_upload",
+        fileName: "ESI_upload_2026-11_VERIFY-BEFORE-FILING.csv",
+        mediaType: "text/csv",
+        fileId: "f2",
+        warnings,
+        format: { ...ecrFormat, key: "esic_mc_upload_v1", name: "ESIC monthly contribution upload: the template's six columns", tag: "S" },
+      });
+    const needed = {
+      code: "esi_reason_needed",
+      employeeCode: "E006",
+      message: "Divya D has an ESI insurance number but no contribution this month. Choose the reason code for zero working days.",
+    };
+    const { api, calls } = server((c) =>
+      c.url === "/payroll/runs/r-nov/esi-upload" && c.method === "POST" ? [200, c.body ? esi([]) : esi([needed])] : undefined,
+    );
+    const { container } = render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    const table = await screen.findByRole("table", { name: "Approved payroll runs" });
+    await user.click(within(table).getByRole("button", { name: "ESI upload for November 2026 (download)" }));
+    const reasons = await screen.findByRole("group", { name: "Reasons for zero working days" });
+    const pick = within(reasons).getByLabelText("Reason for E006");
+    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Choose a reason",
+      "0 · Without reason",
+      "1 · On leave",
+      "6 · Non-implemented area",
+      "7 · Compliance by the immediate employer",
+      "8 · Suspension of work",
+      "9 · Strike or lockout",
+      "11 · No work",
+      "12 · Does not belong to this employer",
+      "13 · Duplicate IP",
+    ]);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(reasons).getByRole("button", { name: "Make the ESI upload again" }));
+    expect(within(reasons).getByText("Choose a reason for each person, or leave the file as it is.")).toBeTruthy();
+    await user.selectOptions(pick, "1");
+    await user.click(within(reasons).getByRole("button", { name: "Make the ESI upload again" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/esi-upload")).toHaveLength(2));
+    expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/esi-upload")[1]?.body).toEqual({ zeroDayReasons: [{ employeeCode: "E006", code: "1" }] });
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Reasons for zero working days" })).toBeNull());
+  });
+
   it("drafts Form 130 Part B/C for an employee and tax year", async () => {
     const user = userEvent.setup();
     const { api, calls } = server((c) =>

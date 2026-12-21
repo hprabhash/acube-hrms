@@ -19,11 +19,27 @@ const runPath = {
 } as const;
 
 /** A run's file; the PT register of one branch when branchId is given (Z-28b; D-28 (4)). */
-export const exportRunOutput = (api: ApiClient, runId: string, what: RunOutput, branchId?: string) =>
+export const exportRunOutput = (api: ApiClient, runId: string, what: RunOutput, branchId?: string, reasons?: ZeroDayReason[]) =>
   what === "pt-register" && branchId
     ? call<StatutoryFile>(() => api.POST("/payroll/runs/{runId}/pt-register", { params: { path: { runId }, query: { branchId } } }))
-    : call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } } }));
+    : (what === "esi-upload" || what === "esi-register") && reasons?.length
+      ? call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } }, body: { zeroDayReasons: reasons } }))
+      : call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } } }));
 
+/** ESIC's reason codes for zero working days that payroll chooses (Z-28d; KL-155; S, provisional). */
+export type ZeroDayReason = { employeeCode: string; code: ZeroDayCode };
+export type ZeroDayCode = "0" | "1" | "6" | "7" | "8" | "9" | "11" | "12" | "13";
+export const ZERO_DAY_CODES: [ZeroDayCode, string][] = [
+  ["0", "Without reason"],
+  ["1", "On leave"],
+  ["6", "Non-implemented area"],
+  ["7", "Compliance by the immediate employer"],
+  ["8", "Suspension of work"],
+  ["9", "Strike or lockout"],
+  ["11", "No work"],
+  ["12", "Does not belong to this employer"],
+  ["13", "Duplicate IP"],
+];
 /** One ECR for a wage month across its approved runs, one line per member (Z-28c1; KL-154). */
 export const exportMonthEcr = (api: ApiClient, period: string) =>
   call<StatutoryFile>(() => api.POST("/payroll/ecr-months/{period}", { params: { path: { period } } }));
@@ -69,6 +85,8 @@ export function outputRefusal(code: string | undefined): string {
       return "Statutory files are made from approved payroll runs only. Approve the run first.";
     case "no_pay":
       return "This person has no approved pay in this tax year, so there is nothing to draft.";
+    case "not_zero_row":
+      return "A reason was chosen for someone who has no zero row in this file. Make the file again.";
     case "arrears_in_month":
       return "This run's ECR carries its arrears, as the settings at its approval said, so there is no separate arrear return. File the run's ECR.";
     case "form130_from_2026":

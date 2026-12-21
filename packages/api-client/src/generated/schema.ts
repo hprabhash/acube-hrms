@@ -11232,6 +11232,18 @@ export type components = {
             /** @description At an average daily wage up to this the employee pays no share and the employer still pays theirs (Z-21b; S.O. 6338(E) citing the 1950 Rules r.52). Absent means no exemption. */
             readonly lowDailyWage?: components["schemas"]["Rupees"];
         };
+        /**
+         * @description ESIC's reason codes for zero working days that need no last working day (the monthly contribution template's guidelines, as copied by vendor pages; S, provisional): 0 without reason, 1 on leave, 6 non-implemented area, 7 compliance by the immediate employer, 8 suspension of work, 9 strike or lockout, 11 no work, 12 does not belong to this employer, 13 duplicate IP. The codes that take a last working day (2 left service, 3 retired, 4 out of coverage, 5 expired, 10 retrenchment) come from the exit and are not chosen here; 4 is not offered.
+         * @enum {string}
+         */
+        readonly EsiZeroDayCode: "0" | "1" | "6" | "7" | "8" | "9" | "11" | "12" | "13";
+        readonly EsiZeroDayReason: {
+            readonly code: components["schemas"]["EsiZeroDayCode"];
+            readonly employeeCode: string;
+        };
+        readonly EsiZeroDayReasons: {
+            readonly zeroDayReasons?: readonly components["schemas"]["EsiZeroDayReason"][];
+        };
         /** @description An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers. */
         readonly Exit: components["schemas"]["ExitSummary"] & {
             /** Format: date-time */
@@ -40489,7 +40501,22 @@ export interface operations {
             };
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        /** @description Optional (Z-28d; KL-155): the reason code for zero working days that payroll chose for each zero row the file would otherwise leave blank (a person with an ESI insurance number and no contribution who did not leave). Leavers get their code from the exit: 2 left service, 3 retired, 5 expired, 10 retrenchment. A code for someone without such a row is refused (422 not_zero_row), as is a person named twice (422 duplicate). */
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "zeroDayReasons": [
+                 *         {
+                 *           "employeeCode": "E006",
+                 *           "code": "1"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EsiZeroDayReasons"];
+            };
+        };
         readonly responses: {
             /** @description The register. */
             readonly 200: {
@@ -40562,7 +40589,22 @@ export interface operations {
             };
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        /** @description Optional (Z-28d; KL-155): the reason code for zero working days that payroll chose for each zero row the file would otherwise leave blank (a person with an ESI insurance number and no contribution who did not leave). Leavers get their code from the exit: 2 left service, 3 retired, 5 expired, 10 retrenchment. A code for someone without such a row is refused (422 not_zero_row), as is a person named twice (422 duplicate). */
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "zeroDayReasons": [
+                 *         {
+                 *           "employeeCode": "E006",
+                 *           "code": "1"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EsiZeroDayReasons"];
+            };
+        };
         readonly responses: {
             /** @description The upload file. */
             readonly 200: {

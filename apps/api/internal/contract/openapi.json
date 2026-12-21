@@ -42704,6 +42704,25 @@
     "x-acube-rate-limit": "export",
     "x-acube-sensitivity": "sensitive",
     "x-acube-audit": "payroll_run.esi_upload_exported",
+    "requestBody": {
+     "required": false,
+     "description": "Optional (Z-28d; KL-155): the reason code for zero working days that payroll chose for each zero row the file would otherwise leave blank (a person with an ESI insurance number and no contribution who did not leave). Leavers get their code from the exit: 2 left service, 3 retired, 5 expired, 10 retrenchment. A code for someone without such a row is refused (422 not_zero_row), as is a person named twice (422 duplicate).",
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EsiZeroDayReasons"
+       },
+       "example": {
+        "zeroDayReasons": [
+         {
+          "employeeCode": "E006",
+          "code": "1"
+         }
+        ]
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "The upload file.",
@@ -42820,6 +42839,25 @@
     "x-acube-rate-limit": "export",
     "x-acube-sensitivity": "sensitive",
     "x-acube-audit": "payroll_run.esi_register_exported",
+    "requestBody": {
+     "required": false,
+     "description": "Optional (Z-28d; KL-155): the reason code for zero working days that payroll chose for each zero row the file would otherwise leave blank (a person with an ESI insurance number and no contribution who did not leave). Leavers get their code from the exit: 2 left service, 3 retired, 5 expired, 10 retrenchment. A code for someone without such a row is refused (422 not_zero_row), as is a person named twice (422 duplicate).",
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EsiZeroDayReasons"
+       },
+       "example": {
+        "zeroDayReasons": [
+         {
+          "employeeCode": "E006",
+          "code": "1"
+         }
+        ]
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "description": "The register.",
@@ -75908,6 +75946,52 @@
       "type": "integer",
       "minimum": 0,
       "description": "The statutory_outputs settings version used, the one in force at the run's approval (0 for the Form 130 draft, which reads no setting but its format)."
+     }
+    }
+   },
+   "EsiZeroDayCode": {
+    "type": "string",
+    "enum": [
+     "0",
+     "1",
+     "6",
+     "7",
+     "8",
+     "9",
+     "11",
+     "12",
+     "13"
+    ],
+    "description": "ESIC's reason codes for zero working days that need no last working day (the monthly contribution template's guidelines, as copied by vendor pages; S, provisional): 0 without reason, 1 on leave, 6 non-implemented area, 7 compliance by the immediate employer, 8 suspension of work, 9 strike or lockout, 11 no work, 12 does not belong to this employer, 13 duplicate IP. The codes that take a last working day (2 left service, 3 retired, 4 out of coverage, 5 expired, 10 retrenchment) come from the exit and are not chosen here; 4 is not offered."
+   },
+   "EsiZeroDayReason": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "employeeCode",
+     "code"
+    ],
+    "properties": {
+     "employeeCode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+     },
+     "code": {
+      "$ref": "#/components/schemas/EsiZeroDayCode"
+     }
+    }
+   },
+   "EsiZeroDayReasons": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "zeroDayReasons": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+       "$ref": "#/components/schemas/EsiZeroDayReason"
+      }
      }
     }
    },

@@ -108,6 +108,9 @@ type Member struct {
 	Exited                       *time.Time
 	// ExitReason is ESIC's reason code for the exit (Z-27d, ESIExitReason); empty reads as 2.
 	ExitReason string
+	// ZeroReason is the reason code for zero working days payroll chose for a zero row of someone who
+	// did not leave (Z-28d; ChoosableZeroDayCode); empty leaves it blank, with a warning.
+	ZeroReason string
 	// ExitRow: not in this run; a leaver paid in the month before, whose zero row reports the exit here.
 	ExitRow bool
 	// NoSalary: the run had no salary for this person (nothing paid).
@@ -304,8 +307,35 @@ func ESIExitReason(separation string) string {
 		return "3"
 	case "death":
 		return "5"
+	case "retrenchment": // Z-28d: a termination payroll recorded as a retrenchment in the settlement
+		return "10"
 	}
 	return "2"
+}
+
+// ChoosableZeroDayCode says whether payroll may choose the code for a zero row (Z-28d; KL-155): ESIC's
+// codes that need no last working day (0 without reason, 1 on leave, 6 non-implemented area, 7
+// compliance by the immediate employer, 8 suspension of work, 9 strike or lockout, 11 no work, 12 does
+// not belong to this employer, 13 duplicate IP). The codes of an exit (2, 3, 5, 10) come from the exit;
+// 4 (out of coverage) is not offered (PAYROLL_STATUTORY_SOURCES section 12, S).
+func ChoosableZeroDayCode(c string) bool {
+	switch c {
+	case "0", "1", "6", "7", "8", "9", "11", "12", "13":
+		return true
+	}
+	return false
+}
+
+// OpenZeroRows are the employee codes of the zero rows whose reason payroll chooses: an ESI insurance
+// number, no contribution and no exit in the file.
+func OpenZeroRows(period time.Time, members []Member) map[string]bool {
+	out := map[string]bool{}
+	for _, r := range esiRows(period, members) {
+		if r.zero && r.last == "" && r.m.ESIIP != "" {
+			out[r.m.Code] = true
+		}
+	}
+	return out
 }
 
 func esiRows(period time.Time, members []Member) []esiRow {
@@ -327,7 +357,7 @@ func esiRows(period time.Time, members []Member) []esiRow {
 		} else if r.zero && m.Exited != nil && !m.Exited.Before(period) && !m.Exited.After(end) {
 			r.reason, r.last = reason, m.Exited.Format("02/01/2006")
 		} else if r.zero {
-			r.reason = ""
+			r.reason = m.ZeroReason // Z-28d: payroll's choice, else blank
 		}
 		out = append(out, r)
 	}
@@ -336,7 +366,7 @@ func esiRows(period time.Time, members []Member) []esiRow {
 
 func reasonWarning(m Member) Warning {
 	return Warning{Code: "esi_reason_needed", EmployeeCode: m.Code,
-		Message: m.Name + " has an ESI insurance number but no contribution this month. Choose the reason code for zero working days in the ESIC portal before upload."}
+		Message: m.Name + " has an ESI insurance number but no contribution this month. Choose the reason code for zero working days and make the file again, or choose it in the ESIC portal before upload."}
 }
 
 // ESIUpload writes the month's rows in the six columns of the ESIC monthly contribution template (IMP-191,

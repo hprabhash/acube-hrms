@@ -7488,3 +7488,19 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Integration: TestTheArrearReturnCarriesThePFOnArrears, seen red with the month's return keeping the arrears.
   - vitest: four tests, red first.
   - Two format-count assertions changed from 5 to 6, each with a comment.
+
+## IMP-290: Z-28d, ESIC's reason codes for zero working days; DECIDED
+
+- **Owner decisions D-10 and D-14 (5); KL-155.** Sources: PAYROLL_STATUTORY_SOURCES section 12 (S). No ESIC page was found on 2026-12-21; the codes come from vendor copies of the template's guidelines and from an older template copy.
+- **Retrenchment.** A termination recorded as a retrenchment in its settlement (Z-27c) is code 10. Migration 00163 changes `app.payroll_run_esi_exits` so it gives the separation type `retrenchment` for such an exit.
+- **Zero rows of people who did not leave.** Payroll chooses the code when it makes the ESI upload or register: an optional body `{zeroDayReasons: [{employeeCode, code}]}`.
+  - The codes that may be chosen are 0, 1, 6, 7, 8, 9, 11, 12 and 13: those that take no last working day.
+  - The exit codes (2, 3, 5, 10) come from the exit. Code 4 (out of coverage) is not offered, since an older guide lists it among the codes that take a date.
+  - A code for anyone without such a row is refused (422 `not_zero_row`), as is a person named twice (422 `duplicate`).
+  - Nothing is stored. The chosen codes are in the file, which is a private export.
+- **Screen.** After an ESI file with zero rows left blank, "Reasons for zero working days" offers a select for each person and "Make the ESI upload again".
+- **Not in it.** The chosen codes are not in the export's audit details (the audit records the export, its rows and its format).
+- **Tests.**
+  - filings: TestESIZeroDayReasons (red: undefined).
+  - Integration: TestTheESIFileTakesTheReasonsForZeroDays, green at once and seen red with the handler ignoring the body; its retrenchment row needs 00163.
+  - vitest: "makes the ESI upload again with the reasons for zero days chosen" (red, then green).

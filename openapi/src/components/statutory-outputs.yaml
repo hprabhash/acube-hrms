@@ -105,6 +105,36 @@ StatutoryWarning:
       type: string
     message:
       type: string
+EsiZeroDayReasons:
+  type: object
+  additionalProperties: false
+  properties:
+    zeroDayReasons:
+      type: array
+      maxItems: 1000
+      items:
+        $ref: "#/EsiZeroDayReason"
+EsiZeroDayReason:
+  type: object
+  additionalProperties: false
+  required: [employeeCode, code]
+  properties:
+    employeeCode:
+      type: string
+      minLength: 1
+      maxLength: 40
+    code:
+      $ref: "#/EsiZeroDayCode"
+EsiZeroDayCode:
+  type: string
+  enum: ["0", "1", "6", "7", "8", "9", "11", "12", "13"]
+  description: >-
+    ESIC's reason codes for zero working days that need no last working day (the monthly contribution
+    template's guidelines, as copied by vendor pages; S, provisional): 0 without reason, 1 on leave, 6
+    non-implemented area, 7 compliance by the immediate employer, 8 suspension of work, 9 strike or
+    lockout, 11 no work, 12 does not belong to this employer, 13 duplicate IP. The codes that take a last
+    working day (2 left service, 3 retired, 4 out of coverage, 5 expired, 10 retrenchment) come from the
+    exit and are not chosen here; 4 is not offered.
 Form130DraftRequest:
   type: object
   additionalProperties: false

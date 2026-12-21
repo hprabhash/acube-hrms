@@ -1419,3 +1419,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **The month return with arrears apart.** It subtracts the split from the line's PF figures. NCP days and gross are unchanged; EPFO's month line carries gross as paid.
 - **The arrear return without a split.** A setting of `separate` with lines computed before 00162 gives an empty file, not an error. This is recorded in IMP-289.
 - **Order of fields.** The arrear file puts the employer's share before the pension contribution, unlike the month's line (EPS, then ER). This follows EPFO's list as read (P), and the test pins it.
+
+## Z-28d: ESI reason codes (IMP-290), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **00163** replaces the function with the same signature. Its grants stay (CREATE OR REPLACE keeps them). The Down restores the 00152 body. The catalogue test passed without a change.
+- **Choosable codes** are checked twice, by the contract's enum and in the handler, so a code never reaches the file unchecked.
+- **The members slice** is a clone (`esiMembers`), so setting `ZeroReason` never changes the run's loaded members for another output.
+- **Retrenchment** is read from any settlement of the case. A settlement withdrawn and recreated keeps its row, which matches Z-27c's reading.

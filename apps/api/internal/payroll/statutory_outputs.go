@@ -397,6 +397,37 @@ func (r approvedRun) esiMembers() []filings.Member {
 	return append(slices.Clone(r.members), r.esiExits...)
 }
 
+// withZeroReasons are the ESI file's members with the reason codes payroll chose for zero rows of
+// people who did not leave (Z-28d; KL-155). A code for anyone else is refused (not_zero_row), as is a
+// person named twice; the codes themselves are the contract's enum, checked again here.
+func (r approvedRun) withZeroReasons(body *api.EsiZeroDayReasons) ([]filings.Member, error) {
+	m := r.esiMembers()
+	if body == nil || body.ZeroDayReasons == nil {
+		return m, nil
+	}
+	open := filings.OpenZeroRows(r.period, m)
+	chosen := map[string]string{}
+	for i, x := range *body.ZeroDayReasons {
+		at := "/zeroDayReasons/" + strconv.Itoa(i)
+		if !filings.ChoosableZeroDayCode(string(x.Code)) {
+			return nil, module.Invalid(at+"/code", "enum", "Choose one of ESIC's codes that need no last working day.")
+		}
+		if !open[x.EmployeeCode] {
+			return nil, module.Invalid(at+"/employeeCode", "not_zero_row", "This person has no zero row without a reason in the file.")
+		}
+		if _, twice := chosen[x.EmployeeCode]; twice {
+			return nil, module.Invalid(at+"/employeeCode", "duplicate", "This person is named twice.")
+		}
+		chosen[x.EmployeeCode] = string(x.Code)
+	}
+	for i := range m {
+		if c, ok := chosen[m[i].Code]; ok {
+			m[i].ZeroReason = c
+		}
+	}
+	return m, nil
+}
+
 // runOutput loads the run, writes one output and audits it.
 func (h *Handlers) runOutput(ctx context.Context, id openapi_types.UUID, kind api.StatutoryFileKind, action string,
 	write func(tx db.Tx, r approvedRun) (filings.File, error)) (api.StatutoryFile, error) {
@@ -565,7 +596,11 @@ func (h *Handlers) ExportPayrollMonthEcr(ctx context.Context, req api.ExportPayr
 // ExportPayrollEsiRegister is the run's ESI register.
 func (h *Handlers) ExportPayrollEsiRegister(ctx context.Context, req api.ExportPayrollEsiRegisterRequestObject) (api.ExportPayrollEsiRegisterResponseObject, error) {
 	out, err := h.runOutput(ctx, req.RunId, api.EsiRegister, "payroll_run.esi_register_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
-		return filings.ESIRegister(r.period, issuer(r.details), r.esiMembers())
+		m, err := r.withZeroReasons(req.Body)
+		if err != nil {
+			return filings.File{}, err
+		}
+		return filings.ESIRegister(r.period, issuer(r.details), m)
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err
@@ -576,7 +611,11 @@ func (h *Handlers) ExportPayrollEsiRegister(ctx context.Context, req api.ExportP
 // ExportPayrollEsiUpload is the run's ESI upload: the six columns of the ESIC template (IMP-191, S1).
 func (h *Handlers) ExportPayrollEsiUpload(ctx context.Context, req api.ExportPayrollEsiUploadRequestObject) (api.ExportPayrollEsiUploadResponseObject, error) {
 	out, err := h.runOutput(ctx, req.RunId, api.EsiUpload, "payroll_run.esi_upload_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
-		return filings.ESIUpload(r.period, r.esiMembers())
+		m, err := r.withZeroReasons(req.Body)
+		if err != nil {
+			return filings.File{}, err
+		}
+		return filings.ESIUpload(r.period, m)
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err

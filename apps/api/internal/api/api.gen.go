@@ -1584,6 +1584,45 @@ func (e ErasureRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for EsiZeroDayCode.
+const (
+	N0  EsiZeroDayCode = "0"
+	N1  EsiZeroDayCode = "1"
+	N11 EsiZeroDayCode = "11"
+	N12 EsiZeroDayCode = "12"
+	N13 EsiZeroDayCode = "13"
+	N6  EsiZeroDayCode = "6"
+	N7  EsiZeroDayCode = "7"
+	N8  EsiZeroDayCode = "8"
+	N9  EsiZeroDayCode = "9"
+)
+
+// Valid indicates whether the value is a known member of the EsiZeroDayCode enum.
+func (e EsiZeroDayCode) Valid() bool {
+	switch e {
+	case N0:
+		return true
+	case N1:
+		return true
+	case N11:
+		return true
+	case N12:
+		return true
+	case N13:
+		return true
+	case N6:
+		return true
+	case N7:
+		return true
+	case N8:
+		return true
+	case N9:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExitClearanceState.
 const (
 	ExitClearanceStateCleared ExitClearanceState = "cleared"
@@ -8282,6 +8321,21 @@ type EsiRule struct {
 
 	// LowDailyWage At an average daily wage up to this the employee pays no share and the employer still pays theirs (Z-21b; S.O. 6338(E) citing the 1950 Rules r.52). Absent means no exemption.
 	LowDailyWage *Rupees `json:"lowDailyWage,omitempty"`
+}
+
+// EsiZeroDayCode ESIC's reason codes for zero working days that need no last working day (the monthly contribution template's guidelines, as copied by vendor pages; S, provisional): 0 without reason, 1 on leave, 6 non-implemented area, 7 compliance by the immediate employer, 8 suspension of work, 9 strike or lockout, 11 no work, 12 does not belong to this employer, 13 duplicate IP. The codes that take a last working day (2 left service, 3 retired, 4 out of coverage, 5 expired, 10 retrenchment) come from the exit and are not chosen here; 4 is not offered.
+type EsiZeroDayCode string
+
+// EsiZeroDayReason defines model for EsiZeroDayReason.
+type EsiZeroDayReason struct {
+	// Code ESIC's reason codes for zero working days that need no last working day (the monthly contribution template's guidelines, as copied by vendor pages; S, provisional): 0 without reason, 1 on leave, 6 non-implemented area, 7 compliance by the immediate employer, 8 suspension of work, 9 strike or lockout, 11 no work, 12 does not belong to this employer, 13 duplicate IP. The codes that take a last working day (2 left service, 3 retired, 4 out of coverage, 5 expired, 10 retrenchment) come from the exit and are not chosen here; 4 is not offered.
+	Code         EsiZeroDayCode `json:"code"`
+	EmployeeCode string         `json:"employeeCode"`
+}
+
+// EsiZeroDayReasons defines model for EsiZeroDayReasons.
+type EsiZeroDayReasons struct {
+	ZeroDayReasons *[]EsiZeroDayReason `json:"zeroDayReasons,omitempty"`
 }
 
 // Exit An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers.
@@ -17844,6 +17898,12 @@ type ExportPayrollReportJSONRequestBody = PayrollReportExportRequest
 
 // CreatePayrollRunJSONRequestBody defines body for CreatePayrollRun for application/json ContentType.
 type CreatePayrollRunJSONRequestBody = PayrollRunCreate
+
+// ExportPayrollEsiRegisterJSONRequestBody defines body for ExportPayrollEsiRegister for application/json ContentType.
+type ExportPayrollEsiRegisterJSONRequestBody = EsiZeroDayReasons
+
+// ExportPayrollEsiUploadJSONRequestBody defines body for ExportPayrollEsiUpload for application/json ContentType.
+type ExportPayrollEsiUploadJSONRequestBody = EsiZeroDayReasons
 
 // HoldPayrollRunSalaryJSONRequestBody defines body for HoldPayrollRunSalary for application/json ContentType.
 type HoldPayrollRunSalaryJSONRequestBody = SalaryHoldWrite
@@ -115167,6 +115227,7 @@ func (response ExportPayrollEcrdefaultApplicationProblemPlusJSONResponse) VisitE
 
 type ExportPayrollEsiRegisterRequestObject struct {
 	RunId openapi_types.UUID `json:"runId"`
+	Body  *ExportPayrollEsiRegisterJSONRequestBody
 }
 
 type ExportPayrollEsiRegisterResponseObject interface {
@@ -115409,6 +115470,7 @@ func (response ExportPayrollEsiRegisterdefaultApplicationProblemPlusJSONResponse
 
 type ExportPayrollEsiUploadRequestObject struct {
 	RunId openapi_types.UUID `json:"runId"`
+	Body  *ExportPayrollEsiUploadJSONRequestBody
 }
 
 type ExportPayrollEsiUploadResponseObject interface {
@@ -160330,6 +160392,16 @@ func (sh *strictHandler) ExportPayrollEsiRegister(w http.ResponseWriter, r *http
 
 	request.RunId = runId
 
+	var body ExportPayrollEsiRegisterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ExportPayrollEsiRegister(ctx, request.(ExportPayrollEsiRegisterRequestObject))
 	}
@@ -160355,6 +160427,16 @@ func (sh *strictHandler) ExportPayrollEsiUpload(w http.ResponseWriter, r *http.R
 	var request ExportPayrollEsiUploadRequestObject
 
 	request.RunId = runId
+
+	var body ExportPayrollEsiUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ExportPayrollEsiUpload(ctx, request.(ExportPayrollEsiUploadRequestObject))

@@ -48,6 +48,10 @@ import {
   saveStatutoryOutputSettings,
   savedLine,
   type RunOutput,
+  type ZeroDayCode,
+  type ZeroDayReason,
+  ZERO_DAY_CODES,
+  OUTPUT_WORDS,
   type StatutoryFile,
   type StatutoryOutputSettings,
 } from "./statutory-outputs-client";
@@ -95,7 +99,18 @@ function VerifyNote() {
 }
 
 /** What the last file holds: the words, its warnings, its format and source. */
-function LastFile({ file, onDownload }: { file: StatutoryFile; onDownload: () => void }) {
+function LastFile({
+  file,
+  onDownload,
+  busy,
+  onReasons,
+}: {
+  file: StatutoryFile;
+  onDownload: () => void;
+  busy: boolean;
+  onReasons?: (reasons: ZeroDayReason[]) => void;
+}) {
+  const needed = file.warnings.filter((w) => w.code === "esi_reason_needed");
   return (
     <section aria-labelledby="last-file-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
       <h2 id="last-file-h" className="text-[15px] font-semibold text-ac-fg">
@@ -131,11 +146,63 @@ function LastFile({ file, onDownload }: { file: StatutoryFile; onDownload: () =>
           </ul>
         </div>
       )}
+      {onReasons && needed.length > 0 && (
+        <ZeroDayReasons key={file.fileName + needed.map((w) => w.employeeCode).join()} people={needed.map((w) => w.employeeCode)} busy={busy} word={OUTPUT_WORDS[file.kind]} onSubmit={onReasons} />
+      )}
       <FormatFacts format={file.format} />
     </section>
   );
 }
 
+/** Z-28d (KL-155): ESIC's reason code for each zero row the file left blank; the file is made again. */
+function ZeroDayReasons({
+  people,
+  busy,
+  word,
+  onSubmit,
+}: {
+  people: string[];
+  busy: boolean;
+  word: string;
+  onSubmit: (reasons: ZeroDayReason[]) => void;
+}) {
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [missing, setMissing] = useState(false);
+  return (
+    <fieldset className="grid gap-3 rounded-lg border border-ac-border px-4 py-3">
+      <legend className="px-1 text-[13px] font-semibold text-ac-fg">Reasons for zero working days</legend>
+      <p className="text-[12.5px] text-ac-muted">
+        ESIC&apos;s codes from its contribution template (provisional). Leavers get theirs from the exit.
+      </p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {people.map((code) => (
+          <SelectField
+            key={code}
+            label={`Reason for ${code}`}
+            value={chosen[code] ?? ""}
+            onChange={(e) => setChosen((c) => ({ ...c, [code]: e.target.value }))}
+            options={[{ value: "", label: "Choose a reason" }, ...ZERO_DAY_CODES.map(([value, label]) => ({ value, label: `${value} · ${label}` }))]}
+          />
+        ))}
+      </div>
+      {missing && <p role="alert" className="text-[12.5px] text-ac-error">Choose a reason for each person, or leave the file as it is.</p>}
+      <div>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={busy}
+          onClick={() => {
+            if (people.some((p) => !chosen[p])) return setMissing(true);
+            setMissing(false);
+            onSubmit(people.map((p) => ({ employeeCode: p, code: chosen[p] as ZeroDayCode })));
+          }}
+        >
+          Make the {word} again
+        </button>
+      </div>
+    </fieldset>
+  );
+}
 
 /** A format with its source and, since D-10, whether the company's payroll adviser confirmed it. */
 export function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
@@ -178,6 +245,8 @@ export function StatutoryFilings({
   const [ecrMonth, setEcrMonth] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<StatutoryFile | null>(null);
+  // Z-28d: the run and file the last ESI file came from, to make it again with reasons for zero days.
+  const [lastRun, setLastRun] = useState<{ run: PayrollRun; what: RunOutput; word: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   // D-08: the file is a private export file of the caller's, opened through a 5-minute link.
@@ -199,11 +268,12 @@ export function StatutoryFilings({
     await open(r.data);
   }
 
-  async function runOutput(run: PayrollRun, what: RunOutput, word: string) {
+  async function runOutput(run: PayrollRun, what: RunOutput, word: string, reasons?: ZeroDayReason[]) {
     setBusy(`${run.id}:${what}`);
     setProblem(null);
-    const r = await exportRunOutput(api, run.id, what, what === "pt-register" ? ptBranch || undefined : undefined);
+    const r = await exportRunOutput(api, run.id, what, what === "pt-register" ? ptBranch || undefined : undefined, reasons);
     setBusy(null);
+    setLastRun({ run, what, word });
     await keep(r, word);
   }
 
@@ -235,7 +305,18 @@ export function StatutoryFilings({
           {problem}
         </p>
       )}
-      {last && <LastFile file={last} onDownload={() => void open(last)} />}
+      {last && (
+        <LastFile
+          file={last}
+          onDownload={() => void open(last)}
+          busy={busy !== null}
+          onReasons={
+            lastRun && (lastRun.what === "esi-upload" || lastRun.what === "esi-register")
+              ? (reasons) => void runOutput(lastRun.run, lastRun.what, lastRun.word, reasons)
+              : undefined
+          }
+        />
+      )}
       {!canExport && (
         <p className="rounded-lg border border-ac-border bg-ac-surface px-4 py-3 text-[13px] text-ac-fg">
           Making these files needs the statutory files export permission. Ask an administrator.
