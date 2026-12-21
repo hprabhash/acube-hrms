@@ -199,3 +199,4 @@ Not applied: the notice forfeiture of Telangana's Explanation (2), the minimum w
 - **Not modelled.** Holidays, government deductors and TCS.
 - **The run screen's deposit dates** (section 9, IMP-079) are fixed in code with the same values and do not read this family yet.
 - Full note: STATUTORY_RESEARCH_2026-12-21_FILING_DUE.md.
+- **The LWF register** (Z-28f, IMP-292; format lwf_register_v1, S, provisional) prints this date for the state of the payroll settings; no state's prescribed LWF return was read.

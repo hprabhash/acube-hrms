@@ -8,7 +8,7 @@ import { exportRefusal } from "@/features/files/export-messages";
 
 export type StatutoryFile = Schemas["StatutoryFile"];
 export type StatutoryOutputSettings = Schemas["StatutoryOutputSettings"];
-export type RunOutput = "ecr" | "arrear-ecr" | "esi-upload" | "esi-register" | "pt-register";
+export type RunOutput = "ecr" | "arrear-ecr" | "esi-upload" | "esi-register" | "pt-register" | "lwf-register";
 
 const runPath = {
   ecr: "/payroll/runs/{runId}/ecr",
@@ -16,6 +16,7 @@ const runPath = {
   "esi-upload": "/payroll/runs/{runId}/esi-upload",
   "esi-register": "/payroll/runs/{runId}/esi-register",
   "pt-register": "/payroll/runs/{runId}/pt-register",
+  "lwf-register": "/payroll/runs/{runId}/lwf-register",
 } as const;
 
 /** A run's file; the PT register of one branch when branchId is given (Z-28b; D-28 (4)). */
@@ -58,6 +59,7 @@ export const OUTPUT_WORDS: Record<StatutoryFile["kind"], string> = {
   esi_upload: "ESI upload",
   esi_register: "ESI contribution register",
   pt_register: "PT register",
+  lwf_register: "LWF register",
   form130_draft: "Form 130 Part B/C draft",
 };
 
@@ -67,6 +69,7 @@ const ROW_WORDS: Record<StatutoryFile["kind"], [string, string]> = {
   esi_upload: ["insured person", "insured people"],
   esi_register: ["employee", "employees"],
   pt_register: ["employee", "employees"],
+  lwf_register: ["employee", "employees"],
   form130_draft: ["employee", "employees"],
 };
 
@@ -87,6 +90,8 @@ export function outputRefusal(code: string | undefined): string {
       return "This person has no approved pay in this tax year, so there is nothing to draft.";
     case "not_zero_row":
       return "A reason was chosen for someone who has no zero row in this file. Make the file again.";
+    case "no_lwf":
+      return "This run deducted no Labour Welfare Fund, so there is no LWF register to make.";
     case "arrears_in_month":
       return "This run's ECR carries its arrears, as the settings at its approval said, so there is no separate arrear return. File the run's ECR.";
     case "form130_from_2026":

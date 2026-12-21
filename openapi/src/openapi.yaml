@@ -715,6 +715,8 @@ paths:
     $ref: paths/statutory-outputs.yaml#/run-ecr
   /payroll/runs/{runId}/arrear-ecr:
     $ref: paths/statutory-outputs.yaml#/run-arrear-ecr
+  /payroll/runs/{runId}/lwf-register:
+    $ref: paths/statutory-outputs.yaml#/run-lwf-register
   /payroll/filings:
     $ref: paths/statutory-outputs.yaml#/filings
   /payroll/filings/{kind}/{period}:

@@ -74,6 +74,7 @@ const RUN_OUTPUTS: [RunOutput, string][] = [
   ["esi-upload", "ESI upload"],
   ["esi-register", "ESI contribution register"],
   ["pt-register", "PT register"],
+  ["lwf-register", "LWF register"], // Z-28f (KL-157)
 ];
 
 function VerifyNote() {

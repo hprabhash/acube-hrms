@@ -69,7 +69,9 @@ describe("A claim type's bill threshold (Z-26c)", () => {
         ];
       if (c.method === "GET" && c.url === "/team/reimbursements") return [200, { waiting: 0, waitingTotal: "0.00", claims: [] }];
       if (c.method === "GET" && c.url === "/me/assignments") return [200, { data: [], page: { limit: 100, nextCursor: null } }];
-      if (c.method === "POST") return [201, {}];
+      // The created claim's value and approver feed the success message; an empty body threw after the
+      // test ended (an unhandled rejection in the cp8 full run).
+      if (c.method === "POST") return [201, { value: "1500.00", approver: null }];
       return [404];
     });
     render(<MyReimbursements api={f.api} />);

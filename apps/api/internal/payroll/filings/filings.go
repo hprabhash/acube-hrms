@@ -85,6 +85,7 @@ var (
 // Issuer is the company's legal details as the run's approval recorded them (IMP-174); empty prints as "Not set".
 type Issuer struct {
 	LegalName, PAN, TAN, EPFCode, ESICode, PTRegistration string
+	LWFRegistration                                       string // Z-28f
 	Address                                               []string
 }
 
@@ -103,7 +104,8 @@ type Member struct {
 	// EPSGovtWages is the base of the Central Government's 1.16% (IMP-187), for the ECR's totals only.
 	EPSGovtWages                 statutory.Paise
 	ESIEmployee, ESIEmployer, PT statutory.Paise
-	PaidTenths, LOPTenths        int64 // days in tenths, half days at most
+	LWFEmployee, LWFEmployer     statutory.Paise // Z-28f
+	PaidTenths, LOPTenths        int64           // days in tenths, half days at most
 	Joined                       time.Time
 	Exited                       *time.Time
 	// ExitReason is ESIC's reason code for the exit (Z-27d, ESIExitReason); empty reads as 2.

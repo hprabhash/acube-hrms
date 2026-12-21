@@ -6333,6 +6333,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/lwf-register": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * The Labour Welfare Fund register of a payroll run
+         * @description A CSV of everyone the run deducted Labour Welfare Fund from (Z-28f; KL-157), with their gross, the employee's and the employer's contributions and the totals, the company's LWF registration and state (payroll settings), and the due date the statutory rule family filing_due gives for the state (Not set where it gives none). A register for checking and for the state's portal, not the state's prescribed return. An approved or paid run only (409 not_approved); a run that deducted no LWF is 409 no_lwf. Marked "Verify before filing"; provisional. Audited. The file is a private export file of the caller's (owner decision D-08): it needs payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows it is refused (422, field error too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
+         */
+        readonly post: operations["exportPayrollLwfRegister"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs/{runId}/pt-register": {
         readonly parameters: {
             readonly query?: {
@@ -6745,7 +6767,7 @@ export type paths = {
             readonly header?: never;
             readonly path: {
                 /** @description The format's key, as the statutory output settings list it. */
-                readonly format: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+                readonly format: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "lwf_register_v1" | "form130_bc_draft_v1";
             };
             readonly cookie?: never;
         };
@@ -15834,7 +15856,7 @@ export type components = {
             /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
             readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
             /** @enum {string} */
-            readonly kind: "ecr" | "arrear_ecr" | "esi_upload" | "esi_register" | "pt_register" | "form130_draft";
+            readonly kind: "ecr" | "arrear_ecr" | "esi_upload" | "esi_register" | "pt_register" | "lwf_register" | "form130_draft";
             /** @enum {string} */
             readonly mediaType: "text/plain" | "text/csv" | "application/pdf";
             /** @description "Verify before filing" and why. */
@@ -15897,7 +15919,7 @@ export type components = {
             /** @description Who confirmed the format for the company and when; null while it awaits the adviser. */
             readonly confirmation: components["schemas"]["StatutoryRuleConfirmation"] | null;
             /** @enum {string} */
-            readonly key: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+            readonly key: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "lwf_register_v1" | "form130_bc_draft_v1";
             readonly name: string;
             /** @description True until the company's payroll adviser confirms the format (D-10): owner-approved, awaiting adviser confirmation. */
             readonly provisional: boolean;
@@ -41514,6 +41536,79 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportPayrollLwfRegister: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The register. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "lwf_register",
+                     *       "fileName": "LWF_register_KA_2026-12_VERIFY-BEFORE-FILING.csv",
+                     *       "mediaType": "text/csv",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "lwf_register_v1",
+                     *         "name": "Labour Welfare Fund contribution register (not the state's return)",
+                     *         "source": "This product's register: the contributions the run deducted under the state's LWF rule",
+                     *         "tag": "S",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the state's prescribed return form and its portal's layout (not read for any state)"
+                     *         ],
+                     *         "confirmation": null
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly exportPayrollPtRegister: {
         readonly parameters: {
             readonly query?: {
@@ -43605,7 +43700,7 @@ export interface operations {
             };
             readonly path: {
                 /** @description The format's key, as the statutory output settings list it. */
-                readonly format: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+                readonly format: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "lwf_register_v1" | "form130_bc_draft_v1";
             };
             readonly cookie?: never;
         };

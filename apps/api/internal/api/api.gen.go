@@ -4441,6 +4441,7 @@ const (
 	EsiRegister  StatutoryFileKind = "esi_register"
 	EsiUpload    StatutoryFileKind = "esi_upload"
 	Form130Draft StatutoryFileKind = "form130_draft"
+	LwfRegister  StatutoryFileKind = "lwf_register"
 	PtRegister   StatutoryFileKind = "pt_register"
 )
 
@@ -4456,6 +4457,8 @@ func (e StatutoryFileKind) Valid() bool {
 	case EsiUpload:
 		return true
 	case Form130Draft:
+		return true
+	case LwfRegister:
 		return true
 	case PtRegister:
 		return true
@@ -4523,6 +4526,7 @@ const (
 	EsicMonthlyV1    StatutoryFormatKey = "esic_monthly_v1"
 	Form130BcDraftV1 StatutoryFormatKey = "form130_bc_draft_v1"
 	KaPtMonthlyV1    StatutoryFormatKey = "ka_pt_monthly_v1"
+	LwfRegisterV1    StatutoryFormatKey = "lwf_register_v1"
 )
 
 // Valid indicates whether the value is a known member of the StatutoryFormatKey enum.
@@ -4539,6 +4543,8 @@ func (e StatutoryFormatKey) Valid() bool {
 	case Form130BcDraftV1:
 		return true
 	case KaPtMonthlyV1:
+		return true
+	case LwfRegisterV1:
 		return true
 	default:
 		return false
@@ -19726,6 +19732,9 @@ type ServerInterface interface {
 	// SetPayrollRunLossOfPay Set loss-of-pay days
 	// (PUT /payroll/runs/{runId}/loss-of-pay/{employeeId})
 	SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID)
+	// ExportPayrollLwfRegister The Labour Welfare Fund register of a payroll run
+	// (POST /payroll/runs/{runId}/lwf-register)
+	ExportPayrollLwfRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// ExportPayrollPtRegister The professional tax monthly register of a payroll run
 	// (POST /payroll/runs/{runId}/pt-register)
 	ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ExportPayrollPtRegisterParams)
@@ -22377,6 +22386,12 @@ func (_ Unimplemented) ClearPayrollRunLossOfPay(w http.ResponseWriter, r *http.R
 // SetPayrollRunLossOfPay Set loss-of-pay days
 // (PUT /payroll/runs/{runId}/loss-of-pay/{employeeId})
 func (_ Unimplemented) SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollLwfRegister The Labour Welfare Fund register of a payroll run
+// (POST /payroll/runs/{runId}/lwf-register)
+func (_ Unimplemented) ExportPayrollLwfRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -35078,6 +35093,32 @@ func (siw *ServerInterfaceWrapper) SetPayrollRunLossOfPay(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ExportPayrollLwfRegister operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollLwfRegister(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollLwfRegister(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportPayrollPtRegister operation middleware
 func (siw *ServerInterfaceWrapper) ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request) {
 
@@ -41143,6 +41184,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/arrear-ecr", wrapper.ExportPayrollArrearEcr)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/lwf-register", wrapper.ExportPayrollLwfRegister)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/filings", wrapper.ListStatutoryFilings)
@@ -118232,6 +118276,248 @@ func (response SetPayrollRunLossOfPaydefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type ExportPayrollLwfRegisterRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+}
+
+type ExportPayrollLwfRegisterResponseObject interface {
+	VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollLwfRegister200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollLwfRegister200JSONResponse struct {
+	Body    StatutoryFile
+	Headers ExportPayrollLwfRegister200ResponseHeaders
+}
+
+func (response ExportPayrollLwfRegister200JSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegister401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollLwfRegister401ApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegister403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollLwfRegister403ApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegister404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollLwfRegister404ApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegister409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollLwfRegister409ApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegister422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollLwfRegister422ApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegister429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollLwfRegister429ApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollLwfRegisterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollLwfRegisterdefaultApplicationProblemPlusJSONResponse) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportPayrollPtRegisterRequestObject struct {
 	RunId  openapi_types.UUID `json:"runId"`
 	Params ExportPayrollPtRegisterParams
@@ -150607,6 +150893,9 @@ type StrictServerInterface interface {
 	// SetPayrollRunLossOfPay Set loss-of-pay days
 	// (PUT /payroll/runs/{runId}/loss-of-pay/{employeeId})
 	SetPayrollRunLossOfPay(ctx context.Context, request SetPayrollRunLossOfPayRequestObject) (SetPayrollRunLossOfPayResponseObject, error)
+	// ExportPayrollLwfRegister The Labour Welfare Fund register of a payroll run
+	// (POST /payroll/runs/{runId}/lwf-register)
+	ExportPayrollLwfRegister(ctx context.Context, request ExportPayrollLwfRegisterRequestObject) (ExportPayrollLwfRegisterResponseObject, error)
 	// ExportPayrollPtRegister The professional tax monthly register of a payroll run
 	// (POST /payroll/runs/{runId}/pt-register)
 	ExportPayrollPtRegister(ctx context.Context, request ExportPayrollPtRegisterRequestObject) (ExportPayrollPtRegisterResponseObject, error)
@@ -161586,6 +161875,32 @@ func (sh *strictHandler) SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetPayrollRunLossOfPayResponseObject); ok {
 		if err := validResponse.VisitSetPayrollRunLossOfPayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollLwfRegister operation middleware
+func (sh *strictHandler) ExportPayrollLwfRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request ExportPayrollLwfRegisterRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollLwfRegister(ctx, request.(ExportPayrollLwfRegisterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollLwfRegister")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollLwfRegisterResponseObject); ok {
+		if err := validResponse.VisitExportPayrollLwfRegisterResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

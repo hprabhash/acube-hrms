@@ -86,6 +86,8 @@ describe("statutory output rules", () => {
     expect(outputRefusal("export_running")).toBe("Another export is running in your company. Try again when it finishes.");
     expect(outputRefusal("export_limit")).toBe("You have reached today's export limit. Try again tomorrow.");
     expect(outputRefusal("something_else")).toBe("");
+    // Z-28f: a run without LWF has no register.
+    expect(outputRefusal("no_lwf")).toBe("This run deducted no Labour Welfare Fund, so there is no LWF register to make.");
     // Z-28c2: the run's month return carries its arrears.
     expect(outputRefusal("arrears_in_month")).toBe(
       "This run's ECR carries its arrears, as the settings at its approval said, so there is no separate arrear return. File the run's ECR.",
@@ -97,6 +99,7 @@ describe("statutory output rules", () => {
     expect(savedLine(file({ kind: "esi_register", fileName: "ESI.csv", rows: 3 }) as never)).toBe("ESI contribution register saved as ESI.csv: 3 employees.");
     expect(savedLine(file({ kind: "esi_upload", fileName: "ESI_upload.csv", rows: 1 }) as never)).toBe("ESI upload saved as ESI_upload.csv: 1 insured person.");
     expect(savedLine(file({ kind: "arrear_ecr", fileName: "ECR_ARREAR.txt", rows: 2 }) as never)).toBe("EPF arrear return saved as ECR_ARREAR.txt: 2 members.");
+    expect(savedLine(file({ kind: "lwf_register", fileName: "LWF.csv", rows: 2 }) as never)).toBe("LWF register saved as LWF.csv: 2 employees.");
   });
 
   // IMP-191 (F2): Form No. 130 is drafted from tax year 2026-27 only.
@@ -193,6 +196,20 @@ describe("StatutoryFilings", () => {
     await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/arrear-ecr")).toHaveLength(1));
     const result = await screen.findByRole("region", { name: "Last file" });
     expect(result.textContent).toContain("EPF arrear return saved as ECR_ARREAR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
+  });
+
+  // Z-28f (KL-157): a run's Labour Welfare Fund register.
+  it("makes a run's LWF register", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server((c) =>
+      c.url === "/payroll/runs/r-nov/lwf-register" ? [200, file({ kind: "lwf_register", fileName: "LWF_register_KA_2026-11_VERIFY-BEFORE-FILING.csv", rows: 2 })] : undefined,
+    );
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    const table = await screen.findByRole("table", { name: "Approved payroll runs" });
+    await user.click(within(table).getByRole("button", { name: "LWF register for November 2026 (download)" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/lwf-register")).toHaveLength(1));
+    const result = await screen.findByRole("region", { name: "Last file" });
+    expect(result.textContent).toContain("LWF register saved as LWF_register_KA_2026-11_VERIFY-BEFORE-FILING.csv: 2 employees.");
   });
 
   // Z-28c1 (KL-154): one ECR for a wage month across its approved runs.

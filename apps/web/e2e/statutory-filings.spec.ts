@@ -21,6 +21,8 @@ test("Payroll › Statutory filings", async ({ page }, info) => {
   // IMP-191: the ESI upload beside the contribution register.
   await expect(runs.getByRole("button", { name: "ESI upload for October 2026 (download)" })).toBeEnabled();
   await expect(runs.getByRole("button", { name: "ESI contribution register for October 2026 (download)" })).toBeEnabled();
+  // Z-28f (KL-157): the LWF register beside the PT register.
+  await expect(runs.getByRole("button", { name: "LWF register for October 2026 (download)" })).toBeEnabled();
   await expect(main.getByRole("region", { name: "Form 130 Part B/C draft" }).getByLabel("Employee")).toBeVisible();
   // Z-28e (KL-157): the filing tracker, its due filings and the record of one filed.
   const filings = main.getByRole("table", { name: "Filings" });

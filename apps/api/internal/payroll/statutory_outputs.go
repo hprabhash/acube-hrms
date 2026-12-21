@@ -46,6 +46,9 @@ func (x problem) VisitExportPayrollEsiRegisterResponse(w http.ResponseWriter) er
 func (x problem) VisitExportPayrollPtRegisterResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitExportPayrollLwfRegisterResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitExportPayrollForm130DraftResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -70,7 +73,7 @@ func issuer(d legaldetails.Details) filings.Issuer {
 		return *v
 	}
 	is := filings.Issuer{LegalName: s(d.LegalName), PAN: s(d.Pan), TAN: s(d.Tan), EPFCode: s(d.EpfEstablishmentCode),
-		ESICode: s(d.EsiEmployerCode), PTRegistration: s(d.PtRegistration)}
+		ESICode: s(d.EsiEmployerCode), PTRegistration: s(d.PtRegistration), LWFRegistration: s(d.LwfRegistration)}
 	if d.RegisteredAddress != nil && strings.TrimSpace(*d.RegisteredAddress) != "" {
 		is.Address = legaldetails.AddressLines(d.RegisteredAddress)
 	}
@@ -78,7 +81,7 @@ func issuer(d legaldetails.Details) filings.Issuer {
 }
 
 // allFormats are the statutory files the product writes, in the order the screens list them.
-var allFormats = []filings.Format{filings.ECRFormat, filings.ArrearECRFormat, filings.ESIUploadFormat, filings.ESIFormat, filings.PTFormat, filings.Form130Format}
+var allFormats = []filings.Format{filings.ECRFormat, filings.ArrearECRFormat, filings.ESIUploadFormat, filings.ESIFormat, filings.PTFormat, filings.LWFFormat, filings.Form130Format}
 
 // formatConfirmations are the bound company's adviser confirmations of the file formats (KL-153,
 // D-10), by format key.
@@ -267,7 +270,7 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.esi_employee::text, l.esi_employer::text, l.pt::text,
 		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text,
 		l.paid_days::text, l.lop_days::text, coalesce(l.pan_last5, ''),
-		l.error IS NOT DISTINCT FROM 'no_salary', l.pf_eps_govt_wages::text, l.pf_arrears::text
+		l.error IS NOT DISTINCT FROM 'no_salary', l.pf_eps_govt_wages::text, l.pf_arrears::text, l.lwf_employee::text, l.lwf_employer::text
 		FROM payroll_run_lines l JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
 		WHERE l.run_id = $1 ORDER BY e.employee_code`, id)
 	if err != nil {
@@ -278,11 +281,12 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	for rows.Next() {
 		var m filings.Member
 		var eid openapi_types.UUID
-		var amounts [11]string
+		var amounts [13]string
 		var paid, lop string
 		var govt, arrearPF *string
 		if err := rows.Scan(&eid, &m.Code, &m.Name, &m.Joined, &m.Exited, &amounts[0], &amounts[1], &amounts[2], &amounts[3], &amounts[4], &amounts[5],
-			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary, &govt, &arrearPF); err != nil {
+			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary, &govt, &arrearPF,
+			&amounts[11], &amounts[12]); err != nil {
 			rows.Close()
 			return r, err
 		}
@@ -295,19 +299,19 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 			m.Arrears = &a
 		}
 		targets := []*statutory.Paise{&m.Gross, &m.PFWages, &m.PFEmployee, &m.PFEmployerEPF, &m.PFEPS, &m.PFEDLI, &m.ESIEmployee, &m.ESIEmployer, &m.PT,
-			&m.EPSWages, &m.EDLIWages}
-		var errs [14]error
+			&m.EPSWages, &m.EDLIWages, &m.LWFEmployee, &m.LWFEmployer}
+		var errs [16]error
 		for i, a := range amounts {
 			*targets[i], errs[i] = paise(a)
 		}
-		m.PaidTenths, errs[11] = tenthsOf(paid)
-		m.LOPTenths, errs[12] = tenthsOf(lop)
+		m.PaidTenths, errs[13] = tenthsOf(paid)
+		m.LOPTenths, errs[14] = tenthsOf(lop)
 		// IMP-187: the government's EPS base, for the ECR's totals; a line computed before 00090 kept none,
 		// so it is the EPS wages up to the coded Rs 15,000 (G.S.R. 890(E)), which no company setting changes.
 		if govt != nil {
-			m.EPSGovtWages, errs[13] = paise(*govt)
+			m.EPSGovtWages, errs[15] = paise(*govt)
 		} else if errs[9] == nil {
-			m.EPSGovtWages, errs[13] = coded.GovtEPSWagesOf(m.EPSWages, r.period)
+			m.EPSGovtWages, errs[15] = coded.GovtEPSWagesOf(m.EPSWages, r.period)
 		}
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
@@ -487,6 +491,45 @@ func (h *Handlers) ExportPayrollArrearEcr(ctx context.Context, req api.ExportPay
 		return p, err
 	}
 	return api.ExportPayrollArrearEcr200JSONResponse{Body: out}, nil
+}
+
+// ExportPayrollLwfRegister is the run's Labour Welfare Fund register (Z-28f; KL-157): everyone it
+// deducted LWF from, under the company's LWF state and registration, with the filing_due rule's date.
+func (h *Handlers) ExportPayrollLwfRegister(ctx context.Context, req api.ExportPayrollLwfRegisterRequestObject) (api.ExportPayrollLwfRegisterResponseObject, error) {
+	out, err := h.runOutput(ctx, req.RunId, api.LwfRegister, "payroll_run.lwf_register_exported", func(tx db.Tx, r approvedRun) (filings.File, error) {
+		deducted := false
+		for _, m := range r.members {
+			deducted = deducted || m.LWFEmployee > 0 || m.LWFEmployer > 0
+		}
+		if !deducted {
+			return filings.File{}, module.Conflict("no_lwf", "This run deducted no Labour Welfare Fund, so there is no register to make.")
+		}
+		var state *string
+		if err := tx.QueryRow(ctx, `SELECT lwf_state FROM payroll_settings WHERE tenant_id = app.current_tenant_id()`).Scan(&state); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return filings.File{}, err
+		}
+		code := ""
+		if state != nil {
+			code = *state
+		}
+		rules, err := companyRules(ctx, tx)
+		if err != nil {
+			return filings.File{}, err
+		}
+		var due *time.Time
+		if rule, err := rules.FilingDue(r.period); err == nil {
+			if d, ok := rule.LWFDue(code, r.period); ok {
+				due = &d
+			}
+		} else if !errors.Is(err, statutory.ErrNoRule) {
+			return filings.File{}, err
+		}
+		return filings.LWFRegister(r.period, code, issuer(r.details), r.members, due), nil
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollLwfRegister200JSONResponse{Body: out}, nil
 }
 
 // arrearPFOf reads a line's pf_arrears (migration 00162).

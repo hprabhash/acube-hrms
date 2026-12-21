@@ -195,7 +195,7 @@ formatConfirmations:
       description: The format's key, as the statutory output settings list it.
       schema:
         type: string
-        enum: [epfo_ecr_2_0, epfo_arrear_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
+        enum: [epfo_ecr_2_0, epfo_arrear_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, lwf_register_v1, form130_bc_draft_v1]
   post:
     operationId: confirmStatutoryFormat
     tags: [Payroll]

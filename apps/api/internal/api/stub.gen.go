@@ -1480,6 +1480,10 @@ func (Unserved) SetPayrollRunLossOfPay(context.Context, SetPayrollRunLossOfPayRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollLwfRegister(context.Context, ExportPayrollLwfRegisterRequestObject) (ExportPayrollLwfRegisterResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportPayrollPtRegister(context.Context, ExportPayrollPtRegisterRequestObject) (ExportPayrollPtRegisterResponseObject, error) {
 	return nil, ErrNotImplemented
 }

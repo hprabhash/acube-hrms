@@ -387,6 +387,56 @@ run-pt-register:
       "404": *r404
       "409": *r409
       "422": *r422
+run-lwf-register:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollLwfRegister
+    tags: [Payroll]
+    summary: The Labour Welfare Fund register of a payroll run
+    description: >-
+      A CSV of everyone the run deducted Labour Welfare Fund from (Z-28f; KL-157), with their gross, the
+      employee's and the employer's contributions and the totals, the company's LWF registration and
+      state (payroll settings), and the due date the statutory rule family filing_due gives for the
+      state (Not set where it gives none). A register for checking and for the state's portal, not the
+      state's prescribed return. An approved or paid run only (409 not_approved); a run that deducted no
+      LWF is 409 no_lwf. Marked "Verify before filing"; provisional. Audited.
+      The file is a private export file of the caller's (owner decision D-08): it needs
+      payroll.filings.export (all branches) besides payroll.runs.manage; it waits (409 export_running)
+      while another export of the company runs; a person starts at most export_daily_starts exports a
+      day (409 export_limit); over export_max_rows rows it is refused (422, field error
+      too_many_rows). Download it through getFileDownloadLink; it is deleted after 24 hours.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: export
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.lwf_register_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The register.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example:
+              <<: *file
+              kind: lwf_register
+              fileName: LWF_register_KA_2026-12_VERIFY-BEFORE-FILING.csv
+              mediaType: text/csv
+              format:
+                key: lwf_register_v1
+                name: Labour Welfare Fund contribution register (not the state's return)
+                source: "This product's register: the contributions the run deducted under the state's LWF rule"
+                tag: S
+                provisional: true
+                unverified: ["the state's prescribed return form and its portal's layout (not read for any state)"]
+                confirmation: null
+              warnings: []
+      "404": *r404
+      "409": *r409
+      "422": *r422
 form130-draft:
   parameters:
     - name: taxYear

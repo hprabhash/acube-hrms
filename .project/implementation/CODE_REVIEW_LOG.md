@@ -1438,3 +1438,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Known simplifications**, recorded in IMP-291:
   - PT and LWF are read from the current company settings, not each run's.
   - A month whose PT is above the threshold stays monthly even when the quarter's other months are quarterly.
+
+## Z-28f: the LWF register (IMP-292), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **The member loader's error slots** moved to keep one slot per value: amounts 0 to 12, paid 13, lop 14, government EPS 15. `errs[9]` (EPS wages) still guards the government EPS fallback.
+- **A state the filing_due rule does not know** gives "Not set", never an invented date. A company with versions that start after the run's month (ErrNoRule) gets the same.
+- **The LWF state and registration** are the company's current ones, like the PT register's code. A branch's own LWF registration (Z-28b) is not used in this register; the PT register alone takes a branch. Recorded as a known simplification.
+- **cp8 finding fixed in the same unit:** claim-type-threshold.test.tsx's POST mock returned `{}`, and the success message then read `value` from it after the test ended (an unhandled rejection that made the full vitest exit 1 with every test passing). The mock now returns the claim's value and approver.

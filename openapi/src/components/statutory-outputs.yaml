@@ -15,7 +15,7 @@ StatutoryFile:
   properties:
     kind:
       type: string
-      enum: [ecr, arrear_ecr, esi_upload, esi_register, pt_register, form130_draft]
+      enum: [ecr, arrear_ecr, esi_upload, esi_register, pt_register, lwf_register, form130_draft]
     fileName:
       type: string
       description: The file's name; always contains VERIFY-BEFORE-FILING.
@@ -69,7 +69,7 @@ StatutoryFormat:
   properties:
     key:
       type: string
-      enum: [epfo_ecr_2_0, epfo_arrear_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
+      enum: [epfo_ecr_2_0, epfo_arrear_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, lwf_register_v1, form130_bc_draft_v1]
     name:
       type: string
     source:

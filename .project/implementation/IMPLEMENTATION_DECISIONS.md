@@ -7528,3 +7528,23 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Integration: TestTheFilingTracker, failing first on two derivation bugs (below), then green, and seen red with the Form 130 records disconnected.
   - vitest: filing-tracker.test.tsx (5).
   - Playwright statutory-filings: desktop-light and mobile-light, seen red with the mock's route hidden.
+
+## IMP-292: Z-28f, the Labour Welfare Fund register of a run; KL-157 and KL-158 closed; DECIDED
+
+- **KL-157's last part; owner decisions D-10, D-15 and D-28.**
+- **`POST /payroll/runs/{runId}/lwf-register`** makes a CSV of everyone the run deducted LWF from: gross, the employee's and the employer's contributions, the totals and the count.
+  - It prints the company's LWF state (payroll settings) and registration (legal details), and the due date from the rule family filing_due (Z-28e), or "Not set" where the rule gives none for the state.
+  - Format `lwf_register_v1` (S, provisional): a register for checking and for the state's portal, not the state's prescribed return, which was not read for any state.
+  - An approved or paid run only (409 not_approved); a run that deducted no LWF is 409 `no_lwf`.
+  - The permissions, export limits and private file are those of the other run outputs. Audited as `payroll_run.lwf_register_exported` (migration 00165).
+- **The run's members now carry their LWF contributions** (the loader reads lwf_employee and lwf_employer). The issuer carries the LWF registration.
+- **Screen.** The approved runs' row offers "LWF register" beside the PT register; a refusal is shown in plain words.
+- **KL-162 closed by D-10:** approved runs never change; past EPS is corrected through EPFO's process and recorded in the tracker.
+- **KL-158 closed by D-28 (3):** no live checks with government departments, so UAN and ESI numbers keep their digit checks and per-company uniqueness, with no EPFO or ESIC verification.
+- **Tests.**
+  - filings: TestLWFRegister (red: undefined).
+  - db 184_lwf_register (red without 00165).
+  - Integration: TestTheLWFRegister, green at once and seen red with the due date's state probed away.
+  - Format counts move to 7 in two integration tests, with comments.
+  - vitest: 3 red, then green.
+  - Playwright statutory-filings: red with the button removed, then green on desktop-light and mobile-light.
