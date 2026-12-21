@@ -891,6 +891,7 @@ const correctionOf = (n, over) => ({
   workDate: "2026-12-08",
   checkIn: "09:15",
   checkOut: "18:45",
+  checkOutNextDay: false,
   reason:
     "Biometric gate was down and the web check-in page would not load on the client site's guest network all morning",
   status: "pending",
@@ -916,6 +917,10 @@ const CORRECTIONS = [
     status: "approved",
     workDate: "2026-12-02",
     reason: "Client visit all day",
+    // Z-32b (D-22b (7)): a night shift's correction ends the next day.
+    checkIn: "22:00",
+    checkOut: "06:00",
+    checkOutNextDay: true,
   }),
   correctionOf(4, {
     status: "rejected",

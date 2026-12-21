@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00174
+- **Schema version:** migration 00175
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 189 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 665 functions of schema `app`.
@@ -2668,7 +2668,7 @@ Requested check-in and check-out for a day (IMP-067); an approved one replaces t
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` INSERT (approval_request_id, check_in, check_out, employee_id, id, reason, tenant_id, work_date), UPDATE (decision_comment, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (approval_request_id, check_in, check_out, check_out_next_day, employee_id, id, reason, tenant_id, work_date), UPDATE (decision_comment, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                | Type                        | Null | Default           |
 | --------------------- | --------------------------- | ---- | ----------------- |
@@ -2684,6 +2684,7 @@ Requested check-in and check-out for a day (IMP-067); an approved one replaces t
 | `decision_comment`    | `text`                      | yes  |                   |
 | `created_at`          | `timestamp with time zone`  | no   | `now()`           |
 | `updated_at`          | `timestamp with time zone`  | no   | `now()`           |
+| `check_out_next_day`  | `boolean`                   | no   | `false`           |
 
 Constraints and indexes:
 
@@ -2692,7 +2693,7 @@ Constraints and indexes:
 - Foreign key `attendance_corrections_tenant_id_approval_request_id_fkey`: `FOREIGN KEY (tenant_id, approval_request_id) REFERENCES approval_requests(tenant_id, id)`
 - Foreign key `attendance_corrections_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `attendance_corrections_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
-- Check `attendance_corrections_check`: `CHECK ((check_out > check_in))`
+- Check `attendance_corrections_check`: `CHECK ( CASE WHEN check_out_next_day THEN (check_out < check_in) ELSE (check_out > check_in) END)`
 - Check `attendance_corrections_check1`: `CHECK (((((EXTRACT(minute FROM check_in))::integer % 15) = 0) AND (((EXTRACT(minute FROM check_out))::integer % 15) = 0)))`
 - Check `attendance_corrections_decision_comment_check`: `CHECK ((length(decision_comment) <= 2000))`
 - Check `attendance_corrections_reason_check`: `CHECK (((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 500)))`

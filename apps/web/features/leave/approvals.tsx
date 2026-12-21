@@ -27,6 +27,7 @@ import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/features/employees/employees";
 import {
+  correctionTimes,
   getCorrection,
   shortDay,
   type Correction,
@@ -451,7 +452,7 @@ export function ApprovalsInbox({
                       <p className="text-[13px] text-ac-fg">
                         Correction for {shortDay(item.correction.workDate)} ·{" "}
                         <strong>
-                          {item.correction.checkIn} – {item.correction.checkOut}
+                          {correctionTimes(item.correction)}
                         </strong>
                       </p>
                       <p className="text-[12px] break-words text-ac-muted">

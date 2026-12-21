@@ -240,7 +240,9 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		ok      bool
 	}
 	fixes := map[string]*fix{}
-	rows, err := tx.Query(ctx, `SELECT c.work_date, c.status, (c.work_date + c.check_in) AT TIME ZONE t.timezone, (c.work_date + c.check_out) AT TIME ZONE t.timezone
+	// Z-32b (D-22b (7)): a night shift's check-out may fall the next day; the day stays the start date.
+	rows, err := tx.Query(ctx, `SELECT c.work_date, c.status, (c.work_date + c.check_in) AT TIME ZONE t.timezone,
+		(c.work_date + c.check_out + CASE WHEN c.check_out_next_day THEN interval '1 day' ELSE interval '0' END) AT TIME ZONE t.timezone
 		FROM attendance_corrections c JOIN tenants t ON t.id = c.tenant_id
 		WHERE c.employee_id = $1 AND c.work_date BETWEEN $2 AND $3 AND c.status IN ('pending', 'approved') ORDER BY c.created_at`, employee, first, last)
 	if err != nil {
@@ -496,7 +498,7 @@ func (h *Handlers) ListEmployeeAttendanceDays(ctx context.Context, req api.ListE
 const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name || ' ' || e.last_name)`
 
 const correctionCols = `c.id, e.id, e.employee_code, ` + displayName + `, c.work_date, to_char(c.check_in, 'HH24:MI'),
-	to_char(c.check_out, 'HH24:MI'), c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at,
+	to_char(c.check_out, 'HH24:MI'), c.check_out_next_day, c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at,
 	EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = c.tenant_id AND st.approval_request_id = c.approval_request_id
 		AND st.step_number > 1 AND st.status = 'pending')` // leave.SecondStep("c") (Z-31c)
 
@@ -507,7 +509,7 @@ func scanCorrection(row pgx.Row) (api.Correction, error) {
 	var d time.Time
 	var status string
 	err := row.Scan(&c.Id, &c.Employee.Id, &c.Employee.EmployeeCode, &c.Employee.DisplayName, &d, &c.CheckIn, &c.CheckOut,
-		&c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep)
+		&c.CheckOutNextDay, &c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep)
 	c.WorkDate, c.Status = openapi_types.Date{Time: d}, api.CorrectionStatus(status)
 	return c, err
 }
@@ -704,14 +706,23 @@ func (h *Handlers) RequestAttendanceCorrection(ctx context.Context, req api.Requ
 		if err != nil {
 			return err
 		}
-		if to <= from {
-			return module.Invalid("/checkOut", "invalid", "Check-out comes after check-in.")
+		// Z-32b (D-22b (7)): a night shift's check-out the next day, before the check-in time.
+		next := in.CheckOutNextDay != nil && *in.CheckOutNextDay
+		if !next && to <= from {
+			return module.Invalid("/checkOut", "invalid", "Check-out comes after check-in; for a night shift, give it as the next day.")
+		}
+		if next && to >= from {
+			return module.Invalid("/checkOut", "invalid", "A check-out the next day comes before the check-in time.")
 		}
 		reason := strings.TrimSpace(in.Reason)
 		if reason == "" || len([]rune(reason)) > 500 {
 			return module.Invalid("/reason", "invalid", "Give a reason of up to 500 characters.")
 		}
 		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		// Z-32b (D-22b (3)): never into a month whose payroll is approved.
+		if err := openForCorrection(ctx, tx, d); err != nil {
 			return err
 		}
 		var pending bool
@@ -740,8 +751,8 @@ func (h *Handlers) RequestAttendanceCorrection(ctx context.Context, req api.Requ
 			b.TenantID, apr, *approver); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO attendance_corrections (id, tenant_id, employee_id, work_date, check_in, check_out, reason, approval_request_id)
-			VALUES ($1, $2, $3, $4, $5::time, $6::time, $7, $8)`, id, b.TenantID, me, d, in.CheckIn, in.CheckOut, reason, apr); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO attendance_corrections (id, tenant_id, employee_id, work_date, check_in, check_out, check_out_next_day, reason, approval_request_id)
+			VALUES ($1, $2, $3, $4, $5::time, $6::time, $7, $8, $9)`, id, b.TenantID, me, d, in.CheckIn, in.CheckOut, next, reason, apr); err != nil {
 			return err
 		}
 		if err := module.Notify(ctx, tx, module.Notice{Type: "attendance.correction_requested", Users: []string{approver.String()}, Email: true}); err != nil {
@@ -805,11 +816,32 @@ func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) err
 	return err
 }
 
+// openForCorrection refuses a day in a month whose payroll is approved (Z-32b; D-22b (3)).
+func openForCorrection(ctx context.Context, tx db.Tx, d time.Time) error {
+	closed, err := closedThrough(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if frozen(d, closed) {
+		return module.Conflict("period_closed", "The payroll for this month is approved: its days can no longer be corrected")
+	}
+	return nil
+}
+
 // Settle records the approver's decision on the correction behind an approval request.
 func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, approved bool, comment *string) error {
 	status := "rejected"
 	if approved {
 		status = "approved"
+		// Z-32b (D-22b (3)): a correction asked for before the month's payroll was approved is
+		// approved no longer; it may still be rejected.
+		var d time.Time
+		if err := tx.QueryRow(ctx, `SELECT work_date FROM attendance_corrections WHERE approval_request_id = $1`, approvalRequest).Scan(&d); err != nil {
+			return err
+		}
+		if err := openForCorrection(ctx, tx, d); err != nil {
+			return err
+		}
 	}
 	tag, err := tx.Exec(ctx, `UPDATE attendance_corrections SET status = $2, decision_comment = $3 WHERE approval_request_id = $1 AND status = 'pending'`,
 		approvalRequest, status, comment)

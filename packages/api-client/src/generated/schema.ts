@@ -10809,6 +10809,8 @@ export type components = {
             readonly approvalRequestId: string | null;
             readonly checkIn: components["schemas"]["LocalTime"];
             readonly checkOut: components["schemas"]["LocalTime"];
+            /** @description Z-32b (D-22b (7)): the check-out falls the next day (a night shift); the day stays the start date. */
+            readonly checkOutNextDay: boolean;
             /** Format: date-time */
             readonly createdAt: string;
             readonly decisionComment: string | null;
@@ -10825,10 +10827,12 @@ export type components = {
         readonly CorrectionCreate: {
             readonly checkIn: components["schemas"]["LocalTime"];
             readonly checkOut: components["schemas"]["LocalTime"];
+            /** @description Z-32b (D-22b (7)): the check-out is the next day, for a night shift; it then comes before the check-in time (under 24 hours). Left out, the same day, after the check-in. */
+            readonly checkOutNextDay?: boolean;
             readonly reason: string;
             /**
              * Format: date
-             * @description A past or today's date, at most 60 days back (IMP-067 DEFAULT).
+             * @description A past or today's date, at most 60 days back (D-22b (3)), never in a month whose payroll is approved (409 period_closed, Z-32b). The approver cannot approve it once that month's payroll is approved either (409 period_closed); rejecting still works.
              */
             readonly workDate: string;
         };
@@ -19897,6 +19901,7 @@ export interface operations {
                      *           "workDate": "2026-12-10",
                      *           "checkIn": "09:00",
                      *           "checkOut": "18:00",
+                     *           "checkOutNextDay": false,
                      *           "reason": "Forgot to check out",
                      *           "status": "pending",
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -19950,6 +19955,7 @@ export interface operations {
                      *       "workDate": "2026-12-10",
                      *       "checkIn": "09:00",
                      *       "checkOut": "18:00",
+                     *       "checkOutNextDay": false,
                      *       "reason": "Forgot to check out",
                      *       "status": "pending",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -32161,6 +32167,7 @@ export interface operations {
                      *           "workDate": "2026-12-10",
                      *           "checkIn": "09:00",
                      *           "checkOut": "18:00",
+                     *           "checkOutNextDay": false,
                      *           "reason": "Forgot to check out",
                      *           "status": "pending",
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -32229,6 +32236,7 @@ export interface operations {
                      *       "workDate": "2026-12-10",
                      *       "checkIn": "09:00",
                      *       "checkOut": "18:00",
+                     *       "checkOutNextDay": false,
                      *       "reason": "Forgot to check out",
                      *       "status": "pending",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -32276,6 +32284,7 @@ export interface operations {
                      *       "workDate": "2026-12-10",
                      *       "checkIn": "09:00",
                      *       "checkOut": "18:00",
+                     *       "checkOutNextDay": false,
                      *       "reason": "Forgot to check out",
                      *       "status": "cancelled",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",

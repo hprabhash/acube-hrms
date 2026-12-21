@@ -7825,3 +7825,16 @@ Owner decision D-22b (1), (2). Migration 00174, db test 193.
   - HR decides the flag like "Absent?". Confirmed, it is a full day of loss of pay (`payroll_unpaid_leave`, "Missed check-out (confirmed by HR)"); dismissed, nothing.
 - **Settings:** `attendance_settings.early_leave_minutes` and `missed_checkout_flag_days` are on Attendance › Shifts & rules. They are versioned with the attendance area, lockable and audited (`attendance.settings_updated` details).
 - **Contract:** DayMark gains early_leave and missed_check_out, and AttendanceFlagKind gains missed_check_out (approved response enum additions). AttendanceSettings and AttendanceSettingsPut gain the two fields.
+
+## IMP-304: Z-32b, corrections across midnight and never into an approved payroll month; DECIDED
+
+Owner decision D-22b (3), (7). Migration 00175, db test 194.
+
+- **Across midnight (D-22b (7)):**
+  - A correction may say its check-out is the next day (`checkOutNextDay`, column `check_out_next_day`), for a night shift. The check-out must then come before the check-in time, so a correction is under 24 hours.
+  - The day stays the shift's start date, as punches do, and the worked minutes count across midnight.
+  - The request form has "Check-out is the next day (night shift)". Lists, the inbox and the confirmation show "22:00 – 06:00 next day".
+- **Approved payroll months (D-22b (3)):**
+  - A day in a month whose regular payroll is approved (`app.policy_closed_through('attendance')`, the same line as flags) cannot be corrected: 409 period_closed. The form says "The payroll for this month is approved, so its days can no longer be corrected."
+  - A correction asked for before the approval can no longer be approved (409 period_closed from the approval step), but it can still be rejected.
+- **Limits kept:** 60 days back (already built, IMP-067), with no monthly cap (D-22b (3)).

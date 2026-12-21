@@ -11,6 +11,10 @@ export type AttendanceMonth = Schemas["AttendanceMonth"];
 export type Correction = Schemas["Correction"];
 export type CorrectionStatus = Schemas["CorrectionStatus"];
 
+/** A correction's times: "22:00 – 06:00 next day" for a night shift (Z-32b; D-22b (7)). */
+export const correctionTimes = (c: Pick<Correction, "checkIn" | "checkOut" | "checkOutNextDay">) =>
+  `${c.checkIn} – ${c.checkOut}${c.checkOutNextDay ? " next day" : ""}`;
+
 const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
   r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
 
@@ -90,6 +94,8 @@ export function correctionProblem(r: Fail): { field?: Field; message: string } |
   if (r.kind === "conflict") {
     if (r.code === "no_approver") return { message: "Nobody can approve your correction yet. Ask HR to set your reporting manager." };
     if (r.code === "no_employee_record") return { message: "Your account is not linked to an employee record. Ask HR to link it." };
+    // Z-32b (D-22b (3)): never into a month whose payroll is approved.
+    if (r.code === "period_closed") return { field: "workDate", message: "The payroll for this month is approved, so its days can no longer be corrected." };
     return { field: "workDate", message: "A correction for this day is already waiting for a decision." };
   }
   if (r.kind === "invalid") {

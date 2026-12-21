@@ -20,6 +20,7 @@ import {
   myCorrections,
   myMonth,
   punch,
+  correctionTimes,
   requestCorrection,
   shortDay,
   type Correction,
@@ -223,7 +224,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
                       </div>
                     </td>
                     <td className={tdClass}>
-                      {c.checkIn} – {c.checkOut}
+                      {correctionTimes(c)}
                     </td>
                     <td className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
@@ -263,7 +264,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
           onDone={(c) => {
             setCorrecting(null);
             setProblem(null);
-            setMessage(`Your correction for ${shortDay(c.workDate)} (${c.checkIn} – ${c.checkOut}) is waiting for approval.`);
+            setMessage(`Your correction for ${shortDay(c.workDate)} (${correctionTimes(c)}) is waiting for approval.`);
             reload();
           }}
         />
@@ -288,6 +289,8 @@ function CorrectionDialog({
   const [workDate, setWorkDate] = useState(date);
   const [checkIn, setCheckIn] = useState("09:00");
   const [checkOut, setCheckOut] = useState("18:00");
+  // Z-32b (D-22b (7)): a night shift's check-out falls the next day; the day stays the shift's start.
+  const [nextDay, setNextDay] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<"workDate" | "checkIn" | "checkOut" | "reason", string>>>({});
@@ -299,13 +302,15 @@ function CorrectionDialog({
     if (!workDate || workDate > today || workDate < min) e.workDate = `Choose today or a day in the last ${CORRECTION_DAYS} days.`;
     if (!/^\d{2}:(00|15|30|45)$/.test(checkIn)) e.checkIn = "Use a time in 15-minute steps, before check-out.";
     if (!/^\d{2}:(00|15|30|45)$/.test(checkOut)) e.checkOut = "Use a time in 15-minute steps, after check-in.";
-    else if (!e.checkIn && checkOut <= checkIn) e.checkOut = "Check-out comes after check-in.";
+    else if (!e.checkIn && !nextDay && checkOut <= checkIn)
+      e.checkOut = "Check-out comes after check-in.";
+    else if (!e.checkIn && nextDay && checkOut >= checkIn) e.checkOut = "A check-out the next day comes before the check-in time.";
     if (!reason.trim()) e.reason = "Say what happened, for your approver.";
     setErrors(e);
     setProblem(null);
     if (Object.keys(e).length) return;
     setBusy(true);
-    const r = await requestCorrection(api, { workDate, checkIn, checkOut, reason: reason.trim() });
+    const r = await requestCorrection(api, { workDate, checkIn, checkOut, ...(nextDay ? { checkOutNextDay: true } : {}), reason: reason.trim() });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onDone(r.data);
@@ -334,6 +339,10 @@ function CorrectionDialog({
         <TextField label="Check-in" type="time" step={900} value={checkIn} required error={errors.checkIn} onChange={(e) => setCheckIn(e.target.value)} />
         <TextField label="Check-out" type="time" step={900} value={checkOut} required error={errors.checkOut} onChange={(e) => setCheckOut(e.target.value)} />
       </div>
+      <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+        <input type="checkbox" className="size-4 accent-ac-primary" checked={nextDay} onChange={(e) => setNextDay(e.target.checked)} />
+        Check-out is the next day (night shift)
+      </label>
       <TextField label="Reason" value={reason} required maxLength={500} error={errors.reason} onChange={(e) => setReason(e.target.value)} />
     </FormDialog>
   );

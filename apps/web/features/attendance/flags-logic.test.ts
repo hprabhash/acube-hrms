@@ -1,5 +1,6 @@
 // Half-day and "Absent?" flags for HR (IMP-157; owner decision 2026-12-16 item 3). Fictional data.
 import { describe, expect, it } from "vitest";
+import { markWords } from "./month-view";
 import { dayFlagChip, dayFlagWords, flagProblem, flagWords, hm, thresholdMinutes } from "./flags-logic";
 
 describe("hm", () => {
@@ -63,8 +64,7 @@ describe("flagProblem", () => {
 
 // Z-32a (D-22b (1), (2)): the early-leave and missed check-out marks in words.
 describe("markWords", () => {
-  it("says every mark", async () => {
-    const { markWords } = await import("./month-view");
+  it("says every mark", () => {
     const day = (marks: string[]) => ({ marks }) as unknown as Parameters<typeof markWords>[0];
     expect(markWords(day(["late", "early_leave"]))).toBe("Late · Left early");
     expect(markWords(day(["missed_check_out"]))).toBe("Missed check-out");

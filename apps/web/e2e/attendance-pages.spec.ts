@@ -17,8 +17,11 @@ test("my attendance", async ({ page }, info) => {
   await expect(main.getByRole("table", { name: "My corrections" })).toContainText("Work from home is not available");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-attendance.png`, fullPage: true });
+  // Z-32b (D-22b (7)): a night shift's correction shows its next-day check-out.
+  await expect(main.getByRole("table", { name: "My corrections" })).toContainText("22:00 – 06:00 next day");
   await main.getByRole("button", { name: "Request correction" }).last().click();
   await expect(page.getByRole("dialog", { name: "Request correction" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Request correction" }).getByLabel("Check-out is the next day (night shift)")).not.toBeChecked();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-correction.png` });
 });

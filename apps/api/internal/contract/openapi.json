@@ -16573,6 +16573,7 @@
            "workDate": "2026-12-10",
            "checkIn": "09:00",
            "checkOut": "18:00",
+           "checkOutNextDay": false,
            "reason": "Forgot to check out",
            "status": "pending",
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -16679,6 +16680,7 @@
          "workDate": "2026-12-10",
          "checkIn": "09:00",
          "checkOut": "18:00",
+         "checkOutNextDay": false,
          "reason": "Forgot to check out",
          "status": "pending",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -16765,6 +16767,7 @@
          "workDate": "2026-12-10",
          "checkIn": "09:00",
          "checkOut": "18:00",
+         "checkOutNextDay": false,
          "reason": "Forgot to check out",
          "status": "cancelled",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -16860,6 +16863,7 @@
            "workDate": "2026-12-10",
            "checkIn": "09:00",
            "checkOut": "18:00",
+           "checkOutNextDay": false,
            "reason": "Forgot to check out",
            "status": "pending",
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -16949,6 +16953,7 @@
          "workDate": "2026-12-10",
          "checkIn": "09:00",
          "checkOut": "18:00",
+         "checkOutNextDay": false,
          "reason": "Forgot to check out",
          "status": "pending",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
@@ -63499,6 +63504,7 @@
      "workDate",
      "checkIn",
      "checkOut",
+     "checkOutNextDay",
      "reason",
      "status",
      "approvalRequestId",
@@ -63507,6 +63513,10 @@
      "secondStep"
     ],
     "properties": {
+     "checkOutNextDay": {
+      "type": "boolean",
+      "description": "Z-32b (D-22b (7)): the check-out falls the next day (a night shift); the day stays the start date."
+     },
      "secondStep": {
       "type": "boolean",
       "description": "Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise."
@@ -63584,13 +63594,17 @@
      "workDate": {
       "type": "string",
       "format": "date",
-      "description": "A past or today's date, at most 60 days back (IMP-067 DEFAULT)."
+      "description": "A past or today's date, at most 60 days back (D-22b (3)), never in a month whose payroll is approved (409 period_closed, Z-32b). The approver cannot approve it once that month's payroll is approved either (409 period_closed); rejecting still works."
      },
      "checkIn": {
       "$ref": "#/components/schemas/LocalTime"
      },
      "checkOut": {
       "$ref": "#/components/schemas/LocalTime"
+     },
+     "checkOutNextDay": {
+      "type": "boolean",
+      "description": "Z-32b (D-22b (7)): the check-out is the next day, for a night shift; it then comes before the check-in time (under 24 hours). Left out, the same day, after the check-in."
      },
      "reason": {
       "type": "string",

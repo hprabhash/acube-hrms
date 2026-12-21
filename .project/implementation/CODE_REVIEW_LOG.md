@@ -1545,3 +1545,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **A day with a missed check-out is never a half-day flag:** its worked minutes only count up to the last check-out, so it would otherwise look like a half day before the employee could correct it.
 - **Early leave** is not marked on a flexi shift (judged by its hours), on a leave or work-from-home day, or on a holiday, so a half-day leave in the afternoon gives no mark.
 - **Payroll:** `payroll_unpaid_leave` counts any kind but half_day as a full day, so a confirmed missed check-out is one day of loss of pay, named "Missed check-out (confirmed by HR)".
+
+## Z-32b: corrections across midnight and closed months (IMP-304), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Found while building:** the insert grant on attendance_corrections lists columns, so the new column needed its own grant (the first run was 403). db test 194 checks it.
+- **The closed check** runs inside the request's lock on the employee, and again in Settle before an approval, so a payroll approved between request and decision is caught. A rejection is never refused, so a stale request can always be cleared.
+- **Bulk approval** goes through the same Settle, so a closed-month correction is reported as refused (period_closed) in the bulk results, not as an error.

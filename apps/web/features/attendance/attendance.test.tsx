@@ -170,6 +170,47 @@ describe("MyAttendance", () => {
     expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({ workDate: "2026-12-02", checkIn: "09:15", checkOut: "18:15", reason: "Client visit" });
   });
 
+  // Z-32b (owner decision D-22b (3), (7)): a night shift's correction ends the next day; a day in
+  // a month whose payroll is approved cannot be corrected.
+  it("corrects a night shift across midnight and explains an approved payroll month", async () => {
+    let closed = true;
+    const { api, calls } = attendanceApi((c) => {
+      if (c.url === "/me/attendance/corrections" && c.method === "POST") {
+        if (closed) {
+          closed = false;
+          return [409, { code: "period_closed" }];
+        }
+        return [201, correction("c9", { workDate: "2026-12-02", checkIn: "22:00", checkOut: "06:00", checkOutNextDay: true })];
+      }
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyAttendance api={api} today="2026-12-10" timeZone={TZ} />);
+    const days = await screen.findByRole("list", { name: "Days of December 2026" });
+    await user.click(within(days).getByRole("button", { name: /Wednesday, 2 December/ }));
+    await user.click(within(screen.getByRole("region", { name: "Wednesday, 2 December" })).getByRole("button", { name: "Request correction" }));
+    const dialog = await screen.findByRole("dialog", { name: "Request correction" });
+    await user.clear(within(dialog).getByLabelText("Check-in"));
+    await user.type(within(dialog).getByLabelText("Check-in"), "22:00");
+    await user.clear(within(dialog).getByLabelText("Check-out"));
+    await user.type(within(dialog).getByLabelText("Check-out"), "06:00");
+    await user.type(within(dialog).getByLabelText("Reason"), "Night shift, phone died");
+    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    expect(await within(dialog).findByText("Check-out comes after check-in.")).toBeTruthy();
+    await user.click(within(dialog).getByLabelText("Check-out is the next day (night shift)"));
+    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    expect(await within(dialog).findByText("The payroll for this month is approved, so its days can no longer be corrected.")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Send for approval" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Your correction for 2 Dec 2026 (22:00 – 06:00 next day) is waiting for approval.");
+    expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
+      workDate: "2026-12-02",
+      checkIn: "22:00",
+      checkOut: "06:00",
+      checkOutNextDay: true,
+      reason: "Night shift, phone died",
+    });
+  });
+
   it("lists my corrections and cancels a pending one", async () => {
     const { api, calls } = attendanceApi((c) => (c.url === "/me/attendance/corrections/c1/cancel" ? [200, correction("c1", { status: "cancelled" })] : null));
     const user = userEvent.setup();

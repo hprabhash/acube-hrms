@@ -7652,7 +7652,10 @@ type Correction struct {
 	CheckIn LocalTime `json:"checkIn"`
 
 	// CheckOut A time of day in the company's time zone, 24-hour `HH:MM`.
-	CheckOut        LocalTime `json:"checkOut"`
+	CheckOut LocalTime `json:"checkOut"`
+
+	// CheckOutNextDay Z-32b (D-22b (7)): the check-out falls the next day (a night shift); the day stays the start date.
+	CheckOutNextDay bool      `json:"checkOutNextDay"`
 	CreatedAt       time.Time `json:"createdAt"`
 	DecisionComment *string   `json:"decisionComment"`
 
@@ -7674,9 +7677,12 @@ type CorrectionCreate struct {
 
 	// CheckOut A time of day in the company's time zone, 24-hour `HH:MM`.
 	CheckOut LocalTime `json:"checkOut"`
-	Reason   string    `json:"reason"`
 
-	// WorkDate A past or today's date, at most 60 days back (IMP-067 DEFAULT).
+	// CheckOutNextDay Z-32b (D-22b (7)): the check-out is the next day, for a night shift; it then comes before the check-in time (under 24 hours). Left out, the same day, after the check-in.
+	CheckOutNextDay *bool  `json:"checkOutNextDay,omitempty"`
+	Reason          string `json:"reason"`
+
+	// WorkDate A past or today's date, at most 60 days back (D-22b (3)), never in a month whose payroll is approved (409 period_closed, Z-32b). The approver cannot approve it once that month's payroll is approved either (409 period_closed); rejecting still works.
 	WorkDate openapi_types.Date `json:"workDate"`
 }
 

@@ -69,7 +69,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | --- | --- | --- | --- |
 | Z-30 | Leave: compensatory off, documents, notice, recount, advance accrual, proration (D-20) | KL-91, KL-125 | done: Z-30a1 done (notice and certificate rules, IMP-295, migration 00167); Z-30a2 done (certificate upload, IMP-296, migration 00168); Z-30b done (compensatory off, IMP-297, migration 00169); Z-30c done (recount, IMP-298, migration 00170); Z-30d done (advance accrual, proration, IMP-299, migration 00171); Z-30 done |
 | Z-31 | Approvals: HR second step, bulk approve and reject, delegation end, notices, working days (D-21) | KL-92, 129 to 131, 133 | done (IMP-300 to IMP-302; migrations 00172, 00173; KL-92, 129, 131, 133 resolved) |
-| Z-32 | Attendance: early leave, missed check-out, overtime, rosters, midnight corrections, team view, export, flag notices (D-22b) | KL-93, 119, 126 to 128 | in progress: Z-32a early leave and missed check-out done (IMP-303) |
+| Z-32 | Attendance: early leave, missed check-out, overtime, rosters, midnight corrections, team view, export, flag notices (D-22b) | KL-93, 119, 126 to 128 | in progress: Z-32a early leave and missed check-out done (IMP-303); Z-32b corrections across midnight and closed months done (IMP-304) |
 | Z-33 | Geofence and the biometric device base, off by default (D-22) | ATT-002, ATT-006 | todo |
 | Z-34 | Timesheets: PM view and query, withdraw, settings permission, export, hour rules (D-23) | KL-94, 134 to 137, 87 | todo |
 | Z-35 | Holidays: types, optional, tentative, copy, branches (D-25) | KL-71 | todo |

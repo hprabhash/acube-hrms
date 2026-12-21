@@ -99,6 +99,7 @@ _correction: &correction
   workDate: "2026-12-10"
   checkIn: "09:00"
   checkOut: "18:00"
+  checkOutNextDay: false
   reason: Forgot to check out
   status: pending
   approvalRequestId: 00000000-0000-7000-8000-0000000000f7

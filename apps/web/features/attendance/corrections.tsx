@@ -9,7 +9,7 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { listCorrections, shortDay, type Correction, type CorrectionStatus } from "./attendance-client";
+import { correctionTimes, listCorrections, shortDay, type Correction, type CorrectionStatus } from "./attendance-client";
 import { CorrectionStatusPill } from "./my-attendance";
 
 const FILTERS: { id: CorrectionStatus | ""; label: string }[] = [
@@ -104,7 +104,7 @@ export function AttendanceCorrections({ api }: { api: ApiClient }) {
                   </td>
                   <td className={tdClass}>{shortDay(c.workDate)}</td>
                   <td className={tdClass}>
-                    {c.checkIn} – {c.checkOut}
+                    {correctionTimes(c)}
                   </td>
                   <td className={cn(tdClass, "max-w-[280px]")}>
                     <span className="line-clamp-2 break-words">{c.reason}</span>
