@@ -370,6 +370,17 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 	if err != nil {
 		return nil, err
 	}
+	// Z-27g (KL-122): the leaver's year-end leave encashment no monthly run has paid.
+	var yearEnd []settlement.YearEndLeave
+	yearEndDays := map[string]string{}
+	if due, err := yearEndLeaveDue(ctx, tx, w.period); err != nil {
+		return nil, err
+	} else {
+		for _, d := range due[w.employee.String()] {
+			yearEnd = append(yearEnd, settlement.YearEndLeave{Ref: d.ref, Type: d.typ, Year: d.year, Days: d.hundredths})
+			yearEndDays[d.ref] = d.days
+		}
+	}
 
 	// The company's working calendar, for the due date.
 	var offs []int16
@@ -414,7 +425,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, EPSNotMember: e.EPSNotMember, PFOption: e.PFOption, EPSDeferred: e.EPSDeferred, PFCharged: pfCharged,
 		Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave, LeaveNote: leaveNote,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
-		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue,
+		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue, YearEndLeave: yearEnd,
 		FixedTerm: w.employment == string(api.FixedTerm), FifthYearDaysWorked: daysWorked, Forfeiture: forfeiture, PayDate: payDate,
 		ExitRule: exitRule, Retrenchment: in.retrenchment, Misconduct: in.misconduct, PersonsEmployed: persons,
 		Telangana: ps.PTCode == "TS" || ps.LWFState == "TS",
@@ -494,6 +505,9 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 				l.VariableEarnings += x.Amount
 			}
 			l.Items = append(l.Items, payrun.Item{ComponentID: cid, Code: x.Code, Name: x.Label, Kind: payrun.Earning, Amount: x.Amount})
+			if x.Code == settlement.CodeYearEndLeave {
+				l.LeaveEncash = append(l.LeaveEncash, payrun.LeaveEncash{Ref: x.Ref, Days: yearEndDays[x.Ref], Name: x.Label, Amount: x.Amount})
+			}
 		case settlement.Deduction, settlement.Recovery:
 			l.Items = append(l.Items, payrun.Item{Code: x.Code, Name: x.Label, Kind: payrun.Deduction, Amount: x.Amount})
 			if x.Ref != "" {
@@ -1111,6 +1125,11 @@ func (h *Handlers) ApproveSettlement(ctx context.Context, req api.ApproveSettlem
 			return err
 		} else if changed {
 			return module.Conflict("leave_adjusted", "Another run has charged or refunded some of this late unpaid leave since this settlement was computed. Compute it again, then approve.")
+		}
+		if paid, err := leaveEncashmentsPaid(ctx, tx, b, req.RunId); err != nil {
+			return err
+		} else if paid {
+			return module.Conflict("leave_encashed", "Another run has paid some of this year-end leave encashment since this settlement was computed. Compute it again, then approve.")
 		}
 		if changed, err := earlierRunUnlocked(ctx, tx, req.RunId); err != nil {
 			return err

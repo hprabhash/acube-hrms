@@ -307,7 +307,8 @@ settlement-approve:
       409 not_computed, run_problems (no bank account) or inputs_changed (the records give a
       different settlement now: compute it again); arrears_changed or leave_adjusted when another
       run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since
-      it was computed (Z-23f).
+      it was computed (Z-23f); leave_encashed when another run has paid the leaver's year-end leave
+      encashment since (Z-27g).
     security: *unsafe
     x-acube-authorization: *runsApprove
     x-acube-rate-limit: standard-write

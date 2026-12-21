@@ -80,6 +80,7 @@ const (
 	CodeNoticePay          = "NOTICE_PAY"
 	CodeLeaveEncashment    = "LEAVE_ENCASHMENT"
 	CodeSickLeavePay       = "SICK_LEAVE_PAY"
+	CodeYearEndLeave       = payrun.LeaveEncashCode // Z-27g: a closed year's OSH encashment not yet paid
 	CodeGratuity           = "GRATUITY"
 	CodeGratuityReview     = "GRATUITY_REVIEW"
 	CodeGratuityInterest   = "GRATUITY_INTEREST"    // s.56(4) interest on gratuity paid late (Z-22a)
@@ -326,6 +327,9 @@ type Input struct {
 	// SickLeave is the sick leave due to someone the employer discharges while on sick leave
 	// (IMP-154, F2; Karnataka S&CE s.15(5)), paid at the encashment rate; the caller decides it.
 	SickLeave Hundredths
+	// YearEndLeave is the days closed years encashed under the OSH Code that no monthly run has paid
+	// (Z-27g, KL-122; F2), paid here at the encashment rate.
+	YearEndLeave []YearEndLeave
 
 	FixedTerm bool // a fixed-term employee: gratuity's shorter minimum service
 	// Days actually worked in the 12 calendar months before the exit, as attendance shows them
@@ -429,6 +433,29 @@ type Result struct {
 	LeaveAdjust                []payrun.LeaveAdjustment
 	Recoveries                 []payrun.Arrear
 	LeaveAdjustment, Recovered Paise
+}
+
+// YearEndLeave is one closed year's encashed days of one leave type (Ref, the closing line).
+type YearEndLeave struct {
+	Ref, Type string
+	Year      int
+	Days      Hundredths
+}
+
+// EncashAt prices leave days at the encashment rate (IMP-154, F2): fixed gross ÷ the divisor, or
+// the previous month's daily average when that is higher and the setting asks for the higher of
+// both. The monthly run prices year-end encashment with it too (Z-27g).
+func EncashAt(s Settings, fixedGross, prevEarnings Paise, prevWorked, d Hundredths, what string) (Paise, string) {
+	amt := perDay(fixedGross, int64(d), s.EncashmentDivisor.Value*100)
+	basis := fmt.Sprintf("Fixed gross %s ÷ %d × %s days of %s", fixedGross, s.EncashmentDivisor.Value, days(d), what)
+	if s.EncashmentRate.Value == EncashHigherOfBoth && prevWorked > 0 {
+		if avg := perDay(prevEarnings, int64(d), int64(prevWorked)); avg > amt {
+			amt = avg
+			basis = fmt.Sprintf("Previous month's earnings %s ÷ %s days worked × %s days of %s (higher than fixed gross ÷ %d)",
+				prevEarnings, days(prevWorked), days(d), what, s.EncashmentDivisor.Value)
+		}
+	}
+	return amt, basis
 }
 
 // perDay is monthly × num ÷ den, rounded half up to the rupee, in one division (mirrors
@@ -722,16 +749,7 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	// The rate (IMP-154, F2): fixed gross ÷ the divisor, or the previous month's daily average
 	// when that is higher and the setting asks for the higher of both.
 	atRate := func(d Hundredths, what string) (Paise, string) {
-		amt := perDay(res.FixedGross, int64(d), s.EncashmentDivisor.Value*100)
-		basis := fmt.Sprintf("Fixed gross %s ÷ %d × %s days of %s", res.FixedGross, s.EncashmentDivisor.Value, days(d), what)
-		if s.EncashmentRate.Value == EncashHigherOfBoth && in.PrevDaysWorked > 0 {
-			if avg := perDay(in.PrevEarnings, int64(d), int64(in.PrevDaysWorked)); avg > amt {
-				amt = avg
-				basis = fmt.Sprintf("Previous month's earnings %s ÷ %s days worked × %s days of %s (higher than fixed gross ÷ %d)",
-					in.PrevEarnings, days(in.PrevDaysWorked), days(d), what, s.EncashmentDivisor.Value)
-			}
-		}
-		return amt, basis
+		return EncashAt(s, res.FixedGross, in.PrevEarnings, in.PrevDaysWorked, d, what)
 	}
 	if enc, basis := atRate(encashDays, "earned leave"); enc > 0 {
 		res.Lines = append(res.Lines, Line{Code: CodeLeaveEncashment, Label: "Leave encashment", Kind: Earning, Amount: enc,
@@ -742,6 +760,20 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		res.Lines = append(res.Lines, Line{Code: CodeSickLeavePay, Label: "Sick leave due on discharge", Kind: Earning, Amount: sick,
 			Basis: basis + ": discharged while on sick leave (Karnataka S&CE s.15(5); owner decision 2026-12-16, F2)"})
 		pool += sick
+	}
+	// Z-27g: days closed years encashed under the OSH Code and not yet paid; non-wage dues, as the
+	// balance's encashment is.
+	for _, y := range in.YearEndLeave {
+		if y.Days <= 0 {
+			continue
+		}
+		what := fmt.Sprintf("leave encashed at the %d year end", y.Year)
+		if amt, basis := atRate(y.Days, what); amt > 0 {
+			res.Lines = append(res.Lines, Line{Code: CodeYearEndLeave, Label: fmt.Sprintf("Leave encashed at the %d year end: %s", y.Year, y.Type),
+				Kind: Earning, Amount: amt, Ref: y.Ref,
+				Basis: basis + ": days above the carry-forward cap when the year closed under the OSH Code, not paid by a monthly run (owner decision 2026-12-16, F2)"})
+			pool += amt
+		}
 	}
 	grat, err := gratuityAmount(rules, in, s)
 	if err != nil {
@@ -923,7 +955,7 @@ func TaxableIncome(r Result, s Settings, componentTaxable map[string]bool, claim
 			continue
 		}
 		switch l.Code {
-		case CodeArrears, CodeNoticePay, CodeSickLeavePay:
+		case CodeArrears, CodeNoticePay, CodeSickLeavePay, CodeYearEndLeave:
 			t += l.Amount
 		case CodeLeaveEncashment:
 			t += max(0, l.Amount-s.TaxExemptLeaveEncashment.Value)

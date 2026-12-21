@@ -29,42 +29,9 @@ func leavePolicyInputs(ctx context.Context, tx db.Tx, w *work, sepType string, s
 	}
 	s.EncashmentRate = settlement.Value[string]{Value: rate, Source: "Company setting (leave policy, IMP-154)"}
 
-	var earnings settlement.Paise
-	var worked settlement.Hundredths
-	prev := w.period.AddDate(0, -1, 0)
-	var gross, lop *string
-	err = tx.QueryRow(ctx, `SELECT l.gross::text, l.lop_days::text FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
-		WHERE r.kind = 'regular' AND r.status IN ('approved', 'disbursed') AND r.period = $1 AND l.employee_id = $2
-		ORDER BY r.id DESC LIMIT 1`, prev, w.employee).Scan(&gross, &lop)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+	earnings, worked, err := previousMonthAverage(ctx, tx, w.employee.String(), w.period)
+	if err != nil {
 		return 0, 0, 0, err
-	}
-	if gross != nil && lop != nil {
-		g, gerr := ParseDecimal(*gross)
-		l, lerr := ParseDecimal(*lop)
-		var offs []int16
-		var holidays []time.Time
-		last := prev.AddDate(0, 1, -1)
-		if err := tx.QueryRow(ctx, `SELECT weekly_off, holidays FROM app.settlement_calendar($1, $2, $3)`, w.employee, prev, last).Scan(&offs, &holidays); err != nil {
-			return 0, 0, 0, err
-		}
-		off := map[string]bool{}
-		for _, h := range holidays {
-			off[h.Format(time.DateOnly)] = true
-		}
-		days := 0
-		for d := prev; !d.After(last); d = d.AddDate(0, 0, 1) {
-			iso := int16(d.Weekday())
-			if iso == 0 {
-				iso = 7
-			}
-			if !slices.Contains(offs, iso) && !off[d.Format(time.DateOnly)] {
-				days++
-			}
-		}
-		if gerr == nil && lerr == nil && int64(days)*100 > l {
-			earnings, worked = settlement.Paise(g), settlement.Hundredths(int64(days)*100-l)
-		}
 	}
 
 	var sick settlement.Hundredths
@@ -88,4 +55,48 @@ func leavePolicyInputs(ctx context.Context, tx db.Tx, w *work, sepType string, s
 		}
 	}
 	return earnings, worked, sick, nil
+}
+
+// previousMonthAverage is the previous month's earnings and the days worked in it, for the statutory
+// daily average (IMP-154, F2): the approved or disbursed regular run of the month before the
+// period's, its gross over the month's working days less its loss of pay; zero without one.
+func previousMonthAverage(ctx context.Context, tx db.Tx, employee string, period time.Time) (settlement.Paise, settlement.Hundredths, error) {
+	var earnings settlement.Paise
+	var worked settlement.Hundredths
+	prev := period.AddDate(0, -1, 0)
+	var gross, lop *string
+	err := tx.QueryRow(ctx, `SELECT l.gross::text, l.lop_days::text FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
+		WHERE r.kind = 'regular' AND r.status IN ('approved', 'disbursed') AND r.period = $1 AND l.employee_id = $2
+		ORDER BY r.id DESC LIMIT 1`, prev, employee).Scan(&gross, &lop)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return 0, 0, err
+	}
+	if gross != nil && lop != nil {
+		g, gerr := ParseDecimal(*gross)
+		l, lerr := ParseDecimal(*lop)
+		var offs []int16
+		var holidays []time.Time
+		last := prev.AddDate(0, 1, -1)
+		if err := tx.QueryRow(ctx, `SELECT weekly_off, holidays FROM app.settlement_calendar($1, $2, $3)`, employee, prev, last).Scan(&offs, &holidays); err != nil {
+			return 0, 0, err
+		}
+		off := map[string]bool{}
+		for _, h := range holidays {
+			off[h.Format(time.DateOnly)] = true
+		}
+		days := 0
+		for d := prev; !d.After(last); d = d.AddDate(0, 0, 1) {
+			iso := int16(d.Weekday())
+			if iso == 0 {
+				iso = 7
+			}
+			if !slices.Contains(offs, iso) && !off[d.Format(time.DateOnly)] {
+				days++
+			}
+		}
+		if gerr == nil && lerr == nil && int64(days)*100 > l {
+			earnings, worked = settlement.Paise(g), settlement.Hundredths(int64(days)*100-l)
+		}
+	}
+	return earnings, worked, nil
 }

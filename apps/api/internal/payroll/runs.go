@@ -1003,6 +1003,11 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		} else if changed {
 			return module.Conflict("leave_adjusted", "Another run has charged or refunded some of this late unpaid leave since this run was computed. Compute it again, then approve.")
 		}
+		if paid, err := leaveEncashmentsPaid(ctx, tx, b, req.RunId); err != nil {
+			return err
+		} else if paid {
+			return module.Conflict("leave_encashed", "Another run has paid some of this year-end leave encashment since this run was computed. Compute it again, then approve.")
+		}
 		if changed, err := leaveChanged(ctx, tx, b, req.RunId); err != nil {
 			return err
 		} else if changed {
@@ -1378,6 +1383,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := loadLeaveAdjustments(ctx, tx, run, period, people, order); err != nil {
 		return err
 	}
+	// Z-27g (KL-122): the days closed years encashed under the OSH Code, not yet paid.
+	if err := loadLeaveEncashments(ctx, tx, period, people); err != nil {
+		return err
+	}
 
 	// Compute, then replace the lines in two statements, with the company's rules (above).
 	var l lineArrays
@@ -1427,6 +1436,9 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 		return err
 	}
 	if err := storeLeaveAdjustments(ctx, tx, b, run, l.adj); err != nil {
+		return err
+	}
+	if err := storeLeaveEncashments(ctx, tx, b, run, l.enc); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM payroll_run_lines WHERE run_id = $1`, run); err != nil {
@@ -1496,6 +1508,7 @@ type lineArrays struct {
 	perq                                                          []string // the loans' perquisite (Z-25c)
 	rec                                                           []string // back-dated decreases recovered (Z-23c)
 	adj                                                           leaveArrays
+	enc                                                           encashArrays // year-end leave encashment paid (Z-27g)
 	parts                                                         []*string
 	held                                                          []bool
 	// Loan recoveries (IMP-108): line, loan, employee and amount, one per recovery.
@@ -1554,6 +1567,9 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 	}
 	for _, x := range l.LeaveAdjust {
 		a.adj.add(l.EmployeeID, x)
+	}
+	for _, x := range l.LeaveEncash {
+		a.enc.add(l.EmployeeID, x)
 	}
 	a.flags = append(a.flags, strings.Join(l.Flags, ","))
 }

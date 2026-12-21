@@ -205,6 +205,10 @@ export function runRefusal(code: string | undefined): string {
       return "Salaries, bank accounts, tax IDs or other inputs changed after the run was computed. Compute it again, then approve.";
     case "arrears_changed":
       return "Another run has paid some of these arrears since this run was computed. Compute it again, then approve.";
+    case "leave_adjusted":
+      return "Another run has charged or refunded some of this late unpaid leave since this run was computed. Compute it again, then approve.";
+    case "leave_encashed":
+      return "Another run has paid some of this year-end leave encashment since this run was computed. Compute it again, then approve.";
     case "not_regular":
       return "An off-cycle run isn't compared with last month.";
     case "run_locked":

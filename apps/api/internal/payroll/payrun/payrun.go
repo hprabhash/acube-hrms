@@ -199,7 +199,20 @@ type Employee struct {
 	// paid (Z-25c; owner decision D-17 (7)).
 	LoanPerquisite Paise
 	Claims         []ClaimDue // verified reimbursement claims paid this month (IMP-112)
-	YTD            YTD
+	// LeaveEncash is leave days closed years encashed under the OSH Code, each priced by the caller
+	// (Z-27g, KL-122; owner decision 2026-12-16, F2).
+	LeaveEncash []LeaveEncash
+	YTD         YTD
+}
+
+// LeaveEncashCode is the payslip code of year-end leave encashment (Z-27g); it has no component.
+const LeaveEncashCode = "LEAVE_ENC"
+
+// LeaveEncash is one closed year's encashed days of one leave type (Ref, the closing line), with
+// the line's name and its amount as the caller priced it.
+type LeaveEncash struct {
+	Ref, Days, Name string
+	Amount          Paise
 }
 
 // Loan recovery items (IMP-108).
@@ -269,6 +282,7 @@ type Line struct {
 	Loans       []LoanRecovery // loan and advance recoveries, after TDS (IMP-108)
 	Claims      []ClaimPayment // reimbursement claims paid, in gross (IMP-112)
 	Reimbursed  Paise          // their total
+	LeaveEncash []LeaveEncash  // year-end leave encashment paid, in gross and one-time pay (Z-27g)
 	Deductions  Paise
 	Net         Paise
 	Flags       []string
@@ -588,6 +602,19 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		return Line{}, err
 	}
 	l.Taxable += claimsTaxable
+	// Z-27g: year-end leave encashment, likewise after the wage-based deductions: not wages for PF or
+	// ESI (MoLE FAQ, EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 3), professional tax on the salary
+	// alone; fully taxable during service.
+	for _, x := range e.LeaveEncash {
+		if x.Amount <= 0 {
+			return Line{}, fmt.Errorf("%w: year-end leave encashment of %s", ErrInput, x.Amount)
+		}
+		l.Items = append(l.Items, Item{Code: LeaveEncashCode, Name: x.Name, Kind: Earning, Amount: x.Amount})
+		l.Gross += x.Amount
+		l.VariableEarnings += x.Amount
+		l.Taxable += x.Amount
+		l.LeaveEncash = append(l.LeaveEncash, x)
+	}
 	// Z-25c: the loan perquisite is taxed in its month only; each month adds its own, so the
 	// projection does not assume the balance stays (it falls as the loan is repaid).
 	l.LoanPerquisite = e.LoanPerquisite

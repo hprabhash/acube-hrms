@@ -7266,3 +7266,25 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go: integration TestAnEmployeeSeesTheirOwnApprovedSettlement, and authn's allowlist test with the new operation.
   - Web: `settlement-explain.test.tsx` (3 tests) and `former-records.test.tsx`, which gains 2 tests. The download test now answers the new read, with a comment.
   - Browser: the former employee's records on desktop and mobile with the statement and an explanation.
+
+## IMP-279: Z-27g2, the days a closed leave year encashed under the OSH Code are paid; DECIDED
+
+- **KL-122; owner decision 2026-12-16, F2.**
+  - Closing a leave year under the OSH Code records the days above the carry-forward cap as encashed (IMP-154). Until now nothing paid them.
+  - **Paid by the first monthly run of a later month.** The run lists the person's unpaid closing lines (`app.leave_encashments_due`, all-branch run managers; the closing lines' row policy shows payroll none).
+    - The days are priced at the leave policy's encashment rate (settlement's `EncashAt`, shared with the leaving balance: fixed gross ÷ 26, or the previous month's daily average when the setting asks for the higher of both).
+    - The payslip line is `LEAVE_ENC`, "Leave encashed at the {year} year end: {type}, {days} days".
+  - **A leaver's unpaid days** are paid in their settlement instead, with their basis. They count as non-wage dues, like the balance's encashment.
+- **Treatment (provisional; no compliance claimed).** One-time pay, fully taxable during service. It is not wages for PF or ESI (EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 3: MoLE FAQ, P). It is paid after the wage-based deductions, as claims are, so professional tax is on the salary alone; the adviser is to confirm the PT treatment. Not counted in the 50% wage test.
+- **Paid once.**
+  - Each run stores the closing lines it pays (`payroll_run_leave_encashments`, 00155). A row is checked against its line: all its days, its employee, a month after the closed year, monthly or settlement runs only.
+  - Approval refuses a line another approved or paid run has paid. The API answers 409 leave_encashed, as late leave does, and the web has a sentence for it. Z-23b's `leave_adjusted` had no web sentence; both now have one.
+- **Still not built (KL-122):** year-end encashment on demand under OSH; the maternity medical bonus as a payroll earning.
+- **Tests.**
+  - db test 175 (red on the missing table, 42P01 before 00155). db test 10's catalogue is raised from 645 to 648, with comments.
+  - Go:
+    - payrun TestYearEndLeaveEncashmentIsTaxablePayButNotWages and TestYearEndLeaveEncashmentAboveZero.
+    - settlement TestTheSettlementPaysYearEndLeaveEncashmentNotYetPaid and TestEncashAtPricesLikeTheSettlement.
+    - Integration TestYearEndLeaveEncashmentIsPaidOnce and TestTheSettlementPaysUnpaidYearEndEncashment.
+  - Web: the run and settlement refusals (2 tests extended, with comments).
+  - The payroll Go packages, exits, settlementdoc, contract and api pass in full.

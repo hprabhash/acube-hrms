@@ -139,6 +139,9 @@ describe("settlement logic", () => {
       "not_computed",
       "inputs_changed",
       "arrears_changed",
+      // Z-23f's leave_adjusted had no sentence (found in Z-27g); Z-27g adds leave_encashed.
+      "leave_adjusted",
+      "leave_encashed",
       "earlier_run_unlocked",
       "run_problems",
       "not_approved",

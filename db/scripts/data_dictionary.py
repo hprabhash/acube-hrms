@@ -25,7 +25,7 @@ GROUPS = [
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
-     "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
+     "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
      "payroll_bank_advice_payments statutory_output_settings statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
@@ -48,7 +48,7 @@ GROUPS = [
 _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_change_requests employee_tax_ids employee_aadhaar employee_pt_exemptions employee_statutory_numbers employee_salaries employee_salary_lines payroll_run_lines "
-    "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments "
+    "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments "
     "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans loan_perquisite_terms payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
 _PERSONAL = (

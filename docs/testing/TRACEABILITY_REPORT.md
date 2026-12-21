@@ -64,7 +64,7 @@ Generated on 2026-12-19 from `.project/implementation/REQUIREMENTS_IMPLEMENTATIO
 | HR-009 | Masked sensitive identifiers | Partly implemented, tested | UAN and ESI number built (IMP-178, formats only, KL-158). Account changes built (IMP-220, KL-83 resolved). Aadhaar notice wording for the legal adviser and no import yet (KL-146). |
 | HR-010 | Exits and clearance | Partly implemented, tested |  |
 | HR-011 | Full and final settlement | Partly implemented, tested | No compliance claimed; 17 open points in the research |
-| HR-012 | Leave encashment | Partly implemented, tested | KL-122: OSH year-end encashed days not paid through payroll; no on-demand encashment |
+| HR-012 | Leave encashment | Partly implemented, tested | OSH year-end encashed days paid by the next monthly run or the settlement (Z-27g2, IMP-279: db test 175, payrun and settlement unit tests, TestYearEndLeaveEncashmentIsPaidOnce, TestTheSettlementPaysUnpaidYearEndEncashment); KL-122: no on-demand encashment |
 | HR-013 | Announcements | Partly implemented, tested |  |
 | HR-014 | HR dashboard | Partly implemented, tested | Evidence sweep 2026-12-12 (RETROSPECTIVE_BASELINE_2026-12-12.md); gaps: No open positions; on-leave card not branch-filtered; attendance rate ignores leave/offs (KL-98) |
 | HR-015 | Holiday calendar | Partial: calendars, holidays (add, correct, remove in a draft), publish, calendar file | KL-71 |

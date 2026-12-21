@@ -40858,7 +40858,7 @@
      "Payroll"
     ],
     "summary": "Approve a payroll run",
-    "description": "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).",
+    "description": "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).",
     "security": [
      {
       "session": [],
@@ -43889,7 +43889,7 @@
      "Payroll"
     ],
     "summary": "Approve a settlement",
-    "description": "Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again); arrears_changed or leave_adjusted when another run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since it was computed (Z-23f).",
+    "description": "Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again); arrears_changed or leave_adjusted when another run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since it was computed (Z-23f); leave_encashed when another run has paid the leaver's year-end leave encashment since (Z-27g).",
     "security": [
      {
       "session": [],

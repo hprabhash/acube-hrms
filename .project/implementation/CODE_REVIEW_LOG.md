@@ -1312,3 +1312,16 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - The contract's breaking-change check failed on Z-27e's FilePurpose value, which had not been listed; listed on precedent.
   - db test 14's reserved names missed 00154's two audit actions (Z-27f); added with a comment.
 - **RED.** The allowlist test failed before the operation was added. The integration test was written before the handler and failed to compile without it, then failed on the 404. The web tests failed on the missing module and section.
+
+## Z-27g2: year-end OSH encashment paid (IMP-279), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Double payment.**
+  - A closing line is paid by at most one approved run. A row is written only by computing, and is checked against its closing line (all the days, the line's employee, a month after the closed year).
+  - Approval takes the company's arrears lock and refuses a line another approved run paid. The API answers 409 before the database's trigger would. The integration test proves it with two runs computed before either is approved.
+- **A leaver.** A leaver is not in the monthly run once their settlement covers the month, so their unpaid lines go to the settlement, which stores them the same way. A monthly run approved after the settlement is refused on the same lock.
+- **Access.** The due list is a definer function for all-branch run managers in the bound company. The closing lines' own policy stays as it was.
+- **Pricing.** The same function as the leaving balance's encashment, so both follow the leave policy's rate setting. A person without a salary in force is skipped and paid by a later run.
+- **Treatment risks, recorded.** PT on the salary alone and ESI excluded are the sourced readings (research section 3 for PF and ESI; PT by analogy with claims). The adviser is to confirm; it is in IMP-279 and KL-122.
+- **Caught.** Web sentences were missing for Z-23b's leave_adjusted; added with the new code.
+- **RED.** The engine and settlement tests failed to compile; db test 175 failed on the missing table; the integration tests failed on the missing line; the web tests failed on the missing sentences.

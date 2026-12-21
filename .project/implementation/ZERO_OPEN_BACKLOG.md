@@ -52,14 +52,14 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-26e | Claims: billable to a client project, and the billable-expenses report; no invoicing (D-18 (6)) | KL-106 | todo |
 | Z-26f | Claims: a leaver's verified claims paid in the settlement; unverified ones decided before it is approved (D-18 (4)) | KL-106 | todo |
 | Z-26g | Claims: LTA blocks and unused-benefit payouts, off until the adviser configures the tax-free benefit types (D-18 (8), D-10) | KL-106 | todo |
-| Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | in progress; split into Z-27a to Z-27g |
+| Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | done (split into Z-27a to Z-27g) |
 | Z-27a | Settlement: the legal due date (wages within 2 working days of the LWD, Code on Wages s.17(2); adviser-lockable) on the settlement, and a warning to payroll as it approaches (D-14 (2)) | KL-111 | done (IMP-272, migration 00149) |
 | Z-27b | Settlement: earned leave encashed on the LWD balance, accrual to that day plus carry-forward (D-14 (1)) | KL-111 | done (IMP-273) |
 | Z-27c | Settlement: the statutory heads (retrenchment compensation, proportionate statutory bonus, Telangana service compensation), researched, versioned and adviser-lockable (D-14, D-10) | KL-111 | done (IMP-276) |
 | Z-27d | Settlement: the exit date in the month's PF and ESI files, and HR's government-portal checklist (D-14 (5)) | KL-111 | done (IMP-275) |
 | Z-27e | Letters on the company letterhead: logo, address, signatory with signature image, editable templates (D-14 (4)) | KL-111, KL-150 | done (IMP-274) |
 | Z-27f | Former-employee access: a limited, read-only invitation for 12 months to their own payslips, tax forms, letters and settlement statement (D-14 (3)) | KL-111, AUTH-013 | done (IMP-277) |
-| Z-27g | Settlement screens: each line explained; the employee's view of the statement (D-14 (6)); KL-122's OSH-encashed days paid | KL-111, KL-122 | in progress: g1 (lines explained, the employee's statement) done (IMP-278); g2 (OSH-encashed days paid) next |
+| Z-27g | Settlement screens: each line explained; the employee's view of the statement (D-14 (6)); KL-122's OSH-encashed days paid | KL-111, KL-122 | done (IMP-278, IMP-279) |
 | Z-28 | Statutory files: ECR and ESI scope, per-branch registrations, filing tracker with TDS deposits and Form 138 receipt numbers (KL-156 F3), the EPFO arrear or correction return (KL-162), check digits (D-28) | KL-149, 154, 155, 156 (F3), 157, 158, 162 | todo |
 | Z-29 | Maternity extras: the medical bonus as a component; notices | KL-123, KL-141 | todo |
 
