@@ -7809,3 +7809,19 @@ Migration 00173, db test 192.
   - Probes, each red: the old guard (422 on ending early); secondStep always false.
   - vitest: second-step.test.tsx, and an "ends a running delegation early" test.
   - Playwright approval-delegation, leave-pages and attendance-pages: 32 passed.
+
+## IMP-303: Z-32a, early leave and the missed check-out; DECIDED
+
+Owner decision D-22b (1), (2). Migration 00174, db test 193.
+
+- **Early leave (D-22b (1)):**
+  - A check-out more than the early-leave minutes before the shift ends (15 by default; 0 turns it off) marks the day `early_leave`. A night shift's end is the next day.
+  - The mark is recorded only, never leave or pay.
+  - No mark on a holiday, a leave day, a work-from-home day, a flexi shift (judged by its hours) or a day that missed its check-out.
+- **Missed check-out (D-22b (2)):**
+  - A past day whose last punch is a check-in, with no approved correction, is marked `missed_check_out` at once. The employee sees "Missed check-out" and corrects the day as before.
+  - Still uncorrected after the working days set (3 by default, 1 to 30), with no correction waiting, it is flagged `missed_check_out` for HR. The working days skip the company's weekly offs and the employee's holidays.
+  - Such a day is never flagged as a half day meanwhile.
+  - HR decides the flag like "Absent?". Confirmed, it is a full day of loss of pay (`payroll_unpaid_leave`, "Missed check-out (confirmed by HR)"); dismissed, nothing.
+- **Settings:** `attendance_settings.early_leave_minutes` and `missed_checkout_flag_days` are on Attendance › Shifts & rules. They are versioned with the attendance area, lockable and audited (`attendance.settings_updated` details).
+- **Contract:** DayMark gains early_leave and missed_check_out, and AttendanceFlagKind gains missed_check_out (approved response enum additions). AttendanceSettings and AttendanceSettingsPut gain the two fields.

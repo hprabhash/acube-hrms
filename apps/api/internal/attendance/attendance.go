@@ -313,6 +313,9 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	if err != nil {
 		return out, nil, err
 	}
+	// Z-32a: the working days after a missed check-out run past the month, so their calendar is
+	// read once, when a day needs it.
+	var since *leave.Calendar
 	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
 		k := d.Format(time.DateOnly)
 		day := api.AttendanceDay{Date: openapi_types.Date{Time: d}, Punches: punches[k]}
@@ -345,18 +348,32 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		if n, ok := cal.Holidays[k]; ok {
 			day.Holiday = module.Ptr(n)
 		}
+		// Z-32a (D-22b (2)): a past day whose last punch is a check-in, not replaced by an approved
+		// correction, misses its check-out.
+		missed := open != nil && !(fixes[k] != nil && fixes[k].ok) && d.Before(today)
+		_, leaveDay := leaves[k]
 		day.Marks = []api.DayMark{}
 		if s := shifts[k]; s != nil && s.works(d) {
 			day.Shift = &api.DayShift{Id: s.id, Name: s.name, StartTime: minutesClock(s.start), EndTime: minutesClock(s.end)}
 			// Late: the first check-in after the start (a flexi shift's core start) plus the grace,
 			// on a working day of the shift that is not a holiday. Recorded only (BR-ATT-001).
 			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(rules.on(d).grace) {
-				day.Marks = append(day.Marks, api.Late)
+				day.Marks = append(day.Marks, api.DayMarkLate)
 				out.LateDays++
 			}
+			// Z-32a (D-22b (1)): early leave, the day's last check-out more than the minutes set before
+			// the shift's end (a night shift's the next day). Recorded only. A flexi shift is judged
+			// by its hours, so it has no early mark.
+			if r := rules.on(d); r.early > 0 && s.kind != "flexi" && day.LastOut != nil && !missed && day.Holiday == nil && !leaveDay && !wfh[k] &&
+				minutesInto(*day.LastOut, d, zone) < s.endMinute()-r.early {
+				day.Marks = append(day.Marks, api.DayMarkEarlyLeave)
+			}
+		}
+		if missed {
+			day.Marks = append(day.Marks, api.DayMarkMissedCheckOut)
 		}
 		if s := shifts[k]; withLimit && s != nil && day.WorkedMinutes > s.capMinutes {
-			day.Marks = append(day.Marks, api.OverDailyLimit)
+			day.Marks = append(day.Marks, api.DayMarkOverDailyLimit)
 		}
 		l, onLeave := leaves[k]
 		off := cal.Off[d.Weekday()]
@@ -387,15 +404,40 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			r := rules.on(d)
 			worked := len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok)
 			switch {
+			// Z-32a (D-22b (2)): a missed check-out asks for a correction first; still uncorrected after
+			// the working days set, it is flagged like "Absent?", never as a half day.
+			case missed && worked:
+				if since == nil {
+					c, err := leave.ReadCalendar(ctx, tx, employee, d, today)
+					if err != nil {
+						return out, nil, err
+					}
+					since = &c
+				}
+				if workingDaysAfter(*since, d, today) >= r.missedDays {
+					wants[k] = flagWant{kind: api.AttendanceFlagKindMissedCheckOut, worked: day.WorkedMinutes}
+				}
 			case !worked && r.absent:
-				wants[k] = flagWant{kind: api.Absent}
+				wants[k] = flagWant{kind: api.AttendanceFlagKindAbsent}
 			case worked && r.halfDay > 0 && day.WorkedMinutes < r.halfDay:
-				wants[k] = flagWant{kind: api.HalfDay, worked: day.WorkedMinutes}
+				wants[k] = flagWant{kind: api.AttendanceFlagKindHalfDay, worked: day.WorkedMinutes}
 			}
 		}
 		out.Data = append(out.Data, day)
 	}
 	return out, wants, nil
+}
+
+// workingDaysAfter counts the working days after d and before today (Z-32a): neither the
+// company's weekly offs nor the employee's holidays.
+func workingDaysAfter(cal leave.Calendar, d, today time.Time) int {
+	n := 0
+	for x := d.AddDate(0, 0, 1); x.Before(today); x = x.AddDate(0, 0, 1) {
+		if _, h := cal.Holidays[x.Format(time.DateOnly)]; !cal.Off[x.Weekday()] && !h {
+			n++
+		}
+	}
+	return n
 }
 
 func (h *Handlers) ListMyAttendanceDays(ctx context.Context, req api.ListMyAttendanceDaysRequestObject) (api.ListMyAttendanceDaysResponseObject, error) {

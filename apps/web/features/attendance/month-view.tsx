@@ -12,7 +12,13 @@ import { dayFlagChip, dayFlagWords } from "./flags-logic";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-const MARK_WORDS: Record<AttendanceDay["marks"][number], string> = { late: "Late", over_daily_limit: "Over the daily limit" };
+// Z-32a (D-22b (1), (2)): left early and a missed check-out are marks too.
+const MARK_WORDS: Record<AttendanceDay["marks"][number], string> = {
+  late: "Late",
+  over_daily_limit: "Over the daily limit",
+  early_leave: "Left early",
+  missed_check_out: "Missed check-out",
+};
 
 /** The day's marks in words: "Late · Over the daily limit". */
 export function markWords(d: AttendanceDay): string {

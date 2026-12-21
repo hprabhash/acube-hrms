@@ -81,7 +81,7 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
   const [policy] = useLoad(() => listPolicySettings(api), [api]);
-  const [rule, setRule] = useState<"grace" | "half" | "absent" | null>(null);
+  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | null>(null);
   if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
   if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
   if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
@@ -232,6 +232,37 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
                 </button>
               )}
             </li>
+            {/* Z-32a (D-22b (1), (2)): early leave is a mark only; a missed check-out is flagged after the days set. */}
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Early leave</span>
+                <span className="text-[12px] text-ac-muted">
+                  {st.earlyLeaveMinutes > 0
+                    ? `Checked out over ${st.earlyLeaveMinutes} minutes before the shift ends · recorded only, never leave or pay`
+                    : "Off · no early-leave marks"}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{st.earlyLeaveMinutes > 0 ? `${st.earlyLeaveMinutes} min` : "Off"}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("early")}>
+                  Change early leave
+                </button>
+              )}
+            </li>
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Missed check-out</span>
+                <span className="text-[12px] text-ac-muted">
+                  {`A check-in without a check-out asks for a correction · flagged for HR after ${st.missedCheckOutFlagDays} working ${st.missedCheckOutFlagDays === 1 ? "day" : "days"}`}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{`${st.missedCheckOutFlagDays} d`}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("missed")}>
+                  Change missed check-out
+                </button>
+              )}
+            </li>
             {(
               [
                 ["Geofence", "Not used (BR-DATA-001)"],
@@ -337,6 +368,57 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         editing
         conflictField="absent"
         save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, absentFlagEnabled: v.absent === "on" })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "early"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the early-leave minutes"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "earlyLeaveMinutes",
+            label: "Early leave after (minutes before the end)",
+            required: true,
+            inputType: "number",
+            hint: "A check-out more than this before the shift ends marks the day. 0 to 240; 0 turns it off. Default 15 (owner decision D-22b).",
+          },
+        ]}
+        initial={{ earlyLeaveMinutes: String(st.earlyLeaveMinutes) }}
+        editing
+        conflictField="earlyLeaveMinutes"
+        check={(v) => ({ earlyLeaveMinutes: /^\d+$/.test(v.earlyLeaveMinutes ?? "") && Number(v.earlyLeaveMinutes) <= 240 ? undefined : "Give 0 to 240 minutes." })}
+        invalidMessages={{ earlyLeaveMinutes: { out_of_range: "Give 0 to 240 minutes." } }}
+        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, earlyLeaveMinutes: Number(v.earlyLeaveMinutes) })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "missed"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the missed check-out days"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "missedCheckOutFlagDays",
+            label: "Flag for HR after (working days)",
+            required: true,
+            inputType: "number",
+            hint: "A day still without a check-out or a correction after this many working days is flagged for HR, decided like Absent?. 1 to 30. Default 3 (owner decision D-22b).",
+          },
+        ]}
+        initial={{ missedCheckOutFlagDays: String(st.missedCheckOutFlagDays) }}
+        editing
+        conflictField="missedCheckOutFlagDays"
+        check={(v) => ({
+          missedCheckOutFlagDays:
+            /^\d+$/.test(v.missedCheckOutFlagDays ?? "") && Number(v.missedCheckOutFlagDays) >= 1 && Number(v.missedCheckOutFlagDays) <= 30
+              ? undefined
+              : "Give 1 to 30 working days.",
+        })}
+        invalidMessages={{ missedCheckOutFlagDays: { out_of_range: "Give 1 to 30 working days." } }}
+        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
         conflictMessages={RULE_CONFLICTS}
         onSaved={reloadSettings}
       />

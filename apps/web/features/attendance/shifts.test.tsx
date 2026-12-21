@@ -37,6 +37,8 @@ const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
   graceMinutes: 15,
   halfDayMinutes: 270,
   absentFlagEnabled: true,
+  earlyLeaveMinutes: 15,
+  missedCheckOutFlagDays: 3,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items,
@@ -213,6 +215,36 @@ describe("ShiftsAndRules", () => {
     await user.type(within(again).getByLabelText("Half day below (hours)"), "0");
     await user.click(within(again).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Off · no half-day flags")).toBeTruthy();
+  });
+
+  // Z-32a (owner decision D-22b (1), (2)): early leave is a mark only; a missed check-out prompts a
+  // correction and is flagged for HR after the working days set.
+  it("shows and changes the early-leave minutes and the missed check-out days", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    const rulesCard = await screen.findByRole("region", { name: "Attendance rules" });
+    expect(within(rulesCard).getByText("Early leave")).toBeTruthy();
+    expect(within(rulesCard).getByText("Checked out over 15 minutes before the shift ends · recorded only, never leave or pay")).toBeTruthy();
+    expect(within(rulesCard).getByText("Missed check-out")).toBeTruthy();
+    expect(within(rulesCard).getByText("A check-in without a check-out asks for a correction · flagged for HR after 3 working days")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change early leave" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the early-leave minutes" });
+    await user.clear(within(dialog).getByLabelText("Early leave after (minutes before the end)"));
+    await user.type(within(dialog).getByLabelText("Early leave after (minutes before the end)"), "300");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Give 0 to 240 minutes.")).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText("Early leave after (minutes before the end)"));
+    await user.type(within(dialog).getByLabelText("Early leave after (minutes before the end)"), "30");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText(/Checked out over 30 minutes/);
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({ graceMinutes: 15, earlyLeaveMinutes: 30 });
+    await user.click(screen.getByRole("button", { name: "Change missed check-out" }));
+    const days = await screen.findByRole("dialog", { name: "Change the missed check-out days" });
+    await user.clear(within(days).getByLabelText("Flag for HR after (working days)"));
+    await user.type(within(days).getByLabelText("Flag for HR after (working days)"), "5");
+    await user.click(within(days).getByRole("button", { name: "Save" }));
+    await screen.findByText(/flagged for HR after 5 working days/);
   });
 
   it("turns the Absent? flag off (IMP-157)", async () => {

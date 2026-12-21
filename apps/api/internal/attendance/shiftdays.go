@@ -36,6 +36,15 @@ func (s *dayShift) lateAfter(grace int) int {
 	return s.start + grace
 }
 
+// endMinute is the shift's end in minutes after its start day's midnight (Z-32a): a night shift
+// ends the next day.
+func (s *dayShift) endMinute() int {
+	if s.end <= s.start {
+		return s.end + 1440
+	}
+	return s.end
+}
+
 func (s *dayShift) works(d time.Time) bool {
 	iso := int(d.Weekday())
 	if iso == 0 {
@@ -86,12 +95,17 @@ func companyZone(ctx context.Context, tx db.Tx) (*time.Location, error) {
 const (
 	defaultHalfDayMinutes = 270
 	defaultAbsentFlag     = true
+	// Z-32a (owner decision D-22b (1), (2)): early leave after 15 minutes before the end; a missed
+	// check-out flagged after 3 working days.
+	defaultEarlyLeaveMinutes = 15
+	defaultMissedDays        = 3
 )
 
 // dayRules are the attendance rules in force on a day.
 type dayRules struct {
-	grace, halfDay int
-	absent         bool
+	grace, halfDay    int
+	absent            bool
+	early, missedDays int
 }
 
 // ruleVersion is one version of the attendance settings, from its date (nil: from the start);
@@ -101,6 +115,8 @@ type ruleVersion struct {
 	grace   *int
 	halfDay *int
 	absent  *bool
+	early   *int
+	missed  *int
 }
 
 // rulesOn gives the rules in force on each day (IMP-152, IMP-156): for each value, the highest
@@ -115,7 +131,7 @@ func (g rulesOn) on(d time.Time) dayRules {
 	if len(g.versions) == 0 {
 		return g.current
 	}
-	r := dayRules{grace: g.current.grace, halfDay: defaultHalfDayMinutes, absent: defaultAbsentFlag}
+	r := dayRules{grace: g.current.grace, halfDay: defaultHalfDayMinutes, absent: defaultAbsentFlag, early: defaultEarlyLeaveMinutes, missedDays: defaultMissedDays}
 	for _, v := range g.versions {
 		if v.from != nil && v.from.After(d) {
 			continue
@@ -129,19 +145,28 @@ func (g rulesOn) on(d time.Time) dayRules {
 		if v.absent != nil {
 			r.absent = *v.absent
 		}
+		if v.early != nil {
+			r.early = *v.early
+		}
+		if v.missed != nil {
+			r.missedDays = *v.missed
+		}
 	}
 	return r
 }
 
 func attendanceRules(ctx context.Context, tx db.Tx) (rulesOn, error) {
 	var g rulesOn
-	if err := tx.QueryRow(ctx, `SELECT coalesce(s.grace_minutes, 15), coalesce(s.half_day_minutes, $1), coalesce(s.absent_flag_enabled, $2)
-		FROM (SELECT 1) one LEFT JOIN attendance_settings s ON s.tenant_id = app.current_tenant_id()`, defaultHalfDayMinutes, defaultAbsentFlag).
-		Scan(&g.current.grace, &g.current.halfDay, &g.current.absent); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT coalesce(s.grace_minutes, 15), coalesce(s.half_day_minutes, $1), coalesce(s.absent_flag_enabled, $2),
+		coalesce(s.early_leave_minutes, $3), coalesce(s.missed_checkout_flag_days, $4)
+		FROM (SELECT 1) one LEFT JOIN attendance_settings s ON s.tenant_id = app.current_tenant_id()`, defaultHalfDayMinutes, defaultAbsentFlag,
+		defaultEarlyLeaveMinutes, defaultMissedDays).
+		Scan(&g.current.grace, &g.current.halfDay, &g.current.absent, &g.current.early, &g.current.missedDays); err != nil {
 		return g, err
 	}
 	// Versions in order: the last dated on or before a day wins, value by value.
-	rows, err := tx.Query(ctx, `SELECT effective_from, (value->>'grace_minutes')::int, (value->>'half_day_minutes')::int, (value->>'absent_flag_enabled')::boolean
+	rows, err := tx.Query(ctx, `SELECT effective_from, (value->>'grace_minutes')::int, (value->>'half_day_minutes')::int, (value->>'absent_flag_enabled')::boolean,
+		(value->>'early_leave_minutes')::int, (value->>'missed_checkout_flag_days')::int
 		FROM policy_setting_versions WHERE tenant_id = app.current_tenant_id() AND area = 'attendance' ORDER BY version`)
 	if err != nil {
 		return g, err
@@ -149,7 +174,7 @@ func attendanceRules(ctx context.Context, tx db.Tx) (rulesOn, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var v ruleVersion
-		if err := rows.Scan(&v.from, &v.grace, &v.halfDay, &v.absent); err != nil {
+		if err := rows.Scan(&v.from, &v.grace, &v.halfDay, &v.absent, &v.early, &v.missed); err != nil {
 			return g, err
 		}
 		g.versions = append(g.versions, v)

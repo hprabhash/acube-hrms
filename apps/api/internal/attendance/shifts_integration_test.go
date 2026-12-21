@@ -281,7 +281,8 @@ func TestDayMarks(t *testing.T) {
 	if d := hr.Data[1]; !slices.Equal(d.Marks, []string{"over_daily_limit"}) {
 		t.Fatalf("Mon 2, HR: %+v", d)
 	}
-	if d := mine.Data[2]; !slices.Equal(d.Marks, []string{"late"}) {
+	// Z-32a (owner decision D-22b (1)): out at 17:30, 30 minutes before the end, is early leave too.
+	if d := mine.Data[2]; !slices.Equal(d.Marks, []string{"late", "early_leave"}) {
 		t.Fatalf("Tue 3: %+v", d)
 	}
 	if d := mine.Data[6]; d.Shift != nil || len(d.Marks) != 0 || len(d.Punches) != 2 {

@@ -262,7 +262,7 @@ NightSafeguardsPut:
         $ref: "#/SafeguardItem"
 AttendanceSettings:
   type: object
-  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, source, safeguards, rules, version]
+  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, earlyLeaveMinutes, missedCheckOutFlagDays, source, safeguards, rules, version]
   properties:
     graceMinutes:
       type: integer
@@ -275,6 +275,21 @@ AttendanceSettings:
     absentFlagEnabled:
       type: boolean
       description: A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic.
+    earlyLeaveMinutes:
+      type: integer
+      minimum: 0
+      maximum: 240
+      description: >-
+        Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift
+        ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off.
+    missedCheckOutFlagDays:
+      type: integer
+      minimum: 1
+      maximum: 30
+      description: >-
+        Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once
+        and, still without a correction after this many working days, flagged for HR like "Absent?".
+        Default 3.
     source:
       type: string
       description: The source of the values in force (the attendance area's latest version, IMP-152).
@@ -303,6 +318,16 @@ AttendanceSettingsPut:
     absentFlagEnabled:
       type: boolean
       description: Left out, unchanged.
+    earlyLeaveMinutes:
+      type: integer
+      minimum: 0
+      maximum: 240
+      description: Left out, unchanged (Z-32a).
+    missedCheckOutFlagDays:
+      type: integer
+      minimum: 1
+      maximum: 30
+      description: Left out, unchanged (Z-32a).
 NightConsentRecord:
   type: object
   required: [id, givenOn, revokedOn]
@@ -353,7 +378,9 @@ DayShift:
       $ref: "./attendance.yaml#/LocalTime"
 DayMark:
   type: string
-  enum: [late, over_daily_limit]
+  enum: [late, over_daily_limit, early_leave, missed_check_out]
   description: >-
     late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace;
-    over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.
+    over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the
+    day's last check-out more than the early-leave minutes before the shift ends; missed_check_out
+    (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.

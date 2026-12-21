@@ -42,6 +42,13 @@ describe("flag words", () => {
     expect(flagWords({ kind: "half_day", workedMinutes: 195 })).toBe("Half day · 3 h 15 m worked");
     expect(flagWords({ kind: "absent", workedMinutes: 0 })).toBe("Absent? · no check-in and no leave");
   });
+  // Z-32a (D-22b (2)): a missed check-out, uncorrected, is flagged and decided like Absent?.
+  it("names a missed check-out flag", () => {
+    expect(dayFlagWords({ id: "f1", kind: "missed_check_out", status: "open" })).toBe("Missed check-out? Flagged for HR to confirm");
+    expect(dayFlagWords({ id: "f1", kind: "missed_check_out", status: "confirmed_lop" })).toBe("Loss of pay, confirmed by HR: missed check-out");
+    expect(dayFlagChip({ id: null, kind: "missed_check_out", status: "open" })).toBe("Missed check-out?");
+    expect(flagWords({ kind: "missed_check_out", workedMinutes: 0 })).toBe("Missed check-out · checked in, never out, not corrected");
+  });
 });
 
 describe("flagProblem", () => {
@@ -51,5 +58,15 @@ describe("flagProblem", () => {
     expect(flagProblem({ kind: "forbidden" })).toMatch(/your own/i);
     expect(flagProblem({ kind: "invalid", fields: { reason: "invalid" } })).toMatch(/reason of 3 to 500 characters/i);
     expect(flagProblem({ kind: "error" })).toBeNull();
+  });
+});
+
+// Z-32a (D-22b (1), (2)): the early-leave and missed check-out marks in words.
+describe("markWords", () => {
+  it("says every mark", async () => {
+    const { markWords } = await import("./month-view");
+    const day = (marks: string[]) => ({ marks }) as unknown as Parameters<typeof markWords>[0];
+    expect(markWords(day(["late", "early_leave"]))).toBe("Late · Left early");
+    expect(markWords(day(["missed_check_out"]))).toBe("Missed check-out");
   });
 });

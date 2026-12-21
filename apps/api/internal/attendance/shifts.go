@@ -649,12 +649,13 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	var v time.Time
 	var items []string
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.safeguards, a.safeguards_confirmed_at,
+	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.early_leave_minutes, a.missed_checkout_flag_days,
+		a.safeguards, a.safeguards_confirmed_at,
 		(SELECT u.display_name FROM users u WHERE u.id = a.safeguards_confirmed_by), a.updated_at,
 		coalesce((SELECT v.source FROM policy_setting_versions v WHERE v.area = 'attendance' ORDER BY v.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'attendance'))
 		FROM attendance_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.GraceMinutes, &s.HalfDayMinutes, &s.AbsentFlagEnabled,
-		&items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
+		&s.EarlyLeaveMinutes, &s.MissedCheckOutFlagDays, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
 	if err != nil {
 		return s, v, err
 	}
@@ -714,8 +715,19 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		if half != nil && (*half < 0 || *half > 720) {
 			return module.Invalid("/halfDayMinutes", "out_of_range", "Give 0 to 720 minutes (0 turns half-day flags off).")
 		}
+		// Z-32a (D-22b (1), (2)): the early-leave minutes (0 turns the mark off) and the missed
+		// check-out days; left out, unchanged.
+		early, missed := req.Body.EarlyLeaveMinutes, req.Body.MissedCheckOutFlagDays
+		if early != nil && (*early < 0 || *early > 240) {
+			return module.Invalid("/earlyLeaveMinutes", "out_of_range", "Give 0 to 240 minutes (0 turns the early-leave mark off).")
+		}
+		if missed != nil && (*missed < 1 || *missed > 30) {
+			return module.Invalid("/missedCheckOutFlagDays", "out_of_range", "Give 1 to 30 working days.")
+		}
 		tag, err := tx.Exec(ctx, `UPDATE attendance_settings SET grace_minutes = $2, half_day_minutes = coalesce($3, half_day_minutes),
-			absent_flag_enabled = coalesce($4, absent_flag_enabled) WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent)
+			absent_flag_enabled = coalesce($4, absent_flag_enabled), early_leave_minutes = coalesce($5, early_leave_minutes),
+			missed_checkout_flag_days = coalesce($6, missed_checkout_flag_days)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent, early, missed)
 		if err != nil {
 			return err
 		}
@@ -731,6 +743,12 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		}
 		if absent != nil {
 			details["absentFlagEnabled"] = fmt.Sprint(*absent)
+		}
+		if early != nil {
+			details["earlyLeaveMinutes"] = fmt.Sprint(*early)
+		}
+		if missed != nil {
+			details["missedCheckOutFlagDays"] = fmt.Sprint(*missed)
 		}
 		return auditDetails(ctx, tx, b, "attendance.settings_updated", "attendance_settings", b.TenantID, details)
 	})

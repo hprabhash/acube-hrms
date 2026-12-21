@@ -120,10 +120,12 @@ DayFlag:
       $ref: "#/AttendanceFlagStatus"
 AttendanceFlagKind:
   type: string
-  enum: [half_day, absent]
+  enum: [half_day, absent, missed_check_out]
   description: >-
     `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m);
-    `absent`: no punches and no leave on a working day ("Absent?").
+    `absent`: no punches and no leave on a working day ("Absent?"); `missed_check_out` (Z-32a;
+    D-22b (2)): a check-in with no check-out, uncorrected after the company's working days (3 by
+    default), decided like "Absent?" (confirmed, a full day of loss of pay).
 AttendanceFlagStatus:
   type: string
   enum: [open, confirmed_lop, dismissed]

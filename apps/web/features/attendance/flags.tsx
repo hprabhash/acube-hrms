@@ -258,7 +258,7 @@ function DecideDialog({
       </p>
       <fieldset className="grid gap-2" aria-describedby={errors.decision ? "flag-decision-e" : undefined}>
         <legend className="mb-1.5 text-[13px] text-ac-fg">Decision</legend>
-        {option("confirm_lop", "Confirm as loss of pay", flag.kind === "absent" ? "A full day of loss of pay in the month's payroll" : "Half a day of loss of pay in the month's payroll")}
+        {option("confirm_lop", "Confirm as loss of pay", flag.kind !== "half_day" ? "A full day of loss of pay in the month's payroll" : "Half a day of loss of pay in the month's payroll")}
         {option("dismiss", "Dismiss", "No loss of pay; the day stays as recorded")}
         {errors.decision && (
           <p id="flag-decision-e" className="text-[12px] text-ac-error">

@@ -90,6 +90,9 @@ test("flags for HR (IMP-157)", async ({ page }, info) => {
   const rules = page.getByRole("main").getByRole("region", { name: "Attendance rules" });
   await expect(rules).toContainText("Under 4 h 30 m worked · flagged for HR", { timeout: 15_000 });
   await expect(rules).toContainText("Owner decision 2026-12-16 (items 2, 3)");
+  // Z-32a (D-22b (1), (2)): early leave and the missed check-out flag days.
+  await expect(rules).toContainText("Checked out over 15 minutes before the shift ends · recorded only, never leave or pay");
+  await expect(rules).toContainText("flagged for HR after 3 working days");
   // The mock's attendance area is locked by an org admin (IMP-152): read-only, with who and why.
   await expect(rules.getByRole("note")).toContainText("Locked by");
   await expect(rules.getByRole("button", { name: "Change half day" })).toHaveCount(0);

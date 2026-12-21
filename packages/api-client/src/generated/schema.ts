@@ -10144,10 +10144,10 @@ export type components = {
             readonly reason: string;
         };
         /**
-         * @description `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+         * @description `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?"); `missed_check_out` (Z-32a; D-22b (2)): a check-in with no check-out, uncorrected after the company's working days (3 by default), decided like "Absent?" (confirmed, a full day of loss of pay).
          * @enum {string}
          */
-        readonly AttendanceFlagKind: "half_day" | "absent";
+        readonly AttendanceFlagKind: "half_day" | "absent" | "missed_check_out";
         readonly AttendanceFlagPage: {
             /**
              * Format: date
@@ -10188,10 +10188,14 @@ export type components = {
         readonly AttendanceSettings: {
             /** @description A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic. */
             readonly absentFlagEnabled: boolean;
+            /** @description Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off. */
+            readonly earlyLeaveMinutes: number;
             /** @description Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only. */
             readonly graceMinutes: number;
             /** @description A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off. */
             readonly halfDayMinutes: number;
+            /** @description Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once and, still without a correction after this many working days, flagged for HR like "Absent?". Default 3. */
+            readonly missedCheckOutFlagDays: number;
             readonly rules: readonly components["schemas"]["StateRule"][];
             readonly safeguards: components["schemas"]["NightSafeguards"];
             /** @description The source of the values in force (the attendance area's latest version, IMP-152). */
@@ -10201,9 +10205,13 @@ export type components = {
         readonly AttendanceSettingsPut: {
             /** @description Left out, unchanged. */
             readonly absentFlagEnabled?: boolean;
+            /** @description Left out, unchanged (Z-32a). */
+            readonly earlyLeaveMinutes?: number;
             readonly graceMinutes: number;
             /** @description Left out, unchanged. */
             readonly halfDayMinutes?: number;
+            /** @description Left out, unchanged (Z-32a). */
+            readonly missedCheckOutFlagDays?: number;
         };
         /**
          * @description Everyone in the company, one branch, or one department (the employee's current position).
@@ -10902,10 +10910,10 @@ export type components = {
             readonly status: components["schemas"]["AttendanceFlagStatus"];
         };
         /**
-         * @description late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.
+         * @description late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
          * @enum {string}
          */
-        readonly DayMark: "late" | "over_daily_limit";
+        readonly DayMark: "late" | "over_daily_limit" | "early_leave" | "missed_check_out";
         /** @description A count of days in halves, as a string (for example `"1.5"`). */
         readonly Days: string;
         readonly DayShift: {
@@ -19666,6 +19674,8 @@ export interface operations {
                      *       "graceMinutes": 15,
                      *       "halfDayMinutes": 270,
                      *       "absentFlagEnabled": true,
+                     *       "earlyLeaveMinutes": 15,
+                     *       "missedCheckOutFlagDays": 3,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19735,6 +19745,8 @@ export interface operations {
                      *       "graceMinutes": 15,
                      *       "halfDayMinutes": 270,
                      *       "absentFlagEnabled": true,
+                     *       "earlyLeaveMinutes": 15,
+                     *       "missedCheckOutFlagDays": 3,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19812,6 +19824,8 @@ export interface operations {
                      *       "graceMinutes": 15,
                      *       "halfDayMinutes": 270,
                      *       "absentFlagEnabled": true,
+                     *       "earlyLeaveMinutes": 15,
+                     *       "missedCheckOutFlagDays": 3,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [

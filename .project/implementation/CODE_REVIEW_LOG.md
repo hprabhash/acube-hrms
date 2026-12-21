@@ -1536,3 +1536,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Ending a delegation early** reuses cancelled_at, keeping the table's one-change rule. The status says ended or cancelled by whether cancelledAt falls on or after the start (company date).
 - **delegateCanDecide** uses app.approval_delegates(), which leaves out the caller. The caller, on an approvals.decide operation, counts as deciding.
 - **secondStep** is read under row security. HR's lists show false for requests whose steps HR cannot see; the inbox shows the steps to HR when it is HR's turn.
+
+## Z-32a: early leave and the missed check-out (IMP-303), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Regenerated names:** DayMark and AttendanceFlagKind now share a value (missed_check_out), so oapi-codegen prefixed every constant of both enums (api.Late became api.DayMarkLate, api.Absent became api.AttendanceFlagKindAbsent). The rename is mechanical; the build and vet pass.
+- **The flag's day count** reads one extra calendar (from the first missed day to today) only when a month has a missed check-out, so a normal month costs nothing more.
+- **A day with a missed check-out is never a half-day flag:** its worked minutes only count up to the last check-out, so it would otherwise look like a half day before the employee could correct it.
+- **Early leave** is not marked on a flexi shift (judged by its hours), on a leave or work-from-home day, or on a holiday, so a half-day leave in the afternoon gives no mark.
+- **Payroll:** `payroll_unpaid_leave` counts any kind but half_day as a full day, so a confirmed missed check-out is one day of loss of pay, named "Missed check-out (confirmed by HR)".

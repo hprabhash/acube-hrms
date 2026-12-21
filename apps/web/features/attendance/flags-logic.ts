@@ -25,7 +25,9 @@ export function thresholdMinutes(hours: string): number | null {
 /** A day's flag in a sentence, for the employee's and HR's day detail. */
 export function dayFlagWords(f: DayFlag): string {
   if (f.status === "dismissed") return "Flag dismissed by HR";
-  if (f.status === "confirmed_lop") return `Loss of pay, confirmed by HR: ${f.kind === "absent" ? "absent" : "half day"}`;
+  if (f.status === "confirmed_lop")
+    return `Loss of pay, confirmed by HR: ${f.kind === "absent" ? "absent" : f.kind === "missed_check_out" ? "missed check-out" : "half day"}`;
+  if (f.kind === "missed_check_out") return "Missed check-out? Flagged for HR to confirm";
   return f.kind === "absent" ? "Absent? Flagged for HR to confirm" : "Half day? Flagged for HR to review";
 }
 
@@ -33,11 +35,13 @@ export function dayFlagWords(f: DayFlag): string {
 export function dayFlagChip(f: DayFlag): string | null {
   if (f.status === "dismissed") return null;
   if (f.status === "confirmed_lop") return "Loss of pay";
+  if (f.kind === "missed_check_out") return "Missed check-out?";
   return f.kind === "absent" ? "Absent?" : "Half day?";
 }
 
 /** What a queue row's flag is. */
 export function flagWords(f: Pick<AttendanceFlag, "kind" | "workedMinutes">): string {
+  if (f.kind === "missed_check_out") return "Missed check-out · checked in, never out, not corrected";
   return f.kind === "absent" ? "Absent? · no check-in and no leave" : `Half day · ${hm(f.workedMinutes)} worked`;
 }
 

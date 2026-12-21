@@ -713,16 +713,19 @@ func (e AttendanceFlagDecisionDecision) Valid() bool {
 
 // Defines values for AttendanceFlagKind.
 const (
-	Absent  AttendanceFlagKind = "absent"
-	HalfDay AttendanceFlagKind = "half_day"
+	AttendanceFlagKindAbsent         AttendanceFlagKind = "absent"
+	AttendanceFlagKindHalfDay        AttendanceFlagKind = "half_day"
+	AttendanceFlagKindMissedCheckOut AttendanceFlagKind = "missed_check_out"
 )
 
 // Valid indicates whether the value is a known member of the AttendanceFlagKind enum.
 func (e AttendanceFlagKind) Valid() bool {
 	switch e {
-	case Absent:
+	case AttendanceFlagKindAbsent:
 		return true
-	case HalfDay:
+	case AttendanceFlagKindHalfDay:
+		return true
+	case AttendanceFlagKindMissedCheckOut:
 		return true
 	default:
 		return false
@@ -1115,16 +1118,22 @@ func (e DayCountExcludedReason) Valid() bool {
 
 // Defines values for DayMark.
 const (
-	Late           DayMark = "late"
-	OverDailyLimit DayMark = "over_daily_limit"
+	DayMarkEarlyLeave     DayMark = "early_leave"
+	DayMarkLate           DayMark = "late"
+	DayMarkMissedCheckOut DayMark = "missed_check_out"
+	DayMarkOverDailyLimit DayMark = "over_daily_limit"
 )
 
 // Valid indicates whether the value is a known member of the DayMark enum.
 func (e DayMark) Valid() bool {
 	switch e {
-	case Late:
+	case DayMarkEarlyLeave:
 		return true
-	case OverDailyLimit:
+	case DayMarkLate:
+		return true
+	case DayMarkMissedCheckOut:
+		return true
+	case DayMarkOverDailyLimit:
 		return true
 	default:
 		return false
@@ -6776,7 +6785,7 @@ type AttendanceFlag struct {
 	Frozen bool               `json:"frozen"`
 	Id     openapi_types.UUID `json:"id"`
 
-	// Kind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+	// Kind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?"); `missed_check_out` (Z-32a; D-22b (2)): a check-in with no check-out, uncorrected after the company's working days (3 by default), decided like "Absent?" (confirmed, a full day of loss of pay).
 	Kind   AttendanceFlagKind `json:"kind"`
 	Reason *string            `json:"reason"`
 
@@ -6797,7 +6806,7 @@ type AttendanceFlagDecision struct {
 // AttendanceFlagDecisionDecision defines model for AttendanceFlagDecision.Decision.
 type AttendanceFlagDecisionDecision string
 
-// AttendanceFlagKind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+// AttendanceFlagKind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?"); `missed_check_out` (Z-32a; D-22b (2)): a check-in with no check-out, uncorrected after the company's working days (3 by default), decided like "Absent?" (confirmed, a full day of loss of pay).
 type AttendanceFlagKind string
 
 // AttendanceFlagPage defines model for AttendanceFlagPage.
@@ -6847,13 +6856,19 @@ type AttendanceSettings struct {
 	// AbsentFlagEnabled A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic.
 	AbsentFlagEnabled bool `json:"absentFlagEnabled"`
 
+	// EarlyLeaveMinutes Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off.
+	EarlyLeaveMinutes int `json:"earlyLeaveMinutes"`
+
 	// GraceMinutes Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only.
 	GraceMinutes int `json:"graceMinutes"`
 
 	// HalfDayMinutes A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off.
-	HalfDayMinutes int             `json:"halfDayMinutes"`
-	Rules          []StateRule     `json:"rules"`
-	Safeguards     NightSafeguards `json:"safeguards"`
+	HalfDayMinutes int `json:"halfDayMinutes"`
+
+	// MissedCheckOutFlagDays Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once and, still without a correction after this many working days, flagged for HR like "Absent?". Default 3.
+	MissedCheckOutFlagDays int             `json:"missedCheckOutFlagDays"`
+	Rules                  []StateRule     `json:"rules"`
+	Safeguards             NightSafeguards `json:"safeguards"`
 
 	// Source The source of the values in force (the attendance area's latest version, IMP-152).
 	Source string `json:"source"`
@@ -6866,10 +6881,16 @@ type AttendanceSettings struct {
 type AttendanceSettingsPut struct {
 	// AbsentFlagEnabled Left out, unchanged.
 	AbsentFlagEnabled *bool `json:"absentFlagEnabled,omitempty"`
-	GraceMinutes      int   `json:"graceMinutes"`
+
+	// EarlyLeaveMinutes Left out, unchanged (Z-32a).
+	EarlyLeaveMinutes *int `json:"earlyLeaveMinutes,omitempty"`
+	GraceMinutes      int  `json:"graceMinutes"`
 
 	// HalfDayMinutes Left out, unchanged.
 	HalfDayMinutes *int `json:"halfDayMinutes,omitempty"`
+
+	// MissedCheckOutFlagDays Left out, unchanged (Z-32a).
+	MissedCheckOutFlagDays *int `json:"missedCheckOutFlagDays,omitempty"`
 }
 
 // AudienceKind Everyone in the company, one branch, or one department (the employee's current position).
@@ -7755,14 +7776,14 @@ type DayFlag struct {
 	// Id The flag's ID once HR's queue has listed it; null before.
 	Id *openapi_types.UUID `json:"id"`
 
-	// Kind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+	// Kind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?"); `missed_check_out` (Z-32a; D-22b (2)): a check-in with no check-out, uncorrected after the company's working days (3 by default), decided like "Absent?" (confirmed, a full day of loss of pay).
 	Kind AttendanceFlagKind `json:"kind"`
 
 	// Status open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not.
 	Status AttendanceFlagStatus `json:"status"`
 }
 
-// DayMark late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.
+// DayMark late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
 type DayMark string
 
 // DayShift defines model for DayShift.

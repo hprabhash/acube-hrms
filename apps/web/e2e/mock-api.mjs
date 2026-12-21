@@ -777,6 +777,8 @@ const ATT_SETTINGS = {
   // IMP-156/157: the half-day threshold and the "Absent?" flag (owner decision 2026-12-16 items 2, 3).
   halfDayMinutes: 270,
   absentFlagEnabled: true,
+  earlyLeaveMinutes: 15,
+  missedCheckOutFlagDays: 3,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items: ["transport", "gps", "cctv"],

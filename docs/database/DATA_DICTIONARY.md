@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00173
+- **Schema version:** migration 00174
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 189 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 665 functions of schema `app`.
@@ -2746,7 +2746,7 @@ Constraints and indexes:
 - Foreign key `attendance_flags_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `attendance_flags_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `attendance_flags_check`: `CHECK ((((status = 'open'::text) = (decided_by IS NULL)) AND ((decided_by IS NULL) = (decided_at IS NULL)) AND ((decided_by IS NULL) = (reason IS NULL))))`
-- Check `attendance_flags_kind_check`: `CHECK ((kind = ANY (ARRAY['half_day'::text, 'absent'::text])))`
+- Check `attendance_flags_kind_check`: `CHECK ((kind = ANY (ARRAY['half_day'::text, 'absent'::text, 'missed_check_out'::text])))`
 - Check `attendance_flags_reason_check`: `CHECK (((length(btrim(reason)) >= 3) AND (length(btrim(reason)) <= 500)))`
 - Check `attendance_flags_status_check`: `CHECK ((status = ANY (ARRAY['open'::text, 'confirmed_lop'::text, 'dismissed'::text])))`
 - Check `attendance_flags_worked_minutes_check`: `CHECK (((worked_minutes >= 0) AND (worked_minutes <= 1440)))`
@@ -2828,18 +2828,20 @@ Per company (IMP-146): the late grace minutes (provisional default 15, BR-ATT-00
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, grace_minutes, half_day_minutes, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (absent_flag_enabled, early_leave_minutes, grace_minutes, half_day_minutes, missed_checkout_flag_days, safeguards, safeguards_confirmed_at, safeguards_confirmed_by); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                    | Type                       | Null | Default        | Description                                                                                                                                                      |
-| ------------------------- | -------------------------- | ---- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tenant_id`               | `uuid`                     | no   |                |                                                                                                                                                                  |
-| `grace_minutes`           | `integer`                  | no   | `15`           |                                                                                                                                                                  |
-| `safeguards`              | `text[]`                   | no   | `'{}'::text[]` |                                                                                                                                                                  |
-| `safeguards_confirmed_at` | `timestamp with time zone` | yes  |                |                                                                                                                                                                  |
-| `safeguards_confirmed_by` | `uuid`                     | yes  |                |                                                                                                                                                                  |
-| `updated_at`              | `timestamp with time zone` | no   | `now()`        |                                                                                                                                                                  |
-| `half_day_minutes`        | `integer`                  | no   | `270`          | IMP-156 (item 3): a working day with fewer minutes worked is flagged as a half day for HR; 0 turns the flag off. Provisional default 270 (4 h 30 m, BR-ATT-001). |
-| `absent_flag_enabled`     | `boolean`                  | no   | `true`         | IMP-156 (item 3): a working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay. Provisional default on (BR-ATT-001).         |
+| Column                      | Type                       | Null | Default        | Description                                                                                                                                                      |
+| --------------------------- | -------------------------- | ---- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`                 | `uuid`                     | no   |                |                                                                                                                                                                  |
+| `grace_minutes`             | `integer`                  | no   | `15`           |                                                                                                                                                                  |
+| `safeguards`                | `text[]`                   | no   | `'{}'::text[]` |                                                                                                                                                                  |
+| `safeguards_confirmed_at`   | `timestamp with time zone` | yes  |                |                                                                                                                                                                  |
+| `safeguards_confirmed_by`   | `uuid`                     | yes  |                |                                                                                                                                                                  |
+| `updated_at`                | `timestamp with time zone` | no   | `now()`        |                                                                                                                                                                  |
+| `half_day_minutes`          | `integer`                  | no   | `270`          | IMP-156 (item 3): a working day with fewer minutes worked is flagged as a half day for HR; 0 turns the flag off. Provisional default 270 (4 h 30 m, BR-ATT-001). |
+| `absent_flag_enabled`       | `boolean`                  | no   | `true`         | IMP-156 (item 3): a working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay. Provisional default on (BR-ATT-001).         |
+| `early_leave_minutes`       | `integer`                  | no   | `15`           |                                                                                                                                                                  |
+| `missed_checkout_flag_days` | `integer`                  | no   | `3`            |                                                                                                                                                                  |
 
 Constraints and indexes:
 
@@ -2847,8 +2849,10 @@ Constraints and indexes:
 - Foreign key `attendance_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `attendance_settings_tenant_id_safeguards_confirmed_by_fkey`: `FOREIGN KEY (tenant_id, safeguards_confirmed_by) REFERENCES users(tenant_id, id)`
 - Check `attendance_settings_check`: `CHECK (((safeguards_confirmed_at IS NULL) = (safeguards_confirmed_by IS NULL)))`
+- Check `attendance_settings_early_leave_minutes_check`: `CHECK (((early_leave_minutes >= 0) AND (early_leave_minutes <= 240)))`
 - Check `attendance_settings_grace_minutes_check`: `CHECK (((grace_minutes >= 0) AND (grace_minutes <= 120)))`
 - Check `attendance_settings_half_day_minutes_check`: `CHECK (((half_day_minutes >= 0) AND (half_day_minutes <= 720)))`
+- Check `attendance_settings_missed_checkout_flag_days_check`: `CHECK (((missed_checkout_flag_days >= 1) AND (missed_checkout_flag_days <= 30)))`
 - Check `attendance_settings_safeguards_check`: `CHECK ((safeguards <@ ARRAY['transport'::text, 'gps'::text, 'verified_drivers'::text, 'guards'::text, 'cctv'::text, 'lighting'::text, 'emergency_numbers'::text, 'icc'::text]))`
 
 Row-level security policies:
