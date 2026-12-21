@@ -46,3 +46,9 @@ GET /employees/{employeeId}/documents added the new `letterhead_image` enum valu
 POST /employees/{employeeId}/documents added the new `letterhead_image` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `letterhead_image` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `letterhead_image` enum value to the `purpose` response property for the response status `200`
+
+# Z-30a2 (IMP-296; owner decision D-20 (2), 2026-12-20): FilePurpose gains `leave_document` (a leave request's document, such as a medical certificate, through the shared upload flow). Approved as an owner-level default under the owner's directive of 2026-12-13, as for IMP-137's tax_proof, IMP-166's claim_bill, IMP-176's policy_document and Z-27e's letterhead_image; no external clients exist.
+GET /employees/{employeeId}/documents added the new `leave_document` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `leave_document` enum value to the `file/purpose` response property for the response status `201`
+POST /files/uploads added the new `leave_document` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `leave_document` enum value to the `purpose` response property for the response status `200`

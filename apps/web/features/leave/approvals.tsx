@@ -57,6 +57,7 @@ import {
   type LeaveRequest,
   type WorkFromHome,
 } from "./leave-client";
+import { LeaveDocumentLinks } from "./leave-documents";
 import { wfhRange } from "./my-leave";
 import { inboxBadges } from "@/features/approvals/approvals-logic";
 
@@ -387,6 +388,7 @@ export function ApprovalsInbox({
                           ))}
                         </p>
                       )}
+                      <LeaveDocumentLinks api={api} documents={item.leave.documents} />
                     </>
                   ) : (
                     <p className="text-[13px] text-ac-muted">

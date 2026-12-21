@@ -18,6 +18,10 @@ test("my leave", async ({ page }, info) => {
   await expect(main.getByRole("region", { name: "Work from home", exact: true })).toContainText("of 6 days");
   // Z-29b (KL-123): the maternity benefits notice, nursing breaks included.
   await expect(main.getByRole("region", { name: "Maternity benefits" })).toContainText("until your child is 15 months old");
+  // Z-30a2 (D-20 (2)): the certificate is attached where one is missing, and an attached one opens.
+  const requests = main.getByRole("table", { name: "My requests" });
+  await expect(requests.getByLabel(/^Attach certificate for /)).toHaveCount(1);
+  await expect(requests.getByRole("button", { name: "Open Medical certificate.pdf" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-leave.png`, fullPage: true });
 });
@@ -28,10 +32,13 @@ test("the approvals inbox", async ({ page }, info) => {
   await page.goto("/team/approvals");
   const list = page.getByRole("list", { name: "Waiting for your decision" });
   await expect(list).toContainText("Meenakshi Sundaram Ramachandran Venkataraghavan", { timeout: 15_000 });
-  await expect(list.getByRole("listitem")).toHaveCount(2);
+  // The inbox's own items: since Z-30a2 an item may hold its own list of documents.
+  await expect(list.locator(":scope > li")).toHaveCount(2);
   // Z-30a1 (D-20 (2), (3)): Meena's request came at short notice and lacks its certificate.
   await expect(list).toContainText("Short notice");
   await expect(list).toContainText("Certificate missing");
+  // Z-30a2: the approver opens the attached certificate.
+  await expect(list.getByRole("button", { name: "Open Medical certificate.pdf" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-approvals.png`, fullPage: true });
   await list.getByRole("button", { name: /^Reject Meena Krishnan/ }).click();

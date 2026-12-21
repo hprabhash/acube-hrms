@@ -64,6 +64,15 @@ var Policies = map[string]Policy{
 		Hint:        "PDF, PNG or JPG, up to 10 MB",
 		PerRecord:   5,
 	},
+	// Z-30a2 (D-20 (2)): a leave request's document, such as a medical certificate, up to three a request.
+	"leave_document": {
+		MaxBytes:    10 * MiB,
+		Types:       map[string][]string{PDF: {".pdf"}, PNG: {".png"}, JPEG: {".jpg", ".jpeg"}},
+		UploadTTL:   15 * time.Minute,
+		DownloadTTL: 5 * time.Minute,
+		Hint:        "PDF, PNG or JPG, up to 10 MB",
+		PerRecord:   3,
+	},
 	"policy_document": {
 		MaxBytes:    10 * MiB,
 		Types:       map[string][]string{PDF: {".pdf"}},

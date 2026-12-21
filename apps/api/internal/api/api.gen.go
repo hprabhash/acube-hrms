@@ -1879,6 +1879,7 @@ func (e FileInfoStatus) Valid() bool {
 const (
 	FilePurposeClaimBill        FilePurpose = "claim_bill"
 	FilePurposeEmployeeDocument FilePurpose = "employee_document"
+	FilePurposeLeaveDocument    FilePurpose = "leave_document"
 	FilePurposeLetterheadImage  FilePurpose = "letterhead_image"
 	FilePurposePolicyDocument   FilePurpose = "policy_document"
 	FilePurposeTaxProof         FilePurpose = "tax_proof"
@@ -1890,6 +1891,8 @@ func (e FilePurpose) Valid() bool {
 	case FilePurposeClaimBill:
 		return true
 	case FilePurposeEmployeeDocument:
+		return true
+	case FilePurposeLeaveDocument:
 		return true
 	case FilePurposeLetterheadImage:
 		return true
@@ -8779,7 +8782,7 @@ type FileInfo struct {
 	Id           openapi_types.UUID `json:"id"`
 	OriginalName string             `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
 	Purpose FilePurpose `json:"purpose"`
 
 	// RejectionReason Why a `rejected` file was refused when its upload was completed.
@@ -8794,7 +8797,7 @@ type FileInfoRejectionReason string
 // FileInfoStatus defines model for FileInfo.Status.
 type FileInfoStatus string
 
-// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
+// FilePurpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
 type FilePurpose string
 
 // Form130DraftRequest defines model for Form130DraftRequest.
@@ -9322,6 +9325,12 @@ type LeaveBalanceList struct {
 	Year int            `json:"year"`
 }
 
+// LeaveDocumentAttach defines model for LeaveDocumentAttach.
+type LeaveDocumentAttach struct {
+	// FileId A ready leave_document file the caller uploaded (Z-30a2).
+	FileId openapi_types.UUID `json:"fileId"`
+}
+
 // LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
 type LeaveKind string
 
@@ -9472,6 +9481,9 @@ type LeaveRequest struct {
 
 	// DecisionComment The approver's comment, once decided.
 	DecisionComment *string `json:"decisionComment"`
+
+	// Documents The request's documents, oldest first (Z-30a2); each opens through the file's download link.
+	Documents []FileInfo `json:"documents"`
 
 	// Employee A reference to an employee, with display fields only.
 	Employee PersonRef          `json:"employee"`
@@ -15987,7 +15999,7 @@ type UploadCreate struct {
 	ContentType    string `json:"contentType"`
 	OriginalName   string `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
 	Purpose   FilePurpose `json:"purpose"`
 	SizeBytes int         `json:"sizeBytes"`
 }
@@ -17952,6 +17964,9 @@ type StartGoogleLinkJSONRequestBody = ReauthRequest
 // ApplyForLeaveJSONRequestBody defines body for ApplyForLeave for application/json ContentType.
 type ApplyForLeaveJSONRequestBody = LeaveRequestCreate
 
+// AttachLeaveDocumentJSONRequestBody defines body for AttachLeaveDocument for application/json ContentType.
+type AttachLeaveDocumentJSONRequestBody = LeaveDocumentAttach
+
 // RequestMyLoanJSONRequestBody defines body for RequestMyLoan for application/json ContentType.
 type RequestMyLoanJSONRequestBody = LoanRequest
 
@@ -19457,6 +19472,9 @@ type ServerInterface interface {
 	// CancelMyLeaveRequest Cancel my leave request
 	// (POST /me/leave/requests/{leaveRequestId}/cancel)
 	CancelMyLeaveRequest(w http.ResponseWriter, r *http.Request, leaveRequestId openapi_types.UUID)
+	// AttachLeaveDocument Attach a document to my leave request
+	// (POST /me/leave/requests/{leaveRequestId}/documents)
+	AttachLeaveDocument(w http.ResponseWriter, r *http.Request, leaveRequestId openapi_types.UUID)
 	// GetMyLoans My loans and advances
 	// (GET /me/loans)
 	GetMyLoans(w http.ResponseWriter, r *http.Request)
@@ -21784,6 +21802,12 @@ func (_ Unimplemented) ApplyForLeave(w http.ResponseWriter, r *http.Request, par
 // CancelMyLeaveRequest Cancel my leave request
 // (POST /me/leave/requests/{leaveRequestId}/cancel)
 func (_ Unimplemented) CancelMyLeaveRequest(w http.ResponseWriter, r *http.Request, leaveRequestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AttachLeaveDocument Attach a document to my leave request
+// (POST /me/leave/requests/{leaveRequestId}/documents)
+func (_ Unimplemented) AttachLeaveDocument(w http.ResponseWriter, r *http.Request, leaveRequestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32102,6 +32126,32 @@ func (siw *ServerInterfaceWrapper) CancelMyLeaveRequest(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// AttachLeaveDocument operation middleware
+func (siw *ServerInterfaceWrapper) AttachLeaveDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "leaveRequestId" -------------
+	var leaveRequestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "leaveRequestId", chi.URLParam(r, "leaveRequestId"), &leaveRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "leaveRequestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AttachLeaveDocument(w, r, leaveRequestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyLoans operation middleware
 func (siw *ServerInterfaceWrapper) GetMyLoans(w http.ResponseWriter, r *http.Request) {
 
@@ -40548,6 +40598,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/leave/requests/{leaveRequestId}/cancel", wrapper.CancelMyLeaveRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/leave/requests/{leaveRequestId}/documents", wrapper.AttachLeaveDocument)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave/requests", wrapper.ListLeaveRequests)
@@ -96522,6 +96575,224 @@ func (response CancelMyLeaveRequestdefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type AttachLeaveDocumentRequestObject struct {
+	LeaveRequestId openapi_types.UUID `json:"leaveRequestId"`
+	Body           *AttachLeaveDocumentJSONRequestBody
+}
+
+type AttachLeaveDocumentResponseObject interface {
+	VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error
+}
+
+type AttachLeaveDocument200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type AttachLeaveDocument200JSONResponse struct {
+	Body    LeaveRequest
+	Headers AttachLeaveDocument200ResponseHeaders
+}
+
+func (response AttachLeaveDocument200JSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachLeaveDocument401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AttachLeaveDocument401ApplicationProblemPlusJSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachLeaveDocument404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AttachLeaveDocument404ApplicationProblemPlusJSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachLeaveDocument409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AttachLeaveDocument409ApplicationProblemPlusJSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachLeaveDocument422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AttachLeaveDocument422ApplicationProblemPlusJSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachLeaveDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AttachLeaveDocument429ApplicationProblemPlusJSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachLeaveDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AttachLeaveDocumentdefaultApplicationProblemPlusJSONResponse) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMyLoansRequestObject struct {
 }
 
@@ -150785,6 +151056,9 @@ type StrictServerInterface interface {
 	// CancelMyLeaveRequest Cancel my leave request
 	// (POST /me/leave/requests/{leaveRequestId}/cancel)
 	CancelMyLeaveRequest(ctx context.Context, request CancelMyLeaveRequestRequestObject) (CancelMyLeaveRequestResponseObject, error)
+	// AttachLeaveDocument Attach a document to my leave request
+	// (POST /me/leave/requests/{leaveRequestId}/documents)
+	AttachLeaveDocument(ctx context.Context, request AttachLeaveDocumentRequestObject) (AttachLeaveDocumentResponseObject, error)
 	// GetMyLoans My loans and advances
 	// (GET /me/loans)
 	GetMyLoans(ctx context.Context, request GetMyLoansRequestObject) (GetMyLoansResponseObject, error)
@@ -159006,6 +159280,39 @@ func (sh *strictHandler) CancelMyLeaveRequest(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CancelMyLeaveRequestResponseObject); ok {
 		if err := validResponse.VisitCancelMyLeaveRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AttachLeaveDocument operation middleware
+func (sh *strictHandler) AttachLeaveDocument(w http.ResponseWriter, r *http.Request, leaveRequestId openapi_types.UUID) {
+	var request AttachLeaveDocumentRequestObject
+
+	request.LeaveRequestId = leaveRequestId
+
+	var body AttachLeaveDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AttachLeaveDocument(ctx, request.(AttachLeaveDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AttachLeaveDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AttachLeaveDocumentResponseObject); ok {
+		if err := validResponse.VisitAttachLeaveDocumentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

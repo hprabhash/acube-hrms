@@ -50,6 +50,7 @@ import {
   type StartHalf,
 } from "./leave-client";
 import { wfhMonthUsed, wfhProblem } from "./leave-policy-logic";
+import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
 import { MaternityBenefits } from "./maternity-benefits";
 
 const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
@@ -110,7 +111,19 @@ export function BalanceCells({ balances, label }: { balances: LeaveBalance[]; la
   );
 }
 
-export function MyLeave({ api, today, startApplying = false }: { api: ApiClient; today: string; /** Opened from the top bar's quick action (IMP-075). */ startApplying?: boolean }) {
+export function MyLeave({
+  api,
+  today,
+  startApplying = false,
+  putFetch,
+}: {
+  api: ApiClient;
+  today: string;
+  /** Opened from the top bar's quick action (IMP-075). */
+  startApplying?: boolean;
+  /** For tests: the certificate upload's PUT to the signed URL (Z-30a2). */
+  putFetch?: typeof fetch;
+}) {
   const year = Number(today.slice(0, 4));
   const [balances, reloadBalances] = useLoad(() => myBalances(api, year), [api, year]);
   const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
@@ -266,6 +279,8 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
               <tbody>
                 {shown.map((r) => {
                   const cancellable = r.status === "pending" || (r.status === "approved" && r.startDate > today);
+                  // Z-30a2: a certificate is attached to pending or approved leave only.
+                  const open = r.status === "pending" || r.status === "approved";
                   return (
                     <tr key={r.id} className="border-b border-ac-border last:border-0">
                       <td className={tdClass}>
@@ -287,9 +302,24 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
                         <div className="grid justify-items-start gap-0.5">
                           <RequestStatus status={r.status} />
                           {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                          {r.certificateMissing && open && <span className="text-[12px] font-medium text-ac-warning">Certificate missing</span>}
+                          <LeaveDocumentLinks api={api} documents={r.documents} />
                         </div>
                       </td>
                       <td className={cn(tdClass, "text-right")}>
+                        <div className="flex flex-wrap items-start justify-end gap-2">
+                        {r.certificateMissing && open && (
+                          <AttachCertificate
+                            api={api}
+                            request={r}
+                            putFetch={putFetch}
+                            onAttached={() => {
+                              setProblem(null);
+                              setMessage(`Your certificate is attached to your ${r.leaveType.name.toLowerCase()}.`);
+                              reloadRequests();
+                            }}
+                          />
+                        )}
                         {cancellable && (
                           <button
                             type="button"
@@ -303,6 +333,7 @@ export function MyLeave({ api, today, startApplying = false }: { api: ApiClient;
                             </Busy>
                           </button>
                         )}
+                        </div>
                       </td>
                     </tr>
                   );

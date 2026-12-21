@@ -22,9 +22,9 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 	if p.PerRecord != 1 {
 		t.Fatalf("an employee document takes %d files, want 1", p.PerRecord)
 	}
-	// employee_document, tax_proof, claim_bill, policy_document (IMP-176) and letterhead_image (Z-27e,
-	// which raised the count from 4).
-	if len(Policies) != 5 {
+	// employee_document, tax_proof, claim_bill, policy_document (IMP-176), letterhead_image (Z-27e,
+	// which raised the count from 4) and leave_document (Z-30a2, from 5).
+	if len(Policies) != 6 {
 		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
 	}
 }
@@ -144,5 +144,18 @@ func TestTheLetterheadImagePolicyIsOneSmallImage(t *testing.T) {
 	}
 	if p.MaxBytes != 1024*1024 || len(p.Types) != 2 || p.Types[PNG] == nil || p.Types[JPEG] == nil || p.PerRecord != 1 || p.Hint != "PNG or JPG, up to 1 MB" {
 		t.Fatalf("policy %+v", p)
+	}
+}
+
+// Z-30a2 (D-20 (2)): a leave request's document (a medical certificate) takes the employee document's
+// types and size, up to three a request.
+func TestTheLeaveDocumentPolicy(t *testing.T) {
+	p, ok := Policies["leave_document"]
+	if !ok {
+		t.Fatal("no leave_document purpose")
+	}
+	e := Policies["employee_document"]
+	if p.MaxBytes != e.MaxBytes || len(p.Types) != len(e.Types) || p.PerRecord != 3 || p.Hint != e.Hint {
+		t.Fatalf("policy: %+v", p)
 	}
 }

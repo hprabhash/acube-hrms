@@ -327,6 +327,8 @@ paths:
     $ref: paths/leave.yaml#/me-leave-requests
   /me/leave/requests/{leaveRequestId}/cancel:
     $ref: paths/leave.yaml#/me-leave-request-cancel
+  /me/leave/requests/{leaveRequestId}/documents:
+    $ref: paths/leave.yaml#/me-leave-request-documents
   /leave/requests:
     $ref: paths/leave.yaml#/leave-requests
   /leave/requests/{leaveRequestId}:

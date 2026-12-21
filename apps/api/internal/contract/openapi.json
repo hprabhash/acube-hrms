@@ -14942,7 +14942,8 @@
            "createdAt": "2026-12-11T05:00:00Z",
            "version": "\"1777593600000000\"",
            "shortNotice": false,
-           "certificateMissing": false
+           "certificateMissing": false,
+           "documents": []
           }
          ],
          "page": {
@@ -15056,7 +15057,8 @@
          "createdAt": "2026-12-11T05:00:00Z",
          "version": "\"1777593600000000\"",
          "shortNotice": false,
-         "certificateMissing": false
+         "certificateMissing": false,
+         "documents": []
         }
        }
       }
@@ -15152,7 +15154,8 @@
          "createdAt": "2026-12-11T05:00:00Z",
          "version": "\"1777593600000000\"",
          "shortNotice": false,
-         "certificateMissing": false
+         "certificateMissing": false,
+         "documents": []
         }
        }
       }
@@ -15165,6 +15168,119 @@
      },
      "409": {
       "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/leave/requests/{leaveRequestId}/documents": {
+   "parameters": [
+    {
+     "name": "leaveRequestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "attachLeaveDocument",
+    "tags": [
+     "Leave"
+    ],
+    "summary": "Attach a document to my leave request",
+    "description": "Z-30a2 (D-20 (2)): the employee attaches a ready leave_document file they uploaded, such as a medical certificate, to their own pending or approved request (409 not_open otherwise), up to three (409 document_limit). A file not theirs, not ready or of another purpose is a 422 /fileId. Once a document is attached the request no longer shows its certificate missing. A file is attached once, so a retry answers 422 /fileId and changes nothing.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own leave; another person's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "leave.document_attached",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LeaveDocumentAttach"
+       },
+       "example": {
+        "fileId": "00000000-0000-7000-8000-0000000000f9"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The request with its documents.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LeaveRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000f2",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "leaveType": {
+          "id": "00000000-0000-7000-8000-0000000000f1",
+          "code": "CL",
+          "name": "Casual leave",
+          "paid": true
+         },
+         "startDate": "2026-12-21",
+         "endDate": "2026-12-22",
+         "startHalf": "full",
+         "endHalf": "first_half",
+         "days": "1.5",
+         "reason": "Family function",
+         "status": "pending",
+         "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+         "decisionComment": null,
+         "createdAt": "2026-12-11T05:00:00Z",
+         "version": "\"1777593600000000\"",
+         "shortNotice": false,
+         "certificateMissing": false,
+         "documents": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -15283,7 +15399,8 @@
            "createdAt": "2026-12-11T05:00:00Z",
            "version": "\"1777593600000000\"",
            "shortNotice": false,
-           "certificateMissing": false
+           "certificateMissing": false,
+           "documents": []
           }
          ],
          "page": {
@@ -15382,7 +15499,8 @@
          "createdAt": "2026-12-11T05:00:00Z",
          "version": "\"1777593600000000\"",
          "shortNotice": false,
-         "certificateMissing": false
+         "certificateMissing": false,
+         "documents": []
         }
        }
       }
@@ -60118,9 +60236,10 @@
      "tax_proof",
      "claim_bill",
      "policy_document",
-     "letterhead_image"
+     "letterhead_image",
+     "leave_document"
     ],
-    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`."
+    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`."
    },
    "FileInfo": {
     "type": "object",
@@ -61947,7 +62066,8 @@
      "createdAt",
      "version",
      "shortNotice",
-     "certificateMissing"
+     "certificateMissing",
+     "documents"
     ],
     "properties": {
      "id": {
@@ -62014,6 +62134,14 @@
      "certificateMissing": {
       "type": "boolean",
       "description": "Longer than its type's documentAfterDays at the time, so it needs a document, and none is attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused."
+     },
+     "documents": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "The request's documents, oldest first (Z-30a2); each opens through the file's download link.",
+      "items": {
+       "$ref": "#/components/schemas/FileInfo"
+      }
      }
     }
    },
@@ -62088,6 +62216,20 @@
       "type": "string",
       "format": "date",
       "description": "For a maternity birth, the expected delivery date (the eligibility days are counted in the 12 months before it)."
+     }
+    }
+   },
+   "LeaveDocumentAttach": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "fileId"
+    ],
+    "properties": {
+     "fileId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A ready leave_document file the caller uploaded (Z-30a2)."
      }
     }
    },

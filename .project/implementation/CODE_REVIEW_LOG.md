@@ -1472,3 +1472,15 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Omitted and null** are told apart for documentAfterDays with httpx.BodyHas on create and update, as the type's other nullable fields are.
 - **Not refused:** no new 409 or 422 for short notice or length; only noticeDays above 90 is a 422.
 - **cp9 finding fixed separately (7b914126):** db test 16's audit allowlist lacked Z-28e's and Z-28f's names.
+
+## Z-30a2: leave request certificates (IMP-296), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Found in review and fixed before commit:** the append-only link table first blocked the leave retention purge, through the foreign key to leave_requests, and would have left a purged request's certificate behind. Now:
+  - The foreign key cascades.
+  - Deletion is allowed only under the purge mark (reject_delete_unless_purging).
+  - An AFTER DELETE trigger deletes the file and queues its stored object.
+  - The integration test proves both.
+- **The file read rule** is SECURITY DEFINER, so it cannot lean on the request's row security. The leave read policy of 00102 is written out in the new branch; the integration test checks the employee, the approver and HR (allowed) and a colleague and another company (refused).
+- **Checked twice:** the API checks the file, status and limit for clear errors, and the database guard checks the same.
+- **Not done here:** HR's leave list and Team leave do not yet show the documents (the approver does). Recorded as part of KL-91's note.

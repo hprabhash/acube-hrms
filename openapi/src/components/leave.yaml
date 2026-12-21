@@ -300,7 +300,7 @@ LeaveRequest:
   type: object
   required:
     [id, employee, leaveType, startDate, endDate, startHalf, endHalf, days, reason, status, approvalRequestId, decisionComment, createdAt, version,
-     shortNotice, certificateMissing]
+     shortNotice, certificateMissing, documents]
   properties:
     id:
       type: string
@@ -344,6 +344,12 @@ LeaveRequest:
       description: >-
         Longer than its type's documentAfterDays at the time, so it needs a document, and none is
         attached (Z-30a1; D-20 (2)). Flagged for the approver, never refused.
+    documents:
+      type: array
+      maxItems: 3
+      description: The request's documents, oldest first (Z-30a2); each opens through the file's download link.
+      items:
+        $ref: "./files.yaml#/FileInfo"
 LeaveRequestPage:
   type: object
   required: [data, page]
@@ -716,3 +722,12 @@ MaternityBenefits:
       type: boolean
       description: False when the company provides pre-natal confinement and post-natal care free of charge (medicalBonusFreeCare).
     source: { type: string, description: Where the values come from. }
+LeaveDocumentAttach:
+  type: object
+  additionalProperties: false
+  required: [fileId]
+  properties:
+    fileId:
+      type: string
+      format: uuid
+      description: A ready leave_document file the caller uploaded (Z-30a2).

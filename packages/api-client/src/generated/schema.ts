@@ -4347,6 +4347,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/leave/requests/{leaveRequestId}/documents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Attach a document to my leave request
+         * @description Z-30a2 (D-20 (2)): the employee attaches a ready leave_document file they uploaded, such as a medical certificate, to their own pending or approved request (409 not_open otherwise), up to three (409 document_limit). A file not theirs, not ready or of another purpose is a 422 /fileId. Once a document is attached the request no longer shows its certificate missing. A file is attached once, so a retry answers 422 /fileId and changes nothing.
+         */
+        readonly post: operations["attachLeaveDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/loans": {
         readonly parameters: {
             readonly query?: never;
@@ -11671,10 +11693,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches). A later unit adds `ticket_attachment`.
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each); policy_document since IMP-176 (a policy document's version: one PDF of up to 10 MB, uploaded by HR holding policies.manage for all branches); letterhead_image since Z-27e (the company logo or the signatory's signature: one PNG or JPEG of up to 1 MB and 3,000 pixels a side, uploaded by the org admin holding organization.settings.manage for all branches); leave_document since Z-30a2 (a leave request's document such as a medical certificate, uploaded by the employee: up to three per request, 10 MB each). A later unit adds `ticket_attachment`.
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill" | "policy_document" | "letterhead_image" | "leave_document";
         readonly Form130DraftRequest: {
             /** Format: uuid */
             readonly employeeId: string;
@@ -12085,6 +12107,13 @@ export type components = {
             readonly data: readonly components["schemas"]["LeaveBalance"][];
             readonly year: number;
         };
+        readonly LeaveDocumentAttach: {
+            /**
+             * Format: uuid
+             * @description A ready leave_document file the caller uploaded (Z-30a2).
+             */
+            readonly fileId: string;
+        };
         /**
          * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
          * @enum {string}
@@ -12196,6 +12225,8 @@ export type components = {
             readonly days: components["schemas"]["Days"];
             /** @description The approver's comment, once decided. */
             readonly decisionComment: string | null;
+            /** @description The request's documents, oldest first (Z-30a2); each opens through the file's download link. */
+            readonly documents: readonly components["schemas"]["FileInfo"][];
             readonly employee: components["schemas"]["PersonRef"];
             /** Format: date */
             readonly endDate: string;
@@ -29963,7 +29994,8 @@ export interface operations {
                      *           "createdAt": "2026-12-11T05:00:00Z",
                      *           "version": "\"1777593600000000\"",
                      *           "shortNotice": false,
-                     *           "certificateMissing": false
+                     *           "certificateMissing": false,
+                     *           "documents": []
                      *         }
                      *       ],
                      *       "page": {
@@ -30026,7 +30058,8 @@ export interface operations {
                      *       "createdAt": "2026-12-11T05:00:00Z",
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
-                     *       "certificateMissing": false
+                     *       "certificateMissing": false,
+                     *       "documents": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -33871,7 +33904,8 @@ export interface operations {
                      *           "createdAt": "2026-12-11T05:00:00Z",
                      *           "version": "\"1777593600000000\"",
                      *           "shortNotice": false,
-                     *           "certificateMissing": false
+                     *           "certificateMissing": false,
+                     *           "documents": []
                      *         }
                      *       ],
                      *       "page": {
@@ -33949,7 +33983,8 @@ export interface operations {
                      *       "createdAt": "2026-12-11T05:00:00Z",
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
-                     *       "certificateMissing": false
+                     *       "certificateMissing": false,
+                     *       "documents": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -34006,7 +34041,8 @@ export interface operations {
                      *       "createdAt": "2026-12-11T05:00:00Z",
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
-                     *       "certificateMissing": false
+                     *       "certificateMissing": false,
+                     *       "documents": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -34015,6 +34051,74 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly attachLeaveDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fileId": "00000000-0000-7000-8000-0000000000f9"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveDocumentAttach"];
+            };
+        };
+        readonly responses: {
+            /** @description The request with its documents. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f2",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000f1",
+                     *         "code": "CL",
+                     *         "name": "Casual leave",
+                     *         "paid": true
+                     *       },
+                     *       "startDate": "2026-12-21",
+                     *       "endDate": "2026-12-22",
+                     *       "startHalf": "full",
+                     *       "endHalf": "first_half",
+                     *       "days": "1.5",
+                     *       "reason": "Family function",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "version": "\"1777593600000000\"",
+                     *       "shortNotice": false,
+                     *       "certificateMissing": false,
+                     *       "documents": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

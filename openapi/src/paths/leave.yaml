@@ -146,6 +146,7 @@ _requestA: &requestA
   version: '"1777593600000000"'
   shortNotice: false
   certificateMissing: false
+  documents: []
 
 leave-settings:
   get:
@@ -420,6 +421,50 @@ me-leave-requests:
             schema:
               $ref: "../components/leave.yaml#/LeaveRequest"
             example: *requestA
+      "409": *r409
+      "422": *r422
+
+me-leave-request-documents:
+  parameters:
+    - name: leaveRequestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: attachLeaveDocument
+    tags: [Leave]
+    summary: Attach a document to my leave request
+    description: >-
+      Z-30a2 (D-20 (2)): the employee attaches a ready leave_document file they uploaded, such as a
+      medical certificate, to their own pending or approved request (409 not_open otherwise), up to
+      three (409 document_limit). A file not theirs, not ready or of another purpose is a 422 /fileId.
+      Once a document is attached the request no longer shows its certificate missing. A file is
+      attached once, so a retry answers 422 /fileId and changes nothing.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.document_attached
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveDocumentAttach"
+          example: { fileId: 00000000-0000-7000-8000-0000000000f9 }
+    responses:
+      <<: *self
+      "200":
+        description: The request with its documents.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveRequest"
+            example: *requestA
+      "404": *r404
       "409": *r409
       "422": *r422
 

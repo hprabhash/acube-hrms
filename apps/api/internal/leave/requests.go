@@ -13,6 +13,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/files"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
@@ -256,7 +257,8 @@ func (h *Handlers) ListEmployeeLeaveBalances(ctx context.Context, req api.ListEm
 
 const requestCols = `r.id, e.id, e.employee_code, ` + displayName + `, t.id, t.code, t.name, t.paid,
 	r.start_date, r.end_date, r.start_half, r.end_half, r.days::text, r.reason, r.status, r.approval_request_id,
-	r.decision_comment, r.created_at, r.updated_at, r.short_notice, r.document_required`
+	r.decision_comment, r.created_at, r.updated_at, r.short_notice,
+	r.document_required AND NOT EXISTS (SELECT 1 FROM leave_request_files x WHERE x.tenant_id = r.tenant_id AND x.leave_request_id = r.id)`
 
 const requestFrom = ` FROM leave_requests r
 	JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
@@ -276,6 +278,7 @@ func scanRequest(row pgx.Row) (api.LeaveRequest, time.Time, error) {
 		r.Days = daysText(n)
 	}
 	r.Version = module.ETag(v)
+	r.Documents = []api.FileInfo{}
 	return r, v, err
 }
 
@@ -284,7 +287,41 @@ func readRequest(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Leav
 	if errors.Is(err, pgx.ErrNoRows) {
 		return r, v, module.NotFound()
 	}
-	return r, v, err
+	if err != nil {
+		return r, v, err
+	}
+	one := []api.LeaveRequest{r}
+	err = addDocuments(ctx, tx, one)
+	return one[0], v, err
+}
+
+// addDocuments fills each request's documents (Z-30a2), oldest first, as the caller may read them.
+func addDocuments(ctx context.Context, tx db.Tx, list []api.LeaveRequest) error {
+	if len(list) == 0 {
+		return nil
+	}
+	ids, at := make([]openapi_types.UUID, len(list)), map[openapi_types.UUID]int{}
+	for i, r := range list {
+		ids[i], at[r.Id] = r.Id, i
+	}
+	rows, err := tx.Query(ctx, `SELECT x.leave_request_id, `+files.InfoColumns+` FROM leave_request_files x
+		JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+		WHERE x.leave_request_id = ANY($1) ORDER BY x.created_at, f.id`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id openapi_types.UUID
+		f, err := files.ScanInfo(rows, &id)
+		if err != nil {
+			return err
+		}
+		if i, ok := at[id]; ok {
+			list[i].Documents = append(list[i].Documents, f)
+		}
+	}
+	return rows.Err()
 }
 
 type cursor struct {
@@ -359,6 +396,9 @@ func pageRequests(ctx context.Context, tx db.Tx, where []string, args []any, cur
 		out.Data = append(out.Data, r)
 	}
 	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if err := addDocuments(ctx, tx, out.Data); err != nil {
 		return out, err
 	}
 	out.Page.Limit = limit

@@ -1040,6 +1040,10 @@ func (Unserved) CancelMyLeaveRequest(context.Context, CancelMyLeaveRequestReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) AttachLeaveDocument(context.Context, AttachLeaveDocumentRequestObject) (AttachLeaveDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyLoans(context.Context, GetMyLoansRequestObject) (GetMyLoansResponseObject, error) {
 	return nil, ErrNotImplemented
 }

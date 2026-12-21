@@ -709,7 +709,7 @@ SELECT pg_temp.assert_eq(
   -- 00156 (Z-26d): +1, reimbursement_claim_file_removal (definer trigger: only the claimant removes a bill, before anyone acts, keeping one). 648 to 649.
   -- 00157 (Z-26e): +1, billable_expense_claims (definer, acube_app: project-linked claims for all-branch billing viewers). 649 to 650.
   -- 00158 (Z-26f): +2, open_claims (definer, acube_app: a person's claims waiting for a decision, to them and payroll), settlement_claims_decided (definer trigger: a settlement is approved once the leaver's claims are decided). 650 to 652.
-  '655 cfe8f1ccb4c8e86cad0cf2c6bbcebda8', 'app function catalogue fingerprint');
+  '657 91fad3f271e859864a58cce88f448ca5', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

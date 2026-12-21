@@ -1236,10 +1236,16 @@ const leaveReq = (n, over) => ({
   decisionComment: null,
   createdAt: "2026-12-09T04:30:00Z",
   version: '"1"',
+  shortNotice: false,
+  certificateMissing: false,
+  documents: [],
   ...over,
 });
 const LEAVE_REQUESTS = [
-  leaveReq(1, {}),
+  // Z-30a2 (D-20 (2)): a request with its certificate attached.
+  leaveReq(1, {
+    documents: [{ id: id(1199), purpose: "leave_document", originalName: "Medical certificate.pdf", contentType: "application/pdf", sizeBytes: 48211, status: "ready", createdAt: "2026-12-09T04:31:00Z" }],
+  }),
   leaveReq(2, {
     leaveType: ref(LEAVE_TYPES[2]),
     startDate: "2027-01-04",

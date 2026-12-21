@@ -20,7 +20,7 @@ GROUPS = [
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_change_requests employee_family_members employee_nominations employee_nomination_filings"),
     ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_settings timesheet_reminders"),
-    ("Leave", "leave_types leave_settings leave_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
+    ("Leave", "leave_types leave_settings leave_requests leave_request_files leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
@@ -102,6 +102,7 @@ DATA_CLASS.update({
     "employee_documents": "Personal (contents may be Sensitive)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
     "reimbursement_claim_files": "Personal (contents may be Sensitive)",
+    "leave_request_files": "Personal (contents may be Sensitive: a medical certificate)",
 })
 KIND = {"p": "Primary key", "u": "Unique", "f": "Foreign key", "x": "Exclusion", "c": "Check"}
 EXTRACTS = ("tables", "columns", "constraints", "indexes", "policies", "triggers", "grants", "functions")

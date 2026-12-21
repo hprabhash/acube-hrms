@@ -7598,3 +7598,30 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Integration TestLeaveNoticeAndDocuments: green, and red with the notice comparison probed away.
   - vitest notice-documents.test.tsx: 3 red (no helper, no fields), then green.
   - Playwright leave-pages "the approvals inbox" asserts both pills (run in cp9).
+
+## IMP-296: Z-30a2, a leave request's certificate, attached by the employee and opened by those who read the request; DECIDED
+
+- **Owner decision D-20 (2):** a type may need a document beyond N days. Z-30a1 flagged the request; this unit lets the employee attach it, and the flag clears once one is attached.
+- **Migration 00168:** table `leave_request_files` (a request's documents, up to three), with these rules:
+  - Who adds: only the employee, to their own pending or approved request, a ready `leave_document` file they uploaded (guard trigger, 42501 or 23514 otherwise).
+  - Changes: append-only; deleted only by the retention purge (owner code under its mark), cascading from the request. The document's file is then deleted and its stored object queued in `file_object_purges`, as for employee documents.
+  - Who reads: whoever reads the request (the request's own row security).
+  - `app.bound_user_reads_file` gains a `leave_document` branch with the request's read conditions written out.
+  - Audit action `leave.document_attached`.
+- **Files:** the new purpose `leave_document` (PDF, PNG or JPEG up to 10 MB, three a request, uploaded for the caller's own employee record). FilePurpose's new value is recorded in openapi/approved-breaking-changes.txt, as for the earlier purposes.
+- **API:**
+  - `POST /me/leave/requests/{leaveRequestId}/documents {fileId}` returns the request. Not found on another's request; 409 `not_open` or `document_limit`; 422 /fileId for a file that is not the caller's own ready leave document, or is already attached.
+  - It takes no Idempotency-Key, as cancel takes none; a retry gets the 422.
+  - LeaveRequest gains `documents` (FileInfo, oldest first). `certificateMissing` is now `document_required` with no document attached.
+- **Screens:** My leave shows "Certificate missing" and an "Attach certificate" upload on an open request that needs one, and the attached documents as links. The approvals inbox shows the documents as links, which open through the short-lived download link.
+- **Tests.**
+  - db 187: red before 00168, then green; it checks grants, triggers, policies, the file read branch and the audit action.
+  - Go TestTheLeaveDocumentPolicy: red, then green.
+  - Integration TestLeaveDocuments:
+    - Refusals: another's file, a tax proof, an unfinished upload, a reattached file, another employee's request, the fourth document and a cancelled request.
+    - Reads: the employee, the approver and HR read the file; a colleague and another company do not.
+    - The audit, and that no delete happens outside the purge.
+    - The purge removes the file and queues the object: red before the purge fix, then green.
+    - certificateMissing: red by probe.
+  - vitest leave-documents.test.tsx: red (no component, no wiring), then 6 green.
+  - Playwright leave-pages: "my leave" asserts the attach control and the link (red by probe); the inbox asserts the link. Its listitem count now counts the inbox's own items, because an item may hold a list of documents; the count is unchanged.

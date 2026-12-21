@@ -13,6 +13,7 @@ func (x problem) VisitCountMyLeaveDaysResponse(w http.ResponseWriter) error     
 func (x problem) VisitListMyLeaveRequestsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitApplyForLeaveResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitCancelMyLeaveRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitAttachLeaveDocumentResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitListLeaveRequestsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitGetLeaveRequestResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitListEmployeeLeaveBalancesResponse(w http.ResponseWriter) error {
