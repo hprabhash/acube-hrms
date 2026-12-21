@@ -7020,3 +7020,15 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - helpdesk: a handler reopening a ticket.
     - policies and timesheets: one email delivery per notice (updated with comments).
     - access: the catalogue count is now 62, a missed Z-42 update found by the checkpoint.
+
+## IMP-267: Z-45b, scheduled announcements notify their audience when they come out (KL-108); DECIDED
+
+- **Built (migration 00147).**
+  - **The job.** The worker's job `announcements.due` runs `app.announcements_due_run` every 5 minutes. It tells each scheduled post's audience once its time has come: in the app always, and by email when HR asked for it (as a post published at once), never the person who last edited it. The interval is an operational DEFAULT.
+  - **The record.** `announcement_notices` records each post that was told (tenant policy; no runtime grant).
+  - **No late burst.** Posts already out before the migration are recorded as told, so nobody gets a burst of old notices.
+  - **One audience query.** It moved into `app.audience_in(tenant, kind, id)`, shared by the worker and the bound `app.notification_audience`.
+- **Tests.**
+  - db 169 (red before 00147).
+  - Go TestAnnouncements: not due, due once, the audience counted, not the author.
+- **KL-108's remaining items.** Bounce states come with Z-55 (SES). Two remain open: a welcome email to a joiner without a sign-in, and the company-wide in-app switch.

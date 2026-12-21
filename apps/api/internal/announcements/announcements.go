@@ -312,7 +312,7 @@ func check(ctx context.Context, tx db.Tx, in api.AnnouncementInput) (fields, err
 
 // notifyPublished tells the post's audience, less its publisher, that it is out (IMP-135): in the
 // app always, by email only when HR asked for it (KL-108). A scheduled post that comes out on its
-// own has no write to hang this on and is not notified (IMP-135 as built).
+// own is notified by the worker's job instead (app.announcements_due_run, Z-45b).
 func notifyPublished(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) error {
 	var kind string
 	var branch, department *string

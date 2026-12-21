@@ -1210,3 +1210,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **A generator bug, found and fixed.** It first copied `timesheet_remind` from 00095's Down section (the older 00075 body). Test 99 caught it, and the generator now reads only Up sections.
 - **Privacy.** The new titles carry no amounts or identities; test 84's title rule still passes.
 - **Process note.** Go files were edited while the full Go suite ran. That run was stopped and is rerun on the new template.
+
+## Z-45b: scheduled announcement notices (IMP-267), self-review 2026-12-21
+
+- **Concurrency.** The job locks the due posts with FOR UPDATE SKIP LOCKED and records each post in the same transaction, so two workers never tell one post twice.
+- **Scope.** A post archived or published by hand is no longer `scheduled`, so the job skips it.
+- **Schema.** The new table first failed db test 01 (tenant tables need row-level security). Fixed with `app.apply_tenant_policy`.
+- **Tenancy.** Only active companies are walked, and the audience is computed for the post's own company.

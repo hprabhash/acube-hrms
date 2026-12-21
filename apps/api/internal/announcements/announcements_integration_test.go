@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/apitest"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/testdb"
 )
 
 type audience struct {
@@ -266,6 +268,23 @@ func TestAnnouncements(t *testing.T) {
 	}
 	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'announcement.published' AND (title ILIKE '%canteen%' OR title ILIKE '%parking%')`) != 0 {
 		t.Fatal("the post's title stays out of the notification")
+	}
+	// Z-45b (KL-108): when the scheduled post's time comes, the worker's job tells the Coimbatore
+	// branch, once, never the HR person who wrote it.
+	before = e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'announcement.published'`)
+	worker := e.D.Pool(t, testdb.Worker)
+	if n, err := jobs.AnnouncementsDue(t.Context(), worker, time.Now().Add(time.Hour)); err != nil || n != 0 {
+		t.Fatalf("not due yet: %d %v", n, err)
+	}
+	if n, err := jobs.AnnouncementsDue(t.Context(), worker, time.Now().Add(49*time.Hour)); err != nil || n != 1 {
+		t.Fatalf("due: %d %v", n, err)
+	}
+	if n, err := jobs.AnnouncementsDue(t.Context(), worker, time.Now().Add(50*time.Hour)); err != nil || n != 0 {
+		t.Fatalf("once: %d %v", n, err)
+	}
+	told := e.Count(`SELECT recipients FROM announcement_notices WHERE announcement_id = $1`, sched.ID)
+	if told == 0 || e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'announcement.published'`) != before+told || count("ann-hr@tenant-a.example") != 0 {
+		t.Fatalf("the scheduled post's audience: %d told, %d before", told, before)
 	}
 
 	// Isolation: another company sees and changes none of it.

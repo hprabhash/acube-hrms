@@ -32,7 +32,7 @@ GROUPS = [
     ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
-    ("Announcements and policies", "announcements announcement_reads policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders"),
+    ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines"),
@@ -66,7 +66,7 @@ _INTERNAL = (
     "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "
-    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
+    "announcements announcement_notices onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

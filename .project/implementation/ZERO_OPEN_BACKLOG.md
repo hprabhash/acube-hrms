@@ -77,7 +77,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-43 | General CSV imports, strictly validated (D-37) | MIG-002 to MIG-004, PAY-013 | todo |
 | Z-44 | Help desk: attachments, notifications, internal notes, satisfaction | KL-109 | todo |
 | Z-45 | Notifications: email for every type, mark all read | KL-108, KL-148, KL-130 | done (IMP-266, migration 00146, db test 168); Z-45b remains |
-| Z-45b | Notifications: scheduled announcements notified when they come out (periodic job) | KL-108 | todo |
+| Z-45b | Notifications: scheduled announcements notified when they come out (periodic job) | KL-108 | done (IMP-267, migration 00147, db test 169) |
 
 ## D. Platform, design and operations
 

@@ -683,7 +683,9 @@ SELECT pg_temp.assert_eq(
   -- erase_personal_data to read the company's document list. 619 to 629.
   -- 00146 (Z-45): +1, queue_notification_email (definer, no grant: the email rules for one notification,
   -- shared by notify_in and the reminder jobs, which it also replaces). 629 to 630.
-  '630 41588f6dbcba0a78db34ba0979afe2e8', 'app function catalogue fingerprint');
+  -- 00147 (Z-45b): +2, audience_in (definer, no grant) and announcements_due_run (definer, the worker's);
+  -- notification_audience now calls audience_in. 630 to 632.
+  '632 0f4715d18f8fd6345b0beda5ebab0b86', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

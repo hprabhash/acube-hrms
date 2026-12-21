@@ -157,6 +157,45 @@ func TimesheetReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) 
 	return wk, due, nil
 }
 
+// AnnouncementInterval is how often the scheduled announcement job runs (Z-45b). An operational
+// DEFAULT: a post that comes out on its own is notified within five minutes of its time.
+const AnnouncementInterval = 5 * time.Minute
+
+// announcementsDueArgs is the scheduled announcement job (Z-45b, KL-108), as the reminder jobs: no
+// company; app.announcements_due_run, granted to acube_worker alone, tells each due post's audience once.
+type announcementsDueArgs struct{}
+
+func (announcementsDueArgs) Kind() string { return "announcements.due" }
+
+func (announcementsDueArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type announcementsDueWorker struct {
+	river.WorkerDefaults[announcementsDueArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *announcementsDueWorker) Work(ctx context.Context, _ *river.Job[announcementsDueArgs]) error {
+	n, err := AnnouncementsDue(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("scheduled announcements notified", "posts", n)
+	return nil
+}
+
+// AnnouncementsDue runs app.announcements_due_run at now, as acube_worker, and returns how many
+// scheduled posts had their audience told. Running it again changes nothing for the same posts.
+func AnnouncementsDue(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT app.announcements_due_run($1)`, now).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: scheduled announcements failed: %w", err)
+	}
+	return n, nil
+}
+
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational
 // DEFAULT, short enough that a schedule goes within a quarter hour of its set time; how often and
 // when are each schedule's own.
@@ -222,6 +261,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &purgeWorker{pool: pool, log: log})
 	river.AddWorker(workers, &approvalRemindersWorker{pool: pool, log: log})
 	river.AddWorker(workers, &timesheetRemindersWorker{pool: pool, log: log})
+	river.AddWorker(workers, &announcementsDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
@@ -239,6 +279,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return approvalRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(TimesheetReminderInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return timesheetRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AnnouncementInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return announcementsDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),
