@@ -17,7 +17,36 @@ const (
 	IdempotencyMismatch IdempotencyOutcome = "mismatch"
 	// IdempotencyInProgress: the same request is still running.
 	IdempotencyInProgress IdempotencyOutcome = "in_progress"
+	// IdempotencyCommitted: the request's work committed but its answer was never stored (the
+	// process died in between, Z-53); it must not run again.
+	IdempotencyCommitted IdempotencyOutcome = "committed"
 )
+
+// idempotencyMarkKey carries a reserved key to the request's write transactions.
+type idempotencyMarkKey struct{}
+
+type idempotencyMark struct {
+	operation, key string
+	hash           []byte
+}
+
+// WithIdempotencyMark returns a context whose write transactions (Tenant.Do in Write mode) mark
+// the reserved key committed before they commit, in the same transaction (Z-53, KL-114).
+func WithIdempotencyMark(ctx context.Context, operation, key string, hash []byte) context.Context {
+	return context.WithValue(ctx, idempotencyMarkKey{}, idempotencyMark{operation: operation, key: key, hash: hash})
+}
+
+// markIdempotency marks the context's reserved key committed inside tx; without one it does nothing.
+func markIdempotency(ctx context.Context, tx Tx) error {
+	m, ok := ctx.Value(idempotencyMarkKey{}).(idempotencyMark)
+	if !ok {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `SELECT app.idempotency_mark_committed($1, $2, $3)`, m.operation, m.key, m.hash); err != nil {
+		return fmt.Errorf("db: idempotency mark: %w", err)
+	}
+	return nil
+}
 
 // IdempotencyBegin reserves or looks up the bound person's key for an operation. For a replay
 // it returns the stored status and sealed answer.

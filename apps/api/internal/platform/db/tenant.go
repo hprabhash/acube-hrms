@@ -100,13 +100,17 @@ func (t *Tenant) Do(ctx context.Context, token string, mode Mode, fn func(contex
 	if err := fn(ctx, tx, b); err != nil {
 		return err
 	}
-	finished = true
 	if mode == Write {
+		if err := markIdempotency(ctx, tx); err != nil {
+			return err
+		}
+		finished = true
 		if err := tx.Commit(ctx); err != nil {
 			return fmt.Errorf("db: commit: %w", err)
 		}
 		return nil
 	}
+	finished = true
 	if err := tx.Rollback(ctx); err != nil {
 		return fmt.Errorf("db: rollback: %w", err)
 	}

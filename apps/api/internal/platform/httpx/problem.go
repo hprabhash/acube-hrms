@@ -75,6 +75,12 @@ func IdempotencyKeyReused() Problem {
 	return problem(422, "idempotency_key_reused", "This Idempotency-Key was used for another request")
 }
 
+// IdempotencyOutcomeUnknown is the 409 for a retry whose first request committed its work but
+// whose answer was lost (Z-53): it is never run again.
+func IdempotencyOutcomeUnknown() Problem {
+	return problem(409, "idempotency_outcome_unknown", "This request was already carried out; refresh to see the result")
+}
+
 // IdempotencyInProgress is the 409 for a request whose Idempotency-Key is still being processed (IMP-123).
 func IdempotencyInProgress() Problem {
 	return problem(409, "idempotency_in_progress", "This request is still being processed")

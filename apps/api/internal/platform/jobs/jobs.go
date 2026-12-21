@@ -2,7 +2,7 @@
 // approved 2026-12-10, IMP-045).
 //
 // Two sides, two database roles:
-//   - Queue enqueues as acube_app, which holds INSERT on river.river_job and nothing else
+//   - Queue enqueues as acube_app through app.enqueue_job (Z-53; it held INSERT on river.river_job before)
 //     (D-2). It never uses River's client to insert, because every River insert path but COPY
 //     reads the row back; it writes the row itself with an ID drawn from the job sequence.
 //     A duplicate unique job therefore reports Duplicate without the existing job's ID,
@@ -87,11 +87,10 @@ func (q *Queue) Enqueue(ctx context.Context, j queue.Job) (queue.EnqueueResult, 
 	return res, err
 }
 
-const insertSQL = `INSERT INTO river.river_job (id, args, kind, max_attempts, metadata, queue, scheduled_at, state, unique_key, unique_states)
-VALUES ($1, $2, $3, $4, $5, $6, coalesce($7, now()),
-        CASE WHEN coalesce($7, now()) <= now() THEN 'available' ELSE 'scheduled' END::river.river_job_state,
-        $8, $9::bit(8))
-ON CONFLICT DO NOTHING`
+// enqueueSQL queues through app.enqueue_job (Z-53, KL-39): acube_app holds nothing on schema
+// river; the definer function writes a fresh job on the default queue, or returns null for a
+// unique job already waiting.
+const enqueueSQL = `SELECT app.enqueue_job($1::jsonb, $2, $3::smallint, $4::jsonb, $5, $6, $7::bit(8))`
 
 // EnqueueTx stores a job in the caller's transaction (ADR-009): it exists only if that
 // transaction commits.
@@ -115,18 +114,14 @@ func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, j queue.Job) (queue.En
 		s := fmt.Sprintf("%08b", uniqueStates)
 		states = &s
 	}
-	var id int64
-	if err := tx.QueryRow(ctx, `SELECT nextval('river.river_job_id_seq')`).Scan(&id); err != nil {
+	var id *int64
+	if err := tx.QueryRow(ctx, enqueueSQL, j.Args, j.Kind, j.MaxAttempts, meta, runAt, key, states).Scan(&id); err != nil {
 		return queue.EnqueueResult{}, txErr(err)
 	}
-	tag, err := tx.Exec(ctx, insertSQL, id, j.Args, j.Kind, j.MaxAttempts, meta, DefaultQueue, runAt, key, states)
-	if err != nil {
-		return queue.EnqueueResult{}, txErr(err)
-	}
-	if tag.RowsAffected() == 0 {
+	if id == nil {
 		return queue.EnqueueResult{Duplicate: true}, nil
 	}
-	return queue.EnqueueResult{ID: strconv.FormatInt(id, 10)}, nil
+	return queue.EnqueueResult{ID: strconv.FormatInt(*id, 10)}, nil
 }
 
 func txErr(err error) error {

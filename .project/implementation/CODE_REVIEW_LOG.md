@@ -1162,3 +1162,18 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Correctness.** The type's threshold or the company's (coalesce) in SQL, and ThresholdFor in Go: the same rule. The comparison is strictly above, as before. Its Down restores 00079's guard before dropping the column.
 - **Contract.** `billThreshold` is optional in requests and nullable-required in responses (additive). The contract checks passed.
 - **Findings.** None open.
+
+## Z-53: committed idempotency keys and app.enqueue_job (IMP-264), self-review 2026-12-21
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **Security.**
+  - `app.enqueue_job` is a definer function with a fixed search_path, granted to acube_app only. It checks the kind, the attempts and the shapes of the arguments and metadata, and it forces the queue, priority and state.
+  - acube_app's direct INSERT on `river.river_job` and its sequence are revoked (db 39 and 166).
+  - `idempotency_mark_committed` is an invoker function under the keys' row-level security: it reaches only the bound person's own key.
+- **Correctness.**
+  - The mark runs inside the same transaction as the handler's writes, before the commit, so the mark and the work commit together or not at all. Read transactions are untouched.
+  - The middleware's own begin, store and release transactions carry no mark.
+  - Several write transactions in one request mark the same key again (the update is idempotent: coalesce).
+- **Compatibility.** A duplicate unique job still reports Duplicate. Job IDs now come from the function's RETURNING instead of nextval.
+- **Findings.** Only the timing test noted in IMP-264 (pre-existing, load-sensitive).

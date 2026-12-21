@@ -33,7 +33,9 @@ var storedHeaders = []string{"Content-Type", "Location", "ETag", "Cache-Control"
 //     is stored sealed with the field cipher; any other answer, or a panic, releases the key;
 //   - the same key and request replays the stored answer with Idempotency-Replayed: true;
 //   - the same key with another request is 422 idempotency_key_reused;
-//   - the same request still in flight is 409 idempotency_in_progress.
+//   - the same request still in flight is 409 idempotency_in_progress;
+//   - a request whose work committed but whose answer was lost (a crash in between) is 409
+//     idempotency_outcome_unknown and never runs again (Z-53).
 //
 // Without a session cookie, with a bad CSRF token or a dead session, the request goes straight
 // to its handler, which refuses it as before; nothing is reserved.
@@ -115,6 +117,8 @@ func (h *Handlers) Idempotency(c *contract.Contract) func(http.Handler) http.Han
 			case db.IdempotencyInProgress:
 				w.Header().Set("Retry-After", "1")
 				httpx.WriteProblem(w, r, httpx.IdempotencyInProgress())
+			case db.IdempotencyCommitted:
+				httpx.WriteProblem(w, r, httpx.IdempotencyOutcomeUnknown())
 			default:
 				h.Log.ErrorContext(r.Context(), "idempotency_outcome", "request_id", httpx.RequestIDFrom(r.Context()))
 				httpx.WriteProblem(w, r, httpx.Internal())
@@ -175,7 +179,8 @@ func (h *Handlers) runOnce(w http.ResponseWriter, r *http.Request, next http.Han
 			panic(p)
 		}
 	}()
-	next.ServeHTTP(cw, r)
+	// Z-53 (KL-114): the handler's write transactions mark the key committed as they commit.
+	next.ServeHTTP(cw, r.WithContext(db.WithIdempotencyMark(r.Context(), k.op, k.key, k.hash)))
 	code := cw.code()
 	if code >= 200 && code < 300 {
 		if err := h.store(ctx, k, code, cw); err != nil {

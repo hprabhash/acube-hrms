@@ -31,7 +31,10 @@ CREATE FUNCTION pg_temp.river_privileges(r text) RETURNS text LANGUAGE sql AS $$
    WHERE (c.relkind IN ('r', 'p') AND p.priv <> 'USAGE' AND has_table_privilege(r, c.oid, p.priv))
       OR (c.relkind = 'S' AND p.priv IN ('SELECT', 'UPDATE', 'USAGE') AND has_sequence_privilege(r, c.oid, p.priv))
 $$;
-SELECT pg_temp.assert_eq(pg_temp.river_privileges('acube_app'), 'river_job:INSERT,river_job_id_seq:USAGE', 'acube_app may only enqueue');
+-- Z-53 (KL-39), 00144: acube_app's INSERT on river_job and the sequence are revoked; it enqueues
+-- only through app.enqueue_job (definer), which writes a fresh job. Updated from
+-- 'river_job:INSERT,river_job_id_seq:USAGE' by that change; the enqueue checks below follow it.
+SELECT pg_temp.assert_eq(pg_temp.river_privileges('acube_app'), '-', 'acube_app holds nothing on river; it enqueues through app.enqueue_job');
 SELECT pg_temp.assert_eq(pg_temp.river_privileges('acube_worker'),
   'river_job:DELETE,river_job:INSERT,river_job:SELECT,river_job:UPDATE,river_job_id_seq:USAGE,'
   'river_leader:DELETE,river_leader:INSERT,river_leader:SELECT,river_leader:UPDATE,'
@@ -55,25 +58,23 @@ SELECT 1 FROM app.bind_session(repeat('a', 64));
 SELECT pg_temp.assert_fails($$SELECT count(*) FROM river.river_job$$, '42501', 'J1 acube_app cannot read jobs');
 SELECT pg_temp.assert_fails($$UPDATE river.river_job SET args = '{}'$$, '42501', 'J2 acube_app cannot rewrite jobs');
 SELECT pg_temp.assert_fails($$DELETE FROM river.river_job$$, '42501', 'J3 acube_app cannot delete jobs');
-SELECT pg_temp.assert_fails($$INSERT INTO river.river_job (kind, args, max_attempts) VALUES ('x', '{}', 5) RETURNING args$$, '42501',
-  'acube_app cannot read back what it enqueued');
+SELECT pg_temp.assert_fails($$INSERT INTO river.river_job (kind, args, max_attempts) VALUES ('x', '{}', 5)$$, '42501',
+  'acube_app cannot insert a job directly (Z-53)');
 -- Enqueueing works, in the same transaction as the business change (ADR-009).
-INSERT INTO river.river_job (kind, args, max_attempts) VALUES ('p09_enqueued', '{}', 5);
+SELECT app.enqueue_job('{}', 'p09_enqueued', 5::smallint, '{}', NULL, NULL, NULL);
 ROLLBACK;
 SELECT pg_temp.assert_eq((SELECT count(*) FROM river.river_job WHERE kind = 'p09_enqueued'), 0::bigint, 'a rolled-back enqueue leaves no job');
 BEGIN;
 SET LOCAL ROLE acube_app;
 SELECT 1 FROM app.bind_session(repeat('a', 64));
-INSERT INTO river.river_job (kind, args, max_attempts) VALUES ('p09_enqueued', '{}', 5);
+SELECT app.enqueue_job('{}', 'p09_enqueued', 5::smallint, '{}', NULL, NULL, NULL);
 COMMIT;
 SELECT pg_temp.assert_eq((SELECT count(*) FROM river.river_job WHERE kind = 'p09_enqueued'), 1::bigint, 'a committed enqueue leaves one job');
 -- A unique job (the adapter's path: an ID from the sequence, ON CONFLICT DO NOTHING) enqueues once
 -- while unfinished, with no read privilege needed.
 SET ROLE acube_app;
-SELECT pg_temp.assert_eq(pg_temp.rows($q$INSERT INTO river.river_job (id, kind, args, max_attempts, unique_key, unique_states)
-  VALUES (nextval('river.river_job_id_seq'), 'p09_unique', '{}', 5, decode('0102', 'hex'), B'11110001') ON CONFLICT DO NOTHING$q$), 1::bigint, 'a unique job enqueues');
-SELECT pg_temp.assert_eq(pg_temp.rows($q$INSERT INTO river.river_job (id, kind, args, max_attempts, unique_key, unique_states)
-  VALUES (nextval('river.river_job_id_seq'), 'p09_unique', '{}', 5, decode('0102', 'hex'), B'11110001') ON CONFLICT DO NOTHING$q$), 0::bigint, 'its duplicate is skipped');
+SELECT pg_temp.assert_true(app.enqueue_job('{}', 'p09_unique', 5::smallint, '{}', NULL, decode('0102', 'hex'), B'11110001') IS NOT NULL, 'a unique job enqueues');
+SELECT pg_temp.assert_true(app.enqueue_job('{}', 'p09_unique', 5::smallint, '{}', NULL, decode('0102', 'hex'), B'11110001') IS NULL, 'its duplicate is skipped');
 RESET ROLE;
 
 -- J4 to J6 (regression): the worker is outside the tenant boundary and the other runtime roles' grants.

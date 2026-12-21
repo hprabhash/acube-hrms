@@ -187,3 +187,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 - **Order.** Finish the Z-26 claims in hand, then production first: Z-54 backups and restore, Z-53 idempotency, Z-42 retention, Z-45 notification email, Z-56 security and test gaps, Z-55 AWS infrastructure-as-code (prepared, not deployed). Then features by weight: Z-27, Z-28, the rest. Whatever is unfinished at 08:00 is listed in the handover. Deploying needs the owner's separate approval.
 
 - 2026-12-20 23:25: Z-26c committed; Z-54 done (backup kit, runbook, local PITR drill passed; IMP-263). Next Z-53 (idempotency inside the handler transaction).
+- 2026-12-21: Z-53 done (committed idempotency keys, app.enqueue_job; migration 00144, IMP-264). Next: full suites (three units since the last), then Z-42.

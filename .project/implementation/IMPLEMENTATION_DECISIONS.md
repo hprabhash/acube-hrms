@@ -6948,3 +6948,23 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - `archive_timeout` is 300 s, for an RPO of 15 minutes or less.
   - The daily backup runs at 01:30 IST.
 - **Test first.** The drill is the acceptance test. Its first runs failed on two script defects, both fixed: the client-tools folder lookup on Windows, and the script folder when run as `bash drill.sh`. One expectation of my own was corrected: the backup holds three files, not two (PostgreSQL's `backup_manifest`). The real-hosting drill waits for D-35.
+
+## IMP-264: Z-53, committed idempotency keys and enqueue only through app.enqueue_job (KL-114, KL-39); DECIDED
+
+- **Idempotency (KL-114).**
+  - **What changed.** Every write transaction of a keyed request (`db.Tenant.Do` in Write mode) now calls `app.idempotency_mark_committed` just before it commits, in the same transaction; the middleware passes the key through the request context (`db.WithIdempotencyMark`).
+  - **After a crash.** Suppose the process dies after the commit but before the answer is stored. A retry within the lease gets 409 `idempotency_in_progress`. After the lease it gets 409 `idempotency_outcome_unknown` ("This request was already carried out; refresh to see the result"), and the request never runs again.
+  - **Release.** It keeps a committed key, and frees its lease so the retry hears the answer at once.
+  - **Uncommitted keys** behave as before.
+  - **The contract.** The IdempotencyKey description names the new 409.
+- **The job queue (KL-39).**
+  - `acube_app` no longer holds INSERT on `river.river_job` or its sequence.
+  - It queues only through `app.enqueue_job` (definer). That function writes a fresh job: available or scheduled, attempt 0, the default queue and priority, no tags, 1 to 25 attempts, a dotted lower-case kind of at most 64 characters, and arguments as a JSON object of at most 64 KiB. For a unique job already waiting it returns null.
+  - **Why not a trigger.** A trigger on `river.river_job` was tried first and refused by TestTheRiverSchemaMatchesRiversOwnMigrations: schema `river` must stay exactly River's own, for upgrades.
+  - **db test 39.** It pinned P09 D-2 (`acube_app` holds INSERT); it is updated with a comment to the narrower grant.
+- **Tests.**
+  - db 166 (red before 00144).
+  - Go TestIdempotencyCommittedKeyIsNeverRunAgain (red: the key was never marked).
+  - The jobs integration package, including the River schema check.
+  - db tests 39, 40, 85, 129 and 134.
+- **Observed, not caused by this change.** TestRefusedSignInsTakeTheSameTime failed once inside the full authn run under machine load ("a correct password was held back: 323 ms"). It passed in 4 of 5 runs alone. It is a timing threshold, recorded for Z-56.
