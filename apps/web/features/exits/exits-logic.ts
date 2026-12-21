@@ -502,3 +502,21 @@ export function letterError(typed: string): string | undefined {
   if (/[{}]/.test(t.replace(/\{[^{}]*\}/g, ""))) return "Use braces only around a placeholder.";
   return undefined;
 }
+
+/**
+ * Z-27d (owner decision D-14 (5); PAYROLL_STATUTORY_SOURCES section 12, secondary sources): the exit
+ * reason HR picks in EPFO's Mark Exit, and ESIC's reason code for zero working days, by separation.
+ * ESIC has no code for resignation, termination or absconding apart: they are "left service".
+ */
+export function portalSteps(t: SeparationType): { epfo: string; esiCode: string; esiWord: string } {
+  switch (t) {
+    case "retirement":
+      return { epfo: "Retirement, or Superannuation when they retire at 58 or later", esiCode: "3", esiWord: "retired" };
+    case "death":
+      return { epfo: "Death in Service", esiCode: "5", esiWord: "expired" };
+    case "medical":
+      return { epfo: "Permanent Disablement if it is certified; otherwise Cessation (Short Service)", esiCode: "2", esiWord: "left service" };
+    default:
+      return { epfo: "Cessation (Short Service)", esiCode: "2", esiWord: "left service" };
+  }
+}

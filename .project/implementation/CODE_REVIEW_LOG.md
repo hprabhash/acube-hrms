@@ -1267,3 +1267,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Failure mode.** A missing image never blocks a letter; it is logged.
 - **Contract.** Two flow-style YAML descriptions with commas broke the lint; quoted. The exit settings examples carry the new fields.
 - **RED.** The Go tests were written before the code: they failed to compile without it. The db test was red on the missing columns (42703); the web tests were red on the missing component and section.
+
+## Z-27d: ESI exit rows and the portal checklist (IMP-275), self-review 2026-12-21
+
+- **Rows.** No duplicate IP rows: an exit row is only for a leaver without a line in the run. Off-cycle and settlement runs add none, so a month with several runs reports the exit once, in the regular run.
+- **Access.** The definer function applies the export permission and the company check itself. It returns ids and dates only, no pay.
+- **Known edge.** A leaver paid in a later month (for example, arrears) has their own row, and the exit row is not added. Payroll gets the existing zero-contribution warning only if that row is zero.
+- **Wording.** Every step names its source tier; the UI says to check each on the portal. EPFO's superannuation age of 58 is the EPS age; this is the only place it is used.
+- **RED.** The Go unit test failed to compile; the integration test failed on November's missing row; the db test failed on the missing function; the web tests failed on the missing function and section.

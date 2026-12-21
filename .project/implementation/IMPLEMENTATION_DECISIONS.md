@@ -7167,3 +7167,23 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - Integration `TestLettersCarryTheLetterhead`.
   - Web: letterhead-images (6 tests) and exit-letters (6).
   - Browser: legal details and exit pages on desktop and mobile (20 passed).
+
+## IMP-275: Z-27d, the exit in the ESI file and HR's portal checklist; DECIDED
+
+- **D-14 (5).** The month's statutory files report a leaver as ESIC and EPFO take it. Sources: PAYROLL_STATUTORY_SOURCES section 12 (secondary, provisional).
+- **ESI (defect fixed).**
+  - Before: the leaver's row in the month of leaving carried code 2 and the LWD even when they were paid.
+  - Now: ESIC takes the LWD and a code only on a row of zero days and zero wages. A leaver paid in their last month has an ordinary row that month, and the next regular run's ESI upload and register carry their exit row. A leaver not paid in their last month has it in that month.
+  - The code follows the separation: 3 retired, 5 death, 2 otherwise.
+  - Migration 00152 adds `app.payroll_run_esi_exits(run)`, a definer function for all-branch run managers who export filings, in the company. It gives the run's own leavers and, for a regular run, the leavers outside it whose exit row belongs there. A leaver without an ESI number recorded gets no exit row.
+- **PF.** The ECR has no exit column, so nothing is added to it. EPFO's Mark Exit is HR's step on the portal.
+- **HR's checklist.** Once an exit is confirmed, its Full & final tab lists "Government portals":
+  - Mark Exit, with the EPFO exit reason for the separation and the LWD as the date for EPF and EPS, then the approval.
+  - The ESI exit row, with its code and month.
+  - A note to check each step on the portal.
+- **Tests.**
+  - db test 172 (7 assertions; red on 42883).
+  - Go: `filings` TestTheESIFileReportsTheExit and TestESIExitReason; the integration test TestTheESIFileReportsAnExitInTheNextMonth.
+  - The November golden file changed by Chitra's row only (`2,20/11/2026` became `0,`), with a comment in TestESIRegisterGolden.
+  - Web: exit-portals (3 tests).
+  - Browser: the exit pages on desktop and mobile (14 passed).

@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -189,9 +190,11 @@ func (s outputSettings) ptStatement() (filings.PTStatement, error) {
 // approvedRun is what every run output reads: the run (approved or paid, else 409 not_approved), its
 // lines with the numbers HR recorded, the legal details and settings its approval recorded.
 type approvedRun struct {
-	id       openapi_types.UUID
-	period   time.Time
-	members  []filings.Member
+	id      openapi_types.UUID
+	period  time.Time
+	members []filings.Member
+	// esiExits are leavers outside the run whose ESI exit row is in its month's file (Z-27d).
+	esiExits []filings.Member
 	details  legaldetails.Details
 	settings outputSettings
 }
@@ -295,8 +298,41 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 	if err := rows.Err(); err != nil {
 		return r, err
 	}
+	// Z-27d (D-14 (5)): the run's leavers get ESIC's reason code for their separation; leavers outside
+	// the run whose exit row belongs in this month's file are added for the ESI file only.
+	var exitIDs []openapi_types.UUID
+	rows, err = tx.Query(ctx, `SELECT x.employee_id, x.exit_date, coalesce(x.separation_type, ''), x.exit_row, e.employee_code, `+personName+`, e.joining_date
+		FROM app.payroll_run_esi_exits($1) x JOIN employees e ON e.id = x.employee_id ORDER BY e.employee_code`, id)
+	if err != nil {
+		return r, err
+	}
+	for rows.Next() {
+		var eid openapi_types.UUID
+		var m filings.Member
+		var exited time.Time
+		var separation string
+		if err := rows.Scan(&eid, &exited, &separation, &m.ExitRow, &m.Code, &m.Name, &m.Joined); err != nil {
+			rows.Close()
+			return r, err
+		}
+		reason := filings.ESIExitReason(separation)
+		if !m.ExitRow {
+			if i := slices.Index(ids, eid); i >= 0 {
+				r.members[i].ExitReason = reason
+			}
+			continue
+		}
+		m.Exited, m.ExitReason, m.NoSalary = &exited, reason, true
+		exitIDs = append(exitIDs, eid)
+		r.esiExits = append(r.esiExits, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return r, err
+	}
 	numbers := map[openapi_types.UUID][2]string{}
-	rows, err = tx.Query(ctx, `SELECT employee_id, coalesce(uan, ''), coalesce(esi_ip_number, '') FROM app.payroll_employee_statutory_numbers($1::uuid[])`, ids)
+	rows, err = tx.Query(ctx, `SELECT employee_id, coalesce(uan, ''), coalesce(esi_ip_number, '') FROM app.payroll_employee_statutory_numbers($1::uuid[])`,
+		append(slices.Clone(ids), exitIDs...))
 	if err != nil {
 		return r, err
 	}
@@ -321,7 +357,21 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 			m.PFMember = true
 		}
 	}
+	// An exit row is only for an insured person: one without an ESI number recorded is not reported.
+	exits := r.esiExits[:0]
+	for i, eid := range exitIDs {
+		if m := r.esiExits[i]; numbers[eid][1] != "" {
+			m.ESIIP = numbers[eid][1]
+			exits = append(exits, m)
+		}
+	}
+	r.esiExits = exits
 	return r, nil
+}
+
+// esiMembers are the run's members and the leavers whose exit row is in its ESI file (Z-27d).
+func (r approvedRun) esiMembers() []filings.Member {
+	return append(slices.Clone(r.members), r.esiExits...)
 }
 
 // runOutput loads the run, writes one output and audits it.
@@ -367,7 +417,7 @@ func (h *Handlers) ExportPayrollEcr(ctx context.Context, req api.ExportPayrollEc
 // ExportPayrollEsiRegister is the run's ESI register.
 func (h *Handlers) ExportPayrollEsiRegister(ctx context.Context, req api.ExportPayrollEsiRegisterRequestObject) (api.ExportPayrollEsiRegisterResponseObject, error) {
 	out, err := h.runOutput(ctx, req.RunId, api.EsiRegister, "payroll_run.esi_register_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
-		return filings.ESIRegister(r.period, issuer(r.details), r.members)
+		return filings.ESIRegister(r.period, issuer(r.details), r.esiMembers())
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err
@@ -378,7 +428,7 @@ func (h *Handlers) ExportPayrollEsiRegister(ctx context.Context, req api.ExportP
 // ExportPayrollEsiUpload is the run's ESI upload: the six columns of the ESIC template (IMP-191, S1).
 func (h *Handlers) ExportPayrollEsiUpload(ctx context.Context, req api.ExportPayrollEsiUploadRequestObject) (api.ExportPayrollEsiUploadResponseObject, error) {
 	out, err := h.runOutput(ctx, req.RunId, api.EsiUpload, "payroll_run.esi_upload_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
-		return filings.ESIUpload(r.period, r.members)
+		return filings.ESIUpload(r.period, r.esiMembers())
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err

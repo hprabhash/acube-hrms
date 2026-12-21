@@ -5,5 +5,5 @@ Employer,Fictional Example Technologies Private Limited,ESI employer code,530001
 
 IP number,IP name,Employee code,Days paid,Total monthly wages,Employee contribution,Employer contribution,Reason code for zero working days,Last working day
 3100000002,Bala Nair,E002,30,18000.00,135.00,585.00,0,
-Not set,Chitra Menon,E003,20,20000.00,150.00,650.00,2,20/11/2026
+Not set,Chitra Menon,E003,20,20000.00,150.00,650.00,0,
 Total,,,2,38000.00,285.00,1235.00,,

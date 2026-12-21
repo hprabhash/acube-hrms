@@ -153,3 +153,15 @@ Every output is generated from an approved or paid run only, is marked **"Verify
 | Wages to a leaver | Within 2 working days, counted from the last working day | Code on Wages 2019 s.17(2), in force 21 Nov 2025: removal, dismissal, retrenchment, resignation or closure. It adds resignation to the Payment of Wages Act 1936 s.5(2). Read 2026-12-21 from secondary sources: the advocatekhoj.com bare act, livelaw.in and taxguru.in, plus the Ministry of Labour FAQ as reported (s.17 covers wages only, not other dues). The literal text can run from the resignation itself; the setting allows the acceptance as the trigger. | S |
 | Gratuity | Within 30 days of the last working day | SS Code 2020 s.56(3) (EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 4) | S |
 | Service certificate and relieving letter | Within 10 days | Model Standing Orders 2026 para 14(1)(ii) (research section 6) | S |
+
+## 12. Exit reporting (Z-27d, IMP-275; owner decision D-14 (5); tag S, secondary sources, provisional)
+
+Read 2026-12-21. No primary EPFO or ESIC page was reachable; the ESIC user manual was read from a copy an HR software vendor hosts. Check each item on the portals before filing.
+
+| Item | What the product does | Source | Tag |
+|---|---|---|---|
+| ESI: where the exit goes | The last working day and a reason code only on a row of zero days and zero wages. A leaver paid in their last month has an ordinary row that month; their exit row is in the next month's file. A leaver not paid in their last month has the exit row in that month's file. | ESIC monthly contribution upload, user manual: "Reason for 0 wages (If Wages '0') & Last Working Day ... For other reasons, last working day must be left BLANK" (greytHR-hosted copy of the ESIC manual); payrolltool.in, "ESIC MC file upload template reason codes" | S |
+| ESI reason codes | 2 left service (resignation, termination, end of contract, absconding, medical), 3 retired, 5 expired (death). 10 (retrenchment) waits for a retrenchment separation. | The template's codes 0 to 13 (payrolltool.in, as above); no code for dismissal or absconding apart, so 2 (inference) | S |
+| EPFO: Mark Exit | Listed for HR: Member › Member Profile, the UAN, Mark Exit; the exit reason; the date of exit for EPF and EPS (the last working day, by practice); then Member › Approval. Reasons: Cessation (Short Service), Superannuation, Retirement, Death in Service, Permanent Disablement. | hrstop.thedocs.in (EPFO employer guide, secondary); the reasons as in the old Annexure-II codes C, S, R, D, P | S |
+| ECR | No exit column: the ECR 2.0 file has 11 fields per member. The product adds nothing to it. | EPFO ECR 2.0 file structure (section 10) | S |
+

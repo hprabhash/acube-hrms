@@ -106,6 +106,10 @@ type Member struct {
 	PaidTenths, LOPTenths        int64 // days in tenths, half days at most
 	Joined                       time.Time
 	Exited                       *time.Time
+	// ExitReason is ESIC's reason code for the exit (Z-27d, ESIExitReason); empty reads as 2.
+	ExitReason string
+	// ExitRow: not in this run; a leaver paid in the month before, whose zero row reports the exit here.
+	ExitRow bool
 	// NoSalary: the run had no salary for this person (nothing paid).
 	NoSalary bool
 }
@@ -282,16 +286,38 @@ type esiRow struct {
 	reason, last string
 }
 
+// ESIExitReason is ESIC's reason code for zero working days for a separation (Z-27d; the template's
+// codes, PAYROLL_STATUTORY_SOURCES section 12, S): 3 retired, 5 expired, 2 left service for every other
+// separation (ESIC has no code for resignation, termination or absconding apart; 10, retrenchment,
+// waits for a retrenchment separation).
+func ESIExitReason(separation string) string {
+	switch separation {
+	case "retirement":
+		return "3"
+	case "death":
+		return "5"
+	}
+	return "2"
+}
+
 func esiRows(period time.Time, members []Member) []esiRow {
 	end := period.AddDate(0, 1, -1)
 	var out []esiRow
 	for _, m := range members {
 		r := esiRow{m: m, zero: m.ESIEmployee == 0 && m.ESIEmployer == 0, reason: "0"}
-		if r.zero && m.ESIIP == "" {
+		if r.zero && m.ESIIP == "" && !m.ExitRow {
 			continue
 		}
-		if m.Exited != nil && !m.Exited.Before(period) && !m.Exited.After(end) {
-			r.reason, r.last = "2", m.Exited.Format("02/01/2006")
+		reason := m.ExitReason
+		if reason == "" {
+			reason = "2"
+		}
+		// Z-27d: the exit is reported on a zero row only: in the month of leaving when nothing was paid,
+		// else in the next month's file (ExitRow). A leaver paid in their last month has an ordinary row.
+		if m.ExitRow && m.Exited != nil {
+			r.zero, r.reason, r.last = true, reason, m.Exited.Format("02/01/2006")
+		} else if r.zero && m.Exited != nil && !m.Exited.Before(period) && !m.Exited.After(end) {
+			r.reason, r.last = reason, m.Exited.Format("02/01/2006")
 		} else if r.zero {
 			r.reason = ""
 		}

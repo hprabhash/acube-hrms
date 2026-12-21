@@ -149,7 +149,10 @@ func TestESIRegisterGolden(t *testing.T) {
 	for _, want := range []string{
 		"Verify before filing",
 		"3100000002,Bala Nair,E002,30,18000.00,135.00,585.00,0,\r\n",
-		"Not set,Chitra Menon,E003,20,20000.00,150.00,650.00,2,20/11/2026\r\n",
+		// Z-27d (D-14 (5); ESIC's template, PAYROLL_STATUTORY_SOURCES section 12): Chitra was paid in
+		// November, so her row is ordinary; her exit (2, 20/11/2026) goes on a zero row in December's file.
+		// The row carried "2,20/11/2026" before.
+		"Not set,Chitra Menon,E003,20,20000.00,150.00,650.00,0,\r\n",
 		"Total,,,2,38000.00,285.00,1235.00,,\r\n",
 	} {
 		if !strings.Contains(s, want) {
