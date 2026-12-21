@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00163
+- **Schema version:** migration 00164
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 186 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 654 functions of schema `app`.
+- **Contents:** 187 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 654 functions of schema `app`.
 
 ## Conventions
 
@@ -4948,6 +4948,50 @@ Triggers:
 - `statutory_output_settings_updated_at`: `BEFORE UPDATE ON public.statutory_output_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 - `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.statutory_output_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('statutory_outputs')`
 
+### `statutory_filing_records`
+
+A statutory filing payroll made (Z-28e1, KL-157): one a kind and period a company. kind pf, esi, tds_deposit, pt and lwf have a wage month period (YYYY-MM: the month deducted, or the professional tax statement's last month); tds_statement a tax-year quarter (YYYY-YY-Qn). reference is the challan, TRRN, CRN or receipt number; bsr_code the bank's BSR code of a TDS deposit (Form 130 Part B).
+
+- **Row-level security:** yes
+- **Data class:** Sensitive (business-confidential)
+- **Grants:** `acube_app` DELETE, INSERT, SELECT, UPDATE; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    |
+| ------------- | -------------------------- | ---- | ---------- |
+| `id`          | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`                     | no   |            |
+| `kind`        | `text`                     | no   |            |
+| `period`      | `text`                     | no   |            |
+| `authority`   | `text`                     | no   |            |
+| `filed_on`    | `date`                     | no   |            |
+| `reference`   | `text`                     | no   |            |
+| `bsr_code`    | `text`                     | yes  |            |
+| `amount`      | `numeric(14,2)`            | yes  |            |
+| `note`        | `text`                     | yes  |            |
+| `recorded_by` | `uuid`                     | no   |            |
+| `recorded_at` | `timestamp with time zone` | no   | `now()`    |
+| `updated_at`  | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `statutory_filing_records_pkey`: `PRIMARY KEY (id)`
+- Unique `statutory_filing_records_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `statutory_filing_records_tenant_id_kind_period_key`: `UNIQUE (tenant_id, kind, period)`
+- Foreign key `statutory_filing_records_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `statutory_filing_records_tenant_id_recorded_by_fkey`: `FOREIGN KEY (tenant_id, recorded_by) REFERENCES users(tenant_id, id)`
+- Check `statutory_filing_records_amount`: `CHECK ((amount >= (0)::numeric))`
+- Check `statutory_filing_records_authority`: `CHECK (((length(btrim(authority)) >= 2) AND (length(btrim(authority)) <= 40)))`
+- Check `statutory_filing_records_bsr`: `CHECK ((bsr_code ~ '^[0-9]{7}$'::text))`
+- Check `statutory_filing_records_bsr_kind`: `CHECK (((bsr_code IS NULL) OR (kind = 'tds_deposit'::text)))`
+- Check `statutory_filing_records_kind`: `CHECK ((kind = ANY (ARRAY['pf'::text, 'esi'::text, 'tds_deposit'::text, 'tds_statement'::text, 'pt'::text, 'lwf'::text])))`
+- Check `statutory_filing_records_note`: `CHECK ((length(note) <= 500))`
+- Check `statutory_filing_records_period`: `CHECK ( CASE WHEN (kind = 'tds_statement'::text) THEN (period ~ '^[0-9]{4}-[0-9]{2}-Q[1-4]$'::text) ELSE (period ~ '^[0-9]{4}-(0[1-9]\|1[0-2])$'::text) END)`
+- Check `statutory_filing_records_reference`: `CHECK ((reference ~ '^[A-Za-z0-9][A-Za-z0-9/-]{0,59}$'::text))`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
 ### `statutory_rule_versions`
 
 - **Row-level security:** yes
@@ -4975,7 +5019,7 @@ Constraints and indexes:
 - Foreign key `statutory_rule_versions_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
 - Foreign key `statutory_rule_versions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `statutory_rule_versions_check`: `CHECK ((((tag = 'C'::text) = (alternative IS NOT NULL)) AND ((alternative IS NULL) OR ((length(alternative) >= 1) AND (length(alternative) <= 2000)))))`
-- Check `statutory_rule_versions_family_check`: `CHECK ((family ~ '^(pf\|esi\|gratuity\|bonus\|tax\|no_pan\|loan_perquisite\|settlement\|exit_compensation\|id_formats\|pt:[A-Z][A-Z-]*\|lwf:[A-Z]+)$'::text))`
+- Check `statutory_rule_versions_family_check`: `CHECK ((family ~ '^(pf\|esi\|gratuity\|bonus\|tax\|no_pan\|loan_perquisite\|settlement\|exit_compensation\|id_formats\|filing_due\|pt:[A-Z][A-Z-]*\|lwf:[A-Z]+)$'::text))`
 - Check `statutory_rule_versions_reason_check`: `CHECK (((reason = btrim(reason)) AND ((length(reason) >= 1) AND (length(reason) <= 500))))`
 - Check `statutory_rule_versions_rule_check`: `CHECK ((jsonb_typeof(rule) = 'object'::text))`
 - Check `statutory_rule_versions_source_ref_check`: `CHECK (((source_ref = btrim(source_ref)) AND ((length(source_ref) >= 1) AND (length(source_ref) <= 2000))))`

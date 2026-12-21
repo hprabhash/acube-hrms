@@ -520,6 +520,121 @@ settings:
       "422": *r422
       "428":
         $ref: "../components/common.yaml#/responses/PreconditionRequired"
+filings:
+  get:
+    operationId: listStatutoryFilings
+    tags: [Payroll]
+    summary: The statutory filings of a tax year
+    description: >-
+      The filing tracker (Z-28e; KL-157; Statutory.dc.html): every filing the tax year's approved or paid
+      payroll runs bring, with its due date and amount, and the record of it once payroll marks it filed.
+      For each wage month with such a run: the TDS deposit (the tax deducted), PF (the employee's and
+      employer's shares with EDLI and admin) and ESI (both shares), each when above zero; the professional
+      tax statement of the company's PT state (a month, or a quarter as the PT register's settings say);
+      the Labour Welfare Fund of its LWF state in a month that deducted it; and each quarter's TDS
+      statement (Form 138) from its first approved month. Due dates are the statutory rule family
+      filing_due in force on the due day's period (researched, provisional until the payroll adviser
+      confirms them, D-10); the professional tax statement keeps the PT register's rule. Sorted by due
+      date. All-branch run managers who export filings; not audited (nothing personal is read).
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: taxYear
+        in: query
+        required: true
+        description: The tax year by its first calendar year (2026 for 2026-27).
+        schema:
+          type: integer
+          minimum: 2020
+          maximum: 2100
+    responses:
+      <<: *guarded
+      "200":
+        description: The tax year's filings.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFilingList"
+            example:
+              taxYear: "2026-27"
+              provisional: true
+              source: "Income-tax Rules 2026 r.218, r.219; EPF Scheme para 38; ESI Regulations reg 31"
+              filings:
+                - kind: tds_deposit
+                  period: "2026-11"
+                  name: TDS deposit (salary)
+                  periodLabel: November 2026
+                  authority: Income Tax
+                  dueDate: "2026-12-07"
+                  deducted: "21046.00"
+                  record: null
+filing-record:
+  parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        $ref: "../components/statutory-outputs.yaml#/StatutoryFilingKind"
+    - name: period
+      in: path
+      required: true
+      description: The wage month (YYYY-MM), or for tds_statement the tax-year quarter (YYYY-YY-Qn).
+      schema:
+        type: string
+        pattern: "^[0-9]{4}-((0[1-9]|1[0-2])|[0-9]{2}-Q[1-4])$"
+  put:
+    operationId: recordStatutoryFiling
+    tags: [Payroll]
+    summary: Mark a statutory filing filed
+    description: >-
+      Records (or corrects) that payroll made the filing: the day, the number the authority gave (TRRN,
+      challan or receipt number, Form 138 token number), the BSR code of a TDS deposit (for Form 130 Part
+      B), the amount paid and a note. The filing must be one the tax year's runs bring (404 otherwise);
+      the day not after today (422 /filedOn future); a BSR code only on a TDS deposit (422 /bsrCode
+      not_allowed). Audited as statutory_filing.recorded.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: statutory_filing.recorded
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/statutory-outputs.yaml#/StatutoryFilingRecordPut"
+          example: { filedOn: "2026-12-06", reference: "00031", bsrCode: "0510308", paid: "21046.00" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The record.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFilingRecord"
+            example: { filedOn: "2026-12-06", reference: "00031", bsrCode: "0510308", paid: "21046.00", note: null, recordedBy: Pavithra Payroll, recordedAt: "2026-12-06T10:00:00Z" }
+      "404": *r404
+      "422": *r422
+  delete:
+    operationId: removeStatutoryFilingRecord
+    tags: [Payroll]
+    summary: Remove a filing's record
+    description: The filing is due again (a record made by mistake). 404 when none is recorded. Audited as statutory_filing.removed.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: statutory_filing.removed
+    responses:
+      <<: *guarded
+      "204":
+        description: Removed.
+        headers: *requestId
+      "404": *r404
 employee-statutory-numbers:
   parameters: *employeeParam
   get:

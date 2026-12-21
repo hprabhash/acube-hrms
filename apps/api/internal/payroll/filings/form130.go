@@ -45,6 +45,19 @@ type Form130Input struct {
 	// gives them; a zero date or no address prints as not recorded.
 	EmployedFrom, EmployedTo time.Time
 	EmployeeAddress          []string
+	// Z-28e3 (KL-156 F3): the TDS deposits and Form 138 receipt numbers payroll recorded in the filing
+	// tracker, for Part B; an empty receipt is not recorded.
+	Deposits []TDSDeposit
+	Receipts [4]string
+}
+
+// TDSDeposit is a month's TDS deposit as the filing tracker recorded it: the challan serial number, the
+// bank's BSR code and the day paid. The challan's amount is the company's, not the employee's share, so
+// Part B prints the employee's tax deducted from the months instead.
+type TDSDeposit struct {
+	Period           string // "2026-04"
+	FiledOn          time.Time
+	Challan, BSRCode string
 }
 
 // Quarter is Part B's line: salary paid and tax deducted in a quarter.
@@ -276,6 +289,34 @@ func Form130PDF(in Form130Input, c Form130Computation, generated time.Time) File
 	}
 	s.row("Total paid", money(c.Gross), true)
 	s.row("Total tax deducted by this employer", money(c.TDS), true)
+	// Z-28e3 (KL-156 F3): the receipts and challans from the filing tracker.
+	for i, q := range c.Quarters {
+		receipt := in.Receipts[i]
+		if receipt == "" {
+			receipt = "Not recorded"
+		}
+		s.row("Form 138 receipt number, "+q.Label, receipt, false)
+	}
+	s.row("TDS deposited (challans recorded in the filing tracker)", "", true)
+	if len(in.Deposits) == 0 {
+		s.para("No TDS deposit is recorded in the filing tracker; the CA completes the challans from the portal.", 9)
+	} else {
+		deposits := map[string]TDSDeposit{}
+		for _, d := range in.Deposits {
+			deposits[d.Period] = d
+		}
+		for _, m := range in.Months {
+			if m.TDS <= 0 {
+				continue
+			}
+			p, _ := time.Parse("2006-01", m.Period)
+			text := "Not recorded"
+			if d, ok := deposits[m.Period]; ok {
+				text = "challan " + d.Challan + ", BSR code " + d.BSRCode + ", " + d.FiledOn.Format("2 Jan 2006")
+			}
+			s.row(p.Format("January 2006"), text, false)
+		}
+	}
 
 	s.heading("Part C (draft): computation of income and tax")
 	s.row("Gross salary paid by this employer", money(c.Gross), false)

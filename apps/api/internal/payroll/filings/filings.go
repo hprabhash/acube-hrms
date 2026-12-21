@@ -464,6 +464,15 @@ func ptDue(period time.Time, quarterly bool) (time.Time, string) {
 		"Quarterly statement, within 20 days of the quarter's end (s.6A(1)); with proof of payment (s.6A(2))"
 }
 
+// PTDue is the professional tax statement's due date and its words (the filing tracker, Z-28e).
+func PTDue(period time.Time, quarterly bool) (time.Time, string) { return ptDue(period, quarterly) }
+
+// StateName is a state's or PT code's name, as the registers print it (Karnataka).
+func StateName(code string) (string, bool) {
+	n, ok := stateNames[code]
+	return n, ok
+}
+
 // PTRegister lists every employee paid in the run (not a line without salary) with their gross and professional tax, and the
 // statement's totals by the amount deducted, with the s.6A due date: monthly, or quarterly as the settings say (IMP-191, P1).
 func PTRegister(period time.Time, state string, is Issuer, members []Member, st PTStatement) (File, error) {

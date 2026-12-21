@@ -7,6 +7,7 @@ import Link from "next/link";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, buttonClass } from "@/components/app/kit";
 import { StatutoryFilingsScreen } from "@/features/payroll/statutory-outputs";
+import { FilingTrackerScreen } from "@/features/payroll/filing-tracker";
 import { holdsForAllBranches } from "@/lib/grant-scope";
 import { businessDate, pageSession } from "@/lib/page-access";
 
@@ -22,7 +23,7 @@ export default async function StatutoryFilingsPage() {
       <PageMain>
         <PageHeader
           title="Statutory filings"
-          description="The EPF ECR and the ESI and professional tax registers of each approved payroll run, and a Form 130 Part B/C draft for each employee. Every file is a draft to verify with your CA before filing; making one is recorded in the audit log."
+          description="PF, ESI, professional tax, LWF and TDS filings with their due dates and the challans recorded; the EPF ECR and the ESI and professional tax registers of each approved payroll run, and a Form 130 Part B/C draft for each employee. Every file is a draft to verify with your CA before filing; making one is recorded in the audit log."
           actions={
             may ? (
               <Link className={buttonClass} href="/payroll/settings/statutory-outputs">
@@ -31,6 +32,10 @@ export default async function StatutoryFilingsPage() {
             ) : undefined
           }
         />
+        {may && all("payroll.filings.export") && (
+          // Z-28e (KL-157): the filing tracker, for those who make the files.
+          <FilingTrackerScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} canRecord />
+        )}
         {may ? (
           <StatutoryFilingsScreen
             csrfToken={session.csrfToken}

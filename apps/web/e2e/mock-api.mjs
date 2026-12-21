@@ -3066,6 +3066,19 @@ Object.assign(LISTS, {
   // (NCP half days rounded up) and every format with its source and what is not verified; IMP-191 adds the
   // EPS age limit and new-member cutoff and the PT statement period (provisional defaults); IMP-187 the PF
   // wage ceiling and its date (S.O. 5109(E), provisional).
+  // Z-28e (KL-157): the filing tracker's tax year, one filing recorded (fictional challan and BSR code).
+  "/api/v1/payroll/filings": {
+    taxYear: "2026-27",
+    provisional: true,
+    source: "Provisional default (Z-28e): TDS by the 7th, Form 138 by 31 July, 31 October, 31 January and 31 May, PF and ESI within 15 days",
+    filings: [
+      { kind: "tds_deposit", period: "2026-10", name: "TDS deposit (salary)", periodLabel: "October 2026", authority: "Income Tax", dueDate: "2026-11-07", deducted: "23812.00",
+        record: { filedOn: "2026-11-06", reference: "00012", bsrCode: "0510308", paid: "23812.00", note: null, recordedBy: "Payroll person", recordedAt: "2026-11-06T10:00:00Z" } },
+      { kind: "pf", period: "2026-11", name: "PF (ECR and payment)", periodLabel: "November 2026", authority: "EPFO", dueDate: "2026-12-15", deducted: "7200.00", record: null },
+      { kind: "tds_deposit", period: "2026-11", name: "TDS deposit (salary)", periodLabel: "November 2026", authority: "Income Tax", dueDate: "2026-12-07", deducted: "23812.00", record: null },
+      { kind: "tds_statement", period: "2026-27-Q3", name: "TDS statement, Form 138", periodLabel: "Q3 (October to December)", authority: "Income Tax", dueDate: "2027-01-31", deducted: null, record: null },
+    ],
+  },
   "/api/v1/payroll/statutory-output-settings": {
     ecrNcpRounding: "up",
     ecrArrears: "in_month",

@@ -453,6 +453,11 @@ func (r *Rules) Versions() ([]FamilyVersion, error) {
 			return nil, err
 		}
 	}
+	for _, f := range r.FilingDueRules {
+		if err := addVersion(&out, "filing_due", f.Version, f.json()); err != nil {
+			return nil, err
+		}
+	}
 	for _, st := range r.SettlementRules {
 		w, g, l := st.WageDueWorkingDays, st.GratuityDueDays, st.LettersDueDays
 		if err := addVersion(&out, "settlement", st.Version, settlementJSON{WageDueWorkingDays: &w, DueFrom: st.DueFrom, GratuityDueDays: &g, LettersDueDays: &l}); err != nil {
@@ -605,7 +610,7 @@ func regimeOf(j regimeJSON, what string) (RegimeRule, error) {
 	return r, nil
 }
 
-var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
+var familyPattern = regexp.MustCompile(`^(pf|esi|gratuity|bonus|tax|no_pan|loan_perquisite|settlement|exit_compensation|id_formats|filing_due|pt:[A-Z][A-Z-]*|lwf:[A-Z]+)$`)
 
 // ValidFamily says whether a family name is one this API knows.
 func ValidFamily(family string) bool { return familyPattern.MatchString(family) }
@@ -868,6 +873,16 @@ func (r *Rules) add(fv FamilyVersion) error {
 			}
 		}
 		r.IDFormatRules = append(r.IDFormatRules, IDFormatRule{Version: v, EPF: *j.EPF, ESI: *j.ESI, PT: *j.PT, LWF: *j.LWF, Shops: *j.Shops})
+	case "filing_due":
+		var j filingDueJSON
+		if err := strict(fv.Rule, &j); err != nil {
+			return err
+		}
+		f, err := j.rule(v)
+		if err != nil {
+			return err
+		}
+		r.FilingDueRules = append(r.FilingDueRules, f)
 	case "settlement":
 		var j settlementJSON
 		if err := strict(fv.Rule, &j); err != nil {

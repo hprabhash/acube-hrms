@@ -187,3 +187,15 @@ Read 2026-12-21. The central Codes come from the PRS bill texts, not the Gazette
 
 Not applied: the notice forfeiture of Telangana's Explanation (2), the minimum wage as the bonus base, and the Rs 100 minimum bonus (s.26(1), which never binds above one month on the floor).
 
+
+## 14. Filing due dates (Z-28e, IMP-291; owner decisions D-10 and D-15; tag C overall, provisional; rule family filing_due)
+
+- **TDS deposit (salary).** By the 7th of the next month; March's by 30 April. Income-tax Rules 2026 r.218, which keeps r.30 of the 1962 Rules (incometaxindia.gov.in; P).
+- **TDS statement, Form 138 (was 24Q).** Q1 by 31 July, Q2 by 31 October, Q3 by 31 January, Q4 by 31 May: r.219. The Form 138 FAQ gives Q1; Q2 to Q4 come from taxguru.in (C).
+- **PF.** Within 15 days of the wage month's end: EPF Scheme para 38(1), as quoted in an ITAT order and practitioner pages (S). That the month is the month wages are paid is the alternative reading.
+- **ESI.** Within 15 days of the month's end: ESI (Central) Regulations reg 31, as quoted (S).
+- **Professional tax.** The PT register's s.6A rule (section 10 and IMP-191).
+- **LWF.** Karnataka 15 January (s.7A), Tamil Nadu 31 January (s.17), Telangana 31 January, Maharashtra 15 July and 15 January (s.6BB) (K, not re-read).
+- **Not modelled.** Holidays, government deductors and TCS.
+- **The run screen's deposit dates** (section 9, IMP-079) are fixed in code with the same values and do not read this family yet.
+- Full note: STATUTORY_RESEARCH_2026-12-21_FILING_DUE.md.

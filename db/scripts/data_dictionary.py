@@ -26,7 +26,7 @@ GROUPS = [
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
-     "payroll_bank_advice_payments statutory_output_settings statutory_rule_versions statutory_rule_confirmations "
+     "payroll_bank_advice_payments statutory_output_settings statutory_filing_records statutory_rule_versions statutory_rule_confirmations "
      "statutory_format_confirmations"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events tax_proof_reminders"),
     ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
@@ -73,6 +73,8 @@ DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})
 DATA_CLASS.update({t: "Internal" for t in _INTERNAL.split()})
 DATA_CLASS.update({
     "project_assignment_rates": "Sensitive (business-confidential)",
+    # Z-28e: the company's statutory payments, challans and receipt numbers.
+    "statutory_filing_records": "Sensitive (business-confidential)",
     # IMP-185: retention periods and runs hold counts only; an erasure request names a former employee and why.
     "retention_settings": "Internal",
     "retention_terms": "Internal",

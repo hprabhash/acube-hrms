@@ -22,6 +22,14 @@ test("Payroll › Statutory filings", async ({ page }, info) => {
   await expect(runs.getByRole("button", { name: "ESI upload for October 2026 (download)" })).toBeEnabled();
   await expect(runs.getByRole("button", { name: "ESI contribution register for October 2026 (download)" })).toBeEnabled();
   await expect(main.getByRole("region", { name: "Form 130 Part B/C draft" }).getByLabel("Employee")).toBeVisible();
+  // Z-28e (KL-157): the filing tracker, its due filings and the record of one filed.
+  const filings = main.getByRole("table", { name: "Filings" });
+  await expect(filings).toContainText("PF (ECR and payment)");
+  await expect(filings.getByRole("button", { name: "Mark filed: PF (ECR and payment) for November 2026" })).toBeEnabled();
+  await main.getByRole("tab", { name: "Filed" }).click();
+  await expect(filings).toContainText("TDS deposit (salary)");
+  await expect(filings.getByRole("button", { name: "Change the record of TDS deposit (salary) for October 2026" })).toBeEnabled();
+  await main.getByRole("tab", { name: "Due" }).click();
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").locator('a[href="/payroll/statutory"]')).toBeVisible();
   await expectClean(page);

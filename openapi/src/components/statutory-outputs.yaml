@@ -135,6 +135,96 @@ EsiZeroDayCode:
     lockout, 11 no work, 12 does not belong to this employer, 13 duplicate IP. The codes that take a last
     working day (2 left service, 3 retired, 4 out of coverage, 5 expired, 10 retrenchment) come from the
     exit and are not chosen here; 4 is not offered.
+StatutoryFilingKind:
+  type: string
+  enum: [pf, esi, tds_deposit, tds_statement, pt, lwf]
+StatutoryFilingList:
+  type: object
+  required: [taxYear, provisional, source, filings]
+  properties:
+    taxYear:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}$"
+    provisional:
+      type: boolean
+      description: True while the payroll adviser has not confirmed the filing_due version in force (D-10).
+    source:
+      type: string
+      description: The source of the due dates in force.
+    filings:
+      type: array
+      items:
+        $ref: "#/StatutoryFiling"
+StatutoryFiling:
+  type: object
+  required: [kind, period, name, periodLabel, authority, dueDate, deducted, record]
+  properties:
+    kind:
+      $ref: "#/StatutoryFilingKind"
+    period:
+      type: string
+    name:
+      type: string
+    periodLabel:
+      type: string
+    authority:
+      type: string
+      description: EPFO, ESIC, Income Tax, or the state of the professional tax or LWF.
+    dueDate:
+      type: string
+      format: date
+    deducted:
+      description: What the approved runs deducted or owe for it; null for a statement (Form 138).
+      oneOf:
+        - $ref: "./payroll.yaml#/Rupees"
+        - type: "null"
+    record:
+      oneOf:
+        - $ref: "#/StatutoryFilingRecord"
+        - type: "null"
+StatutoryFilingRecord:
+  type: object
+  required: [filedOn, reference, bsrCode, paid, note, recordedBy, recordedAt]
+  properties:
+    filedOn:
+      type: string
+      format: date
+    reference:
+      type: string
+    bsrCode:
+      type: [string, "null"]
+    paid:
+      oneOf:
+        - $ref: "./payroll.yaml#/Rupees"
+        - type: "null"
+    note:
+      type: [string, "null"]
+    recordedBy:
+      type: string
+    recordedAt:
+      type: string
+      format: date-time
+StatutoryFilingRecordPut:
+  type: object
+  additionalProperties: false
+  required: [filedOn, reference]
+  properties:
+    filedOn:
+      type: string
+      format: date
+    reference:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9/-]{0,59}$"
+      description: The TRRN, challan or receipt number, or the Form 138 token number.
+    bsrCode:
+      type: string
+      pattern: "^[0-9]{7}$"
+      description: The bank's BSR code; a TDS deposit only.
+    paid:
+      $ref: "./payroll.yaml#/Rupees"
+    note:
+      type: string
+      maxLength: 500
 Form130DraftRequest:
   type: object
   additionalProperties: false

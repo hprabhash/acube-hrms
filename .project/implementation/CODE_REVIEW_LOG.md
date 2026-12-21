@@ -1427,3 +1427,14 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Choosable codes** are checked twice, by the contract's enum and in the handler, so a code never reaches the file unchecked.
 - **The members slice** is a clone (`esiMembers`), so setting `ZeroReason` never changes the run's loaded members for another output.
 - **Retrenchment** is read from any settlement of the case. A settlement withdrawn and recreated keeps its row, which matches Z-27c's reading.
+
+## Z-28e: the filing tracker (IMP-291), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Bugs found by the integration test and fixed.** The PT quarter's merge used `continue`, which skipped that month's LWF filing. It also kept pointers into a slice that later appends reallocate, which lost the quarter's sum. It now keeps indexes.
+- **Audit.** `audit_events.entity_id` is a uuid. The audit names the record's id, with the kind and period in the details.
+- **Tenancy.** The record queries rely on the tenant policy (no explicit filter). The integration test plants tenant B's record for the same filing and sees it absent from tenant A. The upsert's conflict key includes tenant_id.
+- **Today** is the company's timezone date, read in the transaction, for the "on or before today" check.
+- **Known simplifications**, recorded in IMP-291:
+  - PT and LWF are read from the current company settings, not each run's.
+  - A month whose PT is above the threshold stays monthly even when the quarter's other months are quarterly.

@@ -5562,6 +5562,54 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/filings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The statutory filings of a tax year
+         * @description The filing tracker (Z-28e; KL-157; Statutory.dc.html): every filing the tax year's approved or paid payroll runs bring, with its due date and amount, and the record of it once payroll marks it filed. For each wage month with such a run: the TDS deposit (the tax deducted), PF (the employee's and employer's shares with EDLI and admin) and ESI (both shares), each when above zero; the professional tax statement of the company's PT state (a month, or a quarter as the PT register's settings say); the Labour Welfare Fund of its LWF state in a month that deducted it; and each quarter's TDS statement (Form 138) from its first approved month. Due dates are the statutory rule family filing_due in force on the due day's period (researched, provisional until the payroll adviser confirms them, D-10); the professional tax statement keeps the PT register's rule. Sorted by due date. All-branch run managers who export filings; not audited (nothing personal is read).
+         */
+        readonly get: operations["listStatutoryFilings"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/filings/{kind}/{period}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly kind: components["schemas"]["StatutoryFilingKind"];
+                /** @description The wage month (YYYY-MM), or for tds_statement the tax-year quarter (YYYY-YY-Qn). */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Mark a statutory filing filed
+         * @description Records (or corrects) that payroll made the filing: the day, the number the authority gave (TRRN, challan or receipt number, Form 138 token number), the BSR code of a TDS deposit (for Form 130 Part B), the amount paid and a note. The filing must be one the tax year's runs bring (404 otherwise); the day not after today (422 /filedOn future); a BSR code only on a TDS deposit (422 /bsrCode not_allowed). Audited as statutory_filing.recorded.
+         */
+        readonly put: operations["recordStatutoryFiling"];
+        readonly post?: never;
+        /**
+         * Remove a filing's record
+         * @description The filing is due again (a record made by mistake). 404 when none is recorded. Audited as statutory_filing.removed.
+         */
+        readonly delete: operations["removeStatutoryFilingRecord"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/form130-draft/{taxYear}": {
         readonly parameters: {
             readonly query?: never;
@@ -15800,6 +15848,50 @@ export type components = {
                 readonly [key: string]: components["schemas"]["Rupees"];
             };
             readonly warnings: readonly components["schemas"]["StatutoryWarning"][];
+        };
+        readonly StatutoryFiling: {
+            /** @description EPFO, ESIC, Income Tax, or the state of the professional tax or LWF. */
+            readonly authority: string;
+            /** @description What the approved runs deducted or owe for it; null for a statement (Form 138). */
+            readonly deducted: components["schemas"]["Rupees"] | null;
+            /** Format: date */
+            readonly dueDate: string;
+            readonly kind: components["schemas"]["StatutoryFilingKind"];
+            readonly name: string;
+            readonly period: string;
+            readonly periodLabel: string;
+            readonly record: components["schemas"]["StatutoryFilingRecord"] | null;
+        };
+        /** @enum {string} */
+        readonly StatutoryFilingKind: "pf" | "esi" | "tds_deposit" | "tds_statement" | "pt" | "lwf";
+        readonly StatutoryFilingList: {
+            readonly filings: readonly components["schemas"]["StatutoryFiling"][];
+            /** @description True while the payroll adviser has not confirmed the filing_due version in force (D-10). */
+            readonly provisional: boolean;
+            /** @description The source of the due dates in force. */
+            readonly source: string;
+            readonly taxYear: string;
+        };
+        readonly StatutoryFilingRecord: {
+            readonly bsrCode: string | null;
+            /** Format: date */
+            readonly filedOn: string;
+            readonly note: string | null;
+            readonly paid: components["schemas"]["Rupees"] | null;
+            /** Format: date-time */
+            readonly recordedAt: string;
+            readonly recordedBy: string;
+            readonly reference: string;
+        };
+        readonly StatutoryFilingRecordPut: {
+            /** @description The bank's BSR code; a TDS deposit only. */
+            readonly bsrCode?: string;
+            /** Format: date */
+            readonly filedOn: string;
+            readonly note?: string;
+            readonly paid?: components["schemas"]["Rupees"];
+            /** @description The TRRN, challan or receipt number, or the Form 138 token number. */
+            readonly reference: string;
         };
         readonly StatutoryFormat: {
             /** @description Who confirmed the format for the company and when; null while it awaits the adviser. */
@@ -38325,6 +38417,135 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listStatutoryFilings: {
+        readonly parameters: {
+            readonly query: {
+                /** @description The tax year by its first calendar year (2026 for 2026-27). */
+                readonly taxYear: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The tax year's filings. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": "2026-27",
+                     *       "provisional": true,
+                     *       "source": "Income-tax Rules 2026 r.218, r.219; EPF Scheme para 38; ESI Regulations reg 31",
+                     *       "filings": [
+                     *         {
+                     *           "kind": "tds_deposit",
+                     *           "period": "2026-11",
+                     *           "name": "TDS deposit (salary)",
+                     *           "periodLabel": "November 2026",
+                     *           "authority": "Income Tax",
+                     *           "dueDate": "2026-12-07",
+                     *           "deducted": "21046.00",
+                     *           "record": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFilingList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly recordStatutoryFiling: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly kind: components["schemas"]["StatutoryFilingKind"];
+                /** @description The wage month (YYYY-MM), or for tds_statement the tax-year quarter (YYYY-YY-Qn). */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "filedOn": "2026-12-06",
+                 *       "reference": "00031",
+                 *       "bsrCode": "0510308",
+                 *       "paid": "21046.00"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["StatutoryFilingRecordPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The record. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "filedOn": "2026-12-06",
+                     *       "reference": "00031",
+                     *       "bsrCode": "0510308",
+                     *       "paid": "21046.00",
+                     *       "note": null,
+                     *       "recordedBy": "Pavithra Payroll",
+                     *       "recordedAt": "2026-12-06T10:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFilingRecord"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeStatutoryFilingRecord: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly kind: components["schemas"]["StatutoryFilingKind"];
+                /** @description The wage month (YYYY-MM), or for tds_statement the tax-year quarter (YYYY-YY-Qn). */
+                readonly period: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Removed. */
+            readonly 204: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

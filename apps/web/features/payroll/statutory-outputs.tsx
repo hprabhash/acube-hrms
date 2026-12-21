@@ -385,7 +385,8 @@ function MonthEcr({
           onClick={() => onExport(chosen)}
         >
           <Download aria-hidden="true" className="size-4" />
-          ECR for the month
+          {/* The visible words are part of the name (axe label-content-name-mismatch, WCAG 2.5.3). */}
+          ECR for all runs
         </button>
       </div>
     </section>

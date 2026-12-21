@@ -49,6 +49,11 @@ func (x problem) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) erro
 func (x problem) VisitExportPayrollForm130DraftResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitListStatutoryFilingsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitRecordStatutoryFilingResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRemoveStatutoryFilingRecordResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitGetStatutoryOutputSettingsResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -739,6 +744,9 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 			in.EmployedTo = *exited
 		}
 		in.EmployeeAddress = employeeAddress(address, city, pin)
+		if in.Deposits, in.Receipts, err = trackedTDS(ctx, tx, req.TaxYear); err != nil {
+			return err
+		}
 		rows, err := tx.Query(ctx, `SELECT to_char(r.period, 'YYYY-MM'), sum(l.gross)::text, sum(l.taxable)::text, sum(l.tds)::text,
 			sum(l.pf_employee)::text, sum(l.pt)::text, bool_or(r.kind = 'regular'), sum(l.loan_perquisite)::text
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id

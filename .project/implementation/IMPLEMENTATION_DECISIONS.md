@@ -7504,3 +7504,27 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - filings: TestESIZeroDayReasons (red: undefined).
   - Integration: TestTheESIFileTakesTheReasonsForZeroDays, green at once and seen red with the handler ignoring the body; its retrenchment row needs 00163.
   - vitest: "makes the ESI upload again with the reasons for zero days chosen" (red, then green).
+
+## IMP-291: Z-28e, the statutory filing tracker, and Form 130's challans and receipt numbers; DECIDED
+
+- **Owner decisions D-10 and D-15; KL-157, KL-156 F3.** Research: STATUTORY_RESEARCH_2026-12-21_FILING_DUE.md (P, S, K and C per row).
+- **Due dates are a rule family, `filing_due`** (migration 00164 re-seeds the defaults; seedFile moves to 00164). The provisional default, tagged C, with PF's month and Form 138's Q2 to Q4 dates as the alternative reading:
+  - TDS deposit by the 7th of the next month, March's by 30 April.
+  - Form 138 by 31 July, 31 October, 31 January and 31 May.
+  - PF and ESI within 15 days of the month's end.
+  - LWF 15 days after the month (Karnataka, Maharashtra) or 31 days (Tamil Nadu, Telangana).
+  - The professional tax statement keeps the PT register's s.6A rule (monthly, or the quarter's at or below the threshold); a quarter's months make one statement.
+  - The adviser changes it like any family; holidays, government deductors and TCS are not modelled.
+- **Filings are derived, not stored.** `GET /payroll/filings?taxYear=` lists what the tax year's approved or paid runs bring (every kind of run), with the amounts the lines deducted (`deducted`; null for a statement). PT and LWF use the company's payroll settings (pt_code, lwf_state) and the current output settings, not each run's recorded settings or a branch's own registration.
+- **A record marks one filed:** `PUT /payroll/filings/{kind}/{period}` (filed on, on or before today; the challan, TRRN, CRN or receipt number; a TDS deposit's BSR code; the sum `paid`; a note), and `DELETE` removes it. Only a filing the runs bring can be recorded (404). Both need payroll.runs.manage and payroll.filings.export, and are audited (`statutory_filing.recorded`, `statutory_filing.removed`, entity the record's id). Table `statutory_filing_records`, one per kind and period a company, tenant policy, classed Sensitive (business-confidential).
+- **The contract** names the sums `deducted` and `paid`: the contract rules keep `amount` for billing endpoints.
+- **Screen.** Payroll > Statutory filings opens with the tracker: KPIs, Due, Filed and All, the Authority filter, the table with due dates and amounts, "Mark filed" and the record's Change and Remove.
+- **Form 130 Part B (Z-28e3)** prints each quarter's Form 138 receipt number and each month's challan serial number, BSR code and date from the records, or "Not recorded". The challan's sum is not printed, because it is the company's and not the employee's share.
+- **Accessibility.** The mark button is named "Mark filed: {filing} for {period}", and the month-ECR button's visible text is "ECR for all runs" (axe label-content-name-mismatch).
+- **Tests.**
+  - statutory: TestFilingDueDates (red: undefined).
+  - filings: TestForm130DepositsAndReceipts (red: undefined).
+  - db 183_filing_records (red without 00164); db 146 counts 22 families (updated with a comment).
+  - Integration: TestTheFilingTracker, failing first on two derivation bugs (below), then green, and seen red with the Form 130 records disconnected.
+  - vitest: filing-tracker.test.tsx (5).
+  - Playwright statutory-filings: desktop-light and mobile-light, seen red with the mock's route hidden.

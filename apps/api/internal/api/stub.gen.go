@@ -1324,6 +1324,18 @@ func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListStatutoryFilings(context.Context, ListStatutoryFilingsRequestObject) (ListStatutoryFilingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveStatutoryFilingRecord(context.Context, RemoveStatutoryFilingRecordRequestObject) (RemoveStatutoryFilingRecordResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RecordStatutoryFiling(context.Context, RecordStatutoryFilingRequestObject) (RecordStatutoryFilingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportPayrollForm130Draft(context.Context, ExportPayrollForm130DraftRequestObject) (ExportPayrollForm130DraftResponseObject, error) {
 	return nil, ErrNotImplemented
 }
