@@ -313,7 +313,7 @@ const TEAM_MEMBERS = [
 // Data retention and erasure (IMP-186): every category off, the statutory ones kept, the Aadhaar rule
 // fixed; one pending erasure request with a long name. Fictional.
 const RETENTION_SOURCE = "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely by default; provisional, legal adviser to confirm";
-const retentionCategory = (key, kind, title, covers, legalBasis) => ({ key, kind, title, covers, countsFrom: kind === "setting" ? "The record's own date" : null, legalBasis, source: RETENTION_SOURCE, months: null });
+const retentionCategory = (key, kind, title, covers, legalBasis) => ({ key, kind, title, covers, countsFrom: kind === "setting" ? "The record's own date" : null, legalBasis, source: RETENTION_SOURCE, months: null, recommendedMonths: null, customised: false });
 const RETENTION_SETTINGS = {
   categories: [
     retentionCategory("attendance", "setting", "Attendance", "Punches and decided corrections.", "No period set by the owner; the legal adviser to confirm."),
@@ -336,6 +336,16 @@ const RETENTION_SETTINGS = {
   runs: [{ runOn: "2026-12-17", lastRanAt: "2026-12-17T00:30:00Z", complete: true, counts: { aadhaar: 1 } }],
   objectsWaiting: 0,
   objectsStuck: 0,
+  // Z-42 (D-19): awaiting the legal adviser; the demo admin may edit the terms.
+  terms: {
+    termsSha: "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+    erasureDocumentTypes: ["pan_card", "passport", "degree_certificate", "experience_letter", "address_proof", "bank_proof", "other"],
+    erasableDocumentTypes: ["offer_letter", "appointment_letter", "pan_card", "passport", "degree_certificate", "experience_letter", "relieving_letter", "address_proof", "bank_proof", "other"],
+    confirmedBy: null,
+    confirmedAt: null,
+    canEdit: true,
+    canConfirm: false,
+  },
 };
 const ERASURE_PERSON = { id: id(18501), employeeCode: "ATS-000302", name: "Meenakshi Sundaram Ramachandran Venkataraghavan", exitDate: "2026-10-18" };
 const ERASURE_ITEMS = [

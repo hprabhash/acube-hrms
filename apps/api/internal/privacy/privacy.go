@@ -40,6 +40,8 @@ const (
 	codeSettingsView   = "organization.settings.view"
 	codeSettingsManage = "organization.settings.manage"
 	codeErasure        = "employees.erasure.manage"
+	// codeRetentionConfirm is the legal adviser's confirm-and-lock of the retention terms (Z-42; D-19).
+	codeRetentionConfirm = "privacy.retention.confirm"
 	// safetyDelayDays is migration 00089's delay before a period applies (app.retention_months_in_force).
 	safetyDelayDays = 7
 )
@@ -51,12 +53,17 @@ type problem struct{ module.Problem }
 
 func (x problem) VisitGetRetentionSettingsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitUpdateRetentionSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitGetErasurePreviewResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitListErasureRequestsResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitCreateErasureRequestResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitApproveErasureRequestResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitRejectErasureRequestResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitCancelErasureRequestResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetErasurePreviewResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListErasureRequestsResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitCreateErasureRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitApproveErasureRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRejectErasureRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitCancelErasureRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
 
 func answer(ctx context.Context, err error) (problem, bool, error) {
 	p, ok, err := module.Respond(ctx, err)
@@ -90,9 +97,11 @@ func periodsOf(p api.RetentionPeriods) []*int {
 func readSettings(ctx context.Context, tx db.Tx) (api.RetentionSettings, []*int, error) {
 	s := api.RetentionSettings{SafetyDelayDays: safetyDelayDays, Categories: []api.RetentionCategory{}, Runs: []api.RetentionRun{}}
 	months := map[string]*int{}
+	// Z-42: the company's own terms over the platform defaults (app.company_retention_terms).
 	rows, err := tx.Query(ctx, `SELECT c.key, c.kind, c.title, c.covers, c.counts_from, c.legal_basis, c.source,
-		CASE WHEN c.kind = 'setting' THEN (pg_catalog.to_jsonb(s) ->> (c.key || '_months'))::integer END
-		FROM app.retention_categories c CROSS JOIN retention_settings s
+		CASE WHEN c.kind = 'setting' THEN (pg_catalog.to_jsonb(s) ->> (c.key || '_months'))::integer END,
+		c.recommended_months, c.customised
+		FROM app.company_retention_terms() c CROSS JOIN retention_settings s
 		WHERE s.tenant_id = app.current_tenant_id() ORDER BY c.sort_order`)
 	if err != nil {
 		return s, nil, err
@@ -100,11 +109,15 @@ func readSettings(ctx context.Context, tx db.Tx) (api.RetentionSettings, []*int,
 	for rows.Next() {
 		var c api.RetentionCategory
 		var kind string
-		if err := rows.Scan(&c.Key, &kind, &c.Title, &c.Covers, &c.CountsFrom, &c.LegalBasis, &c.Source, &c.Months); err != nil {
+		var recommended *int16
+		if err := rows.Scan(&c.Key, &kind, &c.Title, &c.Covers, &c.CountsFrom, &c.LegalBasis, &c.Source, &c.Months, &recommended, &c.Customised); err != nil {
 			rows.Close()
 			return s, nil, err
 		}
 		c.Kind = api.RetentionCategoryKind(kind)
+		if recommended != nil {
+			c.RecommendedMonths = module.Ptr(int(*recommended))
+		}
 		months[c.Key] = c.Months
 		s.Categories = append(s.Categories, c)
 	}
@@ -150,6 +163,9 @@ func readSettings(ctx context.Context, tx db.Tx) (api.RetentionSettings, []*int,
 	if err := runs.Err(); err != nil {
 		return s, nil, err
 	}
+	if s.Terms, err = readTerms(ctx, tx); err != nil {
+		return s, nil, err
+	}
 	current := make([]*int, len(periods))
 	for i, p := range periods {
 		current[i] = months[p.key]
@@ -157,10 +173,204 @@ func readSettings(ctx context.Context, tx db.Tx) (api.RetentionSettings, []*int,
 	return s, current, nil
 }
 
+// readTerms is the company's terms status (Z-42; D-19): the fingerprint, the erasure documents, the
+// confirmation in force and what the caller may do.
+func readTerms(ctx context.Context, tx db.Tx) (api.RetentionTerms, error) {
+	var t api.RetentionTerms
+	var docs, erasable []string
+	if err := tx.QueryRow(ctx, `SELECT terms_sha, erasure_document_types, app.erasable_document_types(), confirmed_by_name, confirmed_at,
+		app.bound_user_all_scope($1), app.bound_user_all_scope($2)
+		FROM app.company_retention_status()`, codeRetentionConfirm, codeSettingsManage).Scan(
+		&t.TermsSha, &docs, &erasable, &t.ConfirmedBy, &t.ConfirmedAt, &t.CanConfirm, &t.CanEdit); err != nil {
+		return t, err
+	}
+	locked, err := termsLocked(ctx, tx)
+	if err != nil {
+		return t, err
+	}
+	t.CanEdit = t.CanConfirm || (t.CanEdit && !locked)
+	t.ErasureDocumentTypes = make([]api.ErasableDocumentType, len(docs))
+	for i, d := range docs {
+		t.ErasureDocumentTypes[i] = api.ErasableDocumentType(d)
+	}
+	t.ErasableDocumentTypes = make([]api.ErasableDocumentType, len(erasable))
+	for i, d := range erasable {
+		t.ErasableDocumentTypes[i] = api.ErasableDocumentType(d)
+	}
+	return t, nil
+}
+
+// termsLocked: the legal adviser has confirmed the company's terms at least once.
+func termsLocked(ctx context.Context, tx db.Tx) (bool, error) {
+	var locked bool
+	err := tx.QueryRow(ctx, `SELECT confirmed_by IS NOT NULL FROM app.company_retention_status()`).Scan(&locked)
+	return locked, err
+}
+
+// termsConflicts are the outcomes of the terms functions, as the screen says them.
+var termsConflicts = map[string]string{
+	"no_change":         "Nothing changed.",
+	"changed":           "The terms changed since you read them. Read them again before confirming.",
+	"already_confirmed": "These terms are already confirmed.",
+}
+
+func termsOutcome(row pgx.Row) error {
+	var kind string
+	var reason *string
+	var id *openapi_types.UUID
+	if err := row.Scan(&kind, &reason, &id); err != nil {
+		return module.Translate(err)
+	}
+	if kind == "done" {
+		return nil
+	}
+	code := ""
+	if reason != nil {
+		code = *reason
+	}
+	title, ok := termsConflicts[code]
+	if !ok {
+		return errors.New("privacy: unexpected retention terms outcome " + kind + "/" + code)
+	}
+	return module.Conflict(code, title)
+}
+
+// mayEditTerms: the adviser always; the settings holder until the adviser confirms (403
+// retention_terms_locked after).
+func mayEditTerms(ctx context.Context, tx db.Tx) error {
+	if err := module.NeedAllBranches(ctx, tx, codeSettingsManage, codeRetentionConfirm); err != nil {
+		return err
+	}
+	var adviser bool
+	if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, codeRetentionConfirm).Scan(&adviser); err != nil {
+		return err
+	}
+	if adviser {
+		return nil
+	}
+	locked, err := termsLocked(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if locked {
+		return module.Refuse(httpx.Refused("retention_terms_locked",
+			"The legal adviser has confirmed these terms. Only the legal adviser may change them."))
+	}
+	return nil
+}
+
+// UpdateRetentionTerms changes a category's terms (Z-42; D-19).
+func (h *Handlers) UpdateRetentionTerms(ctx context.Context, req api.UpdateRetentionTermsRequestObject) (api.UpdateRetentionTermsResponseObject, error) {
+	if req.Body == nil {
+		p, _, err := answer(ctx, module.Invalid("", "required", "Send the request body."))
+		return p, err
+	}
+	in := *req.Body
+	var s api.RetentionSettings
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := mayEditTerms(ctx, tx); err != nil {
+			return err
+		}
+		var kind string
+		if err := tx.QueryRow(ctx, `SELECT kind FROM app.company_retention_terms() WHERE key = $1`, req.Category).Scan(&kind); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return module.Refuse(httpx.NotFound())
+			}
+			return err
+		}
+		covers, err := checkText(in.Covers, "/covers", 1, 500)
+		if err != nil {
+			return err
+		}
+		basis, err := checkText(in.LegalBasis, "/legalBasis", 1, 600)
+		if err != nil {
+			return err
+		}
+		var countsFrom *string
+		if kind == "setting" {
+			if in.CountsFrom == nil {
+				return module.Invalid("/countsFrom", "required", "Say the date a period counts from.")
+			}
+			v, err := checkText(*in.CountsFrom, "/countsFrom", 1, 200)
+			if err != nil {
+				return err
+			}
+			countsFrom = &v
+		} else if in.CountsFrom != nil || in.RecommendedMonths != nil {
+			return module.Invalid("/countsFrom", "not_a_setting", "A kept record has no date basis or period.")
+		}
+		if err := termsOutcome(tx.QueryRow(ctx, `SELECT (o).outcome, (o).reason_code, (o).result_id
+			FROM (SELECT app.set_retention_terms($1, $2, $3, $4, $5::smallint) AS o) x`,
+			req.Category, covers, basis, countsFrom, in.RecommendedMonths)); err != nil {
+			return err
+		}
+		s, _, err = readSettings(ctx, tx)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UpdateRetentionTerms200JSONResponse{Body: s, Headers: api.UpdateRetentionTerms200ResponseHeaders{ETag: module.Ptr(s.Version)}}, nil
+}
+
+// UpdateErasureDocumentTypes sets the document types an erasure removes (Z-42; D-19).
+func (h *Handlers) UpdateErasureDocumentTypes(ctx context.Context, req api.UpdateErasureDocumentTypesRequestObject) (api.UpdateErasureDocumentTypesResponseObject, error) {
+	if req.Body == nil {
+		p, _, err := answer(ctx, module.Invalid("", "required", "Send the request body."))
+		return p, err
+	}
+	types := make([]string, len(req.Body.DocumentTypes))
+	for i, t := range req.Body.DocumentTypes {
+		types[i] = string(t)
+	}
+	var s api.RetentionSettings
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := mayEditTerms(ctx, tx); err != nil {
+			return err
+		}
+		if err := termsOutcome(tx.QueryRow(ctx, `SELECT (o).outcome, (o).reason_code, (o).result_id
+			FROM (SELECT app.set_erasure_document_types($1::text[]) AS o) x`, types)); err != nil {
+			return err
+		}
+		var err error
+		s, _, err = readSettings(ctx, tx)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.UpdateErasureDocumentTypes200JSONResponse{Body: s, Headers: api.UpdateErasureDocumentTypes200ResponseHeaders{ETag: module.Ptr(s.Version)}}, nil
+}
+
+// ConfirmRetentionTerms: the legal adviser confirms and locks what they read (Z-42; D-19).
+func (h *Handlers) ConfirmRetentionTerms(ctx context.Context, req api.ConfirmRetentionTermsRequestObject) (api.ConfirmRetentionTermsResponseObject, error) {
+	if req.Body == nil {
+		p, _, err := answer(ctx, module.Invalid("", "required", "Send the request body."))
+		return p, err
+	}
+	var s api.RetentionSettings
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.NeedAllBranches(ctx, tx, codeRetentionConfirm); err != nil {
+			return err
+		}
+		if err := termsOutcome(tx.QueryRow(ctx, `SELECT (o).outcome, (o).reason_code, (o).result_id
+			FROM (SELECT app.confirm_retention_terms($1) AS o) x`, req.Body.TermsSha)); err != nil {
+			return err
+		}
+		var err error
+		s, _, err = readSettings(ctx, tx)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ConfirmRetentionTerms200JSONResponse{Body: s, Headers: api.ConfirmRetentionTerms200ResponseHeaders{ETag: module.Ptr(s.Version)}}, nil
+}
+
 func (h *Handlers) GetRetentionSettings(ctx context.Context, _ api.GetRetentionSettingsRequestObject) (api.GetRetentionSettingsResponseObject, error) {
 	var s api.RetentionSettings
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		if err := module.NeedAllBranches(ctx, tx, codeSettingsView, codeSettingsManage); err != nil {
+		if err := module.NeedAllBranches(ctx, tx, codeSettingsView, codeSettingsManage, codeRetentionConfirm); err != nil {
 			return err
 		}
 		var err error

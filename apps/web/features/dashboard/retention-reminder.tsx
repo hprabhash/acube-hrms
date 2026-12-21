@@ -1,0 +1,43 @@
+"use client";
+// Z-42 (owner decision D-19): while no data retention period is set, the dashboard reminds whoever
+// holds the organization settings to review data retention with the legal adviser. Keeping
+// everything is the safe default, so this is a reminder, never a warning; it says nothing once any
+// period is set, and nothing to anyone else (the API checks the settings permission again).
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { CalendarClock } from "lucide-react";
+import { cardClass } from "@/components/app/kit";
+import { cn } from "@/lib/utils";
+import { getRetention } from "@/features/privacy/privacy-client";
+
+export function RetentionReminder({ api, show }: { api: ApiClient; show: boolean }) {
+  const [due, setDue] = useState(false);
+  useEffect(() => {
+    if (!show) return;
+    let live = true;
+    void getRetention(api).then((r) => {
+      if (live && r.kind === "ok") setDue(r.data.categories.every((c) => c.kind !== "setting" || c.months == null));
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, show]);
+  if (!show || !due) return null;
+  return (
+    <section aria-labelledby="retention-reminder-h" className={cn(cardClass, "flex flex-wrap items-start gap-3 px-5 py-4")}>
+      <CalendarClock aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-ac-muted" />
+      <div className="grid min-w-0 flex-1 gap-1">
+        <h2 id="retention-reminder-h" className="text-[14px] font-semibold text-ac-fg">
+          No data retention period is set
+        </h2>
+        <p className="text-[13px] text-ac-muted">
+          Everything is kept indefinitely, the default. Review the categories with the legal adviser and set the periods your company keeps.
+        </p>
+      </div>
+      <Link href="/admin/settings/retention" className="text-[13px] font-medium text-ac-primary underline-offset-2 hover:underline">
+        Review data retention
+      </Link>
+    </section>
+  );
+}

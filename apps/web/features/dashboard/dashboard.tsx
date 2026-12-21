@@ -49,6 +49,7 @@ import {
   upcomingHolidays,
   type RecentItem,
 } from "./dashboard-logic";
+import { RetentionReminder } from "./retention-reminder";
 import "./dashboard.css";
 
 type Holiday = Schemas["Holiday"];
@@ -187,6 +188,8 @@ export type DashboardProps = {
   fullName?: string;
   organization: string;
   hasEmployee: boolean;
+  /** Holds organization.settings.manage for all branches: sees the retention reminder (Z-42, D-19). */
+  canManageSettings?: boolean;
 };
 
 export function Dashboard(p: DashboardProps) {
@@ -194,6 +197,9 @@ export function Dashboard(p: DashboardProps) {
     <EmployeeDashboard {...p} />
   ) : (
     <div className="ac-dash grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+      <div className="lg:col-span-2 empty:hidden">
+        <RetentionReminder api={p.api} show={!!p.canManageSettings} />
+      </div>
       <Hero {...p} role={p.organization}>
         <Muted>
           Your account has no employee record, so leave, attendance, timesheet
@@ -239,6 +245,7 @@ function EmployeeDashboard(p: DashboardProps) {
     : p.organization;
   return (
     <div className="ac-dash grid gap-5">
+      <RetentionReminder api={api} show={!!p.canManageSettings} />
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-5">
           <Hero {...p} role={role}>

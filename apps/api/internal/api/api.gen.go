@@ -1482,6 +1482,48 @@ func (e EpsExclusion) Valid() bool {
 	}
 }
 
+// Defines values for ErasableDocumentType.
+const (
+	ErasableAddressProof      ErasableDocumentType = "address_proof"
+	ErasableAppointmentLetter ErasableDocumentType = "appointment_letter"
+	ErasableBankProof         ErasableDocumentType = "bank_proof"
+	ErasableDegreeCertificate ErasableDocumentType = "degree_certificate"
+	ErasableExperienceLetter  ErasableDocumentType = "experience_letter"
+	ErasableOfferLetter       ErasableDocumentType = "offer_letter"
+	ErasableOther             ErasableDocumentType = "other"
+	ErasablePanCard           ErasableDocumentType = "pan_card"
+	ErasablePassport          ErasableDocumentType = "passport"
+	ErasableRelievingLetter   ErasableDocumentType = "relieving_letter"
+)
+
+// Valid indicates whether the value is a known member of the ErasableDocumentType enum.
+func (e ErasableDocumentType) Valid() bool {
+	switch e {
+	case ErasableAddressProof:
+		return true
+	case ErasableAppointmentLetter:
+		return true
+	case ErasableBankProof:
+		return true
+	case ErasableDegreeCertificate:
+		return true
+	case ErasableExperienceLetter:
+		return true
+	case ErasableOfferLetter:
+		return true
+	case ErasableOther:
+		return true
+	case ErasablePanCard:
+		return true
+	case ErasablePassport:
+		return true
+	case ErasableRelievingLetter:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErasureItemAction.
 const (
 	ErasureItemActionErase ErasureItemAction = "erase"
@@ -8011,11 +8053,19 @@ type EndHalf string
 // EpsExclusion Why the employee is outside EPS (IMP-191): joined_above_ceiling, first joined EPF on or after the cutoff (1 Sep 2014) with pay above the ceiling then (EPS 1995 para 6(a) as amended by G.S.R. 609(E); under EPS 2026 above Rs 25,000, G.S.R. 847(E) para 7(1)(iii), secondary text); or other. Null for a member. Provisional; CA to confirm.
 type EpsExclusion string
 
+// ErasableDocumentType defines model for ErasableDocumentType.
+type ErasableDocumentType string
+
 // ErasureApproval defines model for ErasureApproval.
 type ErasureApproval struct {
 	// Confirm Must be true (422 /confirm): the erasure cannot be undone.
 	Confirm bool    `json:"confirm"`
 	Note    *string `json:"note"`
+}
+
+// ErasureDocumentsInput defines model for ErasureDocumentsInput.
+type ErasureDocumentsInput struct {
+	DocumentTypes []ErasableDocumentType `json:"documentTypes"`
 }
 
 // ErasureItem One kind of record an erasure takes or keeps, with how many there are and why. Counts only, never a value.
@@ -12663,6 +12713,9 @@ type RetentionCategory struct {
 	// Covers What the category holds, and what stays.
 	Covers string `json:"covers"`
 
+	// Customised True when the company changed this category's texts from the platform default.
+	Customised bool `json:"customised"`
+
 	// Key The category's key; a setting's key names its field of RetentionPeriods.
 	Key string `json:"key"`
 
@@ -12675,6 +12728,9 @@ type RetentionCategory struct {
 	// Months For a setting, the months kept (null keeps it indefinitely, the default); null for the others.
 	Months *int `json:"months"`
 
+	// RecommendedMonths For a setting, a period the company's terms recommend (Z-42; D-19), shown as a suggestion only; it never applies by itself.
+	RecommendedMonths *int `json:"recommendedMonths"`
+
 	// Source The decision the category and its default come from.
 	Source string `json:"source"`
 	Title  string `json:"title"`
@@ -12682,6 +12738,11 @@ type RetentionCategory struct {
 
 // RetentionCategoryKind setting (a company may turn it on), kept (statutory, no erase option) or fixed (the Aadhaar rule).
 type RetentionCategoryKind string
+
+// RetentionConfirmInput defines model for RetentionConfirmInput.
+type RetentionConfirmInput struct {
+	TermsSha string `json:"termsSha"`
+}
 
 // RetentionPeriods Every category's period in months, 1 to 1200 (422 with its pointer); null keeps it indefinitely.
 type RetentionPeriods struct {
@@ -12720,8 +12781,41 @@ type RetentionSettings struct {
 	SafetyDelayDays int            `json:"safetyDelayDays"`
 	Source          string         `json:"source"`
 
+	// Terms The company's retention terms and their confirmation (Z-42; owner decision D-19). The legal adviser (privacy.retention.confirm) confirms and locks them; until then they are "Owner-approved; awaiting legal adviser confirmation". Nothing here is a compliance claim.
+	Terms RetentionTerms `json:"terms"`
+
 	// Version The ETag value for If-Match.
 	Version string `json:"version"`
+}
+
+// RetentionTerms The company's retention terms and their confirmation (Z-42; owner decision D-19). The legal adviser (privacy.retention.confirm) confirms and locks them; until then they are "Owner-approved; awaiting legal adviser confirmation". Nothing here is a compliance claim.
+type RetentionTerms struct {
+	// CanConfirm Whether the caller is the legal adviser (privacy.retention.confirm).
+	CanConfirm bool `json:"canConfirm"`
+
+	// CanEdit Whether the caller may change the terms now (the adviser always; the settings holder until confirmed).
+	CanEdit     bool       `json:"canEdit"`
+	ConfirmedAt *time.Time `json:"confirmedAt"`
+
+	// ConfirmedBy The adviser who confirmed the terms in force; null while awaiting confirmation.
+	ConfirmedBy *string `json:"confirmedBy"`
+
+	// ErasableDocumentTypes Every type an erasure may remove (never the Aadhaar card, which has its own rule).
+	ErasableDocumentTypes []ErasableDocumentType `json:"erasableDocumentTypes"`
+
+	// ErasureDocumentTypes The document types an erasure and the documents category remove.
+	ErasureDocumentTypes []ErasableDocumentType `json:"erasureDocumentTypes"`
+
+	// TermsSha The fingerprint of the terms as read; the adviser confirms naming it.
+	TermsSha string `json:"termsSha"`
+}
+
+// RetentionTermsInput A category's terms (Z-42). What it covers (1 to 500 characters) and the legal basis (1 to 600) are required; a category a company may turn on also needs the date it counts from (1 to 200) and may carry a recommended period; a kept or fixed category has neither (422).
+type RetentionTermsInput struct {
+	CountsFrom        *string `json:"countsFrom"`
+	Covers            string  `json:"covers"`
+	LegalBasis        string  `json:"legalBasis"`
+	RecommendedMonths *int    `json:"recommendedMonths"`
 }
 
 // ReturnCondition defines model for ReturnCondition.
@@ -17559,6 +17653,15 @@ type UpdatePlannerSettingsJSONRequestBody = PlannerSettingsInput
 // UpdateRetentionSettingsJSONRequestBody defines body for UpdateRetentionSettings for application/json ContentType.
 type UpdateRetentionSettingsJSONRequestBody = RetentionPeriods
 
+// ConfirmRetentionTermsJSONRequestBody defines body for ConfirmRetentionTerms for application/json ContentType.
+type ConfirmRetentionTermsJSONRequestBody = RetentionConfirmInput
+
+// UpdateErasureDocumentTypesJSONRequestBody defines body for UpdateErasureDocumentTypes for application/json ContentType.
+type UpdateErasureDocumentTypesJSONRequestBody = ErasureDocumentsInput
+
+// UpdateRetentionTermsJSONRequestBody defines body for UpdateRetentionTerms for application/json ContentType.
+type UpdateRetentionTermsJSONRequestBody = RetentionTermsInput
+
 // ApproveRoleChangeRequestJSONRequestBody defines body for ApproveRoleChangeRequest for application/json ContentType.
 type ApproveRoleChangeRequestJSONRequestBody = RoleGrantApproval
 
@@ -19325,6 +19428,15 @@ type ServerInterface interface {
 	// UpdateRetentionSettings Change the data retention periods
 	// (PUT /retention-settings)
 	UpdateRetentionSettings(w http.ResponseWriter, r *http.Request, params UpdateRetentionSettingsParams)
+	// ConfirmRetentionTerms Confirm and lock the retention terms
+	// (POST /retention-settings/confirm)
+	ConfirmRetentionTerms(w http.ResponseWriter, r *http.Request)
+	// UpdateErasureDocumentTypes Choose the documents an erasure removes
+	// (PUT /retention-settings/erasure-documents)
+	UpdateErasureDocumentTypes(w http.ResponseWriter, r *http.Request)
+	// UpdateRetentionTerms Change a data category's retention terms
+	// (PUT /retention-settings/terms/{category})
+	UpdateRetentionTerms(w http.ResponseWriter, r *http.Request, category string)
 	// ListRoleChangeRequests Security requests for role changes
 	// (GET /role-change-requests)
 	ListRoleChangeRequests(w http.ResponseWriter, r *http.Request, params ListRoleChangeRequestsParams)
@@ -22183,6 +22295,24 @@ func (_ Unimplemented) GetRetentionSettings(w http.ResponseWriter, r *http.Reque
 // UpdateRetentionSettings Change the data retention periods
 // (PUT /retention-settings)
 func (_ Unimplemented) UpdateRetentionSettings(w http.ResponseWriter, r *http.Request, params UpdateRetentionSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ConfirmRetentionTerms Confirm and lock the retention terms
+// (POST /retention-settings/confirm)
+func (_ Unimplemented) ConfirmRetentionTerms(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateErasureDocumentTypes Choose the documents an erasure removes
+// (PUT /retention-settings/erasure-documents)
+func (_ Unimplemented) UpdateErasureDocumentTypes(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateRetentionTerms Change a data category's retention terms
+// (PUT /retention-settings/terms/{category})
+func (_ Unimplemented) UpdateRetentionTerms(w http.ResponseWriter, r *http.Request, category string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -37199,6 +37329,60 @@ func (siw *ServerInterfaceWrapper) UpdateRetentionSettings(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// ConfirmRetentionTerms operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmRetentionTerms(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmRetentionTerms(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateErasureDocumentTypes operation middleware
+func (siw *ServerInterfaceWrapper) UpdateErasureDocumentTypes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateErasureDocumentTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRetentionTerms operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRetentionTerms(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "category" -------------
+	var category string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "category", chi.URLParam(r, "category"), &category, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRetentionTerms(w, r, category)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoleChangeRequests operation middleware
 func (siw *ServerInterfaceWrapper) ListRoleChangeRequests(w http.ResponseWriter, r *http.Request) {
 
@@ -39545,6 +39729,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/retention-settings", wrapper.UpdateRetentionSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/retention-settings/terms/{category}", wrapper.UpdateRetentionTerms)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/retention-settings/erasure-documents", wrapper.UpdateErasureDocumentTypes)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/retention-settings/confirm", wrapper.ConfirmRetentionTerms)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/erasure/employees/{employeeId}/preview", wrapper.GetErasurePreview)
@@ -134972,6 +135165,713 @@ func (response UpdateRetentionSettingsdefaultApplicationProblemPlusJSONResponse)
 	return err
 }
 
+type ConfirmRetentionTermsRequestObject struct {
+	Body *ConfirmRetentionTermsJSONRequestBody
+}
+
+type ConfirmRetentionTermsResponseObject interface {
+	VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error
+}
+
+type ConfirmRetentionTerms200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type ConfirmRetentionTerms200JSONResponse struct {
+	Body    RetentionSettings
+	Headers ConfirmRetentionTerms200ResponseHeaders
+}
+
+func (response ConfirmRetentionTerms200JSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRetentionTerms401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmRetentionTerms401ApplicationProblemPlusJSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRetentionTerms403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmRetentionTerms403ApplicationProblemPlusJSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRetentionTerms409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmRetentionTerms409ApplicationProblemPlusJSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRetentionTerms422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmRetentionTerms422ApplicationProblemPlusJSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRetentionTerms429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmRetentionTerms429ApplicationProblemPlusJSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmRetentionTermsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ConfirmRetentionTermsdefaultApplicationProblemPlusJSONResponse) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypesRequestObject struct {
+	Body *UpdateErasureDocumentTypesJSONRequestBody
+}
+
+type UpdateErasureDocumentTypesResponseObject interface {
+	VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error
+}
+
+type UpdateErasureDocumentTypes200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateErasureDocumentTypes200JSONResponse struct {
+	Body    RetentionSettings
+	Headers UpdateErasureDocumentTypes200ResponseHeaders
+}
+
+func (response UpdateErasureDocumentTypes200JSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateErasureDocumentTypes401ApplicationProblemPlusJSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypes403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateErasureDocumentTypes403ApplicationProblemPlusJSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypes409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateErasureDocumentTypes409ApplicationProblemPlusJSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypes422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateErasureDocumentTypes422ApplicationProblemPlusJSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypes429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateErasureDocumentTypes429ApplicationProblemPlusJSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateErasureDocumentTypesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateErasureDocumentTypesdefaultApplicationProblemPlusJSONResponse) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTermsRequestObject struct {
+	Category string `json:"category"`
+	Body     *UpdateRetentionTermsJSONRequestBody
+}
+
+type UpdateRetentionTermsResponseObject interface {
+	VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error
+}
+
+type UpdateRetentionTerms200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateRetentionTerms200JSONResponse struct {
+	Body    RetentionSettings
+	Headers UpdateRetentionTerms200ResponseHeaders
+}
+
+func (response UpdateRetentionTerms200JSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTerms401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateRetentionTerms401ApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTerms403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateRetentionTerms403ApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTerms404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateRetentionTerms404ApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTerms409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateRetentionTerms409ApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTerms422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateRetentionTerms422ApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTerms429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateRetentionTerms429ApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateRetentionTermsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateRetentionTermsdefaultApplicationProblemPlusJSONResponse) VisitUpdateRetentionTermsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRoleChangeRequestsRequestObject struct {
 	Params ListRoleChangeRequestsParams
 }
@@ -145784,6 +146684,15 @@ type StrictServerInterface interface {
 	// UpdateRetentionSettings Change the data retention periods
 	// (PUT /retention-settings)
 	UpdateRetentionSettings(ctx context.Context, request UpdateRetentionSettingsRequestObject) (UpdateRetentionSettingsResponseObject, error)
+	// ConfirmRetentionTerms Confirm and lock the retention terms
+	// (POST /retention-settings/confirm)
+	ConfirmRetentionTerms(ctx context.Context, request ConfirmRetentionTermsRequestObject) (ConfirmRetentionTermsResponseObject, error)
+	// UpdateErasureDocumentTypes Choose the documents an erasure removes
+	// (PUT /retention-settings/erasure-documents)
+	UpdateErasureDocumentTypes(ctx context.Context, request UpdateErasureDocumentTypesRequestObject) (UpdateErasureDocumentTypesResponseObject, error)
+	// UpdateRetentionTerms Change a data category's retention terms
+	// (PUT /retention-settings/terms/{category})
+	UpdateRetentionTerms(ctx context.Context, request UpdateRetentionTermsRequestObject) (UpdateRetentionTermsResponseObject, error)
 	// ListRoleChangeRequests Security requests for role changes
 	// (GET /role-change-requests)
 	ListRoleChangeRequests(ctx context.Context, request ListRoleChangeRequestsRequestObject) (ListRoleChangeRequestsResponseObject, error)
@@ -158909,6 +159818,101 @@ func (sh *strictHandler) UpdateRetentionSettings(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateRetentionSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateRetentionSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmRetentionTerms operation middleware
+func (sh *strictHandler) ConfirmRetentionTerms(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmRetentionTermsRequestObject
+
+	var body ConfirmRetentionTermsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmRetentionTerms(ctx, request.(ConfirmRetentionTermsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmRetentionTerms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmRetentionTermsResponseObject); ok {
+		if err := validResponse.VisitConfirmRetentionTermsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateErasureDocumentTypes operation middleware
+func (sh *strictHandler) UpdateErasureDocumentTypes(w http.ResponseWriter, r *http.Request) {
+	var request UpdateErasureDocumentTypesRequestObject
+
+	var body UpdateErasureDocumentTypesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateErasureDocumentTypes(ctx, request.(UpdateErasureDocumentTypesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateErasureDocumentTypes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateErasureDocumentTypesResponseObject); ok {
+		if err := validResponse.VisitUpdateErasureDocumentTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateRetentionTerms operation middleware
+func (sh *strictHandler) UpdateRetentionTerms(w http.ResponseWriter, r *http.Request, category string) {
+	var request UpdateRetentionTermsRequestObject
+
+	request.Category = category
+
+	var body UpdateRetentionTermsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateRetentionTerms(ctx, request.(UpdateRetentionTermsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateRetentionTerms")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateRetentionTermsResponseObject); ok {
+		if err := validResponse.VisitUpdateRetentionTermsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -7855,6 +7855,68 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/retention-settings/confirm": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm and lock the retention terms
+         * @description The legal adviser confirms the company's retention terms (D-19), naming the fingerprint of the terms they read: terms changed meanwhile are 409 changed, terms already confirmed 409 already_confirmed. The terms are then locked: only the adviser may change them.
+         */
+        readonly post: operations["confirmRetentionTerms"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/retention-settings/erasure-documents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Choose the documents an erasure removes
+         * @description The employee document types an erasure and the documents category remove (Z-42; D-19); never the Aadhaar card, which has its own rule. An unchanged list is 409 no_change. Locked as the terms are.
+         */
+        readonly put: operations["updateErasureDocumentTypes"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/retention-settings/terms/{category}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly category: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a data category's retention terms
+         * @description What the category covers, its legal basis, the date it counts from and a recommended period shown as a suggestion (Z-42; D-19). An unknown category is 404; an unchanged save is 409 no_change; a kept or fixed category with a date basis or period is 422. Once the legal adviser has confirmed the terms, only they may change them, and their change stays confirmed.
+         */
+        readonly put: operations["updateRetentionTerms"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/role-change-requests": {
         readonly parameters: {
             readonly query?: never;
@@ -10821,10 +10883,15 @@ export type components = {
          * @enum {string|null}
          */
         readonly EpsExclusion: "joined_above_ceiling" | "other" | null;
+        /** @enum {string} */
+        readonly ErasableDocumentType: "offer_letter" | "appointment_letter" | "pan_card" | "passport" | "degree_certificate" | "experience_letter" | "relieving_letter" | "address_proof" | "bank_proof" | "other";
         readonly ErasureApproval: {
             /** @description Must be true (422 /confirm): the erasure cannot be undone. */
             readonly confirm: boolean;
             readonly note?: string | null;
+        };
+        readonly ErasureDocumentsInput: {
+            readonly documentTypes: readonly components["schemas"]["ErasableDocumentType"][];
         };
         /** @description One kind of record an erasure takes or keeps, with how many there are and why. Counts only, never a value. */
         readonly ErasureItem: {
@@ -14336,6 +14403,8 @@ export type components = {
             readonly countsFrom: string | null;
             /** @description What the category holds, and what stays. */
             readonly covers: string;
+            /** @description True when the company changed this category's texts from the platform default. */
+            readonly customised: boolean;
             /** @description The category's key; a setting's key names its field of RetentionPeriods. */
             readonly key: string;
             /**
@@ -14347,9 +14416,14 @@ export type components = {
             readonly legalBasis: string;
             /** @description For a setting, the months kept (null keeps it indefinitely, the default); null for the others. */
             readonly months: number | null;
+            /** @description For a setting, a period the company's terms recommend (Z-42; D-19), shown as a suggestion only; it never applies by itself. */
+            readonly recommendedMonths: number | null;
             /** @description The decision the category and its default come from. */
             readonly source: string;
             readonly title: string;
+        };
+        readonly RetentionConfirmInput: {
+            readonly termsSha: string;
         };
         /** @description Every category's period in months, 1 to 1200 (422 with its pointer); null keeps it indefinitely. */
         readonly RetentionPeriods: {
@@ -14385,8 +14459,33 @@ export type components = {
             readonly runs: readonly components["schemas"]["RetentionRun"][];
             readonly safetyDelayDays: number;
             readonly source: string;
+            readonly terms: components["schemas"]["RetentionTerms"];
             /** @description The ETag value for If-Match. */
             readonly version: string;
+        };
+        /** @description The company's retention terms and their confirmation (Z-42; owner decision D-19). The legal adviser (privacy.retention.confirm) confirms and locks them; until then they are "Owner-approved; awaiting legal adviser confirmation". Nothing here is a compliance claim. */
+        readonly RetentionTerms: {
+            /** @description Whether the caller is the legal adviser (privacy.retention.confirm). */
+            readonly canConfirm: boolean;
+            /** @description Whether the caller may change the terms now (the adviser always; the settings holder until confirmed). */
+            readonly canEdit: boolean;
+            /** Format: date-time */
+            readonly confirmedAt: string | null;
+            /** @description The adviser who confirmed the terms in force; null while awaiting confirmation. */
+            readonly confirmedBy: string | null;
+            /** @description Every type an erasure may remove (never the Aadhaar card, which has its own rule). */
+            readonly erasableDocumentTypes: readonly components["schemas"]["ErasableDocumentType"][];
+            /** @description The document types an erasure and the documents category remove. */
+            readonly erasureDocumentTypes: readonly components["schemas"]["ErasableDocumentType"][];
+            /** @description The fingerprint of the terms as read; the adviser confirms naming it. */
+            readonly termsSha: string;
+        };
+        /** @description A category's terms (Z-42). What it covers (1 to 500 characters) and the legal basis (1 to 600) are required; a category a company may turn on also needs the date it counts from (1 to 200) and may carry a recommended period; a kept or fixed category has neither (422). */
+        readonly RetentionTermsInput: {
+            readonly countsFrom?: string | null;
+            readonly covers: string;
+            readonly legalBasis: string;
+            readonly recommendedMonths?: number | null;
         };
         /** @enum {string} */
         readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
@@ -46544,7 +46643,9 @@ export interface operations {
                      *           "countsFrom": "The day worked",
                      *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
                      *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
-                     *           "months": null
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
                      *         },
                      *         {
                      *           "key": "payroll",
@@ -46554,7 +46655,9 @@ export interface operations {
                      *           "countsFrom": null,
                      *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
                      *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
-                     *           "months": null
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
                      *         }
                      *       ],
                      *       "safetyDelayDays": 7,
@@ -46571,7 +46674,35 @@ export interface operations {
                      *         }
                      *       ],
                      *       "objectsWaiting": 0,
-                     *       "objectsStuck": 0
+                     *       "objectsStuck": 0,
+                     *       "terms": {
+                     *         "termsSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *         "erasureDocumentTypes": [
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "erasableDocumentTypes": [
+                     *           "offer_letter",
+                     *           "appointment_letter",
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "relieving_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "confirmedBy": null,
+                     *         "confirmedAt": null,
+                     *         "canEdit": true,
+                     *         "canConfirm": false
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["RetentionSettings"];
@@ -46629,7 +46760,9 @@ export interface operations {
                      *           "countsFrom": "The day worked",
                      *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
                      *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
-                     *           "months": null
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
                      *         },
                      *         {
                      *           "key": "payroll",
@@ -46639,7 +46772,9 @@ export interface operations {
                      *           "countsFrom": null,
                      *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
                      *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
-                     *           "months": null
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
                      *         }
                      *       ],
                      *       "safetyDelayDays": 7,
@@ -46656,7 +46791,35 @@ export interface operations {
                      *         }
                      *       ],
                      *       "objectsWaiting": 0,
-                     *       "objectsStuck": 0
+                     *       "objectsStuck": 0,
+                     *       "terms": {
+                     *         "termsSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *         "erasureDocumentTypes": [
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "erasableDocumentTypes": [
+                     *           "offer_letter",
+                     *           "appointment_letter",
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "relieving_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "confirmedBy": null,
+                     *         "confirmedAt": null,
+                     *         "canEdit": true,
+                     *         "canConfirm": false
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["RetentionSettings"];
@@ -46668,6 +46831,346 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly confirmRetentionTerms: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "termsSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RetentionConfirmInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "key": "attendance",
+                     *           "kind": "setting",
+                     *           "title": "Attendance",
+                     *           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+                     *           "countsFrom": "The day worked",
+                     *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+                     *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "kind": "kept",
+                     *           "title": "Payroll and wage records",
+                     *           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+                     *           "countsFrom": null,
+                     *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+                     *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
+                     *         }
+                     *       ],
+                     *       "safetyDelayDays": 7,
+                     *       "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+                     *       "version": "\"1734400000000000\"",
+                     *       "runs": [
+                     *         {
+                     *           "runOn": "2026-12-17",
+                     *           "lastRanAt": "2026-12-17T00:30:00Z",
+                     *           "complete": true,
+                     *           "counts": {
+                     *             "aadhaar": 0
+                     *           }
+                     *         }
+                     *       ],
+                     *       "objectsWaiting": 0,
+                     *       "objectsStuck": 0,
+                     *       "terms": {
+                     *         "termsSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *         "erasureDocumentTypes": [
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "erasableDocumentTypes": [
+                     *           "offer_letter",
+                     *           "appointment_letter",
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "relieving_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "confirmedBy": null,
+                     *         "confirmedAt": null,
+                     *         "canEdit": true,
+                     *         "canConfirm": false
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RetentionSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateErasureDocumentTypes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "documentTypes": [
+                 *         "pan_card",
+                 *         "passport",
+                 *         "bank_proof"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ErasureDocumentsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "key": "attendance",
+                     *           "kind": "setting",
+                     *           "title": "Attendance",
+                     *           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+                     *           "countsFrom": "The day worked",
+                     *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+                     *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "kind": "kept",
+                     *           "title": "Payroll and wage records",
+                     *           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+                     *           "countsFrom": null,
+                     *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+                     *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
+                     *         }
+                     *       ],
+                     *       "safetyDelayDays": 7,
+                     *       "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+                     *       "version": "\"1734400000000000\"",
+                     *       "runs": [
+                     *         {
+                     *           "runOn": "2026-12-17",
+                     *           "lastRanAt": "2026-12-17T00:30:00Z",
+                     *           "complete": true,
+                     *           "counts": {
+                     *             "aadhaar": 0
+                     *           }
+                     *         }
+                     *       ],
+                     *       "objectsWaiting": 0,
+                     *       "objectsStuck": 0,
+                     *       "terms": {
+                     *         "termsSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *         "erasureDocumentTypes": [
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "erasableDocumentTypes": [
+                     *           "offer_letter",
+                     *           "appointment_letter",
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "relieving_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "confirmedBy": null,
+                     *         "confirmedAt": null,
+                     *         "canEdit": true,
+                     *         "canConfirm": false
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RetentionSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateRetentionTerms: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly category: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "covers": "Check-in and check-out times.",
+                 *       "legalBasis": "Register kept 3 years (adviser to confirm).",
+                 *       "countsFrom": "The day worked",
+                 *       "recommendedMonths": 36
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["RetentionTermsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "key": "attendance",
+                     *           "kind": "setting",
+                     *           "title": "Attendance",
+                     *           "covers": "Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.",
+                     *           "countsFrom": "The day worked",
+                     *           "legalBasis": "No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).",
+                     *           "source": "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm",
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
+                     *         },
+                     *         {
+                     *           "key": "payroll",
+                     *           "kind": "kept",
+                     *           "title": "Payroll and wage records",
+                     *           "covers": "Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.",
+                     *           "countsFrom": null,
+                     *           "legalBasis": "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm.",
+                     *           "source": "Owner decision 2026-12-16 (F7): statutory records are not erased",
+                     *           "months": null,
+                     *           "recommendedMonths": null,
+                     *           "customised": false
+                     *         }
+                     *       ],
+                     *       "safetyDelayDays": 7,
+                     *       "source": "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)",
+                     *       "version": "\"1734400000000000\"",
+                     *       "runs": [
+                     *         {
+                     *           "runOn": "2026-12-17",
+                     *           "lastRanAt": "2026-12-17T00:30:00Z",
+                     *           "complete": true,
+                     *           "counts": {
+                     *             "aadhaar": 0
+                     *           }
+                     *         }
+                     *       ],
+                     *       "objectsWaiting": 0,
+                     *       "objectsStuck": 0,
+                     *       "terms": {
+                     *         "termsSha": "5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d",
+                     *         "erasureDocumentTypes": [
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "erasableDocumentTypes": [
+                     *           "offer_letter",
+                     *           "appointment_letter",
+                     *           "pan_card",
+                     *           "passport",
+                     *           "degree_certificate",
+                     *           "experience_letter",
+                     *           "relieving_letter",
+                     *           "address_proof",
+                     *           "bank_proof",
+                     *           "other"
+                     *         ],
+                     *         "confirmedBy": null,
+                     *         "confirmedAt": null,
+                     *         "canEdit": true,
+                     *         "canConfirm": false
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RetentionSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

@@ -9,6 +9,9 @@ export type RetentionSettings = Schemas["RetentionSettings"];
 export type RetentionCategory = Schemas["RetentionCategory"];
 export type RetentionPeriods = Schemas["RetentionPeriods"];
 export type RetentionRun = Schemas["RetentionRun"];
+export type RetentionTerms = Schemas["RetentionTerms"];
+export type RetentionTermsInput = Schemas["RetentionTermsInput"];
+export type ErasableDocumentType = Schemas["ErasableDocumentType"];
 export type ErasureItem = Schemas["ErasureItem"];
 export type ErasurePerson = Schemas["ErasurePerson"];
 export type ErasurePreview = Schemas["ErasurePreview"];
@@ -22,6 +25,28 @@ const req = (erasureRequestId: string, version: string) => ({ path: { erasureReq
 export const getRetention = (api: ApiClient) => call<RetentionSettings>(() => api.GET("/retention-settings"));
 export const saveRetention = (api: ApiClient, body: RetentionPeriods, etag: string) =>
   call<RetentionSettings>(() => api.PUT("/retention-settings", { params: { header: { "If-Match": etag } }, body }));
+
+// ---- Retention terms (Z-42; D-19): the legal adviser confirms and locks them ----
+export const saveTerms = (api: ApiClient, category: string, body: RetentionTermsInput) =>
+  call<RetentionSettings>(() => api.PUT("/retention-settings/terms/{category}", { params: { path: { category } }, body }));
+export const saveErasureDocuments = (api: ApiClient, documentTypes: ErasableDocumentType[]) =>
+  call<RetentionSettings>(() => api.PUT("/retention-settings/erasure-documents", { body: { documentTypes } }));
+export const confirmTerms = (api: ApiClient, termsSha: string) =>
+  call<RetentionSettings>(() => api.POST("/retention-settings/confirm", { body: { termsSha } }));
+
+/** The names of the document types an erasure may remove. */
+export const DOCUMENT_LABELS: Record<ErasableDocumentType, string> = {
+  offer_letter: "Offer letter",
+  appointment_letter: "Appointment letter",
+  pan_card: "PAN card",
+  passport: "Passport",
+  degree_certificate: "Degree certificate",
+  experience_letter: "Experience letter",
+  relieving_letter: "Relieving letter",
+  address_proof: "Address proof",
+  bank_proof: "Bank proof",
+  other: "Other documents",
+};
 
 // ---- Erasure ----
 export const listErasures = (api: ApiClient) => call<ErasureRequests>(() => api.GET("/hr/erasure-requests"));
@@ -104,4 +129,7 @@ export const CONFLICTS: Record<string, string> = {
   duplicate: "This former employee already has a pending erasure request.",
   not_pending: "This request is already decided.",
   setting_locked: "An org admin has locked the data retention settings.",
+  no_change: "Nothing changed.",
+  changed: "The terms changed since you read them. Read them again before confirming.",
+  already_confirmed: "These terms are already confirmed.",
 };

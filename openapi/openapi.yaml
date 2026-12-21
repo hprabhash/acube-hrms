@@ -21050,6 +21050,8 @@ paths:
                     legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
                     source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
                     months: null
+                    recommendedMonths: null
+                    customised: false
                   - key: payroll
                     kind: kept
                     title: Payroll and wage records
@@ -21058,6 +21060,8 @@ paths:
                     legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
                     source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
                     months: null
+                    recommendedMonths: null
+                    customised: false
                 safetyDelayDays: 7
                 source: "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)"
                 version: '"1734400000000000"'
@@ -21069,6 +21073,31 @@ paths:
                       aadhaar: 0
                 objectsWaiting: 0
                 objectsStuck: 0
+                terms:
+                  termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+                  erasureDocumentTypes:
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  erasableDocumentTypes:
+                    - offer_letter
+                    - appointment_letter
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - relieving_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  confirmedBy: null
+                  confirmedAt: null
+                  canEdit: true
+                  canConfirm: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -21132,6 +21161,8 @@ paths:
                     legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
                     source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
                     months: null
+                    recommendedMonths: null
+                    customised: false
                   - key: payroll
                     kind: kept
                     title: Payroll and wage records
@@ -21140,6 +21171,8 @@ paths:
                     legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
                     source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
                     months: null
+                    recommendedMonths: null
+                    customised: false
                 safetyDelayDays: 7
                 source: "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)"
                 version: '"1734400000000000"'
@@ -21151,6 +21184,31 @@ paths:
                       aadhaar: 0
                 objectsWaiting: 0
                 objectsStuck: 0
+                terms:
+                  termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+                  erasureDocumentTypes:
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  erasableDocumentTypes:
+                    - offer_letter
+                    - appointment_letter
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - relieving_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  confirmedBy: null
+                  confirmedAt: null
+                  canEdit: true
+                  canConfirm: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -21163,6 +21221,345 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /retention-settings/terms/{category}:
+    parameters:
+      - name: category
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-z][a-z_]{1,39}$
+    put:
+      operationId: updateRetentionTerms
+      tags:
+        - Organization
+      summary: Change a data category's retention terms
+      description: What the category covers, its legal basis, the date it counts from and a recommended period shown as a suggestion (Z-42; D-19). An unknown category is 404; an unchanged save is 409 no_change; a kept or fixed category with a date basis or period is 422. Once the legal adviser has confirmed the terms, only they may change them, and their change stays confirmed.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. privacy.retention.confirm (the legal adviser) also changes them, and is the only permission that may once they are confirmed (403 otherwise; D-19).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: retention_terms.updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetentionTermsInput"
+            example:
+              covers: Check-in and check-out times.
+              legalBasis: Register kept 3 years (adviser to confirm).
+              countsFrom: The day worked
+              recommendedMonths: 36
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionSettings"
+              example:
+                categories:
+                  - key: attendance
+                    kind: setting
+                    title: Attendance
+                    covers: Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.
+                    countsFrom: The day worked
+                    legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
+                    source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
+                    months: null
+                    recommendedMonths: null
+                    customised: false
+                  - key: payroll
+                    kind: kept
+                    title: Payroll and wage records
+                    covers: Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.
+                    countsFrom: null
+                    legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
+                    source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
+                    months: null
+                    recommendedMonths: null
+                    customised: false
+                safetyDelayDays: 7
+                source: "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)"
+                version: '"1734400000000000"'
+                runs:
+                  - runOn: "2026-12-17"
+                    lastRanAt: "2026-12-17T00:30:00Z"
+                    complete: true
+                    counts:
+                      aadhaar: 0
+                objectsWaiting: 0
+                objectsStuck: 0
+                terms:
+                  termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+                  erasureDocumentTypes:
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  erasableDocumentTypes:
+                    - offer_letter
+                    - appointment_letter
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - relieving_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  confirmedBy: null
+                  confirmedAt: null
+                  canEdit: true
+                  canConfirm: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /retention-settings/erasure-documents:
+    put:
+      operationId: updateErasureDocumentTypes
+      tags:
+        - Organization
+      summary: Choose the documents an erasure removes
+      description: The employee document types an erasure and the documents category remove (Z-42; D-19); never the Aadhaar card, which has its own rule. An unchanged list is 409 no_change. Locked as the terms are.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. privacy.retention.confirm (the legal adviser) also changes them, and is the only permission that may once they are confirmed (403 otherwise; D-19).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: retention_terms.updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ErasureDocumentsInput"
+            example:
+              documentTypes:
+                - pan_card
+                - passport
+                - bank_proof
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionSettings"
+              example:
+                categories:
+                  - key: attendance
+                    kind: setting
+                    title: Attendance
+                    covers: Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.
+                    countsFrom: The day worked
+                    legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
+                    source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
+                    months: null
+                    recommendedMonths: null
+                    customised: false
+                  - key: payroll
+                    kind: kept
+                    title: Payroll and wage records
+                    covers: Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.
+                    countsFrom: null
+                    legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
+                    source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
+                    months: null
+                    recommendedMonths: null
+                    customised: false
+                safetyDelayDays: 7
+                source: "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)"
+                version: '"1734400000000000"'
+                runs:
+                  - runOn: "2026-12-17"
+                    lastRanAt: "2026-12-17T00:30:00Z"
+                    complete: true
+                    counts:
+                      aadhaar: 0
+                objectsWaiting: 0
+                objectsStuck: 0
+                terms:
+                  termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+                  erasureDocumentTypes:
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  erasableDocumentTypes:
+                    - offer_letter
+                    - appointment_letter
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - relieving_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  confirmedBy: null
+                  confirmedAt: null
+                  canEdit: true
+                  canConfirm: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /retention-settings/confirm:
+    post:
+      operationId: confirmRetentionTerms
+      tags:
+        - Organization
+      summary: Confirm and lock the retention terms
+      description: "The legal adviser confirms the company's retention terms (D-19), naming the fingerprint of the terms they read: terms changed meanwhile are 409 changed, terms already confirmed 409 already_confirmed. The terms are then locked: only the adviser may change them."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: privacy.retention.confirm
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: retention_terms.confirmed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetentionConfirmInput"
+            example:
+              termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RetentionSettings"
+              example:
+                categories:
+                  - key: attendance
+                    kind: setting
+                    title: Attendance
+                    covers: Check-in and check-out times and decided attendance corrections. Only days in a payroll month already approved are removed.
+                    countsFrom: The day worked
+                    legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
+                    source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
+                    months: null
+                    recommendedMonths: null
+                    customised: false
+                  - key: payroll
+                    kind: kept
+                    title: Payroll and wage records
+                    covers: Salaries, payroll runs, payslips, loans, reimbursements and bank payment advices.
+                    countsFrom: null
+                    legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
+                    source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
+                    months: null
+                    recommendedMonths: null
+                    customised: false
+                safetyDelayDays: 7
+                source: "Owner decision 2026-12-16 (F7, amending item 18): keep indefinitely; each category off until turned on; provisional, legal adviser to confirm (BR-DATA-001)"
+                version: '"1734400000000000"'
+                runs:
+                  - runOn: "2026-12-17"
+                    lastRanAt: "2026-12-17T00:30:00Z"
+                    complete: true
+                    counts:
+                      aadhaar: 0
+                objectsWaiting: 0
+                objectsStuck: 0
+                terms:
+                  termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+                  erasureDocumentTypes:
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  erasableDocumentTypes:
+                    - offer_letter
+                    - appointment_letter
+                    - pan_card
+                    - passport
+                    - degree_certificate
+                    - experience_letter
+                    - relieving_letter
+                    - address_proof
+                    - bank_proof
+                    - other
+                  confirmedBy: null
+                  confirmedAt: null
+                  canEdit: true
+                  canConfirm: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -48267,6 +48664,8 @@ components:
         - legalBasis
         - source
         - months
+        - recommendedMonths
+        - customised
       properties:
         key:
           type: string
@@ -48305,6 +48704,16 @@ components:
           minimum: 1
           maximum: 1200
           description: For a setting, the months kept (null keeps it indefinitely, the default); null for the others.
+        recommendedMonths:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 1200
+          description: For a setting, a period the company's terms recommend (Z-42; D-19), shown as a suggestion only; it never applies by itself.
+        customised:
+          type: boolean
+          description: True when the company changed this category's texts from the platform default.
     RetentionRun:
       type: object
       description: A day the retention job ran for the company, with how many rows each category removed (counts only).
@@ -48328,6 +48737,72 @@ components:
           additionalProperties:
             type: integer
           description: Rows removed by category key; aadhaar is the fixed Aadhaar rule.
+    ErasableDocumentType:
+      type: string
+      enum:
+        - offer_letter
+        - appointment_letter
+        - pan_card
+        - passport
+        - degree_certificate
+        - experience_letter
+        - relieving_letter
+        - address_proof
+        - bank_proof
+        - other
+      x-enum-varnames:
+        - ErasableOfferLetter
+        - ErasableAppointmentLetter
+        - ErasablePanCard
+        - ErasablePassport
+        - ErasableDegreeCertificate
+        - ErasableExperienceLetter
+        - ErasableRelievingLetter
+        - ErasableAddressProof
+        - ErasableBankProof
+        - ErasableOther
+    RetentionTerms:
+      type: object
+      description: The company's retention terms and their confirmation (Z-42; owner decision D-19). The legal adviser (privacy.retention.confirm) confirms and locks them; until then they are "Owner-approved; awaiting legal adviser confirmation". Nothing here is a compliance claim.
+      required:
+        - termsSha
+        - erasureDocumentTypes
+        - erasableDocumentTypes
+        - confirmedBy
+        - confirmedAt
+        - canEdit
+        - canConfirm
+      properties:
+        termsSha:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: The fingerprint of the terms as read; the adviser confirms naming it.
+        erasureDocumentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErasableDocumentType"
+          description: The document types an erasure and the documents category remove.
+        erasableDocumentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErasableDocumentType"
+          description: Every type an erasure may remove (never the Aadhaar card, which has its own rule).
+        confirmedBy:
+          type:
+            - string
+            - "null"
+          description: The adviser who confirmed the terms in force; null while awaiting confirmation.
+        confirmedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        canEdit:
+          type: boolean
+          description: Whether the caller may change the terms now (the adviser always; the settings holder until confirmed).
+        canConfirm:
+          type: boolean
+          description: Whether the caller is the legal adviser (privacy.retention.confirm).
     RetentionSettings:
       type: object
       description: "The company's retention settings (area retention, IMP-152): versioned, audited, lockable by an org admin. A period applies once it has been in force for safetyDelayDays, at the longer of the old and new periods, so a mistaken change can be undone before anything goes."
@@ -48339,6 +48814,7 @@ components:
         - runs
         - objectsWaiting
         - objectsStuck
+        - terms
       properties:
         categories:
           type: array
@@ -48363,6 +48839,8 @@ components:
         objectsStuck:
           type: integer
           description: Of those, the ones that failed 10 times and wait for an operator.
+        terms:
+          $ref: "#/components/schemas/RetentionTerms"
     RetentionPeriods:
       type: object
       additionalProperties: false
@@ -48404,6 +48882,55 @@ components:
           type:
             - integer
             - "null"
+    RetentionTermsInput:
+      type: object
+      additionalProperties: false
+      description: A category's terms (Z-42). What it covers (1 to 500 characters) and the legal basis (1 to 600) are required; a category a company may turn on also needs the date it counts from (1 to 200) and may carry a recommended period; a kept or fixed category has neither (422).
+      required:
+        - covers
+        - legalBasis
+      properties:
+        covers:
+          type: string
+          minLength: 1
+          maxLength: 500
+        legalBasis:
+          type: string
+          minLength: 1
+          maxLength: 600
+        countsFrom:
+          type:
+            - string
+            - "null"
+          minLength: 1
+          maxLength: 200
+        recommendedMonths:
+          type:
+            - integer
+            - "null"
+          minimum: 1
+          maximum: 1200
+    ErasureDocumentsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - documentTypes
+      properties:
+        documentTypes:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/ErasableDocumentType"
+    RetentionConfirmInput:
+      type: object
+      additionalProperties: false
+      required:
+        - termsSha
+      properties:
+        termsSha:
+          type: string
+          pattern: ^[0-9a-f]{64}$
     ErasurePerson:
       type: object
       required:
@@ -56395,6 +56922,9 @@ x-acube-permission-catalogue:
   access.roles.assign:
     description: Grant and remove roles.
     matrix: Roles and permissions (C E)
+  privacy.retention.confirm:
+    description: Confirm and lock the company's data retention terms as its legal adviser; once confirmed, only this permission changes them, and its changes stay confirmed (owner decision D-19). No default role uses it. Sensitive.
+    matrix: "Data retention: terms confirmation (A for a legal adviser)"
   users.view:
     description: See sign-in accounts.
     matrix: "Users: enable/disable sign-in, sessions (V)"

@@ -90,6 +90,8 @@ _attendance: &attendance
   legalBasis: No period is set by the owner. Attendance may be a register labour law asks the company to keep for some years; the legal adviser to confirm before turning this on (BR-DATA-001).
   source: "Owner decision 2026-12-16 (F7): off by default; provisional, legal adviser to confirm"
   months: null
+  recommendedMonths: null
+  customised: false
 _payroll: &payroll
   key: payroll
   kind: kept
@@ -99,6 +101,8 @@ _payroll: &payroll
   legalBasis: "Statutory: labour and tax law require wage records to be kept. No erase option; the period is for the CA and the legal adviser to confirm."
   source: "Owner decision 2026-12-16 (F7): statutory records are not erased"
   months: null
+  recommendedMonths: null
+  customised: false
 _settings: &settings
   categories: [*attendance, *payroll]
   safetyDelayDays: 7
@@ -108,6 +112,20 @@ _settings: &settings
     - { runOn: "2026-12-17", lastRanAt: "2026-12-17T00:30:00Z", complete: true, counts: { aadhaar: 0 } }
   objectsWaiting: 0
   objectsStuck: 0
+  terms:
+    termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d
+    erasureDocumentTypes: [pan_card, passport, degree_certificate, experience_letter, address_proof, bank_proof, other]
+    erasableDocumentTypes: [offer_letter, appointment_letter, pan_card, passport, degree_certificate, experience_letter, relieving_letter, address_proof, bank_proof, other]
+    confirmedBy: null
+    confirmedAt: null
+    canEdit: true
+    canConfirm: false
+_terms: &terms
+  permission: organization.settings.manage
+  scopes: [all]
+  resourceCheck: >-
+    All-branch grants only. privacy.retention.confirm (the legal adviser) also changes them, and is the
+    only permission that may once they are confirmed (403 otherwise; D-19).
 _lata: &lata
   id: 00000000-0000-7000-8000-0000000113f2
   employeeCode: ATS-000302
@@ -191,6 +209,119 @@ retention-settings:
       "412": *r412
       "422": *r422
       "428": *r428
+
+retention-terms:
+  parameters:
+    - name: category
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z][a-z_]{1,39}$"
+  put:
+    operationId: updateRetentionTerms
+    tags: [Organization]
+    summary: Change a data category's retention terms
+    description: >-
+      What the category covers, its legal basis, the date it counts from and a recommended period shown
+      as a suggestion (Z-42; D-19). An unknown category is 404; an unchanged save is 409 no_change; a
+      kept or fixed category with a date basis or period is 422. Once the legal adviser has confirmed
+      the terms, only they may change them, and their change stays confirmed.
+    security: *unsafe
+    x-acube-authorization: *terms
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: retention_terms.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/RetentionTermsInput"
+          example: { covers: "Check-in and check-out times.", legalBasis: "Register kept 3 years (adviser to confirm).", countsFrom: The day worked, recommendedMonths: 36 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/RetentionSettings"
+            example: *settings
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+retention-erasure-documents:
+  put:
+    operationId: updateErasureDocumentTypes
+    tags: [Organization]
+    summary: Choose the documents an erasure removes
+    description: >-
+      The employee document types an erasure and the documents category remove (Z-42; D-19); never
+      the Aadhaar card, which has its own rule. An unchanged list is 409 no_change. Locked as the terms are.
+    security: *unsafe
+    x-acube-authorization: *terms
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: retention_terms.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/ErasureDocumentsInput"
+          example: { documentTypes: [pan_card, passport, bank_proof] }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/RetentionSettings"
+            example: *settings
+      "409": *r409
+      "422": *r422
+
+retention-terms-confirm:
+  post:
+    operationId: confirmRetentionTerms
+    tags: [Organization]
+    summary: Confirm and lock the retention terms
+    description: >-
+      The legal adviser confirms the company's retention terms (D-19), naming the fingerprint of the
+      terms they read: terms changed meanwhile are 409 changed, terms already confirmed 409
+      already_confirmed. The terms are then locked: only the adviser may change them.
+    security: *unsafe
+    x-acube-authorization:
+      permission: privacy.retention.confirm
+      scopes: [all]
+      resourceCheck: All-branch grants only.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: retention_terms.confirmed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/privacy.yaml#/RetentionConfirmInput"
+          example: { termsSha: 5d2a0c0e8f3c1b7a9e4d6f8a0b2c4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/privacy.yaml#/RetentionSettings"
+            example: *settings
+      "409": *r409
+      "422": *r422
 
 erasure-preview:
   get:

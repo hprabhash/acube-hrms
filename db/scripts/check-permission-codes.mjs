@@ -75,6 +75,8 @@ const designSensitive = new Set([
   "access.roles.assign", "users.manage", "organization.settings.manage",
   // Statutory rules (Z-20, D-10): the payroll adviser's confirm-and-lock is sensitive.
   "payroll.statutory.confirm",
+  // Retention terms (Z-42, D-19): the legal adviser's confirm-and-lock is sensitive.
+  "privacy.retention.confirm",
 ]);
 
 const failures = [];

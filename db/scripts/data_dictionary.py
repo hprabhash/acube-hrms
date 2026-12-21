@@ -38,7 +38,7 @@ GROUPS = [
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines"),
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients"),
     ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings"),
-    ("Data retention and erasure", "retention_settings retention_runs erasure_requests"),
+    ("Data retention and erasure", "retention_settings retention_terms retention_erasure_documents retention_terms_confirmations retention_runs erasure_requests"),
     ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates email_sender_settings email_test_sends audit_events export_jobs"),
 ]
 
@@ -75,6 +75,9 @@ DATA_CLASS.update({
     "project_assignment_rates": "Sensitive (business-confidential)",
     # IMP-185: retention periods and runs hold counts only; an erasure request names a former employee and why.
     "retention_settings": "Internal",
+    "retention_terms": "Internal",
+    "retention_erasure_documents": "Internal",
+    "retention_terms_confirmations": "Internal",
     "retention_runs": "Internal (counts only)",
     "erasure_requests": "Sensitive (who is to be erased and the reason; the preview and result are counts only)",
     # IMP-182: appraisals are confidential (the employee, the appraiser and HR only).

@@ -1177,3 +1177,21 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - Several write transactions in one request mark the same key again (the update is idempotent: coalesce).
 - **Compatibility.** A duplicate unique job still reports Duplicate. Job IDs now come from the function's RETURNING instead of nextval.
 - **Findings.** Only the timing test noted in IMP-264 (pre-existing, load-sensitive).
+
+## Z-42: retention terms confirm-and-lock and the reminder (IMP-265), self-review 2026-12-21
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **Security.**
+  - The new tables carry no grants and are reached only through definer functions with a fixed search_path.
+  - Writes check `app.current_user_has_permission` against the lock in the database: db 167 refuses the employee and the settings holder after the lock.
+  - Confirmation names the SHA-256 of what was read, so terms changed meanwhile are refused.
+  - The API checks all-branch scope again and returns 403 `retention_terms_locked`.
+- **Correctness.**
+  - The fingerprint covers every category's merged texts and the erasure document list.
+  - The confirmation in force is the latest one whose fingerprint equals the current terms'.
+  - The adviser's change adds a confirmation of the new fingerprint, in the same transaction.
+  - The purge and erasure functions differ from 00089's only in reading the company's document list (the migration replaces them by text substitution, checked).
+- **Accessibility.** The checkboxes sit in a fieldset with a legend. The edit button names its category. The dialog uses the kit's FormDialog.
+- **Finding fixed during the work.** The edit dialog's submit bubbled through React's portal to the periods form around it; it is stopped at the dialog.
+- **Open.** Z-42b (picker search).

@@ -6,6 +6,7 @@ import { PageMain } from "@/components/app/kit";
 import { greeting } from "@/features/dashboard/dashboard-logic";
 import { DashboardScreen } from "@/features/dashboard/screens";
 import { businessDate, pageSession } from "@/lib/page-access";
+import { holdsForAllBranches } from "@/lib/grant-scope";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -26,6 +27,7 @@ export default async function DashboardPage() {
           fullName={session.user.displayName}
           organization={session.organization.name}
           hasEmployee={session.employee != null}
+          canManageSettings={holdsForAllBranches(session.permissions, "organization.settings.manage")}
         />
       </PageMain>
     </>

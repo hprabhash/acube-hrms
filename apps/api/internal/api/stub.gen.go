@@ -1824,6 +1824,18 @@ func (Unserved) UpdateRetentionSettings(context.Context, UpdateRetentionSettings
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ConfirmRetentionTerms(context.Context, ConfirmRetentionTermsRequestObject) (ConfirmRetentionTermsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateErasureDocumentTypes(context.Context, UpdateErasureDocumentTypesRequestObject) (UpdateErasureDocumentTypesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateRetentionTerms(context.Context, UpdateRetentionTermsRequestObject) (UpdateRetentionTermsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListRoleChangeRequests(context.Context, ListRoleChangeRequestsRequestObject) (ListRoleChangeRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

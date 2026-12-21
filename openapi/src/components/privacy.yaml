@@ -5,7 +5,7 @@
 RetentionCategory:
   type: object
   description: A data category of the retention settings, as the catalogue describes it.
-  required: [key, kind, title, covers, countsFrom, legalBasis, source, months]
+  required: [key, kind, title, covers, countsFrom, legalBasis, source, months, recommendedMonths, customised]
   properties:
     key:
       type: string
@@ -34,6 +34,84 @@ RetentionCategory:
       minimum: 1
       maximum: 1200
       description: For a setting, the months kept (null keeps it indefinitely, the default); null for the others.
+    recommendedMonths:
+      type: [integer, "null"]
+      minimum: 1
+      maximum: 1200
+      description: >-
+        For a setting, a period the company's terms recommend (Z-42; D-19), shown as a suggestion only;
+        it never applies by itself.
+    customised:
+      type: boolean
+      description: True when the company changed this category's texts from the platform default.
+RetentionTerms:
+  type: object
+  description: >-
+    The company's retention terms and their confirmation (Z-42; owner decision D-19). The legal adviser
+    (privacy.retention.confirm) confirms and locks them; until then they are "Owner-approved; awaiting
+    legal adviser confirmation". Nothing here is a compliance claim.
+  required: [termsSha, erasureDocumentTypes, erasableDocumentTypes, confirmedBy, confirmedAt, canEdit, canConfirm]
+  properties:
+    termsSha:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: The fingerprint of the terms as read; the adviser confirms naming it.
+    erasureDocumentTypes:
+      type: array
+      items: { $ref: "#/ErasableDocumentType" }
+      description: The document types an erasure and the documents category remove.
+    erasableDocumentTypes:
+      type: array
+      items: { $ref: "#/ErasableDocumentType" }
+      description: Every type an erasure may remove (never the Aadhaar card, which has its own rule).
+    confirmedBy:
+      type: [string, "null"]
+      description: The adviser who confirmed the terms in force; null while awaiting confirmation.
+    confirmedAt:
+      type: [string, "null"]
+      format: date-time
+    canEdit:
+      type: boolean
+      description: Whether the caller may change the terms now (the adviser always; the settings holder until confirmed).
+    canConfirm:
+      type: boolean
+      description: Whether the caller is the legal adviser (privacy.retention.confirm).
+ErasableDocumentType:
+  type: string
+  enum: [offer_letter, appointment_letter, pan_card, passport, degree_certificate, experience_letter, relieving_letter, address_proof, bank_proof, other]
+  x-enum-varnames: [ErasableOfferLetter, ErasableAppointmentLetter, ErasablePanCard, ErasablePassport, ErasableDegreeCertificate,
+    ErasableExperienceLetter, ErasableRelievingLetter, ErasableAddressProof, ErasableBankProof, ErasableOther]
+RetentionTermsInput:
+  type: object
+  additionalProperties: false
+  description: >-
+    A category's terms (Z-42). What it covers (1 to 500 characters) and the legal basis (1 to 600) are
+    required; a category a company may turn on also needs the date it counts from (1 to 200) and may
+    carry a recommended period; a kept or fixed category has neither (422).
+  required: [covers, legalBasis]
+  properties:
+    covers: { type: string, minLength: 1, maxLength: 500 }
+    legalBasis: { type: string, minLength: 1, maxLength: 600 }
+    countsFrom: { type: [string, "null"], minLength: 1, maxLength: 200 }
+    recommendedMonths: { type: [integer, "null"], minimum: 1, maximum: 1200 }
+ErasureDocumentsInput:
+  type: object
+  additionalProperties: false
+  required: [documentTypes]
+  properties:
+    documentTypes:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items: { $ref: "#/ErasableDocumentType" }
+RetentionConfirmInput:
+  type: object
+  additionalProperties: false
+  required: [termsSha]
+  properties:
+    termsSha:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
 RetentionRun:
   type: object
   description: A day the retention job ran for the company, with how many rows each category removed (counts only).
@@ -59,7 +137,7 @@ RetentionSettings:
     The company's retention settings (area retention, IMP-152): versioned, audited, lockable by an org
     admin. A period applies once it has been in force for safetyDelayDays, at the longer of the old and
     new periods, so a mistaken change can be undone before anything goes.
-  required: [categories, safetyDelayDays, source, version, runs, objectsWaiting, objectsStuck]
+  required: [categories, safetyDelayDays, source, version, runs, objectsWaiting, objectsStuck, terms]
   properties:
     categories:
       type: array
@@ -84,6 +162,8 @@ RetentionSettings:
     objectsStuck:
       type: integer
       description: Of those, the ones that failed 10 times and wait for an operator.
+    terms:
+      $ref: "#/RetentionTerms"
 RetentionPeriods:
   type: object
   additionalProperties: false

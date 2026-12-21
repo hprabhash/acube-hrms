@@ -40,6 +40,17 @@ const SETTINGS = {
   runs: [{ runOn: "2026-12-17", lastRanAt: "2026-12-17T00:30:00Z", complete: true, counts: { aadhaar: 1, timesheets: 0 } }],
   objectsWaiting: 2,
   objectsStuck: 0,
+  // Z-42 (D-19): the settings carry the terms' confirmation; awaiting the adviser, editable by the
+  // settings holder (added when the contract made it required; the tests below are unchanged).
+  terms: {
+    termsSha: "a".repeat(64),
+    erasureDocumentTypes: ["pan_card"],
+    erasableDocumentTypes: ["pan_card", "passport"],
+    confirmedBy: null,
+    confirmedAt: null,
+    canEdit: false,
+    canConfirm: false,
+  },
 };
 const LOCK = { area: "retention", lock: { reason: "Legal adviser reviewing", lockedBy: "Arun Admin", lockedAt: "2026-12-17T08:00:00Z" } };
 

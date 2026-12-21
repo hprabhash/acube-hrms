@@ -6968,3 +6968,31 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - The jobs integration package, including the River schema check.
   - db tests 39, 40, 85, 129 and 134.
 - **Observed, not caused by this change.** TestRefusedSignInsTakeTheSameTime failed once inside the full authn run under machine load ("a correct password was held back: 323 ms"). It passed in 4 of 5 runs alone. It is a timing threshold, recorded for Z-56.
+
+## IMP-265: Z-42, retention terms confirmed and locked by the legal adviser, and the dashboard reminder (D-19; KL-173, KL-176); DECIDED
+
+- **Source.** Owner decision D-19 (2026-12-20): the retention rules as built are the default. The terms are editable on screen and locked by the legal adviser with D-10's confirm-and-lock control. The admin dashboard reminds while no period is set.
+- **Built (migration 00145).**
+  - **The adviser's permission.** `privacy.retention.confirm` is a sensitive permission. No default role holds it; the Organization admin may assign it, for example through a custom "Legal adviser" role.
+  - **The terms.** `retention_terms` holds a company's own covers text, legal basis, date basis (for a setting) and a recommended period, shown only as a suggestion. Without a row, the platform default applies.
+  - **The erasure documents.** `retention_erasure_documents` holds the document types an erasure and the documents category remove (default: the seven of 00089). It never includes the Aadhaar card. The purge and the erasure now read the company's list (`app.personal_document_types(p_tenant)`).
+  - **The confirmation.** `retention_terms_confirmations` records the adviser's confirm-and-lock: the SHA-256 of the terms they read. It is append-only.
+  - **The lock.** Until the adviser confirms, the settings holder edits the terms. Once confirmed, only the adviser does, and each change of theirs stays confirmed (a new confirmation row). The settings holder then gets 403 `retention_terms_locked`.
+  - **Not locked.** The retention periods themselves stay the company's setting: area retention, versioned, with org-admin lock.
+- **The API.** It serves `RetentionSettings.terms` (fingerprint, documents, who confirmed and when, canEdit, canConfirm) and each category's `recommendedMonths` and `customised`. Three operations: `PUT /retention-settings/terms/{category}`, `PUT /retention-settings/erasure-documents` and `POST /retention-settings/confirm`.
+- **The screens.**
+  - Settings › Data retention shows "Owner-approved; awaiting legal adviser confirmation" or "Confirmed by … on …".
+  - An adviser who has not yet confirmed sees "Confirm and lock the terms".
+  - Each category has "Edit terms" while editable, and its suggested period.
+  - "Documents an erasure removes" offers checkboxes.
+  - The dashboard shows a reminder to whoever holds `organization.settings.manage` (all branches) while every period is unset.
+- **DEFAULT (engineering, for the owner and the adviser).**
+  - "The list of kept records" is editable as each kept category's texts; which categories are statutory stays the platform's (moving one would need a period field). The adviser can ask for that change.
+  - The retention periods are not part of the lock.
+- **Not in this unit: Z-42b.** The former-employee picker on Data erasure shows the latest 1,000 exits; a server-side search is still to build (KL-174).
+- **KL-176.** The deny-list of runtime roles for the purge mark stays, pinned by db test 113. Accepted as recorded, with no change.
+- **Tests.**
+  - db 167 (red before 00145).
+  - Go TestRetentionTermsConfirmAndLock.
+  - Web `retention-terms.test.tsx` and `retention-reminder.test.tsx` (red first).
+  - The privacy.test.tsx fixture gained the required `terms` (a comment says so).

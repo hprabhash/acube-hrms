@@ -563,6 +563,12 @@ paths:
     $ref: paths/appraisals.yaml#/settings
   /retention-settings:
     $ref: paths/privacy.yaml#/retention-settings
+  /retention-settings/terms/{category}:
+    $ref: paths/privacy.yaml#/retention-terms
+  /retention-settings/erasure-documents:
+    $ref: paths/privacy.yaml#/retention-erasure-documents
+  /retention-settings/confirm:
+    $ref: paths/privacy.yaml#/retention-terms-confirm
   /hr/erasure/employees/{employeeId}/preview:
     $ref: paths/privacy.yaml#/erasure-preview
   /hr/erasure-requests:
@@ -945,6 +951,11 @@ x-acube-permission-catalogue:
     {
       description: Grant and remove roles.,
       matrix: Roles and permissions (C E),
+    }
+  privacy.retention.confirm:
+    {
+      description: "Confirm and lock the company's data retention terms as its legal adviser; once confirmed, only this permission changes them, and its changes stay confirmed (owner decision D-19). No default role uses it. Sensitive.",
+      matrix: "Data retention: terms confirmation (A for a legal adviser)",
     }
   users.view:
     {
