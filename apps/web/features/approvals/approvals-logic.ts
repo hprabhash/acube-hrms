@@ -73,8 +73,13 @@ export function inboxBadges(a: {
   actingAs?: "approver" | "escalated" | "delegate" | null;
   overdue?: boolean | null;
   delegatedBy?: { id?: string; displayName: string } | null;
+  steps?: readonly { stepNumber: number; status: string; decidedBy?: { displayName: string } | null }[];
 }): string[] {
   const out: string[] = [];
+  // Z-31a (D-21): HR's second step says who approved the first.
+  const first = a.steps?.find((s) => s.stepNumber === 1);
+  if (a.steps?.some((s) => s.stepNumber > 1 && s.status === "pending") && first?.status === "approved" && first.decidedBy)
+    out.push(`Second step: ${first.decidedBy.displayName} approved`);
   if (a.actingAs === "escalated") out.push("Escalated to you");
   if (a.actingAs === "delegate" && a.delegatedBy) out.push(`For ${a.delegatedBy.displayName}`);
   if (a.overdue) out.push("Overdue");

@@ -322,6 +322,9 @@ describe("LeavePolicy", () => {
       carryForwardCap: null,
       lapseAtYearEnd: true,
       encashOnExit: false,
+      // Z-31a (D-21): the form now always sends HR's second step, off by default.
+      hrStep: false,
+      hrStepAboveDays: null,
     });
 
     await user.click(screen.getByLabelText("Saturday"));

@@ -6348,6 +6348,12 @@ type ApprovalSettings struct {
 	// EscalationWorkingDays Working days after the submission day before the step escalates once to an all-branch HR holder; 0 never.
 	EscalationWorkingDays int `json:"escalationWorkingDays"`
 
+	// HrStepCorrections Z-31a (D-21) an HR second step for attendance corrections; off by default.
+	HrStepCorrections bool `json:"hrStepCorrections"`
+
+	// HrStepWorkFromHome Z-31a (D-21) an HR second step for work-from-home requests; off by default.
+	HrStepWorkFromHome bool `json:"hrStepWorkFromHome"`
+
 	// ReminderWorkingDays Working days after the submission day before the approver is reminded once; 0 never.
 	ReminderWorkingDays int `json:"reminderWorkingDays"`
 
@@ -6362,7 +6368,13 @@ type ApprovalSettings struct {
 type ApprovalSettingsPut struct {
 	DelegationEnabled     bool `json:"delegationEnabled"`
 	EscalationWorkingDays int  `json:"escalationWorkingDays"`
-	ReminderWorkingDays   int  `json:"reminderWorkingDays"`
+
+	// HrStepCorrections Z-31a (D-21) an HR second step for attendance corrections; left out, unchanged.
+	HrStepCorrections *bool `json:"hrStepCorrections,omitempty"`
+
+	// HrStepWorkFromHome Z-31a (D-21) an HR second step for work-from-home requests; left out, unchanged.
+	HrStepWorkFromHome  *bool `json:"hrStepWorkFromHome,omitempty"`
+	ReminderWorkingDays int   `json:"reminderWorkingDays"`
 }
 
 // ApprovalStep defines model for ApprovalStep.
@@ -9706,8 +9718,14 @@ type LeaveType struct {
 	DocumentAfterDays *Days `json:"documentAfterDays"`
 
 	// EncashOnExit The balance is paid on exit (earned leave).
-	EncashOnExit bool               `json:"encashOnExit"`
-	Id           openapi_types.UUID `json:"id"`
+	EncashOnExit bool `json:"encashOnExit"`
+
+	// HrStep Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps.
+	HrStep bool `json:"hrStep"`
+
+	// HrStepAboveDays With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
+	HrStepAboveDays *Days              `json:"hrStepAboveDays"`
+	Id              openapi_types.UUID `json:"id"`
 
 	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
 	Kind LeaveKind `json:"kind"`
@@ -9738,6 +9756,12 @@ type LeaveTypeCreate struct {
 	DocumentAfterDays *Days `json:"documentAfterDays"`
 	EncashOnExit      *bool `json:"encashOnExit,omitempty"`
 
+	// HrStep Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off when left out. Nobody decides both steps.
+	HrStep *bool `json:"hrStep,omitempty"`
+
+	// HrStepAboveDays With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
+	HrStepAboveDays *Days `json:"hrStepAboveDays"`
+
 	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
 	Kind           *LeaveKind `json:"kind,omitempty"`
 	LapseAtYearEnd *bool      `json:"lapseAtYearEnd,omitempty"`
@@ -9762,10 +9786,16 @@ type LeaveTypePatch struct {
 	CarryForwardCap *Days         `json:"carryForwardCap"`
 
 	// DocumentAfterDays A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
-	DocumentAfterDays *Days   `json:"documentAfterDays"`
-	EncashOnExit      *bool   `json:"encashOnExit,omitempty"`
-	LapseAtYearEnd    *bool   `json:"lapseAtYearEnd,omitempty"`
-	Name              *string `json:"name,omitempty"`
+	DocumentAfterDays *Days `json:"documentAfterDays"`
+	EncashOnExit      *bool `json:"encashOnExit,omitempty"`
+
+	// HrStep Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps.
+	HrStep *bool `json:"hrStep,omitempty"`
+
+	// HrStepAboveDays With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
+	HrStepAboveDays *Days   `json:"hrStepAboveDays"`
+	LapseAtYearEnd  *bool   `json:"lapseAtYearEnd,omitempty"`
+	Name            *string `json:"name,omitempty"`
 
 	// NoticeDays Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
 	NoticeDays *int          `json:"noticeDays,omitempty"`

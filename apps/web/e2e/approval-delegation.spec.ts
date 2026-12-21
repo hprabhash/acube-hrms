@@ -43,6 +43,10 @@ test("Admin › Approval settings shows the days with their source", async ({ pa
   await expect(main.getByLabel("Remind the approver after (working days)")).toHaveValue("2", { timeout: 15_000 });
   await expect(main.getByLabel("Escalate to HR after (working days)")).toHaveValue("5");
   await expect(main).toContainText("item 14");
+  // Z-31a (D-21): HR's second step, here on for attendance corrections only.
+  const second = main.getByRole("group", { name: "HR's second step" });
+  await expect(second.getByRole("checkbox", { name: "HR decides attendance corrections as a second step" })).toBeChecked();
+  await expect(second.getByRole("checkbox", { name: "HR decides work from home as a second step" })).not.toBeChecked();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
 });

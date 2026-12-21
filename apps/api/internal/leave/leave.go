@@ -239,15 +239,15 @@ func (h *Handlers) UpdateLeaveSettings(ctx context.Context, req api.UpdateLeaveS
 var errNoBody = errors.New("leave: no body")
 
 const typeCols = `id, code, name, paid, annual_days::text, status, updated_at, kind, accrual, accrual_per_month::text, carry_forward_cap::text,
-	lapse_at_year_end, encash_on_exit, notice_days, document_after_days::text`
+	lapse_at_year_end, encash_on_exit, notice_days, document_after_days::text, hr_step, hr_step_above_days::text`
 
 func scanType(row pgx.Row) (api.LeaveType, time.Time, error) {
 	var t api.LeaveType
 	var v time.Time
-	var annual, perMonth, cpt, doc *string
+	var annual, perMonth, cpt, doc, above *string
 	var status, kind, accrual string
 	err := row.Scan(&t.Id, &t.Code, &t.Name, &t.Paid, &annual, &status, &v, &kind, &accrual, &perMonth, &cpt, &t.LapseAtYearEnd, &t.EncashOnExit,
-		&t.NoticeDays, &doc)
+		&t.NoticeDays, &doc, &t.HrStep, &above)
 	days := func(s *string) *string {
 		if s == nil {
 			return nil
@@ -258,6 +258,7 @@ func scanType(row pgx.Row) (api.LeaveType, time.Time, error) {
 		return nil
 	}
 	t.AnnualDays, t.AccrualPerMonth, t.CarryForwardCap, t.DocumentAfterDays = days(annual), days(perMonth), days(cpt), days(doc)
+	t.HrStepAboveDays = days(above)
 	t.Status, t.Version = api.ActiveStatus(status), module.ETag(v)
 	t.Kind, t.Accrual = api.LeaveKind(kind), api.LeaveAccrual(accrual)
 	return t, v, err
@@ -327,6 +328,21 @@ func (r typeRule) check() error {
 }
 
 // daysOf checks an optional day count in halves up to 365.
+// hrStepDays checks the second step's threshold (Z-31a): half days above 0, and only with the step.
+func hrStepDays(d *string, hrStep bool) (*string, error) {
+	if d == nil {
+		return nil, nil
+	}
+	if !hrStep {
+		return nil, module.Invalid("/hrStepAboveDays", "invalid", "Turn on HR's second step to give it a threshold.")
+	}
+	v, err := daysOf(d, "/hrStepAboveDays")
+	if err == nil && *v == "0" {
+		return nil, module.Invalid("/hrStepAboveDays", "invalid", "Give more than 0 days, or leave it empty for every request.")
+	}
+	return v, err
+}
+
 func daysOf(d *string, ptr string) (*string, error) {
 	if d == nil {
 		return nil, nil
@@ -448,6 +464,16 @@ func (h *Handlers) CreateLeaveType(ctx context.Context, req api.CreateLeaveTypeR
 		if notice < 0 || notice > 90 {
 			return module.Invalid("/noticeDays", "invalid", "Enter 0 to 90 days of notice.")
 		}
+		// Z-31a (D-21): an HR second step, off when left out.
+		hrStep, above := false, (*string)(nil)
+		if in.HrStep != nil {
+			hrStep = *in.HrStep
+		}
+		if httpx.BodyHas(ctx, "hrStepAboveDays") {
+			if above, err = hrStepDays(in.HrStepAboveDays, hrStep); err != nil {
+				return err
+			}
+		}
 		if r.kind == api.LeaveKindCompOff {
 			var exists bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM leave_types WHERE kind = 'comp_off')`).Scan(&exists); err != nil {
@@ -458,9 +484,10 @@ func (h *Handlers) CreateLeaveType(ctx context.Context, req api.CreateLeaveTypeR
 			}
 		}
 		t, v, err = scanType(tx.QueryRow(ctx, `INSERT INTO leave_types (tenant_id, code, name, paid, annual_days, kind, accrual, accrual_per_month,
-			carry_forward_cap, lapse_at_year_end, encash_on_exit, notice_days, document_after_days)
-			VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8::numeric, $9::numeric, $10, $11, $12, $13::numeric) RETURNING `+typeCols,
-			b.TenantID, code, name, in.Paid, r.annual, string(r.kind), string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit, notice, doc))
+			carry_forward_cap, lapse_at_year_end, encash_on_exit, notice_days, document_after_days, hr_step, hr_step_above_days)
+			VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8::numeric, $9::numeric, $10, $11, $12, $13::numeric, $14, $15::numeric) RETURNING `+typeCols,
+			b.TenantID, code, name, in.Paid, r.annual, string(r.kind), string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit, notice, doc,
+			hrStep, above))
 		if err != nil {
 			if db.SQLState(err) == db.StateUnique {
 				return module.Conflict("duplicate_code", "Another leave type already uses this code")
@@ -561,6 +588,17 @@ func (h *Handlers) UpdateLeaveType(ctx context.Context, req api.UpdateLeaveTypeR
 				return err
 			}
 		}
+		hrStep, above := cur.HrStep, cur.HrStepAboveDays
+		if req.Body.HrStep != nil {
+			if hrStep = *req.Body.HrStep; !hrStep {
+				above = nil // the threshold goes with the step
+			}
+		}
+		if httpx.BodyHas(ctx, "hrStepAboveDays") {
+			if above, err = hrStepDays(req.Body.HrStepAboveDays, hrStep); err != nil {
+				return err
+			}
+		}
 		// Fewer days a year never takes anyone's balance below zero (review CL-S10-1 #5). A
 		// monthly rate change applies from the next month only (IMP-154), so it is not checked.
 		if r.accrual == api.LeaveAccrualYearlyUpfront && annual != nil && (cur.AnnualDays == nil || *annual != *cur.AnnualDays) {
@@ -579,8 +617,8 @@ func (h *Handlers) UpdateLeaveType(ctx context.Context, req api.UpdateLeaveTypeR
 		}
 		t, v, err = scanType(tx.QueryRow(ctx, `UPDATE leave_types SET name = $2, annual_days = $3::numeric, status = $4, accrual = $5,
 			accrual_per_month = $6::numeric, carry_forward_cap = $7::numeric, lapse_at_year_end = $8, encash_on_exit = $9, notice_days = $10,
-			document_after_days = $11::numeric WHERE id = $1 RETURNING `+typeCols,
-			req.LeaveTypeId, name, annual, status, string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit, notice, doc))
+			document_after_days = $11::numeric, hr_step = $12, hr_step_above_days = $13::numeric WHERE id = $1 RETURNING `+typeCols,
+			req.LeaveTypeId, name, annual, status, string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit, notice, doc, hrStep, above))
 		if err != nil {
 			return err
 		}

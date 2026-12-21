@@ -90,4 +90,12 @@ describe("inboxBadges", () => {
     ]);
     expect(inboxBadges({})).toEqual([]);
   });
+
+  // Z-31a (D-21): HR's second step says who approved the first.
+  it("marks a second step with the first step's approver", () => {
+    const first = { stepNumber: 1, status: "approved", decidedBy: { id: "u1", displayName: "Mohan Manager" } };
+    const second = { stepNumber: 2, status: "pending", decidedBy: null };
+    expect(inboxBadges({ ...base, steps: [first, second] })).toEqual(["Second step: Mohan Manager approved"]);
+    expect(inboxBadges({ ...base, steps: [{ ...first, status: "pending", decidedBy: null }] })).toEqual([]);
+  });
 });

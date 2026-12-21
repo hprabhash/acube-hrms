@@ -70,7 +70,7 @@ LeaveAccrual:
     annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
 LeaveType:
   type: object
-  required: [id, code, name, paid, annualDays, status, version, kind, accrual, accrualPerMonth, carryForwardCap, lapseAtYearEnd, encashOnExit, noticeDays, documentAfterDays]
+  required: [id, code, name, paid, annualDays, status, version, kind, accrual, accrualPerMonth, carryForwardCap, lapseAtYearEnd, encashOnExit, noticeDays, documentAfterDays, hrStep, hrStepAboveDays]
   properties:
     id:
       type: string
@@ -124,6 +124,18 @@ LeaveType:
       description: >-
         A request of more days than this needs a document, such as a medical certificate (Z-30a1;
         D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    hrStep:
+      type: boolean
+      description: >-
+        Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by
+        default. Nobody decides both steps.
+    hrStepAboveDays:
+      description: >-
+        With hrStep, only requests of more days than this take the second step; null for every
+        request. Null without hrStep.
       oneOf:
         - $ref: "#/Days"
         - type: "null"
@@ -183,6 +195,17 @@ LeaveTypeCreate:
       oneOf:
         - $ref: "#/Days"
         - type: "null"
+    hrStep:
+      type: boolean
+      description: >-
+        Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off when left out. Nobody decides both steps.
+    hrStepAboveDays:
+      description: >-
+        With hrStep, only requests of more days than this take the second step; null for every
+        request. Null without hrStep.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
 LeaveTypePatch:
   type: object
   additionalProperties: false
@@ -224,6 +247,18 @@ LeaveTypePatch:
       description: >-
         A request of more days than this needs a document, such as a medical certificate (Z-30a1;
         D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    hrStep:
+      type: boolean
+      description: >-
+        Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by
+        default. Nobody decides both steps.
+    hrStepAboveDays:
+      description: >-
+        With hrStep, only requests of more days than this take the second step; null for every
+        request. Null without hrStep.
       oneOf:
         - $ref: "#/Days"
         - type: "null"

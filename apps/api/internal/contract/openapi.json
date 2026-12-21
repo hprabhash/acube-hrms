@@ -13013,6 +13013,8 @@
          "reminderWorkingDays": 2,
          "escalationWorkingDays": 5,
          "delegationEnabled": true,
+         "hrStepWorkFromHome": false,
+         "hrStepCorrections": false,
          "source": "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
          "version": "\"2026-12-16T05:00:00.000000Z\""
         }
@@ -13096,6 +13098,8 @@
          "reminderWorkingDays": 2,
          "escalationWorkingDays": 5,
          "delegationEnabled": true,
+         "hrStepWorkFromHome": false,
+         "hrStepCorrections": false,
          "source": "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
          "version": "\"2026-12-16T05:00:00.000000Z\""
         }
@@ -14803,7 +14807,9 @@
            "lapseAtYearEnd": true,
            "encashOnExit": false,
            "noticeDays": 0,
-           "documentAfterDays": null
+           "documentAfterDays": null,
+           "hrStep": false,
+           "hrStepAboveDays": null
           }
          ]
         }
@@ -14899,7 +14905,9 @@
          "lapseAtYearEnd": true,
          "encashOnExit": false,
          "noticeDays": 0,
-         "documentAfterDays": null
+         "documentAfterDays": null,
+         "hrStep": false,
+         "hrStepAboveDays": null
         }
        }
       }
@@ -15009,7 +15017,9 @@
          "lapseAtYearEnd": true,
          "encashOnExit": false,
          "noticeDays": 0,
-         "documentAfterDays": null
+         "documentAfterDays": null,
+         "hrStep": false,
+         "hrStepAboveDays": null
         }
        }
       }
@@ -61093,10 +61103,20 @@
      "reminderWorkingDays",
      "escalationWorkingDays",
      "delegationEnabled",
+     "hrStepWorkFromHome",
+     "hrStepCorrections",
      "source",
      "version"
     ],
     "properties": {
+     "hrStepWorkFromHome": {
+      "type": "boolean",
+      "description": "Z-31a (D-21) an HR second step for work-from-home requests; off by default."
+     },
+     "hrStepCorrections": {
+      "type": "boolean",
+      "description": "Z-31a (D-21) an HR second step for attendance corrections; off by default."
+     },
      "reminderWorkingDays": {
       "type": "integer",
       "minimum": 0,
@@ -61143,6 +61163,14 @@
      },
      "delegationEnabled": {
       "type": "boolean"
+     },
+     "hrStepWorkFromHome": {
+      "type": "boolean",
+      "description": "Z-31a (D-21) an HR second step for work-from-home requests; left out, unchanged."
+     },
+     "hrStepCorrections": {
+      "type": "boolean",
+      "description": "Z-31a (D-21) an HR second step for attendance corrections; left out, unchanged."
      }
     }
    },
@@ -62212,7 +62240,9 @@
      "lapseAtYearEnd",
      "encashOnExit",
      "noticeDays",
-     "documentAfterDays"
+     "documentAfterDays",
+     "hrStep",
+     "hrStepAboveDays"
     ],
     "properties": {
      "id": {
@@ -62292,6 +62322,21 @@
      },
      "documentAfterDays": {
       "description": "A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Days"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hrStep": {
+      "type": "boolean",
+      "description": "Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps."
+     },
+     "hrStepAboveDays": {
+      "description": "With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.",
       "oneOf": [
        {
         "$ref": "#/components/schemas/Days"
@@ -62396,6 +62441,21 @@
         "type": "null"
        }
       ]
+     },
+     "hrStep": {
+      "type": "boolean",
+      "description": "Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off when left out. Nobody decides both steps."
+     },
+     "hrStepAboveDays": {
+      "description": "With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Days"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -62460,6 +62520,21 @@
      },
      "documentAfterDays": {
       "description": "A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Days"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "hrStep": {
+      "type": "boolean",
+      "description": "Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps."
+     },
+     "hrStepAboveDays": {
+      "description": "With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.",
       "oneOf": [
        {
         "$ref": "#/components/schemas/Days"

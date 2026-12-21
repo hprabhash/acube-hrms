@@ -56,11 +56,11 @@ func readApprovalSettings(ctx context.Context, tx db.Tx) (api.ApprovalSettings, 
 	var s api.ApprovalSettings
 	var v time.Time
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT a.reminder_working_days, a.escalation_working_days, a.delegation_enabled, a.updated_at,
+	err := tx.QueryRow(ctx, `SELECT a.reminder_working_days, a.escalation_working_days, a.delegation_enabled, a.hr_step_wfh, a.hr_step_corrections, a.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.area = 'approvals' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'approvals'))
 		FROM approval_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.ReminderWorkingDays, &s.EscalationWorkingDays,
-		&s.DelegationEnabled, &v, &s.Source)
+		&s.DelegationEnabled, &s.HrStepWorkFromHome, &s.HrStepCorrections, &v, &s.Source)
 	s.Version = module.ETag(v)
 	return s, v, err
 }
@@ -106,8 +106,11 @@ func (h *Handlers) UpdateApprovalSettings(ctx context.Context, req api.UpdateApp
 		if rem > 0 && esc > 0 && esc <= rem {
 			return module.Invalid("/escalationWorkingDays", "before_reminder", "Escalate after the reminder: give more working days than the reminder's.")
 		}
-		tag, err := tx.Exec(ctx, `UPDATE approval_settings SET reminder_working_days = $2, escalation_working_days = $3, delegation_enabled = $4
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, rem, esc, req.Body.DelegationEnabled)
+		// Z-31a (D-21): the HR second steps, unchanged when left out.
+		tag, err := tx.Exec(ctx, `UPDATE approval_settings SET reminder_working_days = $2, escalation_working_days = $3, delegation_enabled = $4,
+			hr_step_wfh = coalesce($5, hr_step_wfh), hr_step_corrections = coalesce($6, hr_step_corrections)
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, rem, esc, req.Body.DelegationEnabled,
+			req.Body.HrStepWorkFromHome, req.Body.HrStepCorrections)
 		if err != nil {
 			return err
 		}
@@ -120,7 +123,8 @@ func (h *Handlers) UpdateApprovalSettings(ctx context.Context, req api.UpdateApp
 		// The new version is recorded at commit (IMP-152's deferred trigger), with this source.
 		s.Source = "Company setting"
 		return db.RecordAuditDetails(ctx, tx, b, "approval.settings_updated", "approval_settings", b.TenantID, httpx.RequestIDFrom(ctx),
-			map[string]string{"reminderWorkingDays": fmt.Sprint(rem), "escalationWorkingDays": fmt.Sprint(esc), "delegationEnabled": fmt.Sprint(req.Body.DelegationEnabled)})
+			map[string]string{"reminderWorkingDays": fmt.Sprint(rem), "escalationWorkingDays": fmt.Sprint(esc), "delegationEnabled": fmt.Sprint(req.Body.DelegationEnabled),
+				"hrStepWorkFromHome": fmt.Sprint(s.HrStepWorkFromHome), "hrStepCorrections": fmt.Sprint(s.HrStepCorrections)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

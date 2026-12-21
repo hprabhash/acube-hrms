@@ -227,6 +227,8 @@ _settingsExample: &settingsExample
   reminderWorkingDays: 2
   escalationWorkingDays: 5
   delegationEnabled: true
+  hrStepWorkFromHome: false
+  hrStepCorrections: false
   source: Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)
   version: '"2026-12-16T05:00:00.000000Z"'
 

@@ -126,8 +126,14 @@ ApprovalDecision:
         rejected (422 /decision).
 ApprovalSettings:
   type: object
-  required: [reminderWorkingDays, escalationWorkingDays, delegationEnabled, source, version]
+  required: [reminderWorkingDays, escalationWorkingDays, delegationEnabled, hrStepWorkFromHome, hrStepCorrections, source, version]
   properties:
+    hrStepWorkFromHome:
+      type: boolean
+      description: Z-31a (D-21) an HR second step for work-from-home requests; off by default.
+    hrStepCorrections:
+      type: boolean
+      description: Z-31a (D-21) an HR second step for attendance corrections; off by default.
     reminderWorkingDays:
       type: integer
       minimum: 0
@@ -161,6 +167,12 @@ ApprovalSettingsPut:
       maximum: 60
     delegationEnabled:
       type: boolean
+    hrStepWorkFromHome:
+      type: boolean
+      description: Z-31a (D-21) an HR second step for work-from-home requests; left out, unchanged.
+    hrStepCorrections:
+      type: boolean
+      description: Z-31a (D-21) an HR second step for attendance corrections; left out, unchanged.
 ApprovalDelegation:
   type: object
   required: [id, from, to, startDate, endDate, reason, status, createdAt, cancelledAt]

@@ -1513,3 +1513,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Placement:** proration is in the one SQL entitlement function rather than in Go, because the year's close and encashment read the function directly, and a Go-only proration would have disagreed with them.
 - **Advance accrual's limit:** the check compares the entitlement at the start with the whole year's taken and pending days. A request in March therefore also counts later requests, which is conservative and as before. The 409 names the date the days will be available by.
 - **Versioning:** the proration setting is current-state, not versioned, so turning it off changes earlier years' allowances on screen. Closed years are kept by their closing lines. This is recorded in KL-125's note.
+
+## Z-31a: HR second step (IMP-300), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Why a function adds the step:** step 2 is added by a definer function, not the API. approval_steps' insert policy lets only the requester insert, and the second approver must be chosen among users acube_app cannot list. The function acts only right after the caller approved step 1, with nothing else open and no step 2 yet, so it cannot be used to add steps at will.
+- **Found while testing and fixed:** the reminders run counted every step from the submission, so a second step added after a slow first step was overdue at once. It now counts from the previous decision; the probe confirms it.
+- **Remaining:** the inbox shows the steps and their deciders. My leave still shows "Pending" until the last step, with no "waiting for HR" stage; this is recorded in KL-92's note.

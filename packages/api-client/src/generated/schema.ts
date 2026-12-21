@@ -9787,6 +9787,10 @@ export type components = {
             readonly delegationEnabled: boolean;
             /** @description Working days after the submission day before the step escalates once to an all-branch HR holder; 0 never. */
             readonly escalationWorkingDays: number;
+            /** @description Z-31a (D-21) an HR second step for attendance corrections; off by default. */
+            readonly hrStepCorrections: boolean;
+            /** @description Z-31a (D-21) an HR second step for work-from-home requests; off by default. */
+            readonly hrStepWorkFromHome: boolean;
             /** @description Working days after the submission day before the approver is reminded once; 0 never. */
             readonly reminderWorkingDays: number;
             /** @description The source of the values in force (the latest version's, else the owner's default). */
@@ -9797,6 +9801,10 @@ export type components = {
         readonly ApprovalSettingsPut: {
             readonly delegationEnabled: boolean;
             readonly escalationWorkingDays: number;
+            /** @description Z-31a (D-21) an HR second step for attendance corrections; left out, unchanged. */
+            readonly hrStepCorrections?: boolean;
+            /** @description Z-31a (D-21) an HR second step for work-from-home requests; left out, unchanged. */
+            readonly hrStepWorkFromHome?: boolean;
             readonly reminderWorkingDays: number;
         };
         readonly ApprovalStep: {
@@ -12432,6 +12440,10 @@ export type components = {
             readonly documentAfterDays: components["schemas"]["Days"] | null;
             /** @description The balance is paid on exit (earned leave). */
             readonly encashOnExit: boolean;
+            /** @description Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps. */
+            readonly hrStep: boolean;
+            /** @description With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep. */
+            readonly hrStepAboveDays: components["schemas"]["Days"] | null;
             /** Format: uuid */
             readonly id: string;
             readonly kind: components["schemas"]["LeaveKind"];
@@ -12453,6 +12465,10 @@ export type components = {
             /** @description A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. Left out: 2 for the leave policy's sick leave code, otherwise null. */
             readonly documentAfterDays?: components["schemas"]["Days"] | null;
             readonly encashOnExit?: boolean;
+            /** @description Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off when left out. Nobody decides both steps. */
+            readonly hrStep?: boolean;
+            /** @description With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep. */
+            readonly hrStepAboveDays?: components["schemas"]["Days"] | null;
             readonly kind?: components["schemas"]["LeaveKind"];
             readonly lapseAtYearEnd?: boolean;
             readonly name: string;
@@ -12472,6 +12488,10 @@ export type components = {
             /** @description A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never. */
             readonly documentAfterDays?: components["schemas"]["Days"] | null;
             readonly encashOnExit?: boolean;
+            /** @description Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps. */
+            readonly hrStep?: boolean;
+            /** @description With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep. */
+            readonly hrStepAboveDays?: components["schemas"]["Days"] | null;
             readonly lapseAtYearEnd?: boolean;
             readonly name?: string;
             /** @description Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none. */
@@ -18623,6 +18643,8 @@ export interface operations {
                      *       "reminderWorkingDays": 2,
                      *       "escalationWorkingDays": 5,
                      *       "delegationEnabled": true,
+                     *       "hrStepWorkFromHome": false,
+                     *       "hrStepCorrections": false,
                      *       "source": "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
                      *       "version": "\"2026-12-16T05:00:00.000000Z\""
                      *     }
@@ -18672,6 +18694,8 @@ export interface operations {
                      *       "reminderWorkingDays": 2,
                      *       "escalationWorkingDays": 5,
                      *       "delegationEnabled": true,
+                     *       "hrStepWorkFromHome": false,
+                     *       "hrStepCorrections": false,
                      *       "source": "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
                      *       "version": "\"2026-12-16T05:00:00.000000Z\""
                      *     }
@@ -29849,7 +29873,9 @@ export interface operations {
                      *           "lapseAtYearEnd": true,
                      *           "encashOnExit": false,
                      *           "noticeDays": 0,
-                     *           "documentAfterDays": null
+                     *           "documentAfterDays": null,
+                     *           "hrStep": false,
+                     *           "hrStepAboveDays": null
                      *         }
                      *       ]
                      *     }
@@ -29911,7 +29937,9 @@ export interface operations {
                      *       "lapseAtYearEnd": true,
                      *       "encashOnExit": false,
                      *       "noticeDays": 0,
-                     *       "documentAfterDays": null
+                     *       "documentAfterDays": null,
+                     *       "hrStep": false,
+                     *       "hrStepAboveDays": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveType"];
@@ -29972,7 +30000,9 @@ export interface operations {
                      *       "lapseAtYearEnd": true,
                      *       "encashOnExit": false,
                      *       "noticeDays": 0,
-                     *       "documentAfterDays": null
+                     *       "documentAfterDays": null,
+                     *       "hrStep": false,
+                     *       "hrStepAboveDays": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveType"];

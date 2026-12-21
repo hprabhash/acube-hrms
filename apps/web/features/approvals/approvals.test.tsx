@@ -20,6 +20,38 @@ const area = (lock: unknown = null) => ({
 });
 
 describe("ApprovalSettingsForm", () => {
+  // Z-31a (D-21): HR's second step for work from home and attendance corrections, off by default.
+  it("turns on HR's second step for work from home and corrections", async () => {
+    let saved = settings({ hrStepWorkFromHome: false, hrStepCorrections: false });
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/approval-settings" && c.method === "GET") return [200, saved, { etag: saved.version }];
+      if (c.url === "/approval-settings" && c.method === "PUT") {
+        saved = settings({ ...(c.body as object), source: "Company setting", version: '"2"' });
+        return [200, saved, { etag: '"2"' }];
+      }
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<ApprovalSettingsForm api={api} canManage />);
+    const wfh = await screen.findByRole("checkbox", { name: /HR decides work from home as a second step/ });
+    const corr = screen.getByRole("checkbox", { name: /HR decides attendance corrections as a second step/ });
+    expect((wfh as HTMLInputElement).checked).toBe(false);
+    expect((corr as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText(/never decides both steps/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(wfh);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Approval settings saved");
+    expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
+      reminderWorkingDays: 2,
+      escalationWorkingDays: 5,
+      delegationEnabled: true,
+      hrStepWorkFromHome: true,
+      hrStepCorrections: false,
+    });
+  });
+
   it("shows the defaults with their source, saves a change with the version, and says a lock", async () => {
     let saved = settings();
     const { api, calls } = routedApi((c) => {
@@ -51,7 +83,8 @@ describe("ApprovalSettingsForm", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect((await screen.findByRole("status")).textContent).toContain("Approval settings saved");
     const put = calls.find((c) => c.method === "PUT")!;
-    expect(put.body).toEqual({ reminderWorkingDays: 2, escalationWorkingDays: 7, delegationEnabled: false });
+    // Z-31a (D-21): the form now always sends HR's second steps, unchanged here (off).
+    expect(put.body).toEqual({ reminderWorkingDays: 2, escalationWorkingDays: 7, delegationEnabled: false, hrStepWorkFromHome: false, hrStepCorrections: false });
     expect(put.headers.get("if-match")).toBe('"1"');
     expect(await screen.findByText(/Company setting/)).toBeTruthy();
   });

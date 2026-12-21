@@ -61,7 +61,7 @@ function Notice({ message, problem }: { message: string | null; problem: string 
   );
 }
 
-type Draft = { reminderWorkingDays: string; escalationWorkingDays: string; delegationEnabled: boolean };
+type Draft = { reminderWorkingDays: string; escalationWorkingDays: string; delegationEnabled: boolean; hrStepWorkFromHome: boolean; hrStepCorrections: boolean };
 
 export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canManage: boolean }) {
   const [state, reload] = useLoad(() => getApprovalSettings(api), [api]);
@@ -81,6 +81,8 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
     reminderWorkingDays: String(s.reminderWorkingDays),
     escalationWorkingDays: String(s.escalationWorkingDays),
     delegationEnabled: s.delegationEnabled,
+    hrStepWorkFromHome: s.hrStepWorkFromHome ?? false,
+    hrStepCorrections: s.hrStepCorrections ?? false,
   };
 
   async function save() {
@@ -92,7 +94,13 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
     setBusy(true);
     const r = await saveApprovalSettings(
       api,
-      { reminderWorkingDays: Number(d.reminderWorkingDays), escalationWorkingDays: Number(d.escalationWorkingDays), delegationEnabled: d.delegationEnabled },
+      {
+        reminderWorkingDays: Number(d.reminderWorkingDays),
+        escalationWorkingDays: Number(d.escalationWorkingDays),
+        delegationEnabled: d.delegationEnabled,
+        hrStepWorkFromHome: d.hrStepWorkFromHome,
+        hrStepCorrections: d.hrStepCorrections,
+      },
       state.kind === "ok" ? (state.etag ?? s.version) : s.version,
     );
     setBusy(false);
@@ -174,6 +182,31 @@ export function ApprovalSettingsForm({ api, canManage }: { api: ApiClient; canMa
             <span className="block text-[12px] text-ac-muted">Bank and PAN changes are never delegated.</span>
           </span>
         </label>
+        {/* Z-31a (D-21): HR's second step; leave types set theirs in Leave › Policy. */}
+        <fieldset className="grid gap-2">
+          <legend className="text-[13px] font-medium text-ac-fg">HR&apos;s second step</legend>
+          <p className="text-[12px] text-ac-muted">
+            After the approver, an HR holder for all branches decides too. One person never decides both steps. Leave types set theirs in Leave
+            › Policy.
+          </p>
+          {(
+            [
+              ["hrStepWorkFromHome", "HR decides work from home as a second step"],
+              ["hrStepCorrections", "HR decides attendance corrections as a second step"],
+            ] as const
+          ).map(([k, label]) => (
+            <label key={k} className="flex items-start gap-2 text-[13px] text-ac-fg">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-ac-primary"
+                checked={d[k]}
+                disabled={!editable || busy}
+                onChange={(e) => setDraft({ ...d, [k]: e.target.checked })}
+              />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

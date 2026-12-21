@@ -417,6 +417,15 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 		if stepStatus != "pending" || reqStatus != "pending" {
 			return module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
 		}
+		// Z-31a (D-21): one person never decides two steps of a request, whatever their role.
+		var decidedOther bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND id <> $2 AND decided_by_user_id = $3)`,
+			req.RequestId, req.StepId, b.UserID).Scan(&decidedOther); err != nil {
+			return err
+		}
+		if decidedOther {
+			return module.Conflict("decided_other_step", "You decided another step of this request; someone else decides this one")
+		}
 		status := "rejected"
 		if approve {
 			status = "approved"
@@ -431,7 +440,15 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 		if tag.RowsAffected() != 1 {
 			return stale
 		}
-		// One step per request today: its decision is the request's.
+		// Z-31a (D-21): an approved first step may add HR's second step, as the request's type and
+		// the company's settings ask; the request then waits for it.
+		if approve {
+			var hr *openapi_types.UUID
+			if err := tx.QueryRow(ctx, `SELECT app.approval_add_hr_step($1)`, req.RequestId).Scan(&hr); err != nil {
+				return err
+			}
+		}
+		// A request is decided when a step rejects it or no step is left open.
 		var open bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND status = 'pending')`, req.RequestId).Scan(&open); err != nil {
 			return err

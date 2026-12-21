@@ -156,6 +156,11 @@ function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) 
                     {t.encashOnExit && <div className="text-[12px] text-ac-muted">Encashed on exit</div>}
                     {noticeText(t.noticeDays) && <div className="text-[12px] text-ac-muted">{noticeText(t.noticeDays)}</div>}
                     {t.documentAfterDays != null && <div className="text-[12px] text-ac-muted">Certificate needed beyond {daysLabel(t.documentAfterDays)}</div>}
+                    {t.hrStep && (
+                      <div className="text-[12px] text-ac-muted">
+                        {t.hrStepAboveDays != null ? `HR's second step above ${daysLabel(t.hrStepAboveDays)}` : "HR's second step"}
+                      </div>
+                    )}
                   </td>
                   <td className={tdClass}>
                     <StatusPill status={t.status} />
@@ -203,6 +208,9 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
   // Z-30a1 (D-20 (2), (3)): empty on a new type takes the defaults (earned leave 3 days' notice, sick leave a certificate beyond 2 days).
   const [notice, setNotice] = useState(type ? String(type.noticeDays) : "");
   const [docAfter, setDocAfter] = useState(type?.documentAfterDays ?? "");
+  // Z-31a (D-21): HR's second step, off by default; optionally only above a number of days.
+  const [hrStep, setHrStep] = useState<"off" | "all" | "above">(!type?.hrStep ? "off" : type.hrStepAboveDays != null ? "above" : "all");
+  const [hrAbove, setHrAbove] = useState(type?.hrStepAboveDays ?? "");
   const [status, setStatus] = useState<LeaveType["status"]>(type?.status ?? "active");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -225,7 +233,10 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
       encashOnExit: allowance && encash,
       ...(notice.trim() !== "" ? { noticeDays: Number(notice) } : type ? { noticeDays: 0 } : {}),
       ...(docAfter.trim() !== "" ? { documentAfterDays: docAfter.trim() } : type ? { documentAfterDays: null } : {}),
+      hrStep: hrStep !== "off",
+      hrStepAboveDays: hrStep === "above" ? hrAbove.trim() || null : null,
     };
+    if (hrStep === "above" && !rule.hrStepAboveDays) return setErrors({ hrStepAboveDays: "Enter the days above which HR decides too." });
     if (notice.trim() !== "" && (!/^\d{1,2}$/.test(notice.trim()) || Number(notice) > 90)) return setErrors({ noticeDays: "Enter 0 to 90 days." });
     if (allowance && accrual === "monthly" && !rule.accrualPerMonth) return setErrors({ accrualPerMonth: "Enter the days credited each month." });
     if (allowance && accrual === "yearly_upfront" && isPaid && annualDays == null) return setErrors({ annualDays: "A paid leave type needs its days a year." });
@@ -365,6 +376,29 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
           error={errors.documentAfterDays}
           onChange={(e) => setDocAfter(e.target.value)}
         />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label="HR's second step"
+          value={hrStep}
+          hint="After the approver, an HR holder for all branches decides too. One person never decides both steps."
+          onChange={(e) => setHrStep(e.target.value as "off" | "all" | "above")}
+          options={[
+            { value: "off", label: "Off: the approver decides" },
+            { value: "all", label: "Every request" },
+            { value: "above", label: "Only above a number of days" },
+          ]}
+        />
+        {hrStep === "above" && (
+          <TextField
+            label="Second step above (days)"
+            inputMode="decimal"
+            value={hrAbove}
+            hint="Requests of more days than this go to HR too."
+            error={errors.hrStepAboveDays}
+            onChange={(e) => setHrAbove(e.target.value)}
+          />
+        )}
       </div>
       {type && (
         <SelectField

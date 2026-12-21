@@ -3932,6 +3932,8 @@ LISTS["/api/v1/approval-settings"] = {
   reminderWorkingDays: 2,
   escalationWorkingDays: 5,
   delegationEnabled: true,
+  hrStepWorkFromHome: false,
+  hrStepCorrections: true,
   source: "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
   version: '"1"',
 };

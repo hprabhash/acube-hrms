@@ -93,4 +93,35 @@ describe("leave notice and documents", () => {
     expect(patch.body).toMatchObject({ noticeDays: 1, documentAfterDays: null });
     expect((await screen.findByRole("table", { name: "Leave types" })).textContent).toContain("1 day's notice");
   });
+
+  // Z-31a (D-21): an HR second step on a leave type, optionally only above a number of days.
+  it("sets HR's second step on a type, only above a number of days", async () => {
+    const t = { ...SL, kind: "regular", accrual: "yearly_upfront", annualDays: "12", accrualPerMonth: null, carryForwardCap: null, lapseAtYearEnd: true, encashOnExit: false, status: "active", version: '"1"', noticeDays: 0, documentAfterDays: null, hrStep: false, hrStepAboveDays: null };
+    let types = [t];
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/leave-types/t3" && c.method === "PATCH") {
+        types = [{ ...t, ...(c.body as object), version: '"2"' }];
+        return [200, types[0]];
+      }
+      if (c.url === "/leave-types") return [200, { data: types }];
+      if (c.url === "/leave/settings") return [200, { weeklyOffDays: [6, 7], version: '"1"' }];
+      if (c.url === "/leave/requests") return [200, { data: [], page: { limit: 25, nextCursor: null } }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<LeavePolicy api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Leave types" });
+    await user.click(within(table).getByRole("button", { name: "Edit Sick leave" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit Sick leave" });
+    const step = within(dialog).getByLabelText("HR's second step");
+    expect((step as HTMLSelectElement).value).toBe("off");
+    expect(within(dialog).queryByLabelText("Second step above (days)")).toBeNull();
+    await user.selectOptions(step, "above");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Enter the days above which HR decides too.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Second step above (days)"), "3");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(calls.find((c) => c.method === "PATCH")!.body).toMatchObject({ hrStep: true, hrStepAboveDays: "3" });
+    expect((await screen.findByRole("table", { name: "Leave types" })).textContent).toContain("HR's second step above 3 days");
+  });
 });

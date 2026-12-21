@@ -7718,3 +7718,35 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - vitest leave-accrual.test.tsx: red (no group), then green.
   - Playwright leave-pages "the leave policy tab" asserts the group (12 passed, desktop-light and mobile-light).
 - **Also closes KL-91's last part:** HR's list of everyone's leave (Leave › Policy) shows each request's Short notice and Certificate missing flags and opens its documents. A vitest test failed first and now passes.
+
+## IMP-300: Z-31a, an optional HR second step, off by default; DECIDED
+
+- **Owner decision D-21:**
+  - The second step can be turned on for any leave type, optionally only above N days, for work from home, and for attendance corrections.
+  - It uses the same reminders, escalation and delegation.
+  - One person never decides both steps.
+  - Claims keep their payroll step.
+- **Settings (migration 00172):**
+  - Each leave type has hr_step and hr_step_above_days (a threshold only with the step), set on its form.
+  - approval_settings has hr_step_wfh and hr_step_corrections, set on Admin › Approvals; both are optional on update and unchanged when left out.
+  - All default to off.
+- **Flow:**
+  - When the caller approves a first step, the API calls `app.approval_add_hr_step(request)`, a SECURITY DEFINER owner function. It checks the request type's setting, picks the second step's approver with `app.approval_hr_target`, adds step 2 and sends the notice approval.second_step (in-app and email).
+  - approval_hr_target picks the all-branch holder of the module's manage code, as escalation does. It excludes the requester and anyone who is an approver of, or decided, a step of the request.
+  - The request stays pending until step 2 decides; the requester is told only then.
+  - The API also refuses anyone who decided another step of the request (409 decided_other_step), so a delegate or escalation cannot get round the rule.
+- **Reminders:** app.approval_reminders_run counts a later step's working days from the decision before it, not from the submission. It escalates through approval_hr_target, so a second step is never escalated to its first step's decider.
+- **Provisional choices:**
+  - If no other HR holder exists, the first step's approval decides the request.
+  - Resignations, bank and PAN changes, timesheets and compensatory off stay one step; D-21 names only leave, work from home and corrections.
+- **Tests:**
+  - db 191: red before 00172, then green.
+  - Go TestApprovalHRStep (approvals). It was red before 00172 (500 on the new columns), then green. It covers:
+    - One step by default, and a threshold refused without the step.
+    - Two days not above 2: one step. Three days: the manager approves, HR is told, the employee is not, HR decides.
+    - The second step is not overdue at once, though the request waited 10 days.
+    - The manager cannot decide HR's step (403), nor as HR's delegate (409 decided_other_step).
+    - HR rejects at step 2. Work from home takes the step when the setting is on.
+  - Probes:
+    - Without the add-step call, the request was approved at step 1.
+    - With the old reminders run, the second step was reminded at once.

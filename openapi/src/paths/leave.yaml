@@ -97,6 +97,8 @@ _typeA: &typeA
   encashOnExit: false
   noticeDays: 0
   documentAfterDays: null
+  hrStep: false
+  hrStepAboveDays: null
 _policyValues: &policyValues
   leaveLaw: karnataka_shops_act
   carryForwardCapShopsAct: "45"

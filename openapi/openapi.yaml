@@ -8892,6 +8892,8 @@ paths:
                 reminderWorkingDays: 2
                 escalationWorkingDays: 5
                 delegationEnabled: true
+                hrStepWorkFromHome: false
+                hrStepCorrections: false
                 source: Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)
                 version: '"2026-12-16T05:00:00.000000Z"'
         "401":
@@ -8947,6 +8949,8 @@ paths:
                 reminderWorkingDays: 2
                 escalationWorkingDays: 5
                 delegationEnabled: true
+                hrStepWorkFromHome: false
+                hrStepCorrections: false
                 source: Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)
                 version: '"2026-12-16T05:00:00.000000Z"'
         "401":
@@ -10140,6 +10144,8 @@ paths:
                     encashOnExit: false
                     noticeDays: 0
                     documentAfterDays: null
+                    hrStep: false
+                    hrStepAboveDays: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -10206,6 +10212,8 @@ paths:
                 encashOnExit: false
                 noticeDays: 0
                 documentAfterDays: null
+                hrStep: false
+                hrStepAboveDays: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -10281,6 +10289,8 @@ paths:
                 encashOnExit: false
                 noticeDays: 0
                 documentAfterDays: null
+                hrStep: false
+                hrStepAboveDays: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -43033,9 +43043,17 @@ components:
         - reminderWorkingDays
         - escalationWorkingDays
         - delegationEnabled
+        - hrStepWorkFromHome
+        - hrStepCorrections
         - source
         - version
       properties:
+        hrStepWorkFromHome:
+          type: boolean
+          description: Z-31a (D-21) an HR second step for work-from-home requests; off by default.
+        hrStepCorrections:
+          type: boolean
+          description: Z-31a (D-21) an HR second step for attendance corrections; off by default.
         reminderWorkingDays:
           type: integer
           minimum: 0
@@ -43072,6 +43090,12 @@ components:
           maximum: 60
         delegationEnabled:
           type: boolean
+        hrStepWorkFromHome:
+          type: boolean
+          description: Z-31a (D-21) an HR second step for work-from-home requests; left out, unchanged.
+        hrStepCorrections:
+          type: boolean
+          description: Z-31a (D-21) an HR second step for attendance corrections; left out, unchanged.
     ApprovalDelegation:
       type: object
       required:
@@ -43882,6 +43906,8 @@ components:
         - encashOnExit
         - noticeDays
         - documentAfterDays
+        - hrStep
+        - hrStepAboveDays
       properties:
         id:
           type: string
@@ -43931,6 +43957,14 @@ components:
           description: Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
         documentAfterDays:
           description: A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
+        hrStep:
+          type: boolean
+          description: "Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps."
+        hrStepAboveDays:
+          description: With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
           oneOf:
             - $ref: "#/components/schemas/Days"
             - type: "null"
@@ -43990,6 +44024,14 @@ components:
           oneOf:
             - $ref: "#/components/schemas/Days"
             - type: "null"
+        hrStep:
+          type: boolean
+          description: "Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off when left out. Nobody decides both steps."
+        hrStepAboveDays:
+          description: With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
     LeaveTypePatch:
       type: object
       additionalProperties: false
@@ -44027,6 +44069,14 @@ components:
           description: Calendar days of notice before the leave starts (Z-30a1; D-20 (3)). A request with less is flagged short notice, never refused. 0 for none.
         documentAfterDays:
           description: A request of more days than this needs a document, such as a medical certificate (Z-30a1; D-20 (2)). It is still accepted; the approver sees the document missing. Null for never.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
+        hrStep:
+          type: boolean
+          description: "Z-31a (D-21): after the approver, an all-branch HR holder decides as a second step; off by default. Nobody decides both steps."
+        hrStepAboveDays:
+          description: With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
           oneOf:
             - $ref: "#/components/schemas/Days"
             - type: "null"
