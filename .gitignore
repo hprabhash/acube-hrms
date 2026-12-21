@@ -46,3 +46,11 @@ yarn-error.log*
 
 # Python bytecode (db/scripts/test_data_dictionary.py)
 __pycache__/
+
+# Terraform (infra/aws): local state, providers and filled-in variables are never committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+backend.hcl

@@ -1,0 +1,9 @@
+# Copy to the repository root as .dockerignore when building images.
+**/node_modules
+**/.next
+**/test-results*
+**/playwright-report*
+.git
+.claude
+.project/implementation/evidence
+*.tfstate

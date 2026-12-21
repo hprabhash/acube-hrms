@@ -1,0 +1,100 @@
+# Build and deploy to AWS (Z-55, D-35). PREPARED ONLY: it has never run.
+#
+# Rules this workflow keeps:
+#   * It never runs by itself: manual dispatch only, and each run waits for a reviewer on the
+#     GitHub environment it targets (set "Required reviewers" on staging and production before use).
+#     Production deploys need the owner's explicit authorisation (AGENTS.md).
+#   * No long-lived AWS keys: the job exchanges GitHub's OIDC token for a short-lived role
+#     (ACUBE_DEPLOY_ROLE_ARN, an environment variable, not a secret) with the runner's own aws CLI.
+#   * The only action is checkout, pinned to the same full SHA as security.yml.
+#   * Images are built once per commit, tagged with it, pushed to immutable ECR repositories; the
+#     migration task runs before the services are updated (ADR-005, expand and contract).
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "staging or production"
+        required: true
+        type: choice
+        options: [staging, production]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment: ${{ inputs.environment }}
+    timeout-minutes: 60
+    env:
+      AWS_REGION: ap-south-1
+      NAME: acube-${{ inputs.environment }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Assume the deploy role (OIDC)
+        env:
+          ROLE: ${{ vars.ACUBE_DEPLOY_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          token=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          creds=$(aws sts assume-role-with-web-identity --role-arn "$ROLE" --role-session-name "deploy-$GITHUB_RUN_ID" \
+            --web-identity-token "$token" --duration-seconds 3600 --query Credentials --output json)
+          for k in AccessKeyId:AWS_ACCESS_KEY_ID SecretAccessKey:AWS_SECRET_ACCESS_KEY SessionToken:AWS_SESSION_TOKEN; do
+            v=$(jq -r ".${k%%:*}" <<<"$creds"); echo "::add-mask::$v"; echo "${k##*:}=$v" >> "$GITHUB_ENV"
+          done
+
+      - name: Build and push images
+        run: |
+          set -euo pipefail
+          account=$(aws sts get-caller-identity --query Account --output text)
+          registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$registry"
+          docker buildx create --use
+          cp ops/docker/.dockerignore.example .dockerignore
+          for image in api migrate web; do
+            docker buildx build --platform linux/arm64 -f "ops/docker/$image.Dockerfile" \
+              -t "$registry/$NAME/$image:$TAG" --push .
+          done
+          docker buildx build --platform linux/amd64 -f ops/docker/clamav.Dockerfile -t "$registry/$NAME/clamav:$TAG" --push .
+
+      - name: Migrate
+        run: |
+          set -euo pipefail
+          subnets=$(aws ec2 describe-subnets --filters "Name=tag:Name,Values=$NAME-private-*" --query 'Subnets[].SubnetId' --output text | tr '\t' ',')
+          sg=$(aws ec2 describe-security-groups --filters "Name=group-name,Values=$NAME-worker" --query 'SecurityGroups[0].GroupId' --output text)
+          # A new revision of the migration task with this commit's image; the services keep theirs
+          # until Terraform applies the new tag after the migration succeeds.
+          account=$(aws sts get-caller-identity --query Account --output text)
+          image="$account.dkr.ecr.$AWS_REGION.amazonaws.com/$NAME/migrate:$TAG"
+          aws ecs describe-task-definition --task-definition "$NAME-migrate" --query taskDefinition --output json \
+            | jq --arg image "$image" '.containerDefinitions[0].image = $image
+                | {family, taskRoleArn, executionRoleArn, networkMode, containerDefinitions, requiresCompatibilities, cpu, memory, runtimePlatform}' > migrate.json
+          revision=$(aws ecs register-task-definition --cli-input-json file://migrate.json --query 'taskDefinition.taskDefinitionArn' --output text)
+          arn=$(aws ecs run-task --cluster "$NAME" --launch-type FARGATE --task-definition "$revision" \
+            --network-configuration "awsvpcConfiguration={subnets=[$subnets],securityGroups=[$sg],assignPublicIp=DISABLED}" \
+            --overrides "{\"containerOverrides\":[{\"name\":\"migrate\",\"command\":[\"up\"]}]}" \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "$NAME" --tasks "$arn"
+          code=$(aws ecs describe-tasks --cluster "$NAME" --tasks "$arn" --query 'tasks[0].containers[0].exitCode' --output text)
+          test "$code" = "0" || { echo "migration failed with exit code $code"; exit 1; }
+
+      - name: Deploy
+        run: |
+          set -euo pipefail
+          echo "Apply infra/aws with image_tag=$TAG (terraform apply), then wait for the services:"
+          echo "the image tag is a Terraform variable, so the services change only through a reviewed plan."
+          for svc in api worker clamav web; do
+            aws ecs wait services-stable --cluster "$NAME" --services "$svc"
+          done

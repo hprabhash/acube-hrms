@@ -1,0 +1,9 @@
+# Copy to staging.tfvars (not committed) and fill in. Never real personal data in staging.
+environment     = "staging"
+domain_name     = "hrms-staging.example.in"
+certificate_arn = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000"
+email_domain    = "mail.example.in"
+image_tag       = "0000000"
+alarm_email     = "oncall@example.in"
+api_count       = 1
+web_count       = 1

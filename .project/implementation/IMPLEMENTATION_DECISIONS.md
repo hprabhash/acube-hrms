@@ -7032,3 +7032,23 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db 169 (red before 00147).
   - Go TestAnnouncements: not due, due once, the audience counted, not the author.
 - **KL-108's remaining items.** Bounce states come with Z-55 (SES). Two remain open: a welcome email to a joiner without a sign-in, and the company-wide in-app switch.
+
+## IMP-268: Z-55a, AWS Mumbai infrastructure-as-code, images, deploy workflow, runbook and cost estimate, prepared only (D-35); DECIDED
+
+- **Built.** Nothing was applied, created, bought or deployed.
+  - **`infra/aws` (Terraform).** A VPC over 2 zones with private containers and database, an ALB with WAF and TLS 1.3/1.2, ECS Fargate services (web, api, worker as `api worker`, clamav), RDS PostgreSQL, S3, SES, KMS, Secrets Manager (empty secrets; the operator sets the values), CloudWatch logs and alarms, and a one-off migrate task.
+    - RDS is Multi-AZ in production, encrypted, private, with 14-day point-in-time recovery.
+    - S3 is private, KMS-encrypted, versioned, TLS only, and expires old versions after 30 days.
+    - SES has DKIM, a TLS-required configuration set, and bounce and complaint suppression.
+    - The region is validated to `ap-south-1`.
+  - **`ops/docker`.** Distroless non-root images for api, migrate (goose) and web (Next standalone, enabled with `ACUBE_NEXT_STANDALONE=1`, which leaves local builds unchanged), plus clamav.
+  - **`.github/workflows/deploy.yml`.** Manual dispatch only, behind a GitHub environment with reviewers, using OIDC through the runner's own aws CLI; the only action is the already-pinned checkout. It builds and pushes images once per commit, then runs the migration with this commit's image before Terraform moves the services.
+  - **Runbook and cost estimate.** `docs/operations/AWS_DEPLOYMENT_RUNBOOK.md` and `docs/operations/AWS_COST_ESTIMATE.md`.
+    - **Cost:** the layout as written comes to roughly USD 315–440 a month, which is above D-35's rough 200–300. The estimate lists the options to bring it within budget. These are the owner's choice.
+    - **Status of the figures:** rough approximations, to be re-priced in the AWS Pricing Calculator before set-up.
+  - **.gitignore.** Terraform state, filled-in tfvars and backend.hcl are never committed.
+- **Not verified here.**
+  - `terraform validate` was not run: no Terraform CLI is installed.
+  - `docker build` was not run: Docker Desktop is not running.
+  - Installing or starting either needs the owner's approval, so both are recorded as open checks in the runbook.
+- **Z-55b (Go, next).** The application adapters the task definitions name: S3 storage (`ACUBE_STORAGE_PROVIDER=s3`), the ClamAV scanner (`ACUBE_CLAMAV_ADDR`) and the mailer key from `ACUBE_MAILER_PRIVATE_KEY_PEM`. Also the sweeper for S3 (KL-171) and S3 CORS for direct uploads.
