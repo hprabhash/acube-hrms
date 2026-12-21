@@ -50,6 +50,16 @@ test("the approvals inbox", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Reject request" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reject.png` });
+  await page.keyboard.press("Escape");
+  // Z-31b (D-21): bulk approval with one confirmation; Meena's leave lacks its certificate, so only
+  // the other request is selectable.
+  await expect(list.getByRole("checkbox")).toHaveCount(1);
+  await expect(page.getByText("Leave with a missing certificate is decided on its own.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Select all" }).check();
+  await page.getByRole("button", { name: "Approve 1 selected" }).click();
+  await expect(page.getByRole("dialog", { name: "Approve 1 request" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-bulk-approve.png` });
 });
 
 test("leave policy", async ({ page }, info) => {

@@ -871,3 +871,12 @@ func (h *Handlers) AdjustLeaveBalance(ctx context.Context, req api.AdjustLeaveBa
 	return api.AdjustLeaveBalance201JSONResponse{Body: a, Headers: api.AdjustLeaveBalance201ResponseHeaders{
 		Location: module.Location("/employees/%s/leave/adjustments", req.EmployeeId)}}, nil
 }
+
+// CertificateMissing reports whether the leave request behind an approval request needs a document
+// and has none, so it is never decided in bulk (Z-31b; D-21).
+func CertificateMissing(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) (bool, error) {
+	var missing bool
+	err := tx.QueryRow(ctx, `SELECT coalesce(bool_or(r.document_required AND NOT EXISTS (SELECT 1 FROM leave_request_files x
+		WHERE x.tenant_id = r.tenant_id AND x.leave_request_id = r.id)), false) FROM leave_requests r WHERE r.approval_request_id = $1`, approvalRequest).Scan(&missing)
+	return missing, err
+}

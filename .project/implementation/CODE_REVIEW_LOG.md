@@ -1520,3 +1520,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Why a function adds the step:** step 2 is added by a definer function, not the API. approval_steps' insert policy lets only the requester insert, and the second approver must be chosen among users acube_app cannot list. The function acts only right after the caller approved step 1, with nothing else open and no step 2 yet, so it cannot be used to add steps at will.
 - **Found while testing and fixed:** the reminders run counted every step from the submission, so a second step added after a slow first step was overdue at once. It now counts from the previous decision; the probe confirms it.
 - **Remaining:** the inbox shows the steps and their deciders. My leave still shows "Pending" until the last step, with no "waiting for HR" stage; this is recorded in KL-92's note.
+
+## Z-31b: bulk decisions (IMP-301), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Design:** the bulk decision runs each item through the same `decide` as the single decision, so authorization (approver, escalation, delegation), the subject lock order, the second step (Z-31a), settling and notices cannot drift between the two paths.
+- **Transactions:** one per item, so items succeed or fail independently. The server, not the page, enforces which items may go in bulk.
+- **Known limit:** an unexpected (non-problem) error on one item answers 500 after earlier items were committed. The page reloads the inbox, so what remains is visible; recorded in IMP-301.
+- **Contract:** the audit annotation must be bare names. "approval.step_decided (one per decided item)" failed check-audit-actions and was fixed.

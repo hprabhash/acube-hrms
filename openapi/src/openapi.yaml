@@ -291,6 +291,8 @@ paths:
     $ref: paths/approvals.yaml#/approval-request
   /approvals/requests/{requestId}/steps/{stepId}/decision:
     $ref: paths/approvals.yaml#/approval-step-decision
+  /approvals/bulk-decision:
+    $ref: paths/approvals.yaml#/approval-bulk-decision
   /approval-settings:
     $ref: paths/approvals.yaml#/approval-settings
   /me/approval-delegations:

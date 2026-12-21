@@ -320,6 +320,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/approvals/bulk-decision": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve or reject several steps at once
+         * @description Z-31a (owner decision D-21): one confirmation decides up to 50 pending steps of leave, work from home, timesheet weeks and attendance corrections, as decideApprovalStep would one by one: each in its own transaction, each audited separately (approval.step_decided, with bulk true), each told to its requester. A bulk rejection needs a reason, given to each request. Never in bulk: any other request type (bank and PAN changes, claims, resignations, compensatory off; code not_bulk) and leave with a missing certificate (certificate_missing). One item refused or failed never stops the others; each item's outcome is returned.
+         */
+        readonly post: operations["decideApprovalsInBulk"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/approvals/inbox": {
         readonly parameters: {
             readonly query?: never;
@@ -9706,6 +9726,31 @@ export type components = {
              */
             readonly appraiserEmployeeId: string;
         };
+        readonly ApprovalBulkDecision: {
+            /** @description Needed to reject; given to each request. */
+            readonly comment?: string;
+            /** @enum {string} */
+            readonly decision: "approve" | "reject";
+            readonly items: readonly {
+                /** Format: uuid */
+                readonly requestId: string;
+                /** Format: uuid */
+                readonly stepId: string;
+            }[];
+        };
+        readonly ApprovalBulkResult: {
+            readonly data: readonly {
+                /** @description Why an item was refused: not_bulk, certificate_missing, already_decided, decided_other_step, forbidden, not_found, or another decision problem's code. */
+                readonly code: string | null;
+                readonly message: string | null;
+                /** @enum {string} */
+                readonly outcome: "decided" | "refused";
+                /** Format: uuid */
+                readonly requestId: string;
+                /** Format: uuid */
+                readonly stepId: string;
+            }[];
+        };
         readonly ApprovalDecision: {
             readonly comment?: string;
             /** @enum {string} */
@@ -18709,6 +18754,60 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly decideApprovalsInBulk: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "decision": "approve",
+                 *       "items": [
+                 *         {
+                 *           "requestId": "00000000-0000-7000-8000-0000000000ca",
+                 *           "stepId": "00000000-0000-7000-8000-0000000000cd"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ApprovalBulkDecision"];
+            };
+        };
+        readonly responses: {
+            /** @description Each item's outcome, in the order sent. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "requestId": "00000000-0000-7000-8000-0000000000ca",
+                     *           "stepId": "00000000-0000-7000-8000-0000000000cd",
+                     *           "outcome": "decided",
+                     *           "code": null,
+                     *           "message": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ApprovalBulkResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

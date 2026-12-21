@@ -38,9 +38,10 @@ type Handlers struct{ module.Base }
 
 type problem struct{ module.Problem }
 
-func (x problem) VisitListApprovalInboxResponse(w http.ResponseWriter) error  { return x.Write(w) }
-func (x problem) VisitGetApprovalRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitDecideApprovalStepResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListApprovalInboxResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetApprovalRequestResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitDecideApprovalStepResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error { return x.Write(w) }
 
 func answer(ctx context.Context, err error) (problem, bool, error) {
 	p, ok, err := module.Respond(ctx, err)
@@ -351,130 +352,211 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 	}
 	var r api.ApprovalRequest
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		var comment *string
-		if req.Body.Comment != nil {
-			if s := strings.TrimSpace(*req.Body.Comment); s != "" {
-				if len([]rune(s)) > 2000 {
-					return module.Invalid("/comment", "invalid", "Keep the comment to 2,000 characters.")
-				}
-				comment = &s
-			}
-		}
-		approve := req.Body.Decision == api.Approve
-		if !approve && comment == nil {
-			return module.Invalid("/comment", "required", "Say why you are rejecting the request.")
-		}
-		var requester, approver openapi_types.UUID
-		var reqType, reqStatus, stepStatus string
-		err := tx.QueryRow(ctx, `SELECT r.requested_by_user_id, r.request_type, r.status, s.approver_user_id, s.status
-			FROM approval_requests r JOIN approval_steps s ON s.tenant_id = r.tenant_id AND s.approval_request_id = r.id
-			WHERE r.id = $1 AND s.id = $2`, req.RequestId, req.StepId).Scan(&requester, &reqType, &reqStatus, &approver, &stepStatus)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return module.NotFound()
-		}
+		comment, err := decisionComment(req.Body.Comment, req.Body.Decision == api.ApprovalDecisionDecisionApprove)
 		if err != nil {
 			return err
 		}
-		// IMP-158: the step's approver, the HR holder it was escalated to, or the approver's delegate
-		// today (never a bank or PAN change) may decide it; never the requester (APR-006).
-		var role *string
-		if err := tx.QueryRow(ctx, `SELECT app.approval_step_role($1)`, req.StepId).Scan(&role); err != nil {
+		if err := decide(ctx, tx, b, req.RequestId, req.StepId, req.Body.Decision == api.ApprovalDecisionDecisionApprove, comment, req.Body.LastWorkingDay, false); err != nil {
 			return err
 		}
-		if requester.String() == b.UserID || role == nil {
-			return module.Refuse(httpx.Forbidden())
-		}
-		// An escalation goes to a holder of the module's manage code; the approver and a delegate
-		// decide approvals (a leave.manage holder named as the fallback approver may decide leave too).
-		if *role != "escalated" {
-			if err := module.Need(ctx, tx, "approvals.decide"); err != nil {
-				if err2 := module.Need(ctx, tx, "leave.manage"); err2 != nil {
-					return err
-				}
+		r, err = readRequest(ctx, tx, req.RequestId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.DecideApprovalStep200JSONResponse{Body: r}, nil
+}
+
+// decisionComment checks a decision's comment: at most 2,000 characters, and needed to reject.
+func decisionComment(c *string, approve bool) (*string, error) {
+	var comment *string
+	if c != nil {
+		if s := strings.TrimSpace(*c); s != "" {
+			if len([]rune(s)) > 2000 {
+				return nil, module.Invalid("/comment", "invalid", "Keep the comment to 2,000 characters.")
 			}
+			comment = &s
 		}
-		// A resignation's manager step (IMP-124) is accepted, never rejected, perhaps with another
-		// last working day; no other request takes a day.
-		var lwd *time.Time
-		if req.Body.LastWorkingDay != nil {
-			if reqType != exits.RequestType {
-				return module.Invalid("/lastWorkingDay", "not_applicable", "Only a resignation takes a last working day.")
-			}
-			d := req.Body.LastWorkingDay.Time
-			if err := exits.CheckLastWorkingDay(ctx, tx, d); err != nil {
+	}
+	if !approve && comment == nil {
+		return nil, module.Invalid("/comment", "required", "Say why you are rejecting the request.")
+	}
+	return comment, nil
+}
+
+// bulkTypes are the request types decided in bulk (Z-31b; D-21).
+var bulkTypes = map[string]bool{leave.RequestType: true, leave.WFHRequestType: true, timesheets.RequestType: true, attendance.RequestType: true}
+
+// decide decides one step as the caller, for the single and the bulk decision. In bulk (Z-31b) it
+// refuses other request types and leave with a missing certificate, and audits with bulk true.
+func decide(ctx context.Context, tx db.Tx, b db.Binding, requestID, stepID openapi_types.UUID, approve bool, comment *string,
+	lastWorkingDay *openapi_types.Date, bulk bool,
+) error {
+	var requester, approver openapi_types.UUID
+	var reqType, reqStatus, stepStatus string
+	err := tx.QueryRow(ctx, `SELECT r.requested_by_user_id, r.request_type, r.status, s.approver_user_id, s.status
+		FROM approval_requests r JOIN approval_steps s ON s.tenant_id = r.tenant_id AND s.approval_request_id = r.id
+		WHERE r.id = $1 AND s.id = $2`, requestID, stepID).Scan(&requester, &reqType, &reqStatus, &approver, &stepStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return module.NotFound()
+	}
+	if err != nil {
+		return err
+	}
+	// IMP-158: the step's approver, the HR holder it was escalated to, or the approver's delegate
+	// today (never a bank or PAN change) may decide it; never the requester (APR-006).
+	var role *string
+	if err := tx.QueryRow(ctx, `SELECT app.approval_step_role($1)`, stepID).Scan(&role); err != nil {
+		return err
+	}
+	if requester.String() == b.UserID || role == nil {
+		return module.Refuse(httpx.Forbidden())
+	}
+	// An escalation goes to a holder of the module's manage code; the approver and a delegate
+	// decide approvals (a leave.manage holder named as the fallback approver may decide leave too).
+	if *role != "escalated" {
+		if err := module.Need(ctx, tx, "approvals.decide"); err != nil {
+			if err2 := module.Need(ctx, tx, "leave.manage"); err2 != nil {
 				return err
 			}
-			lwd = &d
 		}
-		if reqType == exits.RequestType && !approve {
-			return module.Invalid("/decision", "not_rejectable", "A resignation is accepted, not rejected; propose another last working day instead.")
+	}
+	// A resignation's manager step (IMP-124) is accepted, never rejected, perhaps with another
+	// last working day; no other request takes a day.
+	var lwd *time.Time
+	if lastWorkingDay != nil {
+		if reqType != exits.RequestType {
+			return module.Invalid("/lastWorkingDay", "not_applicable", "Only a resignation takes a last working day.")
 		}
-		// Lock the subject first, in the order cancelling uses (leave request, then approval
-		// rows), so a cancel and a decision never deadlock (review CL-S10-1 #4).
-		if err := lockSubject(ctx, tx, reqType, req.RequestId); err != nil {
+		d := lastWorkingDay.Time
+		if err := exits.CheckLastWorkingDay(ctx, tx, d); err != nil {
 			return err
 		}
-		if stepStatus != "pending" || reqStatus != "pending" {
-			return module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
-		}
-		// Z-31a (D-21): one person never decides two steps of a request, whatever their role.
-		var decidedOther bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND id <> $2 AND decided_by_user_id = $3)`,
-			req.RequestId, req.StepId, b.UserID).Scan(&decidedOther); err != nil {
+		lwd = &d
+	}
+	if reqType == exits.RequestType && !approve {
+		return module.Invalid("/decision", "not_rejectable", "A resignation is accepted, not rejected; propose another last working day instead.")
+	}
+	// Z-31b (D-21): in bulk only leave, work from home, timesheet weeks and corrections; never
+	// bank or PAN changes, claims, resignations or compensatory off.
+	if bulk && !bulkTypes[reqType] {
+		return module.Conflict("not_bulk", "This kind of request is decided one at a time")
+	}
+	// Lock the subject first, in the order cancelling uses (leave request, then approval
+	// rows), so a cancel and a decision never deadlock (review CL-S10-1 #4).
+	if err := lockSubject(ctx, tx, reqType, requestID); err != nil {
+		return err
+	}
+	if stepStatus != "pending" || reqStatus != "pending" {
+		return module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
+	}
+	// Z-31b (D-21): leave with a missing certificate is never decided in bulk.
+	if bulk && reqType == leave.RequestType {
+		missing, err := leave.CertificateMissing(ctx, tx, requestID)
+		if err != nil {
 			return err
 		}
-		if decidedOther {
-			return module.Conflict("decided_other_step", "You decided another step of this request; someone else decides this one")
+		if missing {
+			return module.Conflict("certificate_missing", "The certificate is missing; open the request to decide it")
 		}
-		status := "rejected"
-		if approve {
-			status = "approved"
+	}
+	// Z-31a (D-21): one person never decides two steps of a request, whatever their role.
+	var decidedOther bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND id <> $2 AND decided_by_user_id = $3)`,
+		requestID, stepID, b.UserID).Scan(&decidedOther); err != nil {
+		return err
+	}
+	if decidedOther {
+		return module.Conflict("decided_other_step", "You decided another step of this request; someone else decides this one")
+	}
+	status := "rejected"
+	if approve {
+		status = "approved"
+	}
+	// The pending guards make a concurrent decision or withdrawal a conflict, not a double decision.
+	stale := module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
+	tag, err := tx.Exec(ctx, `UPDATE approval_steps SET status = $2, decided_by_user_id = $3, decided_at = now(), comment = $4 WHERE id = $1 AND status = 'pending'`,
+		stepID, status, b.UserID, comment)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return stale
+	}
+	// Z-31a (D-21): an approved first step may add HR's second step, as the request's type and
+	// the company's settings ask; the request then waits for it.
+	if approve {
+		var hr *openapi_types.UUID
+		if err := tx.QueryRow(ctx, `SELECT app.approval_add_hr_step($1)`, requestID).Scan(&hr); err != nil {
+			return err
 		}
-		// The pending guards make a concurrent decision or withdrawal a conflict, not a double decision.
-		stale := module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
-		tag, err := tx.Exec(ctx, `UPDATE approval_steps SET status = $2, decided_by_user_id = $3, decided_at = now(), comment = $4 WHERE id = $1 AND status = 'pending'`,
-			req.StepId, status, b.UserID, comment)
+	}
+	// A request is decided when a step rejects it or no step is left open.
+	var open bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND status = 'pending')`, requestID).Scan(&open); err != nil {
+		return err
+	}
+	if !approve || !open {
+		tag, err := tx.Exec(ctx, `UPDATE approval_requests SET status = $2, decided_at = now() WHERE id = $1 AND status = 'pending'`, requestID, status)
 		if err != nil {
 			return err
 		}
 		if tag.RowsAffected() != 1 {
 			return stale
 		}
-		// Z-31a (D-21): an approved first step may add HR's second step, as the request's type and
-		// the company's settings ask; the request then waits for it.
-		if approve {
-			var hr *openapi_types.UUID
-			if err := tx.QueryRow(ctx, `SELECT app.approval_add_hr_step($1)`, req.RequestId).Scan(&hr); err != nil {
-				return err
-			}
-		}
-		// A request is decided when a step rejects it or no step is left open.
-		var open bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND status = 'pending')`, req.RequestId).Scan(&open); err != nil {
+		if err := settleSubject(ctx, tx, b, reqType, requestID, approve, comment, lwd); err != nil {
 			return err
 		}
-		if !approve || !open {
-			tag, err := tx.Exec(ctx, `UPDATE approval_requests SET status = $2, decided_at = now() WHERE id = $1 AND status = 'pending'`, req.RequestId, status)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() != 1 {
-				return stale
-			}
-			if err := settleSubject(ctx, tx, b, reqType, req.RequestId, approve, comment, lwd); err != nil {
-				return err
-			}
-			if err := notifyDecision(ctx, tx, reqType, req.RequestId, requester.String(), approve); err != nil {
-				return err
-			}
-		}
-		if r, err = readRequest(ctx, tx, req.RequestId); err != nil {
+		if err := notifyDecision(ctx, tx, reqType, requestID, requester.String(), approve); err != nil {
 			return err
 		}
-		return db.RecordAudit(ctx, tx, b, "approval.step_decided", "approval_request", req.RequestId.String(), httpx.RequestIDFrom(ctx))
-	})
-	if p, ok, err := answer(ctx, err); ok || err != nil {
+	}
+	if bulk {
+		return db.RecordAuditDetails(ctx, tx, b, "approval.step_decided", "approval_request", requestID.String(), httpx.RequestIDFrom(ctx), map[string]string{"bulk": "true"})
+	}
+	return db.RecordAudit(ctx, tx, b, "approval.step_decided", "approval_request", requestID.String(), httpx.RequestIDFrom(ctx))
+}
+
+// DecideApprovalsInBulk decides up to 50 steps with one decision (Z-31b; D-21): each in its own
+// transaction, so one refusal never stops the others, and each audited and told separately.
+func (h *Handlers) DecideApprovalsInBulk(ctx context.Context, req api.DecideApprovalsInBulkRequestObject) (api.DecideApprovalsInBulkResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("approvals: no body")
+	}
+	approve := req.Body.Decision == api.ApprovalBulkDecisionDecisionApprove
+	comment, err := decisionComment(req.Body.Comment, approve)
+	if err != nil {
+		p, _, err := answer(ctx, err)
 		return p, err
 	}
-	return api.DecideApprovalStep200JSONResponse{Body: r}, nil
+	var out api.ApprovalBulkResult
+	out.Data = make([]struct {
+		Code      *string                           `json:"code"`
+		Message   *string                           `json:"message"`
+		Outcome   api.ApprovalBulkResultDataOutcome `json:"outcome"`
+		RequestId openapi_types.UUID                `json:"requestId"`
+		StepId    openapi_types.UUID                `json:"stepId"`
+	}, len(req.Body.Items))
+	for i, it := range req.Body.Items {
+		o := &out.Data[i]
+		o.RequestId, o.StepId, o.Outcome = it.RequestId, it.StepId, api.Decided
+		err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+			return decide(ctx, tx, b, it.RequestId, it.StepId, approve, comment, nil, true)
+		})
+		if err == nil {
+			continue
+		}
+		p, ok, err := module.Respond(ctx, err)
+		if !ok {
+			// Items before this one are decided and stay so; the caller sees the failure and reloads.
+			return nil, err
+		}
+		msg := p.P.Title
+		if len(p.P.Errors) > 0 {
+			msg = p.P.Errors[0].Message
+		}
+		o.Outcome, o.Code, o.Message = api.Refused, module.Ptr(p.P.Code), module.Ptr(msg)
+	}
+	return api.DecideApprovalsInBulk200JSONResponse{Body: out}, nil
 }

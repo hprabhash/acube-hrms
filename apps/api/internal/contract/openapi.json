@@ -12975,6 +12975,97 @@
     }
    }
   },
+  "/approvals/bulk-decision": {
+   "post": {
+    "operationId": "decideApprovalsInBulk",
+    "tags": [
+     "Approvals"
+    ],
+    "summary": "Approve or reject several steps at once",
+    "description": "Z-31a (owner decision D-21): one confirmation decides up to 50 pending steps of leave, work from home, timesheet weeks and attendance corrections, as decideApprovalStep would one by one: each in its own transaction, each audited separately (approval.step_decided, with bulk true), each told to its requester. A bulk rejection needs a reason, given to each request. Never in bulk: any other request type (bank and PAN changes, claims, resignations, compensatory off; code not_bulk) and leave with a missing certificate (certificate_missing). One item refused or failed never stops the others; each item's outcome is returned.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "approvals.decide",
+     "scopes": [
+      "team",
+      "project",
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "As decideApprovalStep, for each item."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "approval.step_decided",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApprovalBulkDecision"
+       },
+       "example": {
+        "decision": "approve",
+        "items": [
+         {
+          "requestId": "00000000-0000-7000-8000-0000000000ca",
+          "stepId": "00000000-0000-7000-8000-0000000000cd"
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Each item's outcome, in the order sent.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApprovalBulkResult"
+        },
+        "example": {
+         "data": [
+          {
+           "requestId": "00000000-0000-7000-8000-0000000000ca",
+           "stepId": "00000000-0000-7000-8000-0000000000cd",
+           "outcome": "decided",
+           "code": null,
+           "message": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/approval-settings": {
    "get": {
     "operationId": "getApprovalSettings",
@@ -61094,6 +61185,110 @@
       "type": "string",
       "format": "date",
       "description": "For a resignation's manager step (exit.resignation; IMP-124) only: the last working day the approver proposes instead of the one asked for, from today to a year ahead (422 /lastWorkingDay; also for any other request type). A resignation is accepted, never rejected (422 /decision)."
+     }
+    }
+   },
+   "ApprovalBulkDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "decision",
+     "items"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "approve",
+       "reject"
+      ]
+     },
+     "comment": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Needed to reject; given to each request."
+     },
+     "items": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "requestId",
+        "stepId"
+       ],
+       "properties": {
+        "requestId": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "stepId": {
+         "type": "string",
+         "format": "uuid"
+        }
+       }
+      }
+     }
+    }
+   },
+   "ApprovalBulkResult": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "requestId",
+        "stepId",
+        "outcome",
+        "code",
+        "message"
+       ],
+       "properties": {
+        "requestId": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "stepId": {
+         "type": "string",
+         "format": "uuid"
+        },
+        "outcome": {
+         "type": "string",
+         "enum": [
+          "decided",
+          "refused"
+         ]
+        },
+        "code": {
+         "description": "Why an item was refused: not_bulk, certificate_missing, already_decided, decided_other_step, forbidden, not_found, or another decision problem's code.",
+         "oneOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "message": {
+         "oneOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        }
+       }
+      }
      }
     }
    },

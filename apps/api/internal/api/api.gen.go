@@ -309,18 +309,54 @@ func (e AppraisalStage) Valid() bool {
 	}
 }
 
+// Defines values for ApprovalBulkDecisionDecision.
+const (
+	ApprovalBulkDecisionDecisionApprove ApprovalBulkDecisionDecision = "approve"
+	ApprovalBulkDecisionDecisionReject  ApprovalBulkDecisionDecision = "reject"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalBulkDecisionDecision enum.
+func (e ApprovalBulkDecisionDecision) Valid() bool {
+	switch e {
+	case ApprovalBulkDecisionDecisionApprove:
+		return true
+	case ApprovalBulkDecisionDecisionReject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ApprovalBulkResultDataOutcome.
+const (
+	Decided ApprovalBulkResultDataOutcome = "decided"
+	Refused ApprovalBulkResultDataOutcome = "refused"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalBulkResultDataOutcome enum.
+func (e ApprovalBulkResultDataOutcome) Valid() bool {
+	switch e {
+	case Decided:
+		return true
+	case Refused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ApprovalDecisionDecision.
 const (
-	Approve ApprovalDecisionDecision = "approve"
-	Reject  ApprovalDecisionDecision = "reject"
+	ApprovalDecisionDecisionApprove ApprovalDecisionDecision = "approve"
+	ApprovalDecisionDecisionReject  ApprovalDecisionDecision = "reject"
 )
 
 // Valid indicates whether the value is a known member of the ApprovalDecisionDecision enum.
 func (e ApprovalDecisionDecision) Valid() bool {
 	switch e {
-	case Approve:
+	case ApprovalDecisionDecisionApprove:
 		return true
-	case Reject:
+	case ApprovalDecisionDecisionReject:
 		return true
 	default:
 		return false
@@ -6257,6 +6293,35 @@ type AppraiserInput struct {
 	// AppraiserEmployeeId Someone in post of the company, not the employee (422 /appraiserEmployeeId).
 	AppraiserEmployeeId openapi_types.UUID `json:"appraiserEmployeeId"`
 }
+
+// ApprovalBulkDecision defines model for ApprovalBulkDecision.
+type ApprovalBulkDecision struct {
+	// Comment Needed to reject; given to each request.
+	Comment  *string                      `json:"comment,omitempty"`
+	Decision ApprovalBulkDecisionDecision `json:"decision"`
+	Items    []struct {
+		RequestId openapi_types.UUID `json:"requestId"`
+		StepId    openapi_types.UUID `json:"stepId"`
+	} `json:"items"`
+}
+
+// ApprovalBulkDecisionDecision defines model for ApprovalBulkDecision.Decision.
+type ApprovalBulkDecisionDecision string
+
+// ApprovalBulkResult defines model for ApprovalBulkResult.
+type ApprovalBulkResult struct {
+	Data []struct {
+		// Code Why an item was refused: not_bulk, certificate_missing, already_decided, decided_other_step, forbidden, not_found, or another decision problem's code.
+		Code      *string                       `json:"code"`
+		Message   *string                       `json:"message"`
+		Outcome   ApprovalBulkResultDataOutcome `json:"outcome"`
+		RequestId openapi_types.UUID            `json:"requestId"`
+		StepId    openapi_types.UUID            `json:"stepId"`
+	} `json:"data"`
+}
+
+// ApprovalBulkResultDataOutcome defines model for ApprovalBulkResult.Data.Outcome.
+type ApprovalBulkResultDataOutcome string
 
 // ApprovalDecision defines model for ApprovalDecision.
 type ApprovalDecision struct {
@@ -17834,6 +17899,9 @@ type UpdateAppraisalSettingsJSONRequestBody = AppraisalSettingsPut
 // UpdateApprovalSettingsJSONRequestBody defines body for UpdateApprovalSettings for application/json ContentType.
 type UpdateApprovalSettingsJSONRequestBody = ApprovalSettingsPut
 
+// DecideApprovalsInBulkJSONRequestBody defines body for DecideApprovalsInBulk for application/json ContentType.
+type DecideApprovalsInBulkJSONRequestBody = ApprovalBulkDecision
+
 // DecideApprovalStepJSONRequestBody defines body for DecideApprovalStep for application/json ContentType.
 type DecideApprovalStepJSONRequestBody = ApprovalDecision
 
@@ -18931,6 +18999,9 @@ type ServerInterface interface {
 	// UpdateApprovalSettings Change the approval settings
 	// (PUT /approval-settings)
 	UpdateApprovalSettings(w http.ResponseWriter, r *http.Request, params UpdateApprovalSettingsParams)
+	// DecideApprovalsInBulk Approve or reject several steps at once
+	// (POST /approvals/bulk-decision)
+	DecideApprovalsInBulk(w http.ResponseWriter, r *http.Request)
 	// ListApprovalInbox Approvals inbox
 	// (GET /approvals/inbox)
 	ListApprovalInbox(w http.ResponseWriter, r *http.Request, params ListApprovalInboxParams)
@@ -20559,6 +20630,12 @@ func (_ Unimplemented) GetApprovalSettings(w http.ResponseWriter, r *http.Reques
 // UpdateApprovalSettings Change the approval settings
 // (PUT /approval-settings)
 func (_ Unimplemented) UpdateApprovalSettings(w http.ResponseWriter, r *http.Request, params UpdateApprovalSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideApprovalsInBulk Approve or reject several steps at once
+// (POST /approvals/bulk-decision)
+func (_ Unimplemented) DecideApprovalsInBulk(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24172,6 +24249,20 @@ func (siw *ServerInterfaceWrapper) UpdateApprovalSettings(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateApprovalSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideApprovalsInBulk operation middleware
+func (siw *ServerInterfaceWrapper) DecideApprovalsInBulk(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideApprovalsInBulk(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40838,6 +40929,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/approvals/requests/{requestId}/steps/{stepId}/decision", wrapper.DecideApprovalStep)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/approvals/bulk-decision", wrapper.DecideApprovalsInBulk)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/approval-settings", wrapper.GetApprovalSettings)
 	})
 	r.Group(func(r chi.Router) {
@@ -46474,6 +46568,198 @@ type UpdateApprovalSettingsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateApprovalSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateApprovalSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalsInBulkRequestObject struct {
+	Body *DecideApprovalsInBulkJSONRequestBody
+}
+
+type DecideApprovalsInBulkResponseObject interface {
+	VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error
+}
+
+type DecideApprovalsInBulk200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type DecideApprovalsInBulk200JSONResponse struct {
+	Body    ApprovalBulkResult
+	Headers DecideApprovalsInBulk200ResponseHeaders
+}
+
+func (response DecideApprovalsInBulk200JSONResponse) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalsInBulk401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DecideApprovalsInBulk401ApplicationProblemPlusJSONResponse) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalsInBulk403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DecideApprovalsInBulk403ApplicationProblemPlusJSONResponse) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalsInBulk422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response DecideApprovalsInBulk422ApplicationProblemPlusJSONResponse) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalsInBulk429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DecideApprovalsInBulk429ApplicationProblemPlusJSONResponse) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideApprovalsInBulkdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideApprovalsInBulkdefaultApplicationProblemPlusJSONResponse) VisitDecideApprovalsInBulkResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -151363,6 +151649,9 @@ type StrictServerInterface interface {
 	// UpdateApprovalSettings Change the approval settings
 	// (PUT /approval-settings)
 	UpdateApprovalSettings(ctx context.Context, request UpdateApprovalSettingsRequestObject) (UpdateApprovalSettingsResponseObject, error)
+	// DecideApprovalsInBulk Approve or reject several steps at once
+	// (POST /approvals/bulk-decision)
+	DecideApprovalsInBulk(ctx context.Context, request DecideApprovalsInBulkRequestObject) (DecideApprovalsInBulkResponseObject, error)
 	// ListApprovalInbox Approvals inbox
 	// (GET /approvals/inbox)
 	ListApprovalInbox(ctx context.Context, request ListApprovalInboxRequestObject) (ListApprovalInboxResponseObject, error)
@@ -153486,6 +153775,37 @@ func (sh *strictHandler) UpdateApprovalSettings(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateApprovalSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateApprovalSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideApprovalsInBulk operation middleware
+func (sh *strictHandler) DecideApprovalsInBulk(w http.ResponseWriter, r *http.Request) {
+	var request DecideApprovalsInBulkRequestObject
+
+	var body DecideApprovalsInBulkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideApprovalsInBulk(ctx, request.(DecideApprovalsInBulkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideApprovalsInBulk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideApprovalsInBulkResponseObject); ok {
+		if err := validResponse.VisitDecideApprovalsInBulkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

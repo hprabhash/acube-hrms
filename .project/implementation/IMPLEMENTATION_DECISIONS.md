@@ -7750,3 +7750,36 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Probes:
     - Without the add-step call, the request was approved at step 1.
     - With the old reminders run, the second step was reminded at once.
+
+## IMP-301: Z-31b, bulk approve and reject in the inbox; DECIDED
+
+- **Owner decision D-21:**
+  - Bulk approve or reject for leave, work from home, timesheets and attendance corrections, with one confirmation.
+  - A bulk rejection needs a reason, given to each request.
+  - Never in bulk: bank and PAN changes, claims with flagged limits, and leave with a missing certificate.
+  - Each request is audited separately.
+- **API:** `POST /approvals/bulk-decision` (decideApprovalsInBulk) takes one decision, an optional comment and 1 to 50 items `{requestId, stepId}`.
+  - Each item runs the same `decide` as decideApprovalStep (now shared), in its own transaction. One refusal never stops the others.
+  - Each item is audited `approval.step_decided` with `bulk: true`, and its requester is told as usual.
+  - The response lists each item's outcome, `decided` or `refused`, with the problem's code and message.
+  - Refusals specific to bulk:
+    - `not_bulk`: any type other than the four, so bank and PAN changes, claims (all claims, not only flagged ones; the stricter reading), resignations and compensatory off.
+    - `certificate_missing`: leave whose document is required and not attached (`leave.CertificateMissing`).
+  - A rejection without a reason is refused before any item (422 /comment).
+  - An unexpected failure on one item answers 500. Items already decided stay decided, and the inbox reloads.
+- **Web, on the inbox's four bulk tabs (the design's pattern from Approvals.dc.html):**
+  - A checkbox on each eligible item and "Select all".
+  - "Approve N selected", which reads "Select requests to approve" when nothing is selected. "Reject N selected" appears once something is selected.
+  - One confirmation dialog lists the requests. A rejection takes "Reason, given to each".
+  - Afterwards the page says "Approved N requests." and lists any not decided with the reason.
+  - Leave with a missing certificate has no checkbox, and the toolbar says it is decided on its own.
+- **Tests:**
+  - Go TestApprovalBulkDecision:
+    - a rejection without a reason, and 51 items, are 422;
+    - a mix decides two and refuses `certificate_missing`, `not_bulk` and `already_decided`;
+    - audits and notices are one per decided request;
+    - a rejection carries its reason to the leave request;
+    - the requester cannot decide their own;
+    - once the certificate is in, the leave goes in bulk.
+  - Probes, each red: without the not_bulk check (500 on the bank change); without the certificate check (decided).
+  - vitest bulk-approvals.test.tsx (3 tests, red first). Playwright: the leave-pages inbox selects only the eligible item and opens "Approve 1 request". Probed red without the certificate rule.

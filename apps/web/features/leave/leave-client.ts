@@ -139,6 +139,11 @@ export const adjust = (api: ApiClient, employeeId: string, body: Schemas["LeaveA
 // ---- Approvals ----
 export const inbox = async (api: ApiClient, cursor?: string) =>
   page<ApprovalRequest>(await call(() => api.GET("/approvals/inbox", { params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } } })));
+/** Z-31b (D-21): one decision for up to 50 steps; each item's outcome comes back. */
+export const decideInBulk = (api: ApiClient, decision: "approve" | "reject", items: { requestId: string; stepId: string }[], comment?: string) =>
+  call<{ data: { requestId: string; stepId: string; outcome: "decided" | "refused"; code: string | null; message: string | null }[] }>(() =>
+    api.POST("/approvals/bulk-decision", { body: { decision, items, ...(comment ? { comment } : {}) } }),
+  );
 /** `lastWorkingDay` is for a resignation's manager step only (exit.resignation; IMP-124). */
 export const decide = (api: ApiClient, requestId: string, stepId: string, decision: "approve" | "reject", comment?: string, lastWorkingDay?: string) =>
   call<ApprovalRequest>(() =>

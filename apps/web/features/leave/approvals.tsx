@@ -50,6 +50,7 @@ import {
   daysLabel,
   leaveFlags,
   decide,
+  decideInBulk,
   getRequest,
   getWorkFromHome,
   getCompOff,
@@ -85,6 +86,16 @@ type Kind =
   | "employee.bank_change"
   | "employee.pan_change";
 const CHANGE_TYPES: string[] = ["employee.bank_change", "employee.pan_change"];
+// Z-31b (D-21): decided in bulk; every other type one at a time.
+const BULK_KINDS: string[] = ["leave.request", "wfh.request", "timesheet.week", "attendance.correction"];
+/** Whether an item may be selected for a bulk decision: loaded, pending, and not leave missing its certificate. */
+function bulkable(item: Item): boolean {
+  if (!BULK_KINDS.includes(item.approval.requestType) || !item.approval.steps.some((s) => s.status === "pending")) return false;
+  if (item.approval.requestType === "leave.request") return !!item.leave && !item.leave.certificateMissing;
+  if (item.approval.requestType === "wfh.request") return !!item.wfh;
+  if (item.approval.requestType === "timesheet.week") return !!item.week;
+  return !!item.correction;
+}
 const KINDS: { id: Kind; label: string; empty: string }[] = [
   {
     id: "leave.request",
@@ -197,6 +208,9 @@ export function ApprovalsInbox({
   const [rejecting, setRejecting] = useState<Item | null>(null);
   const [accepting, setAccepting] = useState<Item | null>(null);
   const [reviewing, setReviewing] = useState<Item | null>(null);
+  // Z-31b: the items selected for a bulk decision, by approval id, and the decision being confirmed.
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulk, setBulk] = useState<"approve" | "reject" | null>(null);
   // Change requests loaded again after their first load failed, by approval (Codex, IMP-143).
   const [retried, setRetried] = useState<Record<string, ChangeRequest>>({});
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -240,6 +254,10 @@ export function ApprovalsInbox({
   const all = state.data.map((i) => (retried[i.approval.id] ? { ...i, change: retried[i.approval.id] } : i));
   const items = all.filter((i) => i.approval.requestType === kind);
   const current = KINDS.find((k) => k.id === kind) ?? KINDS[0];
+  const eligible = items.filter(bulkable);
+  const chosen = eligible.filter((i) => selected.includes(i.approval.id));
+  const showBulk = BULK_KINDS.includes(kind) && items.length > 0;
+  const toggle = (id: string) => setSelected((x) => (x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
 
   return (
     <div className="grid gap-6">
@@ -253,7 +271,10 @@ export function ApprovalsInbox({
             key={k.id}
             type="button"
             aria-pressed={kind === k.id}
-            onClick={() => setKind(k.id)}
+            onClick={() => {
+              setKind(k.id);
+              setSelected([]);
+            }}
             className={cn(
               "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-2 py-3 text-[13px]",
               kind === k.id
@@ -288,6 +309,53 @@ export function ApprovalsInbox({
           {problem}
         </p>
       )}
+      {showBulk && (
+        <div className={cn(cardClass, "flex flex-wrap items-center gap-3 px-4 py-3")}>
+          <label className="flex items-center gap-2 text-[13px] text-ac-fg">
+            <input
+              type="checkbox"
+              className="size-4 accent-ac-primary"
+              aria-label="Select all"
+              disabled={eligible.length === 0}
+              checked={eligible.length > 0 && chosen.length === eligible.length}
+              onChange={(e) => setSelected(e.target.checked ? eligible.map((i) => i.approval.id) : [])}
+            />
+            Select all
+          </label>
+          <div className="ml-auto flex flex-wrap gap-2">
+            {chosen.length > 0 && (
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => {
+                  setMessage(null);
+                  setProblem(null);
+                  setBulk("reject");
+                }}
+              >
+                <X aria-hidden="true" className="size-4" />
+                {`Reject ${chosen.length} selected`}
+              </button>
+            )}
+            <button
+              type="button"
+              className={primaryClass}
+              disabled={chosen.length === 0}
+              onClick={() => {
+                setMessage(null);
+                setProblem(null);
+                setBulk("approve");
+              }}
+            >
+              <Check aria-hidden="true" className="size-4" />
+              {chosen.length > 0 ? `Approve ${chosen.length} selected` : "Select requests to approve"}
+            </button>
+          </div>
+          {items.some((i) => i.leave?.certificateMissing) && (
+            <p className="basis-full text-[12px] text-ac-muted">Leave with a missing certificate is decided on its own.</p>
+          )}
+        </div>
+      )}
       {items.length === 0 ? (
         <EmptyState title="Nothing waiting for you">
           {current?.empty}
@@ -303,6 +371,18 @@ export function ApprovalsInbox({
               )}
             >
               <div className="flex min-w-0 items-start gap-3">
+                {showBulk &&
+                  (bulkable(item) ? (
+                    <input
+                      type="checkbox"
+                      className="mt-2.5 size-4 shrink-0 accent-ac-primary"
+                      aria-label={`Select ${describe(item)}`}
+                      checked={selected.includes(item.approval.id)}
+                      onChange={() => toggle(item.approval.id)}
+                    />
+                  ) : (
+                    <span aria-hidden="true" className="size-4 shrink-0" />
+                  ))}
                 <Avatar name={who(item)} />
                 <div className="grid min-w-0 gap-1">
                   <p className="font-semibold break-words text-ac-fg">
@@ -537,6 +617,21 @@ export function ApprovalsInbox({
           }}
         />
       )}
+      {bulk && chosen.length > 0 && (
+        <BulkDialog
+          api={api}
+          decision={bulk}
+          items={chosen}
+          onClose={() => setBulk(null)}
+          onDone={(done, refused) => {
+            setBulk(null);
+            setSelected([]);
+            if (done) setMessage(done);
+            if (refused) setProblem(refused);
+            reload();
+          }}
+        />
+      )}
       {rejecting && (
         <RejectDialog
           api={api}
@@ -641,6 +736,93 @@ function AcceptDialog({
         error={error}
         onChange={(e) => setDay(e.target.value)}
       />
+    </FormDialog>
+  );
+}
+
+// Z-31b (D-21): one confirmation for the selected; a rejection's reason goes to each request.
+function BulkDialog({
+  api,
+  decision,
+  items,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  decision: "approve" | "reject";
+  items: Item[];
+  onClose: () => void;
+  onDone: (done: string | null, refused: string | null) => void;
+}) {
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const n = items.length;
+  const reject = decision === "reject";
+  async function submit() {
+    if (reject && !comment.trim()) return setError("Say why, so they can plan around it.");
+    const sent = items.flatMap((i) => {
+      const step = i.approval.steps.find((s) => s.status === "pending");
+      return step ? [{ item: i, requestId: i.approval.id, stepId: step.id }] : [];
+    });
+    setBusy(true);
+    setProblem(null);
+    const r = await decideInBulk(
+      api,
+      decision,
+      sent.map(({ requestId, stepId }) => ({ requestId, stepId })),
+      reject ? comment.trim() : undefined,
+    );
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") return setError("Keep the reason to 2,000 characters.");
+    if (r.kind !== "ok") return setProblem(failMessage(r));
+    const done = r.data.data.filter((d) => d.outcome === "decided").length;
+    const refused = r.data.data.filter((d) => d.outcome !== "decided");
+    const verb = reject ? "Rejected" : "Approved";
+    onDone(
+      done > 0 ? `${verb} ${done} ${done === 1 ? "request" : "requests"}.` : null,
+      refused.length > 0
+        ? `Not decided: ${refused
+            .map((d) => {
+              const it = sent.find((s) => s.requestId === d.requestId)?.item;
+              return `${it ? describe(it) : "a request"}: ${d.message ?? "Decide it on its own."}`;
+            })
+            .join("; ")}.`
+        : null,
+    );
+  }
+  const noun = `${n} ${n === 1 ? "request" : "requests"}`;
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`${reject ? "Reject" : "Approve"} ${noun}`}
+      description={reject ? "The reason is given to each of them, and each is told." : "Each is decided and told on its own."}
+      submitLabel={`${reject ? "Reject" : "Approve"} ${n}`}
+      tone={reject ? "danger" : undefined}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <ul className="grid max-h-48 gap-1 overflow-y-auto text-[13px] text-ac-fg">
+        {items.map((i) => (
+          <li key={i.approval.id} className="break-words">
+            {describe(i)}
+          </li>
+        ))}
+      </ul>
+      {reject && (
+        <TextField
+          label="Reason, given to each"
+          value={comment}
+          required
+          maxLength={2000}
+          error={error}
+          onChange={(e) => setComment(e.target.value)}
+        />
+      )}
     </FormDialog>
   );
 }

@@ -124,6 +124,63 @@ ApprovalDecision:
         approver proposes instead of the one asked for, from today to a year ahead (422
         /lastWorkingDay; also for any other request type). A resignation is accepted, never
         rejected (422 /decision).
+ApprovalBulkDecision:
+  type: object
+  additionalProperties: false
+  required: [decision, items]
+  properties:
+    decision:
+      type: string
+      enum: [approve, reject]
+    comment:
+      type: string
+      maxLength: 2000
+      description: Needed to reject; given to each request.
+    items:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items:
+        type: object
+        additionalProperties: false
+        required: [requestId, stepId]
+        properties:
+          requestId:
+            type: string
+            format: uuid
+          stepId:
+            type: string
+            format: uuid
+ApprovalBulkResult:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        type: object
+        required: [requestId, stepId, outcome, code, message]
+        properties:
+          requestId:
+            type: string
+            format: uuid
+          stepId:
+            type: string
+            format: uuid
+          outcome:
+            type: string
+            enum: [decided, refused]
+          code:
+            description: >-
+              Why an item was refused: not_bulk, certificate_missing, already_decided,
+              decided_other_step, forbidden, not_found, or another decision problem's code.
+            oneOf:
+              - type: string
+              - type: "null"
+          message:
+            oneOf:
+              - type: string
+              - type: "null"
 ApprovalSettings:
   type: object
   required: [reminderWorkingDays, escalationWorkingDays, delegationEnabled, hrStepWorkFromHome, hrStepCorrections, source, version]
