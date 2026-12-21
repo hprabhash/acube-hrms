@@ -162,7 +162,7 @@ legal-details-letterhead:
           schema:
             $ref: "../components/legal-details.yaml#/LetterheadPut"
           example:
-            logoFileId: 0193e9c2-7a10-7000-8000-000000000001
+            logoFileId: 00000000-0000-7000-8000-00000000f902
             signatureFileId: null
     responses:
       <<: *guarded

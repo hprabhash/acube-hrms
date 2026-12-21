@@ -28,6 +28,10 @@ func readSettings(ctx context.Context, tx db.Tx) (api.ExitSettings, error) {
 	if out.RelievingLetter, out.ServiceCertificate, err = letterWording(ctx, tx); err != nil {
 		return out, err
 	}
+	// Z-27f: how long a former employee's read-only access lasts.
+	if out.FormerAccessMonths, err = formerAccessMonths(ctx, tx); err != nil {
+		return out, err
+	}
 	return out, nil
 }
 
@@ -110,13 +114,25 @@ func (h *Handlers) UpdateExitSettings(ctx context.Context, req api.UpdateExitSet
 				*l.to = &text
 			}
 		}
+		// Z-27f: the months of former-employee access; absent keeps the saved value (null: the default).
+		var months *int
+		if err := tx.QueryRow(ctx, `SELECT former_access_months FROM exit_settings`).Scan(&months); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if in.FormerAccessMonths != nil {
+			if *in.FormerAccessMonths < 1 || *in.FormerAccessMonths > 24 {
+				return module.Invalid("/formerAccessMonths", "range", "Choose from 1 to 24 months.")
+			}
+			months = in.FormerAccessMonths
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO exit_settings (tenant_id, notice_days_probation, notice_days_confirmed, notice_recovery_types,
-			  relieving_letter, service_certificate)
-			VALUES ($1, $2, $3, $4, $5, $6)
+			  relieving_letter, service_certificate, former_access_months)
+			VALUES ($1, $2, $3, $4, $5, $6, $7)
 			ON CONFLICT (tenant_id) DO UPDATE SET notice_days_probation = EXCLUDED.notice_days_probation,
 			  notice_days_confirmed = EXCLUDED.notice_days_confirmed, notice_recovery_types = EXCLUDED.notice_recovery_types,
-			  relieving_letter = EXCLUDED.relieving_letter, service_certificate = EXCLUDED.service_certificate`,
-			b.TenantID, in.NoticeDaysProbation, in.NoticeDaysConfirmed, types, relieving, service); err != nil {
+			  relieving_letter = EXCLUDED.relieving_letter, service_certificate = EXCLUDED.service_certificate,
+			  former_access_months = EXCLUDED.former_access_months`,
+			b.TenantID, in.NoticeDaysProbation, in.NoticeDaysConfirmed, types, relieving, service, months); err != nil {
 			return err
 		}
 		if out, err = readSettings(ctx, tx); err != nil {

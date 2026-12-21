@@ -82,6 +82,33 @@ describe("ExitSettingsView", () => {
     expect(screen.getByRole("note").textContent).toContain("Company setting");
   });
 
+  // Z-27f (owner decision D-14 (3)): how long a former employee's read-only access lasts, 12 months
+  // by default; sent only when changed, like the letters.
+  it("sets the months of former-employee access", async () => {
+    const { api, calls } = fake((c) =>
+      c.method === "PUT" ? [200, { ...SETTINGS, formerAccessMonths: 6, isDefault: false, version: '"1"' }, { etag: '"1"' }] : undefined,
+    );
+    render(<ExitSettingsView api={api} manages />);
+    const months = await screen.findByRole("spinbutton", { name: "Former-employee access" });
+    expect((months as HTMLInputElement).value).toBe("12");
+    await userEvent.clear(months);
+    await userEvent.type(months, "30");
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(screen.getByText("Enter whole months from 1 to 24.")).toBeTruthy();
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(0);
+    await userEvent.clear(months);
+    await userEvent.type(months, "6");
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    await screen.findByRole("status", { name: "Exit settings saved" });
+    expect(calls.find((c) => c.method === "PUT")!.body).toMatchObject({ formerAccessMonths: 6 });
+  });
+
+  it("shows the months of former-employee access read-only", async () => {
+    const { api } = fake();
+    render(<ExitSettingsView api={api} manages={false} />);
+    expect((await screen.findByText("12 months after the last working day")).tagName).toBe("DD");
+  });
+
   it("checks the days after a submit attempt and focuses the first wrong field", async () => {
     const { api, calls } = fake();
     render(<ExitSettingsView api={api} manages />);

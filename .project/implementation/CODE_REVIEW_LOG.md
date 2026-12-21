@@ -1284,3 +1284,16 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Access.** The persons count is for all-branch run managers and returns only a number; a branch-limited caller gets 0.
 - **Compute rule.** The new entries count as inputs, so any entry given replaces all of them, as before; the test was corrected to that rule.
 - **RED.** The family and engine tests failed to compile; the db test failed on the missing family; the web tests failed on the missing select and spec.
+
+## Z-27f: former-employee access (IMP-277), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Critical catch: the snapshot.** The former flag was first a STABLE function. It read the statement's starting snapshot, so it never saw the binding row from `bind_session` in the same SELECT and was always false. A leaver would have had their old permissions. Found by the integration test; now VOLATILE, with a comment.
+- **Critical catch: operation names.** The strict middleware passes Go-cased names ("GetSession"). The allowlist used contract operationIds, so the first version refused every call. The gate now lower-cases the first letter, and a unit test checks that every allowlisted name is in the contract.
+- **Deny by default.** The gate is an allowlist, not a denylist, so new operations are closed to a former session until added. It runs before idempotency replay, so a stored response can't leak. Any role grants the user still holds are inert: the session carries no permission, and every non-listed operation is refused.
+- **Account takeover.** The grant resets every credential: password, recovery codes, TOTP, external identities, reset tokens and recovered access. It also bumps the epoch, so old sessions and links die. Only the invitation to the new email signs in.
+- **Isolation.** The definer functions check exits.manage covering the employee, refuse the caller's own exit and run in the caller's tenant. An email held by another account, in any tenant, is refused, since a user belongs to one company.
+- **Personal data.** The personal email is seen only by exit managers, in the exit's view. It is not on the list.
+- **Gaps, recorded.** Form 16 is a TRACES document and is not produced. The on-screen statement is Z-27g.
+- **Server/client boundary.** The browser test caught `/former` calling a helper from a client module; moved to the shared logic module.
+- **RED.** db test 174 failed on the missing function (42883); the Go tests failed to compile; the web tests failed on the missing section, page, menu item and settings field.

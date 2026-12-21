@@ -7214,3 +7214,36 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - The settlement page (2 new tests). The compute body of two termination tests now carries the record, with a comment.
     - The rule spec (2 tests).
   - Browser: the settlement and statutory-rules pages on desktop and mobile (10 passed).
+
+## IMP-277: Z-27f, former-employee access; DECIDED
+
+- **D-14 (3).** Sign-in still ends on the final last working day (AUTH-013). After that day, HR (exits.manage covering the employee, never their own exit) may send a password invitation to the person's personal email. It gives read-only access to their own payslips, tax declaration, letters and settlement statement. The access closes by itself the configured number of months after the LWD (exit settings `formerAccessMonths`, 1 to 24, 12 by default; versioned and audited like the other exit settings), and HR may end it early.
+- **Database (00154).**
+  - `former_employee_access` keeps one open grant per employee (RLS; the app role may only read).
+  - `app.user_access_ended` now means ended and no open grant.
+  - `app.admin_grant_former_access` and `app.admin_end_former_access` are definer functions, with audit events `exit.former_access_granted` and `exit.former_access_ended`.
+  - **Account reset on grant.** The grant resets the account before inviting:
+    - It bumps the credential epoch, sets the personal email and status invited, and deletes the password, recovery codes, TOTP factor and external identities.
+    - It spends reset tokens, ends recovered access and revokes open invitations.
+    - So nothing from employment signs in, and the person sets a new password.
+  - An email used by another account is refused (409 email_taken). Without an email sender the grant is refused (409 mailer_unavailable).
+- **The gate.** A former session is marked by `app.bound_session_former()`. It is VOLATILE because a STABLE function reads the statement's starting snapshot and would not see the binding made in the same statement.
+  - The API allows such a session only an allowlist of operations (`authn.FormerAllowed`): its own payslips and PDFs, the tax declaration and proofs (read), the exit, the letter and statement PDFs, and session and two-step upkeep.
+  - Everything else is 403, before idempotency replay. The strict middleware names operations Go-style, so the gate lower-cases the first letter to match the contract's operationId.
+  - The session carries `formerAccessUntil` and no permissions; the declaration is never editable.
+- **Two-step is optional**, as decided. The grant removes the old factor, and a former session never carries a role's two-step requirement. The person may set up two-step again.
+- **Expiry.** The access closes at the start of the day after the LWD plus the months, in the company's time zone. The invitation link lasts until then or the usual invitation limit, whichever is first. HR sees the email, whether the person has signed in, the last day open and when it ended.
+- **New employee routes.** `/me/exit/letters/{letter}` and `/me/exit/settlement/statement` serve the person's own documents, for any employee, from the latest exit that was not withdrawn or cancelled. The statement is served only once approved, as for HR.
+- **Web.**
+  - HR's Full & final tab has a Former-employee access section (from the day after the LWD).
+  - The exit settings have the months.
+  - A former session lands on `/former` (Your records), with a menu of that page and Payroll only, and Payroll hides the Proofs tab.
+- **Not built.** Form 16 and Form 12BA are TRACES certificates, not product documents; the declaration and payslips are what the product holds (D-14 (3)'s "tax forms"). The on-screen settlement statement view is Z-27g.
+- **Contract fix.** The Z-27e logo example ID was not registered in docs/api/EXAMPLES.md; it is now `...f902`, registered.
+- **Tests.**
+  - db test 174 (red on 42883 before 00154). db test 10's catalogue is raised from 640 to 645, with a comment.
+  - Go: authn TestFormerAllowed. Payroll integration TestAFormerEmployeeReadsOnlyTheirOwnRecords and TestTheFormerAccessMonthsAreASetting.
+  - Web:
+    - `exit-former-access.test.tsx` (4 tests) and `former-records.test.tsx` (3 tests).
+    - The exit settings (2 tests) and the menu (1 test).
+  - Browser: the former employee's records on desktop and mobile. That run caught a server page calling a client-module function; the helper moved to `exits-logic.ts`.

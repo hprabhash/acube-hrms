@@ -8233,9 +8233,12 @@ type Exit struct {
 	// Employee A reference to an employee, with display fields only.
 	Employee            PersonRef           `json:"employee"`
 	FinalLastWorkingDay *openapi_types.Date `json:"finalLastWorkingDay"`
-	Id                  openapi_types.UUID  `json:"id"`
-	Interview           *ExitInterview      `json:"interview"`
-	Manager             *PersonRef          `json:"manager"`
+
+	// FormerAccess The former employee's read-only access HR gave last (Z-27f, owner decision D-14 (3)), on getExit and the former-access operations only.
+	FormerAccess *FormerAccess      `json:"formerAccess,omitempty"`
+	Id           openapi_types.UUID `json:"id"`
+	Interview    *ExitInterview     `json:"interview"`
+	Manager      *PersonRef         `json:"manager"`
 
 	// ManagerLastWorkingDay The LWD the manager proposed on accepting.
 	ManagerLastWorkingDay *openapi_types.Date `json:"managerLastWorkingDay"`
@@ -8421,6 +8424,9 @@ type ExitSettings struct {
 	// DefaultServiceCertificate The built-in service certificate wording, with its placeholders.
 	DefaultServiceCertificate string `json:"defaultServiceCertificate"`
 
+	// FormerAccessMonths How long a former employee's read-only access lasts after the last working day (Z-27f; owner decision D-14 (3): 12 months by default).
+	FormerAccessMonths int `json:"formerAccessMonths"`
+
 	// IsDefault The company has saved none; the provisional defaults apply.
 	IsDefault           bool                 `json:"isDefault"`
 	NoticeDaysConfirmed int                  `json:"noticeDaysConfirmed"`
@@ -8440,6 +8446,8 @@ type ExitSettings struct {
 
 // ExitSettingsInput defines model for ExitSettingsInput.
 type ExitSettingsInput struct {
+	// FormerAccessMonths How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value.
+	FormerAccessMonths  *int                 `json:"formerAccessMonths,omitempty"`
 	NoticeDaysConfirmed int                  `json:"noticeDaysConfirmed"`
 	NoticeDaysProbation int                  `json:"noticeDaysProbation"`
 	NoticeRecoveryTypes []ExitSeparationType `json:"noticeRecoveryTypes"`
@@ -8611,6 +8619,33 @@ type FilePurpose string
 // Form130DraftRequest defines model for Form130DraftRequest.
 type Form130DraftRequest struct {
 	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+// FormerAccess The former employee's read-only access HR gave last (Z-27f, owner decision D-14 (3)), on getExit and the former-access operations only.
+type FormerAccess struct {
+	// Accepted The person has set a password from the invitation.
+	Accepted bool `json:"accepted"`
+
+	// Email The personal email the invitation went to, and the sign-in email from then on.
+	Email string `json:"email"`
+
+	// EndedAt When HR ended it, or a later invitation replaced it.
+	EndedAt *time.Time `json:"endedAt"`
+
+	// ExpiresAt When the access closes by itself: the set months after the last working day.
+	ExpiresAt time.Time `json:"expiresAt"`
+	GrantedAt time.Time `json:"grantedAt"`
+
+	// LastDay The last day the access is open, in the company's time zone.
+	LastDay openapi_types.Date `json:"lastDay"`
+
+	// Open Not ended and not yet expired.
+	Open bool `json:"open"`
+}
+
+// FormerAccessInput defines model for FormerAccessInput.
+type FormerAccessInput struct {
+	PersonalEmail openapi_types.Email `json:"personalEmail"`
 }
 
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
@@ -13510,9 +13545,12 @@ type Session struct {
 	AbsoluteExpiresAt time.Time `json:"absoluteExpiresAt"`
 
 	// CsrfToken Send as the `X-CSRF-Token` header on every request that changes data.
-	CsrfToken     string     `json:"csrfToken"`
-	Employee      *PersonRef `json:"employee"`
-	IdleExpiresAt time.Time  `json:"idleExpiresAt"`
+	CsrfToken string     `json:"csrfToken"`
+	Employee  *PersonRef `json:"employee"`
+
+	// FormerAccessUntil Present for a former employee's read-only access (Z-27f, owner decision D-14 (3)): when it closes. Such a session reaches only the person's payslips, tax declaration and proofs, exit, letters and settlement statement, and their own sign-in settings; every other call is 403, and permissions is empty.
+	FormerAccessUntil *time.Time `json:"formerAccessUntil,omitempty"`
+	IdleExpiresAt     time.Time  `json:"idleExpiresAt"`
 
 	// ManagesTeam The user has a current direct report (the reporting line on the company's date), for the "My team" menu (owner decision D-01). Every team call checks again.
 	ManagesTeam bool `json:"managesTeam"`
@@ -17449,6 +17487,9 @@ type ChangeExitClearanceJSONRequestBody = ExitClearanceChange
 // ConfirmExitJSONRequestBody defines body for ConfirmExit for application/json ContentType.
 type ConfirmExitJSONRequestBody = ExitConfirm
 
+// GrantFormerAccessJSONRequestBody defines body for GrantFormerAccess for application/json ContentType.
+type GrantFormerAccessJSONRequestBody = FormerAccessInput
+
 // SaveExitInterviewJSONRequestBody defines body for SaveExitInterview for application/json ContentType.
 type SaveExitInterviewJSONRequestBody = ExitInterviewInput
 
@@ -18727,6 +18768,12 @@ type ServerInterface interface {
 	// ConfirmExit Confirm an exit's terms
 	// (POST /hr/exits/{exitId}/confirm)
 	ConfirmExit(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID, params ConfirmExitParams)
+	// EndFormerAccess End a former employee's access early
+	// (DELETE /hr/exits/{exitId}/former-access)
+	EndFormerAccess(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID)
+	// GrantFormerAccess Give a former employee read-only access
+	// (POST /hr/exits/{exitId}/former-access)
+	GrantFormerAccess(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID)
 	// SaveExitInterview Record the exit interview
 	// (POST /hr/exits/{exitId}/interview)
 	SaveExitInterview(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID)
@@ -18949,6 +18996,12 @@ type ServerInterface interface {
 	// ResignMyExit Resign
 	// (POST /me/exit)
 	ResignMyExit(w http.ResponseWriter, r *http.Request, params ResignMyExitParams)
+	// GetMyExitLetterPdf My service certificate or relieving letter
+	// (GET /me/exit/letters/{letter})
+	GetMyExitLetterPdf(w http.ResponseWriter, r *http.Request, letter ExitLetter)
+	// GetMyExitSettlementStatementPdf My settlement statement as a PDF
+	// (GET /me/exit/settlement/statement)
+	GetMyExitSettlementStatementPdf(w http.ResponseWriter, r *http.Request)
 	// WithdrawMyExit Withdraw my resignation
 	// (POST /me/exit/withdraw)
 	WithdrawMyExit(w http.ResponseWriter, r *http.Request)
@@ -20727,6 +20780,18 @@ func (_ Unimplemented) ConfirmExit(w http.ResponseWriter, r *http.Request, exitI
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// EndFormerAccess End a former employee's access early
+// (DELETE /hr/exits/{exitId}/former-access)
+func (_ Unimplemented) EndFormerAccess(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GrantFormerAccess Give a former employee read-only access
+// (POST /hr/exits/{exitId}/former-access)
+func (_ Unimplemented) GrantFormerAccess(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // SaveExitInterview Record the exit interview
 // (POST /hr/exits/{exitId}/interview)
 func (_ Unimplemented) SaveExitInterview(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
@@ -21168,6 +21233,18 @@ func (_ Unimplemented) GetMyExit(w http.ResponseWriter, r *http.Request) {
 // ResignMyExit Resign
 // (POST /me/exit)
 func (_ Unimplemented) ResignMyExit(w http.ResponseWriter, r *http.Request, params ResignMyExitParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyExitLetterPdf My service certificate or relieving letter
+// (GET /me/exit/letters/{letter})
+func (_ Unimplemented) GetMyExitLetterPdf(w http.ResponseWriter, r *http.Request, letter ExitLetter) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyExitSettlementStatementPdf My settlement statement as a PDF
+// (GET /me/exit/settlement/statement)
+func (_ Unimplemented) GetMyExitSettlementStatementPdf(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28590,6 +28667,58 @@ func (siw *ServerInterfaceWrapper) ConfirmExit(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// EndFormerAccess operation middleware
+func (siw *ServerInterfaceWrapper) EndFormerAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exitId" -------------
+	var exitId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exitId", chi.URLParam(r, "exitId"), &exitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndFormerAccess(w, r, exitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GrantFormerAccess operation middleware
+func (siw *ServerInterfaceWrapper) GrantFormerAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "exitId" -------------
+	var exitId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "exitId", chi.URLParam(r, "exitId"), &exitId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exitId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GrantFormerAccess(w, r, exitId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SaveExitInterview operation middleware
 func (siw *ServerInterfaceWrapper) SaveExitInterview(w http.ResponseWriter, r *http.Request) {
 
@@ -30850,6 +30979,46 @@ func (siw *ServerInterfaceWrapper) ResignMyExit(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResignMyExit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyExitLetterPdf operation middleware
+func (siw *ServerInterfaceWrapper) GetMyExitLetterPdf(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "letter" -------------
+	var letter ExitLetter
+
+	err = runtime.BindStyledParameterWithOptions("simple", "letter", chi.URLParam(r, "letter"), &letter, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "letter", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyExitLetterPdf(w, r, letter)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyExitSettlementStatementPdf operation middleware
+func (siw *ServerInterfaceWrapper) GetMyExitSettlementStatementPdf(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyExitSettlementStatementPdf(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -40080,6 +40249,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/me/exit/withdraw", wrapper.WithdrawMyExit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/exit/letters/{letter}", wrapper.GetMyExitLetterPdf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/exit/settlement/statement", wrapper.GetMyExitSettlementStatementPdf)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/exits", wrapper.GetExitOverview)
 	})
 	r.Group(func(r chi.Router) {
@@ -40114,6 +40289,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/exits/{exitId}/letters/{letter}", wrapper.GetExitLetterPdf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/hr/exits/{exitId}/former-access", wrapper.EndFormerAccess)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/exits/{exitId}/former-access", wrapper.GrantFormerAccess)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/tickets", wrapper.ListMyTickets)
@@ -76061,6 +76242,466 @@ func (response ConfirmExitdefaultApplicationProblemPlusJSONResponse) VisitConfir
 	return err
 }
 
+type EndFormerAccessRequestObject struct {
+	ExitId openapi_types.UUID `json:"exitId"`
+}
+
+type EndFormerAccessResponseObject interface {
+	VisitEndFormerAccessResponse(w http.ResponseWriter) error
+}
+
+type EndFormerAccess200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type EndFormerAccess200JSONResponse struct {
+	Body    FormerAccess
+	Headers EndFormerAccess200ResponseHeaders
+}
+
+func (response EndFormerAccess200JSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndFormerAccess401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response EndFormerAccess401ApplicationProblemPlusJSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndFormerAccess403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response EndFormerAccess403ApplicationProblemPlusJSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndFormerAccess404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response EndFormerAccess404ApplicationProblemPlusJSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndFormerAccess409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response EndFormerAccess409ApplicationProblemPlusJSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndFormerAccess429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response EndFormerAccess429ApplicationProblemPlusJSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndFormerAccessdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response EndFormerAccessdefaultApplicationProblemPlusJSONResponse) VisitEndFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccessRequestObject struct {
+	ExitId openapi_types.UUID `json:"exitId"`
+	Body   *GrantFormerAccessJSONRequestBody
+}
+
+type GrantFormerAccessResponseObject interface {
+	VisitGrantFormerAccessResponse(w http.ResponseWriter) error
+}
+
+type GrantFormerAccess200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GrantFormerAccess200JSONResponse struct {
+	Body    FormerAccess
+	Headers GrantFormerAccess200ResponseHeaders
+}
+
+func (response GrantFormerAccess200JSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccess401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GrantFormerAccess401ApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccess403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GrantFormerAccess403ApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccess404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GrantFormerAccess404ApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccess409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GrantFormerAccess409ApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccess422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GrantFormerAccess422ApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccess429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GrantFormerAccess429ApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantFormerAccessdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GrantFormerAccessdefaultApplicationProblemPlusJSONResponse) VisitGrantFormerAccessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SaveExitInterviewRequestObject struct {
 	ExitId openapi_types.UUID `json:"exitId"`
 	Body   *SaveExitInterviewJSONRequestBody
@@ -91183,6 +91824,437 @@ type ResignMyExitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ResignMyExitdefaultApplicationProblemPlusJSONResponse) VisitResignMyExitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitLetterPdfRequestObject struct {
+	Letter ExitLetter `json:"letter"`
+}
+
+type GetMyExitLetterPdfResponseObject interface {
+	VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error
+}
+
+type GetMyExitLetterPdf200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+	XRequestId         *string
+}
+
+type GetMyExitLetterPdf200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       GetMyExitLetterPdf200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMyExitLetterPdf200ApplicationpdfResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMyExitLetterPdf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitLetterPdf401ApplicationProblemPlusJSONResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitLetterPdf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitLetterPdf404ApplicationProblemPlusJSONResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitLetterPdf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitLetterPdf409ApplicationProblemPlusJSONResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitLetterPdf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitLetterPdf429ApplicationProblemPlusJSONResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitLetterPdfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyExitLetterPdfdefaultApplicationProblemPlusJSONResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementStatementPdfRequestObject struct {
+}
+
+type GetMyExitSettlementStatementPdfResponseObject interface {
+	VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error
+}
+
+type GetMyExitSettlementStatementPdf200ResponseHeaders struct {
+	CacheControl       *string
+	ContentDisposition *string
+	XRequestId         *string
+}
+
+type GetMyExitSettlementStatementPdf200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       GetMyExitSettlementStatementPdf200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetMyExitSettlementStatementPdf200ApplicationpdfResponse) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
+	if response.Headers.ContentDisposition != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", *response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+			}
+			w.Header().Set("Content-Disposition", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetMyExitSettlementStatementPdf401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlementStatementPdf401ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementStatementPdf404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlementStatementPdf404ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementStatementPdf409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlementStatementPdf409ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementStatementPdf429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlementStatementPdf429ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementStatementPdfdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyExitSettlementStatementPdfdefaultApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -146555,6 +147627,12 @@ type StrictServerInterface interface {
 	// ConfirmExit Confirm an exit's terms
 	// (POST /hr/exits/{exitId}/confirm)
 	ConfirmExit(ctx context.Context, request ConfirmExitRequestObject) (ConfirmExitResponseObject, error)
+	// EndFormerAccess End a former employee's access early
+	// (DELETE /hr/exits/{exitId}/former-access)
+	EndFormerAccess(ctx context.Context, request EndFormerAccessRequestObject) (EndFormerAccessResponseObject, error)
+	// GrantFormerAccess Give a former employee read-only access
+	// (POST /hr/exits/{exitId}/former-access)
+	GrantFormerAccess(ctx context.Context, request GrantFormerAccessRequestObject) (GrantFormerAccessResponseObject, error)
 	// SaveExitInterview Record the exit interview
 	// (POST /hr/exits/{exitId}/interview)
 	SaveExitInterview(ctx context.Context, request SaveExitInterviewRequestObject) (SaveExitInterviewResponseObject, error)
@@ -146777,6 +147855,12 @@ type StrictServerInterface interface {
 	// ResignMyExit Resign
 	// (POST /me/exit)
 	ResignMyExit(ctx context.Context, request ResignMyExitRequestObject) (ResignMyExitResponseObject, error)
+	// GetMyExitLetterPdf My service certificate or relieving letter
+	// (GET /me/exit/letters/{letter})
+	GetMyExitLetterPdf(ctx context.Context, request GetMyExitLetterPdfRequestObject) (GetMyExitLetterPdfResponseObject, error)
+	// GetMyExitSettlementStatementPdf My settlement statement as a PDF
+	// (GET /me/exit/settlement/statement)
+	GetMyExitSettlementStatementPdf(ctx context.Context, request GetMyExitSettlementStatementPdfRequestObject) (GetMyExitSettlementStatementPdfResponseObject, error)
 	// WithdrawMyExit Withdraw my resignation
 	// (POST /me/exit/withdraw)
 	WithdrawMyExit(ctx context.Context, request WithdrawMyExitRequestObject) (WithdrawMyExitResponseObject, error)
@@ -152359,6 +153443,65 @@ func (sh *strictHandler) ConfirmExit(w http.ResponseWriter, r *http.Request, exi
 	}
 }
 
+// EndFormerAccess operation middleware
+func (sh *strictHandler) EndFormerAccess(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	var request EndFormerAccessRequestObject
+
+	request.ExitId = exitId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EndFormerAccess(ctx, request.(EndFormerAccessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndFormerAccess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndFormerAccessResponseObject); ok {
+		if err := validResponse.VisitEndFormerAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GrantFormerAccess operation middleware
+func (sh *strictHandler) GrantFormerAccess(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
+	var request GrantFormerAccessRequestObject
+
+	request.ExitId = exitId
+
+	var body GrantFormerAccessJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GrantFormerAccess(ctx, request.(GrantFormerAccessRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GrantFormerAccess")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GrantFormerAccessResponseObject); ok {
+		if err := validResponse.VisitGrantFormerAccessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SaveExitInterview operation middleware
 func (sh *strictHandler) SaveExitInterview(w http.ResponseWriter, r *http.Request, exitId openapi_types.UUID) {
 	var request SaveExitInterviewRequestObject
@@ -154415,6 +155558,56 @@ func (sh *strictHandler) ResignMyExit(w http.ResponseWriter, r *http.Request, pa
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResignMyExitResponseObject); ok {
 		if err := validResponse.VisitResignMyExitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyExitLetterPdf operation middleware
+func (sh *strictHandler) GetMyExitLetterPdf(w http.ResponseWriter, r *http.Request, letter ExitLetter) {
+	var request GetMyExitLetterPdfRequestObject
+
+	request.Letter = letter
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyExitLetterPdf(ctx, request.(GetMyExitLetterPdfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyExitLetterPdf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyExitLetterPdfResponseObject); ok {
+		if err := validResponse.VisitGetMyExitLetterPdfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyExitSettlementStatementPdf operation middleware
+func (sh *strictHandler) GetMyExitSettlementStatementPdf(w http.ResponseWriter, r *http.Request) {
+	var request GetMyExitSettlementStatementPdfRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyExitSettlementStatementPdf(ctx, request.(GetMyExitSettlementStatementPdfRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyExitSettlementStatementPdf")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyExitSettlementStatementPdfResponseObject); ok {
+		if err := validResponse.VisitGetMyExitSettlementStatementPdfResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

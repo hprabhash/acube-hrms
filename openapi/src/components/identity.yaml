@@ -167,6 +167,14 @@ Session:
         holding a sensitive permission). Until this session is two-step verified such a user holds
         no permission, so the app takes them to set it up (16-03-c1; KL-68). With `twoStepEnabled`
         false it means "set up two-step now".
+    formerAccessUntil:
+      type: string
+      format: date-time
+      description: >-
+        Present for a former employee's read-only access (Z-27f, owner decision D-14 (3)): when it
+        closes. Such a session reaches only the person's payslips, tax declaration and proofs, exit,
+        letters and settlement statement, and their own sign-in settings; every other call is 403,
+        and permissions is empty.
 PermissionGrant:
   type: object
   required: [code, scope, branchIds]

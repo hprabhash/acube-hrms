@@ -139,3 +139,24 @@ test("no exits page for someone without access", async ({ page }) => {
   await expect(page.getByRole("main").getByRole("alert")).toBeVisible({ timeout: 15_000 });
   await expectClean(page);
 });
+
+// Z-27f (owner decision D-14 (3)): a former employee lands on their records, with a menu of their
+// records and payroll alone.
+test("a former employee's records", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAs(page, "e2e-former");
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/former$/, { timeout: 15_000 });
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: "Your records" })).toBeVisible({ timeout: 15_000 });
+  await expect(main).toContainText("closes after 20 Nov 2027");
+  await expect(main.getByRole("button", { name: "Settlement statement (PDF)" })).toBeVisible();
+  if (info.project.name.startsWith("desktop")) {
+    const nav = page.getByRole("navigation");
+    await expect(nav.locator('a[href="/former"]')).toBeVisible();
+    await expect(nav.locator('a[href="/me/payroll"]')).toBeVisible();
+    await expect(nav.locator('a[href="/leave"]')).toHaveCount(0);
+  }
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-former.png`, fullPage: true });
+});

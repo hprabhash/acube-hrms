@@ -8,10 +8,12 @@ package exits
 import (
 	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
@@ -82,35 +84,9 @@ func (h *Handlers) GetExitSettlementStatementPdf(ctx context.Context, req api.Ge
 		if _, err := managedExit(ctx, tx, req.ExitId); err != nil {
 			return err
 		}
-		now, err := today(ctx, tx)
-		if err != nil {
-			return err
-		}
-		s, found, err := settlementdoc.Read(ctx, tx, settlementdoc.ByExit, req.ExitId, now)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return module.NotFound()
-		}
-		if s.Status != api.ExitStatusSettled && s.Status != api.ExitStatusClosed {
-			return module.Conflict("not_approved", "The statement is issued once the settlement is approved.")
-		}
-		company, err := settlementdoc.Company(ctx, tx, b)
-		if err != nil {
-			return err
-		}
-		// KL-150: the legal details the settlement run's approval recorded.
-		legal, err := legaldetails.ForRun(ctx, tx, s.RunId.String())
-		if err != nil {
-			return err
-		}
-		logo, err := legaldetails.Image(ctx, tx, h.Store, legal.LogoFileID)
-		if err != nil {
-			return err
-		}
-		body, name = settlementdoc.StatementOn(logo, company, s, legal, time.Now())
-		return db.RecordAudit(ctx, tx, b, "settlement.statement_downloaded", "payroll_run", s.RunId.String(), httpx.RequestIDFrom(ctx))
+		var err error
+		body, name, err = h.statement(ctx, tx, b, req.ExitId)
+		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -118,6 +94,39 @@ func (h *Handlers) GetExitSettlementStatementPdf(ctx context.Context, req api.Ge
 	return api.GetExitSettlementStatementPdf200ApplicationpdfResponse{Body: bytes.NewReader(body), ContentLength: int64(len(body)),
 		Headers: api.GetExitSettlementStatementPdf200ResponseHeaders{ContentDisposition: module.Ptr(`attachment; filename="` + name + `"`),
 			CacheControl: module.Ptr("no-store")}}, nil
+}
+
+// statement draws the exit's approved settlement statement and audits its download.
+func (h *Handlers) statement(ctx context.Context, tx db.Tx, b db.Binding, exitID openapi_types.UUID) ([]byte, string, error) {
+	now, err := today(ctx, tx)
+	if err != nil {
+		return nil, "", err
+	}
+	s, found, err := settlementdoc.Read(ctx, tx, settlementdoc.ByExit, exitID, now)
+	if err != nil {
+		return nil, "", err
+	}
+	if !found {
+		return nil, "", module.NotFound()
+	}
+	if s.Status != api.ExitStatusSettled && s.Status != api.ExitStatusClosed {
+		return nil, "", module.Conflict("not_approved", "The statement is issued once the settlement is approved.")
+	}
+	company, err := settlementdoc.Company(ctx, tx, b)
+	if err != nil {
+		return nil, "", err
+	}
+	// KL-150: the legal details the settlement run's approval recorded.
+	legal, err := legaldetails.ForRun(ctx, tx, s.RunId.String())
+	if err != nil {
+		return nil, "", err
+	}
+	logo, err := legaldetails.Image(ctx, tx, h.Store, legal.LogoFileID)
+	if err != nil {
+		return nil, "", err
+	}
+	body, name := settlementdoc.StatementOn(logo, company, s, legal, time.Now())
+	return body, name, db.RecordAudit(ctx, tx, b, "settlement.statement_downloaded", "payroll_run", s.RunId.String(), httpx.RequestIDFrom(ctx))
 }
 
 // letterReady are the statuses an exit has once it is certain: confirmed and after.
@@ -134,48 +143,127 @@ func (h *Handlers) GetExitLetterPdf(ctx context.Context, req api.GetExitLetterPd
 		if err != nil {
 			return err
 		}
-		now, err := today(ctx, tx)
-		if err != nil {
-			return err
-		}
-		x := r.x
-		ready := false
-		for _, s := range letterReady {
-			ready = ready || x.Status == s
-		}
-		if !ready || x.FinalLastWorkingDay == nil || now.Before(x.FinalLastWorkingDay.Time) {
-			return module.Conflict("not_due", "The letters are issued from the last working day of a confirmed exit.")
-		}
-		var joined time.Time
-		if err := tx.QueryRow(ctx, `SELECT joining_date FROM employees WHERE id = $1`, r.employee).Scan(&joined); err != nil {
-			return err
-		}
-		company, err := settlementdoc.Company(ctx, tx, b)
-		if err != nil {
-			return err
-		}
-		// IMP-174: the company's legal details in force now, "Not set" until the org admin enters them.
-		legal, err := legaldetails.At(ctx, tx, nil)
-		if err != nil {
-			return err
-		}
-		designation := ""
-		if x.Designation != nil {
-			designation = x.Designation.Name
-		}
-		// Z-27e: the company's wording and letterhead images.
-		lh, err := h.letterhead(ctx, tx, req.Letter, legal)
-		if err != nil {
-			return err
-		}
-		body, name = letterOn(lh, req.Letter, company, legal, x.Employee, designation, joined, x.FinalLastWorkingDay.Time, now)
-		return auditDetails(ctx, tx, b, "exit.letter_downloaded", req.ExitId.String(), map[string]string{"letter": string(req.Letter)})
+		body, name, err = h.letter(ctx, tx, b, r, req.ExitId, req.Letter)
+		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
 	}
 	return api.GetExitLetterPdf200ApplicationpdfResponse{Body: bytes.NewReader(body), ContentLength: int64(len(body)),
 		Headers: api.GetExitLetterPdf200ResponseHeaders{ContentDisposition: module.Ptr(`attachment; filename="` + name + `"`),
+			CacheControl: module.Ptr("no-store")}}, nil
+}
+
+// letter draws one of the exit's letters, from its final last working day, and audits it.
+func (h *Handlers) letter(ctx context.Context, tx db.Tx, b db.Binding, r exitRow, exitID openapi_types.UUID, letter api.ExitLetter) ([]byte, string, error) {
+	now, err := today(ctx, tx)
+	if err != nil {
+		return nil, "", err
+	}
+	x := r.x
+	ready := false
+	for _, s := range letterReady {
+		ready = ready || x.Status == s
+	}
+	if !ready || x.FinalLastWorkingDay == nil || now.Before(x.FinalLastWorkingDay.Time) {
+		return nil, "", module.Conflict("not_due", "The letters are issued from the last working day of a confirmed exit.")
+	}
+	var joined time.Time
+	if err := tx.QueryRow(ctx, `SELECT joining_date FROM employees WHERE id = $1`, r.employee).Scan(&joined); err != nil {
+		return nil, "", err
+	}
+	company, err := settlementdoc.Company(ctx, tx, b)
+	if err != nil {
+		return nil, "", err
+	}
+	// IMP-174: the company's legal details in force now, "Not set" until the org admin enters them.
+	legal, err := legaldetails.At(ctx, tx, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	designation := ""
+	if x.Designation != nil {
+		designation = x.Designation.Name
+	}
+	// Z-27e: the company's wording and letterhead images.
+	lh, err := h.letterhead(ctx, tx, letter, legal)
+	if err != nil {
+		return nil, "", err
+	}
+	body, name := letterOn(lh, letter, company, legal, x.Employee, designation, joined, x.FinalLastWorkingDay.Time, now)
+	return body, name, auditDetails(ctx, tx, b, "exit.letter_downloaded", exitID.String(), map[string]string{"letter": string(letter)})
+}
+
+// ownExit is the caller's own latest exit (Z-27f; a former employee's included), 404 without one.
+func ownExit(ctx context.Context, tx db.Tx, b db.Binding) (exitRow, error) {
+	me, _, _, err := ownEmployee(ctx, tx, b)
+	if err != nil {
+		return exitRow{}, err
+	}
+	var id openapi_types.UUID
+	err = tx.QueryRow(ctx, `SELECT id FROM exit_cases WHERE employee_id = $1 AND status NOT IN ('withdrawn', 'cancelled')
+		ORDER BY created_at DESC LIMIT 1`, me).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return exitRow{}, module.NotFound()
+	}
+	if err != nil {
+		return exitRow{}, err
+	}
+	r, err := readExit(ctx, tx, id)
+	if err != nil {
+		return exitRow{}, err
+	}
+	if !r.self {
+		return exitRow{}, module.NotFound()
+	}
+	return r, nil
+}
+
+func (x problem) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+
+// GetMyExitLetterPdf is the caller's own letter (Z-27f), on HR's terms.
+func (h *Handlers) GetMyExitLetterPdf(ctx context.Context, req api.GetMyExitLetterPdfRequestObject) (api.GetMyExitLetterPdfResponseObject, error) {
+	if req.Letter != api.ServiceCertificate && req.Letter != api.RelievingLetter {
+		return nil, module.Invalid("/letter", "enum", "Choose the service certificate or the relieving letter.")
+	}
+	var body []byte
+	var name string
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		r, err := ownExit(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		body, name, err = h.letter(ctx, tx, b, r, r.x.Id, req.Letter)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetMyExitLetterPdf200ApplicationpdfResponse{Body: bytes.NewReader(body), ContentLength: int64(len(body)),
+		Headers: api.GetMyExitLetterPdf200ResponseHeaders{ContentDisposition: module.Ptr(`attachment; filename="` + name + `"`),
+			CacheControl: module.Ptr("no-store")}}, nil
+}
+
+// GetMyExitSettlementStatementPdf is the caller's own approved settlement statement (Z-27f).
+func (h *Handlers) GetMyExitSettlementStatementPdf(ctx context.Context, _ api.GetMyExitSettlementStatementPdfRequestObject) (api.GetMyExitSettlementStatementPdfResponseObject, error) {
+	var body []byte
+	var name string
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		r, err := ownExit(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		body, name, err = h.statement(ctx, tx, b, r.x.Id)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetMyExitSettlementStatementPdf200ApplicationpdfResponse{Body: bytes.NewReader(body), ContentLength: int64(len(body)),
+		Headers: api.GetMyExitSettlementStatementPdf200ResponseHeaders{ContentDisposition: module.Ptr(`attachment; filename="` + name + `"`),
 			CacheControl: module.Ptr("no-store")}}, nil
 }
 

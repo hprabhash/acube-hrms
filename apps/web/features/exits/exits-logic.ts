@@ -430,7 +430,7 @@ export function interviewErrors(
   return e;
 }
 
-export type SettingsDraft = { probation: string; confirmed: string; relieving?: string; service?: string };
+export type SettingsDraft = { probation: string; confirmed: string; relieving?: string; service?: string; months?: string };
 export function settingsErrors(
   d: SettingsDraft,
 ): Partial<Record<keyof SettingsDraft, string>> {
@@ -444,6 +444,9 @@ export function settingsErrors(
     const msg = d[k] === undefined ? undefined : letterError(d[k]);
     if (msg) e[k] = msg;
   }
+  // Z-27f: the months of former-employee access.
+  if (d.months !== undefined && (!/^\d+$/.test(d.months.trim()) || Number(d.months) < 1 || Number(d.months) > 24))
+    e.months = "Enter whole months from 1 to 24.";
   return e;
 }
 
@@ -519,4 +522,11 @@ export function portalSteps(t: SeparationType): { epfo: string; esiCode: string;
     default:
       return { epfo: "Cessation (Short Service)", esiCode: "2", esiWord: "left service" };
   }
+}
+
+// Z-27f: a former employee's read-only access.
+/** The last day the access is open: the day before it closes, in the company's time zone. */
+export function lastOpenDay(closesAt: string, timeZone: string): string {
+  const last = new Date(new Date(closesAt).getTime() - 1);
+  return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(last);
 }

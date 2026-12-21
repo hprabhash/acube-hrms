@@ -74,9 +74,16 @@ func (h *Handlers) Idempotency(c *contract.Contract) func(http.Handler) http.Han
 				status  int
 				sealed  []byte
 				limited *ratelimit.Decision
+				former  bool
 			)
 			err = h.Tenant.Do(r.Context(), tok, db.Write, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 				k.tenant, k.user = b.TenantID, b.UserID
+				// Z-27f: a former employee's session neither reserves nor replays a key for an
+				// operation closed to it; boundOnce refuses the request itself.
+				if b.Former && !FormerAllowed(op) {
+					former = true
+					return nil
+				}
 				var err error
 				if outcome, status, sealed, err = db.IdempotencyBegin(ctx, tx, op, key, k.hash); err != nil {
 					return err
@@ -105,6 +112,10 @@ func (h *Handlers) Idempotency(c *contract.Contract) func(http.Handler) http.Han
 				ratelimit.SetHeaders(w, *limited)
 				w.Header().Set("Retry-After", strconv.Itoa(max(1, limited.RetryAfter)))
 				httpx.WriteProblem(w, r, httpx.RateLimited())
+				return
+			}
+			if former {
+				next.ServeHTTP(w, r)
 				return
 			}
 			switch outcome {

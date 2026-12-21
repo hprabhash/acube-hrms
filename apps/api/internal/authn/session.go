@@ -110,6 +110,10 @@ func (h *Handlers) boundOnce(ctx context.Context, mode db.Mode, csrf bool, limit
 	}
 	touch := false
 	err := h.Tenant.Do(ctx, tok, mode, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		// Z-27f: a former employee's session reaches only the operations FormerAllowed names.
+		if b.Former && !FormerAllowed(httpx.OperationFrom(ctx)) {
+			return refusal{p: httpx.Forbidden()}
+		}
 		// A failures-only rule is only read here; the handler counts its failures (Fail).
 		check := h.Limiter.Check
 		if limit.Counting == ratelimit.FailuresOnly {

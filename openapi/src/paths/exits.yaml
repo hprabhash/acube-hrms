@@ -373,6 +373,7 @@ hr-exits-settings:
               defaultServiceCertificate: "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company."
               isDefault: true
               source: Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)
+              formerAccessMonths: 12
               version: '"0"'
   put:
     operationId: updateExitSettings
@@ -421,6 +422,7 @@ hr-exits-settings:
               defaultServiceCertificate: "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company."
               isDefault: false
               source: Company setting
+              formerAccessMonths: 12
               version: '"1"'
       "412": *r412
       "422": *r422
@@ -625,3 +627,78 @@ hr-exit-interview:
       "404": *r404
       "409": *r409
       "422": *r422
+
+hr-exit-former-access:
+  parameters:
+    - *exitId
+  post:
+    operationId: grantFormerAccess
+    tags: [Exits]
+    summary: Give a former employee read-only access
+    description: >-
+      Z-27f (owner decision D-14 (3)): after the final last working day of a confirmed exit (409
+      not_due before; 409 window_passed once the set months after it have passed), HR invites the
+      person at their personal email (422 /personalEmail when it is invalid; 409 email_taken when it
+      belongs to another account). Their account starts again with that email: the password,
+      authenticator, recovery codes and Google link are removed, and their sessions end. The access
+      reaches only their payslips, tax declaration and proofs, exit, letters and settlement
+      statement, and closes by itself after the months the exit settings give (12 by default) from
+      the last working day. Sending again replaces the earlier invitation within the same window.
+      409 mailer_unavailable when email cannot be sent. Never on the caller's own exit.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.former_access_granted
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/FormerAccessInput"
+          example:
+            personalEmail: kavya.personal@tenant-a.example
+    responses:
+      <<: *guarded
+      "200":
+        description: The access given; the invitation email is queued.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/FormerAccess"
+            example: &formerAccess
+              email: kavya.personal@tenant-a.example
+              grantedAt: "2027-02-01T05:00:00Z"
+              expiresAt: "2028-01-29T18:30:00Z"
+              lastDay: "2028-01-29"
+              accepted: false
+              endedAt: null
+              open: true
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: endFormerAccess
+    tags: [Exits]
+    summary: End a former employee's access early
+    description: >-
+      Ends the open former-employee access (409 not_open when there is none): the person's sessions
+      and any unaccepted invitation end at once. Never on the caller's own exit.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.former_access_ended
+    responses:
+      <<: *guarded
+      "200":
+        description: The access, ended.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/FormerAccess"
+            example: { <<: *formerAccess, endedAt: "2027-03-01T05:00:00Z", open: false }
+      "404": *r404
+      "409": *r409

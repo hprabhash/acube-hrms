@@ -161,6 +161,8 @@ type SessionView struct {
 	TwoStepRequired            bool // the user's roles require two-step (Z-13, app.bound_user_requires_two_step)
 	IdleExpiresAt              time.Time
 	AbsoluteExpiresAt          time.Time
+	// FormerUntil is when a former employee's read-only access closes (Z-27f); nil otherwise.
+	FormerUntil *time.Time
 }
 
 // PersonRef is an employee's display fields.
@@ -216,6 +218,17 @@ func LoadSession(ctx context.Context, tx Tx, b Binding) (SessionView, error) {
 	v.Permissions = mergeGrants(grants)
 	if err := tx.QueryRow(ctx, `SELECT app.bound_user_manages_team(), app.bound_user_requires_two_step()`).Scan(&v.ManagesTeam, &v.TwoStepRequired); err != nil {
 		return SessionView{}, fmt.Errorf("db: load session team and two-step: %w", err)
+	}
+	if b.Former {
+		// Z-27f: a former employee holds no permission and no team; the menus show their own
+		// records only, and every other call is refused at the binding (authn.FormerAllowed).
+		var until time.Time
+		if err := tx.QueryRow(ctx, `SELECT max(expires_at) FROM former_employee_access
+			WHERE tenant_id = $1::uuid AND user_id = $2::uuid AND ended_at IS NULL AND expires_at > now()`, b.TenantID, b.UserID).Scan(&until); err != nil {
+			return SessionView{}, fmt.Errorf("db: load former access: %w", err)
+		}
+		until = until.UTC()
+		v.FormerUntil, v.Permissions, v.ManagesTeam, v.TwoStepRequired = &until, nil, false, false
 	}
 	return v, nil
 }

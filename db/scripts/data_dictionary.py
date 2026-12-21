@@ -35,7 +35,7 @@ GROUPS = [
     ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
-    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices"),
+    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access"),
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients"),
     ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings"),
     ("Data retention and erasure", "retention_settings retention_terms retention_erasure_documents retention_terms_confirmations retention_runs erasure_requests"),
@@ -58,7 +58,7 @@ _PERSONAL = (
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections attendance_flags employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_reminders leave_requests leave_adjustments "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
-    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items "
+    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items former_employee_access "
     "organization_legal_details policy_acknowledgements policy_reminders tax_proof_reminders employee_family_members employee_nominations employee_nomination_filings"
 )
 _INTERNAL = (

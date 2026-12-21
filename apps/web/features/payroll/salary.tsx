@@ -853,7 +853,7 @@ function CtcReviewPanel({ api }: { api: ApiClient }) {
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-[13px] text-ac-danger">
+        <p role="alert" className="text-[13px] text-ac-error">
           {error}
         </p>
       )}

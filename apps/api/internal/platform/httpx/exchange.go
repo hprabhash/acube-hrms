@@ -19,6 +19,20 @@ func WithExchange(ctx context.Context, w http.ResponseWriter, r *http.Request) c
 	return context.WithValue(ctx, exchangeKey{}, exchange{w, r})
 }
 
+// operationKey carries the contract's operation ID of the request (Z-27f).
+type operationKey struct{}
+
+// WithOperation records the operation the request was routed to.
+func WithOperation(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, operationKey{}, id)
+}
+
+// OperationFrom is the operation WithOperation recorded, or "".
+func OperationFrom(ctx context.Context) string {
+	id, _ := ctx.Value(operationKey{}).(string)
+	return id
+}
+
 // Exchange returns what WithExchange recorded; ok is false when nothing was.
 func Exchange(ctx context.Context) (w http.ResponseWriter, r *http.Request, ok bool) {
 	x, ok := ctx.Value(exchangeKey{}).(exchange)

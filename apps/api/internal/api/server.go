@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -92,8 +93,18 @@ func paramError(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 // withExchange gives every strict handler its request and response writer (httpx.Exchange).
-func withExchange(f StrictHandlerFunc, _ string) StrictHandlerFunc {
+func withExchange(f StrictHandlerFunc, operationID string) StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return f(httpx.WithExchange(ctx, w, r), w, r, request)
+		// Z-27f: the operation, for the former-employee list at the session binding. The generated
+		// code names it in Go case (GetSession); the contract's ID starts in lower case (getSession).
+		return f(httpx.WithOperation(httpx.WithExchange(ctx, w, r), contractID(operationID)), w, r, request)
 	}
+}
+
+// contractID turns the generated Go name of an operation back into its contract operationId.
+func contractID(goName string) string {
+	if goName == "" {
+		return ""
+	}
+	return strings.ToLower(goName[:1]) + goName[1:]
 }

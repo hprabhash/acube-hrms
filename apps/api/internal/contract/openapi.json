@@ -3866,7 +3866,7 @@
         "$ref": "#/components/schemas/LetterheadPut"
        },
        "example": {
-        "logoFileId": "0193e9c2-7a10-7000-8000-000000000001",
+        "logoFileId": "00000000-0000-7000-8000-00000000f902",
         "signatureFileId": null
        }
       }
@@ -34054,6 +34054,146 @@
     }
    }
   },
+  "/me/exit/letters/{letter}": {
+   "parameters": [
+    {
+     "name": "letter",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/ExitLetter"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getMyExitLetterPdf",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "My service certificate or relieving letter",
+    "description": "Z-27f (owner decision D-14 (3)): the caller's own letter, on the same terms as HR's (from the final LWD of a confirmed exit; 409 not_due before; 404 without an exit). Open to a former employee's read-only access. Audited (exit.letter_downloaded). Not cached.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own exit only (their linked employee record), a former employee's included (Z-27f)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "exit.letter_downloaded",
+    "responses": {
+     "200": {
+      "description": "The letter PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"<name>.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/exit/settlement/statement": {
+   "get": {
+    "operationId": "getMyExitSettlementStatementPdf",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "My settlement statement as a PDF",
+    "description": "Z-27f (owner decision D-14 (3)): the caller's own settlement statement once approved (409 not_approved before; 404 without a settlement). Open to a former employee's read-only access. Audited (settlement.statement_downloaded). Not cached.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own exit only (their linked employee record), a former employee's included (Z-27f)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "settlement.statement_downloaded",
+    "responses": {
+     "200": {
+      "description": "The statement PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"<name>.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/hr/exits": {
    "get": {
     "operationId": "getExitOverview",
@@ -34433,6 +34573,7 @@
          "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
          "isDefault": true,
          "source": "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",
+         "formerAccessMonths": 12,
          "version": "\"0\""
         }
        }
@@ -34526,6 +34667,7 @@
          "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
          "isDefault": false,
          "source": "Company setting",
+         "formerAccessMonths": 12,
          "version": "\"1\""
         }
        }
@@ -35887,6 +36029,173 @@
         "schema": {
          "type": "string",
          "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/exits/{exitId}/former-access": {
+   "parameters": [
+    {
+     "name": "exitId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "grantFormerAccess",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "Give a former employee read-only access",
+    "description": "Z-27f (owner decision D-14 (3)): after the final last working day of a confirmed exit (409 not_due before; 409 window_passed once the set months after it have passed), HR invites the person at their personal email (422 /personalEmail when it is invalid; 409 email_taken when it belongs to another account). Their account starts again with that email: the password, authenticator, recovery codes and Google link are removed, and their sessions end. The access reaches only their payslips, tax declaration and proofs, exit, letters and settlement statement, and closes by itself after the months the exit settings give (12 by default) from the last working day. Sending again replaces the earlier invitation within the same window. 409 mailer_unavailable when email cannot be sent. Never on the caller's own exit.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "exits.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Exits of employees in the branches the grant covers, never the caller's own."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "exit.former_access_granted",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FormerAccessInput"
+       },
+       "example": {
+        "personalEmail": "kavya.personal@tenant-a.example"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The access given; the invitation email is queued.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormerAccess"
+        },
+        "example": {
+         "email": "kavya.personal@tenant-a.example",
+         "grantedAt": "2027-02-01T05:00:00Z",
+         "expiresAt": "2028-01-29T18:30:00Z",
+         "lastDay": "2028-01-29",
+         "accepted": false,
+         "endedAt": null,
+         "open": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "delete": {
+    "operationId": "endFormerAccess",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "End a former employee's access early",
+    "description": "Ends the open former-employee access (409 not_open when there is none): the person's sessions and any unaccepted invitation end at once. Never on the caller's own exit.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "exits.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Exits of employees in the branches the grant covers, never the caller's own."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "exit.former_access_ended",
+    "responses": {
+     "200": {
+      "description": "The access, ended.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FormerAccess"
+        },
+        "example": {
+         "email": "kavya.personal@tenant-a.example",
+         "grantedAt": "2027-02-01T05:00:00Z",
+         "expiresAt": "2028-01-29T18:30:00Z",
+         "lastDay": "2028-01-29",
+         "accepted": false,
+         "endedAt": "2027-03-01T05:00:00Z",
+         "open": false
         }
        }
       }
@@ -52898,6 +53207,11 @@
      "twoStepRequired": {
       "type": "boolean",
       "description": "The user's roles require two-step verification (a role set to require it, or a custom role holding a sensitive permission). Until this session is two-step verified such a user holds no permission, so the app takes them to set it up (16-03-c1; KL-68). With `twoStepEnabled` false it means \"set up two-step now\"."
+     },
+     "formerAccessUntil": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Present for a former employee's read-only access (Z-27f, owner decision D-14 (3)): when it closes. Such a session reaches only the person's payslips, tax declaration and proofs, exit, letters and settlement statement, and their own sign-in settings; every other call is 403, and permissions is empty."
      }
     }
    },
@@ -70892,6 +71206,55 @@
      }
     }
    },
+   "FormerAccess": {
+    "type": "object",
+    "description": "The former employee's read-only access HR gave last (Z-27f, owner decision D-14 (3)), on getExit and the former-access operations only.",
+    "required": [
+     "email",
+     "grantedAt",
+     "expiresAt",
+     "lastDay",
+     "accepted",
+     "endedAt",
+     "open"
+    ],
+    "properties": {
+     "email": {
+      "type": "string",
+      "description": "The personal email the invitation went to, and the sign-in email from then on."
+     },
+     "grantedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "expiresAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the access closes by itself: the set months after the last working day."
+     },
+     "lastDay": {
+      "type": "string",
+      "format": "date",
+      "description": "The last day the access is open, in the company's time zone."
+     },
+     "accepted": {
+      "type": "boolean",
+      "description": "The person has set a password from the invitation."
+     },
+     "endedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When HR ended it, or a later invitation replaced it."
+     },
+     "open": {
+      "type": "boolean",
+      "description": "Not ended and not yet expired."
+     }
+    }
+   },
    "ExitClearanceTeam": {
     "type": "string",
     "enum": [
@@ -71069,6 +71432,9 @@
        "version"
       ],
       "properties": {
+       "formerAccess": {
+        "$ref": "#/components/schemas/FormerAccess"
+       },
        "department": {
         "oneOf": [
          {
@@ -71365,6 +71731,13 @@
      }
     }
    },
+   "ExitLetter": {
+    "type": "string",
+    "enum": [
+     "service_certificate",
+     "relieving_letter"
+    ]
+   },
    "ExitKpis": {
     "type": "object",
     "required": [
@@ -71508,6 +71881,7 @@
      "defaultServiceCertificate",
      "isDefault",
      "source",
+     "formerAccessMonths",
      "version"
     ],
     "properties": {
@@ -71552,6 +71926,10 @@
      "source": {
       "type": "string"
      },
+     "formerAccessMonths": {
+      "type": "integer",
+      "description": "How long a former employee's read-only access lasts after the last working day (Z-27f; owner decision D-14 (3): 12 months by default)."
+     },
      "version": {
       "$ref": "#/components/schemas/Version"
      }
@@ -71592,6 +71970,12 @@
       "type": "string",
       "maxLength": 4000,
       "description": "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
+     },
+     "formerAccessMonths": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 24,
+      "description": "How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value."
      }
     }
    },
@@ -72041,12 +72425,19 @@
      }
     }
    },
-   "ExitLetter": {
-    "type": "string",
-    "enum": [
-     "service_certificate",
-     "relieving_letter"
-    ]
+   "FormerAccessInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "personalEmail"
+    ],
+    "properties": {
+     "personalEmail": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 320
+     }
+    }
    },
    "TicketCategory": {
     "type": "string",

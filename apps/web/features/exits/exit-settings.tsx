@@ -132,6 +132,7 @@ function ReadOnly({ settings: s }: { settings: ExitSettings }) {
       "Shortfall recovered on",
       s.noticeRecoveryTypes.map((t) => TYPE_WORDS[t]).join(", ") || "No type",
     ],
+    ["Former-employee access", `${s.formerAccessMonths} months after the last working day`],
   ];
   return (
     <section
@@ -179,6 +180,7 @@ function SettingsForm({
     confirmed: String(settings.noticeDaysConfirmed),
     relieving: settings.relievingLetter ?? settings.defaultRelievingLetter,
     service: settings.serviceCertificate ?? settings.defaultServiceCertificate,
+    months: String(settings.formerAccessMonths),
   });
   const [types, setTypes] = useState<SeparationType[]>(
     [...settings.noticeRecoveryTypes],
@@ -212,11 +214,14 @@ function SettingsForm({
       if (typed !== (settings[l.saved] ?? settings[l.builtIn]))
         letters[l.saved] = typed === settings[l.builtIn] ? "" : typed;
     }
+    // Z-27f: the months of former-employee access, sent only when changed.
+    const months = Number((v.months ?? "").trim());
     const r = await saveExitSettings(api, settings.version, {
       noticeDaysProbation: Number(v.probation.trim()),
       noticeDaysConfirmed: Number(v.confirmed.trim()),
       noticeRecoveryTypes: TYPES.filter((t) => types.includes(t)),
       ...letters,
+      ...(months !== settings.formerAccessMonths ? { formerAccessMonths: months } : {}),
     });
     setBusy(false);
     if (r.kind === "ok") {
@@ -237,6 +242,7 @@ function SettingsForm({
         placed.relieving = "Check the wording: only the listed placeholders, up to 4,000 characters.";
       if (r.fields.serviceCertificate)
         placed.service = "Check the wording: only the listed placeholders, up to 4,000 characters.";
+      if (r.fields.formerAccessMonths) placed.months = "Enter whole months from 1 to 24.";
       if (Object.keys(placed).length) {
         setServer(placed);
         return focusFirstError();
@@ -397,6 +403,50 @@ function SettingsForm({
           </p>
         </div>
         <div className="grid gap-4 lg:grid-cols-2">{LETTERS.map(letter)}</div>
+      </section>
+      <section
+        aria-labelledby={`${base}-f`}
+        className={cn(cardClass, "grid gap-3 px-5 py-4 shadow-xs")}
+      >
+        <div>
+          <h2 id={`${base}-f`} className="text-[15px] font-semibold text-ac-fg">
+            After the last working day
+          </h2>
+          <p className="mt-0.5 text-[12.5px] text-ac-muted">
+            HR may give a leaver read-only access to their payslips, tax declaration, letters and settlement statement. It closes by itself.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid content-start gap-1.5">
+            <label htmlFor={`${base}-months`} className="text-[13px] font-semibold text-ac-fg">
+              Former-employee access
+            </label>
+            <input
+              id={`${base}-months`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={24}
+              step={1}
+              value={v.months ?? ""}
+              onChange={(e) => {
+                setV((x) => ({ ...x, months: e.target.value }));
+                setServer({});
+              }}
+              aria-invalid={shown.months ? true : undefined}
+              aria-describedby={[`${base}-months-h`, shown.months ? `${base}-months-e` : ""].filter(Boolean).join(" ")}
+              className={cn(inputClass, "h-[38px] bg-ac-surface-2 tabular-nums")}
+            />
+            <p id={`${base}-months-h`} className="text-[12px] text-ac-muted">
+              months after the last working day (12 by default)
+            </p>
+            {shown.months && (
+              <p id={`${base}-months-e`} role="alert" className="text-[12px] text-ac-error">
+                {shown.months}
+              </p>
+            )}
+          </div>
+        </div>
       </section>
       <div className="flex justify-end">
         <button type="submit" className={primaryClass} disabled={busy}>

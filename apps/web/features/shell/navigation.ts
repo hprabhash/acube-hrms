@@ -10,6 +10,7 @@
 import type { Schemas } from "@acube/api-client";
 
 export type IconName =
+  | "FolderArchive"
   | "LayoutDashboard"
   | "TrendingUp"
   | "Calendar"
@@ -88,7 +89,12 @@ export interface MenuItem {
    * (features/onboarding/joining.ts) and builds the menu with `joining`.
    * "manager": shown to someone with a current direct report (the session's managesTeam; D-01).
    */
-  when?: "joining" | "manager";
+  when?: "joining" | "manager" | "former";
+  /**
+   * Z-27f (owner decision D-14 (3)): also in a former employee's menu, whose read-only access
+   * reaches only their own records; `when: "former"` items are in that menu alone.
+   */
+  former?: true;
 }
 
 export interface MenuSection {
@@ -145,6 +151,14 @@ export const MENU: MenuSection[] = [
     label: "My records",
     items: [
       {
+        // Z-27f: a former employee's landing page: their exit documents and where their payslips are.
+        id: "former-records",
+        label: "Your records",
+        href: "/former",
+        icon: "FolderArchive",
+        when: "former",
+      },
+      {
         // The joiner's own checklist (Onboarding.dc.html "New joiner's view"; IMP-122), only
         // while they are joining. One icon per item: HR's Onboarding keeps the design's user-plus.
         id: "my-onboarding",
@@ -164,6 +178,7 @@ export const MENU: MenuSection[] = [
         label: "Payroll",
         href: "/me/payroll",
         icon: "FileText",
+        former: true,
       },
       {
         id: "my-loans",
@@ -631,6 +646,7 @@ export const MENU: MenuSection[] = [
  */
 export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/",
+  "/former",
   "/team/members",
   "/holidays",
   "/me/profile",
@@ -702,7 +718,7 @@ export const ALL_ROUTES: ReadonlySet<string> = new Set(
 export function buildMenu(
   grants: readonly Schemas["PermissionGrant"][],
   built: ReadonlySet<string> = BUILT_ROUTES,
-  { joining = false, managesTeam = false }: { joining?: boolean; managesTeam?: boolean } = {},
+  { joining = false, managesTeam = false, former = false }: { joining?: boolean; managesTeam?: boolean; former?: boolean } = {},
 ): MenuSection[] {
   const codes = new Set(grants.map((g) => g.code));
   const allCodes = new Set(grants.filter((g) => g.scope === "all").map((g) => g.code));
@@ -711,6 +727,12 @@ export function buildMenu(
   for (const section of MENU) {
     const items = section.items.filter((i) => {
       if (seen.has(i.href) || !built.has(i.href)) return false;
+      // Z-27f: a former employee's menu is their records alone, whatever grants remain.
+      if (former) {
+        if (i.when === "former" || i.former) seen.add(i.href);
+        return i.when === "former" || !!i.former;
+      }
+      if (i.when === "former") return false;
       if (i.when === "joining" && !joining) return false;
       if (i.when === "manager" && !managesTeam) return false;
       const held = i.allBranches ? allCodes : codes;

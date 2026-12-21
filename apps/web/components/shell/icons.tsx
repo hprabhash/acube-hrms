@@ -67,6 +67,7 @@ import {
   Award,
   Star,
   Eraser,
+  FolderArchive,
   type LucideIcon,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
@@ -130,6 +131,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   Award,
   Star,
   Eraser,
+  FolderArchive,
   UsersRound,
 };
 

@@ -22,7 +22,9 @@ export default async function MyPayrollPage({
 }) {
   const { session } = await pageSession();
   const asked = (await searchParams).tab;
-  const tab = TABS.find((t) => t === asked) ?? "payslips";
+  // Z-27f: a former employee's read-only access has no proofs to send: their tab is not shown.
+  const former = session.formerAccessUntil != null;
+  const tab = TABS.find((t) => t === asked && !(former && t === "proofs")) ?? "payslips";
   return (
     <>
       <AppHeader title="Payroll" />
@@ -37,7 +39,7 @@ export default async function MyPayrollPage({
           tabs={[
             { id: "payslips", label: "Payslips", href: "/me/payroll" },
             { id: "decl", label: "Declaration", href: "/me/payroll?tab=decl" },
-            { id: "proofs", label: "Proofs", href: "/me/payroll?tab=proofs" },
+            ...(former ? [] : [{ id: "proofs", label: "Proofs", href: "/me/payroll?tab=proofs" }]),
           ]}
         />
         {tab === "decl" ? (

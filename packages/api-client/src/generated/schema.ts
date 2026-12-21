@@ -2727,6 +2727,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/exits/{exitId}/former-access": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Give a former employee read-only access
+         * @description Z-27f (owner decision D-14 (3)): after the final last working day of a confirmed exit (409 not_due before; 409 window_passed once the set months after it have passed), HR invites the person at their personal email (422 /personalEmail when it is invalid; 409 email_taken when it belongs to another account). Their account starts again with that email: the password, authenticator, recovery codes and Google link are removed, and their sessions end. The access reaches only their payslips, tax declaration and proofs, exit, letters and settlement statement, and closes by itself after the months the exit settings give (12 by default) from the last working day. Sending again replaces the earlier invitation within the same window. 409 mailer_unavailable when email cannot be sent. Never on the caller's own exit.
+         */
+        readonly post: operations["grantFormerAccess"];
+        /**
+         * End a former employee's access early
+         * @description Ends the open former-employee access (409 not_open when there is none): the person's sessions and any unaccepted invitation end at once. Never on the caller's own exit.
+         */
+        readonly delete: operations["endFormerAccess"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/exits/{exitId}/interview": {
         readonly parameters: {
             readonly query?: never;
@@ -3955,6 +3981,48 @@ export type paths = {
          * @description Submits the caller's resignation, today, with a requested last working day from today to a year ahead (422 /requestedLastWorkingDay), a reason of 1 to 200 characters (422 /reason) and an optional note. The notice owed and the policy last working day are fixed now. A step for the caller's manager (or the company's fallback leave approver) goes to the approvals inbox; with nobody to approve, HR confirms it directly. 409 already_open while another exit is open; 409 not_eligible unless the caller has joined and is not leaving (probation or active).
          */
         readonly post: operations["resignMyExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/exit/letters/{letter}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly letter: components["schemas"]["ExitLetter"];
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * My service certificate or relieving letter
+         * @description Z-27f (owner decision D-14 (3)): the caller's own letter, on the same terms as HR's (from the final LWD of a confirmed exit; 409 not_due before; 404 without an exit). Open to a former employee's read-only access. Audited (exit.letter_downloaded). Not cached.
+         */
+        readonly get: operations["getMyExitLetterPdf"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/exit/settlement/statement": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My settlement statement as a PDF
+         * @description Z-27f (owner decision D-14 (3)): the caller's own settlement statement once approved (409 not_approved before; 404 without a settlement). Open to a former employee's read-only access. Audited (settlement.statement_downloaded). Not cached.
+         */
+        readonly get: operations["getMyExitSettlementStatementPdf"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -11037,6 +11105,7 @@ export type components = {
             /** Format: date-time */
             readonly createdAt: string;
             readonly department: components["schemas"]["Ref"] | null;
+            readonly formerAccess?: components["schemas"]["FormerAccess"];
             readonly interview: components["schemas"]["ExitInterview"] | null;
             readonly manager: components["schemas"]["PersonRef"] | null;
             /**
@@ -11184,6 +11253,8 @@ export type components = {
             readonly defaultRelievingLetter: string;
             /** @description The built-in service certificate wording, with its placeholders. */
             readonly defaultServiceCertificate: string;
+            /** @description How long a former employee's read-only access lasts after the last working day (Z-27f; owner decision D-14 (3): 12 months by default). */
+            readonly formerAccessMonths: number;
             /** @description The company has saved none; the provisional defaults apply. */
             readonly isDefault: boolean;
             readonly noticeDaysConfirmed: number;
@@ -11197,6 +11268,8 @@ export type components = {
             readonly version: components["schemas"]["Version"];
         };
         readonly ExitSettingsInput: {
+            /** @description How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value. */
+            readonly formerAccessMonths?: number;
             readonly noticeDaysConfirmed: number;
             readonly noticeDaysProbation: number;
             readonly noticeRecoveryTypes: readonly components["schemas"]["ExitSeparationType"][];
@@ -11348,6 +11421,36 @@ export type components = {
         readonly Form130DraftRequest: {
             /** Format: uuid */
             readonly employeeId: string;
+        };
+        /** @description The former employee's read-only access HR gave last (Z-27f, owner decision D-14 (3)), on getExit and the former-access operations only. */
+        readonly FormerAccess: {
+            /** @description The person has set a password from the invitation. */
+            readonly accepted: boolean;
+            /** @description The personal email the invitation went to, and the sign-in email from then on. */
+            readonly email: string;
+            /**
+             * Format: date-time
+             * @description When HR ended it, or a later invitation replaced it.
+             */
+            readonly endedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the access closes by itself: the set months after the last working day.
+             */
+            readonly expiresAt: string;
+            /** Format: date-time */
+            readonly grantedAt: string;
+            /**
+             * Format: date
+             * @description The last day the access is open, in the company's time zone.
+             */
+            readonly lastDay: string;
+            /** @description Not ended and not yet expired. */
+            readonly open: boolean;
+        };
+        readonly FormerAccessInput: {
+            /** Format: email */
+            readonly personalEmail: string;
         };
         /**
          * @description Optional; used where a state's professional tax has a women's table (IMP-097).
@@ -15085,6 +15188,11 @@ export type components = {
             /** @description Send as the `X-CSRF-Token` header on every request that changes data. */
             readonly csrfToken: string;
             readonly employee: components["schemas"]["PersonRef"] | null;
+            /**
+             * Format: date-time
+             * @description Present for a former employee's read-only access (Z-27f, owner decision D-14 (3)): when it closes. Such a session reaches only the person's payslips, tax declaration and proofs, exit, letters and settlement statement, and their own sign-in settings; every other call is 403, and permissions is empty.
+             */
+            readonly formerAccessUntil?: string;
             /** Format: date-time */
             readonly idleExpiresAt: string;
             /** @description The user has a current direct report (the reporting line on the company's date), for the "My team" menu (owner decision D-01). Every team call checks again. */
@@ -26853,6 +26961,96 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly grantFormerAccess: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "personalEmail": "kavya.personal@tenant-a.example"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["FormerAccessInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The access given; the invitation email is queued. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "kavya.personal@tenant-a.example",
+                     *       "grantedAt": "2027-02-01T05:00:00Z",
+                     *       "expiresAt": "2028-01-29T18:30:00Z",
+                     *       "lastDay": "2028-01-29",
+                     *       "accepted": false,
+                     *       "endedAt": null,
+                     *       "open": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["FormerAccess"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly endFormerAccess: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The access, ended. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "email": "kavya.personal@tenant-a.example",
+                     *       "grantedAt": "2027-02-01T05:00:00Z",
+                     *       "expiresAt": "2028-01-29T18:30:00Z",
+                     *       "lastDay": "2028-01-29",
+                     *       "accepted": false,
+                     *       "endedAt": "2027-03-01T05:00:00Z",
+                     *       "open": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["FormerAccess"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly saveExitInterview: {
         readonly parameters: {
             readonly query?: never;
@@ -27242,6 +27440,7 @@ export interface operations {
                      *       "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
                      *       "isDefault": true,
                      *       "source": "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",
+                     *       "formerAccessMonths": 12,
                      *       "version": "\"0\""
                      *     }
                      */
@@ -27301,6 +27500,7 @@ export interface operations {
                      *       "defaultServiceCertificate": "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
                      *       "isDefault": false,
                      *       "source": "Company setting",
+                     *       "formerAccessMonths": 12,
                      *       "version": "\"1\""
                      *     }
                      */
@@ -32008,6 +32208,68 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyExitLetterPdf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly letter: components["schemas"]["ExitLetter"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The letter PDF. */
+            readonly 200: {
+                headers: {
+                    /** @description no-store. */
+                    readonly "Cache-Control"?: string;
+                    /** @description attachment; filename="<name>.pdf". */
+                    readonly "Content-Disposition"?: string;
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyExitSettlementStatementPdf: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The statement PDF. */
+            readonly 200: {
+                headers: {
+                    /** @description no-store. */
+                    readonly "Cache-Control"?: string;
+                    /** @description attachment; filename="<name>.pdf". */
+                    readonly "Content-Disposition"?: string;
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -36778,7 +37040,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "logoFileId": "0193e9c2-7a10-7000-8000-000000000001",
+                 *       "logoFileId": "00000000-0000-7000-8000-00000000f902",
                  *       "signatureFileId": null
                  *     }
                  */

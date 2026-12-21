@@ -100,6 +100,8 @@ Exit:
       required:
         [department, manager, reason, note, noticeDays, policyLastWorkingDay, managerLastWorkingDay, shortfallDays, waivedDays, waiverReason, recoveryConsent, buyoutRequested, approvalRequestId, acceptedBy, acceptedAt, confirmedBy, confirmedAt, withdrawnAt, cancelledBy, cancelledAt, cancelReason, clearance, interview, context, canConfirm, canCancel, createdAt, updatedAt, version]
       properties:
+        formerAccess:
+          $ref: "#/FormerAccess"
         department:
           oneOf:
             - $ref: "./common.yaml#/schemas/Ref"
@@ -271,7 +273,7 @@ ExitInterviewInput:
 ExitSettings:
   type: object
   required: [noticeDaysProbation, noticeDaysConfirmed, noticeRecoveryTypes, relievingLetter, serviceCertificate, defaultRelievingLetter,
-    defaultServiceCertificate, isDefault, source, version]
+    defaultServiceCertificate, isDefault, source, formerAccessMonths, version]
   properties:
     noticeDaysProbation: { type: integer }
     noticeDaysConfirmed: { type: integer }
@@ -288,7 +290,30 @@ ExitSettings:
     defaultServiceCertificate: { type: string, description: "The built-in service certificate wording, with its placeholders." }
     isDefault: { type: boolean, description: The company has saved none; the provisional defaults apply. }
     source: { type: string }
+    formerAccessMonths:
+      type: integer
+      description: "How long a former employee's read-only access lasts after the last working day (Z-27f; owner decision D-14 (3): 12 months by default)."
     version: { $ref: "./common.yaml#/schemas/Version" }
+FormerAccess:
+  type: object
+  description: >-
+    The former employee's read-only access HR gave last (Z-27f, owner decision D-14 (3)), on getExit
+    and the former-access operations only.
+  required: [email, grantedAt, expiresAt, lastDay, accepted, endedAt, open]
+  properties:
+    email: { type: string, description: "The personal email the invitation went to, and the sign-in email from then on." }
+    grantedAt: { type: string, format: date-time }
+    expiresAt: { type: string, format: date-time, description: "When the access closes by itself: the set months after the last working day." }
+    lastDay: { type: string, format: date, description: "The last day the access is open, in the company's time zone." }
+    accepted: { type: boolean, description: The person has set a password from the invitation. }
+    endedAt: { type: [string, "null"], format: date-time, description: "When HR ended it, or a later invitation replaced it." }
+    open: { type: boolean, description: Not ended and not yet expired. }
+FormerAccessInput:
+  type: object
+  additionalProperties: false
+  required: [personalEmail]
+  properties:
+    personalEmail: { type: string, format: email, maxLength: 320 }
 ExitSettingsInput:
   type: object
   additionalProperties: false
@@ -312,3 +337,8 @@ ExitSettingsInput:
       type: string
       maxLength: 4000
       description: *letterText
+    formerAccessMonths:
+      type: integer
+      minimum: 1
+      maximum: 24
+      description: How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value.

@@ -210,5 +210,6 @@ export const SETTINGS: ExitSettings = {
   isDefault: true,
   source:
     "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",
+  formerAccessMonths: 12,
   version: '"0"',
 };

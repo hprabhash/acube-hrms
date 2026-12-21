@@ -512,6 +512,10 @@ func (h *Handlers) GetExit(ctx context.Context, req api.GetExitRequestObject) (a
 		}
 		out = r.x
 		if r.manage {
+			// Z-27f: the former-employee access HR gave last.
+			if out.FormerAccess, err = formerAccessOf(ctx, tx, req.ExitId); err != nil {
+				return err
+			}
 			if out.Interview, err = interview(ctx, tx, req.ExitId); err != nil {
 				return err
 			}

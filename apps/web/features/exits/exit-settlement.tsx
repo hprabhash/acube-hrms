@@ -7,7 +7,7 @@
 // recorded). Before a settlement exists the tab says who acts next. Approving and paying belong to
 // payroll (Payroll runs › Settlements), so the design's "Send for approval" and "Approve F&F" are
 // not drawn here. Z-27d (D-14 (5)): once the exit is confirmed, the tab lists HR's steps on the EPFO
-// and ESIC portals.
+// and ESIC portals. Z-27f (D-14 (3)): after the last working day, HR gives the leaver read-only access.
 import { useId } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { EmptyState, ErrorState, LoadingRows } from "@/components/app/kit";
@@ -17,6 +17,7 @@ import { PdfButton, SettlementStatement } from "@/features/payroll/settlement-pa
 import { dateWords, lettersOpen, nextStep, settlementRefusal } from "@/features/payroll/settlement-logic";
 import { exitLetterPdf, exitStatementPdf, getExitSettlement, type Exit } from "./exits-client";
 import { portalSteps } from "./exits-logic";
+import { formerAccessDue, FormerAccessSection } from "./exit-former-access";
 
 const letterRefusal = (f: Fail) =>
   f.kind === "conflict" && f.code === "not_due" ? "The letters are issued from the last working day of a confirmed exit." : settlementRefusal(f);
@@ -95,6 +96,7 @@ export function FullFinalTab({ api, exit, today }: { api: ApiClient; exit: Exit;
         )}
       </section>
       {confirmed && exit.finalLastWorkingDay && <Portals id={portalsId} exit={exit} lwd={exit.finalLastWorkingDay} />}
+      {formerAccessDue(exit, today) && <FormerAccessSection api={api} exit={exit} />}
     </div>
   );
 }

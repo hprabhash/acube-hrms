@@ -127,6 +127,14 @@ export const SESSIONS = {
     // D-01 (Z-11): she has direct reports, so My team shows.
     managesTeam: true,
   },
+  // Z-27f (owner decision D-14 (3)): a former employee's read-only access, after her last working
+  // day: no permission, and the access closes at the start of 21 Nov 2027 (India time).
+  "e2e-former": {
+    ...base("Divya Natarajan", "divya.personal@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0102", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },
+    permissions: [],
+    formerAccessUntil: "2027-11-20T18:30:00Z",
+  },
   "e2e-employee": {
     ...base("Divya Natarajan", "divya@ats.example"),
     // Linked to her employee record, as the real API does; the dashboard's cards need it.
@@ -3522,6 +3530,8 @@ const EX_SETTINGS = {
     "To whom it may concern\n\nThis is to certify that {name} (employee code {code}) was employed with {company} as {designation} from {joined} to {lwd}.\n\nThis certificate is issued at the employee's request on leaving the company.",
   isDefault: true,
   source: EX_TERMS.source,
+  // Z-27f: the months of former-employee access, D-14 (3)'s default.
+  formerAccessMonths: 12,
   version: '"0"',
 };
 // ---- Full-and-final settlements (IMP-125, IMP-126b): Zoë's computed and awaiting approval, with a

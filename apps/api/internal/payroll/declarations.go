@@ -321,8 +321,12 @@ func (h *Handlers) GetMyTaxDeclaration(ctx context.Context, req api.GetMyTaxDecl
 		if err != nil {
 			return err
 		}
-		out, err = readDeclaration(ctx, tx, me, year)
-		return err
+		if out, err = readDeclaration(ctx, tx, me, year); err != nil {
+			return err
+		}
+		// Z-27f: a former employee reads their declaration; saving it is closed to them.
+		out.Editable = out.Editable && !b.Former
+		return nil
 	})
 	if pr, ok, err := declAnswer(ctx, err); ok || err != nil {
 		return pr, err

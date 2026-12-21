@@ -656,6 +656,14 @@ func (Unserved) ConfirmExit(context.Context, ConfirmExitRequestObject) (ConfirmE
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) EndFormerAccess(context.Context, EndFormerAccessRequestObject) (EndFormerAccessResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GrantFormerAccess(context.Context, GrantFormerAccessRequestObject) (GrantFormerAccessResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) SaveExitInterview(context.Context, SaveExitInterviewRequestObject) (SaveExitInterviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -949,6 +957,14 @@ func (Unserved) GetMyExit(context.Context, GetMyExitRequestObject) (GetMyExitRes
 }
 
 func (Unserved) ResignMyExit(context.Context, ResignMyExitRequestObject) (ResignMyExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyExitLetterPdf(context.Context, GetMyExitLetterPdfRequestObject) (GetMyExitLetterPdfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyExitSettlementStatementPdf(context.Context, GetMyExitSettlementStatementPdfRequestObject) (GetMyExitSettlementStatementPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

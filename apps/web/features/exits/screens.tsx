@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { ExitSettingsView } from "./exit-settings";
+import { FormerRecords } from "./former-records";
 import { HrExits } from "./hr-exits";
 import { MySeparation } from "./my-separation";
 
@@ -53,4 +54,9 @@ export function MySeparationScreen({
   today: string;
 }) {
   return <MySeparation api={useApi(csrfToken)} today={today} />;
+}
+
+/** A former employee's landing page (Z-27f). */
+export function FormerRecordsScreen({ csrfToken, lastDay }: { csrfToken: string; lastDay: string }) {
+  return <FormerRecords api={useApi(csrfToken)} lastDay={lastDay} />;
 }

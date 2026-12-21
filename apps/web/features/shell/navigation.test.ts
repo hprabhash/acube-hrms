@@ -218,6 +218,18 @@ describe("buildMenu", () => {
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-onboarding")?.href).toBe("/onboarding");
   });
 
+  // Z-27f (owner decision D-14 (3)): a former employee's read-only access reaches their records and
+  // payslips only; the API refuses everything else to such a session.
+  it("gives a former employee their records and payroll only (Z-27f)", () => {
+    const menu = buildMenu([], ALL_ROUTES, { former: true });
+    expect(menu.map((s) => [s.id, s.items.map((i) => i.id)])).toEqual([["my-records", ["former-records", "my-payroll"]]]);
+    expect(buildMenu([], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("former-records");
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "former-records")).toMatchObject({ label: "Your records", href: "/former", icon: "FolderArchive" });
+    expect(BUILT_ROUTES).toContain("/former");
+    // Grants a former employee may still hold add nothing.
+    expect(buildMenu(["exits.manage", "approvals.decide"].map(grant), ALL_ROUTES, { former: true, managesTeam: true })).toEqual(menu);
+  });
+
   it("shows My team in Team to a reporting manager only, with no grant (D-01, Z-11)", () => {
     const team = (managesTeam?: boolean) =>
       (buildMenu([], ALL_ROUTES, managesTeam === undefined ? undefined : { managesTeam }).find((s) => s.id === "team")?.items ?? []).map((i) => i.id);

@@ -127,3 +127,18 @@ export const saveExitSettings = (
       body,
     }),
   );
+
+// Z-27f (owner decision D-14 (3)): former-employee access, and the person's own letters and statement.
+export type FormerAccess = Schemas["FormerAccess"];
+export const grantFormerAccess = (api: ApiClient, exitId: string, personalEmail: string) =>
+  call<FormerAccess>(() =>
+    api.POST("/hr/exits/{exitId}/former-access", { ...one(exitId), body: { personalEmail } }),
+  );
+export const endFormerAccess = (api: ApiClient, exitId: string) =>
+  call<FormerAccess>(() => api.DELETE("/hr/exits/{exitId}/former-access", one(exitId)));
+export const myExitLetterPdf = (api: ApiClient, letter: ExitLetter) =>
+  call<Blob>(() =>
+    api.GET("/me/exit/letters/{letter}", { params: { path: { letter } }, parseAs: "blob" }),
+  );
+export const myExitStatementPdf = (api: ApiClient) =>
+  call<Blob>(() => api.GET("/me/exit/settlement/statement", { parseAs: "blob" }));

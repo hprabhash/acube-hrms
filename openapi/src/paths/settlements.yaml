@@ -88,6 +88,10 @@ _runsApprove: &runsApprove
   permission: payroll.runs.approve
   scopes: [all]
   resourceCheck: All-branch grants only. Never a settlement the caller last computed, and never the caller's own (X-35).
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: The caller's own exit only (their linked employee record), a former employee's included (Z-27f).
 _hrRead: &hrRead
   permission: exits.manage
   scopes: [branch, all]
@@ -408,6 +412,56 @@ hr-exit-letter:
       <<: *guarded
       "200":
         description: The letter PDF.
+        headers: *pdfHeaders
+        content: *pdf
+      "404": *r404
+      "409": *r409
+
+me-exit-letter:
+  parameters:
+    - *letter
+  get:
+    operationId: getMyExitLetterPdf
+    tags: [Exits]
+    summary: My service certificate or relieving letter
+    description: >-
+      Z-27f (owner decision D-14 (3)): the caller's own letter, on the same terms as HR's (from the
+      final LWD of a confirmed exit; 409 not_due before; 404 without an exit). Open to a former
+      employee's read-only access. Audited (exit.letter_downloaded). Not cached.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.letter_downloaded
+    responses:
+      "401": *r401
+      "429": *r429
+      default: *rDefault
+      "200":
+        description: The letter PDF.
+        headers: *pdfHeaders
+        content: *pdf
+      "404": *r404
+      "409": *r409
+
+me-exit-settlement-statement:
+  get:
+    operationId: getMyExitSettlementStatementPdf
+    tags: [Exits]
+    summary: My settlement statement as a PDF
+    description: >-
+      Z-27f (owner decision D-14 (3)): the caller's own settlement statement once approved (409
+      not_approved before; 404 without a settlement). Open to a former employee's read-only access.
+      Audited (settlement.statement_downloaded). Not cached.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.statement_downloaded
+    responses:
+      "401": *r401
+      "429": *r429
+      default: *rDefault
+      "200":
+        description: The statement PDF.
         headers: *pdfHeaders
         content: *pdf
       "404": *r404
