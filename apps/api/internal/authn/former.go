@@ -10,7 +10,7 @@ var formerOperations = map[string]bool{
 	// Their records, read-only.
 	"listMyPayslips": true, "getMyPayslip": true, "getMyPayslipPdf": true,
 	"getMyTaxDeclaration": true, "listMyTaxProofs": true,
-	"getMyExit": true, "getMyExitLetterPdf": true, "getMyExitSettlementStatementPdf": true,
+	"getMyExit": true, "getMyExitLetterPdf": true, "getMyExitSettlementStatementPdf": true, "getMyExitSettlement": true,
 	// The upkeep of their own sign-in: the session, the password, two-step (optional), devices.
 	"getSession": true, "signOut": true, "changeMyPassword": true,
 	"listMySessions": true, "revokeMyOtherSessions": true, "revokeMySession": true,

@@ -284,7 +284,11 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00086 (IMP-180): report.schedule_sent (the scheduled report job).
   -- 00089 (IMP-185): employee.personal_data_erased (an approved erasure) and retention.purged (the retention job).
   'employee.personal_data_erased,employee.position_changed,'
-  'employee.updated,first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,'
+  'employee.updated,'
+  -- 00154 (Z-27f, D-14 (3)): exit.former_access_granted and exit.former_access_ended (HR gives and ends a
+  -- former employee's access, written by the definer functions; missed in Z-27f's own checks, caught in Z-27g).
+  'exit.former_access_ended,exit.former_access_granted,'
+  'first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,'
   -- 00145 (Z-42, D-19): retention_terms.confirmed and retention_terms.updated (the adviser's lock and the
   -- terms' edits, written by the definer setters; missed in Z-42's own checks, caught by checkpoint cp3).
   'retention_terms.confirmed,retention_terms.updated,'

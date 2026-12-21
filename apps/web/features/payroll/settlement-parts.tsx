@@ -7,7 +7,7 @@
 // Additions to the design (recorded, IMP-074): the API's lines replace the design's six fixed
 // ones, paise are shown when not zero, and the notes, receivable and due dates are drawn.
 import { useId, useState } from "react";
-import { CircleAlert, Download, Info } from "lucide-react";
+import { CircleAlert, CircleHelp, Download, Info } from "lucide-react";
 import { buttonClass } from "@/components/app/kit";
 import { goToSignIn } from "@/components/app/use-load";
 import type { Fail, Result } from "@/lib/api-result";
@@ -17,6 +17,7 @@ import { SOFT } from "@/features/helpdesk/helpdesk-parts";
 import type { Schemas } from "@acube/api-client";
 import { isZero, money } from "./payroll-logic";
 import type { Settlement } from "./payroll-client";
+import { lineMeaning } from "./settlement-explain";
 import { dueRows, ffStatus, lineAmount, statementRows } from "./settlement-logic";
 
 const chip = "inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full px-2 text-[12px] font-semibold whitespace-nowrap";
@@ -36,11 +37,33 @@ export function OverdueBadge() {
   return <span className={cn("ml-2 inline-flex h-5 items-center rounded px-1.5 text-[11px] font-semibold", SOFT.error)}>Overdue</span>;
 }
 
-function Row({ k, v, sub, strong }: { k: string; v: React.ReactNode; sub?: string; strong?: boolean }) {
+function Row({ k, v, sub, strong, about }: { k: string; v: React.ReactNode; sub?: string; strong?: boolean; about?: string }) {
+  const panel = useId();
+  const [open, setOpen] = useState(false);
   return (
     <div className={cn("flex items-start justify-between gap-4 py-1.5", strong && "border-t border-ac-border pt-2.5")}>
       <dt className={cn("grid min-w-0 gap-0.5", strong ? "font-semibold text-ac-fg" : "text-ac-fg-2")}>
-        <span className="break-words">{k}</span>
+        <span className="flex flex-wrap items-center gap-1.5 break-words">
+          {k}
+          {/* Z-27g (D-14 (6)): what the head is, on request. */}
+          {about && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={panel}
+              aria-label={`What is ${k}?`}
+              onClick={() => setOpen((o) => !o)}
+              className="grid size-5 place-items-center rounded-full text-ac-muted outline-none hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+            >
+              <CircleHelp aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
+        </span>
+        {about && (
+          <span id={panel} hidden={!open} className="rounded-md bg-ac-surface-2 px-2 py-1 text-[12px] break-words text-ac-fg-2">
+            {about}
+          </span>
+        )}
         {sub && <span className="text-[12px] break-words text-ac-muted">{sub}</span>}
       </dt>
       <dd className={cn("shrink-0 text-right whitespace-nowrap tabular-nums", strong ? "font-semibold text-ac-fg" : "text-ac-fg")}>{v}</dd>
@@ -68,14 +91,11 @@ function Section({ title, level, children, aside }: { title: string; level: 2 | 
 export function SettlementStatement({
   s,
   level = 3,
-  showBasis = false,
   runStatus,
 }: {
   s: Settlement;
   /** The headings' level: 3 inside the exit sheet, 2 on payroll's page. */
   level?: 2 | 3;
-  /** Each counted line's basis under its label (payroll's page). */
-  showBasis?: boolean;
   runStatus?: Schemas["PayrollRunStatus"];
 }) {
   const { counted, notes } = statementRows(s);
@@ -99,7 +119,7 @@ export function SettlementStatement({
       <Section title="Settlement" level={level} aside={<FfChip status={s.status} runStatus={runStatus} />}>
         <dl>
           {counted.map((l) => (
-            <Row key={l.position} k={l.label} sub={showBasis ? l.basis : undefined} v={lineAmount(l)} />
+            <Row key={l.position} k={l.label} sub={l.basis} about={lineMeaning(l)} v={lineAmount(l)} />
           ))}
           <Row k="Net payable" v={money(s.net)} strong />
           {!isZero(s.receivable) && <Row k={`Still owed by ${s.employee.displayName}`} v={money(s.receivable)} />}
@@ -109,7 +129,7 @@ export function SettlementStatement({
         <Section title="Notes" level={level}>
           <dl>
             {notes.map((l) => (
-              <Row key={l.position} k={l.label} sub={l.basis} v={lineAmount(l)} />
+              <Row key={l.position} k={l.label} sub={l.basis} about={lineMeaning(l)} v={lineAmount(l)} />
             ))}
           </dl>
         </Section>

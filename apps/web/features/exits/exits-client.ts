@@ -140,5 +140,7 @@ export const myExitLetterPdf = (api: ApiClient, letter: ExitLetter) =>
   call<Blob>(() =>
     api.GET("/me/exit/letters/{letter}", { params: { path: { letter } }, parseAs: "blob" }),
   );
+/** Z-27g (D-14 (6)): the caller's own settlement on screen, once approved. */
+export const getMyExitSettlement = (api: ApiClient) => call<Schemas["Settlement"]>(() => api.GET("/me/exit/settlement"));
 export const myExitStatementPdf = (api: ApiClient) =>
   call<Blob>(() => api.GET("/me/exit/settlement/statement", { parseAs: "blob" }));

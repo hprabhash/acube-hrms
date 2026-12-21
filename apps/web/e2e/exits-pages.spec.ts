@@ -151,6 +151,11 @@ test("a former employee's records", async ({ page }, info) => {
   await expect(main.getByRole("heading", { level: 1, name: "Your records" })).toBeVisible({ timeout: 15_000 });
   await expect(main).toContainText("closes after 20 Nov 2027");
   await expect(main.getByRole("button", { name: "Settlement statement (PDF)" })).toBeVisible();
+  // Z-27g (D-14 (6)): the approved statement on screen, each line explained on request.
+  const mine = main.getByRole("region", { name: "Your settlement" });
+  await expect(mine.getByText("Net payable")).toBeVisible({ timeout: 15_000 });
+  await mine.getByRole("button", { name: "What is Gratuity?" }).click();
+  await expect(mine.getByText(/Gratuity for your continuous service/)).toBeVisible();
   if (info.project.name.startsWith("desktop")) {
     const nav = page.getByRole("navigation");
     await expect(nav.locator('a[href="/former"]')).toBeVisible();

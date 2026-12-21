@@ -607,6 +607,8 @@ paths:
     $ref: paths/exits.yaml#/me-exit-withdraw
   /me/exit/letters/{letter}:
     $ref: paths/settlements.yaml#/me-exit-letter
+  /me/exit/settlement:
+    $ref: paths/settlements.yaml#/me-exit-settlement
   /me/exit/settlement/statement:
     $ref: paths/settlements.yaml#/me-exit-settlement-statement
   /hr/exits:

@@ -18999,6 +18999,9 @@ type ServerInterface interface {
 	// GetMyExitLetterPdf My service certificate or relieving letter
 	// (GET /me/exit/letters/{letter})
 	GetMyExitLetterPdf(w http.ResponseWriter, r *http.Request, letter ExitLetter)
+	// GetMyExitSettlement My settlement statement
+	// (GET /me/exit/settlement)
+	GetMyExitSettlement(w http.ResponseWriter, r *http.Request)
 	// GetMyExitSettlementStatementPdf My settlement statement as a PDF
 	// (GET /me/exit/settlement/statement)
 	GetMyExitSettlementStatementPdf(w http.ResponseWriter, r *http.Request)
@@ -21239,6 +21242,12 @@ func (_ Unimplemented) ResignMyExit(w http.ResponseWriter, r *http.Request, para
 // GetMyExitLetterPdf My service certificate or relieving letter
 // (GET /me/exit/letters/{letter})
 func (_ Unimplemented) GetMyExitLetterPdf(w http.ResponseWriter, r *http.Request, letter ExitLetter) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyExitSettlement My settlement statement
+// (GET /me/exit/settlement)
+func (_ Unimplemented) GetMyExitSettlement(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31014,6 +31023,20 @@ func (siw *ServerInterfaceWrapper) GetMyExitLetterPdf(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyExitSettlement operation middleware
+func (siw *ServerInterfaceWrapper) GetMyExitSettlement(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyExitSettlement(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetMyExitSettlementStatementPdf operation middleware
 func (siw *ServerInterfaceWrapper) GetMyExitSettlementStatementPdf(w http.ResponseWriter, r *http.Request) {
 
@@ -40250,6 +40273,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/exit/letters/{letter}", wrapper.GetMyExitLetterPdf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/exit/settlement", wrapper.GetMyExitSettlement)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/exit/settlement/statement", wrapper.GetMyExitSettlementStatementPdf)
@@ -92040,6 +92066,197 @@ type GetMyExitLetterPdfdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyExitLetterPdfdefaultApplicationProblemPlusJSONResponse) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementRequestObject struct {
+}
+
+type GetMyExitSettlementResponseObject interface {
+	VisitGetMyExitSettlementResponse(w http.ResponseWriter) error
+}
+
+type GetMyExitSettlement200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyExitSettlement200JSONResponse struct {
+	Body    Settlement
+	Headers GetMyExitSettlement200ResponseHeaders
+}
+
+func (response GetMyExitSettlement200JSONResponse) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlement401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlement401ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlement404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlement404ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlement409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlement409ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlement429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyExitSettlement429ApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyExitSettlementdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyExitSettlementdefaultApplicationProblemPlusJSONResponse) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -147858,6 +148075,9 @@ type StrictServerInterface interface {
 	// GetMyExitLetterPdf My service certificate or relieving letter
 	// (GET /me/exit/letters/{letter})
 	GetMyExitLetterPdf(ctx context.Context, request GetMyExitLetterPdfRequestObject) (GetMyExitLetterPdfResponseObject, error)
+	// GetMyExitSettlement My settlement statement
+	// (GET /me/exit/settlement)
+	GetMyExitSettlement(ctx context.Context, request GetMyExitSettlementRequestObject) (GetMyExitSettlementResponseObject, error)
 	// GetMyExitSettlementStatementPdf My settlement statement as a PDF
 	// (GET /me/exit/settlement/statement)
 	GetMyExitSettlementStatementPdf(ctx context.Context, request GetMyExitSettlementStatementPdfRequestObject) (GetMyExitSettlementStatementPdfResponseObject, error)
@@ -155584,6 +155804,30 @@ func (sh *strictHandler) GetMyExitLetterPdf(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyExitLetterPdfResponseObject); ok {
 		if err := validResponse.VisitGetMyExitLetterPdfResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyExitSettlement operation middleware
+func (sh *strictHandler) GetMyExitSettlement(w http.ResponseWriter, r *http.Request) {
+	var request GetMyExitSettlementRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyExitSettlement(ctx, request.(GetMyExitSettlementRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyExitSettlement")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyExitSettlementResponseObject); ok {
+		if err := validResponse.VisitGetMyExitSettlementResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

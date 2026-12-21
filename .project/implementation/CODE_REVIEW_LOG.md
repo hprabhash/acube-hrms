@@ -1297,3 +1297,18 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Gaps, recorded.** Form 16 is a TRACES document and is not produced. The on-screen statement is Z-27g.
 - **Server/client boundary.** The browser test caught `/former` calling a helper from a client module; moved to the shared logic module.
 - **RED.** db test 174 failed on the missing function (42883); the Go tests failed to compile; the web tests failed on the missing section, page, menu item and settings field.
+
+## Z-27g1: settlement lines explained, the employee's statement (IMP-278), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Access.**
+  - The employee's read goes through `ownExit`, so it covers the caller's own latest exit only.
+  - It answers only once approved, on the PDF's terms, and is audited.
+  - The former-employee allowlist gains the single read, and the contract-match test checks it.
+- **Information shown.** The employee sees what the PDF statement already gives them. HR's internal notes are lines of the statement itself, as in the PDF. Nothing new is exposed.
+- **Wording risk.** The descriptions avoid rates and conditions, which come from settings and rule versions. They say what a head is, not that it is owed, so they cannot drift from the computed rules.
+- **Caught by the tests.**
+  - The employee's row access hides an unapproved run, so the read gave 404 instead of 409; now from the exit's status.
+  - The contract's breaking-change check failed on Z-27e's FilePurpose value, which had not been listed; listed on precedent.
+  - db test 14's reserved names missed 00154's two audit actions (Z-27f); added with a comment.
+- **RED.** The allowlist test failed before the operation was added. The integration test was written before the handler and failed to compile without it, then failed on the 404. The web tests failed on the missing module and section.

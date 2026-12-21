@@ -7,15 +7,37 @@
 import Link from "next/link";
 import { useId } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { cardClass, PageHeader } from "@/components/app/kit";
+import { cardClass, EmptyState, ErrorState, LoadingRows, PageHeader } from "@/components/app/kit";
+import { useLoad } from "@/components/app/use-load";
 import { cn } from "@/lib/utils";
-import type { Fail } from "@/lib/api-result";
-import { PdfButton } from "@/features/payroll/settlement-parts";
+import { failMessage, type Fail } from "@/lib/api-result";
+import { PdfButton, SettlementStatement } from "@/features/payroll/settlement-parts";
 import { dateWords, settlementRefusal } from "@/features/payroll/settlement-logic";
-import { myExitLetterPdf, myExitStatementPdf } from "./exits-client";
+import { getMyExitSettlement, myExitLetterPdf, myExitStatementPdf } from "./exits-client";
 
 const letterRefusal = (f: Fail) =>
   f.kind === "conflict" && f.code === "not_due" ? "The letters are issued from the last working day of a confirmed exit." : settlementRefusal(f);
+
+/** Z-27g (owner decision D-14 (6)): the person's own approved settlement, each line explained. */
+function MySettlement({ api }: { api: ApiClient }) {
+  const id = useId();
+  const [state, reload] = useLoad(() => getMyExitSettlement(api), [api]);
+  let body: React.ReactNode;
+  if (state.kind === "loading") body = <LoadingRows rows={3} label="Loading your settlement" />;
+  else if (state.kind === "not_found") body = <EmptyState title="No settlement yet">Payroll has not opened your settlement yet.</EmptyState>;
+  else if (state.kind === "conflict" && state.code === "not_approved")
+    body = <EmptyState title="Not approved yet">Your statement is shown here once payroll approves the settlement.</EmptyState>;
+  else if (state.kind !== "ok") body = <ErrorState message={`Your settlement could not be loaded. ${failMessage(state)}`} onRetry={reload} />;
+  else body = <SettlementStatement s={state.data} />;
+  return (
+    <section aria-labelledby={id} className={cn(cardClass, "grid gap-3 p-5 text-[13px]")}>
+      <h2 id={id} className="text-[15px] font-semibold text-ac-fg">
+        Your settlement
+      </h2>
+      {body}
+    </section>
+  );
+}
 
 export function FormerRecords({ api, lastDay }: { api: ApiClient; lastDay: string }) {
   const pay = useId();
@@ -44,6 +66,7 @@ export function FormerRecords({ api, lastDay }: { api: ApiClient; lastDay: strin
           </li>
         </ul>
       </section>
+      <MySettlement api={api} />
       <section aria-labelledby={docs} className={cn(cardClass, "grid gap-2 p-5 text-[13px]")}>
         <h2 id={docs} className="text-[15px] font-semibold text-ac-fg">
           Exit documents

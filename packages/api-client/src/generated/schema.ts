@@ -4009,6 +4009,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/exit/settlement": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My settlement statement
+         * @description Z-27g (owner decision D-14 (6)): the caller's own settlement statement on screen, once approved (409 not_approved before; 404 without a settlement), with each line's basis. Open to a former employee's read-only access (Z-27f). Audited (settlement.viewed).
+         */
+        readonly get: operations["getMyExitSettlement"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/exit/settlement/statement": {
         readonly parameters: {
             readonly query?: never;
@@ -32235,6 +32255,143 @@ export interface operations {
                 };
                 content: {
                     readonly "application/pdf": string;
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyExitSettlement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settlement. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "runId": "00000000-0000-7000-8000-00000000f350",
+                     *       "exitId": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "settling",
+                     *       "lastWorkingDay": "2027-01-29",
+                     *       "fixedGross": "60000.00",
+                     *       "gross": "80838.00",
+                     *       "deductions": "1800.00",
+                     *       "net": "79038.00",
+                     *       "receivable": "0.00",
+                     *       "shortfallDays": 1,
+                     *       "shortfallValue": "2000.00",
+                     *       "noticePayDays": 0,
+                     *       "noticePayInLieuDays": null,
+                     *       "earnedLeaveDays": "10",
+                     *       "earnedLeaveEntered": null,
+                     *       "capBase": "28065.00",
+                     *       "cap": "14032.50",
+                     *       "due": {
+                     *         "settlement": "2027-02-02",
+                     *         "gratuity": "2027-02-28",
+                     *         "letters": "2027-02-08",
+                     *         "settlementOverdue": false,
+                     *         "gratuityOverdue": false
+                     *       },
+                     *       "gratuityReview": false,
+                     *       "gratuityReviewReason": null,
+                     *       "employmentType": "full_time",
+                     *       "gratuityDaysCounted": null,
+                     *       "gratuityDaysEntered": null,
+                     *       "gratuityForfeiture": null,
+                     *       "gratuityInterest": "0.00",
+                     *       "gratuityNominees": [],
+                     *       "monthPaidByRun": null,
+                     *       "lines": [
+                     *         {
+                     *           "position": 1,
+                     *           "code": "BASIC",
+                     *           "label": "Basic",
+                     *           "kind": "earning",
+                     *           "value": "28065.00",
+                     *           "wage": true,
+                     *           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+                     *         },
+                     *         {
+                     *           "position": 2,
+                     *           "code": "HRA",
+                     *           "label": "House rent allowance",
+                     *           "kind": "earning",
+                     *           "value": "14032.00",
+                     *           "wage": true,
+                     *           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+                     *         },
+                     *         {
+                     *           "position": 3,
+                     *           "code": "SPECIAL",
+                     *           "label": "Special allowance",
+                     *           "kind": "earning",
+                     *           "value": "14032.00",
+                     *           "wage": true,
+                     *           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+                     *         },
+                     *         {
+                     *           "position": 4,
+                     *           "code": "LEAVE_ENCASHMENT",
+                     *           "label": "Leave encashment",
+                     *           "kind": "earning",
+                     *           "value": "23077.00",
+                     *           "wage": false,
+                     *           "basis": "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)"
+                     *         },
+                     *         {
+                     *           "position": 5,
+                     *           "code": "EPF",
+                     *           "label": "Employee provident fund",
+                     *           "kind": "deduction",
+                     *           "value": "1800.00",
+                     *           "wage": false,
+                     *           "basis": "Payroll engine on the final month's wage lines, statutory rules for January 2027"
+                     *         },
+                     *         {
+                     *           "position": 6,
+                     *           "code": "NOTICE_RECOVERY",
+                     *           "label": "Notice shortfall recovery",
+                     *           "kind": "recovery",
+                     *           "value": "2000.00",
+                     *           "wage": false,
+                     *           "basis": "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+                     *         },
+                     *         {
+                     *           "position": 7,
+                     *           "code": "NOTICE_SHORTFALL",
+                     *           "label": "Notice shortfall",
+                     *           "kind": "info",
+                     *           "value": "2000.00",
+                     *           "wage": false,
+                     *           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
+                     *         }
+                     *       ],
+                     *       "lettersAvailable": true,
+                     *       "retrenchment": false,
+                     *       "misconduct": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Settlement"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

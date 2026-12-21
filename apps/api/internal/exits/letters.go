@@ -219,7 +219,8 @@ func ownExit(ctx context.Context, tx db.Tx, b db.Binding) (exitRow, error) {
 	return r, nil
 }
 
-func (x problem) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetMyExitLetterPdfResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitGetMyExitSettlementResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitGetMyExitSettlementStatementPdfResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -248,6 +249,41 @@ func (h *Handlers) GetMyExitLetterPdf(ctx context.Context, req api.GetMyExitLett
 }
 
 // GetMyExitSettlementStatementPdf is the caller's own approved settlement statement (Z-27f).
+// GetMyExitSettlement is the caller's own settlement on screen, each line with its basis (Z-27g;
+// owner decision D-14 (6)), on the PDF statement's terms: once approved. A former employee's
+// read-only access reaches it (Z-27f). Audited as HR's read is.
+func (h *Handlers) GetMyExitSettlement(ctx context.Context, _ api.GetMyExitSettlementRequestObject) (api.GetMyExitSettlementResponseObject, error) {
+	var out api.Settlement
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		r, err := ownExit(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		now, err := today(ctx, tx)
+		if err != nil {
+			return err
+		}
+		s, found, err := settlementdoc.Read(ctx, tx, settlementdoc.ByExit, r.x.Id, now)
+		if err != nil {
+			return err
+		}
+		// Before approval the employee's row access hides the run itself; their exit's status says a
+		// settlement is open.
+		if !found && r.x.Status == api.ExitStatusSettling || found && s.Status != api.ExitStatusSettled && s.Status != api.ExitStatusClosed {
+			return module.Conflict("not_approved", "The statement is shown once the settlement is approved.")
+		}
+		if !found {
+			return module.NotFound()
+		}
+		out = s
+		return db.RecordAudit(ctx, tx, b, "settlement.viewed", "payroll_run", s.RunId.String(), httpx.RequestIDFrom(ctx))
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetMyExitSettlement200JSONResponse{Body: out}, nil
+}
+
 func (h *Handlers) GetMyExitSettlementStatementPdf(ctx context.Context, _ api.GetMyExitSettlementStatementPdfRequestObject) (api.GetMyExitSettlementStatementPdfResponseObject, error) {
 	var body []byte
 	var name string
@@ -255,6 +291,10 @@ func (h *Handlers) GetMyExitSettlementStatementPdf(ctx context.Context, _ api.Ge
 		r, err := ownExit(ctx, tx, b)
 		if err != nil {
 			return err
+		}
+		// Z-27g: before approval the employee's row access hides the run; their exit says it is open.
+		if r.x.Status == api.ExitStatusSettling {
+			return module.Conflict("not_approved", "The statement is issued once the settlement is approved.")
 		}
 		body, name, err = h.statement(ctx, tx, b, r.x.Id)
 		return err

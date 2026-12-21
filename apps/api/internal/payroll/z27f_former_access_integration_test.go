@@ -52,8 +52,8 @@ func TestAFormerEmployeeReadsOnlyTheirOwnRecords(t *testing.T) {
 
 	type access struct {
 		Email, GrantedAt, ExpiresAt, LastDay string
-		EndedAt                     *string
-		Accepted, Open              bool
+		EndedAt                              *string
+		Accepted, Open                       bool
 	}
 	a := apitest.JSON[access](t, e.Do(http.MethodPost, base, exHR, invite), 200)
 	if a.Email != "asha.personal@tenant-a.example" || !a.Open || a.Accepted || a.EndedAt != nil || !strings.HasPrefix(a.ExpiresAt, "2027-11-20T18:30:00") || a.LastDay != "2027-11-20" {

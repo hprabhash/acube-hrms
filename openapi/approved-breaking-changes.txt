@@ -40,3 +40,9 @@ POST /files/{fileId}/complete added the new `policy_document` enum value to the 
 # Z-06 (owner decision D-06, 2026-12-20; KL-6, KL-74): disabling and enabling sign-in name a reason from a fixed list, and may add a note that is kept out of the audit log. The free-text disable reason becomes a code, and enabling needs a body with its reason. Approved by the owner's "yes" to Decision 7 of the zero-open-items queue; no external clients exist, and the web client changes in the same commit.
 POST /users/{userId}/disable request property `reason` was restricted to a list of enum values
 POST /users/{userId}/enable added required request body
+
+# Z-27e (IMP-274; owner decision D-14 (4), 2026-12-20): FilePurpose gains `letterhead_image` (the company logo and the signatory's signature for letters, through the shared upload flow). Approved as an owner-level default under the owner's directive of 2026-12-13, as for IMP-137's tax_proof, IMP-166's claim_bill and IMP-176's policy_document; no external clients exist. Missed in Z-27e's own checks; caught in Z-27g.
+GET /employees/{employeeId}/documents added the new `letterhead_image` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `letterhead_image` enum value to the `file/purpose` response property for the response status `201`
+POST /files/uploads added the new `letterhead_image` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `letterhead_image` enum value to the `purpose` response property for the response status `200`

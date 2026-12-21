@@ -675,7 +675,7 @@ export function SettlementPage({
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className={cn(cardClass, "p-5")}>
-          <SettlementStatement s={s} level={2} showBasis runStatus={s.runStatus} />
+          <SettlementStatement s={s} level={2} runStatus={s.runStatus} />
         </div>
         <section aria-labelledby="settlement-inputs" className={cn(cardClass, "grid gap-1 p-5 text-[13px]")}>
           <h2 id="settlement-inputs" className="text-[15px] font-semibold text-ac-fg">

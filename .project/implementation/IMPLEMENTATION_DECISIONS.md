@@ -7247,3 +7247,22 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - `exit-former-access.test.tsx` (4 tests) and `former-records.test.tsx` (3 tests).
     - The exit settings (2 tests) and the menu (1 test).
   - Browser: the former employee's records on desktop and mobile. That run caught a server page calling a client-module function; the helper moved to `exits-logic.ts`.
+
+## IMP-278: Z-27g1, each settlement line explained and the employee's statement on screen; DECIDED
+
+- **D-14 (6).**
+  - **Every line explained, everywhere the statement is shown** (HR's Full & final tab, payroll's settlement page and the employee's records).
+    - Each line keeps the API's working (its basis), now shown on HR's tab too.
+    - A "What is {line}?" button opens a plain description of the head (`features/payroll/settlement-explain.ts`).
+    - The descriptions name the head only. The rates, limits and conditions stay in each line's basis, from company settings and rule versions, so no compliance is claimed. Heads without their own description fall back on the salary line or the line's kind.
+  - **The employee's statement on screen.** `GET /me/exit/settlement` (getMyExitSettlement) gives the caller's own settlement once approved.
+    - Before approval it answers 409 not_approved, and 404 without one.
+    - It is audited as `settlement.viewed`, and it is on the former-employee allowlist (Z-27f).
+    - The former employee's records page shows it under "Your settlement".
+  - The two-person approval was already built (IMP-126b, maker-checker).
+- **Before approval.** The employee's row access hides an unapproved run, so the read alone answered 404. The exit's own status (`settling`) says a settlement is open, so both the on-screen read and the PDF (`getMyExitSettlementStatementPdf`) answer 409 not_approved, as their contracts say. The integration test caught it.
+- **Pre-existing breach fixed.** Z-27e's new FilePurpose `letterhead_image` was not on `openapi/approved-breaking-changes.txt`, so the breaking-change check against develop failed. It was added on the precedent of tax_proof, claim_bill and policy_document (owner directive of 2026-12-13).
+- **Tests.**
+  - Go: integration TestAnEmployeeSeesTheirOwnApprovedSettlement, and authn's allowlist test with the new operation.
+  - Web: `settlement-explain.test.tsx` (3 tests) and `former-records.test.tsx`, which gains 2 tests. The download test now answers the new read, with a comment.
+  - Browser: the former employee's records on desktop and mobile with the statement and an explanation.

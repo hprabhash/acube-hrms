@@ -3660,6 +3660,8 @@ function exitsAnswer(path, token) {
   const clearer = token === "e2e-clearer";
   const sees = token === "e2e-exits" || clearer;
   if (path === "/api/v1/me/exit") return [200, token === "e2e-employee" ? EX_MINE : { exit: null, terms: EX_TERMS }];
+  // Z-27g (D-14 (6)): the former employee's approved settlement, on screen (Lalitha's figures).
+  if (path === "/api/v1/me/exit/settlement") return token === "e2e-former" ? [200, ST[207]] : [404, "not_found"];
   if (path === "/api/v1/hr/exits/settings") return token === "e2e-exits" ? [200, EX_SETTINGS] : [403, "forbidden"];
   if (path === "/api/v1/hr/exits") return sees ? [200, exOverview(clearer ? EX_CLEARER_ROWS : EX_ROWS)] : [403, "forbidden"];
   const m = /^\/api\/v1\/hr\/exits\/([^/]+)$/.exec(path);

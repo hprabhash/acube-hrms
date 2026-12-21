@@ -964,6 +964,10 @@ func (Unserved) GetMyExitLetterPdf(context.Context, GetMyExitLetterPdfRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyExitSettlement(context.Context, GetMyExitSettlementRequestObject) (GetMyExitSettlementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyExitSettlementStatementPdf(context.Context, GetMyExitSettlementStatementPdfRequestObject) (GetMyExitSettlementStatementPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }

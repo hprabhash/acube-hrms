@@ -466,3 +466,31 @@ me-exit-settlement-statement:
         content: *pdf
       "404": *r404
       "409": *r409
+
+me-exit-settlement:
+  get:
+    operationId: getMyExitSettlement
+    tags: [Exits]
+    summary: My settlement statement
+    description: >-
+      Z-27g (owner decision D-14 (6)): the caller's own settlement statement on screen, once
+      approved (409 not_approved before; 404 without a settlement), with each line's basis. Open to
+      a former employee's read-only access (Z-27f). Audited (settlement.viewed).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.viewed
+    responses:
+      "401": *r401
+      "429": *r429
+      default: *rDefault
+      "200":
+        description: The settlement.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/Settlement"
+            example: *settlement
+      "404": *r404
+      "409": *r409

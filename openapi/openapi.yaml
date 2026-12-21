@@ -23823,6 +23823,132 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/exit/settlement:
+    get:
+      operationId: getMyExitSettlement
+      tags:
+        - Exits
+      summary: My settlement statement
+      description: "Z-27g (owner decision D-14 (6)): the caller's own settlement statement on screen, once approved (409 not_approved before; 404 without a settlement), with each line's basis. Open to a former employee's read-only access (Z-27f). Audited (settlement.viewed)."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own exit only (their linked employee record), a former employee's included (Z-27f).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: settlement.viewed
+      responses:
+        "200":
+          description: The settlement.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settlement"
+              example:
+                runId: 00000000-0000-7000-8000-00000000f350
+                exitId: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                separationType: resignation
+                status: settling
+                lastWorkingDay: "2027-01-29"
+                fixedGross: "60000.00"
+                gross: "80838.00"
+                deductions: "1800.00"
+                net: "79038.00"
+                receivable: "0.00"
+                shortfallDays: 1
+                shortfallValue: "2000.00"
+                noticePayDays: 0
+                noticePayInLieuDays: null
+                earnedLeaveDays: "10"
+                earnedLeaveEntered: null
+                capBase: "28065.00"
+                cap: "14032.50"
+                due:
+                  settlement: "2027-02-02"
+                  gratuity: "2027-02-28"
+                  letters: "2027-02-08"
+                  settlementOverdue: false
+                  gratuityOverdue: false
+                gratuityReview: false
+                gratuityReviewReason: null
+                employmentType: full_time
+                gratuityDaysCounted: null
+                gratuityDaysEntered: null
+                gratuityForfeiture: null
+                gratuityInterest: "0.00"
+                gratuityNominees: []
+                monthPaidByRun: null
+                lines:
+                  - position: 1
+                    code: BASIC
+                    label: Basic
+                    kind: earning
+                    value: "28065.00"
+                    wage: true
+                    basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+                  - position: 2
+                    code: HRA
+                    label: House rent allowance
+                    kind: earning
+                    value: "14032.00"
+                    wage: true
+                    basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+                  - position: 3
+                    code: SPECIAL
+                    label: Special allowance
+                    kind: earning
+                    value: "14032.00"
+                    wage: true
+                    basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+                  - position: 4
+                    code: LEAVE_ENCASHMENT
+                    label: Leave encashment
+                    kind: earning
+                    value: "23077.00"
+                    wage: false
+                    basis: Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)
+                  - position: 5
+                    code: EPF
+                    label: Employee provident fund
+                    kind: deduction
+                    value: "1800.00"
+                    wage: false
+                    basis: Payroll engine on the final month's wage lines, statutory rules for January 2027
+                  - position: 6
+                    code: NOTICE_RECOVERY
+                    label: Notice shortfall recovery
+                    kind: recovery
+                    value: "2000.00"
+                    wage: false
+                    basis: "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+                  - position: 7
+                    code: NOTICE_SHORTFALL
+                    label: Notice shortfall
+                    kind: info
+                    value: "2000.00"
+                    wage: false
+                    basis: Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)
+                lettersAvailable: true
+                retrenchment: false
+                misconduct: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/exit/settlement/statement:
     get:
       operationId: getMyExitSettlementStatementPdf
@@ -50697,254 +50823,6 @@ components:
       enum:
         - service_certificate
         - relieving_letter
-    ExitKpis:
-      type: object
-      required:
-        - inProgress
-        - leavingThisMonth
-        - settling
-        - exitedLast12Months
-      properties:
-        inProgress:
-          type: integer
-          description: Exits submitted, accepted, confirmed or clearing.
-        leavingThisMonth:
-          type: integer
-          description: Confirmed exits whose final LWD falls in the company's current month.
-        settling:
-          type: integer
-          description: Exits whose settlement is being prepared or approved (IMP-125).
-        exitedLast12Months:
-          type: integer
-          description: Exits with a final LWD in the last 12 months, up to today.
-    ExitBoardColumn:
-      type: object
-      required:
-        - status
-        - count
-        - data
-      properties:
-        status:
-          $ref: "#/components/schemas/ExitStatus"
-        count:
-          type: integer
-        data:
-          type: array
-          items:
-            $ref: "#/components/schemas/ExitSummary"
-    ExitOverview:
-      type: object
-      description: The exits the caller may read, with the key figures and the board.
-      required:
-        - today
-        - kpis
-        - data
-        - board
-      properties:
-        today:
-          type: string
-          format: date
-        kpis:
-          $ref: "#/components/schemas/ExitKpis"
-        data:
-          type: array
-          description: Every exit the caller may read, latest first; withdrawn ones excluded.
-          items:
-            $ref: "#/components/schemas/ExitSummary"
-        board:
-          type: array
-          description: Columns submitted, accepted, confirmed, clearing, settling and settled.
-          items:
-            $ref: "#/components/schemas/ExitBoardColumn"
-    ExitStart:
-      type: object
-      additionalProperties: false
-      required:
-        - employeeId
-        - separationType
-        - reason
-        - note
-        - finalLastWorkingDay
-        - waivedDays
-        - waiverReason
-      properties:
-        employeeId:
-          type: string
-          format: uuid
-        separationType:
-          $ref: "#/components/schemas/ExitSeparationType"
-        reason:
-          type: string
-          minLength: 1
-          maxLength: 200
-        note:
-          type:
-            - string
-            - "null"
-          maxLength: 2000
-        finalLastWorkingDay:
-          type: string
-          format: date
-        waivedDays:
-          type: integer
-          minimum: 0
-        waiverReason:
-          type:
-            - string
-            - "null"
-          maxLength: 500
-    ExitSettings:
-      type: object
-      required:
-        - noticeDaysProbation
-        - noticeDaysConfirmed
-        - noticeRecoveryTypes
-        - relievingLetter
-        - serviceCertificate
-        - defaultRelievingLetter
-        - defaultServiceCertificate
-        - isDefault
-        - source
-        - formerAccessMonths
-        - version
-      properties:
-        noticeDaysProbation:
-          type: integer
-        noticeDaysConfirmed:
-          type: integer
-        noticeRecoveryTypes:
-          type: array
-          items:
-            $ref: "#/components/schemas/ExitSeparationType"
-        relievingLetter:
-          type:
-            - string
-            - "null"
-          description: The company's relieving letter wording (Z-27e, D-14 (4)); null uses defaultRelievingLetter.
-        serviceCertificate:
-          type:
-            - string
-            - "null"
-          description: The company's service certificate wording; null uses defaultServiceCertificate.
-        defaultRelievingLetter:
-          type: string
-          description: The built-in relieving letter wording, with its placeholders.
-        defaultServiceCertificate:
-          type: string
-          description: The built-in service certificate wording, with its placeholders.
-        isDefault:
-          type: boolean
-          description: The company has saved none; the provisional defaults apply.
-        source:
-          type: string
-        formerAccessMonths:
-          type: integer
-          description: "How long a former employee's read-only access lasts after the last working day (Z-27f; owner decision D-14 (3): 12 months by default)."
-        version:
-          $ref: "#/components/schemas/Version"
-    ExitSettingsInput:
-      type: object
-      additionalProperties: false
-      required:
-        - noticeDaysProbation
-        - noticeDaysConfirmed
-        - noticeRecoveryTypes
-      properties:
-        noticeDaysProbation:
-          type: integer
-          minimum: 0
-          maximum: 365
-        noticeDaysConfirmed:
-          type: integer
-          minimum: 0
-          maximum: 365
-        noticeRecoveryTypes:
-          type: array
-          maxItems: 7
-          items:
-            $ref: "#/components/schemas/ExitSeparationType"
-        relievingLetter:
-          type: string
-          maxLength: 4000
-          description: "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
-        serviceCertificate:
-          type: string
-          maxLength: 4000
-          description: "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
-        formerAccessMonths:
-          type: integer
-          minimum: 1
-          maximum: 24
-          description: How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value.
-    ExitConfirm:
-      type: object
-      additionalProperties: false
-      required:
-        - separationType
-        - finalLastWorkingDay
-        - waivedDays
-        - waiverReason
-      properties:
-        separationType:
-          $ref: "#/components/schemas/ExitSeparationType"
-        finalLastWorkingDay:
-          type: string
-          format: date
-        waivedDays:
-          type: integer
-          minimum: 0
-        waiverReason:
-          type:
-            - string
-            - "null"
-          maxLength: 500
-    ExitCancel:
-      type: object
-      additionalProperties: false
-      required:
-        - reason
-      properties:
-        reason:
-          type: string
-          minLength: 1
-          maxLength: 500
-          description: Why the exit is cancelled (an appeal upheld, the resignation retracted).
-    ExitClearanceChange:
-      type: object
-      additionalProperties: false
-      required:
-        - state
-        - note
-      properties:
-        state:
-          $ref: "#/components/schemas/ExitClearanceState"
-        note:
-          type:
-            - string
-            - "null"
-          maxLength: 500
-    ExitInterviewInput:
-      type: object
-      additionalProperties: false
-      required:
-        - interviewOn
-        - notes
-        - rehire
-      properties:
-        interviewOn:
-          type:
-            - string
-            - "null"
-          format: date
-        notes:
-          type:
-            - string
-            - "null"
-          maxLength: 4000
-        rehire:
-          oneOf:
-            - $ref: "#/components/schemas/ExitRehire"
-            - type: "null"
     SettlementDue:
       type: object
       required:
@@ -51203,6 +51081,254 @@ components:
         misconduct:
           type: boolean
           description: Payroll recorded the termination as a dismissal for misconduct (Z-27c).
+    ExitKpis:
+      type: object
+      required:
+        - inProgress
+        - leavingThisMonth
+        - settling
+        - exitedLast12Months
+      properties:
+        inProgress:
+          type: integer
+          description: Exits submitted, accepted, confirmed or clearing.
+        leavingThisMonth:
+          type: integer
+          description: Confirmed exits whose final LWD falls in the company's current month.
+        settling:
+          type: integer
+          description: Exits whose settlement is being prepared or approved (IMP-125).
+        exitedLast12Months:
+          type: integer
+          description: Exits with a final LWD in the last 12 months, up to today.
+    ExitBoardColumn:
+      type: object
+      required:
+        - status
+        - count
+        - data
+      properties:
+        status:
+          $ref: "#/components/schemas/ExitStatus"
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitSummary"
+    ExitOverview:
+      type: object
+      description: The exits the caller may read, with the key figures and the board.
+      required:
+        - today
+        - kpis
+        - data
+        - board
+      properties:
+        today:
+          type: string
+          format: date
+        kpis:
+          $ref: "#/components/schemas/ExitKpis"
+        data:
+          type: array
+          description: Every exit the caller may read, latest first; withdrawn ones excluded.
+          items:
+            $ref: "#/components/schemas/ExitSummary"
+        board:
+          type: array
+          description: Columns submitted, accepted, confirmed, clearing, settling and settled.
+          items:
+            $ref: "#/components/schemas/ExitBoardColumn"
+    ExitStart:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+        - separationType
+        - reason
+        - note
+        - finalLastWorkingDay
+        - waivedDays
+        - waiverReason
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        separationType:
+          $ref: "#/components/schemas/ExitSeparationType"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+        finalLastWorkingDay:
+          type: string
+          format: date
+        waivedDays:
+          type: integer
+          minimum: 0
+        waiverReason:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    ExitSettings:
+      type: object
+      required:
+        - noticeDaysProbation
+        - noticeDaysConfirmed
+        - noticeRecoveryTypes
+        - relievingLetter
+        - serviceCertificate
+        - defaultRelievingLetter
+        - defaultServiceCertificate
+        - isDefault
+        - source
+        - formerAccessMonths
+        - version
+      properties:
+        noticeDaysProbation:
+          type: integer
+        noticeDaysConfirmed:
+          type: integer
+        noticeRecoveryTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitSeparationType"
+        relievingLetter:
+          type:
+            - string
+            - "null"
+          description: The company's relieving letter wording (Z-27e, D-14 (4)); null uses defaultRelievingLetter.
+        serviceCertificate:
+          type:
+            - string
+            - "null"
+          description: The company's service certificate wording; null uses defaultServiceCertificate.
+        defaultRelievingLetter:
+          type: string
+          description: The built-in relieving letter wording, with its placeholders.
+        defaultServiceCertificate:
+          type: string
+          description: The built-in service certificate wording, with its placeholders.
+        isDefault:
+          type: boolean
+          description: The company has saved none; the provisional defaults apply.
+        source:
+          type: string
+        formerAccessMonths:
+          type: integer
+          description: "How long a former employee's read-only access lasts after the last working day (Z-27f; owner decision D-14 (3): 12 months by default)."
+        version:
+          $ref: "#/components/schemas/Version"
+    ExitSettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - noticeDaysProbation
+        - noticeDaysConfirmed
+        - noticeRecoveryTypes
+      properties:
+        noticeDaysProbation:
+          type: integer
+          minimum: 0
+          maximum: 365
+        noticeDaysConfirmed:
+          type: integer
+          minimum: 0
+          maximum: 365
+        noticeRecoveryTypes:
+          type: array
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/ExitSeparationType"
+        relievingLetter:
+          type: string
+          maxLength: 4000
+          description: "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
+        serviceCertificate:
+          type: string
+          maxLength: 4000
+          description: "A letter's wording (Z-27e, owner decision D-14 (4)): paragraphs separated by a blank line, with the placeholders {name}, {code}, {designation}, {company}, {joined} and {lwd}; no other braces. Absent keeps the current wording; an empty string returns to the built-in one. The letterhead, date, title and signature are added around it."
+        formerAccessMonths:
+          type: integer
+          minimum: 1
+          maximum: 24
+          description: How long a former employee's read-only access lasts after the last working day (Z-27f). Absent keeps the current value.
+    ExitConfirm:
+      type: object
+      additionalProperties: false
+      required:
+        - separationType
+        - finalLastWorkingDay
+        - waivedDays
+        - waiverReason
+      properties:
+        separationType:
+          $ref: "#/components/schemas/ExitSeparationType"
+        finalLastWorkingDay:
+          type: string
+          format: date
+        waivedDays:
+          type: integer
+          minimum: 0
+        waiverReason:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    ExitCancel:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why the exit is cancelled (an appeal upheld, the resignation retracted).
+    ExitClearanceChange:
+      type: object
+      additionalProperties: false
+      required:
+        - state
+        - note
+      properties:
+        state:
+          $ref: "#/components/schemas/ExitClearanceState"
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    ExitInterviewInput:
+      type: object
+      additionalProperties: false
+      required:
+        - interviewOn
+        - notes
+        - rehire
+      properties:
+        interviewOn:
+          type:
+            - string
+            - "null"
+          format: date
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 4000
+        rehire:
+          oneOf:
+            - $ref: "#/components/schemas/ExitRehire"
+            - type: "null"
     FormerAccessInput:
       type: object
       additionalProperties: false

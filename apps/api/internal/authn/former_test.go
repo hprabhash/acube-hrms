@@ -11,7 +11,7 @@ import (
 // of their own sign-in. Every other operation is refused, an unknown one included.
 func TestAFormerEmployeeReachesOnlyTheirOwnRecords(t *testing.T) {
 	for _, op := range []string{"listMyPayslips", "getMyPayslipPdf", "getMyTaxDeclaration", "listMyTaxProofs", "getMyExit",
-		"getMyExitLetterPdf", "getMyExitSettlementStatementPdf", "getSession", "signOut", "changeMyPassword", "startTotpEnrolment"} {
+		"getMyExitLetterPdf", "getMyExitSettlementStatementPdf", "getMyExitSettlement", "getSession", "signOut", "changeMyPassword", "startTotpEnrolment"} {
 		if !FormerAllowed(op) {
 			t.Errorf("%s is refused to a former employee", op)
 		}
