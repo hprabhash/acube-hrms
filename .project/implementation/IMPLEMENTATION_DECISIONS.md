@@ -7783,3 +7783,29 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - once the certificate is in, the leave goes in bulk.
   - Probes, each red: without the not_bulk check (500 on the bank change); without the certificate check (decided).
   - vitest bulk-approvals.test.tsx (3 tests, red first). Playwright: the leave-pages inbox selects only the eligible item and opens "Approve 1 request". Probed red without the certificate rule.
+
+## IMP-302: Z-31c, the rest of approvals: ending a delegation early, HR sees the lock, branch holidays, "With HR"; DECIDED
+
+Migration 00173, db test 192.
+
+- **KL-133, ending early (agent default; ending early is a safety control, not an HR rule):**
+  - The approver may end a running delegation, not only cancel one before it starts. The delegate loses its steps at once.
+  - It is shown as "ended", with cancelledAt; one that has ended is 409 not_cancellable.
+  - It is audited approval.delegation_cancelled with ended_early, and the delegate is told (approval.delegation_withdrawn).
+  - The delegation guard refuses only once a delegation has ended. My delegations has "End now" for an active delegation.
+- **KL-133, a delegate who loses access:** each delegation carries `delegateCanDecide`. When the delegate no longer decides approvals, the approver sees "X no longer decides approvals, so this delegation has no effect."
+- **KL-129:** the approvals area on Policy settings is owned by `leave.manage`, the code that already let HR save the settings. HR across all branches now sees the area, and an org admin's lock on it, on Policy settings and Admin › Approvals before a save is refused. Locking stays the org admin's.
+- **KL-131:**
+  - `app.approval_working_days(tenant, user, from, to)` counts the approver's branch holidays, by their position on each day, as well as the company's. An approver with no position has the company's only.
+  - The reminders run and the Overdue mark use it. The Overdue mark also counts a later step from the decision before it, as Z-31a made the run do.
+  - The three-argument form stays for the settlement warnings.
+- **KL-92, rest:** leave, work-from-home and correction records carry `secondStep`, true while HR's step waits. The employee sees "With HR" instead of "Pending". Row security shows steps only to the requester and approvers; others read false.
+- **Rule changes to tests, each with a comment:**
+  - db test 98: a started delegation was "not cancelled", now ended early; the area's owner was organization.settings.manage, now leave.manage.
+  - TestDelegation: drops the 409 on ending the active delegation, now covered in TestDelegationEndEarly.
+- **Tests:**
+  - Go, each red first: TestDelegationEndEarly (without delegateCanDecide), TestApprovalLockVisibleToHR (HR did not see the area) and TestApprovalBranchHolidays (overdue over branch holidays).
+  - TestApprovalHRStep now asserts secondStep for leave and work from home.
+  - Probes, each red: the old guard (422 on ending early); secondStep always false.
+  - vitest: second-step.test.tsx, and an "ends a running delegation early" test.
+  - Playwright approval-delegation, leave-pages and attendance-pages: 32 passed.

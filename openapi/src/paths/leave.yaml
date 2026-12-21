@@ -134,6 +134,7 @@ _wfhA: &wfhA
   approvalRequestId: 00000000-0000-7000-8000-0000000000f7
   decisionComment: null
   createdAt: "2026-12-16T05:00:00Z"
+  secondStep: false
 _compOffA: &compOffA
   id: 00000000-0000-7000-8000-0000000000fa
   workDate: "2026-12-13"
@@ -168,6 +169,7 @@ _requestA: &requestA
   shortNotice: false
   certificateMissing: false
   documents: []
+  secondStep: false
 
 leave-settings:
   get:

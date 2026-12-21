@@ -208,8 +208,14 @@ CorrectionStatus:
   enum: [pending, approved, rejected, cancelled]
 Correction:
   type: object
-  required: [id, employee, workDate, checkIn, checkOut, reason, status, approvalRequestId, decisionComment, createdAt]
+  required: [id, employee, workDate, checkIn, checkOut, reason, status, approvalRequestId, decisionComment, createdAt, secondStep]
   properties:
+    secondStep:
+      type: boolean
+      description: >-
+        Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver
+        approved. Only for those who may see the request's steps (its requester and approvers);
+        false otherwise.
     id:
       type: string
       format: uuid

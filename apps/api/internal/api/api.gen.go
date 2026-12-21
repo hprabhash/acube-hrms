@@ -6342,20 +6342,23 @@ type ApprovalDelegateList struct {
 
 // ApprovalDelegation defines model for ApprovalDelegation.
 type ApprovalDelegation struct {
-	CancelledAt *time.Time         `json:"cancelledAt"`
-	CreatedAt   time.Time          `json:"createdAt"`
-	EndDate     openapi_types.Date `json:"endDate"`
-	From        UserRef            `json:"from"`
-	Id          openapi_types.UUID `json:"id"`
-	Reason      string             `json:"reason"`
-	StartDate   openapi_types.Date `json:"startDate"`
+	CancelledAt *time.Time `json:"cancelledAt"`
+	CreatedAt   time.Time  `json:"createdAt"`
 
-	// Status By the company's today.
+	// DelegateCanDecide Z-31c (KL-133): whether the delegate is still an active user who decides approvals; if not, the delegation has no effect.
+	DelegateCanDecide bool               `json:"delegateCanDecide"`
+	EndDate           openapi_types.Date `json:"endDate"`
+	From              UserRef            `json:"from"`
+	Id                openapi_types.UUID `json:"id"`
+	Reason            string             `json:"reason"`
+	StartDate         openapi_types.Date `json:"startDate"`
+
+	// Status By the company's today. A delegation stopped after it started (Z-31c; KL-133) is ended, with cancelledAt; one stopped before it started is cancelled.
 	Status ApprovalDelegationStatus `json:"status"`
 	To     UserRef                  `json:"to"`
 }
 
-// ApprovalDelegationStatus By the company's today.
+// ApprovalDelegationStatus By the company's today. A delegation stopped after it started (Z-31c; KL-133) is ended, with cancelledAt; one stopped before it started is cancelled.
 type ApprovalDelegationStatus string
 
 // ApprovalDelegationCreate defines model for ApprovalDelegationCreate.
@@ -7636,8 +7639,11 @@ type Correction struct {
 	Employee PersonRef          `json:"employee"`
 	Id       openapi_types.UUID `json:"id"`
 	Reason   string             `json:"reason"`
-	Status   CorrectionStatus   `json:"status"`
-	WorkDate openapi_types.Date `json:"workDate"`
+
+	// SecondStep Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise.
+	SecondStep bool               `json:"secondStep"`
+	Status     CorrectionStatus   `json:"status"`
+	WorkDate   openapi_types.Date `json:"workDate"`
 }
 
 // CorrectionCreate defines model for CorrectionCreate.
@@ -9705,6 +9711,9 @@ type LeaveRequest struct {
 	Id        openapi_types.UUID `json:"id"`
 	LeaveType LeaveTypeRef       `json:"leaveType"`
 	Reason    *string            `json:"reason"`
+
+	// SecondStep Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise.
+	SecondStep bool `json:"secondStep"`
 
 	// ShortNotice Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused.
 	ShortNotice bool               `json:"shortNotice"`
@@ -16422,8 +16431,11 @@ type WorkFromHomeRequest struct {
 	EndDate         openapi_types.Date `json:"endDate"`
 	Id              openapi_types.UUID `json:"id"`
 	Reason          string             `json:"reason"`
-	StartDate       openapi_types.Date `json:"startDate"`
-	Status          LeaveRequestStatus `json:"status"`
+
+	// SecondStep Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise.
+	SecondStep bool               `json:"secondStep"`
+	StartDate  openapi_types.Date `json:"startDate"`
+	Status     LeaveRequestStatus `json:"status"`
 }
 
 // YearToDateMonth defines model for YearToDateMonth.

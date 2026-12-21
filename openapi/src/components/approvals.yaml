@@ -232,7 +232,7 @@ ApprovalSettingsPut:
       description: Z-31a (D-21) an HR second step for attendance corrections; left out, unchanged.
 ApprovalDelegation:
   type: object
-  required: [id, from, to, startDate, endDate, reason, status, createdAt, cancelledAt]
+  required: [id, from, to, startDate, endDate, reason, status, createdAt, cancelledAt, delegateCanDecide]
   properties:
     id:
       type: string
@@ -252,7 +252,14 @@ ApprovalDelegation:
     status:
       type: string
       enum: [scheduled, active, ended, cancelled]
-      description: By the company's today.
+      description: >-
+        By the company's today. A delegation stopped after it started (Z-31c; KL-133) is ended, with
+        cancelledAt; one stopped before it started is cancelled.
+    delegateCanDecide:
+      type: boolean
+      description: >-
+        Z-31c (KL-133): whether the delegate is still an active user who decides approvals; if not,
+        the delegation has no effect.
     createdAt:
       type: string
       format: date-time

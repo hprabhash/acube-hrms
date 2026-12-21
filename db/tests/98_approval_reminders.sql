@@ -103,7 +103,9 @@ SELECT pg_temp.assert_eq((SELECT reminder_working_days || ' ' || escalation_work
   '2 5 true', 'the defaults: remind after 2 working days, escalate after 5, delegation on');
 SELECT pg_temp.assert_eq((SELECT reminder_working_days || ' ' || escalation_working_days FROM approval_settings WHERE tenant_id = :B), '2 5', 'Tenant B has its own');
 SELECT pg_temp.assert_eq((SELECT owner_permission || ' ' || period_kind || ' ' || screen_path FROM app.policy_setting_areas WHERE key = 'approvals'),
-  'organization.settings.manage none /admin/approvals', 'the approvals area: org admin, not period-based');
+  -- Z-31c (KL-129, 00173) changed the owner from organization.settings.manage to leave.manage, the
+  -- code that already let HR save these settings, so HR sees the area and its lock.
+  'leave.manage none /admin/approvals', 'the approvals area: HR (an org admin sees every area), not period-based');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM policy_setting_versions WHERE tenant_id = :A AND area = 'approvals' AND version = 1 AND effective_from IS NULL), 1::bigint,
   'a baseline version from the start');
 
@@ -228,9 +230,12 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:mgr, $q$INSERT INTO approval_delegation
   'error 23514', 'nor a new delegation');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, $q$WITH u AS (UPDATE approval_settings SET delegation_enabled = true RETURNING 1) SELECT count(*)::text FROM u$q$), '1', 'delegation on again');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:del, $q$SELECT app.approval_step_role((SELECT id FROM steps WHERE name = 'off'))$q$), 'delegate', 'a delegate again');
--- Cancelled only before it starts; never deleted.
+-- Cancelled before it starts, or ended early while it runs; never deleted. Z-31c (KL-133, 00173)
+-- changed the rule: this asserted 'error 23514' for the started delegation, which is now ended, and
+-- its delegate loses the step at once.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:mgr, $q$WITH u AS (UPDATE approval_delegations SET cancelled_at = now() WHERE start_date = (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t) RETURNING 1) SELECT count(*)::text FROM u$q$),
-  'error 23514', 'a started delegation is not cancelled');
+  '1', 'a running delegation is ended early');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:del, $q$SELECT coalesce(app.approval_step_role((SELECT id FROM steps WHERE name = 'off')), 'none')$q$), 'none', 'the delegate loses the step at once');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:mgr2, $q$WITH u AS (UPDATE approval_delegations SET cancelled_at = now() RETURNING 1) SELECT count(*)::text FROM u$q$), '1', 'Meera cancels hers before it starts');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM approval_delegations WHERE from_user_id = :uMgr2 AND cancelled_at IS NOT NULL), 1::bigint, 'kept, cancelled');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:mgr2, $q$WITH u AS (UPDATE approval_delegations SET cancelled_at = now() RETURNING 1) SELECT count(*)::text FROM u$q$), 'error 23514', 'once');

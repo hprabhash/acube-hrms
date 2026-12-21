@@ -3942,9 +3942,9 @@ LISTS["/api/v1/me/approval-delegations"] = {
   delegationEnabled: true,
   data: [
     { id: id(1961), from: { id: "0190a0a0-0000-7000-8000-0000000000a1", displayName: "Karthik Raman" }, to: { id: id(951), displayName: "Divya Raghunathan" }, startDate: "2026-12-28", endDate: "2027-01-02",
-      reason: "Year-end family trip to Madurai and Rameswaram; back on the 4th", status: "scheduled", createdAt: "2026-12-15T05:00:00Z", cancelledAt: null },
+      reason: "Year-end family trip to Madurai and Rameswaram; back on the 4th", status: "scheduled", createdAt: "2026-12-15T05:00:00Z", cancelledAt: null, delegateCanDecide: true },
     { id: id(1962), from: { id: id(950), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" }, to: { id: "0190a0a0-0000-7000-8000-0000000000a1", displayName: "Karthik Raman" }, startDate: "2026-12-14",
-      endDate: "2026-12-18", reason: "Client visit", status: "active", createdAt: "2026-12-12T05:00:00Z", cancelledAt: null },
+      endDate: "2026-12-18", reason: "Client visit", status: "active", createdAt: "2026-12-12T05:00:00Z", cancelledAt: null, delegateCanDecide: true },
   ],
 };
 

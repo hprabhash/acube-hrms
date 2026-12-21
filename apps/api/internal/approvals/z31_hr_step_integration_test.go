@@ -112,6 +112,25 @@ func TestApprovalHRStep(t *testing.T) {
 	if len(inbox(t, e, p.hr)) != 1 {
 		t.Fatal("in HR's inbox")
 	}
+	// Z-31c: the employee sees the request waiting for HR.
+	mine := apitest.JSON[struct {
+		Data []struct {
+			ApprovalRequestID string
+			SecondStep        bool
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/me/leave/requests", p.a, nil), 200).Data
+	waiting := 0
+	for _, m := range mine {
+		if m.SecondStep {
+			waiting++
+			if m.ApprovalRequestID != r {
+				t.Fatalf("the wrong request waits for HR: %+v", mine)
+			}
+		}
+	}
+	if waiting != 1 {
+		t.Fatalf("waiting for HR: %+v", mine)
+	}
 	decide(p.mgr, r, g.Steps[1].ID, "approve", 403)
 	decide(p.hr, r, g.Steps[1].ID, "approve", 200)
 	if g := get(r); g.Status != "approved" || leaveStatus(r) != "approved" {
@@ -157,5 +176,8 @@ func TestApprovalHRStep(t *testing.T) {
 	decide(p.mgr, w.ApprovalRequestID, get(w.ApprovalRequestID).Steps[0].ID, "approve", 200)
 	if g := get(w.ApprovalRequestID); g.Status != "pending" || len(g.Steps) != 2 {
 		t.Fatalf("work from home passed to HR: %+v", g)
+	}
+	if ws := apitest.JSON[struct{ Data []struct{ SecondStep bool } }](t, e.Do(http.MethodGet, "/api/v1/me/work-from-home", p.a, nil), 200).Data; len(ws) != 1 || !ws[0].SecondStep {
+		t.Fatalf("the employee sees work from home waiting for HR: %+v", ws)
 	}
 }

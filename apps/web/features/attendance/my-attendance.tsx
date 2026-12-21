@@ -28,8 +28,11 @@ import { DayPanel, MonthCalendar, MonthStats } from "./month-view";
 
 const STATUS_LABEL: Record<Correction["status"], string> = { pending: "Pending", approved: "Approved", rejected: "Rejected", cancelled: "Cancelled" };
 
-export function CorrectionStatusPill({ status }: { status: Correction["status"] }) {
-  return <StatusPill status={status === "cancelled" ? "inactive" : status} label={STATUS_LABEL[status]} />;
+/** Z-31c (D-21): "With HR" while a pending correction waits for HR's second step. */
+export function CorrectionStatusPill({ status, secondStep }: { status: Correction["status"]; secondStep?: boolean }) {
+  return (
+    <StatusPill status={status === "cancelled" ? "inactive" : status} label={status === "pending" && secondStep ? "With HR" : STATUS_LABEL[status]} />
+  );
 }
 
 /** How far back a correction may go (IMP-067 DEFAULT; the API refuses older days). */
@@ -224,7 +227,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
                     </td>
                     <td className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
-                        <CorrectionStatusPill status={c.status} />
+                        <CorrectionStatusPill status={c.status} secondStep={c.secondStep} />
                         {c.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{c.decisionComment}</span>}
                       </div>
                     </td>

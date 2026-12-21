@@ -136,10 +136,15 @@ func (h *Handlers) UpdateApprovalSettings(ctx context.Context, req api.UpdateApp
 // executable by acube_app; tenants shows only the bound company).
 const companyToday = `(SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)`
 
+// delegationCols ends with whether the delegate still decides approvals (Z-31c; KL-133):
+// approval_delegates leaves out the caller, who on these approvals.decide operations does. A
+// delegation stopped on or after its start is ended early, before it cancelled.
 const delegationCols = `d.id, d.start_date, d.end_date, d.reason, d.created_at, d.cancelled_at, f.id, f.display_name, t.id, t.display_name,
-	CASE WHEN d.cancelled_at IS NOT NULL THEN 'cancelled'
+	CASE WHEN d.cancelled_at IS NOT NULL AND (SELECT (d.cancelled_at AT TIME ZONE t.timezone)::date FROM tenants t) >= d.start_date THEN 'ended'
+	     WHEN d.cancelled_at IS NOT NULL THEN 'cancelled'
 	     WHEN ` + companyToday + ` < d.start_date THEN 'scheduled'
-	     WHEN ` + companyToday + ` > d.end_date THEN 'ended' ELSE 'active' END`
+	     WHEN ` + companyToday + ` > d.end_date THEN 'ended' ELSE 'active' END,
+	d.to_user_id = app.current_user_id() OR d.to_user_id IN (SELECT x.id FROM app.approval_delegates() x)`
 
 const delegationFrom = ` FROM approval_delegations d
 	JOIN users f ON f.tenant_id = d.tenant_id AND f.id = d.from_user_id
@@ -149,7 +154,7 @@ func scanDelegation(row pgx.Row) (api.ApprovalDelegation, error) {
 	var d api.ApprovalDelegation
 	var start, end time.Time
 	var status string
-	err := row.Scan(&d.Id, &start, &end, &d.Reason, &d.CreatedAt, &d.CancelledAt, &d.From.Id, &d.From.DisplayName, &d.To.Id, &d.To.DisplayName, &status)
+	err := row.Scan(&d.Id, &start, &end, &d.Reason, &d.CreatedAt, &d.CancelledAt, &d.From.Id, &d.From.DisplayName, &d.To.Id, &d.To.DisplayName, &status, &d.DelegateCanDecide)
 	d.StartDate, d.EndDate, d.Status = openapi_types.Date{Time: start}, openapi_types.Date{Time: end}, api.ApprovalDelegationStatus(status)
 	d.CreatedAt = d.CreatedAt.UTC()
 	if d.CancelledAt != nil {
@@ -294,18 +299,19 @@ func (h *Handlers) CreateApprovalDelegation(ctx context.Context, req api.CreateA
 
 func (h *Handlers) CancelApprovalDelegation(ctx context.Context, req api.CancelApprovalDelegationRequestObject) (api.CancelApprovalDelegationResponseObject, error) {
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		var started, cancelled bool
+		// Z-31c (KL-133): before it starts it is cancelled; while it runs it is ended early.
+		var started, ended, cancelled bool
 		var delegate string
-		err := tx.QueryRow(ctx, `SELECT `+companyToday+` >= start_date, cancelled_at IS NOT NULL, to_user_id::text FROM approval_delegations
-			WHERE id = $1 AND from_user_id = app.current_user_id() FOR UPDATE`, req.DelegationId).Scan(&started, &cancelled, &delegate)
+		err := tx.QueryRow(ctx, `SELECT `+companyToday+` >= start_date, `+companyToday+` > end_date, cancelled_at IS NOT NULL, to_user_id::text
+			FROM approval_delegations d WHERE id = $1 AND from_user_id = app.current_user_id() FOR UPDATE`, req.DelegationId).Scan(&started, &ended, &cancelled, &delegate)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}
 		if err != nil {
 			return err
 		}
-		if started || cancelled {
-			return module.Conflict("not_cancellable", "Only a delegation that has not started can be cancelled")
+		if ended || cancelled {
+			return module.Conflict("not_cancellable", "This delegation has already ended or was cancelled")
 		}
 		if _, err := tx.Exec(ctx, `UPDATE approval_delegations SET cancelled_at = now() WHERE id = $1`, req.DelegationId); err != nil {
 			return err
@@ -313,7 +319,8 @@ func (h *Handlers) CancelApprovalDelegation(ctx context.Context, req api.CancelA
 		if err := module.Notify(ctx, tx, module.Notice{Type: "approval.delegation_withdrawn", Users: []string{delegate}, Email: true}); err != nil {
 			return err
 		}
-		return db.RecordAudit(ctx, tx, b, "approval.delegation_cancelled", "approval_delegation", req.DelegationId.String(), httpx.RequestIDFrom(ctx))
+		return db.RecordAuditDetails(ctx, tx, b, "approval.delegation_cancelled", "approval_delegation", req.DelegationId.String(), httpx.RequestIDFrom(ctx),
+			map[string]string{"ended_early": fmt.Sprint(started)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

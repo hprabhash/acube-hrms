@@ -281,7 +281,8 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
     const r = await cancelDelegation(api, d.id);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage("Delegation cancelled.");
+    // Z-31c (KL-133): a running delegation is ended early; one not yet started is cancelled.
+    if (r.kind === "ok") setMessage(d.status === "active" ? `Delegation ended. ${d.to.displayName} no longer decides for you.` : "Delegation cancelled.");
     else setProblem(delegationProblem(r) ?? failMessage(r));
     reload();
   }
@@ -331,6 +332,11 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
                   <p className="text-[12px] break-words text-ac-muted">
                     {dayLabel(d.startDate)} to {dayLabel(d.endDate)} · {d.reason}
                   </p>
+                  {given && d.delegateCanDecide === false && (
+                    <p className="text-[12px] font-medium break-words text-ac-warning">
+                      {d.to.displayName} no longer decides approvals, so this delegation has no effect.
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill status={d.status === "active" ? "active" : "pending"} label={delegationStatusLabel(d.status)} />
@@ -344,6 +350,19 @@ export function MyDelegations({ api, meId, today }: { api: ApiClient; meId: stri
                     >
                       <Busy busy={busy === d.id} label="Cancelling…">
                         Cancel
+                      </Busy>
+                    </button>
+                  )}
+                  {given && d.status === "active" && (
+                    <button
+                      type="button"
+                      className={buttonClass}
+                      disabled={busy === d.id}
+                      aria-label={`End the delegation to ${d.to.displayName} now`}
+                      onClick={() => void cancel(d)}
+                    >
+                      <Busy busy={busy === d.id} label="Ending…">
+                        End now
                       </Busy>
                     </button>
                   )}

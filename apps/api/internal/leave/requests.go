@@ -273,7 +273,9 @@ func (h *Handlers) ListEmployeeLeaveBalances(ctx context.Context, req api.ListEm
 const requestCols = `r.id, e.id, e.employee_code, ` + displayName + `, t.id, t.code, t.name, t.paid,
 	r.start_date, r.end_date, r.start_half, r.end_half, r.days::text, r.reason, r.status, r.approval_request_id,
 	r.decision_comment, r.created_at, r.updated_at, r.short_notice,
-	r.document_required AND NOT EXISTS (SELECT 1 FROM leave_request_files x WHERE x.tenant_id = r.tenant_id AND x.leave_request_id = r.id)`
+	r.document_required AND NOT EXISTS (SELECT 1 FROM leave_request_files x WHERE x.tenant_id = r.tenant_id AND x.leave_request_id = r.id),
+	EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = r.tenant_id AND st.approval_request_id = r.approval_request_id
+		AND st.step_number > 1 AND st.status = 'pending')` // SecondStep("r")
 
 const requestFrom = ` FROM leave_requests r
 	JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
@@ -286,7 +288,7 @@ func scanRequest(row pgx.Row) (api.LeaveRequest, time.Time, error) {
 	var v time.Time
 	err := row.Scan(&r.Id, &r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &r.LeaveType.Id, &r.LeaveType.Code,
 		&r.LeaveType.Name, &r.LeaveType.Paid, &start, &end, &sh, &eh, &days, &r.Reason, &status, &r.ApprovalRequestId,
-		&r.DecisionComment, &r.CreatedAt, &v, &r.ShortNotice, &r.CertificateMissing)
+		&r.DecisionComment, &r.CreatedAt, &v, &r.ShortNotice, &r.CertificateMissing, &r.SecondStep)
 	r.StartDate, r.EndDate = openapi_types.Date{Time: start}, openapi_types.Date{Time: end}
 	r.StartHalf, r.EndHalf, r.Status = api.StartHalf(sh), api.EndHalf(eh), api.LeaveRequestStatus(status)
 	if n, ok := halvesOf(days); ok {
@@ -870,6 +872,14 @@ func (h *Handlers) AdjustLeaveBalance(ctx context.Context, req api.AdjustLeaveBa
 	}
 	return api.AdjustLeaveBalance201JSONResponse{Body: a, Headers: api.AdjustLeaveBalance201ResponseHeaders{
 		Location: module.Location("/employees/%s/leave/adjustments", req.EmployeeId)}}, nil
+}
+
+// SecondStep is the column saying a request (its table qualified by q) waits for HR's second step
+// (Z-31a, Z-31c; D-21): a later step pending. Row security shows steps to the requester and the
+// approvers only, so for anyone else it is false.
+func SecondStep(q string) string {
+	return `EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = ` + q + `.tenant_id AND st.approval_request_id = ` + q +
+		`.approval_request_id AND st.step_number > 1 AND st.status = 'pending')`
 }
 
 // CertificateMissing reports whether the leave request behind an approval request needs a document

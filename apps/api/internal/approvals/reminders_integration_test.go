@@ -278,7 +278,9 @@ func TestDelegation(t *testing.T) {
 	if d.Status != "approved" || d.Steps[0].DecidedBy == nil || d.Steps[0].DecidedBy.ID != p.delID {
 		t.Fatalf("decided by the delegate: %+v", d)
 	}
-	// Cancelling: before it starts only, and only one's own.
+	// Cancelling: only one's own. Z-31c (KL-133) changed the rule: a running delegation may now be
+	// ended early, so the 409 not_cancellable this test asserted for the active one is gone; ending
+	// it is tested in TestDelegationEndEarly, and it stays running here for the checks below.
 	var laterID, activeID string
 	for _, x := range mine.Data {
 		if x.Status == "scheduled" {
@@ -288,9 +290,7 @@ func TestDelegation(t *testing.T) {
 		}
 	}
 	apitest.Status(t, e.Do(http.MethodDelete, "/api/v1/me/approval-delegations/"+laterID, p.del, nil), 404, "not the delegate's to cancel")
-	if w := e.Do(http.MethodDelete, "/api/v1/me/approval-delegations/"+activeID, p.mgr, nil); w.Code != 409 || !strings.Contains(w.Body.String(), "not_cancellable") {
-		t.Fatalf("started: %d %s", w.Code, w.Body.String())
-	}
+	_ = activeID
 	apitest.Status(t, e.Do(http.MethodDelete, "/api/v1/me/approval-delegations/"+laterID, p.mgr, nil), 204, "cancelled")
 	apitest.Status(t, e.Do(http.MethodDelete, "/api/v1/me/approval-delegations/"+laterID, p.mgr, nil), 409, "once")
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('approval.delegation_created', 'approval.delegation_cancelled')`) != 3 {

@@ -454,7 +454,9 @@ func (h *Handlers) ListEmployeeAttendanceDays(ctx context.Context, req api.ListE
 const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name || ' ' || e.last_name)`
 
 const correctionCols = `c.id, e.id, e.employee_code, ` + displayName + `, c.work_date, to_char(c.check_in, 'HH24:MI'),
-	to_char(c.check_out, 'HH24:MI'), c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at`
+	to_char(c.check_out, 'HH24:MI'), c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at,
+	EXISTS (SELECT 1 FROM approval_steps st WHERE st.tenant_id = c.tenant_id AND st.approval_request_id = c.approval_request_id
+		AND st.step_number > 1 AND st.status = 'pending')` // leave.SecondStep("c") (Z-31c)
 
 const correctionFrom = ` FROM attendance_corrections c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id`
 
@@ -463,7 +465,7 @@ func scanCorrection(row pgx.Row) (api.Correction, error) {
 	var d time.Time
 	var status string
 	err := row.Scan(&c.Id, &c.Employee.Id, &c.Employee.EmployeeCode, &c.Employee.DisplayName, &d, &c.CheckIn, &c.CheckOut,
-		&c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt)
+		&c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt, &c.SecondStep)
 	c.WorkDate, c.Status = openapi_types.Date{Time: d}, api.CorrectionStatus(status)
 	return c, err
 }

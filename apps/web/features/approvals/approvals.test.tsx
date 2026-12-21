@@ -135,6 +135,28 @@ describe("MyDelegations", () => {
     ...over,
   });
 
+  // Z-31c (KL-133): a running delegation is ended early; a delegate who no longer decides is said.
+  it("ends a running delegation early, and says when the delegate no longer decides", async () => {
+    let list = [delegation("d1", "active", { startDate: "2026-12-10", delegateCanDecide: false })];
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/me/approval-delegations" && c.method === "GET") return [200, { data: list, delegationEnabled: true }];
+      if (c.url === "/me/approval-delegates") return [200, { data: [] }];
+      if (c.url === "/me/approval-delegations/d1" && c.method === "DELETE") {
+        list = list.map((d) => ({ ...d, status: "ended" }));
+        return [204];
+      }
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<MyDelegations api={api} meId="me" today="2026-12-16" />);
+    const rows = await screen.findByRole("list", { name: "Your delegations" });
+    expect(within(rows).getByText("Divya Delegate no longer decides approvals, so this delegation has no effect.")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(rows).getByRole("button", { name: "End the delegation to Divya Delegate now" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Delegation ended. Divya Delegate no longer decides for you.");
+    expect(calls.some((c) => c.method === "DELETE" && c.url === "/me/approval-delegations/d1")).toBe(true);
+  });
+
   it("lists, creates and cancels a delegation", async () => {
     let list = [delegation("d1", "active", { startDate: "2026-12-10" })];
     const { api, calls } = routedApi((c) => {

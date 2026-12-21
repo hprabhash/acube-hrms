@@ -1528,3 +1528,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Transactions:** one per item, so items succeed or fail independently. The server, not the page, enforces which items may go in bulk.
 - **Known limit:** an unexpected (non-problem) error on one item answers 500 after earlier items were committed. The page reloads the inbox, so what remains is visible; recorded in IMP-301.
 - **Contract:** the audit annotation must be bare names. "approval.step_decided (one per decided item)" failed check-audit-actions and was fixed.
+
+## Z-31c: approvals rest (IMP-302), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Found while building:** approval_step_overdue counted every step from the submission, so after Z-31a a second step would have shown Overdue at once. Fixed in 00173 with the reminders run's base, and covered with the branch holiday change.
+- **Ending a delegation early** reuses cancelled_at, keeping the table's one-change rule. The status says ended or cancelled by whether cancelledAt falls on or after the start (company date).
+- **delegateCanDecide** uses app.approval_delegates(), which leaves out the caller. The caller, on an approvals.decide operation, counts as deciding.
+- **secondStep** is read under row security. HR's lists show false for requests whose steps HR cannot see; the inbox shows the steps to HR when it is HR's turn.

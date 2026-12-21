@@ -28,7 +28,7 @@ func scanWFH(row pgx.Row) (api.WorkFromHomeRequest, error) {
 	var w api.WorkFromHomeRequest
 	var s, e time.Time
 	var status string
-	err := row.Scan(&w.Id, &s, &e, &w.Days, &w.Reason, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.CreatedAt)
+	err := row.Scan(&w.Id, &s, &e, &w.Days, &w.Reason, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.CreatedAt, &w.SecondStep)
 	w.StartDate, w.EndDate, w.Status = openapi_types.Date{Time: s}, openapi_types.Date{Time: e}, api.LeaveRequestStatus(status)
 	w.CreatedAt = w.CreatedAt.UTC()
 	return w, err
@@ -46,7 +46,7 @@ func (h *Handlers) ListMyWorkFromHome(ctx context.Context, _ api.ListMyWorkFromH
 			return err
 		}
 		out.MonthlyCap = p.wfhCap
-		rows, err := tx.Query(ctx, `SELECT `+wfhCols+` FROM work_from_home_requests WHERE employee_id = $1 ORDER BY start_date DESC, id DESC LIMIT 100`, me)
+		rows, err := tx.Query(ctx, `SELECT `+wfhCols+`, `+SecondStep("work_from_home_requests")+` FROM work_from_home_requests WHERE employee_id = $1 ORDER BY start_date DESC, id DESC LIMIT 100`, me)
 		if err != nil {
 			return err
 		}
@@ -86,7 +86,7 @@ func (h *Handlers) ListWorkFromHome(ctx context.Context, req api.ListWorkFromHom
 		}
 		limit := limitOf(p.Limit)
 		args = append(args, limit+1)
-		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+displayName+`, r.`+strings.ReplaceAll(wfhCols, ", ", ", r.")+`
+		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+displayName+`, r.`+strings.ReplaceAll(wfhCols, ", ", ", r.")+`, `+SecondStep("r")+`
 			FROM work_from_home_requests r JOIN employees e ON e.tenant_id = r.tenant_id AND e.id = r.employee_id
 			WHERE `+strings.Join(where, " AND ")+fmt.Sprintf(` ORDER BY r.start_date DESC, r.id DESC LIMIT $%d`, len(args)), args...)
 		if err != nil {
@@ -99,7 +99,7 @@ func (h *Handlers) ListWorkFromHome(ctx context.Context, req api.ListWorkFromHom
 			var status string
 			w := &x.Request
 			if err := rows.Scan(&x.Employee.Id, &x.Employee.EmployeeCode, &x.Employee.DisplayName,
-				&w.Id, &s, &en, &w.Days, &w.Reason, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.CreatedAt); err != nil {
+				&w.Id, &s, &en, &w.Days, &w.Reason, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.CreatedAt, &w.SecondStep); err != nil {
 				return err
 			}
 			w.StartDate, w.EndDate, w.Status, w.CreatedAt = openapi_types.Date{Time: s}, openapi_types.Date{Time: en}, api.LeaveRequestStatus(status), w.CreatedAt.UTC()
@@ -208,7 +208,7 @@ func (h *Handlers) RequestWorkFromHome(ctx context.Context, req api.RequestWorkF
 		if err := module.Notify(ctx, tx, module.Notice{Type: "leave.requested", Users: []string{approver.String()}, Email: true}); err != nil {
 			return err
 		}
-		if w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+` FROM work_from_home_requests WHERE id = $1`, id)); err != nil {
+		if w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+`, `+SecondStep("work_from_home_requests")+` FROM work_from_home_requests WHERE id = $1`, id)); err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "wfh.requested", "work_from_home_request", id.String())
@@ -252,7 +252,7 @@ func (h *Handlers) CancelMyWorkFromHome(ctx context.Context, req api.CancelMyWor
 				return err
 			}
 		}
-		if w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+` FROM work_from_home_requests WHERE id = $1`, req.RequestId)); err != nil {
+		if w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+`, `+SecondStep("work_from_home_requests")+` FROM work_from_home_requests WHERE id = $1`, req.RequestId)); err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "wfh.cancelled", "work_from_home_request", req.RequestId.String())
@@ -269,7 +269,7 @@ func (h *Handlers) GetWorkFromHome(ctx context.Context, req api.GetWorkFromHomeR
 	var w api.WorkFromHomeRequest
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
 		var err error
-		w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+` FROM work_from_home_requests WHERE id = $1`, req.RequestId))
+		w, err = scanWFH(tx.QueryRow(ctx, `SELECT `+wfhCols+`, `+SecondStep("work_from_home_requests")+` FROM work_from_home_requests WHERE id = $1`, req.RequestId))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}

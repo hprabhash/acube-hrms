@@ -3693,7 +3693,7 @@ export type paths = {
         readonly post?: never;
         /**
          * Cancel a delegation before it starts
-         * @description Cancels one of the caller's delegations that has not started (kept, marked cancelled); a started or cancelled one is 409 not_cancellable.
+         * @description Cancels one of the caller's delegations that has not started (kept, marked cancelled), or ends one that is running early (Z-31c; KL-133; kept, status ended; the delegate loses its steps at once; audited approval.delegation_cancelled with ended_early true). One that has ended or was cancelled is 409 not_cancellable.
          */
         readonly delete: operations["cancelApprovalDelegation"];
         readonly options?: never;
@@ -9769,6 +9769,8 @@ export type components = {
             readonly cancelledAt: string | null;
             /** Format: date-time */
             readonly createdAt: string;
+            /** @description Z-31c (KL-133): whether the delegate is still an active user who decides approvals; if not, the delegation has no effect. */
+            readonly delegateCanDecide: boolean;
             /** Format: date */
             readonly endDate: string;
             readonly from: components["schemas"]["UserRef"];
@@ -9778,7 +9780,7 @@ export type components = {
             /** Format: date */
             readonly startDate: string;
             /**
-             * @description By the company's today.
+             * @description By the company's today. A delegation stopped after it started (Z-31c; KL-133) is ended, with cancelledAt; one stopped before it started is cancelled.
              * @enum {string}
              */
             readonly status: "scheduled" | "active" | "ended" | "cancelled";
@@ -10806,6 +10808,8 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             readonly reason: string;
+            /** @description Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise. */
+            readonly secondStep: boolean;
             readonly status: components["schemas"]["CorrectionStatus"];
             /** Format: date */
             readonly workDate: string;
@@ -12431,6 +12435,8 @@ export type components = {
             readonly id: string;
             readonly leaveType: components["schemas"]["LeaveTypeRef"];
             readonly reason: string | null;
+            /** @description Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise. */
+            readonly secondStep: boolean;
             /** @description Made with less notice than its type asked for at the time (Z-30a1; D-20 (3)). Flagged, never refused. */
             readonly shortNotice: boolean;
             /** Format: date */
@@ -17438,6 +17444,8 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             readonly reason: string;
+            /** @description Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise. */
+            readonly secondStep: boolean;
             /** Format: date */
             readonly startDate: string;
             readonly status: components["schemas"]["LeaveRequestStatus"];
@@ -19879,7 +19887,8 @@ export interface operations {
                      *           "status": "pending",
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *           "decisionComment": null,
-                     *           "createdAt": "2026-12-11T05:00:00Z"
+                     *           "createdAt": "2026-12-11T05:00:00Z",
+                     *           "secondStep": false
                      *         }
                      *       ],
                      *       "page": {
@@ -19931,7 +19940,8 @@ export interface operations {
                      *       "status": "pending",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *       "decisionComment": null,
-                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Correction"];
@@ -30328,7 +30338,8 @@ export interface operations {
                      *           "version": "\"1777593600000000\"",
                      *           "shortNotice": false,
                      *           "certificateMissing": false,
-                     *           "documents": []
+                     *           "documents": [],
+                     *           "secondStep": false
                      *         }
                      *       ],
                      *       "page": {
@@ -30392,7 +30403,8 @@ export interface operations {
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
                      *       "certificateMissing": false,
-                     *       "documents": []
+                     *       "documents": [],
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -30537,7 +30549,8 @@ export interface operations {
                      *             "status": "pending",
                      *             "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *             "decisionComment": null,
-                     *             "createdAt": "2026-12-16T05:00:00Z"
+                     *             "createdAt": "2026-12-16T05:00:00Z",
+                     *             "secondStep": false
                      *           }
                      *         }
                      *       ],
@@ -30585,7 +30598,8 @@ export interface operations {
                      *       "status": "pending",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *       "decisionComment": null,
-                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *       "createdAt": "2026-12-16T05:00:00Z",
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["WorkFromHomeRequest"];
@@ -31648,7 +31662,8 @@ export interface operations {
                      *           "reason": "Annual leave",
                      *           "status": "scheduled",
                      *           "createdAt": "2026-12-16T05:00:00Z",
-                     *           "cancelledAt": null
+                     *           "cancelledAt": null,
+                     *           "delegateCanDecide": true
                      *         }
                      *       ],
                      *       "delegationEnabled": true
@@ -31710,7 +31725,8 @@ export interface operations {
                      *       "reason": "Annual leave",
                      *       "status": "scheduled",
                      *       "createdAt": "2026-12-16T05:00:00Z",
-                     *       "cancelledAt": null
+                     *       "cancelledAt": null,
+                     *       "delegateCanDecide": true
                      *     }
                      */
                     readonly "application/json": components["schemas"]["ApprovalDelegation"];
@@ -32135,7 +32151,8 @@ export interface operations {
                      *           "status": "pending",
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *           "decisionComment": null,
-                     *           "createdAt": "2026-12-11T05:00:00Z"
+                     *           "createdAt": "2026-12-11T05:00:00Z",
+                     *           "secondStep": false
                      *         }
                      *       ],
                      *       "page": {
@@ -32202,7 +32219,8 @@ export interface operations {
                      *       "status": "pending",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *       "decisionComment": null,
-                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Correction"];
@@ -32248,7 +32266,8 @@ export interface operations {
                      *       "status": "cancelled",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *       "decisionComment": null,
-                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Correction"];
@@ -34386,7 +34405,8 @@ export interface operations {
                      *           "version": "\"1777593600000000\"",
                      *           "shortNotice": false,
                      *           "certificateMissing": false,
-                     *           "documents": []
+                     *           "documents": [],
+                     *           "secondStep": false
                      *         }
                      *       ],
                      *       "page": {
@@ -34465,7 +34485,8 @@ export interface operations {
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
                      *       "certificateMissing": false,
-                     *       "documents": []
+                     *       "documents": [],
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -34523,7 +34544,8 @@ export interface operations {
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
                      *       "certificateMissing": false,
-                     *       "documents": []
+                     *       "documents": [],
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -34590,7 +34612,8 @@ export interface operations {
                      *       "version": "\"1777593600000000\"",
                      *       "shortNotice": false,
                      *       "certificateMissing": false,
-                     *       "documents": []
+                     *       "documents": [],
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveRequest"];
@@ -37778,7 +37801,8 @@ export interface operations {
                      *           "status": "pending",
                      *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *           "decisionComment": null,
-                     *           "createdAt": "2026-12-16T05:00:00Z"
+                     *           "createdAt": "2026-12-16T05:00:00Z",
+                     *           "secondStep": false
                      *         }
                      *       ],
                      *       "monthlyCap": null
@@ -37832,7 +37856,8 @@ export interface operations {
                      *       "status": "pending",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *       "decisionComment": null,
-                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *       "createdAt": "2026-12-16T05:00:00Z",
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["WorkFromHomeRequest"];
@@ -37873,7 +37898,8 @@ export interface operations {
                      *       "status": "cancelled",
                      *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
                      *       "decisionComment": null,
-                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *       "createdAt": "2026-12-16T05:00:00Z",
+                     *       "secondStep": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["WorkFromHomeRequest"];

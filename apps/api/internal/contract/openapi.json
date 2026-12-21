@@ -13272,7 +13272,8 @@
            "reason": "Annual leave",
            "status": "scheduled",
            "createdAt": "2026-12-16T05:00:00Z",
-           "cancelledAt": null
+           "cancelledAt": null,
+           "delegateCanDecide": true
           }
          ],
          "delegationEnabled": true
@@ -13366,7 +13367,8 @@
          "reason": "Annual leave",
          "status": "scheduled",
          "createdAt": "2026-12-16T05:00:00Z",
-         "cancelledAt": null
+         "cancelledAt": null,
+         "delegateCanDecide": true
         }
        }
       }
@@ -13410,7 +13412,7 @@
      "Approvals"
     ],
     "summary": "Cancel a delegation before it starts",
-    "description": "Cancels one of the caller's delegations that has not started (kept, marked cancelled); a started or cancelled one is 409 not_cancellable.",
+    "description": "Cancels one of the caller's delegations that has not started (kept, marked cancelled), or ends one that is running early (Z-31c; KL-133; kept, status ended; the delegate loses its steps at once; audited approval.delegation_cancelled with ended_early true). One that has ended or was cancelled is 409 not_cancellable.",
     "security": [
      {
       "session": [],
@@ -14085,7 +14087,8 @@
            "status": "pending",
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
            "decisionComment": null,
-           "createdAt": "2026-12-16T05:00:00Z"
+           "createdAt": "2026-12-16T05:00:00Z",
+           "secondStep": false
           }
          ],
          "monthlyCap": null
@@ -14169,7 +14172,8 @@
          "status": "pending",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
          "decisionComment": null,
-         "createdAt": "2026-12-16T05:00:00Z"
+         "createdAt": "2026-12-16T05:00:00Z",
+         "secondStep": false
         }
        }
       }
@@ -14307,7 +14311,8 @@
          "status": "cancelled",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
          "decisionComment": null,
-         "createdAt": "2026-12-16T05:00:00Z"
+         "createdAt": "2026-12-16T05:00:00Z",
+         "secondStep": false
         }
        }
       }
@@ -14746,7 +14751,8 @@
             "status": "pending",
             "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
             "decisionComment": null,
-            "createdAt": "2026-12-16T05:00:00Z"
+            "createdAt": "2026-12-16T05:00:00Z",
+            "secondStep": false
            }
           }
          ],
@@ -14830,7 +14836,8 @@
          "status": "pending",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
          "decisionComment": null,
-         "createdAt": "2026-12-16T05:00:00Z"
+         "createdAt": "2026-12-16T05:00:00Z",
+         "secondStep": false
         }
        }
       }
@@ -15380,7 +15387,8 @@
            "version": "\"1777593600000000\"",
            "shortNotice": false,
            "certificateMissing": false,
-           "documents": []
+           "documents": [],
+           "secondStep": false
           }
          ],
          "page": {
@@ -15495,7 +15503,8 @@
          "version": "\"1777593600000000\"",
          "shortNotice": false,
          "certificateMissing": false,
-         "documents": []
+         "documents": [],
+         "secondStep": false
         }
        }
       }
@@ -15592,7 +15601,8 @@
          "version": "\"1777593600000000\"",
          "shortNotice": false,
          "certificateMissing": false,
-         "documents": []
+         "documents": [],
+         "secondStep": false
         }
        }
       }
@@ -15702,7 +15712,8 @@
          "version": "\"1777593600000000\"",
          "shortNotice": false,
          "certificateMissing": false,
-         "documents": []
+         "documents": [],
+         "secondStep": false
         }
        }
       }
@@ -15837,7 +15848,8 @@
            "version": "\"1777593600000000\"",
            "shortNotice": false,
            "certificateMissing": false,
-           "documents": []
+           "documents": [],
+           "secondStep": false
           }
          ],
          "page": {
@@ -15937,7 +15949,8 @@
          "version": "\"1777593600000000\"",
          "shortNotice": false,
          "certificateMissing": false,
-         "documents": []
+         "documents": [],
+         "secondStep": false
         }
        }
       }
@@ -16564,7 +16577,8 @@
            "status": "pending",
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
            "decisionComment": null,
-           "createdAt": "2026-12-11T05:00:00Z"
+           "createdAt": "2026-12-11T05:00:00Z",
+           "secondStep": false
           }
          ],
          "page": {
@@ -16669,7 +16683,8 @@
          "status": "pending",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
          "decisionComment": null,
-         "createdAt": "2026-12-11T05:00:00Z"
+         "createdAt": "2026-12-11T05:00:00Z",
+         "secondStep": false
         }
        }
       }
@@ -16754,7 +16769,8 @@
          "status": "cancelled",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
          "decisionComment": null,
-         "createdAt": "2026-12-11T05:00:00Z"
+         "createdAt": "2026-12-11T05:00:00Z",
+         "secondStep": false
         }
        }
       }
@@ -16848,7 +16864,8 @@
            "status": "pending",
            "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
            "decisionComment": null,
-           "createdAt": "2026-12-11T05:00:00Z"
+           "createdAt": "2026-12-11T05:00:00Z",
+           "secondStep": false
           }
          ],
          "page": {
@@ -16936,7 +16953,8 @@
          "status": "pending",
          "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
          "decisionComment": null,
-         "createdAt": "2026-12-11T05:00:00Z"
+         "createdAt": "2026-12-11T05:00:00Z",
+         "secondStep": false
         }
        }
       }
@@ -61380,7 +61398,8 @@
      "reason",
      "status",
      "createdAt",
-     "cancelledAt"
+     "cancelledAt",
+     "delegateCanDecide"
     ],
     "properties": {
      "id": {
@@ -61412,7 +61431,11 @@
        "ended",
        "cancelled"
       ],
-      "description": "By the company's today."
+      "description": "By the company's today. A delegation stopped after it started (Z-31c; KL-133) is ended, with cancelledAt; one stopped before it started is cancelled."
+     },
+     "delegateCanDecide": {
+      "type": "boolean",
+      "description": "Z-31c (KL-133): whether the delegate is still an active user who decides approvals; if not, the delegation has no effect."
      },
      "createdAt": {
       "type": "string",
@@ -62062,9 +62085,14 @@
      "status",
      "approvalRequestId",
      "decisionComment",
-     "createdAt"
+     "createdAt",
+     "secondStep"
     ],
     "properties": {
+     "secondStep": {
+      "type": "boolean",
+      "description": "Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise."
+     },
      "id": {
       "type": "string",
       "format": "uuid"
@@ -62893,9 +62921,14 @@
      "version",
      "shortNotice",
      "certificateMissing",
-     "documents"
+     "documents",
+     "secondStep"
     ],
     "properties": {
+     "secondStep": {
+      "type": "boolean",
+      "description": "Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise."
+     },
      "id": {
       "type": "string",
       "format": "uuid"
@@ -63461,9 +63494,14 @@
      "status",
      "approvalRequestId",
      "decisionComment",
-     "createdAt"
+     "createdAt",
+     "secondStep"
     ],
     "properties": {
+     "secondStep": {
+      "type": "boolean",
+      "description": "Z-31c (D-21): true while the request waits for HR's second step (Z-31a), after its approver approved. Only for those who may see the request's steps (its requester and approvers); false otherwise."
+     },
      "id": {
       "type": "string",
       "format": "uuid"

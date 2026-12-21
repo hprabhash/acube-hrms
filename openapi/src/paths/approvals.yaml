@@ -287,6 +287,7 @@ _delegationExample: &delegationExample
   status: scheduled
   createdAt: "2026-12-16T05:00:00Z"
   cancelledAt: null
+  delegateCanDecide: true
 
 _approver: &approver
   permission: approvals.decide
@@ -439,8 +440,10 @@ me-approval-delegation:
     tags: [Approvals]
     summary: Cancel a delegation before it starts
     description: >-
-      Cancels one of the caller's delegations that has not started (kept, marked cancelled); a
-      started or cancelled one is 409 not_cancellable.
+      Cancels one of the caller's delegations that has not started (kept, marked cancelled), or ends
+      one that is running early (Z-31c; KL-133; kept, status ended; the delegate loses its steps at
+      once; audited approval.delegation_cancelled with ended_early true). One that has ended or was
+      cancelled is 409 not_cancellable.
     security: *unsafe
     x-acube-authorization: *approver
     x-acube-rate-limit: standard-write

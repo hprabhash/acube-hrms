@@ -61,8 +61,11 @@ const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
   cancelled: "Cancelled",
 };
 
-export function RequestStatus({ status }: { status: LeaveRequest["status"] }) {
-  return <StatusPill status={status === "cancelled" ? "inactive" : status} label={STATUS_LABEL[status]} />;
+/** Z-31c (D-21): "With HR" while a pending request waits for HR's second step. */
+export function RequestStatus({ status, secondStep }: { status: LeaveRequest["status"]; secondStep?: boolean }) {
+  return (
+    <StatusPill status={status === "cancelled" ? "inactive" : status} label={status === "pending" && secondStep ? "With HR" : STATUS_LABEL[status]} />
+  );
 }
 
 export function TypeIcon({ code, paid }: { code: string; paid: boolean }) {
@@ -301,7 +304,7 @@ export function MyLeave({
                       </td>
                       <td className={tdClass}>
                         <div className="grid justify-items-start gap-0.5">
-                          <RequestStatus status={r.status} />
+                          <RequestStatus status={r.status} secondStep={r.secondStep} />
                           {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
                           {r.certificateMissing && open && <span className="text-[12px] font-medium text-ac-warning">Certificate missing</span>}
                           <LeaveDocumentLinks api={api} documents={r.documents} />
@@ -708,7 +711,7 @@ function WorkFromHomeSection({
                     </td>
                     <td className={tdClass}>
                       <div className="grid justify-items-start gap-0.5">
-                        <RequestStatus status={r.status} />
+                        <RequestStatus status={r.status} secondStep={r.secondStep} />
                         {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
                       </div>
                     </td>

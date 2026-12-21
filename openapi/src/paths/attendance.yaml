@@ -104,6 +104,7 @@ _correction: &correction
   approvalRequestId: 00000000-0000-7000-8000-0000000000f7
   decisionComment: null
   createdAt: "2026-12-11T05:00:00Z"
+  secondStep: false
 
 me-attendance-today:
   get:
