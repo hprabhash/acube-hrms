@@ -46,7 +46,7 @@
 7. **Secrets.** Set every secret under `<name>/` (`aws secretsmanager put-secret-value`):
    - The database URLs, one per runtime role, with `sslmode=verify-full` and the RDS CA bundle.
    - The keys: generate each 32-byte hex key fresh (`openssl rand -hex 32`); never reuse local or staging keys.
-   - The mailer's private key as PEM.
+   - The mailer's OpenPGP private key, ASCII-armoured and unprotected: the API refuses a passphrase-protected key; the secret store is what protects it.
    - The SES SMTP username and password.
    - The Google client secret.
 8. **Database roles and migrations.**
@@ -75,7 +75,7 @@ Redeploy the previous image tag. The database stays on the new schema, which the
 
 - `terraform fmt -check`, `terraform validate` and a policy scan (for example `checkov` or `tflint`) on `infra/aws`. This needs the Terraform CLI.
 - `docker build` of the four images, and a vulnerability scan of each. This needs Docker running.
-- The application's S3 and ClamAV adapters (`ACUBE_STORAGE_PROVIDER=s3`, `ACUBE_CLAMAV_ADDR`) and `ACUBE_MAILER_PRIVATE_KEY_PEM`, which the task definitions already name. These are Go work in Z-55.
+- The application's S3 and ClamAV adapters (`ACUBE_STORAGE_PROVIDER=s3`, `ACUBE_CLAMAV_ADDR`) and `ACUBE_MAILER_PRIVATE_KEY`, which the task definitions already name. These are Go work in Z-55.
 
 ## Cost estimate
 

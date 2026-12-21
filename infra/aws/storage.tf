@@ -68,3 +68,15 @@ resource "aws_s3_bucket_policy" "files" {
     }]
   })
 }
+
+# The browser uploads straight to the bucket through a pre-signed PUT (storages3), from the web
+# app's origin only, sending only the signed headers. Downloads are navigations and need no CORS.
+resource "aws_s3_bucket_cors_configuration" "files" {
+  bucket = aws_s3_bucket.files.id
+  cors_rule {
+    allowed_methods = ["PUT"]
+    allowed_origins = ["https://${var.domain_name}"]
+    allowed_headers = ["content-type", "x-amz-checksum-sha256"]
+    max_age_seconds = 600
+  }
+}

@@ -194,6 +194,8 @@ resource "aws_ecs_task_definition" "web" {
     environment = [
       { name = "ACUBE_API_INTERNAL_URL", value = "http://api.${local.name}.internal:8080" },
       { name = "NODE_ENV", value = "production" },
+      # The browser uploads straight to the bucket: its origin joins the page's CSP (Z-57).
+      { name = "ACUBE_STORAGE_ORIGIN", value = "https://${aws_s3_bucket.files.bucket}.s3.${var.region}.amazonaws.com" },
     ]
     readonlyRootFilesystem = false # Next.js writes its cache under .next
     logConfiguration       = local.log["web"]

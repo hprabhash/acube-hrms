@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Inter } from "next/font/google";
 import { ThemeProvider } from "../features/theme/theme-provider";
 import "./globals.css";
@@ -14,13 +15,16 @@ export const metadata: Metadata = {
   title: { default: "ACUBE HRMS", template: "%s · ACUBE HRMS" },
 };
 
-export default function RootLayout({
+// Z-57: reading the request's CSP nonce (set by proxy.ts) makes every page render per request, so
+// Next.js can put the nonce on its scripts; next-themes puts it on its own inline script.
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider nonce={nonce}>{children}</ThemeProvider>
       </body>
     </html>
   );

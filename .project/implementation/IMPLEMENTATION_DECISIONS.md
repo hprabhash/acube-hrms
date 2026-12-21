@@ -7051,4 +7051,25 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - `terraform validate` was not run: no Terraform CLI is installed.
   - `docker build` was not run: Docker Desktop is not running.
   - Installing or starting either needs the owner's approval, so both are recorded as open checks in the runbook.
-- **Z-55b (Go, next).** The application adapters the task definitions name: S3 storage (`ACUBE_STORAGE_PROVIDER=s3`), the ClamAV scanner (`ACUBE_CLAMAV_ADDR`) and the mailer key from `ACUBE_MAILER_PRIVATE_KEY_PEM`. Also the sweeper for S3 (KL-171) and S3 CORS for direct uploads.
+- **Z-55b (Go, next).** The application adapters the task definitions name: S3 storage (`ACUBE_STORAGE_PROVIDER=s3`), the ClamAV scanner (`ACUBE_CLAMAV_ADDR`) and the mailer key from `ACUBE_MAILER_PRIVATE_KEY`. Also the sweeper for S3 (KL-171) and S3 CORS for direct uploads.
+
+## IMP-269: Z-57, the web app's security headers as designed (SECURITY_CONTROLS section 13); DECIDED
+
+- **Found while building Z-55b.** The web app sent no Content-Security-Policy or other security headers. Only the API set its own. The design in section 13 had never been built.
+- **Built.**
+  - **`proxy.ts`** gives every page request a fresh 18-byte nonce and a strict policy (`features/security/headers.ts`):
+    - `default-src 'self'`.
+    - `script-src 'self' 'nonce-…' 'strict-dynamic'`, with no `unsafe-inline` and no `unsafe-eval` outside development.
+    - `style-src-elem 'self' 'nonce-…'`.
+    - `img-src 'self' data: blob:`, `font-src 'self'`, `connect-src 'self'`.
+    - `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `form-action 'self'`, `upgrade-insecure-requests`.
+    - The storage origin (`ACUBE_STORAGE_ORIGIN`, a bare https origin, checked) joins `connect-src` and `img-src` only when it is set.
+  - **The other headers.** `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cross-Origin-Opener-Policy: same-origin`, the `Permissions-Policy`, and HSTS in production.
+  - **The root layout** reads the nonce, so every page renders per request (the Next.js 16 guide) and Next.js puts the nonce on its scripts.
+  - **Runtime style tags.** next-themes gets the nonce. Radix's scroll lock takes it from `__webpack_nonce__`, which the theme provider sets; the browser test found that violation.
+- **DEFAULT (engineering).**
+  - `style-src-attr 'unsafe-inline'`: the app has 55 React `style={…}` attributes, which a nonce cannot cover. Style attributes cannot run script, and `<style>` elements still need the nonce.
+  - Trusted Types are not enforced yet. The frameworks' support is unverified, so this is recorded as an open hardening item.
+- **Tests.**
+  - `features/security/headers.test.ts`, 8 tests, red first: the policy, the storage origin rule, development only, a fresh nonce, the headers and the proxy.
+  - `e2e/security-headers.spec.ts` on desktop and mobile: the header and nonce on the scripts, a fresh nonce per request, and no violation on the sign-in page, the dashboard, retention settings, documents, leave, a dialog and a theme change.

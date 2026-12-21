@@ -90,6 +90,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-54 | Backup and point-in-time restore scripts, runbook and first drill (D-34) | NFR-005 | done (IMP-263; ops/backup, docs/operations/BACKUP_AND_RESTORE.md; local drill passed 2026-12-20) |
 | Z-55 | AWS Mumbai infrastructure-as-code, pipeline and runbooks, prepared only (D-35); vendor adapters (SES, S3, River, ClamAV) behind contracts | KL-4, 5, 28, 49, 57, 171, 172 | done in part (Z-55a, IMP-268): infrastructure, images, deploy workflow, runbook and cost estimate prepared; validation needs the owner's approval |
 | Z-55b | Application adapters for AWS: S3 storage and its sweeper, ClamAV scanner, mailer key from the environment | KL-28, KL-171 | todo |
+| Z-57 | Web security headers as designed (SECURITY_CONTROLS section 13): a nonce-based CSP with the storage origin in connect-src, plus the other headers, on the web app (found in Z-55b: the web sends none) | SECURITY_CONTROLS 13 | done (IMP-269); Trusted Types open |
 | Z-56 | Test and tooling gaps: TypeScript lint, race tests, real sessions in browser tests, a privileged admin in journeys, security scanners | KL-26, 29, 30, 32, 33, 37, 43, 45, 61, 73, 79, 102 | todo |
 | Z-90 | Final verification, reports and handover | all | todo |
 

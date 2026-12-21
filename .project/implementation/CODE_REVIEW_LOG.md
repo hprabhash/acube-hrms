@@ -1217,3 +1217,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Scope.** A post archived or published by hand is no longer `scheduled`, so the job skips it.
 - **Schema.** The new table first failed db test 01 (tenant tables need row-level security). Fixed with `app.apply_tenant_policy`.
 - **Tenancy.** Only active companies are walked, and the audience is computed for the post's own company.
+
+## Z-57: web security headers (IMP-269), self-review 2026-12-21
+
+- **The nonce.** 18 random bytes from the Web Crypto API, fresh for each page request. The browser test checks it changes between requests and that every script carries it.
+- **The storage origin.** It must be a bare https origin before it joins the policy, so a bad setting cannot inject a directive (unit test).
+- **What the browser test found.** Radix's scroll-lock `<style>` was blocked. It is fixed through `__webpack_nonce__`, which react-style-singleton reads.
+- **Scope.** The API routes keep their own stricter policy from the Go middleware, and the proxy leaves them untouched (unit test).
+- **Cost.** Every page now renders per request. The app's pages already read the session, so this mostly affects the signed-out pages.
+- **Lint.** The earlier Z-55a change to `next.config.js` broke lint (an undeclared env var and the `process` global). Both are fixed here, and lint passes again.
