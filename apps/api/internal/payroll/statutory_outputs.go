@@ -451,7 +451,48 @@ func (h *Handlers) ExportPayrollPtRegister(ctx context.Context, req api.ExportPa
 		if err != nil {
 			return filings.File{}, err
 		}
-		return filings.PTRegister(r.period, code, issuer(r.details), r.members, st)
+		if req.Params.BranchId == nil {
+			return filings.PTRegister(r.period, code, issuer(r.details), r.members, st)
+		}
+		// Z-28b (D-28 (4)): one branch's register, under its own PT registration.
+		branch := req.Params.BranchId.String()
+		var branchCode *string
+		if err := tx.QueryRow(ctx, `SELECT (SELECT code FROM branches WHERE tenant_id = app.current_tenant_id() AND id = $1)`, branch).Scan(&branchCode); err != nil {
+			return filings.File{}, err
+		}
+		if branchCode == nil {
+			return filings.File{}, module.Invalid("/branchId", "unknown_branch", "Choose one of the company's branches.")
+		}
+		rows, err := tx.Query(ctx, `SELECT e.employee_code FROM payroll_run_lines l
+			JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
+			JOIN LATERAL (SELECT p.branch_id FROM employee_positions p WHERE p.tenant_id = l.tenant_id AND p.employee_id = l.employee_id
+			    AND p.effective_from <= ($2::date + interval '1 month - 1 day')::date ORDER BY p.effective_from DESC LIMIT 1) b ON true
+			WHERE l.run_id = $1 AND b.branch_id = $3`, req.RunId, r.period, branch)
+		if err != nil {
+			return filings.File{}, err
+		}
+		in := map[string]bool{}
+		for rows.Next() {
+			var c string
+			if err := rows.Scan(&c); err != nil {
+				rows.Close()
+				return filings.File{}, err
+			}
+			in[c] = true
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return filings.File{}, err
+		}
+		var members []filings.Member
+		for _, m := range r.members {
+			if in[m.Code] {
+				members = append(members, m)
+			}
+		}
+		f, err := filings.PTRegister(r.period, code, issuer(r.details.For(branch)), members, st)
+		f.Name = strings.Replace(f.Name, "PT_register_", "PT_register_"+*branchCode+"_", 1)
+		return f, err
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err

@@ -2528,6 +2528,13 @@ paths:
                   pt: ^[A-Z0-9][A-Z0-9/-]{2,29}$
                   lwf: ^[A-Z0-9][A-Z0-9/-]{2,29}$
                   shops: ^[A-Z0-9][A-Z0-9/-]{2,29}$
+                branchRegistrations:
+                  - branchId: 00000000-0000-7000-8000-0000000000a1
+                    branchCode: BLR
+                    branchName: Bengaluru
+                    ptRegistration: PTEC/BLR/000123
+                    lwfRegistration: null
+                    shopsActRegistration: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2616,6 +2623,13 @@ paths:
                   pt: ^[A-Z0-9][A-Z0-9/-]{2,29}$
                   lwf: ^[A-Z0-9][A-Z0-9/-]{2,29}$
                   shops: ^[A-Z0-9][A-Z0-9/-]{2,29}$
+                branchRegistrations:
+                  - branchId: 00000000-0000-7000-8000-0000000000a1
+                    branchCode: BLR
+                    branchName: Bengaluru
+                    ptRegistration: PTEC/BLR/000123
+                    lwfRegistration: null
+                    shopsActRegistration: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2701,6 +2715,13 @@ paths:
                   pt: ^[A-Z0-9][A-Z0-9/-]{2,29}$
                   lwf: ^[A-Z0-9][A-Z0-9/-]{2,29}$
                   shops: ^[A-Z0-9][A-Z0-9/-]{2,29}$
+                branchRegistrations:
+                  - branchId: 00000000-0000-7000-8000-0000000000a1
+                    branchCode: BLR
+                    branchName: Bengaluru
+                    ptRegistration: PTEC/BLR/000123
+                    lwfRegistration: null
+                    shopsActRegistration: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -29987,6 +30008,13 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: branchId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: "One branch's register (Z-28b; owner decision D-28 (4)): only the people whose branch at the month's end is this one, under the branch's PT registration (the company's when it has none). Left out, everyone under the company's. An unknown branch is 422 /branchId unknown_branch."
     post:
       operationId: exportPayrollPtRegister
       tags:
@@ -39062,6 +39090,41 @@ components:
             minLength: 1
             maxLength: 254
           description: The whole list, replacing the current one (D-36b). Needs organization.settings.manage for all branches. Each is trimmed and lowered; a personal Google domain is 422 `not_allowed`, a name that is not a domain or a repeat is 422 `invalid`, both on `/googleSignInDomains`.
+    BranchRegistration:
+      type: object
+      additionalProperties: false
+      required:
+        - branchId
+        - ptRegistration
+        - lwfRegistration
+        - shopsActRegistration
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchCode:
+          type: string
+          maxLength: 20
+          description: Returned with GET; ignored when sent.
+        branchName:
+          type: string
+          maxLength: 200
+          description: Returned with GET; ignored when sent.
+        ptRegistration:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+        lwfRegistration:
+          type:
+            - string
+            - "null"
+          maxLength: 40
+        shopsActRegistration:
+          type:
+            - string
+            - "null"
+          maxLength: 40
     IdFormats:
       type: object
       additionalProperties: false
@@ -39112,6 +39175,7 @@ components:
         - canChange
         - version
         - formats
+        - branchRegistrations
       properties:
         legalName:
           type:
@@ -39185,6 +39249,12 @@ components:
             - "null"
           maxLength: 120
           description: The authorised signatory's designation.
+        branchRegistrations:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BranchRegistration"
+          description: "PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number replaces the company's on its employees' payslips, settlement statements and letters, and on its PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent, it replaces them all. GET lists every branch, inactive ones only when they hold a number."
         formats:
           $ref: "#/components/schemas/IdFormats"
         logoFileId:
@@ -39308,6 +39378,12 @@ components:
             - "null"
           maxLength: 120
           description: The authorised signatory's designation.
+        branchRegistrations:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/BranchRegistration"
+          description: "PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number replaces the company's on its employees' payslips, settlement statements and letters, and on its PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent, it replaces them all. GET lists every branch, inactive ones only when they hold a number."
     LetterheadPut:
       type: object
       additionalProperties: false

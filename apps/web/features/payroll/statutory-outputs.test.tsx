@@ -175,6 +175,41 @@ describe("StatutoryFilings", () => {
     expect(saved.files).toHaveLength(0);
   });
 
+  // Z-28b (D-28 (4)): one branch's PT register, under its own registration.
+  it("makes one branch's PT register when a branch is chosen", async () => {
+    const user = userEvent.setup();
+    const branches = [
+      { id: "b-hq", code: "HQ", name: "Head office", status: "active" },
+      { id: "b-blr", code: "BLR", name: "Bengaluru", status: "active" },
+      { id: "b-old", code: "OLD", name: "Closed office", status: "inactive" },
+    ];
+    const { api, calls } = server((c) =>
+      c.url === "/branches"
+        ? [200, { data: branches }]
+        : c.url === "/payroll/runs/r-nov/pt-register"
+          ? [200, file({ kind: "pt_register", fileName: "PT_register_BLR_2026-11_VERIFY-BEFORE-FILING.csv", mediaType: "text/csv", fileId: "f9" })]
+          : undefined,
+    );
+    const { container } = render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    const pick = await screen.findByLabelText("PT register for");
+    expect(within(pick).getAllByRole("option").map((o) => o.textContent)).toEqual(["All branches, the company's registration", "Bengaluru (BLR)", "Head office (HQ)"]);
+    await user.selectOptions(pick, "b-blr");
+    await user.click(screen.getByRole("button", { name: "PT register for November 2026 (download)" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/payroll/runs/r-nov/pt-register")?.search).toBe("?branchId=b-blr"));
+    await user.click(screen.getByRole("button", { name: "ECR for November 2026 (download)" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/payroll/runs/r-nov/ecr")?.search).toBe(""));
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("makes the company's PT register when the branches cannot be read", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server((c) => (c.url === "/branches" ? [403, { type: "about:blank", title: "Forbidden", status: 403 }] : undefined));
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    await user.click(await screen.findByRole("button", { name: "PT register for November 2026 (download)" }));
+    await waitFor(() => expect(calls.find((c) => c.url === "/payroll/runs/r-nov/pt-register")?.search).toBe(""));
+    expect(screen.queryByLabelText("PT register for")).toBeNull();
+  });
+
   // IMP-191 (S1): the ESI upload, in the ESIC template's six columns, beside the contribution register.
   it("saves the ESI upload for a run", async () => {
     const user = userEvent.setup();

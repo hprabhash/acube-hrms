@@ -15,7 +15,23 @@ import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { LetterheadImages } from "./letterhead-images";
-import { LEGAL_FIELDS, LEGAL_GROUPS, asText, fieldError, getLegalDetails, saveLegalDetails, toBody, type LegalDetails, type LegalField, type LegalKey } from "./legal-details-client";
+import {
+  BRANCH_KEYS,
+  LEGAL_FIELDS,
+  LEGAL_GROUPS,
+  asText,
+  branchField,
+  branchesAsText,
+  branchesToBody,
+  fieldError,
+  getLegalDetails,
+  saveLegalDetails,
+  toBody,
+  type BranchText,
+  type LegalDetails,
+  type LegalField,
+  type LegalKey,
+} from "./legal-details-client";
 
 type Text = Record<LegalKey, string>;
 
@@ -68,13 +84,19 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
   const [state, reload] = useLoad(() => getLegalDetails(api), [api]);
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [draft, setDraft] = useState<Text | null>(null);
+  // Z-28b (D-28 (4)): each branch's own PT, LWF and Shops Act numbers; errors keyed "index:field".
+  const [branchDraft, setBranchDraft] = useState<BranchText[] | null>(null);
+  const [branchErrors, setBranchErrors] = useState<Record<string, string | undefined>>({});
   const [errors, setErrors] = useState<Partial<Record<LegalKey, string>>>({});
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const saved = state.kind === "ok" ? state.data : null;
   const text = useMemo(() => draft ?? (saved ? asText(saved) : null), [draft, saved]);
-  const dirty = !!(draft && saved && LEGAL_FIELDS.some((f) => draft[f.key] !== (saved[f.key] ?? "")));
+  const branchText = useMemo(() => branchDraft ?? (saved ? branchesAsText(saved) : []), [branchDraft, saved]);
+  const dirty =
+    !!(draft && saved && LEGAL_FIELDS.some((f) => draft[f.key] !== (saved[f.key] ?? ""))) ||
+    !!(branchDraft && saved && JSON.stringify(branchDraft) !== JSON.stringify(branchesAsText(saved)));
 
   useEffect(() => {
     if (!dirty) return;
@@ -101,14 +123,24 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
       if (e) found[f.key] = e;
     }
     setErrors(found);
-    const count = Object.keys(found).length;
+    const foundBranch: Record<string, string> = {};
+    branchText.forEach((row, i) => {
+      for (const k of BRANCH_KEYS) {
+        const e = fieldError(branchField(k, row.label), row[k], d.formats);
+        if (e) foundBranch[`${i}:${k}`] = e;
+      }
+    });
+    setBranchErrors(foundBranch);
+    const count = Object.keys(found).length + Object.keys(foundBranch).length;
     if (count) return setProblem(`${count} ${count === 1 ? "field needs" : "fields need"} attention. Fix the highlighted fields, then save.`);
     setBusy(true);
-    const r = await saveLegalDetails(api, toBody(text), etag);
+    const body = branchText.length ? { ...toBody(text), branchRegistrations: branchesToBody(branchText) } : toBody(text);
+    const r = await saveLegalDetails(api, body, etag);
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setDraft(null);
+      setBranchDraft(null);
       setMessage(
         r.data.detailsVersion === d.detailsVersion
           ? "Nothing changed."
@@ -122,11 +154,25 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
       // Z-28a (D-28 (3)): the GSTIN must carry the company's PAN.
       if (r.fields.gstin === "pan_mismatch") byField.gstin = "The GSTIN's 3rd to 12th characters are the company's PAN; check both.";
       setErrors(byField);
+      const byBranch: Record<string, string> = {};
+      branchText.forEach((row, i) => {
+        for (const k of BRANCH_KEYS) {
+          const f = branchField(k, row.label);
+          if (r.fields[`branchRegistrations/${i}/${k}`]) byBranch[`${i}:${k}`] = fieldError(f, row[k], d.formats) ?? f.message;
+        }
+      });
+      setBranchErrors(byBranch);
+      if (r.fields.branchRegistrations === "unknown_branch") {
+        setBranchDraft(null);
+        reload();
+        return setProblem("A branch is no longer the company's. The list is reloaded; check the numbers, then save.");
+      }
       return setProblem("A field is not in its format. Fix the highlighted fields, then save.");
     }
     setProblem(r.kind === "conflict" && r.code === "setting_locked" ? "An org admin has locked the legal details." : failMessage(r));
     if (r.kind === "stale" || r.kind === "conflict") {
       setDraft(null);
+      setBranchDraft(null);
       reload();
     }
   }
@@ -193,6 +239,38 @@ export function LegalDetailsForm({ api }: { api: ApiClient }) {
             </div>
           </fieldset>
         ))}
+        {branchText.length > 0 && (
+          <fieldset className="grid min-w-0 gap-3">
+            <legend className="mb-2 grid gap-0.5">
+              <span className="text-[13px] font-semibold text-ac-fg">Registrations by branch</span>
+              <span className="text-[12px] text-ac-muted">
+                A branch&rsquo;s number replaces the company&rsquo;s on its employees&rsquo; payslips, settlement statements and letters, and on its PT register. Leave it empty to use the
+                company&rsquo;s.
+              </span>
+            </legend>
+            {branchText.map((row, i) => (
+              <div key={row.branchId} className="grid min-w-0 gap-3 border-t border-ac-border pt-3 first:border-t-0 first:pt-0">
+                <p className="text-[13px] font-medium text-ac-fg">{row.label}</p>
+                <div className="grid min-w-0 gap-4 md:grid-cols-3">
+                  {BRANCH_KEYS.map((k) => (
+                    <Field
+                      key={k}
+                      f={branchField(k, row.label)}
+                      value={row[k]}
+                      error={branchErrors[`${i}:${k}`]}
+                      readOnly={!editable}
+                      disabled={busy}
+                      onChange={(v) => {
+                        setBranchDraft(branchText.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+                        if (branchErrors[`${i}:${k}`]) setBranchErrors({ ...branchErrors, [`${i}:${k}`]: undefined });
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </fieldset>
+        )}
         {editable && (
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryClass} disabled={busy}>

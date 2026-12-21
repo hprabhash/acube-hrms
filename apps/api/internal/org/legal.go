@@ -76,7 +76,81 @@ func readLegal(ctx context.Context, tx db.Tx, lock bool) (api.LegalDetails, time
 	if l.Formats, err = formatsInForce(ctx, tx); err != nil {
 		return l, v, err
 	}
+	if l.BranchRegistrations, err = branchList(ctx, tx); err != nil {
+		return l, v, err
+	}
 	return l, v, nil
+}
+
+// branchList is every branch of the company with its own registrations (Z-28b; owner decision D-28
+// (4)): active branches, and an inactive one only while it holds a number; by code.
+func branchList(ctx context.Context, tx db.Tx) ([]api.BranchRegistration, error) {
+	rows, err := tx.Query(ctx, `SELECT b.id, b.code, b.name, r.v->>'pt_registration', r.v->>'lwf_registration', r.v->>'shops_act_registration'
+		FROM branches b
+		LEFT JOIN LATERAL (SELECT s.branch_registrations -> b.id::text AS v FROM organization_legal_details s
+		    WHERE s.tenant_id = app.current_tenant_id()) r ON true
+		WHERE b.tenant_id = app.current_tenant_id() AND (b.status = 'active' OR r.v IS NOT NULL)
+		ORDER BY b.code`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.BranchRegistration{}
+	for rows.Next() {
+		var x api.BranchRegistration
+		var code, name string
+		if err := rows.Scan(&x.BranchId, &code, &name, &x.PtRegistration, &x.LwfRegistration, &x.ShopsActRegistration); err != nil {
+			return nil, err
+		}
+		x.BranchCode, x.BranchName = &code, &name
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+// branchInput is a PUT's branch registrations, each number normalised and checked against the
+// format in force; a branch with none is left out. The ids are every branch listed, for the
+// write to check they are the company's.
+func branchInput(in []api.BranchRegistration, formats *api.IdFormats) (map[string]legaldetails.BranchRegistrations, []string, error) {
+	field := map[string]legaldetails.Field{}
+	for _, f := range legaldetails.Fields {
+		if f.Format != "" {
+			field[f.Format] = f
+		}
+	}
+	out := map[string]legaldetails.BranchRegistrations{}
+	ids := []string{}
+	seen := map[string]bool{}
+	for i, b := range in {
+		at := "/branchRegistrations/" + strconv.Itoa(i)
+		id := b.BranchId.String()
+		if seen[id] {
+			return nil, nil, module.Invalid(at+"/branchId", "duplicate", "List each branch once.")
+		}
+		seen[id] = true
+		ids = append(ids, id)
+		var r legaldetails.BranchRegistrations
+		for _, x := range []struct {
+			key, pointer string
+			in           *string
+			out          **string
+		}{
+			{"pt", "/ptRegistration", b.PtRegistration, &r.PtRegistration},
+			{"lwf", "/lwfRegistration", b.LwfRegistration, &r.LwfRegistration},
+			{"shops", "/shopsActRegistration", b.ShopsActRegistration, &r.ShopsActRegistration},
+		} {
+			f, pattern := field[x.key], *formatOf(formats, x.key)
+			v, ok := f.NormalizeAs(x.in, pattern)
+			if !ok {
+				return nil, nil, module.Invalid(at+x.pointer, "format", f.MessageFor(pattern))
+			}
+			*x.out = v
+		}
+		if r.PtRegistration != nil || r.LwfRegistration != nil || r.ShopsActRegistration != nil {
+			out[id] = r
+		}
+	}
+	return out, ids, nil
 }
 
 // formatsInForce are the registration number formats in force today (Z-28a2; owner decision D-28 (3)):
@@ -193,6 +267,20 @@ func (h *Handlers) UpdateLegalDetails(ctx context.Context, req api.UpdateLegalDe
 		p, _, err := answer(ctx, module.Invalid("/gstin", "pan_mismatch", "The GSTIN's 3rd to 12th characters are the company's PAN; check both."))
 		return p, err
 	}
+	// Z-28b (D-28 (4)): the branches' own registrations, when sent.
+	var branches []byte
+	var branchIDs []string
+	if req.Body.BranchRegistrations != nil {
+		m, ids, err := branchInput(*req.Body.BranchRegistrations, &formats)
+		if err != nil {
+			p, _, err := answer(ctx, err)
+			return p, err
+		}
+		if branches, err = json.Marshal(m); err != nil {
+			return nil, err
+		}
+		branchIDs = ids
+	}
 	var l api.LegalDetails
 	var v time.Time
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
@@ -220,6 +308,37 @@ func (h *Handlers) UpdateLegalDetails(ctx context.Context, req api.UpdateLegalDe
 				changed = append(changed, strings.TrimPrefix(legaldetails.Fields[i].Pointer, "/"))
 			}
 		}
+		if branches != nil {
+			var known int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM branches WHERE tenant_id = app.current_tenant_id() AND id::text = ANY($1)`,
+				branchIDs).Scan(&known); err != nil {
+				return err
+			}
+			if known != len(branchIDs) {
+				return module.Invalid("/branchRegistrations", "unknown_branch", "Choose the company's own branches.")
+			}
+			// The stored value, through the same map, so a change is a real one.
+			var stored string
+			if err := tx.QueryRow(ctx, `SELECT branch_registrations::text FROM organization_legal_details WHERE tenant_id = app.current_tenant_id()`).Scan(&stored); err != nil {
+				return err
+			}
+			var m map[string]legaldetails.BranchRegistrations
+			if err := json.Unmarshal([]byte(stored), &m); err != nil {
+				return err
+			}
+			if m == nil {
+				m = map[string]legaldetails.BranchRegistrations{}
+			}
+			now, err := json.Marshal(m)
+			if err != nil {
+				return err
+			}
+			if string(now) != string(branches) {
+				changed = append(changed, "branchRegistrations")
+			} else {
+				branches = nil
+			}
+		}
 		if len(changed) == 0 {
 			// Nothing changed: no new version, nothing to audit (IMP-152 records a version only on a change).
 			l, v = cur, at
@@ -231,6 +350,10 @@ func (h *Handlers) UpdateLegalDetails(ctx context.Context, req api.UpdateLegalDe
 		for i, f := range legaldetails.Fields {
 			args = append(args, values[i])
 			set[i] = f.Column + ` = $` + strconv.Itoa(i+1)
+		}
+		if branches != nil {
+			args = append(args, string(branches))
+			set = append(set, `branch_registrations = $`+strconv.Itoa(len(args))+`::jsonb`)
 		}
 		// The database checks each format again (migration 00083); the checks above already passed.
 		if _, err := tx.Exec(ctx, `UPDATE organization_legal_details SET `+strings.Join(set, ", ")+` WHERE tenant_id = app.current_tenant_id()`, args...); err != nil {

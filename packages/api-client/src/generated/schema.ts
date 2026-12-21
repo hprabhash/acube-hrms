@@ -6242,7 +6242,10 @@ export type paths = {
     };
     readonly "/payroll/runs/{runId}/pt-register": {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description One branch's register (Z-28b; owner decision D-28 (4)): only the people whose branch at the month's end is this one, under the branch's PT registration (the company's when it has none). Left out, everyone under the company's. An unknown branch is 422 /branchId unknown_branch. */
+                readonly branchId?: string;
+            };
             readonly header?: never;
             readonly path: {
                 readonly runId: string;
@@ -10120,6 +10123,17 @@ export type components = {
             readonly state?: string | null;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        readonly BranchRegistration: {
+            /** @description Returned with GET; ignored when sent. */
+            readonly branchCode?: string;
+            /** Format: uuid */
+            readonly branchId: string;
+            /** @description Returned with GET; ignored when sent. */
+            readonly branchName?: string;
+            readonly lwfRegistration: string | null;
+            readonly ptRegistration: string | null;
+            readonly shopsActRegistration: string | null;
+        };
         readonly BranchShift: {
             /** Format: uuid */
             readonly shiftId: string | null;
@@ -12160,6 +12174,8 @@ export type components = {
         };
         /** @description The company's legal details with the version in force and its source. Null fields print as "Not set". A change is a new version of the legal_details area from today; an approved payroll run's payslips keep the version in force when it was approved. */
         readonly LegalDetails: {
+            /** @description PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number replaces the company's on its employees' payslips, settlement statements and letters, and on its PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent, it replaces them all. GET lists every branch, inactive ones only when they hold a number. */
+            readonly branchRegistrations: readonly components["schemas"]["BranchRegistration"][];
             /** @description Whether the caller may change them (all-branch organization.settings.manage); a lock shows on /policy-settings. */
             readonly canChange: boolean;
             /** @description The legal_details version in force (IMP-152). */
@@ -12224,6 +12240,8 @@ export type components = {
         };
         /** @description Every field, replacing the details: null (or blank) clears a field. The API trims, upper-cases the identifiers and drops their spaces (and the EPF code's / and -) before checking the format; a value of the wrong shape is 422 with its pointer, never shortened. */
         readonly LegalDetailsPut: {
+            /** @description PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number replaces the company's on its employees' payslips, settlement statements and letters, and on its PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent, it replaces them all. GET lists every branch, inactive ones only when they hold a number. */
+            readonly branchRegistrations?: readonly components["schemas"]["BranchRegistration"][];
             /** @description The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension). */
             readonly epfEstablishmentCode: string | null;
             /** @description The ESIC employer code, 17 digits. */
@@ -37281,7 +37299,17 @@ export interface operations {
                      *         "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
                      *         "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
                      *         "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
-                     *       }
+                     *       },
+                     *       "branchRegistrations": [
+                     *         {
+                     *           "branchId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "branchCode": "BLR",
+                     *           "branchName": "Bengaluru",
+                     *           "ptRegistration": "PTEC/BLR/000123",
+                     *           "lwfRegistration": null,
+                     *           "shopsActRegistration": null
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LegalDetails"];
@@ -37360,7 +37388,17 @@ export interface operations {
                      *         "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
                      *         "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
                      *         "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
-                     *       }
+                     *       },
+                     *       "branchRegistrations": [
+                     *         {
+                     *           "branchId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "branchCode": "BLR",
+                     *           "branchName": "Bengaluru",
+                     *           "ptRegistration": "PTEC/BLR/000123",
+                     *           "lwfRegistration": null,
+                     *           "shopsActRegistration": null
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LegalDetails"];
@@ -37433,7 +37471,17 @@ export interface operations {
                      *         "pt": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
                      *         "lwf": "^[A-Z0-9][A-Z0-9/-]{2,29}$",
                      *         "shops": "^[A-Z0-9][A-Z0-9/-]{2,29}$"
-                     *       }
+                     *       },
+                     *       "branchRegistrations": [
+                     *         {
+                     *           "branchId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "branchCode": "BLR",
+                     *           "branchName": "Bengaluru",
+                     *           "ptRegistration": "PTEC/BLR/000123",
+                     *           "lwfRegistration": null,
+                     *           "shopsActRegistration": null
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LegalDetails"];
@@ -40991,7 +41039,10 @@ export interface operations {
     };
     readonly exportPayrollPtRegister: {
         readonly parameters: {
-            readonly query?: never;
+            readonly query?: {
+                /** @description One branch's register (Z-28b; owner decision D-28 (4)): only the people whose branch at the month's end is this one, under the branch's PT registration (the company's when it has none). Left out, everyone under the company's. An unknown branch is 422 /branchId unknown_branch. */
+                readonly branchId?: string;
+            };
             readonly header?: never;
             readonly path: {
                 readonly runId: string;

@@ -1391,3 +1391,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **The default fill.** `formatsInForce` fills a missing key from the field's own pattern. `formatOf` first took the struct by value, so the fill wrote into a copy; caught on reading and changed to a pointer before any test ran.
 - **The envelope widens the database's check.** The API is now the only shape check for these five numbers. Every write goes through `org.UpdateLegalDetails`, which always reads the formats in force, so nothing reaches the columns unchecked except a direct database write, which the envelope still bounds.
 - **A read before the write.** The formats are read in their own transaction before the update's. A version added between the two applies to the next save; the window is harmless.
+
+## Z-28b: registrations per branch (IMP-287), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **One column, not a table.** Putting the numbers in the legal details' row reuses the versioning, lock, audit and run snapshot (app.policy_setting_snapshot takes the whole row). A separate table would have needed its own snapshot for issued payslips.
+- **Tenant isolation.** Every query names `app.current_tenant_id()` besides row-level security. Another company's branch id is refused (tested with tenant B's branch). The PT register's branch is looked up in the company's branches before anything is filtered.
+- **Which branch.** The payslip and PT register both use the position in force at the month's end, so one person is never on two branches' registers for a month.
+- **A change is a real change.** The stored map and the sent map are both marshalled through the same Go type before comparing, so key order and null spelling cannot make a version out of nothing.
+- **Test assumption corrected.** The first org test expected "pt 1" to be refused, but registrations drop spaces like the company's. The test now uses "PT#1"; it had never passed, so no test was weakened.

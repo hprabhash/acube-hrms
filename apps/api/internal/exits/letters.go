@@ -121,6 +121,10 @@ func (h *Handlers) statement(ctx context.Context, tx db.Tx, b db.Binding, exitID
 	if err != nil {
 		return nil, "", err
 	}
+	// Z-28b (D-28 (4)): the leaver's branch's own registrations, on the last working day.
+	if legal, err = legal.ForEmployee(ctx, tx, s.Employee.Id.String(), s.LastWorkingDay.Time); err != nil {
+		return nil, "", err
+	}
 	logo, err := legaldetails.Image(ctx, tx, h.Store, legal.LogoFileID)
 	if err != nil {
 		return nil, "", err
@@ -179,6 +183,10 @@ func (h *Handlers) letter(ctx context.Context, tx db.Tx, b db.Binding, r exitRow
 	// IMP-174: the company's legal details in force now, "Not set" until the org admin enters them.
 	legal, err := legaldetails.At(ctx, tx, nil)
 	if err != nil {
+		return nil, "", err
+	}
+	// Z-28b (D-28 (4)): the leaver's branch's own registrations, on the last working day.
+	if legal, err = legal.ForEmployee(ctx, tx, r.employee.String(), x.FinalLastWorkingDay.Time); err != nil {
 		return nil, "", err
 	}
 	designation := ""

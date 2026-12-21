@@ -7420,3 +7420,26 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go unit: TestIDFormatsFamily, TestRegistrationFormatsInForce (red: undefined).
   - Integration: TestLegalDetailsTakeTheRegistrationFormatsInForce.
   - db test 180 (red before 00160: the family name is refused).
+
+## IMP-287: Z-28b, PT, LWF and Shops Act registrations per branch; DECIDED
+
+- **Owner decision D-28 (4) (2026-12-20); KL-149.** PT, LWF and Shops Act registrations may be recorded per branch, and each branch's documents use its own. PAN, TAN, GSTIN, EPF and ESI stay company-wide.
+- **Where they live** (migration 00161). `organization_legal_details.branch_registrations` is a jsonb column: a branch id to its three numbers, each null for the company's.
+  - As a column of the legal details, it is versioned, audited, lockable and snapshotted for a payroll run's approval with the rest (area legal_details). An issued payslip never changes.
+  - `app.branch_registrations_ok` checks the shape: at most 500 branches, the three keys only, each null or within the 00160 envelope.
+  - The API checks that each branch is the company's (422 `/branchRegistrations` unknown_branch), lists each once (duplicate), and that each number has the format in force (id_formats, IMP-286).
+- **The API.**
+  - GET /organization/legal-details lists every active branch, and an inactive one only while it holds a number, with code and name.
+  - On PUT the list is optional: left out, the stored numbers stay; sent, it replaces them. A change is audited as the field `branchRegistrations`.
+- **The documents.** The employee's branch is the one of their position in force: at the month's end for a payslip and the PT register, and on the last working day for a settlement statement and the exit letters.
+  - A payslip, settlement statement or exit letter prints the branch's own PT, LWF and Shops Act numbers over the company's.
+  - The PT register takes an optional `branchId`. With it, the file lists only that branch's people under its own PT registration (the company's when it has none), and its name carries the branch code. Without it, the file is the company's, as before.
+- **The screens.**
+  - Admin › Settings › Organisation: "Registrations by branch", three fields per branch, checked like the company's.
+  - Payroll › Statutory filings: "PT register for", shown to those who may read the branches. Others get the company's register.
+- **Not built (by design):** the PT register's rows still use the company's PT scheme (payroll settings' state). Computing PT per branch state is not part of D-28; it stays with KL-101's statutory scope.
+- **Tests.**
+  - db test 181 (red: no column).
+  - Go unit TestBranchRegistrationsReplaceTheCompanys (red: undefined).
+  - Integration: TestBranchRegistrations (org); TestBranchRegistrationsOnPayslipsAndThePTRegister (payroll), seen red with the payslip's override disabled.
+  - vitest: legal-details "registrations by branch (Z-28b)"; statutory-outputs "makes one branch's PT register…" (red, then green).

@@ -58,6 +58,38 @@ LegalDetailsPut:
       type: [string, "null"]
       maxLength: 120
       description: The authorised signatory's designation.
+    branchRegistrations:
+      type: array
+      maxItems: 500
+      items: { $ref: "#/BranchRegistration" }
+      description: >-
+        PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number
+        replaces the company's on its employees' payslips, settlement statements and letters, and on its
+        PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent,
+        it replaces them all. GET lists every branch, inactive ones only when they hold a number.
+BranchRegistration:
+  type: object
+  additionalProperties: false
+  required: [branchId, ptRegistration, lwfRegistration, shopsActRegistration]
+  properties:
+    branchId: { type: string, format: uuid }
+    branchCode:
+      type: string
+      maxLength: 20
+      description: Returned with GET; ignored when sent.
+    branchName:
+      type: string
+      maxLength: 200
+      description: Returned with GET; ignored when sent.
+    ptRegistration:
+      type: [string, "null"]
+      maxLength: 40
+    lwfRegistration:
+      type: [string, "null"]
+      maxLength: 40
+    shopsActRegistration:
+      type: [string, "null"]
+      maxLength: 40
 IdFormats:
   type: object
   additionalProperties: false
@@ -79,7 +111,7 @@ LegalDetails:
     set". A change is a new version of the legal_details area from today; an approved payroll run's
     payslips keep the version in force when it was approved.
   required: [legalName, registeredAddress, pan, tan, gstin, epfEstablishmentCode, esiEmployerCode, ptRegistration, lwfRegistration, shopsActRegistration, signatoryName, signatoryDesignation,
-    logoFileId, signatureFileId, detailsVersion, source, effectiveFrom, canChange, version, formats]
+    logoFileId, signatureFileId, detailsVersion, source, effectiveFrom, canChange, version, formats, branchRegistrations]
   properties:
     <<: *fields
     formats: { $ref: "#/IdFormats" }

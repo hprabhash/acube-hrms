@@ -36,7 +36,55 @@ type Details struct {
 	SignatoryDesignation *string `json:"signatory_designation"`
 	LogoFileID           *string `json:"logo_file_id"`      // Z-27e: the company logo on letters and statements
 	SignatureFileID      *string `json:"signature_file_id"` // Z-27e: the signatory's signature on letters
-	Version              int     `json:"version"`
+	// Z-28b (D-28 (4)): PT, LWF and Shops Act registrations by branch id; a null one is the company's.
+	BranchRegistrations map[string]BranchRegistrations `json:"branch_registrations"`
+	Version             int                            `json:"version"`
+}
+
+// BranchRegistrations are one branch's own registrations (migration 00161).
+type BranchRegistrations struct {
+	PtRegistration       *string `json:"pt_registration"`
+	LwfRegistration      *string `json:"lwf_registration"`
+	ShopsActRegistration *string `json:"shops_act_registration"`
+}
+
+// For is the details as a branch's documents print them: the branch's own PT, LWF and Shops Act
+// registrations over the company's (Z-28b; owner decision D-28 (4)). An empty branch, or one without
+// its own, has the company's.
+func (d Details) For(branchID string) Details {
+	b, ok := d.BranchRegistrations[branchID]
+	if !ok {
+		return d
+	}
+	if b.PtRegistration != nil {
+		d.PtRegistration = b.PtRegistration
+	}
+	if b.LwfRegistration != nil {
+		d.LwfRegistration = b.LwfRegistration
+	}
+	if b.ShopsActRegistration != nil {
+		d.ShopsActRegistration = b.ShopsActRegistration
+	}
+	return d
+}
+
+// ForEmployee is the details as an employee's documents print them: their branch's own registrations
+// on the day given (Z-28b).
+func (d Details) ForEmployee(ctx context.Context, tx db.Tx, employeeID string, on time.Time) (Details, error) {
+	b, err := BranchOn(ctx, tx, employeeID, on)
+	return d.For(b), err
+}
+
+// BranchOn is the employee's branch on a day (their position in force then), "" when none.
+func BranchOn(ctx context.Context, tx db.Tx, employeeID string, on time.Time) (string, error) {
+	var id *string
+	err := tx.QueryRow(ctx, `SELECT (SELECT p.branch_id::text FROM employee_positions p
+		WHERE p.tenant_id = app.current_tenant_id() AND p.employee_id = $1 AND p.effective_from <= $2::date
+		ORDER BY p.effective_from DESC LIMIT 1)`, employeeID, on).Scan(&id)
+	if err != nil || id == nil {
+		return "", err
+	}
+	return *id, nil
 }
 
 // At reads the bound company's details as of a moment (a payroll run's approval), or with nil the

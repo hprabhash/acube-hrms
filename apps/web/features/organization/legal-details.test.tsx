@@ -2,7 +2,7 @@
 // BR-ORG-002): the format rules as the API applies them, the form with its version and source, a save
 // with If-Match and normalised values, a refusal on its field, and read-only under a lock or for a
 // viewer, against the fake API. Fictional values only.
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -33,6 +33,7 @@ const details = (over: Record<string, unknown> = {}) => ({
   canChange: true,
   version: '"1"',
   formats: DEFAULT_FORMATS,
+  branchRegistrations: [],
   ...over,
 });
 const area = (lock: unknown = null) => ({ data: [{ area: "legal_details", label: "Company legal details", lock }] });
@@ -68,6 +69,70 @@ describe("registration formats set by the adviser (Z-28a2)", () => {
     await user.type(await screen.findByLabelText("ESI employer code"), "53000123450001001");
     await user.click(screen.getByRole("button", { name: "Save legal details" }));
     expect(await screen.findByText("Enter the ESI employer code in the format the payroll adviser set: ^[0-9]{10}$.")).toBeTruthy();
+  });
+});
+
+const HQ = "00000000-0000-7000-8000-0000000000a2";
+const BLR = "00000000-0000-7000-8000-0000000000a6";
+const branches = [
+  { branchId: HQ, branchCode: "HQ", branchName: "Head office", ptRegistration: "PTEC/HQ/1", lwfRegistration: null, shopsActRegistration: null },
+  { branchId: BLR, branchCode: "BLR", branchName: "Bengaluru", ptRegistration: null, lwfRegistration: null, shopsActRegistration: null },
+];
+
+describe("registrations by branch (Z-28b)", () => {
+  it("edits each branch's PT, LWF and Shops Act numbers and saves them with the details", async () => {
+    const { api, calls } = routedApi((c) =>
+      c.url === "/organization/legal-details" && c.method === "PUT"
+        ? [200, details({ detailsVersion: 2, branchRegistrations: branches }), { etag: '"2"' }]
+        : c.url === "/organization/legal-details"
+          ? [200, details({ branchRegistrations: branches }), { etag: '"1"' }]
+          : c.url === "/policy-settings"
+            ? [200, area()]
+            : [500],
+    );
+    const user = userEvent.setup();
+    const { container } = render(<LegalDetailsForm api={api} />);
+    expect(await screen.findByRole("group", { name: /Registrations by branch/ })).toBeTruthy();
+    expect((screen.getByLabelText("Professional tax registration, Head office (HQ)") as HTMLInputElement).value).toBe("PTEC/HQ/1");
+    expect(await axeViolations(container)).toEqual([]);
+    await user.type(screen.getByLabelText("Shops and establishments registration, Bengaluru (BLR)"), "se blr 9");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    await screen.findByRole("status");
+    const put = calls.find((c) => c.method === "PUT");
+    expect((put?.body as { branchRegistrations: unknown }).branchRegistrations).toEqual([
+      { branchId: HQ, ptRegistration: "PTEC/HQ/1", lwfRegistration: null, shopsActRegistration: null },
+      { branchId: BLR, ptRegistration: null, lwfRegistration: null, shopsActRegistration: "SEBLR9" },
+    ]);
+  });
+
+  it("refuses a branch number outside the format before saving", async () => {
+    const { api, calls } = routedApi((c) =>
+      c.url === "/organization/legal-details" ? [200, details({ branchRegistrations: branches }), { etag: '"1"' }] : c.url === "/policy-settings" ? [200, area()] : [500],
+    );
+    const user = userEvent.setup();
+    render(<LegalDetailsForm api={api} />);
+    await user.type(await screen.findByLabelText("Labour welfare fund registration, Bengaluru (BLR)"), "LWF#1");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    expect(await screen.findByText("Use 3 to 30 letters, digits, / or -.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+  });
+
+  it("shows the server's refusal of a branch number on its field", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/organization/legal-details" && c.method === "PUT"
+        ? [422, { errors: [{ pointer: "/branchRegistrations/1/ptRegistration", code: "format" }] }]
+        : c.url === "/organization/legal-details"
+          ? [200, details({ branchRegistrations: branches }), { etag: '"1"' }]
+          : c.url === "/policy-settings"
+            ? [200, area()]
+            : [500],
+    );
+    const user = userEvent.setup();
+    render(<LegalDetailsForm api={api} />);
+    await user.type(await screen.findByLabelText("Professional tax registration, Bengaluru (BLR)"), "PT/BLR/2");
+    await user.click(screen.getByRole("button", { name: "Save legal details" }));
+    const input = await screen.findByLabelText("Professional tax registration, Bengaluru (BLR)");
+    await waitFor(() => expect(input.getAttribute("aria-invalid")).toBe("true"));
   });
 });
 

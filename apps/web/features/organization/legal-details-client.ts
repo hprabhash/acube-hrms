@@ -9,7 +9,8 @@ import { call } from "@/lib/api-result";
 export type LegalDetails = Schemas["LegalDetails"];
 export type LegalDetailsPut = Schemas["LegalDetailsPut"];
 export type LegalOnDocument = Schemas["LegalDetailsOnDocument"];
-export type LegalKey = keyof LegalDetailsPut;
+/** The company-wide fields; the branches' registrations (Z-28b) are edited apart. */
+export type LegalKey = Exclude<keyof LegalDetailsPut, "branchRegistrations">;
 
 export const getLegalDetails = (api: ApiClient) => call<LegalDetails>(() => api.GET("/organization/legal-details"));
 export const saveLegalDetails = (api: ApiClient, body: LegalDetailsPut, etag: string) =>
@@ -146,7 +147,45 @@ export function fieldError(f: LegalField, typed: string, formats?: LegalDetails[
 
 /** The body the API takes: every field, normalised. */
 export function toBody(text: Record<LegalKey, string>): LegalDetailsPut {
-  return Object.fromEntries(LEGAL_FIELDS.map((f) => [f.key, normalize(f, text[f.key] ?? "")])) as LegalDetailsPut;
+  return Object.fromEntries(LEGAL_FIELDS.map((f) => [f.key, normalize(f, text[f.key] ?? "")])) as Record<LegalKey, string | null> as LegalDetailsPut;
 }
+
+// ---- Registrations by branch (Z-28b; owner decision D-28 (4)) ----
+
+export type BranchRegistration = Schemas["BranchRegistration"];
+export const BRANCH_KEYS = ["ptRegistration", "lwfRegistration", "shopsActRegistration"] as const;
+export type BranchKey = (typeof BRANCH_KEYS)[number];
+/** One branch's numbers as typed, with the branch's name for the labels. */
+export type BranchText = { branchId: string; label: string } & Record<BranchKey, string>;
+
+const BRANCH_LABELS: Record<BranchKey, string> = {
+  ptRegistration: "Professional tax registration",
+  lwfRegistration: "Labour welfare fund registration",
+  shopsActRegistration: "Shops and establishments registration",
+};
+
+/** The company field a branch's number is checked like, labelled for the branch. */
+export function branchField(k: BranchKey, branch: string): LegalField {
+  const f = LEGAL_FIELDS.find((x) => x.key === k)!;
+  return { ...f, label: `${BRANCH_LABELS[k]}, ${branch}` };
+}
+
+export const branchesAsText = (d: LegalDetails): BranchText[] =>
+  (d.branchRegistrations ?? []).map((b) => ({
+    branchId: b.branchId,
+    label: b.branchName && b.branchCode ? `${b.branchName} (${b.branchCode})` : (b.branchCode ?? b.branchId),
+    ptRegistration: b.ptRegistration ?? "",
+    lwfRegistration: b.lwfRegistration ?? "",
+    shopsActRegistration: b.shopsActRegistration ?? "",
+  }));
+
+/** The branches' numbers as the API takes them: normalised, empty as null (the company's applies). */
+export const branchesToBody = (rows: BranchText[]): BranchRegistration[] =>
+  rows.map((r) => ({
+    branchId: r.branchId,
+    ptRegistration: normalize(branchField("ptRegistration", r.label), r.ptRegistration),
+    lwfRegistration: normalize(branchField("lwfRegistration", r.label), r.lwfRegistration),
+    shopsActRegistration: normalize(branchField("shopsActRegistration", r.label), r.shopsActRegistration),
+  }));
 
 export const asText = (d: LegalDetails): Record<LegalKey, string> => Object.fromEntries(LEGAL_FIELDS.map((f) => [f.key, d[f.key] ?? ""])) as Record<LegalKey, string>;

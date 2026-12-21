@@ -1215,6 +1215,10 @@ func (h *Handlers) GetSettlementStatementPdf(ctx context.Context, req api.GetSet
 		if err != nil {
 			return err
 		}
+		// Z-28b (D-28 (4)): the leaver's branch's own registrations, on the last working day.
+		if legal, err = legal.ForEmployee(ctx, tx, s.Employee.Id.String(), s.LastWorkingDay.Time); err != nil {
+			return err
+		}
 		// Z-27e: the logo of the legal details the approval recorded.
 		logo, err := legaldetails.Image(ctx, tx, h.Store, legal.LogoFileID)
 		if err != nil {

@@ -17,8 +17,11 @@ const runPath = {
   "pt-register": "/payroll/runs/{runId}/pt-register",
 } as const;
 
-export const exportRunOutput = (api: ApiClient, runId: string, what: RunOutput) =>
-  call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } } }));
+/** A run's file; the PT register of one branch when branchId is given (Z-28b; D-28 (4)). */
+export const exportRunOutput = (api: ApiClient, runId: string, what: RunOutput, branchId?: string) =>
+  what === "pt-register" && branchId
+    ? call<StatutoryFile>(() => api.POST("/payroll/runs/{runId}/pt-register", { params: { path: { runId }, query: { branchId } } }))
+    : call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } } }));
 export const exportForm130Draft = (api: ApiClient, taxYear: number, employeeId: string) =>
   call<StatutoryFile>(() => api.POST("/payroll/form130-draft/{taxYear}", { params: { path: { taxYear } }, body: { employeeId } }));
 export const getStatutoryOutputSettings = (api: ApiClient) =>

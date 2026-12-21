@@ -2947,6 +2947,8 @@ Object.assign(LISTS, {
     effectiveFrom: "2026-12-16",
     canChange: true,
     version: '"2"',
+    // Z-28b: one branch, without its own registrations.
+    branchRegistrations: [{ branchId: "00000000-0000-7000-8000-0000000000a2", branchCode: "HQ", branchName: "Head office", ptRegistration: null, lwfRegistration: null, shopsActRegistration: null }],
     // Z-28a2: the registration formats in force (the defaults).
     formats: { epf: "^[A-Z]{5}[0-9]{10}$", esi: "^[0-9]{17}$", pt: "^[A-Z0-9][A-Z0-9/-]{2,29}$", lwf: "^[A-Z0-9][A-Z0-9/-]{2,29}$", shops: "^[A-Z0-9][A-Z0-9/-]{2,29}$" },
   },

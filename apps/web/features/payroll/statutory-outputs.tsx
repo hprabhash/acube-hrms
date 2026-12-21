@@ -31,6 +31,7 @@ import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
 import { listRuns, yearToDatePeople, type PayrollRun } from "./payroll-client";
+import { listBranches } from "@/features/organization/org-client";
 import { money, runName, STATUS_WORDS, taxYearOf } from "./payroll-logic";
 import { taxYearName } from "./report-logic";
 import { downloadLink } from "@/features/files/documents-client";
@@ -167,6 +168,10 @@ export function StatutoryFilings({
   openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => listRuns(api), [api]);
+  // Z-28b (D-28 (4)): a branch's own PT register; the choice shows only to those who may read the branches.
+  const [branchList] = useLoad(() => listBranches(api), [api]);
+  const ptBranches = branchList.kind === "ok" ? branchList.data.filter((b) => b.status === "active").sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const [ptBranch, setPtBranch] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [last, setLast] = useState<StatutoryFile | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -193,7 +198,7 @@ export function StatutoryFilings({
   async function runOutput(run: PayrollRun, what: RunOutput, word: string) {
     setBusy(`${run.id}:${what}`);
     setProblem(null);
-    const r = await exportRunOutput(api, run.id, what);
+    const r = await exportRunOutput(api, run.id, what, what === "pt-register" ? ptBranch || undefined : undefined);
     setBusy(null);
     await keep(r, word);
   }
@@ -229,7 +234,19 @@ export function StatutoryFilings({
       ) : state.kind !== "ok" ? (
         <ErrorState message={failMessage(state)} onRetry={reload} />
       ) : (
-        <ApprovedRuns runs={state.data} busy={busy} onExport={canExport ? runOutput : undefined} />
+        <>
+          {canExport && ptBranches.length > 0 && (
+            <SelectField
+              label="PT register for"
+              hint="A branch's register lists its people under its own PT registration, or the company's when it has none."
+              className="max-w-sm"
+              value={ptBranch}
+              onChange={(e) => setPtBranch(e.target.value)}
+              options={[{ value: "", label: "All branches, the company's registration" }, ...ptBranches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }))]}
+            />
+          )}
+          <ApprovedRuns runs={state.data} busy={busy} onExport={canExport ? runOutput : undefined} />
+        </>
       )}
       {canExport && <Form130Draft api={api} today={today} busy={busy === "form130"} disabled={busy !== null} onDraft={form130} />}
     </div>

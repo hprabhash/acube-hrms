@@ -238,6 +238,14 @@ run-esi-register:
 run-pt-register:
   parameters:
     - *runId
+    - name: branchId
+      in: query
+      required: false
+      schema: { type: string, format: uuid }
+      description: >-
+        One branch's register (Z-28b; owner decision D-28 (4)): only the people whose branch at the
+        month's end is this one, under the branch's PT registration (the company's when it has none).
+        Left out, everyone under the company's. An unknown branch is 422 /branchId unknown_branch.
   post:
     operationId: exportPayrollPtRegister
     tags: [Payroll]

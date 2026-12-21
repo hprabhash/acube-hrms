@@ -97,16 +97,16 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 		return out, err
 	}
 	var pay time.Time
-	var runID string
+	var runID, branchID string
 	var paid, lop, kind string
 	rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, e.id, e.employee_code, `+personName+`, br.name,
 		l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.deductions::text, l.net::text, l.tds::text, l.held,
 		l.taxable::text, l.projected_taxable::text, l.loan_perquisite::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
-		l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5, r.id::text
+		l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5, r.id::text, coalesce(br.bid, '')
 		FROM payroll_run_lines l
 		JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
-		LEFT JOIN LATERAL (SELECT bb.name FROM employee_positions p JOIN branches bb ON bb.tenant_id = p.tenant_id AND bb.id = p.branch_id
+		LEFT JOIN LATERAL (SELECT bb.name, bb.id::text AS bid FROM employee_positions p JOIN branches bb ON bb.tenant_id = p.tenant_id AND bb.id = p.branch_id
 		    WHERE p.tenant_id = l.tenant_id AND p.employee_id = l.employee_id
 		      AND p.effective_from <= (r.period + interval '1 month - 1 day')::date
 		    ORDER BY p.effective_from DESC LIMIT 1) br ON true
@@ -119,7 +119,7 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 		found = true
 		if err := rows.Scan(&out.LineId, &kind, &out.Label, &out.Period, &pay, &out.Employee.Id, &out.Employee.Code, &out.Employee.Name, &out.Branch,
 			&out.PeriodDays, &paid, &lop, &out.Gross, &out.Deductions, &out.Net, &out.Tds, &out.Held, &out.Taxable,
-			&out.ProjectedTaxable, &out.LoanPerquisite, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf, &out.Pan, &runID); err != nil {
+			&out.ProjectedTaxable, &out.LoanPerquisite, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf, &out.Pan, &runID, &branchID); err != nil {
 			rows.Close()
 			return out, err
 		}
@@ -146,7 +146,8 @@ func readMyPayslip(ctx context.Context, tx db.Tx, b db.Binding, lineID openapi_t
 	if err != nil {
 		return out, err
 	}
-	out.Issuer = issuer.OnDocument()
+	// Z-28b (D-28 (4)): the employee's branch's own registrations, as the approval recorded them.
+	out.Issuer = issuer.For(branchID).OnDocument()
 	if out.Items, err = readItems(ctx, tx, out.LineId); err != nil {
 		return out, err
 	}

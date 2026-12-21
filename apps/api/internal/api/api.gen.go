@@ -6869,6 +6869,19 @@ type BranchPatch struct {
 	Status *ActiveStatus `json:"status,omitempty"`
 }
 
+// BranchRegistration defines model for BranchRegistration.
+type BranchRegistration struct {
+	// BranchCode Returned with GET; ignored when sent.
+	BranchCode *string            `json:"branchCode,omitempty"`
+	BranchId   openapi_types.UUID `json:"branchId"`
+
+	// BranchName Returned with GET; ignored when sent.
+	BranchName           *string `json:"branchName,omitempty"`
+	LwfRegistration      *string `json:"lwfRegistration"`
+	PtRegistration       *string `json:"ptRegistration"`
+	ShopsActRegistration *string `json:"shopsActRegistration"`
+}
+
 // BranchShift defines model for BranchShift.
 type BranchShift struct {
 	ShiftId *openapi_types.UUID `json:"shiftId"`
@@ -9527,6 +9540,9 @@ type LeaveYearClosingList struct {
 
 // LegalDetails The company's legal details with the version in force and its source. Null fields print as "Not set". A change is a new version of the legal_details area from today; an approved payroll run's payslips keep the version in force when it was approved.
 type LegalDetails struct {
+	// BranchRegistrations PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number replaces the company's on its employees' payslips, settlement statements and letters, and on its PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent, it replaces them all. GET lists every branch, inactive ones only when they hold a number.
+	BranchRegistrations []BranchRegistration `json:"branchRegistrations"`
+
 	// CanChange Whether the caller may change them (all-branch organization.settings.manage); a lock shows on /policy-settings.
 	CanChange bool `json:"canChange"`
 
@@ -9604,6 +9620,9 @@ type LegalDetailsOnDocument struct {
 
 // LegalDetailsPut Every field, replacing the details: null (or blank) clears a field. The API trims, upper-cases the identifiers and drops their spaces (and the EPF code's / and -) before checking the format; a value of the wrong shape is 422 with its pointer, never shortened.
 type LegalDetailsPut struct {
+	// BranchRegistrations PT, LWF and Shops Act registrations by branch (Z-28b; owner decision D-28 (4)). A branch's number replaces the company's on its employees' payslips, settlement statements and letters, and on its PT register; null uses the company's. On PUT, optional: left out keeps the current ones; sent, it replaces them all. GET lists every branch, inactive ones only when they hold a number.
+	BranchRegistrations *[]BranchRegistration `json:"branchRegistrations,omitempty"`
+
 	// EpfEstablishmentCode The EPFO establishment code, AAAAA9999999999 (region, office, establishment, extension).
 	EpfEstablishmentCode *string `json:"epfEstablishmentCode"`
 
@@ -16952,6 +16971,12 @@ type CreatePayrollRunParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ExportPayrollPtRegisterParams defines parameters for ExportPayrollPtRegister.
+type ExportPayrollPtRegisterParams struct {
+	// BranchId One branch's register (Z-28b; owner decision D-28 (4)): only the people whose branch at the month's end is this one, under the branch's PT registration (the company's when it has none). Left out, everyone under the company's. An unknown branch is 422 /branchId unknown_branch.
+	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+}
+
 // AddPayrollRunVariableParams defines parameters for AddPayrollRunVariable.
 type AddPayrollRunVariableParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -19497,7 +19522,7 @@ type ServerInterface interface {
 	SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID)
 	// ExportPayrollPtRegister The professional tax monthly register of a payroll run
 	// (POST /payroll/runs/{runId}/pt-register)
-	ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ExportPayrollPtRegisterParams)
 	// GetPayrollRegister The salary register of a payroll run
 	// (GET /payroll/runs/{runId}/register)
 	GetPayrollRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
@@ -22121,7 +22146,7 @@ func (_ Unimplemented) SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.Req
 
 // ExportPayrollPtRegister The professional tax monthly register of a payroll run
 // (POST /payroll/runs/{runId}/pt-register)
-func (_ Unimplemented) ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+func (_ Unimplemented) ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ExportPayrollPtRegisterParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34677,8 +34702,24 @@ func (siw *ServerInterfaceWrapper) ExportPayrollPtRegister(w http.ResponseWriter
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportPayrollPtRegisterParams
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ExportPayrollPtRegister(w, r, runId)
+		siw.Handler.ExportPayrollPtRegister(w, r, runId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -116729,7 +116770,8 @@ func (response SetPayrollRunLossOfPaydefaultApplicationProblemPlusJSONResponse) 
 }
 
 type ExportPayrollPtRegisterRequestObject struct {
-	RunId openapi_types.UUID `json:"runId"`
+	RunId  openapi_types.UUID `json:"runId"`
+	Params ExportPayrollPtRegisterParams
 }
 
 type ExportPayrollPtRegisterResponseObject interface {
@@ -159915,10 +159957,11 @@ func (sh *strictHandler) SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.R
 }
 
 // ExportPayrollPtRegister operation middleware
-func (sh *strictHandler) ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+func (sh *strictHandler) ExportPayrollPtRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ExportPayrollPtRegisterParams) {
 	var request ExportPayrollPtRegisterRequestObject
 
 	request.RunId = runId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ExportPayrollPtRegister(ctx, request.(ExportPayrollPtRegisterRequestObject))
