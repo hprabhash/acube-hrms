@@ -1387,6 +1387,10 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := loadLeaveEncashments(ctx, tx, period, people); err != nil {
 		return err
 	}
+	// Z-26g (D-18 (8)): March pays the unused yearly benefits of types set to pay them out.
+	if err := loadUnusedBenefits(ctx, tx, period, people, order); err != nil {
+		return err
+	}
 
 	// Compute, then replace the lines in two statements, with the company's rules (above).
 	var l lineArrays

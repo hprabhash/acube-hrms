@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00158
+- **Schema version:** migration 00159
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 186 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 652 functions of schema `app`.
@@ -5770,30 +5770,34 @@ A company's reimbursement claim types: limit, proof, approval step and tax treat
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` INSERT (active, bill_required, bill_threshold, claim_group, code, limit_amount, limit_note, limit_period, manager_step, name, proof, rate_amount, rate_unit, sort_order, source, tax_treatment, tenant_id), UPDATE (active, bill_required, bill_threshold, claim_group, limit_amount, limit_note, limit_period, manager_step, name, proof, rate_amount, rate_unit, sort_order, source, tax_treatment); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (active, bill_required, bill_threshold, block_journeys, block_start, block_years, claim_group, code, limit_amount, limit_note, limit_period, manager_step, name, pay_unused, proof, rate_amount, rate_unit, sort_order, source, tax_treatment, tenant_id), UPDATE (active, bill_required, bill_threshold, block_journeys, block_start, block_years, claim_group, limit_amount, limit_note, limit_period, manager_step, name, pay_unused, proof, rate_amount, rate_unit, sort_order, source, tax_treatment); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column           | Type                       | Null | Default    | Description                                                                                                                        |
-| ---------------- | -------------------------- | ---- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `id`             | `uuid`                     | no   | `uuidv7()` |                                                                                                                                    |
-| `tenant_id`      | `uuid`                     | no   |            |                                                                                                                                    |
-| `code`           | `text`                     | no   |            |                                                                                                                                    |
-| `name`           | `text`                     | no   |            |                                                                                                                                    |
-| `claim_group`    | `text`                     | no   |            |                                                                                                                                    |
-| `limit_amount`   | `numeric(12,2)`            | yes  |            |                                                                                                                                    |
-| `limit_period`   | `text`                     | no   |            |                                                                                                                                    |
-| `limit_note`     | `text`                     | no   | `''::text` |                                                                                                                                    |
-| `proof`          | `text`                     | no   | `''::text` |                                                                                                                                    |
-| `bill_required`  | `boolean`                  | no   | `false`    |                                                                                                                                    |
-| `manager_step`   | `boolean`                  | no   | `false`    |                                                                                                                                    |
-| `tax_treatment`  | `text`                     | no   |            |                                                                                                                                    |
-| `active`         | `boolean`                  | no   | `true`     |                                                                                                                                    |
-| `sort_order`     | `integer`                  | no   | `0`        |                                                                                                                                    |
-| `source`         | `text`                     | no   | `''::text` |                                                                                                                                    |
-| `created_at`     | `timestamp with time zone` | no   | `now()`    |                                                                                                                                    |
-| `updated_at`     | `timestamp with time zone` | no   | `now()`    |                                                                                                                                    |
-| `rate_unit`      | `text`                     | yes  |            | The business limit's unit: km, night or day (Z-26a, D-18 (1)); null without one.                                                   |
-| `rate_amount`    | `numeric(12,2)`            | yes  |            | The business limit: at most this much a unit; a claim above it is flagged, not refused (D-18 (1)).                                 |
-| `bill_threshold` | `numeric(12,2)`            | yes  |            | Above this amount a claim of the type needs an uploaded bill (Z-26c, D-18 (3)); null: the company's claim_settings.bill_threshold. |
+| Column           | Type                       | Null | Default    | Description                                                                                                                                                                                                                                              |
+| ---------------- | -------------------------- | ---- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | `uuid`                     | no   | `uuidv7()` |                                                                                                                                                                                                                                                          |
+| `tenant_id`      | `uuid`                     | no   |            |                                                                                                                                                                                                                                                          |
+| `code`           | `text`                     | no   |            |                                                                                                                                                                                                                                                          |
+| `name`           | `text`                     | no   |            |                                                                                                                                                                                                                                                          |
+| `claim_group`    | `text`                     | no   |            |                                                                                                                                                                                                                                                          |
+| `limit_amount`   | `numeric(12,2)`            | yes  |            |                                                                                                                                                                                                                                                          |
+| `limit_period`   | `text`                     | no   |            |                                                                                                                                                                                                                                                          |
+| `limit_note`     | `text`                     | no   | `''::text` |                                                                                                                                                                                                                                                          |
+| `proof`          | `text`                     | no   | `''::text` |                                                                                                                                                                                                                                                          |
+| `bill_required`  | `boolean`                  | no   | `false`    |                                                                                                                                                                                                                                                          |
+| `manager_step`   | `boolean`                  | no   | `false`    |                                                                                                                                                                                                                                                          |
+| `tax_treatment`  | `text`                     | no   |            |                                                                                                                                                                                                                                                          |
+| `active`         | `boolean`                  | no   | `true`     |                                                                                                                                                                                                                                                          |
+| `sort_order`     | `integer`                  | no   | `0`        |                                                                                                                                                                                                                                                          |
+| `source`         | `text`                     | no   | `''::text` |                                                                                                                                                                                                                                                          |
+| `created_at`     | `timestamp with time zone` | no   | `now()`    |                                                                                                                                                                                                                                                          |
+| `updated_at`     | `timestamp with time zone` | no   | `now()`    |                                                                                                                                                                                                                                                          |
+| `rate_unit`      | `text`                     | yes  |            | The business limit's unit: km, night or day (Z-26a, D-18 (1)); null without one.                                                                                                                                                                         |
+| `rate_amount`    | `numeric(12,2)`            | yes  |            | The business limit: at most this much a unit; a claim above it is flagged, not refused (D-18 (1)).                                                                                                                                                       |
+| `bill_threshold` | `numeric(12,2)`            | yes  |            | Above this amount a claim of the type needs an uploaded bill (Z-26c, D-18 (3)); null: the company's claim_settings.bill_threshold.                                                                                                                       |
+| `block_journeys` | `smallint`                 | yes  |            | At most this many claims of the type in each block of block_years calendar years from block_start (Z-26g, D-18 (8); leave travel: two journeys a block, Schedule III / s.10(5), Rule 2B). Null: no block (the default, until the adviser configures it). |
+| `block_years`    | `smallint`                 | no   | `4`        | The length of the journey block in calendar years (4 for leave travel).                                                                                                                                                                                  |
+| `block_start`    | `smallint`                 | no   | `2026`     | The first year of a block; blocks run on from it (2026: the 2026 to 2029 block).                                                                                                                                                                         |
+| `pay_unused`     | `boolean`                  | no   | `false`    | The unused part of the yearly limit is paid with the tax year's last monthly run, taxable and not wages (Z-26g, D-18 (8)). Benefit types with a yearly limit only; off by default.                                                                       |
 
 Constraints and indexes:
 
@@ -5802,6 +5806,9 @@ Constraints and indexes:
 - Unique `claim_types_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
 - Foreign key `claim_types_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `claim_types_bill_threshold_check`: `CHECK (((bill_threshold >= (0)::numeric) AND (bill_threshold <= (1000000)::numeric)))`
+- Check `claim_types_block_journeys_check`: `CHECK (((block_journeys >= 1) AND (block_journeys <= 10)))`
+- Check `claim_types_block_start_check`: `CHECK (((block_start >= 1986) AND (block_start <= 2100)))`
+- Check `claim_types_block_years_check`: `CHECK (((block_years >= 1) AND (block_years <= 10)))`
 - Check `claim_types_check`: `CHECK (((limit_period = 'none'::text) = (limit_amount IS NULL)))`
 - Check `claim_types_claim_group_check`: `CHECK ((claim_group = ANY (ARRAY['benefit'::text, 'business'::text])))`
 - Check `claim_types_code_check`: `CHECK ((code ~ '^[A-Z][A-Z0-9_]{1,16}$'::text))`
@@ -5809,6 +5816,7 @@ Constraints and indexes:
 - Check `claim_types_limit_note_check`: `CHECK ((length(limit_note) <= 120))`
 - Check `claim_types_limit_period_check`: `CHECK ((limit_period = ANY (ARRAY['month'::text, 'year'::text, 'none'::text])))`
 - Check `claim_types_name_check`: `CHECK (((length(btrim(name)) >= 2) AND (length(btrim(name)) <= 80)))`
+- Check `claim_types_pay_unused`: `CHECK (((NOT pay_unused) OR ((claim_group = 'benefit'::text) AND (limit_period = 'year'::text))))`
 - Check `claim_types_proof_check`: `CHECK ((length(proof) <= 120))`
 - Check `claim_types_rate_amount_check`: `CHECK (((rate_amount > (0)::numeric) AND (rate_amount <= (1000000)::numeric)))`
 - Check `claim_types_rate_check`: `CHECK (((rate_unit IS NULL) = (rate_amount IS NULL)))`

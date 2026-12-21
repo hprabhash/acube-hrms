@@ -67,6 +67,38 @@ type Type struct {
 	// BillThreshold is the type's own bill threshold (Z-26c; D-18 (3)): above it a claim needs an
 	// uploaded bill. Nil: the company's applies.
 	BillThreshold *Paise
+	// Block caps the claims of the type in a block of calendar years (Z-26g; D-18 (8)); nil: none.
+	Block *Block
+}
+
+// Block is a journey block: at most Journeys claims in each block of Years calendar years counted
+// from First (leave travel: two journeys in the 2026 to 2029 block; Income-tax Act 2025 Schedule III,
+// s.10(5) of the 1961 Act, Rule 2B; secondary sources, KL-106).
+type Block struct{ Journeys, Years, First int }
+
+// Span is the first and last calendar year of the block holding the day.
+func (b Block) Span(on time.Time) (from, to int) {
+	off := (on.Year() - b.First) % b.Years
+	if off < 0 {
+		off += b.Years
+	}
+	from = on.Year() - off
+	return from, from + b.Years - 1
+}
+
+// BlockUsed reports a claim beyond the journeys a block allows.
+type BlockUsed struct{ Journeys, From, To int }
+
+func (e *BlockUsed) Error() string {
+	return fmt.Sprintf("claimplan: %d journeys already claimed in the %d to %d block", e.Journeys, e.From, e.To)
+}
+
+// Check refuses one more claim when the block already holds claimed of them.
+func (b Block) Check(claimed int) error {
+	if claimed >= b.Journeys {
+		return &BlockUsed{Journeys: b.Journeys}
+	}
+	return nil
 }
 
 // YearLimit is the most a tax year allows, or nil without a checked limit.

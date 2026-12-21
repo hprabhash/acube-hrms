@@ -36,6 +36,20 @@ BusinessLimit:
   properties:
     unit: { $ref: "#/ClaimRateUnit" }
     perUnit: { $ref: "payroll.yaml#/Rupees" }
+JourneyBlock:
+  type: [object, "null"]
+  additionalProperties: false
+  description: >-
+    At most `journeys` claims of the type in each block of `years` calendar years counted from
+    `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029
+    block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources).
+    A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the
+    adviser configures it. On an update, leaving it out removes it.
+  required: [journeys, years, firstYear]
+  properties:
+    journeys: { type: integer, minimum: 1, maximum: 10 }
+    years: { type: integer, minimum: 1, maximum: 10 }
+    firstYear: { type: integer, minimum: 1986, maximum: 2100 }
 Quantity:
   type: string
   pattern: "^\\d{1,6}(\\.\\d{1,2})?$"
@@ -61,6 +75,13 @@ ClaimTypeFields:
       description: >-
         Above this amount a claim of the type needs an uploaded bill (Z-26c; owner decision D-18 (3));
         null or left out, the company's claim settings apply.
+    journeyBlock: { $ref: "#/JourneyBlock" }
+    payUnused:
+      type: boolean
+      description: >-
+        The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion
+        to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A
+        benefit type with a yearly limit only (422 /payUnused); off, or left out, by default.
 ClaimTypeUpdate:
   type: object
   additionalProperties: false
@@ -77,7 +98,7 @@ ClaimType:
   allOf:
     - $ref: "#/ClaimTypeFields"
     - type: object
-      required: [id, code, source, version, businessLimit, billThreshold]
+      required: [id, code, source, version, businessLimit, billThreshold, journeyBlock, payUnused]
       properties:
         id: { type: string, format: uuid }
         code: { type: string }

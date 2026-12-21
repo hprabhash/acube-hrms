@@ -37,6 +37,7 @@ import {
   QUANTITY,
   rateAllows,
   rateLimitText,
+  blockText,
   ReasonDialog,
   SectionTabs,
   TabPane,
@@ -608,7 +609,9 @@ function ClaimForm({
       const out: Partial<Record<Field, string>> = {};
       if (f.typeId === "benefit_off") out.type = "Tax-free benefit claims are off in your company. Choose another type.";
       else if (f.typeId) out.type = "Choose an active claim type.";
-      if (f.expenseDate) out.date = "The expense date cannot be in the future or before last tax year.";
+      // Z-26g (D-18 (8)): a journey beyond the type's block.
+      if (f.expenseDate === "block_used") out.date = "This block's journeys are already claimed. Choose a date in another block.";
+      else if (f.expenseDate) out.date = "The expense date cannot be in the future or before last tax year.";
       if (f.value === "over_limit")
         out.amount = item?.left ? `Only ${money(item.left)} of your ${type.name} limit is left this year.` : `This is more than is left of your ${type.name} limit this year.`;
       else if (f.value === "format") out.amount = "Enter an amount in rupees.";
@@ -674,6 +677,7 @@ function ClaimForm({
               </RadioGroup>
               {err("type")}
               {rate && <p className="text-[12px] text-ac-muted">{rateLimitText(rate)}</p>}
+              {type?.journeyBlock && <p className="text-[12px] text-ac-muted">{blockText(type.journeyBlock)}</p>}
             </div>
             <div className="grid content-start gap-1.5">
               <label htmlFor={ids.date} className={label}>

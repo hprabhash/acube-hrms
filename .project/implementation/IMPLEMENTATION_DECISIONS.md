@@ -7346,3 +7346,24 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db test 178: red without 00158 (42883). It reuses test 82's settlement fixture.
   - The Go integration test TestASettlementWaitsForTheLeaversOpenClaims (red: openClaims missing).
   - vitest: the settlement page's hold and the refusal sentence (red, then green).
+
+## IMP-283: Z-26g, journey blocks and unused-benefit payouts; DECIDED
+
+- **Owner decision D-18 (8) (2026-12-20), with D-10; KL-106.** Both stay **off** until the adviser configures the tax-free benefit types. This unit builds the settings and their effect, and turns nothing on.
+- **Journey block** (migration 00159: `claim_types.block_journeys`, `block_years`, `block_start`):
+  - At most N claims of the type in each block of Y calendar years counted from a first year. Leave travel's rule: two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources, research of 2026-12-15).
+  - Null journeys, the default: no block. Rejected, withdrawn and sent-back claims do not count.
+  - A claim beyond it is refused: 422 /expenseDate block_used, naming the block. The check runs under the same per-person lock as the yearly limit.
+  - Engineering default: a block counts claims, one claim being one journey.
+- **Unused-benefit payout** (`claim_types.pay_unused`, off by default):
+  - Only a benefit type with a yearly limit: a database check, and 422 /payUnused.
+  - The tax year's last monthly run (March) pays each person the limit for the months of the tax year employed (from the joining month), less what they claimed of the type in the tax year (every claim but rejected, withdrawn and sent-back ones), to the paisa.
+  - It is taxable one-time pay that is not wages (payslip code `UB_` and the type's code), paid after the wage-based deductions like the claims it stands in for.
+  - Nothing is paid while the company's benefit types are off.
+  - Engineering defaults for the adviser to confirm: a leaver's settlement pays none; the share counts whole months from the joining month.
+- **Settings.** Both are part of the claims area, so each change is versioned, audited and lockable (00079). They are edited on the claim type ("Journeys a block", "Block years", "First block from", and "Pay the unused limit in March"), shown for benefit types only. An edit keeps them unless changed. The claim form shows the block in words.
+- **Tests.**
+  - db test 179: red without 00159.
+  - Unit tests: payrun TestUnusedBenefitPayoutIsTaxablePayButNotWages (red: no type); claimplan TestJourneyBlockSpan (red); TestUnusedBenefitShare.
+  - Integration tests: TestLeaveTravelJourneyBlock (red: the payout was accepted on a business type) and TestUnusedBenefitsArePaidWithMarchsRun (seen red with the loader disabled).
+  - vitest claim-type-block.test.tsx (red, then green).

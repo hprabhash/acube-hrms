@@ -52,8 +52,10 @@ type problem struct{ module.Problem }
 func (x problem) VisitGetMyReimbursementsResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitSubmitMyReimbursementResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitWithdrawMyReimbursementResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitListTeamReimbursementsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitListTeamReimbursementsResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListPayrollReimbursementsResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -120,15 +122,21 @@ func add[S ~[]E, E any](s *S) *E {
 // ---- Claim types ----
 
 const typeCols = `t.id, t.code, t.name, t.claim_group, t.limit_amount::text, t.limit_period, t.limit_note, t.proof,
-	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at, t.rate_unit, t.rate_amount::text, t.bill_threshold::text`
+	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at, t.rate_unit, t.rate_amount::text, t.bill_threshold::text,
+	t.block_journeys, t.block_years, t.block_start, t.pay_unused`
 
 func scanType(row pgx.Row) (api.ClaimType, error) {
 	var t api.ClaimType
 	var v time.Time
 	var group, period, tax string
 	var unit, amount *string
+	var journeys *int
+	var years, first int
 	err := row.Scan(&t.Id, &t.Code, &t.Name, &group, &t.Limit, &period, &t.LimitNote, &t.Proof, &t.BillRequired, &t.ManagerStep,
-		&tax, &t.Active, &t.SortOrder, &t.Source, &v, &unit, &amount, &t.BillThreshold)
+		&tax, &t.Active, &t.SortOrder, &t.Source, &v, &unit, &amount, &t.BillThreshold, &journeys, &years, &first, &t.PayUnused)
+	if journeys != nil {
+		t.JourneyBlock = &api.JourneyBlock{Journeys: *journeys, Years: years, FirstYear: first}
+	}
 	t.Group, t.Period, t.TaxTreatment, t.Version = api.ClaimGroup(group), api.ClaimPeriod(period), api.TaxTreatment(tax), module.ETag(v)
 	if unit != nil && amount != nil {
 		t.BusinessLimit = &api.BusinessLimit{Unit: api.ClaimRateUnit(*unit), PerUnit: *amount}
@@ -182,7 +190,30 @@ func planType(t api.ClaimType) (claimplan.Type, error) {
 		}
 		out.BillThreshold = &v
 	}
+	if b := t.JourneyBlock; b != nil {
+		out.Block = &claimplan.Block{Journeys: b.Journeys, Years: b.Years, First: b.FirstYear}
+	}
 	return out, nil
+}
+
+// blockFields checks a type's journey block and its unused payout (Z-26g; D-18 (8)) and returns the
+// block's columns for the database: journeys nil without a block (years and first year keep their
+// defaults then).
+func blockFields(b *api.JourneyBlock, payUnused *bool, group api.ClaimGroup, period api.ClaimPeriod) (journeys *int, years, first int, pay bool, err error) {
+	years, first = 4, 2026
+	if b != nil {
+		if b.Journeys < 1 || b.Journeys > 10 || b.Years < 1 || b.Years > 10 || b.FirstYear < 1986 || b.FirstYear > 2100 {
+			return nil, 0, 0, false, module.Invalid("/journeyBlock", "range", "Allow 1 to 10 journeys in a block of 1 to 10 years.")
+		}
+		journeys, years, first = &b.Journeys, b.Years, b.FirstYear
+	}
+	if payUnused != nil && *payUnused {
+		if group != api.Benefit || period != api.ClaimPeriodYear {
+			return nil, 0, 0, false, module.Invalid("/payUnused", "not_yearly_benefit", "Only a benefit with a yearly limit can pay out what is left unused.")
+		}
+		pay = true
+	}
+	return journeys, years, first, pay, nil
 }
 
 // thresholdField checks a type's own bill threshold (Z-26c; D-18 (3)): nil keeps the company's.
@@ -319,6 +350,10 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		if err != nil {
 			return err
 		}
+		journeys, years, first, payUnused, err := blockFields(in.JourneyBlock, in.PayUnused, in.Group, in.Period)
+		if err != nil {
+			return err
+		}
 		var taken bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM claim_types WHERE code = $1)`, in.Code).Scan(&taken); err != nil {
 			return err
@@ -328,10 +363,11 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		}
 		var id openapi_types.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO claim_types (tenant_id, code, name, claim_group, limit_amount, limit_period, limit_note, proof,
-			bill_required, manager_step, tax_treatment, active, sort_order, source, rate_unit, rate_amount, bill_threshold)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '', $14, $15, $16) RETURNING id`,
+			bill_required, manager_step, tax_treatment, active, sort_order, source, rate_unit, rate_amount, bill_threshold,
+			block_journeys, block_years, block_start, pay_unused)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '', $14, $15, $16, $17, $18, $19, $20) RETURNING id`,
 			b.TenantID, in.Code, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
-			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate, threshold).Scan(&id); err != nil {
+			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate, threshold, journeys, years, first, payUnused).Scan(&id); err != nil {
 			return err
 		}
 		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, id)); err != nil {
@@ -383,11 +419,15 @@ func (h *Handlers) UpdateClaimType(ctx context.Context, req api.UpdateClaimTypeR
 		if err != nil {
 			return err
 		}
+		journeys, years, first, payUnused, err := blockFields(in.JourneyBlock, in.PayUnused, in.Group, in.Period)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `UPDATE claim_types SET name = $2, claim_group = $3, limit_amount = $4, limit_period = $5, limit_note = $6,
 			proof = $7, bill_required = $8, manager_step = $9, tax_treatment = $10, active = $11, sort_order = $12, rate_unit = $13, rate_amount = $14,
-			bill_threshold = $15 WHERE id = $1`,
+			bill_threshold = $15, block_journeys = $16, block_years = $17, block_start = $18, pay_unused = $19 WHERE id = $1`,
 			req.ClaimTypeId, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
-			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate, threshold); err != nil {
+			string(in.TaxTreatment), in.Active, in.SortOrder, unit, rate, threshold, journeys, years, first, payUnused); err != nil {
 			return err
 		}
 		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, req.ClaimTypeId)); err != nil {
@@ -728,6 +768,19 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 		u, err := used(ctx, tx, me, t.Id, claimplan.TaxYearStart(day))
 		if err != nil {
 			return err
+		}
+		// Z-26g (D-18 (8)): the type's journey block, under the same lock as the limit.
+		if bl := pt.Block; bl != nil {
+			from, to := bl.Span(day)
+			var n int
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM reimbursement_claims WHERE employee_id = $1 AND claim_type_id = $2
+				AND expense_date >= make_date($3, 1, 1) AND expense_date <= make_date($4, 12, 31)
+				AND status NOT IN ('rejected', 'withdrawn', 'sent_back')`, me, t.Id, from, to).Scan(&n); err != nil {
+				return err
+			}
+			if bl.Check(n) != nil {
+				return module.Invalid("/expenseDate", "block_used", fmt.Sprintf("%s allows %d journey(s) in the %d to %d block, and they are claimed.", t.Name, bl.Journeys, from, to))
+			}
 		}
 		// The company's claim settings in force today (IMP-166); the database checks the claim
 		// against the same version.

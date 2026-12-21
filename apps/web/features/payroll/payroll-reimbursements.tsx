@@ -430,6 +430,12 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
   const [unit, setUnit] = useState<RateUnit | "">(type.businessLimit?.unit ?? "");
   const [rate, setRate] = useState(plainLimit(type.businessLimit?.perUnit ?? null));
   const [threshold, setThreshold] = useState(plainLimit(type.billThreshold ?? null));
+  // Z-26g (D-18 (8)): the journey block and the unused payout, kept unless changed.
+  const [journeys, setJourneys] = useState(type.journeyBlock ? String(type.journeyBlock.journeys) : "");
+  const [blockYears, setBlockYears] = useState(String(type.journeyBlock?.years ?? 4));
+  const [blockFrom, setBlockFrom] = useState(String(type.journeyBlock?.firstYear ?? 2026));
+  const [payUnused, setPayUnused] = useState(type.payUnused ?? false);
+  const benefit = type.group === "benefit";
   const [tried, setTried] = useState(false);
   const [server, setServer] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -445,6 +451,12 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
   if (proof.length > 120) errors.proof = "Keep the proof to 120 characters.";
   if (unit && (!LIMIT.test(rate.trim()) || paise(normalise(rate)) <= 0n)) errors.rate = "Enter a rate more than zero, in rupees.";
   if (threshold.trim() && !LIMIT.test(threshold.trim())) errors.threshold = "Enter rupees from zero, or leave it empty.";
+  const whole = (v: string, lo: number, hi: number) => /^\d{1,4}$/.test(v.trim()) && Number(v) >= lo && Number(v) <= hi;
+  if (journeys.trim()) {
+    if (!whole(journeys, 1, 10)) errors.journeys = "Allow 1 to 10 journeys, or leave it empty.";
+    if (!whole(blockYears, 1, 10)) errors.blockYears = "A block lasts 1 to 10 years.";
+    if (!whole(blockFrom, 1986, 2100)) errors.blockFrom = "Enter the first year of a block, like 2026.";
+  }
   const shown = { ...(tried ? errors : {}), ...server };
 
   async function submit() {
@@ -468,6 +480,8 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
       ...(unit ? { businessLimit: { unit, perUnit: normalise(rate) } } : {}),
       // Z-26c (D-18 (3)): the type's own bill threshold; left out, the company's applies.
       ...(threshold.trim() ? { billThreshold: normalise(threshold) } : {}),
+      ...(journeys.trim() ? { journeyBlock: { journeys: Number(journeys), years: Number(blockYears), firstYear: Number(blockFrom) } } : {}),
+      ...(payUnused && benefit && period === "year" ? { payUnused: true } : {}),
     });
     setBusy(false);
     if (r.kind === "ok") return onDone(r.data);
@@ -479,6 +493,8 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
       if (r.fields.limitNote) out.limitNote = "Keep the note to 120 characters.";
       if (r.fields["businessLimit/perUnit"] || r.fields["businessLimit/unit"]) out.rate = "Enter a rate more than zero, in rupees.";
       if (r.fields.billThreshold) out.threshold = "Enter rupees from zero, or leave it empty.";
+      if (r.fields.journeyBlock) out.journeys = "Allow 1 to 10 journeys in a block of 1 to 10 years.";
+      if (r.fields.payUnused) out.payUnused = "Only a benefit with a yearly limit can pay out what is left unused.";
       if (Object.keys(out).length) return setServer(out);
     }
     setProblem(failMessage(r));
@@ -548,6 +564,13 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
         error={shown.threshold}
         hint="Empty: the company's threshold applies."
       />
+      {benefit && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <TextField label="Journeys a block" inputMode="numeric" value={journeys} onChange={(e) => setJourneys(e.target.value)} error={shown.journeys} hint="Empty: no block." />
+          <TextField label="Block years" inputMode="numeric" value={blockYears} disabled={!journeys.trim()} onChange={(e) => setBlockYears(e.target.value)} error={shown.blockYears} />
+          <TextField label="First block from" inputMode="numeric" value={blockFrom} disabled={!journeys.trim()} onChange={(e) => setBlockFrom(e.target.value)} error={shown.blockFrom} />
+        </div>
+      )}
       <TextField label="Limit note" value={limitNote} maxLength={120} onChange={(e) => setLimitNote(e.target.value)} error={shown.limitNote} hint="Shown with the limit; business notes are not checked." />
       <TextField label="Proof needed" value={proof} maxLength={120} onChange={(e) => setProof(e.target.value)} error={shown.proof} />
       <SelectField
@@ -564,6 +587,8 @@ function EditType({ api, type, onClose, onDone }: { api: ApiClient; type: ClaimT
         {toggle("claim-type-bill", "Bill required", billRequired, setBillRequired)}
         {toggle("claim-type-manager", "Manager approves first", managerStep, setManagerStep)}
         {toggle("claim-type-active", "In use", active, setActive)}
+        {benefit && period === "year" && toggle("claim-type-unused", "Pay the unused limit in March", payUnused, setPayUnused)}
+        {shown.payUnused && <p className="text-[12px] text-ac-danger">{shown.payUnused}</p>}
       </div>
     </FormDialog>
   );

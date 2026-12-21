@@ -202,8 +202,21 @@ type Employee struct {
 	// LeaveEncash is leave days closed years encashed under the OSH Code, each priced by the caller
 	// (Z-27g, KL-122; owner decision 2026-12-16, F2).
 	LeaveEncash []LeaveEncash
-	YTD         YTD
+	// UnusedBenefits are the unused yearly benefit limits paid in this run (Z-26g).
+	UnusedBenefits []UnusedBenefit
+	YTD            YTD
 }
+
+// UnusedBenefit is a benefit type's unused yearly limit paid with the tax year's last monthly run
+// (Z-26g; D-18 (8)), each priced by the caller.
+type UnusedBenefit struct {
+	Code, Name string // the claim type's code, and the payslip line's name
+	Amount     Paise
+}
+
+// UnusedBenefitPrefix starts the payslip code of an unused benefit payout: UB_ and the type's code
+// (at most 20 characters, as RB_ for claims).
+const UnusedBenefitPrefix = "UB_"
 
 // LeaveEncashCode is the payslip code of year-end leave encashment (Z-27g); it has no component.
 const LeaveEncashCode = "LEAVE_ENC"
@@ -614,6 +627,17 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		l.VariableEarnings += x.Amount
 		l.Taxable += x.Amount
 		l.LeaveEncash = append(l.LeaveEncash, x)
+	}
+	// Z-26g (D-18 (8)): an unused benefit paid out, likewise: taxable pay, paid after the wage-based
+	// deductions like the claims it stands in for, not wages (provisional, IMP-283).
+	for _, x := range e.UnusedBenefits {
+		if x.Amount <= 0 {
+			return Line{}, fmt.Errorf("%w: unused benefit payout of %s", ErrInput, x.Amount)
+		}
+		l.Items = append(l.Items, Item{Code: UnusedBenefitPrefix + x.Code, Name: x.Name, Kind: Earning, Amount: x.Amount})
+		l.Gross += x.Amount
+		l.VariableEarnings += x.Amount
+		l.Taxable += x.Amount
 	}
 	// Z-25c: the loan perquisite is taxed in its month only; each month adds its own, so the
 	// projection does not assume the balance stays (it falls as the loan is repaid).

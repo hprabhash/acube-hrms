@@ -1359,3 +1359,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **What the count discloses.** A number per person, given only to the person and to all-branch payroll people; null to anyone else. No claim detail is exposed.
 - **Interleaving.** The leaver cannot sign in after the last working day (former access is read-only), so no new claim arrives while payroll settles. A decision made between compute and approve is seen by the approval check. A verification after compute is paid only after compute runs again; the approval's inputs_changed check (the claims fingerprint) asks for that.
 - **Wording.** One claim is worded in the singular; the count's subject is the leaver's name.
+
+## Z-26g: journey blocks and unused-benefit payouts (IMP-283), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Off by default.** No migration sets a block or a payout, and the suggested types carry neither, so nothing changes until a settings holder sets them (db test 179 checks the defaults and who may set them).
+- **Edits that keep values.** The update contract removes a block that is left out. The web form therefore sends the current block and payout back unless changed (vitest "keeps a block and the payout on an unrelated edit").
+- **Paid once.** A tenant has one monthly run a period, and the payout is computed only in March's. A recompute replaces it. No other run pays it, so no "paid" ledger is needed (unlike claims and leave encashment, which any later run could pay).
+- **Rounding.** The share is rounded half up to the paisa, and is never below nil.
+- **Residual.** A person who joins in March after the run is computed gets nothing until it is computed again, like any other line.

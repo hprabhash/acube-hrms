@@ -44,14 +44,14 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-24 | CTC under statutory change: bulk revision proposal; disability ESI ceiling (D-16b) | KL-140, KL-143 | done (IMP-257, migration 00138, db test 160; KL-140 and KL-143 resolved) |
 | Z-25 | Loans: reducing-balance schedule, recovery at exit (D-17); cheap-loan perquisite | KL-105, KL-142, LOAN-003 | done (IMP-258, migration 00139, db test 161; KL-105 and KL-142 resolved) |
 | Z-25d | Loans: the perquisite exemption of a loan for medical treatment of a specified disease, and the perquisite in a settlement's part month (D-17 (7), D-10) | KL-105 | done (IMP-259, migration 00140, db test 162) |
-| Z-26 | Claims: per-type limits and thresholds, send back, bill removal, billable to project, leavers (D-18); split into Z-26a to Z-26g | KL-106, KL-144 | in progress |
+| Z-26 | Claims: per-type limits and thresholds, send back, bill removal, billable to project, leavers (D-18); split into Z-26a to Z-26g | KL-106, KL-144 | done (Z-26a to Z-26g) |
 | Z-26a | Claims: a business limit per km, night or day on a type; a claim above it flagged, the excess approved by the manager and payroll only with a reason (D-18 (1)) | KL-106 | done (IMP-260, migration 00141, db test 163) |
 | Z-26b | Claims: payroll sends a claim back with a note; the employee claims again (D-18 (2)) | KL-106 | done (IMP-261, migration 00142, db test 164) |
 | Z-26c | Claims: a bill threshold per claim type, falling back to the company's (D-18 (3)) | KL-144 | done (IMP-262, migration 00143, db test 165) |
 | Z-26d | Claims: a bill removed from a submitted claim until the approver acts (D-18 (5)) | KL-144 | done (IMP-280, migration 00156) |
 | Z-26e | Claims: billable to a client project, and the billable-expenses report; no invoicing (D-18 (6)) | KL-106 | done (IMP-281, migration 00157) |
 | Z-26f | Claims: a leaver's verified claims paid in the settlement; unverified ones decided before it is approved (D-18 (4)) | KL-106 | done (IMP-282, migration 00158) |
-| Z-26g | Claims: LTA blocks and unused-benefit payouts, off until the adviser configures the tax-free benefit types (D-18 (8), D-10) | KL-106 | todo |
+| Z-26g | Claims: LTA blocks and unused-benefit payouts, off until the adviser configures the tax-free benefit types (D-18 (8), D-10) | KL-106 | done (IMP-283, migration 00159) |
 | Z-27 | Full and final settlement: heads, deadline, letters on letterhead, former-employee access, screens (D-14) | KL-111, KL-122, KL-150 | done (split into Z-27a to Z-27g) |
 | Z-27a | Settlement: the legal due date (wages within 2 working days of the LWD, Code on Wages s.17(2); adviser-lockable) on the settlement, and a warning to payroll as it approaches (D-14 (2)) | KL-111 | done (IMP-272, migration 00149) |
 | Z-27b | Settlement: earned leave encashed on the LWD balance, accrual to that day plus carry-forward (D-14 (1)) | KL-111 | done (IMP-273) |

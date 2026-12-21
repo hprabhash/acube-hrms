@@ -7116,12 +7116,18 @@ type ClaimType struct {
 	Code          string         `json:"code"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
-	Group       ClaimGroup         `json:"group"`
-	Id          openapi_types.UUID `json:"id"`
-	Limit       *NullableRupees    `json:"limit"`
-	LimitNote   string             `json:"limitNote"`
-	ManagerStep bool               `json:"managerStep"`
-	Name        string             `json:"name"`
+	Group ClaimGroup         `json:"group"`
+	Id    openapi_types.UUID `json:"id"`
+
+	// JourneyBlock At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it.
+	JourneyBlock *JourneyBlock   `json:"journeyBlock"`
+	Limit        *NullableRupees `json:"limit"`
+	LimitNote    string          `json:"limitNote"`
+	ManagerStep  bool            `json:"managerStep"`
+	Name         string          `json:"name"`
+
+	// PayUnused The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default.
+	PayUnused bool `json:"payUnused"`
 
 	// Period How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
 	Period    ClaimPeriod `json:"period"`
@@ -7151,11 +7157,17 @@ type ClaimTypeCreate struct {
 	Code string `json:"code"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
-	Group       ClaimGroup      `json:"group"`
-	Limit       *NullableRupees `json:"limit"`
-	LimitNote   string          `json:"limitNote"`
-	ManagerStep bool            `json:"managerStep"`
-	Name        string          `json:"name"`
+	Group ClaimGroup `json:"group"`
+
+	// JourneyBlock At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it.
+	JourneyBlock *JourneyBlock   `json:"journeyBlock"`
+	Limit        *NullableRupees `json:"limit"`
+	LimitNote    string          `json:"limitNote"`
+	ManagerStep  bool            `json:"managerStep"`
+	Name         string          `json:"name"`
+
+	// PayUnused The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default.
+	PayUnused *bool `json:"payUnused,omitempty"`
 
 	// Period How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
 	Period    ClaimPeriod `json:"period"`
@@ -7178,11 +7190,17 @@ type ClaimTypeFields struct {
 	BusinessLimit *BusinessLimit `json:"businessLimit"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
-	Group       ClaimGroup      `json:"group"`
-	Limit       *NullableRupees `json:"limit"`
-	LimitNote   string          `json:"limitNote"`
-	ManagerStep bool            `json:"managerStep"`
-	Name        string          `json:"name"`
+	Group ClaimGroup `json:"group"`
+
+	// JourneyBlock At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it.
+	JourneyBlock *JourneyBlock   `json:"journeyBlock"`
+	Limit        *NullableRupees `json:"limit"`
+	LimitNote    string          `json:"limitNote"`
+	ManagerStep  bool            `json:"managerStep"`
+	Name         string          `json:"name"`
+
+	// PayUnused The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default.
+	PayUnused *bool `json:"payUnused,omitempty"`
 
 	// Period How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
 	Period    ClaimPeriod `json:"period"`
@@ -7205,11 +7223,17 @@ type ClaimTypeUpdate struct {
 	BusinessLimit *BusinessLimit `json:"businessLimit"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
-	Group       ClaimGroup      `json:"group"`
-	Limit       *NullableRupees `json:"limit"`
-	LimitNote   string          `json:"limitNote"`
-	ManagerStep bool            `json:"managerStep"`
-	Name        string          `json:"name"`
+	Group ClaimGroup `json:"group"`
+
+	// JourneyBlock At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it.
+	JourneyBlock *JourneyBlock   `json:"journeyBlock"`
+	Limit        *NullableRupees `json:"limit"`
+	LimitNote    string          `json:"limitNote"`
+	ManagerStep  bool            `json:"managerStep"`
+	Name         string          `json:"name"`
+
+	// PayUnused The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default.
+	PayUnused *bool `json:"payUnused,omitempty"`
 
 	// Period How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
 	Period    ClaimPeriod `json:"period"`
@@ -9080,6 +9104,13 @@ type InvitationSummary struct {
 
 // InvitationSummaryMethods defines model for InvitationSummary.Methods.
 type InvitationSummaryMethods string
+
+// JourneyBlock At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it.
+type JourneyBlock struct {
+	FirstYear int `json:"firstYear"`
+	Journeys  int `json:"journeys"`
+	Years     int `json:"years"`
+}
 
 // LeaveAccrual `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
 type LeaveAccrual string

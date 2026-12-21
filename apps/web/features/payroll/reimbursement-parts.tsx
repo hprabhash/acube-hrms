@@ -46,6 +46,9 @@ export function rateAllows(amount: string, qty: string): bigint | null {
 }
 /** "At most ₹3,000 a night". */
 export const rateLimitText = (r: { unit: RateUnit; perUnit: string }) => `At most ${money(r.perUnit)} a ${UNIT_WORDS[r.unit].one}`;
+// Z-26g (D-18 (8)): a type's journey block, in words.
+export const blockText = (b: { journeys: number; years: number; firstYear: number }) =>
+  `${b.journeys} ${b.journeys === 1 ? "journey" : "journeys"} in each ${b.years}-year block from ${b.firstYear}`;
 /** "2 nights at ₹3,000 allow ₹6,000". */
 export function rateText(r: NonNullable<Claim["businessLimit"]>): string {
   const q = plainQuantity(r.quantity);

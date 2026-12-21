@@ -10335,10 +10335,13 @@ export type components = {
             /** @description Up to 17 characters: a payslip item is RB_ and the code (IMP-112). */
             readonly code: string;
             readonly group: components["schemas"]["ClaimGroup"];
+            readonly journeyBlock?: components["schemas"]["JourneyBlock"];
             readonly limit: components["schemas"]["NullableRupees"];
             readonly limitNote: string;
             readonly managerStep: boolean;
             readonly name: string;
+            /** @description The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default. */
+            readonly payUnused?: boolean;
             readonly period: components["schemas"]["ClaimPeriod"];
             readonly proof: string;
             readonly sortOrder: number;
@@ -10351,10 +10354,13 @@ export type components = {
             readonly billThreshold?: components["schemas"]["NullableRupees"];
             readonly businessLimit?: components["schemas"]["BusinessLimit"];
             readonly group: components["schemas"]["ClaimGroup"];
+            readonly journeyBlock?: components["schemas"]["JourneyBlock"];
             readonly limit: components["schemas"]["NullableRupees"];
             readonly limitNote: string;
             readonly managerStep: boolean;
             readonly name: string;
+            /** @description The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default. */
+            readonly payUnused?: boolean;
             readonly period: components["schemas"]["ClaimPeriod"];
             readonly proof: string;
             readonly sortOrder: number;
@@ -10377,10 +10383,13 @@ export type components = {
             readonly billThreshold?: components["schemas"]["NullableRupees"];
             readonly businessLimit?: components["schemas"]["BusinessLimit"];
             readonly group: components["schemas"]["ClaimGroup"];
+            readonly journeyBlock?: components["schemas"]["JourneyBlock"];
             readonly limit: components["schemas"]["NullableRupees"];
             readonly limitNote: string;
             readonly managerStep: boolean;
             readonly name: string;
+            /** @description The unused part of the yearly limit is paid with the tax year's last monthly run, in proportion to the months employed, as taxable pay that is not wages (Z-26g; owner decision D-18 (8)). A benefit type with a yearly limit only (422 /payUnused); off, or left out, by default. */
+            readonly payUnused?: boolean;
             readonly period: components["schemas"]["ClaimPeriod"];
             readonly proof: string;
             readonly sortOrder: number;
@@ -11845,6 +11854,12 @@ export type components = {
             readonly methods: readonly ("password" | "google")[];
             readonly organizationName: string;
         };
+        /** @description At most `journeys` claims of the type in each block of `years` calendar years counted from `firstYear` (Z-26g; owner decision D-18 (8)): for leave travel, two journeys in the 2026 to 2029 block (Income-tax Act 2025 Schedule III, s.10(5) of the 1961 Act, Rule 2B; secondary sources). A claim beyond it is refused (422 /expenseDate block_used). Null, the default: no block, until the adviser configures it. On an update, leaving it out removes it. */
+        readonly JourneyBlock: {
+            readonly firstYear: number;
+            readonly journeys: number;
+            readonly years: number;
+        } | null;
         /**
          * @description `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
          * @enum {string}
@@ -34846,6 +34861,8 @@ export interface operations {
                      *               "perUnit": "4500.00"
                      *             },
                      *             "billThreshold": "2000.00",
+                     *             "journeyBlock": null,
+                     *             "payUnused": false,
                      *             "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *             "version": "\"1777593600000000\""
                      *           },
@@ -37546,6 +37563,8 @@ export interface operations {
                      *             "perUnit": "4500.00"
                      *           },
                      *           "billThreshold": "2000.00",
+                     *           "journeyBlock": null,
+                     *           "payUnused": false,
                      *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *           "version": "\"1777593600000000\""
                      *         }
@@ -37622,6 +37641,8 @@ export interface operations {
                      *         "perUnit": "4500.00"
                      *       },
                      *       "billThreshold": "2000.00",
+                     *       "journeyBlock": null,
+                     *       "payUnused": false,
                      *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *       "version": "\"1777593600000000\""
                      *     }
@@ -37698,6 +37719,8 @@ export interface operations {
                      *         "perUnit": "4500.00"
                      *       },
                      *       "billThreshold": "2000.00",
+                     *       "journeyBlock": null,
+                     *       "payUnused": false,
                      *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *       "version": "\"1777593600000000\""
                      *     }
@@ -37758,6 +37781,8 @@ export interface operations {
                      *             "perUnit": "4500.00"
                      *           },
                      *           "billThreshold": "2000.00",
+                     *           "journeyBlock": null,
+                     *           "payUnused": false,
                      *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
                      *           "version": "\"1777593600000000\""
                      *         }
