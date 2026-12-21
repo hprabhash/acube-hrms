@@ -326,7 +326,10 @@ describe("LeavePolicy", () => {
 
     await user.click(screen.getByLabelText("Saturday"));
     await user.click(screen.getByRole("button", { name: "Save weekly offs" }));
-    expect(await screen.findByText(/Weekly offs saved/)).toBeTruthy();
+    // Z-30c (D-20 (4)): a weekly-off change recounts pending and not-yet-started approved leave, so
+    // the page says so; before it, requests kept their counts.
+    expect(screen.getByText(/Changing them counts pending leave and approved leave not yet started again/)).toBeTruthy();
+    expect(await screen.findByText("Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.")).toBeTruthy();
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.body).toEqual({ weeklyOffDays: [7] });
     expect(put.headers.get("If-Match")).toBe('"5"');

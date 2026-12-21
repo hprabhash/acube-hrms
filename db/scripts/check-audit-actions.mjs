@@ -97,6 +97,8 @@ const DATABASE_ONLY = new Set([
   // r5 D.3 #19 and #20 (unit D9a)
   "user.protection_cleared",
   "user.trusted_devices_revoked",
+  // 00170 (Z-30c, IMP-298): app.recount_leave, on a weekly-off change or a published holiday calendar.
+  "leave.recounted",
 ]);
 
 const contractNames = new Set();

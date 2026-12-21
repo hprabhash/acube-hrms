@@ -169,6 +169,8 @@ describe("HolidayCalendarEditor", () => {
     editor(a);
     await user.click(await screen.findByRole("button", { name: "Publish 2027" }));
     const dialog = screen.getByRole("dialog", { name: "Publish the 2027 calendar?" });
+    // Z-30c (D-20 (4)): publishing recounts the year's pending and not-yet-started approved leave.
+    expect(within(dialog).getByText(/Pending leave and approved leave not yet started in 2027 are counted again, and the people affected are told\./)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Publish" }));
     expect(await screen.findByText(/Published/)).toBeTruthy();
     expect(a.calls.some((c) => c.url === "/holiday-calendars/c27/publish")).toBe(true);

@@ -7664,3 +7664,32 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - Settings: the setting off and new numbers through PUT /leave/policy; the audit.
   - vitest comp-off.test.tsx: red (no component), then 6 green. A first expectation that a pending row reads "Waiting for approval" was changed to the leave table's "Pending" pill before implementation, for consistency.
   - Playwright leave-pages "my leave" asserts the section (red by probe).
+
+## IMP-298: Z-30c, a weekly-off or holiday change recounts leave, in the database; DECIDED
+
+- **Owner decision D-20 (4):** a weekly-off or holiday change recounts pending and future approved requests, corrects balances and notifies the employee.
+- **Provisional choices (recorded, not in D-20):**
+  - "Future approved" means approved leave starting after the company's today. Approved leave already started keeps its count, and HR adjusts it by hand.
+  - Special leave counted in calendar days (maternity, miscarriage, tubectomy, pregnancy illness) is never recounted.
+  - A recount may bring a request to 0 days (every day became an off day). The request stays as it was decided, with 0 days; a new request still needs half a day.
+  - A recount that raises a paid request's days may take a balance below zero. Nothing refuses the weekly-off change for that; the employee is told, and HR sees the balance.
+  - Each employee affected is told once per change (the notice leave.recounted, an email by default), not once per request.
+- **Where:** in the database, migration 00170.
+  - `app.recount_leave(tenant, from, to)` is a SECURITY DEFINER owner function. It runs from triggers on `leave_settings.weekly_off_days` (when it changes) and on a holiday calendar's move to published (that calendar's year), in the change's own transaction.
+  - No path that changes the calendar can skip it, and the application role gains no right over a count: acube_app still cannot update `days`.
+  - A calendar manager without leave access recounts correctly, which an API-side recount under row security could not.
+  - D-25's tentative-holiday moves will call the same function.
+- **Counting:** `app.leave_halves` counts exactly as the API's countDays: weekly offs, published company and branch holidays by the employee's position on each date, the start's second half and the end's first half. The integration test checks the two agree.
+- **Audit:** `leave.recounted` is written through app.write_audit, with from_days and to_days. It is a database-written name, registered in app.database_audit_actions and in check-audit-actions' database-only list.
+- **Payroll:** the payroll advisory lock also covers a recount of an approved request's days.
+- **Screens:** the weekly-off helper and save message, and the publish-calendar dialog, say that pending and not-yet-started approved leave is counted again and the people affected are told. The old helper said "Requests already made keep their day counts", which is no longer true.
+- **Tests:**
+  - db 189: red before 00170, then green.
+  - Go TestLeaveRecount (leave):
+    - Red before 00170: the counts were unchanged.
+    - Friday made a weekly off recounts 5 to 4, a half-day-ended week from 4 to 3.5, a Friday-only request to 0, and approved not-started leave from 3 to 2. Started approved and rejected leave are untouched.
+    - Told once, audited 4 times. The database count equals the API's day count. The same days in another order change nothing. Back to five days counts up again.
+    - A holiday published by a user who manages calendars only, for a new branch the employee moved to, recounts that week. The audit carries the publisher. The pending balance follows.
+    - A new 0-day request is refused.
+    - Probe: without the holiday clause in app.leave_halves, the holiday stage fails.
+  - vitest: the leave and holidays tests were updated first (red), then green.

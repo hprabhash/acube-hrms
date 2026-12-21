@@ -30,6 +30,7 @@ type excluded struct {
 // countDays counts the working half days from start to end for an employee: weekly off days
 // and the holidays published for the employee (company-wide, or on their branch's calendar)
 // are left out; a request may start at noon of its first day and end at noon of its last.
+// app.leave_halves (migration 00170) counts the same way for a recount; change both together.
 func countDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, start, end time.Time, startHalf api.StartHalf, endHalf api.EndHalf) (int, []excluded, error) {
 	cal, err := ReadCalendar(ctx, tx, employee, start, end)
 	if err != nil {

@@ -263,7 +263,8 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
             <DialogContent>
               <DialogTitle>Publish the {year} calendar?</DialogTitle>
               <DialogDescription>
-                Employees will see these {cal.holidays.length} holidays. A published calendar cannot be changed.
+                Employees will see these {cal.holidays.length} holidays. A published calendar cannot be changed. Pending leave and approved
+                leave not yet started in {year} are counted again, and the people affected are told.
               </DialogDescription>
               <div className="flex justify-end gap-2">
                 <button type="button" className={buttonClass} disabled={busy} onClick={() => setConfirming(false)}>

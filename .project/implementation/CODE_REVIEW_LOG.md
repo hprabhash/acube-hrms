@@ -1498,3 +1498,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - The duplicate-ask test reused an Idempotency-Key and got a replay. The test now uses a fresh key, which is the server behaving correctly.
 - **Read with the decider's access:** worked time is read with the decider's access (monthDays under row security). An approver who cannot read the employee's punches, such as a delegate outside the reporting line, would see 0 and be refused. This is recorded in KL-91's note as a limit to review at the owner's acceptance.
 - **Expiry is computed, not swept:** an expired credit stops counting at read time, and nothing is deleted.
+
+## Z-30c: leave recount on a weekly-off or holiday change (IMP-298), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Design choice:** an API-side recount was drafted first. It would have needed `days` granted to acube_app and the update policy widened for leave and calendar managers. Under row security, a calendar manager could not see the requests, so the recount would have been silently incomplete. It was replaced by the database function before any code was written. The reason is recorded in IMP-298.
+- **Found by the project's own checks and fixed:** the first function inserted into audit_events directly. 16_audit_events forbids that outside app.write_audit. It now uses write_audit, and the name is database-only.
+- **Two counting paths:** the SQL count duplicates countDays. TestLeaveRecount pins the two together through the day-count endpoint, for half days and weekly offs, and the holiday stage is red by probe. A future change to countDays must change app.leave_halves too; a comment in the migration says so.
+- **Locks and cost:** the recount locks the company's candidate rows (FOR NO KEY UPDATE) in id order, inside the HR change's transaction. For a large company, a weekly-off change touches every open request; this is acceptable at the expected sizes and is noted in the KL entry.

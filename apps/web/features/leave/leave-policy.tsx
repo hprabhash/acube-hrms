@@ -400,7 +400,7 @@ function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) 
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") {
       setChosen(null);
-      setMessage("Weekly offs saved. New leave requests count days with them.");
+      setMessage("Weekly offs saved. Pending leave and approved leave not yet started were counted again, and the people affected are told.");
       return reload();
     }
     setProblem(failMessage(r));
@@ -413,7 +413,9 @@ function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) 
         <h2 id="offs-h" className="text-[15px] font-semibold text-ac-fg">
           Weekly offs
         </h2>
-        <p className="text-[12px] text-ac-muted">Leave never counts these days. Requests already made keep their day counts.</p>
+        <p className="text-[12px] text-ac-muted">
+          Leave never counts these days. Changing them counts pending leave and approved leave not yet started again, and tells the people affected.
+        </p>
       </div>
       <Notice message={message} problem={problem} />
       <fieldset className="flex flex-wrap gap-2 px-5 pb-4" disabled={!canManage || busy}>

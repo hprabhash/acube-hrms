@@ -67,7 +67,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 
 | Unit | Scope | Closes | Status |
 | --- | --- | --- | --- |
-| Z-30 | Leave: compensatory off, documents, notice, recount, advance accrual, proration (D-20) | KL-91, KL-125 | in progress: Z-30a1 done (notice and certificate rules, IMP-295, migration 00167); Z-30a2 done (certificate upload, IMP-296, migration 00168); Z-30b done (compensatory off, IMP-297, migration 00169); Z-30c (recount), Z-30d (advance accrual, proration) todo |
+| Z-30 | Leave: compensatory off, documents, notice, recount, advance accrual, proration (D-20) | KL-91, KL-125 | in progress: Z-30a1 done (notice and certificate rules, IMP-295, migration 00167); Z-30a2 done (certificate upload, IMP-296, migration 00168); Z-30b done (compensatory off, IMP-297, migration 00169); Z-30c done (recount, IMP-298, migration 00170); Z-30d (advance accrual, proration) todo |
 | Z-31 | Approvals: HR second step, bulk approve and reject, delegation end, notices, working days (D-21) | KL-92, 129 to 131, 133 | todo |
 | Z-32 | Attendance: early leave, missed check-out, overtime, rosters, midnight corrections, team view, export, flag notices (D-22b) | KL-93, 119, 126 to 128 | todo |
 | Z-33 | Geofence and the biometric device base, off by default (D-22) | ATT-002, ATT-006 | todo |
