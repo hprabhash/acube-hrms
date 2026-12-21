@@ -88,6 +88,10 @@ func (Unserved) UpdateApprovalSettings(context.Context, UpdateApprovalSettingsRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) DecideApprovalsInBulk(context.Context, DecideApprovalsInBulkRequestObject) (DecideApprovalsInBulkResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListApprovalInbox(context.Context, ListApprovalInboxRequestObject) (ListApprovalInboxResponseObject, error) {
 	return nil, ErrNotImplemented
 }
