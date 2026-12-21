@@ -571,6 +571,8 @@ paths:
     $ref: paths/privacy.yaml#/retention-terms-confirm
   /hr/erasure/employees/{employeeId}/preview:
     $ref: paths/privacy.yaml#/erasure-preview
+  /hr/erasure/former-employees:
+    $ref: paths/privacy.yaml#/erasure-former-employees
   /hr/erasure-requests:
     $ref: paths/privacy.yaml#/erasure-requests
   /hr/erasure-requests/{erasureRequestId}/approve:

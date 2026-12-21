@@ -8080,6 +8080,11 @@ type ErasureItem struct {
 // ErasureItemAction defines model for ErasureItem.Action.
 type ErasureItemAction string
 
+// ErasurePeople defines model for ErasurePeople.
+type ErasurePeople struct {
+	Data []ErasurePerson `json:"data"`
+}
+
 // ErasurePerson defines model for ErasurePerson.
 type ErasurePerson struct {
 	EmployeeCode string              `json:"employeeCode"`
@@ -16239,6 +16244,11 @@ type RejectErasureRequestParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// SearchErasureFormerEmployeesParams defines parameters for SearchErasureFormerEmployees.
+type SearchErasureFormerEmployeesParams struct {
+	Q string `form:"q" json:"q"`
+}
+
 // StartExitParams defines parameters for StartExit.
 type StartExitParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -18525,6 +18535,9 @@ type ServerInterface interface {
 	// GetErasurePreview Preview an erasure
 	// (GET /hr/erasure/employees/{employeeId}/preview)
 	GetErasurePreview(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// SearchErasureFormerEmployees Find a former employee to erase
+	// (GET /hr/erasure/former-employees)
+	SearchErasureFormerEmployees(w http.ResponseWriter, r *http.Request, params SearchErasureFormerEmployeesParams)
 	// GetExitOverview Exits
 	// (GET /hr/exits)
 	GetExitOverview(w http.ResponseWriter, r *http.Request)
@@ -20489,6 +20502,12 @@ func (_ Unimplemented) RejectErasureRequest(w http.ResponseWriter, r *http.Reque
 // GetErasurePreview Preview an erasure
 // (GET /hr/erasure/employees/{employeeId}/preview)
 func (_ Unimplemented) GetErasurePreview(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SearchErasureFormerEmployees Find a former employee to erase
+// (GET /hr/erasure/former-employees)
+func (_ Unimplemented) SearchErasureFormerEmployees(w http.ResponseWriter, r *http.Request, params SearchErasureFormerEmployeesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -28072,6 +28091,39 @@ func (siw *ServerInterfaceWrapper) GetErasurePreview(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetErasurePreview(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchErasureFormerEmployees operation middleware
+func (siw *ServerInterfaceWrapper) SearchErasureFormerEmployees(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchErasureFormerEmployeesParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchErasureFormerEmployees(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -39741,6 +39793,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/erasure/employees/{employeeId}/preview", wrapper.GetErasurePreview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/erasure/former-employees", wrapper.SearchErasureFormerEmployees)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/erasure-requests", wrapper.ListErasureRequests)
@@ -73650,6 +73705,198 @@ type GetErasurePreviewdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetErasurePreviewdefaultApplicationProblemPlusJSONResponse) VisitGetErasurePreviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchErasureFormerEmployeesRequestObject struct {
+	Params SearchErasureFormerEmployeesParams
+}
+
+type SearchErasureFormerEmployeesResponseObject interface {
+	VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error
+}
+
+type SearchErasureFormerEmployees200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SearchErasureFormerEmployees200JSONResponse struct {
+	Body    ErasurePeople
+	Headers SearchErasureFormerEmployees200ResponseHeaders
+}
+
+func (response SearchErasureFormerEmployees200JSONResponse) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchErasureFormerEmployees401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SearchErasureFormerEmployees401ApplicationProblemPlusJSONResponse) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchErasureFormerEmployees403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SearchErasureFormerEmployees403ApplicationProblemPlusJSONResponse) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchErasureFormerEmployees422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SearchErasureFormerEmployees422ApplicationProblemPlusJSONResponse) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchErasureFormerEmployees429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SearchErasureFormerEmployees429ApplicationProblemPlusJSONResponse) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SearchErasureFormerEmployeesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SearchErasureFormerEmployeesdefaultApplicationProblemPlusJSONResponse) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -145781,6 +146028,9 @@ type StrictServerInterface interface {
 	// GetErasurePreview Preview an erasure
 	// (GET /hr/erasure/employees/{employeeId}/preview)
 	GetErasurePreview(ctx context.Context, request GetErasurePreviewRequestObject) (GetErasurePreviewResponseObject, error)
+	// SearchErasureFormerEmployees Find a former employee to erase
+	// (GET /hr/erasure/former-employees)
+	SearchErasureFormerEmployees(ctx context.Context, request SearchErasureFormerEmployeesRequestObject) (SearchErasureFormerEmployeesResponseObject, error)
 	// GetExitOverview Exits
 	// (GET /hr/exits)
 	GetExitOverview(ctx context.Context, request GetExitOverviewRequestObject) (GetExitOverviewResponseObject, error)
@@ -151331,6 +151581,32 @@ func (sh *strictHandler) GetErasurePreview(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetErasurePreviewResponseObject); ok {
 		if err := validResponse.VisitGetErasurePreviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SearchErasureFormerEmployees operation middleware
+func (sh *strictHandler) SearchErasureFormerEmployees(w http.ResponseWriter, r *http.Request, params SearchErasureFormerEmployeesParams) {
+	var request SearchErasureFormerEmployeesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SearchErasureFormerEmployees(ctx, request.(SearchErasureFormerEmployeesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SearchErasureFormerEmployees")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchErasureFormerEmployeesResponseObject); ok {
+		if err := validResponse.VisitSearchErasureFormerEmployeesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

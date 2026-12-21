@@ -215,6 +215,15 @@ ErasurePerson:
     exitDate:
       type: [string, "null"]
       format: date
+ErasurePeople:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      maxItems: 50
+      items:
+        $ref: "#/ErasurePerson"
 ErasurePreview:
   type: object
   description: What erasing a former employee's personal data would take and keep.

@@ -333,6 +333,14 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, format(:ask, :lata, 'Asked again b
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT string_agg(name, ',' ORDER BY exit_date DESC) FROM app.erasure_former_employees()$q$), 'Lata L,Gita G', 'the screen lists the former employees');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT concat_ws(' ', employee_name, status, requested_by_name) FROM app.erasure_requests_view()$q$), 'Lata L pending Hema HR', 'and the requests with the names');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:br, $q$SELECT count(*)::text FROM app.erasure_former_employees()$q$), 'error 42501', 'not for one branch');
+-- 00148 (Z-42b, KL-174): beyond the latest 1,000, HR searches former employees by code or name;
+-- wildcards are literal, at most 50 matches, the same permission.
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT string_agg(name, ',') FROM app.erasure_former_employees_search('lat')$q$), 'Lata L', 'by name, any case');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT string_agg(name, ',') FROM app.erasure_former_employees_search('000301')$q$), 'Gita G', 'by employee code');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT count(*)::text FROM app.erasure_former_employees_search('%%')$q$), '0', 'wildcards are literal');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT count(*)::text FROM app.erasure_former_employees_search('a')$q$), 'error 22023', 'at least two characters');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr2, $q$SELECT count(*)::text FROM app.erasure_former_employees_search('Asha')$q$), '0', 'only former employees');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:br, $q$SELECT count(*)::text FROM app.erasure_former_employees_search('lata')$q$), 'error 42501', 'the search needs all branches too');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, $q$SELECT count(*)::text FROM app.erasure_requests_view()$q$), 'error 42501', 'nor for org settings');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:bT, $q$SELECT count(*)::text FROM app.erasure_requests_view()$q$), 'error 42501', 'nor another company');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE erasure_requests SET status = 'approved' WHERE employee_id = %L RETURNING status$q$, :lata)), 'error 42501', 'the asker never approves');

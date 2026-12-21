@@ -620,6 +620,10 @@ func (Unserved) GetErasurePreview(context.Context, GetErasurePreviewRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SearchErasureFormerEmployees(context.Context, SearchErasureFormerEmployeesRequestObject) (SearchErasureFormerEmployeesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetExitOverview(context.Context, GetExitOverviewRequestObject) (GetExitOverviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -193,3 +193,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 - 2026-12-21: Z-45b built (scheduled announcements notified by the worker; migration 00147, db test 169, IMP-267). Next: the checkpoint suites, then Z-56, Z-55.
 - 2026-12-21: Z-55a prepared (infra/aws Terraform, ops/docker images, deploy.yml manual-only, AWS runbook and cost estimate; IMP-268). Not validated: needs Terraform CLI and Docker (owner approval). Next: Z-55b adapters after the Go checkpoint.
 - 2026-12-21: Z-57 built (web CSP with nonces and security headers; IMP-269); browser-checked on desktop and mobile. Also fixed lint broken by Z-55a (turbo.json env, next.config.js). Next: Z-55b Go wiring after the Go checkpoint.
+- 2026-12-21: Go checkpoint cp2: 66 ok; payroll hit the 10-min default timeout (rerun with -timeout 30m). Z-42b built (IMP-270, 00148). Next: Z-56 timing test, Z-55b wiring, then Z-27 split (D-14).

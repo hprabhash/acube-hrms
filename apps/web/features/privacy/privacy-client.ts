@@ -52,6 +52,9 @@ export const DOCUMENT_LABELS: Record<ErasableDocumentType, string> = {
 export const listErasures = (api: ApiClient) => call<ErasureRequests>(() => api.GET("/hr/erasure-requests"));
 export const previewErasure = (api: ApiClient, employeeId: string) =>
   call<ErasurePreview>(() => api.GET("/hr/erasure/employees/{employeeId}/preview", { params: { path: { employeeId } } }));
+// Z-42b: the former employees beyond the latest 1,000 the list carries, found on the server.
+export const searchFormerEmployees = (api: ApiClient, q: string) =>
+  call<{ data: ErasurePerson[] }>(() => api.GET("/hr/erasure/former-employees", { params: { query: { q } } }));
 export const askErasure = (api: ApiClient, employeeId: string, reason: string) =>
   call<ErasureRequest>(() => api.POST("/hr/erasure-requests", { params: { header: key() }, body: { employeeId, reason } }));
 export const approveErasure = (api: ApiClient, r: ErasureRequest, note: string) =>

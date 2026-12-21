@@ -1226,3 +1226,9 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Scope.** The API routes keep their own stricter policy from the Go middleware, and the proxy leaves them untouched (unit test).
 - **Cost.** Every page now renders per request. The app's pages already read the session, so this mostly affects the signed-out pages.
 - **Lint.** The earlier Z-55a change to `next.config.js` broke lint (an undeclared env var and the `process` global). Both are fixed here, and lint passes again.
+
+## Z-42b: former-employee search (IMP-270), self-review 2026-12-21
+
+- **Checks.** The database function holds the permission and tenancy checks. The handler checks the length and plain text first, then the database checks again (22023). Wildcards are escaped, with ESCAPE '\\'. The result is capped at 50.
+- **No new personal data.** The search returns the same fields as the list, and is not audited, like the list.
+- **TDD note.** The db test and the web test were run red first. The Go test was written before the handler, but its red run was skipped, because the full Go suite was running and the package could not be rebuilt. It passes now.

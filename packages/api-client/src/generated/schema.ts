@@ -2594,6 +2594,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/erasure/former-employees": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Find a former employee to erase
+         * @description Former employees whose employee code or name contains q (2 to 100 characters, any case, wildcards taken literally), newest exits first, at most 50 (Z-42b; KL-174). For the people beyond the latest 1,000 that the requests list carries.
+         */
+        readonly get: operations["searchErasureFormerEmployees"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/exits": {
         readonly parameters: {
             readonly query?: never;
@@ -10901,6 +10921,9 @@ export type components = {
             readonly key: string;
             readonly reason: string;
             readonly title: string;
+        };
+        readonly ErasurePeople: {
+            readonly data: readonly components["schemas"]["ErasurePerson"][];
         };
         readonly ErasurePerson: {
             readonly employeeCode: string;
@@ -25827,6 +25850,46 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly searchErasureFormerEmployees: {
+        readonly parameters: {
+            readonly query: {
+                readonly q: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The matches. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000113f2",
+                     *           "employeeCode": "ATS-000302",
+                     *           "name": "Lata L",
+                     *           "exitDate": "2026-10-18"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ErasurePeople"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

@@ -21624,6 +21624,55 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /hr/erasure/former-employees:
+    get:
+      operationId: searchErasureFormerEmployees
+      tags:
+        - Employees
+      summary: Find a former employee to erase
+      description: Former employees whose employee code or name contains q (2 to 100 characters, any case, wildcards taken literally), newest exits first, at most 50 (Z-42b; KL-174). For the people beyond the latest 1,000 that the requests list carries.
+      x-acube-authorization:
+        permission: employees.erasure.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only; former employees (exited) of the caller's organization only. Nobody asks to erase their own record; the asker never approves or rejects their own request.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        "200":
+          description: The matches.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErasurePeople"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000113f2
+                    employeeCode: ATS-000302
+                    name: Lata L
+                    exitDate: "2026-10-18"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /hr/erasure-requests:
     get:
       operationId: listErasureRequests
@@ -48994,6 +49043,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ErasureItem"
+    ErasurePeople:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/ErasurePerson"
     ErasureRequest:
       type: object
       description: A request to erase a former employee's non-statutory personal data. Another holder approves it, which erases at once; it cannot be undone.

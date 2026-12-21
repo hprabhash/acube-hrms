@@ -73,7 +73,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-40 | Reports: definitions, new reports, scopes, exports, drill-down, schedules, 300 ms (D-24, D-30) | KL-96, 159 to 161, 180 | todo |
 | Z-41 | Employee IDs (D-32); master data CTC bands; profile change rules | BR-HR-001, KL-117, KL-118 | todo |
 | Z-42 | Data retention: adviser lock, reminder, erasure leftovers, defence checks (D-19) | KL-173 to 176, KL-146 | done in part (IMP-265, migration 00145, db test 167); Z-42b remains |
-| Z-42b | Data erasure: a server-side search of former employees beyond the latest 1,000 (KL-174) | KL-174 | todo |
+| Z-42b | Data erasure: a server-side search of former employees beyond the latest 1,000 (KL-174) | KL-174 | done (IMP-270, migration 00148) |
 | Z-43 | General CSV imports, strictly validated (D-37) | MIG-002 to MIG-004, PAY-013 | todo |
 | Z-44 | Help desk: attachments, notifications, internal notes, satisfaction | KL-109 | todo |
 | Z-45 | Notifications: email for every type, mark all read | KL-108, KL-148, KL-130 | done (IMP-266, migration 00146, db test 168); Z-45b remains |

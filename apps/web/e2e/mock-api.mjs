@@ -2149,6 +2149,8 @@ Object.assign(LISTS, {
     data: [ERASURE_REQUEST],
     formerEmployees: [ERASURE_PERSON, { id: id(18502), employeeCode: "ATS-000231", name: "Gopalakrishnan Subramaniam Iyer", exitDate: "2024-03-31" }],
   },
+  // Z-42b: the server-side search of former employees beyond the latest 1,000.
+  "/api/v1/hr/erasure/former-employees": { data: [ERASURE_PERSON] },
   [`/api/v1/hr/erasure/employees/${id(18501)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   [`/api/v1/hr/erasure/employees/${id(18502)}/preview`]: { employee: ERASURE_PERSON, erasable: true, items: ERASURE_ITEMS },
   "/api/v1/me/aadhaar": { status: "none", masked: null, consent: null, notice: AADHAAR_NOTICE, canChange: true },

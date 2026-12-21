@@ -174,6 +174,32 @@ describe("ErasurePage", () => {
     expect(post.headers.get("Idempotency-Key")).toBeTruthy();
   });
 
+  // Z-42b (KL-174): the list carries the latest 1,000 former employees; anyone older is found by
+  // searching the server, and the match can then be chosen.
+  it("finds a former employee beyond the list by code or name", async () => {
+    const old = { id: "p9", employeeCode: "ATS-000009", name: "Ravi R", exitDate: "2019-03-31" };
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/hr/erasure-requests" && c.method === "GET") return [200, { data: [], formerEmployees: [lata] }];
+      if (c.url === "/hr/erasure/former-employees") return [200, { data: [old] }];
+      if (c.url === "/hr/erasure/employees/p9/preview") return [200, { employee: old, erasable: true, items }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<ErasurePage api={api} />);
+    await user.click(await screen.findByRole("button", { name: "New erasure request" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Find someone not listed"), "r");
+    await user.click(within(dialog).getByRole("button", { name: "Find" }));
+    expect(within(dialog).getByText("Type at least 2 characters.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Find someone not listed"), "avi");
+    await user.click(within(dialog).getByRole("button", { name: "Find" }));
+    expect(await within(dialog).findByText("1 match. Choose them below.")).toBeTruthy();
+    expect(calls.some((c) => c.url === "/hr/erasure/former-employees" && c.search === "?q=ravi")).toBe(true);
+    await user.selectOptions(within(dialog).getByLabelText("Former employee"), "p9");
+    expect(await within(dialog).findByText("Payroll and wage records")).toBeTruthy();
+    expect(await axeViolations(dialog)).toEqual([]);
+  });
+
   it("lets another HR person approve with If-Match, and the asker only cancel", async () => {
     const { api, calls } = routedApi((c) => {
       if (c.url === "/hr/erasure-requests" && c.method === "GET") return [200, { data: [request(), request({ id: "r2", mine: true })], formerEmployees: [lata] }];

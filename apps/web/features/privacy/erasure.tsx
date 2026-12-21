@@ -20,6 +20,7 @@ import {
   listErasures,
   noteError,
   previewErasure,
+  searchFormerEmployees,
   reasonError,
   rejectErasure,
   type ErasureItem,
@@ -72,6 +73,23 @@ function AskDialog({ api, people, open, onOpenChange, onAsked }: { api: ApiClien
   const [errors, setErrors] = useState<{ employee?: string; reason?: string; sure?: string }>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<ErasurePerson[] | null>(null);
+  const [findNote, setFindNote] = useState<{ error?: string; status?: string }>({});
+  const choices = found ? [...found, ...people.filter((p) => !found.some((f) => f.id === p.id))] : people;
+
+  // Z-42b (KL-174): the list holds the latest 1,000; anyone older is found on the server.
+  async function find() {
+    const q = query.trim();
+    if (q.length < 2) return setFindNote({ error: "Type at least 2 characters." });
+    setFindNote({});
+    const r = await searchFormerEmployees(api, q);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setFindNote({ error: refusal(r) });
+    setFound(r.data.data);
+    const n = r.data.data.length;
+    setFindNote({ status: n === 0 ? "No former employee matches." : `${n} ${n === 1 ? "match" : "matches"}. Choose ${n === 1 ? "them" : "one"} below.` });
+  }
 
   async function choose(id: string) {
     setEmployeeId(id);
@@ -113,11 +131,36 @@ function AskDialog({ api, people, open, onOpenChange, onAsked }: { api: ApiClien
       problem={problem}
       onSubmit={() => void submit()}
     >
+      <div className="grid gap-1.5">
+        <div className="flex items-end gap-2">
+          <TextField
+            className="flex-1"
+            label="Find someone not listed"
+            hint="The list shows the latest 1,000. Search by employee code or name."
+            value={query}
+            maxLength={100}
+            error={findNote.error}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void find();
+              }
+            }}
+          />
+          <button type="button" className={buttonClass} onClick={() => void find()}>
+            Find
+          </button>
+        </div>
+        <p role="status" className="text-[13px] text-ac-muted">
+          {findNote.status ?? ""}
+        </p>
+      </div>
       <SelectField
         label="Former employee"
         value={employeeId}
         error={errors.employee}
-        options={[{ value: "", label: "Choose…" }, ...people.map((p) => ({ value: p.id, label: `${p.name} · ${p.employeeCode}${p.exitDate ? ` · left ${p.exitDate}` : ""}` }))]}
+        options={[{ value: "", label: "Choose…" }, ...choices.map((p) => ({ value: p.id, label: `${p.name} · ${p.employeeCode}${p.exitDate ? ` · left ${p.exitDate}` : ""}` }))]}
         onChange={(e) => void choose(e.target.value)}
       />
       {preview && (

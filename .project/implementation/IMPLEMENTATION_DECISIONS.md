@@ -7073,3 +7073,17 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
 - **Tests.**
   - `features/security/headers.test.ts`, 8 tests, red first: the policy, the storage origin rule, development only, a fresh nonce, the headers and the proxy.
   - `e2e/security-headers.spec.ts` on desktop and mobile: the header and nonce on the scripts, a fresh nonce per request, and no violation on the sign-in page, the dashboard, retention settings, documents, leave, a dialog and a theme change.
+
+## IMP-270: Z-42b, finding a former employee beyond the latest 1,000 (KL-174); DECIDED
+
+- **The gap.** The data-erasure screen listed only the latest 1,000 former employees, so an older leaver could not be chosen.
+- **Built.**
+  - **The database.** Migration 00148 adds `app.erasure_former_employees_search(q)`, a definer function with the list's check: `employees.erasure.manage` for all branches, in the caller's company only.
+    - It matches the employee code or the name, case-insensitive. `%`, `_` and `\` are taken literally.
+    - It needs 2 to 100 characters (22023 otherwise), returns at most 50, newest exits first, and only former employees.
+  - **The API.** `GET /hr/erasure/former-employees?q=` (`searchErasureFormerEmployees`, standard-read, personal, not audited, like the list).
+  - **The web.** The "New erasure request" dialog gains "Find someone not listed". The matches join the top of the choice list and are announced in a status line.
+- **Tests.**
+  - db test 113: +6 assertions (name, code, literal wildcards, the length rule, only former employees, branch scope).
+  - Go `TestFormerEmployeesAreFoundBeyondTheList`: tenancy, permission and validation.
+  - The web test "finds a former employee beyond the list".

@@ -60,6 +60,9 @@ func (x problem) VisitUpdateErasureDocumentTypesResponse(w http.ResponseWriter) 
 func (x problem) VisitConfirmRetentionTermsResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitGetErasurePreviewResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitListErasureRequestsResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitSearchErasureFormerEmployeesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitCreateErasureRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitApproveErasureRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitRejectErasureRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
@@ -647,6 +650,41 @@ func (h *Handlers) ListErasureRequests(ctx context.Context, _ api.ListErasureReq
 		return p, err
 	}
 	return api.ListErasureRequests200JSONResponse{Body: out}, nil
+}
+
+// SearchErasureFormerEmployees finds former employees beyond the latest 1,000 the list carries, by
+// employee code or name (Z-42b; KL-174). The database function checks the permission and the length.
+func (h *Handlers) SearchErasureFormerEmployees(ctx context.Context, req api.SearchErasureFormerEmployeesRequestObject) (api.SearchErasureFormerEmployeesResponseObject, error) {
+	q := strings.TrimSpace(req.Params.Q)
+	if n := utf8.RuneCountInString(q); n < 2 || n > 100 || !plainText(q) {
+		p, _, err := answer(ctx, module.Invalid("/q", "length", "Search for 2 to 100 characters."))
+		return p, err
+	}
+	out := api.ErasurePeople{Data: []api.ErasurePerson{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := module.NeedAllBranches(ctx, tx, codeErasure); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id, employee_code, name, exit_date FROM app.erasure_former_employees_search($1)`, q)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var p api.ErasurePerson
+			var exit *time.Time
+			if err := rows.Scan(&p.Id, &p.EmployeeCode, &p.Name, &exit); err != nil {
+				return err
+			}
+			p.ExitDate = dateOf(exit)
+			out.Data = append(out.Data, p)
+		}
+		return rows.Err()
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.SearchErasureFormerEmployees200JSONResponse{Body: out}, nil
 }
 
 // plainText accepts text without control or bidirectional control characters (lines allowed).
