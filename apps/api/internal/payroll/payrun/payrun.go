@@ -284,8 +284,11 @@ type Line struct {
 	PF               statutory.PFResult
 	// PFParts are the parts of a wage month whose ceiling changed in it, as this line charged them
 	// (IMP-187); nil when one ceiling covered the month. PFBase is the PF wages before the ceiling.
-	PFParts     []statutory.PFPart
-	PFBase      Paise
+	PFParts []statutory.PFPart
+	PFBase  Paise
+	// PFArrears is the part of PF the month's arrears charged (Z-28c2): PF less what the line would
+	// charge without them, for an arrear return; zero without arrears.
+	PFArrears   statutory.PFResult
 	ESIEmployee Paise
 	ESIEmployer Paise
 	PT          Paise
@@ -437,6 +440,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		add(p, p.Amount)
 	}
 	var owed, recover []Arrear
+	var arrearWages, arrearExcluded Paise // the owed arrears' PF wage parts (Z-28c2)
 	for _, a := range e.Arrears {
 		if !signedParts(a.Amount, a.Taxable, a.Wages, a.Excluded) {
 			return Line{}, fmt.Errorf("%w: arrears for %s", ErrInput, a.Period.Format("2006-01"))
@@ -450,6 +454,8 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		l.Taxable += a.Taxable
 		wages += a.Wages
 		excluded += a.Excluded
+		arrearWages += a.Wages
+		arrearExcluded += a.Excluded
 	}
 	// Z-23d (D-16 (4)): one line a month, named with its tax year, for relief on arrears.
 	for _, a := range owed {
@@ -544,6 +550,14 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	if s.PF {
 		if err := chargePF(rules, &l, s, e, period, statutory.CodeWages(wages, excluded, ExcludedShare)); err != nil {
 			return Line{}, err
+		}
+		// Z-28c2: the PF the arrears charged, as the difference from the month without them.
+		if arrearWages > 0 || arrearExcluded > 0 {
+			b := l
+			if err := chargePF(rules, &b, s, e, period, statutory.CodeWages(max(wages-arrearWages, 0), max(excluded-arrearExcluded, 0), ExcludedShare)); err != nil {
+				return Line{}, err
+			}
+			l.PFArrears = pfDifference(l.PF, b.PF)
 		}
 		statutoryItem("EPF", "Employee provident fund", l.PF.Employee)
 		if e.EPSNotMember {
@@ -743,6 +757,15 @@ func chargePF(rules *statutory.Rules, l *Line, s Settings, e Employee, period ti
 	}
 	l.PF, l.PFParts, l.PFBase = pf, parts, raw
 	return nil
+}
+
+// pfDifference is what one PF charge has above another, part by part, never below zero.
+func pfDifference(with, without statutory.PFResult) statutory.PFResult {
+	d := func(a, b Paise) Paise { return max(a-b, 0) }
+	return statutory.PFResult{Wages: d(with.Wages, without.Wages), EPSWages: d(with.EPSWages, without.EPSWages),
+		EDLIWages: d(with.EDLIWages, without.EDLIWages), EPSGovtWages: d(with.EPSGovtWages, without.EPSGovtWages),
+		Employee: d(with.Employee, without.Employee), EmployerEPF: d(with.EmployerEPF, without.EmployerEPF), EPS: d(with.EPS, without.EPS),
+		EDLI: d(with.EDLI, without.EDLI), Admin: d(with.Admin, without.Admin), Version: with.Version}
 }
 
 // monthlyPFWages are a salary's full-month PF wages: its wage components with excluded pay above half

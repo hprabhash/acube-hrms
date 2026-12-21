@@ -1194,6 +1194,24 @@ func (e DocumentType) Valid() bool {
 	}
 }
 
+// Defines values for EcrArrears.
+const (
+	InMonth  EcrArrears = "in_month"
+	Separate EcrArrears = "separate"
+)
+
+// Valid indicates whether the value is a known member of the EcrArrears enum.
+func (e EcrArrears) Valid() bool {
+	switch e {
+	case InMonth:
+		return true
+	case Separate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmailIntegrationDelivery.
 const (
 	EmailIntegrationDeliveryConsole EmailIntegrationDelivery = "console"
@@ -4379,6 +4397,7 @@ func (e StatutoryDueCode) Valid() bool {
 
 // Defines values for StatutoryFileKind.
 const (
+	ArrearEcr    StatutoryFileKind = "arrear_ecr"
 	Ecr          StatutoryFileKind = "ecr"
 	EsiRegister  StatutoryFileKind = "esi_register"
 	EsiUpload    StatutoryFileKind = "esi_upload"
@@ -4389,6 +4408,8 @@ const (
 // Valid indicates whether the value is a known member of the StatutoryFileKind enum.
 func (e StatutoryFileKind) Valid() bool {
 	switch e {
+	case ArrearEcr:
+		return true
 	case Ecr:
 		return true
 	case EsiRegister:
@@ -4427,6 +4448,7 @@ func (e StatutoryFileMediaType) Valid() bool {
 
 // Defines values for StatutoryFormatKey.
 const (
+	EpfoArrearEcr20  StatutoryFormatKey = "epfo_arrear_ecr_2_0"
 	EpfoEcr20        StatutoryFormatKey = "epfo_ecr_2_0"
 	EsicMcUploadV1   StatutoryFormatKey = "esic_mc_upload_v1"
 	EsicMonthlyV1    StatutoryFormatKey = "esic_monthly_v1"
@@ -4437,6 +4459,8 @@ const (
 // Valid indicates whether the value is a known member of the StatutoryFormatKey enum.
 func (e StatutoryFormatKey) Valid() bool {
 	switch e {
+	case EpfoArrearEcr20:
+		return true
 	case EpfoEcr20:
 		return true
 	case EsicMcUploadV1:
@@ -7671,6 +7695,9 @@ type DownloadLink struct {
 	// Url Short-lived pre-signed URL. Treat as a secret; do not log.
 	Url string `json:"url"`
 }
+
+// EcrArrears Where the ECR carries the PF on salary arrears (Z-28c2): in_month, in the month's return (the default, as before), or separate, in the run's arrear return (EPFO's Arrear file of 8 fields, filed with the date of disbursement in the month the arrears are paid; EPFO Introduction ECR 2.0, P), the month's return then leaving out the PF the arrears charged. Provisional.
+type EcrArrears string
 
 // EmailIntegration defines model for EmailIntegration.
 type EmailIntegration struct {
@@ -14300,6 +14327,9 @@ type StatutoryFormatTag string
 
 // StatutoryOutputSettings How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An approved run's outputs keep the version in force at its approval. Provisional; CA to confirm.
 type StatutoryOutputSettings struct {
+	// EcrArrears Where the ECR carries the PF on salary arrears (Z-28c2): in_month, in the month's return (the default, as before), or separate, in the run's arrear return (EPFO's Arrear file of 8 fields, filed with the date of disbursement in the month the arrears are paid; EPFO Introduction ECR 2.0, P), the month's return then leaving out the PF the arrears charged. Provisional.
+	EcrArrears EcrArrears `json:"ecrArrears"`
+
 	// EcrNcpRounding How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
 	EcrNcpRounding NcpRounding `json:"ecrNcpRounding"`
 
@@ -14334,6 +14364,9 @@ type StatutoryOutputSettings struct {
 
 // StatutoryOutputSettingsPut Each value but ecrNcpRounding may be omitted to keep it.
 type StatutoryOutputSettingsPut struct {
+	// EcrArrears Where the ECR carries the PF on salary arrears (Z-28c2): in_month, in the month's return (the default, as before), or separate, in the run's arrear return (EPFO's Arrear file of 8 fields, filed with the date of disbursement in the month the arrears are paid; EPFO Introduction ECR 2.0, P), the month's return then leaving out the PF the arrears charged. Provisional.
+	EcrArrears *EcrArrears `json:"ecrArrears,omitempty"`
+
 	// EcrNcpRounding How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5).
 	EcrNcpRounding     NcpRounding         `json:"ecrNcpRounding"`
 	EpsAgeLimit        *int                `json:"epsAgeLimit,omitempty"`
@@ -19485,6 +19518,9 @@ type ServerInterface interface {
 	// ApprovePayrollRun Approve a payroll run
 	// (POST /payroll/runs/{runId}/approve)
 	ApprovePayrollRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ExportPayrollArrearEcr The EPF arrear return of a payroll run
+	// (POST /payroll/runs/{runId}/arrear-ecr)
+	ExportPayrollArrearEcr(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// ExportPayrollBankAdvice Export the bank advice of a payroll run
 	// (POST /payroll/runs/{runId}/bank-advice)
 	ExportPayrollBankAdvice(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
@@ -22070,6 +22106,12 @@ func (_ Unimplemented) GetPayrollRun(w http.ResponseWriter, r *http.Request, run
 // ApprovePayrollRun Approve a payroll run
 // (POST /payroll/runs/{runId}/approve)
 func (_ Unimplemented) ApprovePayrollRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollArrearEcr The EPF arrear return of a payroll run
+// (POST /payroll/runs/{runId}/arrear-ecr)
+func (_ Unimplemented) ExportPayrollArrearEcr(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -34308,6 +34350,32 @@ func (siw *ServerInterfaceWrapper) ApprovePayrollRun(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ExportPayrollArrearEcr operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollArrearEcr(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollArrearEcr(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportPayrollBankAdvice operation middleware
 func (siw *ServerInterfaceWrapper) ExportPayrollBankAdvice(w http.ResponseWriter, r *http.Request) {
 
@@ -40788,6 +40856,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/ecr", wrapper.ExportPayrollEcr)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/arrear-ecr", wrapper.ExportPayrollArrearEcr)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/esi-upload", wrapper.ExportPayrollEsiUpload)
@@ -113934,6 +114005,248 @@ func (response ApprovePayrollRundefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ExportPayrollArrearEcrRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+}
+
+type ExportPayrollArrearEcrResponseObject interface {
+	VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollArrearEcr200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollArrearEcr200JSONResponse struct {
+	Body    StatutoryFile
+	Headers ExportPayrollArrearEcr200ResponseHeaders
+}
+
+func (response ExportPayrollArrearEcr200JSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcr401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollArrearEcr401ApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcr403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollArrearEcr403ApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcr404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollArrearEcr404ApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcr409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollArrearEcr409ApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcr422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollArrearEcr422ApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcr429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollArrearEcr429ApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollArrearEcrdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollArrearEcrdefaultApplicationProblemPlusJSONResponse) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportPayrollBankAdviceRequestObject struct {
 	RunId openapi_types.UUID `json:"runId"`
 }
@@ -149374,6 +149687,9 @@ type StrictServerInterface interface {
 	// ApprovePayrollRun Approve a payroll run
 	// (POST /payroll/runs/{runId}/approve)
 	ApprovePayrollRun(ctx context.Context, request ApprovePayrollRunRequestObject) (ApprovePayrollRunResponseObject, error)
+	// ExportPayrollArrearEcr The EPF arrear return of a payroll run
+	// (POST /payroll/runs/{runId}/arrear-ecr)
+	ExportPayrollArrearEcr(ctx context.Context, request ExportPayrollArrearEcrRequestObject) (ExportPayrollArrearEcrResponseObject, error)
 	// ExportPayrollBankAdvice Export the bank advice of a payroll run
 	// (POST /payroll/runs/{runId}/bank-advice)
 	ExportPayrollBankAdvice(ctx context.Context, request ExportPayrollBankAdviceRequestObject) (ExportPayrollBankAdviceResponseObject, error)
@@ -159871,6 +160187,32 @@ func (sh *strictHandler) ApprovePayrollRun(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApprovePayrollRunResponseObject); ok {
 		if err := validResponse.VisitApprovePayrollRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollArrearEcr operation middleware
+func (sh *strictHandler) ExportPayrollArrearEcr(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request ExportPayrollArrearEcrRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollArrearEcr(ctx, request.(ExportPayrollArrearEcrRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollArrearEcr")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollArrearEcrResponseObject); ok {
+		if err := validResponse.VisitExportPayrollArrearEcrResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

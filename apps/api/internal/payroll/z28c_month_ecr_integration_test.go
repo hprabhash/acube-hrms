@@ -21,7 +21,9 @@ func TestOneECRForAWageMonthAcrossItsRuns(t *testing.T) {
 	e.Grant(e.User(apitest.TenantA, "uan@tenant-a.example", "Numbers person"), "employees.bank.manage")
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/employees/"+asha+"/statutory-numbers", e.SignIn("uan@tenant-a.example"),
 		map[string]any{"uan": "100100100101", "esiIpNumber": nil}), 200, "Asha's UAN")
-	month := func() *httptest.ResponseRecorder { return e.Do(http.MethodPost, "/api/v1/payroll/ecr-months/2026-11", pay, nil) }
+	month := func() *httptest.ResponseRecorder {
+		return e.Do(http.MethodPost, "/api/v1/payroll/ecr-months/2026-11", pay, nil)
+	}
 	problem(t, month(), 409, "not_approved")
 	problem(t, e.Do(http.MethodPost, "/api/v1/payroll/ecr-months/2026-13", pay, nil), 422, "format")
 

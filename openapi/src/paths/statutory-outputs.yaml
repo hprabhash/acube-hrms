@@ -91,6 +91,7 @@ _file: &file
   settingsVersion: 1
 _settings: &settings
   ecrNcpRounding: up
+  ecrArrears: in_month
   epsAgeLimit: 58
   epsNewMemberCutoff: "2014-09-01"
   ptStatementFrequency: by_amount
@@ -141,6 +142,43 @@ run-ecr:
       <<: *guarded
       "200":
         description: The ECR file.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/statutory-outputs.yaml#/StatutoryFile"
+            example: *file
+      "404": *r404
+      "409": *r409
+      "422": *r422
+run-arrear-ecr:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollArrearEcr
+    tags: [Payroll]
+    summary: The EPF arrear return of a payroll run
+    description: >-
+      The run's arrear return (Z-28c2; EPFO Introduction ECR 2.0, P): for each member whose salary
+      arrears charged PF in the run, UAN, name, arrear EPF, EPS and EDLI wages, the employee's share,
+      the employer's EPF share and the EPS contribution, in that order; #~# between fields, whole
+      rupees, no header. The figures are the PF the run charged on the arrears (the PF with them less
+      the PF without them), not a recomputation of each earlier month. Only when the settings in force
+      at the run's approval file arrears separately (ecrArrears separate; else 409 arrears_in_month,
+      as the month's return already carries them), and for an approved or paid run only (409
+      not_approved). A member without a UAN is left out and named; a line computed before arrears were
+      kept apart has none. Upload it with the file type Arrear and the date of disbursement. Marked
+      "Verify before filing"; the format is provisional. Otherwise as exportPayrollEcr: the same
+      permissions, export limits and private file; audited as payroll_run.ecr_exported with the format.
+    security: *unsafe
+    x-acube-authorization: *export
+    x-acube-rate-limit: export
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.ecr_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The arrear return.
         headers: *requestId
         content:
           application/json:

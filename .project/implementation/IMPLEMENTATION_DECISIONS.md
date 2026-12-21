@@ -7460,3 +7460,31 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go unit TestMergeMembersIsOneLinePerMember (red: undefined).
   - Integration TestOneECRForAWageMonthAcrossItsRuns, seen red with the merge replaced by the first run.
   - vitest "makes one ECR for a month's approved runs" (red, then green).
+
+## IMP-289: Z-28c2, EPFO's arrear return; DECIDED
+
+- **Owner decisions D-10 and D-15; KL-154.** Research: `STATUTORY_RESEARCH_2026-12-21_ECR.md` section 1.
+  - EPFO's arrear file has 8 fields: UAN, name, arrear EPF, EPS and EDLI wages, the employee's share, the employer's share and the pension contribution (P).
+  - It is uploaded with the file type Arrear and the date of disbursement, and is due in the month the arrears are paid (P).
+  - The #~# separator and the missing header are S.
+- **What the engine keeps.** A line computed with arrears keeps the PF they charged, `payroll_run_lines.pf_arrears` (migration 00162).
+  - This is the PF with the arrears less the PF without them, under the same ceiling and the same earlier runs.
+  - Nothing is recomputed per earlier month: under IMP-193 and D-10 the arrears count in the month that pays them.
+  - Arrears that add no PF (wages already at the ceiling) keep nothing.
+- **The setting.** `statutory_output_settings.ecr_arrears` takes `in_month` (the default, as before) or `separate`.
+  - It is versioned with the area, and a run keeps the version of its approval.
+  - With `separate`, the run's ECR and the month's ECR leave the arrears' PF out (`filings.WithoutArrears`; gross stays as paid).
+  - `POST /payroll/runs/{runId}/arrear-ecr` writes the arrear return. With `in_month` it is refused with 409 `arrears_in_month`.
+  - A member without a UAN is left out and named in a warning. Audit: `payroll_run.ecr_exported`, with the format `epfo_arrear_ecr_2_0`.
+- **Screens.**
+  - Statutory filings: "EPF arrear return" for monthly runs.
+  - Statutory output settings: "ECR: salary arrears", in the month's ECR or in a separate arrear return.
+  - The new format is listed for the adviser's confirmation, so there are now six formats.
+- **Not in it.** A line computed before 00162 has no split, so its arrear return lists no one. A run approved under `separate` was computed after 00162 unless it was computed before the migration and approved after it; that case is not handled. KL-162's correction of EPS charged in past months is EPFO's correction process, not this return.
+- **Tests.**
+  - Engine: TestThePFOnArrearsIsKeptApart (red: no field).
+  - filings: TestTheArrearReturn (red: undefined).
+  - db test 182 (red before 00162).
+  - Integration: TestTheArrearReturnCarriesThePFOnArrears, seen red with the month's return keeping the arrears.
+  - vitest: four tests, red first.
+  - Two format-count assertions changed from 5 to 6, each with a comment.

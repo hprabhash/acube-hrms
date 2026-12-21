@@ -5987,6 +5987,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/arrear-ecr": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * The EPF arrear return of a payroll run
+         * @description The run's arrear return (Z-28c2; EPFO Introduction ECR 2.0, P): for each member whose salary arrears charged PF in the run, UAN, name, arrear EPF, EPS and EDLI wages, the employee's share, the employer's EPF share and the EPS contribution, in that order; #~# between fields, whole rupees, no header. The figures are the PF the run charged on the arrears (the PF with them less the PF without them), not a recomputation of each earlier month. Only when the settings in force at the run's approval file arrears separately (ecrArrears separate; else 409 arrears_in_month, as the month's return already carries them), and for an approved or paid run only (409 not_approved). A member without a UAN is left out and named; a line computed before arrears were kept apart has none. Upload it with the file type Arrear and the date of disbursement. Marked "Verify before filing"; the format is provisional. Otherwise as exportPayrollEcr: the same permissions, export limits and private file; audited as payroll_run.ecr_exported with the format.
+         */
+        readonly post: operations["exportPayrollArrearEcr"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs/{runId}/bank-advice": {
         readonly parameters: {
             readonly query?: never;
@@ -6675,7 +6697,7 @@ export type paths = {
             readonly header?: never;
             readonly path: {
                 /** @description The format's key, as the statutory output settings list it. */
-                readonly format: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+                readonly format: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
             };
             readonly cookie?: never;
         };
@@ -10735,6 +10757,11 @@ export type components = {
              */
             readonly url: string;
         };
+        /**
+         * @description Where the ECR carries the PF on salary arrears (Z-28c2): in_month, in the month's return (the default, as before), or separate, in the run's arrear return (EPFO's Arrear file of 8 fields, filed with the date of disbursement in the month the arrears are paid; EPFO Introduction ECR 2.0, P), the month's return then leaving out the PF the arrears charged. Provisional.
+         * @enum {string}
+         */
+        readonly EcrArrears: "in_month" | "separate";
         readonly EmailIntegration: {
             /** @description The window of the delivery counts, in days (7). */
             readonly days: number;
@@ -15747,7 +15774,7 @@ export type components = {
             /** @description The company's legal details as of the run's approval (IMP-174); null fields print as "Not set". */
             readonly issuer: components["schemas"]["LegalDetailsOnDocument"];
             /** @enum {string} */
-            readonly kind: "ecr" | "esi_upload" | "esi_register" | "pt_register" | "form130_draft";
+            readonly kind: "ecr" | "arrear_ecr" | "esi_upload" | "esi_register" | "pt_register" | "form130_draft";
             /** @enum {string} */
             readonly mediaType: "text/plain" | "text/csv" | "application/pdf";
             /** @description "Verify before filing" and why. */
@@ -15766,7 +15793,7 @@ export type components = {
             /** @description Who confirmed the format for the company and when; null while it awaits the adviser. */
             readonly confirmation: components["schemas"]["StatutoryRuleConfirmation"] | null;
             /** @enum {string} */
-            readonly key: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+            readonly key: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
             readonly name: string;
             /** @description True until the company's payroll adviser confirms the format (D-10): owner-approved, awaiting adviser confirmation. */
             readonly provisional: boolean;
@@ -15781,6 +15808,7 @@ export type components = {
         };
         /** @description How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An approved run's outputs keep the version in force at its approval. Provisional; CA to confirm. */
         readonly StatutoryOutputSettings: {
+            readonly ecrArrears: components["schemas"]["EcrArrears"];
             readonly ecrNcpRounding: components["schemas"]["NcpRounding"];
             /** @description The age from which no EPS contribution is made (IMP-191): from the wage month whose first day is on or after the birthday, the whole employer share goes to EPF. 58 by default (the EPS paragraph not read; EPFO circular of 26 Sep 2025, secondary extracts). Deferred pension is not offered. Provisional. */
             readonly epsAgeLimit: number;
@@ -15809,6 +15837,7 @@ export type components = {
         };
         /** @description Each value but ecrNcpRounding may be omitted to keep it. */
         readonly StatutoryOutputSettingsPut: {
+            readonly ecrArrears?: components["schemas"]["EcrArrears"];
             readonly ecrNcpRounding: components["schemas"]["NcpRounding"];
             readonly epsAgeLimit?: number;
             /** Format: date */
@@ -40030,6 +40059,85 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly exportPayrollArrearEcr: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The arrear return. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "ecr",
+                     *       "fileName": "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
+                     *       "mediaType": "text/plain",
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "expiresAt": "2026-12-01T09:00:00Z",
+                     *       "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+                     *       "format": {
+                     *         "key": "epfo_ecr_2_0",
+                     *         "name": "EPFO ECR 2.0, regular return, member lines",
+                     *         "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+                     *         "tag": "C",
+                     *         "provisional": true,
+                     *         "unverified": [
+                     *           "the #~# separator and no header line (official file-structure PDF not reachable)"
+                     *         ],
+                     *         "confirmation": null
+                     *       },
+                     *       "rows": 1,
+                     *       "warnings": [
+                     *         {
+                     *           "code": "uan_missing",
+                     *           "employeeCode": "E003",
+                     *           "message": "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again."
+                     *         }
+                     *       ],
+                     *       "totals": {
+                     *         "gross": "60000.00",
+                     *         "epfWages": "25000.00",
+                     *         "eeShare": "3000.00",
+                     *         "epsGovtWages": "15000.00"
+                     *       },
+                     *       "issuer": {
+                     *         "legalName": "Fictional Example Technologies Private Limited",
+                     *         "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+                     *         "pan": "AAACF1234E",
+                     *         "tan": "BLRF12345E",
+                     *         "gstin": null,
+                     *         "epfEstablishmentCode": "KNBNG0012345000",
+                     *         "esiEmployerCode": null,
+                     *         "ptRegistration": null,
+                     *         "lwfRegistration": null,
+                     *         "shopsActRegistration": null
+                     *       },
+                     *       "settingsVersion": 1
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["StatutoryFile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly exportPayrollBankAdvice: {
         readonly parameters: {
             readonly query?: never;
@@ -43234,7 +43342,7 @@ export interface operations {
             };
             readonly path: {
                 /** @description The format's key, as the statutory output settings list it. */
-                readonly format: "epfo_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
+                readonly format: "epfo_ecr_2_0" | "epfo_arrear_ecr_2_0" | "esic_mc_upload_v1" | "esic_monthly_v1" | "ka_pt_monthly_v1" | "form130_bc_draft_v1";
             };
             readonly cookie?: never;
         };
@@ -43294,6 +43402,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "ecrNcpRounding": "up",
+                     *       "ecrArrears": "in_month",
                      *       "epsAgeLimit": 58,
                      *       "epsNewMemberCutoff": "2014-09-01",
                      *       "ptStatementFrequency": "by_amount",
@@ -43359,6 +43468,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "ecrNcpRounding": "down",
+                     *       "ecrArrears": "in_month",
                      *       "epsAgeLimit": 58,
                      *       "epsNewMemberCutoff": "2014-09-01",
                      *       "ptStatementFrequency": "by_amount",

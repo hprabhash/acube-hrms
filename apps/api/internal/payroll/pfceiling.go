@@ -160,3 +160,15 @@ func ceilingParts(parts []statutory.PFPart) (*string, error) {
 	s := string(b)
 	return &s, nil
 }
+
+// pfArrearsJSON is a line's pf_arrears (Z-28c2, migration 00162): the PF its arrears charged, or nil
+// when they charged none (or there were none). Built from figures only.
+func pfArrearsJSON(_ statutory.PFResult, a statutory.PFResult) *string {
+	if a.Wages == 0 && a.Employee == 0 && a.EmployerEPF == 0 && a.EPS == 0 {
+		return nil
+	}
+	b, _ := json.Marshal(map[string]string{"wages": a.Wages.String(), "eps_wages": a.EPSWages.String(), "edli_wages": a.EDLIWages.String(),
+		"employee": a.Employee.String(), "eps": a.EPS.String(), "employer_epf": a.EmployerEPF.String()})
+	s := string(b)
+	return &s
+}

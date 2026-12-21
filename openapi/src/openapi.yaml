@@ -713,6 +713,8 @@ paths:
     $ref: paths/statutory-outputs.yaml#/month-ecr
   /payroll/runs/{runId}/ecr:
     $ref: paths/statutory-outputs.yaml#/run-ecr
+  /payroll/runs/{runId}/arrear-ecr:
+    $ref: paths/statutory-outputs.yaml#/run-arrear-ecr
   /payroll/runs/{runId}/esi-upload:
     $ref: paths/statutory-outputs.yaml#/run-esi-upload
   /payroll/runs/{runId}/esi-register:

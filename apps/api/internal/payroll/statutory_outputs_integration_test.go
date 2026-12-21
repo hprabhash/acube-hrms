@@ -204,7 +204,8 @@ func TestStatutoryOutputs(t *testing.T) {
 	// The settings: run readers read them; the settings holder changes them, with If-Match.
 	w := e.Do(http.MethodGet, "/api/v1/payroll/statutory-output-settings", fin, nil)
 	cur := apitest.JSON[outputSettings](t, w, 200)
-	if cur.EcrNcpRounding != "up" || !cur.Provisional || len(cur.Formats) != 5 || !strings.Contains(cur.Source, "Owner decision 2026-12-16") || w.Header().Get("ETag") == "" {
+	// Six formats since Z-28c2 added EPFO's arrear return (five before).
+	if cur.EcrNcpRounding != "up" || !cur.Provisional || len(cur.Formats) != 6 || !strings.Contains(cur.Source, "Owner decision 2026-12-16") || w.Header().Get("ETag") == "" {
 		t.Fatalf("settings: %+v", cur)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/statutory-output-settings", a, nil), 403, "an employee")

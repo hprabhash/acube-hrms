@@ -112,6 +112,14 @@ type Member struct {
 	ExitRow bool
 	// NoSalary: the run had no salary for this person (nothing paid).
 	NoSalary bool
+	// Arrears is the part of the line's PF its arrears charged (Z-28c2), nil without arrears or on a
+	// line computed before it was kept.
+	Arrears *ArrearPF
+}
+
+// ArrearPF is the PF a line's arrears charged (migration 00162).
+type ArrearPF struct {
+	Wages, EPSWages, EDLIWages, Employee, EPS, EmployerEPF statutory.Paise
 }
 
 // Warning names a person left out of an output, or a detail to fix before filing.

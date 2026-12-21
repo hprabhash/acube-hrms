@@ -47,6 +47,20 @@ func MergeMembers(runs ...[]Member) []Member {
 			if x.UAN == "" {
 				x.UAN = m.UAN
 			}
+			// Z-28c2: arrears' PF from any run of the month (only monthly runs pay arrears).
+			if m.Arrears != nil {
+				a := ArrearPF{}
+				if x.Arrears != nil {
+					a = *x.Arrears
+				}
+				a.Wages += m.Arrears.Wages
+				a.EPSWages += m.Arrears.EPSWages
+				a.EDLIWages += m.Arrears.EDLIWages
+				a.Employee += m.Arrears.Employee
+				a.EPS += m.Arrears.EPS
+				a.EmployerEPF += m.Arrears.EmployerEPF
+				x.Arrears = &a
+			}
 			if x.ESIIP == "" {
 				x.ESIIP = m.ESIIP
 			}

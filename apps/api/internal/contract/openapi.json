@@ -42547,6 +42547,128 @@
     }
    }
   },
+  "/payroll/runs/{runId}/arrear-ecr": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "exportPayrollArrearEcr",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "The EPF arrear return of a payroll run",
+    "description": "The run's arrear return (Z-28c2; EPFO Introduction ECR 2.0, P): for each member whose salary arrears charged PF in the run, UAN, name, arrear EPF, EPS and EDLI wages, the employee's share, the employer's EPF share and the EPS contribution, in that order; #~# between fields, whole rupees, no header. The figures are the PF the run charged on the arrears (the PF with them less the PF without them), not a recomputation of each earlier month. Only when the settings in force at the run's approval file arrears separately (ecrArrears separate; else 409 arrears_in_month, as the month's return already carries them), and for an approved or paid run only (409 not_approved). A member without a UAN is left out and named; a line computed before arrears were kept apart has none. Upload it with the file type Arrear and the date of disbursement. Marked \"Verify before filing\"; the format is provisional. Otherwise as exportPayrollEcr: the same permissions, export limits and private file; audited as payroll_run.ecr_exported with the format.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.filings.export",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (the outputs carry every employee's pay and numbers); also payroll.runs.manage."
+    },
+    "x-acube-rate-limit": "export",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_run.ecr_exported",
+    "responses": {
+     "200": {
+      "description": "The arrear return.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StatutoryFile"
+        },
+        "example": {
+         "kind": "ecr",
+         "fileName": "ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt",
+         "mediaType": "text/plain",
+         "exportId": "00000000-0000-7000-8000-0000000000cf",
+         "fileId": "00000000-0000-7000-8000-0000000000d3",
+         "expiresAt": "2026-12-01T09:00:00Z",
+         "notice": "Verify before filing. A provisional draft prepared from the approved payroll run: check every figure and the format with your CA before filing or uploading. Not a compliance claim.",
+         "format": {
+          "key": "epfo_ecr_2_0",
+          "name": "EPFO ECR 2.0, regular return, member lines",
+          "source": "EPFO, Introduction: Electronic Challan cum Return Version II",
+          "tag": "C",
+          "provisional": true,
+          "unverified": [
+           "the #~# separator and no header line (official file-structure PDF not reachable)"
+          ],
+          "confirmation": null
+         },
+         "rows": 1,
+         "warnings": [
+          {
+           "code": "uan_missing",
+           "employeeCode": "E003",
+           "message": "Chitra Menon has no UAN recorded, so they are not in the file. Record it on their profile and export again."
+          }
+         ],
+         "totals": {
+          "gross": "60000.00",
+          "epfWages": "25000.00",
+          "eeShare": "3000.00",
+          "epsGovtWages": "15000.00"
+         },
+         "issuer": {
+          "legalName": "Fictional Example Technologies Private Limited",
+          "registeredAddress": "No. 1, Example Road\nBengaluru 560038",
+          "pan": "AAACF1234E",
+          "tan": "BLRF12345E",
+          "gstin": null,
+          "epfEstablishmentCode": "KNBNG0012345000",
+          "esiEmployerCode": null,
+          "ptRegistration": null,
+          "lwfRegistration": null,
+          "shopsActRegistration": null
+         },
+         "settingsVersion": 1
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/runs/{runId}/esi-upload": {
    "parameters": [
     {
@@ -43072,6 +43194,7 @@
         },
         "example": {
          "ecrNcpRounding": "up",
+         "ecrArrears": "in_month",
          "epsAgeLimit": 58,
          "epsNewMemberCutoff": "2014-09-01",
          "ptStatementFrequency": "by_amount",
@@ -43171,6 +43294,7 @@
         },
         "example": {
          "ecrNcpRounding": "down",
+         "ecrArrears": "in_month",
          "epsAgeLimit": 58,
          "epsNewMemberCutoff": "2014-09-01",
          "ptStatementFrequency": "by_amount",
@@ -43560,6 +43684,7 @@
       "type": "string",
       "enum": [
        "epfo_ecr_2_0",
+       "epfo_arrear_ecr_2_0",
        "esic_mc_upload_v1",
        "esic_monthly_v1",
        "ka_pt_monthly_v1",
@@ -75624,6 +75749,7 @@
       "type": "string",
       "enum": [
        "epfo_ecr_2_0",
+       "epfo_arrear_ecr_2_0",
        "esic_mc_upload_v1",
        "esic_monthly_v1",
        "ka_pt_monthly_v1",
@@ -75716,6 +75842,7 @@
       "type": "string",
       "enum": [
        "ecr",
+       "arrear_ecr",
        "esi_upload",
        "esi_register",
        "pt_register",
@@ -75805,6 +75932,14 @@
     ],
     "description": "How half a day of loss of pay becomes whole NCP days on the ECR, which takes whole days only. Up is the owner's decision (F5)."
    },
+   "EcrArrears": {
+    "type": "string",
+    "enum": [
+     "in_month",
+     "separate"
+    ],
+    "description": "Where the ECR carries the PF on salary arrears (Z-28c2): in_month, in the month's return (the default, as before), or separate, in the run's arrear return (EPFO's Arrear file of 8 fields, filed with the date of disbursement in the month the arrears are paid; EPFO Introduction ECR 2.0, P), the month's return then leaving out the PF the arrears charged. Provisional."
+   },
    "PtStatementFrequency": {
     "type": "string",
     "enum": [
@@ -75819,6 +75954,7 @@
     "description": "How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An approved run's outputs keep the version in force at its approval. Provisional; CA to confirm.",
     "required": [
      "ecrNcpRounding",
+     "ecrArrears",
      "epsAgeLimit",
      "epsNewMemberCutoff",
      "ptStatementFrequency",
@@ -75833,6 +75969,9 @@
     "properties": {
      "ecrNcpRounding": {
       "$ref": "#/components/schemas/NcpRounding"
+     },
+     "ecrArrears": {
+      "$ref": "#/components/schemas/EcrArrears"
      },
      "pfWageCeiling": {
       "$ref": "#/components/schemas/Rupees",
@@ -75891,6 +76030,9 @@
     "properties": {
      "ecrNcpRounding": {
       "$ref": "#/components/schemas/NcpRounding"
+     },
+     "ecrArrears": {
+      "$ref": "#/components/schemas/EcrArrears"
      },
      "epsAgeLimit": {
       "type": "integer",

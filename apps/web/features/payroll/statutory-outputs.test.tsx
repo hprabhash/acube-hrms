@@ -86,12 +86,17 @@ describe("statutory output rules", () => {
     expect(outputRefusal("export_running")).toBe("Another export is running in your company. Try again when it finishes.");
     expect(outputRefusal("export_limit")).toBe("You have reached today's export limit. Try again tomorrow.");
     expect(outputRefusal("something_else")).toBe("");
+    // Z-28c2: the run's month return carries its arrears.
+    expect(outputRefusal("arrears_in_month")).toBe(
+      "This run's ECR carries its arrears, as the settings at its approval said, so there is no separate arrear return. File the run's ECR.",
+    );
   });
 
   it("says what was saved", () => {
     expect(savedLine(file() as never)).toBe("ECR saved as ECR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
     expect(savedLine(file({ kind: "esi_register", fileName: "ESI.csv", rows: 3 }) as never)).toBe("ESI contribution register saved as ESI.csv: 3 employees.");
     expect(savedLine(file({ kind: "esi_upload", fileName: "ESI_upload.csv", rows: 1 }) as never)).toBe("ESI upload saved as ESI_upload.csv: 1 insured person.");
+    expect(savedLine(file({ kind: "arrear_ecr", fileName: "ECR_ARREAR.txt", rows: 2 }) as never)).toBe("EPF arrear return saved as ECR_ARREAR.txt: 2 members.");
   });
 
   // IMP-191 (F2): Form No. 130 is drafted from tax year 2026-27 only.
@@ -173,6 +178,21 @@ describe("StatutoryFilings", () => {
     await user.click(await screen.findByRole("button", { name: "PT register for October 2026 (download)" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/Nothing was saved\. Statutory files are made from approved payroll runs only/);
     expect(saved.files).toHaveLength(0);
+  });
+
+  // Z-28c2 (KL-154): a monthly run's arrear return; off-cycle runs pay no arrears.
+  it("makes a monthly run's arrear return", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server((c) =>
+      c.url === "/payroll/runs/r-nov/arrear-ecr" ? [200, file({ kind: "arrear_ecr", fileName: "ECR_ARREAR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt" })] : undefined,
+    );
+    render(<StatutoryFilings api={api} today="2026-12-17" canExport openUrl={openUrl} />);
+    const table = await screen.findByRole("table", { name: "Approved payroll runs" });
+    expect(within(table).queryByRole("button", { name: "EPF arrear return for Diwali bonus · November 2026 (download)" })).toBeNull();
+    await user.click(within(table).getByRole("button", { name: "EPF arrear return for November 2026 (download)" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/runs/r-nov/arrear-ecr")).toHaveLength(1));
+    const result = await screen.findByRole("region", { name: "Last file" });
+    expect(result.textContent).toContain("EPF arrear return saved as ECR_ARREAR_2026-11_KNBNG0012345000_VERIFY-BEFORE-FILING.txt: 1 member.");
   });
 
   // Z-28c1 (KL-154): one ECR for a wage month across its approved runs.
@@ -330,6 +350,7 @@ describe("StatutoryFilings", () => {
 
 const settings = (over: Record<string, unknown> = {}) => ({
   ecrNcpRounding: "up",
+  ecrArrears: "in_month",
   epsAgeLimit: 58,
   epsNewMemberCutoff: "2014-09-01",
   ptStatementFrequency: "by_amount",
@@ -376,6 +397,29 @@ describe("StatutoryOutputSettingsForm", () => {
       ptStatementFrequency: "by_amount",
       ptQuarterlyThreshold: "5000.00",
     });
+  });
+
+  // Z-28c2: where the ECR carries arrears; sent only when changed (omitted keeps it).
+  it("files arrears in a separate arrear return when chosen", async () => {
+    let put: Call | undefined;
+    const { api } = routedApi((c) => {
+      if (c.url === "/payroll/statutory-output-settings" && c.method === "PUT") {
+        put = c;
+        return [200, settings({ ecrArrears: "separate", source: "Company setting", version: '"2"' })];
+      }
+      if (c.url === "/payroll/statutory-output-settings") return [200, settings(put ? { ecrArrears: "separate" } : {})];
+      if (c.url === "/policy-settings") return [200, area()];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<StatutoryOutputSettingsForm api={api} canManage />);
+    const inMonth = (await screen.findByLabelText(/In the month's ECR/)) as HTMLInputElement;
+    expect(inMonth.checked).toBe(true);
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(screen.getByLabelText(/In a separate arrear return/));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/runs approved from now on/);
+    expect(put?.body).toMatchObject({ ecrNcpRounding: "up", ecrArrears: "separate" });
   });
 
   it("is read-only while an org admin's lock holds, and for run readers", async () => {

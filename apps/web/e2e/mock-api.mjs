@@ -3068,6 +3068,7 @@ Object.assign(LISTS, {
   // wage ceiling and its date (S.O. 5109(E), provisional).
   "/api/v1/payroll/statutory-output-settings": {
     ecrNcpRounding: "up",
+    ecrArrears: "in_month",
     epsAgeLimit: 58,
     epsNewMemberCutoff: "2014-09-01",
     ptStatementFrequency: "by_amount",

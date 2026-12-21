@@ -45,6 +45,7 @@ func (x problem) VisitExportPayrollEsiRegisterResponse(w http.ResponseWriter) er
 }
 func (x problem) VisitExportPayrollPtRegisterResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitExportPayrollMonthEcrResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitExportPayrollArrearEcrResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitExportPayrollForm130DraftResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -72,7 +73,7 @@ func issuer(d legaldetails.Details) filings.Issuer {
 }
 
 // allFormats are the statutory files the product writes, in the order the screens list them.
-var allFormats = []filings.Format{filings.ECRFormat, filings.ESIUploadFormat, filings.ESIFormat, filings.PTFormat, filings.Form130Format}
+var allFormats = []filings.Format{filings.ECRFormat, filings.ArrearECRFormat, filings.ESIUploadFormat, filings.ESIFormat, filings.PTFormat, filings.Form130Format}
 
 // formatConfirmations are the bound company's adviser confirmations of the file formats (KL-153,
 // D-10), by format key.
@@ -161,6 +162,7 @@ func withExport(details map[string]string, m exports.Made) map[string]string {
 // 00087 has no professional tax statement keys: the defaults apply (IMP-191, P1).
 type outputSettings struct {
 	Rounding    string       `json:"ecr_ncp_rounding"`
+	Arrears     string       `json:"ecr_arrears"` // Z-28c2; empty in a version recorded before 00162 (in_month)
 	PTFrequency string       `json:"pt_statement_frequency"`
 	PTThreshold *json.Number `json:"pt_quarterly_threshold"`
 	Version     int          `json:"version"`
@@ -172,6 +174,18 @@ const (
 	defaultPTFrequency = filings.PTByAmount
 	defaultPTThreshold = "5000.00"
 )
+
+// arrearsApart is whether the run's arrears are filed in an arrear return of their own (Z-28c2).
+func (s outputSettings) arrearsApart() bool { return s.Arrears == "separate" }
+
+// ecrMembers are the members as the month's return carries them: without the arrears' PF when the
+// arrears are filed apart (Z-28c2).
+func (s outputSettings) ecrMembers(m []filings.Member) []filings.Member {
+	if s.arrearsApart() {
+		return filings.WithoutArrears(m)
+	}
+	return m
+}
 
 // ptStatement is the run's professional tax statement setting, with the defaults for an older version.
 func (s outputSettings) ptStatement() (filings.PTStatement, error) {
@@ -248,7 +262,7 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.esi_employee::text, l.esi_employer::text, l.pt::text,
 		coalesce(l.pf_eps_wages, CASE WHEN l.pf_eps > 0 THEN l.pf_wages ELSE 0 END)::text, coalesce(l.pf_edli_wages, l.pf_wages)::text,
 		l.paid_days::text, l.lop_days::text, coalesce(l.pan_last5, ''),
-		l.error IS NOT DISTINCT FROM 'no_salary', l.pf_eps_govt_wages::text
+		l.error IS NOT DISTINCT FROM 'no_salary', l.pf_eps_govt_wages::text, l.pf_arrears::text
 		FROM payroll_run_lines l JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
 		WHERE l.run_id = $1 ORDER BY e.employee_code`, id)
 	if err != nil {
@@ -261,11 +275,19 @@ func loadApprovedRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (appr
 		var eid openapi_types.UUID
 		var amounts [11]string
 		var paid, lop string
-		var govt *string
+		var govt, arrearPF *string
 		if err := rows.Scan(&eid, &m.Code, &m.Name, &m.Joined, &m.Exited, &amounts[0], &amounts[1], &amounts[2], &amounts[3], &amounts[4], &amounts[5],
-			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary, &govt); err != nil {
+			&amounts[6], &amounts[7], &amounts[8], &amounts[9], &amounts[10], &paid, &lop, &m.PAN, &m.NoSalary, &govt, &arrearPF); err != nil {
 			rows.Close()
 			return r, err
+		}
+		if arrearPF != nil {
+			a, err := arrearPFOf(*arrearPF)
+			if err != nil {
+				rows.Close()
+				return r, err
+			}
+			m.Arrears = &a
 		}
 		targets := []*statutory.Paise{&m.Gross, &m.PFWages, &m.PFEmployee, &m.PFEmployerEPF, &m.PFEPS, &m.PFEDLI, &m.ESIEmployee, &m.ESIEmployer, &m.PT,
 			&m.EPSWages, &m.EDLIWages}
@@ -407,12 +429,52 @@ func (h *Handlers) runOutput(ctx context.Context, id openapi_types.UUID, kind ap
 // ExportPayrollEcr is the run's ECR file.
 func (h *Handlers) ExportPayrollEcr(ctx context.Context, req api.ExportPayrollEcrRequestObject) (api.ExportPayrollEcrResponseObject, error) {
 	out, err := h.runOutput(ctx, req.RunId, api.Ecr, "payroll_run.ecr_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
-		return filings.ECR(r.period, issuer(r.details), r.members, r.settings.Rounding)
+		return filings.ECR(r.period, issuer(r.details), r.settings.ecrMembers(r.members), r.settings.Rounding)
 	})
 	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return p, err
 	}
 	return api.ExportPayrollEcr200JSONResponse{Body: out}, nil
+}
+
+// ExportPayrollArrearEcr is the run's arrear return (Z-28c2; KL-154): the PF its arrears charged, when
+// the settings of its approval file arrears apart.
+func (h *Handlers) ExportPayrollArrearEcr(ctx context.Context, req api.ExportPayrollArrearEcrRequestObject) (api.ExportPayrollArrearEcrResponseObject, error) {
+	out, err := h.runOutput(ctx, req.RunId, api.ArrearEcr, "payroll_run.ecr_exported", func(_ db.Tx, r approvedRun) (filings.File, error) {
+		if !r.settings.arrearsApart() {
+			return filings.File{}, module.Conflict("arrears_in_month",
+				"This run's month return carries its arrears, as the statutory output settings at its approval said. File that return; there is no separate arrear return.")
+		}
+		return filings.ArrearECR(r.period, issuer(r.details), r.members), nil
+	})
+	if p, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ExportPayrollArrearEcr200JSONResponse{Body: out}, nil
+}
+
+// arrearPFOf reads a line's pf_arrears (migration 00162).
+func arrearPFOf(raw string) (filings.ArrearPF, error) {
+	var j struct {
+		Wages       string `json:"wages"`
+		EPSWages    string `json:"eps_wages"`
+		EDLIWages   string `json:"edli_wages"`
+		Employee    string `json:"employee"`
+		EPS         string `json:"eps"`
+		EmployerEPF string `json:"employer_epf"`
+	}
+	var a filings.ArrearPF
+	if err := json.Unmarshal([]byte(raw), &j); err != nil {
+		return a, err
+	}
+	var errs [6]error
+	a.Wages, errs[0] = paise(j.Wages)
+	a.EPSWages, errs[1] = paise(j.EPSWages)
+	a.EDLIWages, errs[2] = paise(j.EDLIWages)
+	a.Employee, errs[3] = paise(j.Employee)
+	a.EPS, errs[4] = paise(j.EPS)
+	a.EmployerEPF, errs[5] = paise(j.EmployerEPF)
+	return a, errors.Join(errs[:]...)
 }
 
 // ExportPayrollMonthEcr is one ECR for a wage month across its approved or paid runs, one line per
@@ -472,7 +534,7 @@ func (h *Handlers) ExportPayrollMonthEcr(ctx context.Context, req api.ExportPayr
 			}
 			lists, last = append(lists, r.members), r
 		}
-		f, err := filings.ECR(period, issuer(last.details), filings.MergeMembers(lists...), last.settings.Rounding)
+		f, err := filings.ECR(period, issuer(last.details), last.settings.ecrMembers(filings.MergeMembers(lists...)), last.settings.Rounding)
 		if err != nil {
 			return err
 		}
@@ -769,16 +831,17 @@ func (h *Handlers) ExportPayrollForm130Draft(ctx context.Context, req api.Export
 func readOutputSettings(ctx context.Context, tx db.Tx) (api.StatutoryOutputSettings, time.Time, error) {
 	var s api.StatutoryOutputSettings
 	var v time.Time
-	var rounding, frequency string
+	var rounding, frequency, arrears string
 	var cutoff, ceilingFrom time.Time
 	// IMP-187: and the PF wage ceiling with the day it applies from.
-	err := tx.QueryRow(ctx, `SELECT s.ecr_ncp_rounding, s.eps_age_limit, s.eps_new_member_cutoff, s.pt_statement_frequency,
+	err := tx.QueryRow(ctx, `SELECT s.ecr_ncp_rounding, s.ecr_arrears, s.eps_age_limit, s.eps_new_member_cutoff, s.pt_statement_frequency,
 		s.pt_quarterly_threshold::text, s.pf_wage_ceiling::text, s.pf_wage_ceiling_from, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.area = 'statutory_outputs' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'statutory_outputs'))
 		FROM statutory_output_settings s WHERE s.tenant_id = app.current_tenant_id()`).
-		Scan(&rounding, &s.EpsAgeLimit, &cutoff, &frequency, &s.PtQuarterlyThreshold, &s.PfWageCeiling, &ceilingFrom, &v, &s.Source)
+		Scan(&rounding, &arrears, &s.EpsAgeLimit, &cutoff, &frequency, &s.PtQuarterlyThreshold, &s.PfWageCeiling, &ceilingFrom, &v, &s.Source)
 	s.EcrNcpRounding = api.NcpRounding(rounding)
+	s.EcrArrears = api.EcrArrears(arrears)
 	s.EpsNewMemberCutoff = openapi_types.Date{Time: cutoff}
 	s.PfWageCeilingFrom = openapi_types.Date{Time: ceilingFrom}
 	s.PtStatementFrequency = api.PtStatementFrequency(frequency)
@@ -830,8 +893,17 @@ func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.Up
 		// IMP-191: the EPS and professional tax statement values; each omitted one keeps its value.
 		var age *int
 		var cutoff *time.Time
-		var frequency, threshold *string
+		var frequency, threshold, arrears *string
 		details := map[string]string{"ecrNcpRounding": string(in.EcrNcpRounding)}
+		// Z-28c2: where the ECR carries arrears; omitted, it keeps its value.
+		if in.EcrArrears != nil {
+			a := string(*in.EcrArrears)
+			if a != string(api.InMonth) && a != string(api.Separate) {
+				return module.Invalid("/ecrArrears", "enum", "Choose in the month's return or a separate arrear return.")
+			}
+			arrears = &a
+			details["ecrArrears"] = a
+		}
 		if in.EpsAgeLimit != nil {
 			if *in.EpsAgeLimit < 50 || *in.EpsAgeLimit > 70 {
 				return module.Invalid("/epsAgeLimit", "range", "Enter an age from 50 to 70.")
@@ -867,9 +939,10 @@ func (h *Handlers) UpdateStatutoryOutputSettings(ctx context.Context, req api.Up
 		tag, err := tx.Exec(ctx, `UPDATE statutory_output_settings SET ecr_ncp_rounding = $2,
 			eps_age_limit = coalesce($3::smallint, eps_age_limit), eps_new_member_cutoff = coalesce($4::date, eps_new_member_cutoff),
 			pt_statement_frequency = coalesce($5::text, pt_statement_frequency), pt_quarterly_threshold = coalesce($6::numeric, pt_quarterly_threshold),
-			pf_wage_ceiling = coalesce($7::numeric, pf_wage_ceiling), pf_wage_ceiling_from = coalesce($8::date, pf_wage_ceiling_from)
+			pf_wage_ceiling = coalesce($7::numeric, pf_wage_ceiling), pf_wage_ceiling_from = coalesce($8::date, pf_wage_ceiling_from),
+			ecr_arrears = coalesce($9::text, ecr_arrears)
 			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
-			version, string(in.EcrNcpRounding), age, cutoff, frequency, threshold, ceiling, ceilingFrom)
+			version, string(in.EcrNcpRounding), age, cutoff, frequency, threshold, ceiling, ceilingFrom, arrears)
 		if err != nil {
 			return err
 		}

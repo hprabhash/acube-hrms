@@ -8,10 +8,11 @@ import { exportRefusal } from "@/features/files/export-messages";
 
 export type StatutoryFile = Schemas["StatutoryFile"];
 export type StatutoryOutputSettings = Schemas["StatutoryOutputSettings"];
-export type RunOutput = "ecr" | "esi-upload" | "esi-register" | "pt-register";
+export type RunOutput = "ecr" | "arrear-ecr" | "esi-upload" | "esi-register" | "pt-register";
 
 const runPath = {
   ecr: "/payroll/runs/{runId}/ecr",
+  "arrear-ecr": "/payroll/runs/{runId}/arrear-ecr",
   "esi-upload": "/payroll/runs/{runId}/esi-upload",
   "esi-register": "/payroll/runs/{runId}/esi-register",
   "pt-register": "/payroll/runs/{runId}/pt-register",
@@ -22,6 +23,7 @@ export const exportRunOutput = (api: ApiClient, runId: string, what: RunOutput, 
   what === "pt-register" && branchId
     ? call<StatutoryFile>(() => api.POST("/payroll/runs/{runId}/pt-register", { params: { path: { runId }, query: { branchId } } }))
     : call<StatutoryFile>(() => api.POST(runPath[what], { params: { path: { runId } } }));
+
 /** One ECR for a wage month across its approved runs, one line per member (Z-28c1; KL-154). */
 export const exportMonthEcr = (api: ApiClient, period: string) =>
   call<StatutoryFile>(() => api.POST("/payroll/ecr-months/{period}", { params: { path: { period } } }));
@@ -36,6 +38,7 @@ export const saveStatutoryOutputSettings = (api: ApiClient, body: Schemas["Statu
 
 export const OUTPUT_WORDS: Record<StatutoryFile["kind"], string> = {
   ecr: "ECR",
+  arrear_ecr: "EPF arrear return",
   esi_upload: "ESI upload",
   esi_register: "ESI contribution register",
   pt_register: "PT register",
@@ -44,6 +47,7 @@ export const OUTPUT_WORDS: Record<StatutoryFile["kind"], string> = {
 
 const ROW_WORDS: Record<StatutoryFile["kind"], [string, string]> = {
   ecr: ["member", "members"],
+  arrear_ecr: ["member", "members"],
   esi_upload: ["insured person", "insured people"],
   esi_register: ["employee", "employees"],
   pt_register: ["employee", "employees"],
@@ -65,6 +69,8 @@ export function outputRefusal(code: string | undefined): string {
       return "Statutory files are made from approved payroll runs only. Approve the run first.";
     case "no_pay":
       return "This person has no approved pay in this tax year, so there is nothing to draft.";
+    case "arrears_in_month":
+      return "This run's ECR carries its arrears, as the settings at its approval said, so there is no separate arrear return. File the run's ECR.";
     case "form130_from_2026":
       return "Form No. 130 applies from tax year 2026-27. For an earlier year the certificate is Form 16 under the Income-tax Act 1961, which is not drafted here.";
     case "export_running":

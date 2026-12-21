@@ -1408,6 +1408,10 @@ func (Unserved) ApprovePayrollRun(context.Context, ApprovePayrollRunRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollArrearEcr(context.Context, ExportPayrollArrearEcrRequestObject) (ExportPayrollArrearEcrResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ExportPayrollBankAdvice(context.Context, ExportPayrollBankAdviceRequestObject) (ExportPayrollBankAdviceResponseObject, error) {
 	return nil, ErrNotImplemented
 }

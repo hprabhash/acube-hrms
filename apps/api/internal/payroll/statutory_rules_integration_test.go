@@ -196,7 +196,8 @@ func TestStatutoryFormatsAreConfirmedByTheAdviser(t *testing.T) {
 	const ecr = "/api/v1/payroll/statutory-formats/epfo_ecr_2_0/confirmations"
 
 	l := apitest.JSON[ruleList](t, e.Do(http.MethodGet, "/api/v1/payroll/statutory-rules", sa, nil), 200)
-	if len(l.Formats) != 5 || l.Formats[0].Key != "epfo_ecr_2_0" || !l.Formats[0].Provisional || l.Formats[0].Confirmation != nil {
+	// Six formats since Z-28c2 added EPFO's arrear return (five before).
+	if len(l.Formats) != 6 || l.Formats[0].Key != "epfo_ecr_2_0" || !l.Formats[0].Provisional || l.Formats[0].Confirmation != nil {
 		t.Fatalf("the formats before: %+v", l.Formats)
 	}
 	apitest.Status(t, e.Do(http.MethodPost, ecr, sa, nil), 403, "the payroll settings holder cannot confirm a format")

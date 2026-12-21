@@ -66,6 +66,7 @@ const KIND_WORDS: Record<PayrollRun["kind"], string> = { regular: "Monthly", off
 
 const RUN_OUTPUTS: [RunOutput, string][] = [
   ["ecr", "ECR"],
+  ["arrear-ecr", "EPF arrear return"], // Z-28c2: monthly runs only, which pay arrears
   ["esi-upload", "ESI upload"],
   ["esi-register", "ESI contribution register"],
   ["pt-register", "PT register"],
@@ -134,6 +135,7 @@ function LastFile({ file, onDownload }: { file: StatutoryFile; onDownload: () =>
     </section>
   );
 }
+
 
 /** A format with its source and, since D-10, whether the company's payroll adviser confirmed it. */
 export function FormatFacts({ format }: { format: StatutoryFile["format"] }) {
@@ -335,8 +337,8 @@ function ApprovedRuns({
           Monthly returns
         </h2>
         <p className="text-[12.5px] text-ac-muted">
-          One file for each approved run: an off-cycle or settlement run of the same month has its own files, to be
-          combined with the month&apos;s before filing.
+          One file for each approved run. The ECR for a month, below, combines a month&apos;s runs. The arrear return
+          is for a company that files salary arrears apart, as its statutory output settings say.
         </p>
       </div>
       <ScrollRegion label="Approved payroll runs table">
@@ -368,7 +370,7 @@ function ApprovedRuns({
                 {onExport && (
                   <td className={cn(tdClass, "text-right")}>
                     <div className="flex flex-wrap justify-end gap-2">
-                      {RUN_OUTPUTS.map(([what, word]) => (
+                      {RUN_OUTPUTS.filter(([what]) => what !== "arrear-ecr" || r.kind === "regular").map(([what, word]) => (
                         <button
                           key={what}
                           type="button"
@@ -473,6 +475,7 @@ type Values = {
   threshold: string;
   ceiling: string;
   ceilingFrom: string;
+  arrears?: StatutoryOutputSettings["ecrArrears"]; // Z-28c2
 };
 
 function valuesOf(s: StatutoryOutputSettings): Values {
@@ -484,6 +487,7 @@ function valuesOf(s: StatutoryOutputSettings): Values {
     threshold: s.ptQuarterlyThreshold,
     ceiling: s.pfWageCeiling,
     ceilingFrom: s.pfWageCeilingFrom,
+    arrears: s.ecrArrears,
   };
 }
 
@@ -539,6 +543,8 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
         ...(draft?.ceiling !== undefined || draft?.ceilingFrom !== undefined
           ? { pfWageCeiling: Number(v.ceiling).toFixed(2), pfWageCeilingFrom: v.ceilingFrom }
           : {}),
+        // Z-28c2: where the ECR carries arrears, only when changed.
+        ...(draft?.arrears !== undefined && v.arrears ? { ecrArrears: v.arrears } : {}),
       },
       etag,
     );
@@ -627,6 +633,35 @@ export function StatutoryOutputSettingsForm({ api, canManage }: { api: ApiClient
             Days before joining and after leaving count as NCP days too. Amounts are never rounded beyond what the ECR&apos;s
             whole rupees need.
           </p>
+        </fieldset>
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-[13px] font-semibold text-ac-fg">ECR: salary arrears</legend>
+          {(
+            [
+              ["in_month", "In the month's ECR", "The PF on arrears is filed with the month that pays them (as before)."],
+              [
+                "separate",
+                "In a separate arrear return",
+                "The month's ECR leaves out the PF on arrears, and each monthly run gives an EPF arrear return: EPFO's Arrear file, uploaded with the date the arrears were paid.",
+              ],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label key={value} className="flex items-start gap-2 text-[13px] text-ac-fg">
+              <input
+                type="radio"
+                name="ecr-arrears"
+                className="mt-0.5 size-4 accent-ac-primary"
+                value={value}
+                checked={v.arrears === value}
+                disabled={!editable || busy}
+                onChange={() => change("arrears", value)}
+              />
+              <span>
+                {label}
+                <span className="block text-[12px] text-ac-muted">{hint}</span>
+              </span>
+            </label>
+          ))}
         </fieldset>
         <fieldset className="grid gap-3">
           <legend className="mb-1 text-[13px] font-semibold text-ac-fg">Pension scheme (EPS)</legend>

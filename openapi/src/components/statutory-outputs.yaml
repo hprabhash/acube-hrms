@@ -15,7 +15,7 @@ StatutoryFile:
   properties:
     kind:
       type: string
-      enum: [ecr, esi_upload, esi_register, pt_register, form130_draft]
+      enum: [ecr, arrear_ecr, esi_upload, esi_register, pt_register, form130_draft]
     fileName:
       type: string
       description: The file's name; always contains VERIFY-BEFORE-FILING.
@@ -69,7 +69,7 @@ StatutoryFormat:
   properties:
     key:
       type: string
-      enum: [epfo_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
+      enum: [epfo_ecr_2_0, epfo_arrear_ecr_2_0, esic_mc_upload_v1, esic_monthly_v1, ka_pt_monthly_v1, form130_bc_draft_v1]
     name:
       type: string
     source:
@@ -119,11 +119,13 @@ StatutoryOutputSettings:
     How the statutory outputs are written (IMP-178; owner decision 2026-12-16 item 25 and F5), area
     statutory_outputs of the policy settings framework: versioned, lockable, a payroll-month area. An
     approved run's outputs keep the version in force at its approval. Provisional; CA to confirm.
-  required: [ecrNcpRounding, epsAgeLimit, epsNewMemberCutoff, ptStatementFrequency, ptQuarterlyThreshold, pfWageCeiling, pfWageCeilingFrom,
+  required: [ecrNcpRounding, ecrArrears, epsAgeLimit, epsNewMemberCutoff, ptStatementFrequency, ptQuarterlyThreshold, pfWageCeiling, pfWageCeilingFrom,
     formats, source, version, provisional]
   properties:
     ecrNcpRounding:
       $ref: "#/NcpRounding"
+    ecrArrears:
+      $ref: "#/EcrArrears"
     pfWageCeiling:
       $ref: "./payroll.yaml#/Rupees"
       description: >-
@@ -167,6 +169,14 @@ StatutoryOutputSettings:
     version:
       type: string
       description: The opaque version for If-Match (also the ETag).
+EcrArrears:
+  type: string
+  enum: [in_month, separate]
+  description: >-
+    Where the ECR carries the PF on salary arrears (Z-28c2): in_month, in the month's return (the
+    default, as before), or separate, in the run's arrear return (EPFO's Arrear file of 8 fields, filed
+    with the date of disbursement in the month the arrears are paid; EPFO Introduction ECR 2.0, P), the
+    month's return then leaving out the PF the arrears charged. Provisional.
 NcpRounding:
   type: string
   enum: [up, down]
@@ -186,6 +196,8 @@ StatutoryOutputSettingsPut:
   properties:
     ecrNcpRounding:
       $ref: "#/NcpRounding"
+    ecrArrears:
+      $ref: "#/EcrArrears"
     epsAgeLimit:
       type: integer
       minimum: 50

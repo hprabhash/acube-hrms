@@ -1408,3 +1408,14 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **No double ceiling.** Since IMP-193 the engine charges PF across a month's approved runs within one ceiling, so the summed EPS and EDLI wages never pass it. The run lines already carry the capped figures.
 - **Settings drift.** Each run keeps the settings of its own approval. The month's file takes the latest approved run's NCP rounding and legal details, as the latest statement of the company's choices; that is written in the contract.
 - **Warnings with no employee.** `run_not_approved` has an empty employee code, so the web list's key now includes the index, which avoids duplicate React keys.
+
+## Z-28c2: EPFO arrear return (IMP-289), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **The split is a difference, not a recomputation.** `chargePF` runs a second time without the arrears' wage parts, against the same month's charged wages (`PFWagesCharged`), so the ceiling and earlier runs are honoured the same way.
+  - Each part is the difference, floored at zero.
+  - The employer's EPF and the EPS are differences too, so their sum equals the employee's share, as the test checks.
+  - The Z-21c higher-wages option runs in both passes.
+- **The month return with arrears apart.** It subtracts the split from the line's PF figures. NCP days and gross are unchanged; EPFO's month line carries gross as paid.
+- **The arrear return without a split.** A setting of `separate` with lines computed before 00162 gives an empty file, not an error. This is recorded in IMP-289.
+- **Order of fields.** The arrear file puts the employer's share before the pension contribution, unlike the month's line (EPS, then ER). This follows EPFO's list as read (P), and the test pins it.
