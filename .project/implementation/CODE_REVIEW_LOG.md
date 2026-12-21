@@ -1368,3 +1368,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Paid once.** A tenant has one monthly run a period, and the payout is computed only in March's. A recompute replaces it. No other run pays it, so no "paid" ledger is needed (unlike claims and leave encashment, which any later run could pay).
 - **Rounding.** The share is rounded half up to the paisa, and is never below nil.
 - **Residual.** A person who joins in March after the run is computed gets nothing until it is computed again, like any other line.
+
+## Z-56 part (IMP-284), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **The scan's reach.** It walks the API module, skipping dot folders. Its regex matches the statements on one line, case-insensitively; comment lines are skipped. A role switch split across lines inside a string literal would slip through. That is accepted: Go SQL in this code base keeps each such statement on one line, and the test documents the rule.
+- **The pin's effect.** PGHOSTADDR changes only where psql connects, not which server answers. The guard's server checks (loopback address, data directory, version) now run over the pinned connection. The template rebuild and the guard self-test passed after the change.
+- **What was reverted.** Goose on 127.0.0.1 failed authentication: the developer's `.pgpass` names localhost only. Goose and CI were restored to the name, and the template was rebuilt (version 159).

@@ -85,6 +85,11 @@ func TestRequestPasswordReset(t *testing.T) {
 	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.password_reset_requested' AND entity_id = $1 AND request_id IS NOT NULL`, userA1); n != 1 {
 		t.Fatalf("%d audit rows (one, written by the database only: KL-43)", n)
 	}
+	// KL-43 (Z-56): the API adds no audit row of its own to either request, and an unknown
+	// identifier writes none.
+	if n := e.count(`SELECT count(*) FROM audit_events WHERE action = 'auth.password_reset_requested'`); n != 1 {
+		t.Fatalf("%d reset audit rows in all, want the known account's one", n)
+	}
 }
 
 // KL-56 (IMP-228): a request for an account does more database work than one for an unknown

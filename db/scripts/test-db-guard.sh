@@ -7,12 +7,17 @@
 #   1. the database name is an approved test name (acube_test, acube_test_*, or
 #      acube_attack_baseline);
 #   2. the host is a loopback name or address, and the port is the local
-#      development port (54329, docs/development/LOCAL_DATABASE.md);
+#      development port (54329, docs/development/LOCAL_DATABASE.md); the name
+#      localhost is not resolved for psql, which connects to the literal address
+#      127.0.0.1 (KL-32: PGHOSTADDR; .pgpass still matches the name). goose (pgx)
+#      has no host address setting and looks .pgpass up by the literal host, so it
+#      keeps the name;
 #   3. the server itself answers that it is listening on a loopback address, is
 #      PostgreSQL 19 or later, and runs from the expected local data directory.
 # Any check that cannot be verified (connection failure, password prompt, timeout,
 # empty answer) fails closed.
-# Expects PSQL (array), HOST and PORT to be set by the calling script.
+# Expects PSQL (array), HOST and PORT to be set by the calling script. Sets and exports
+# HOSTADDR, the literal loopback address to connect to, and PGHOSTADDR for libpq.
 
 guard_fail() { echo "TEST DATABASE GUARD: REFUSED: $*" >&2; exit 3; }
 
@@ -40,6 +45,12 @@ guard_test_database() {
     localhost|127.0.0.1|::1) ;;
     *) guard_fail "host '${HOST:-<unset>}' is not a loopback host" ;;
   esac
+  # KL-32 (Z-56): pin the address so the client resolves no name; libpq keeps HOST for .pgpass.
+  case "$HOST" in
+    localhost) HOSTADDR=127.0.0.1 ;;
+    *) HOSTADDR=$HOST ;;
+  esac
+  export HOSTADDR PGHOSTADDR="$HOSTADDR"
   [ "${PORT:-}" = "54329" ] || guard_fail "port '${PORT:-<unset>}' is not the local development port 54329"
 
   # Non-interactive checks: never prompt for a password, never wait on a dead host.
@@ -67,5 +78,5 @@ guard_test_database() {
   [ -n "$datadir" ] && [ "$(norm "$datadir")" = "$(norm "$expected_data")" ] \
     || guard_fail "server data directory '${datadir:-<none>}' is not the expected local directory '$expected_data'"
 
-  echo "== test database guard passed: database '$db' on $HOST:$PORT (server $addr, data directory $datadir)"
+  echo "== test database guard passed: database '$db' on $HOST ($HOSTADDR):$PORT (server $addr, data directory $datadir)"
 }

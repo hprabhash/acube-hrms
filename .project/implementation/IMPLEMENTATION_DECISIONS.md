@@ -7367,3 +7367,17 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Unit tests: payrun TestUnusedBenefitPayoutIsTaxablePayButNotWages (red: no type); claimplan TestJourneyBlockSpan (red); TestUnusedBenefitShare.
   - Integration tests: TestLeaveTravelJourneyBlock (red: the payout was accepted on a business type) and TestUnusedBenefitsArePaidWithMarchsRun (seen red with the loader disabled).
   - vitest claim-type-block.test.tsx (red, then green).
+
+## IMP-284: Z-56 (part), test-harness guards: no role switch in Go, one reset audit row, psql pinned to the loopback address; DECIDED
+
+- **KL-30, resolved.** `internal/testdb` TestNoGoCodeSwitchesTheDatabaseRole scans every Go file of the API module (comments aside) for RESET ROLE, SET [LOCAL | SESSION] ROLE, SET or RESET SESSION AUTHORIZATION and RESET ALL. Any of them fails the test, so no Go test can drop to the superuser the harness signs in as. A probe file with "RESET ROLE" made it fail; removing the probe made it pass.
+- **KL-43, resolved.** TestRequestPasswordReset also counts every `auth.password_reset_requested` row: exactly the known account's one, none for the unknown identifier. This guards against regressions; the behaviour already held, so it was not seen red.
+- **KL-32, partly resolved.**
+  - The test-database guard sets `PGHOSTADDR=127.0.0.1` when the host is `localhost`, so psql connects without resolving a name.
+  - goose keeps the name. pgx has no host-address setting, and it looks `.pgpass` up by the literal host, so an address would need a `.pgpass` line the developer did not write. Trying `host=127.0.0.1` failed authentication locally, and the change was reverted.
+- **Still open in Z-56 (each needs the owner's approval):**
+  - the scanners (KL-26: Docker Desktop);
+  - CI on GitHub (KL-33: a push);
+  - the race detector (KL-29: a C compiler);
+  - TypeScript lint (KL-102: typescript-eslint, a new dev dependency).
+  - KL-61 (a real Ctrl+C in a Windows console) and KL-79 (the real Organization admin, with two-step, in browser journeys) remain.
