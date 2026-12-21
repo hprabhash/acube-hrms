@@ -33,7 +33,10 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00086 (IMP-180): report.schedule_sent (the scheduled report job).
   -- 00089 (IMP-185): employee.personal_data_erased (an approved erasure) and retention.purged (the retention job).
   'employee.personal_data_erased,employee.position_changed,'
-  'employee.updated,first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,retention_terms.confirmed,retention_terms.updated,role.created,role.retired,role.updated,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
+  'employee.updated,'
+  -- 00154 (Z-27f, D-14 (3)): exit.former_access_ended and exit.former_access_granted (added in Z-27g2's checkpoint; missed in Z-27f).
+  'exit.former_access_ended,exit.former_access_granted,'
+  'first_admin.invitation_reissued,notification.template_tested,policy_setting.locked,policy_setting.unlocked,report.schedule_sent,retention.purged,retention_terms.confirmed,retention_terms.updated,role.created,role.retired,role.updated,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
   'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   -- 00122 (Z-20, D-10): statutory_format.confirmed, statutory_rule.confirmed and statutory_rule.versioned.
