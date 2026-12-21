@@ -1506,3 +1506,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Found by the project's own checks and fixed:** the first function inserted into audit_events directly. 16_audit_events forbids that outside app.write_audit. It now uses write_audit, and the name is database-only.
 - **Two counting paths:** the SQL count duplicates countDays. TestLeaveRecount pins the two together through the day-count endpoint, for half days and weekly offs, and the holiday stage is red by probe. A future change to countDays must change app.leave_halves too; a comment in the migration says so.
 - **Locks and cost:** the recount locks the company's candidate rows (FOR NO KEY UPDATE) in id order, inside the HR change's transaction. For a large company, a weekly-off change touches every open request; this is acceptable at the expected sizes and is noted in the KL entry.
+
+## Z-30d: advance accrual and joiner proration (IMP-299), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Placement:** proration is in the one SQL entitlement function rather than in Go, because the year's close and encashment read the function directly, and a Go-only proration would have disagreed with them.
+- **Advance accrual's limit:** the check compares the entitlement at the start with the whole year's taken and pending days. A request in March therefore also counts later requests, which is conservative and as before. The 409 names the date the days will be available by.
+- **Versioning:** the proration setting is current-state, not versioned, so turning it off changes earlier years' allowances on screen. Closed years are kept by their closing lines. This is recorded in KL-125's note.

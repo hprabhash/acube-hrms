@@ -12245,6 +12245,8 @@ export type components = {
         readonly LeaveLaw: "karnataka_shops_act" | "osh_code";
         /** @description The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version. */
         readonly LeavePolicy: {
+            /** @description Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today. */
+            readonly advanceAccrual: boolean;
             /** @description Values below the chosen leave law's minimum, shown, never refused or raised (IMP-154). */
             readonly belowMinimum: readonly components["schemas"]["LeavePolicyWarning"][];
             /** @description Working days. */
@@ -12279,6 +12281,8 @@ export type components = {
             /** @description Working days. */
             readonly paternityDays: number;
             readonly pregnancyIllnessMonths: number;
+            /** @description Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days. */
+            readonly prorateJoiners: boolean;
             /** @description The leave type whose balance is paid when someone is discharged while on it (F2). */
             readonly sickLeaveCode: string;
             readonly sickPaidOnDischarge: boolean;
@@ -12290,6 +12294,8 @@ export type components = {
             readonly wfhMonthlyCap: number | null;
         };
         readonly LeavePolicyValues: {
+            /** @description Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today. */
+            readonly advanceAccrual?: boolean;
             /** @description Working days. */
             readonly bereavementDays: number;
             readonly carryForwardCapOsh: components["schemas"]["Days"];
@@ -12322,6 +12328,8 @@ export type components = {
             /** @description Working days. */
             readonly paternityDays: number;
             readonly pregnancyIllnessMonths: number;
+            /** @description Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days. */
+            readonly prorateJoiners?: boolean;
             /** @description The leave type whose balance is paid when someone is discharged while on it (F2). */
             readonly sickLeaveCode: string;
             readonly sickPaidOnDischarge: boolean;
@@ -30022,6 +30030,8 @@ export interface operations {
                      *       "compOffFullDayMinutes": 480,
                      *       "compOffHalfDayMinutes": 240,
                      *       "compOffExpiryDays": 90,
+                     *       "advanceAccrual": true,
+                     *       "prorateJoiners": true,
                      *       "source": "Owner decision 2026-12-16",
                      *       "belowMinimum": [],
                      *       "version": "\"1777593600000000\""
@@ -30071,7 +30081,9 @@ export interface operations {
                  *       "compOffEnabled": true,
                  *       "compOffFullDayMinutes": 480,
                  *       "compOffHalfDayMinutes": 240,
-                 *       "compOffExpiryDays": 90
+                 *       "compOffExpiryDays": 90,
+                 *       "advanceAccrual": true,
+                 *       "prorateJoiners": true
                  *     }
                  */
                 readonly "application/json": components["schemas"]["LeavePolicyValues"];
@@ -30110,6 +30122,8 @@ export interface operations {
                      *       "compOffFullDayMinutes": 480,
                      *       "compOffHalfDayMinutes": 240,
                      *       "compOffExpiryDays": 90,
+                     *       "advanceAccrual": true,
+                     *       "prorateJoiners": true,
                      *       "source": "Company setting",
                      *       "belowMinimum": [],
                      *       "version": "\"1777593600000001\""

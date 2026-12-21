@@ -9309,6 +9309,8 @@ paths:
                 compOffFullDayMinutes: 480
                 compOffHalfDayMinutes: 240
                 compOffExpiryDays: 90
+                advanceAccrual: true
+                prorateJoiners: true
                 source: Owner decision 2026-12-16
                 belowMinimum: []
                 version: '"1777593600000000"'
@@ -9368,6 +9370,8 @@ paths:
               compOffFullDayMinutes: 480
               compOffHalfDayMinutes: 240
               compOffExpiryDays: 90
+              advanceAccrual: true
+              prorateJoiners: true
       responses:
         "200":
           description: The policy after the change.
@@ -9403,6 +9407,8 @@ paths:
                 compOffFullDayMinutes: 480
                 compOffHalfDayMinutes: 240
                 compOffExpiryDays: 90
+                advanceAccrual: true
+                prorateJoiners: true
                 source: Company setting
                 belowMinimum: []
                 version: '"1777593600000001"'
@@ -43234,6 +43240,8 @@ components:
         - compOffFullDayMinutes
         - compOffHalfDayMinutes
         - compOffExpiryDays
+        - advanceAccrual
+        - prorateJoiners
         - source
         - belowMinimum
         - version
@@ -43328,6 +43336,12 @@ components:
           minimum: 1
           maximum: 365
           description: Days after crediting when an unused credit expires; 90 by default.
+        advanceAccrual:
+          type: boolean
+          description: "Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today."
+        prorateJoiners:
+          type: boolean
+          description: "Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days."
         source:
           type: string
           description: Where the values come from (the owner's decision, or a company setting).
@@ -43450,6 +43464,12 @@ components:
           minimum: 1
           maximum: 365
           description: Days after crediting when an unused credit expires; 90 by default.
+        advanceAccrual:
+          type: boolean
+          description: "Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today."
+        prorateJoiners:
+          type: boolean
+          description: "Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days."
     LeaveYearClosingList:
       type: object
       required:

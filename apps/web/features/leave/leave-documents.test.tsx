@@ -9,6 +9,7 @@ import type { LeaveRequest } from "./leave-client";
 import { ApprovalsInbox } from "./approvals";
 import { AttachCertificate, LeaveDocumentLinks } from "./leave-documents";
 import { MyLeave } from "./my-leave";
+import { LeavePolicy } from "./leave-policy";
 
 const file = (id: string, name: string, status = "ready") => ({ id, purpose: "leave_document", originalName: name, contentType: "application/pdf", sizeBytes: 48_211, status, createdAt: "2026-12-20T05:30:00Z" });
 const request = (over: Partial<LeaveRequest> = {}) =>
@@ -140,5 +141,28 @@ describe("on the pages", () => {
     expect(await within(list).findByRole("button", { name: "Open Certificate.pdf" })).toBeTruthy();
     expect(within(list).queryByText("Certificate missing")).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
+  });
+
+  // KL-91's last part: HR's list of everyone's leave shows each request's flags and opens its documents.
+  it("HR's leave list flags a request and opens its documents", async () => {
+    const page = (data: unknown[]) => [200, { data, page: { limit: 25, nextCursor: null } }] as [number, unknown];
+    const f = routedApi((c) => {
+      if (c.url === "/leave/requests")
+        return page([
+          request({ shortNotice: true }),
+          request({ id: "r2", certificateMissing: false, documents: [file("f9", "Discharge summary.pdf")] as LeaveRequest["documents"] }),
+        ]);
+      if (c.url === "/leave/work-from-home") return page([]);
+      if (c.url === "/leave-types") return [200, { data: [] }];
+      if (c.url === "/leave/settings") return [200, { weeklyOffDays: [7], version: '"1"' }];
+      return [500];
+    });
+    render(<LeavePolicy api={f.api} canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Leave requests" });
+    const rows = within(table).getAllByRole("row");
+    expect(rows[1]!.textContent).toContain("Short notice");
+    expect(rows[1]!.textContent).toContain("Certificate missing");
+    expect(within(rows[2]!).getByRole("button", { name: "Open Discharge summary.pdf" })).toBeTruthy();
+    expect(rows[2]!.textContent).not.toContain("Certificate missing");
   });
 });

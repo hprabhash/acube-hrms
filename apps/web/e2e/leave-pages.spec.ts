@@ -71,6 +71,10 @@ test("the leave policy tab", async ({ page }, info) => {
   const main = page.getByRole("main");
   const policy = main.getByRole("region", { name: /Leave policy/ });
   await expect(policy).toContainText("Carry forward up to 45 days; the rest lapses at the year's end.", { timeout: 15_000 });
+  // Z-30d (D-20 (5), (6)): advance accrual and joiner proration, both on.
+  const accrual = policy.getByRole("group", { name: "Accrual", exact: true });
+  await expect(accrual.getByLabel("Leave dated ahead")).toHaveValue("true");
+  await expect(accrual.getByLabel("Joiners during the year")).toHaveValue("true");
   await expect(policy).toContainText("Below the minimum of 5 working days (Owner decision 2026-12-16 (item 5))");
   // Z-29a (KL-141; s.64): free maternity care stops the medical bonus payroll pays.
   await expect(policy.getByLabel("Free pre-natal and post-natal care")).toHaveValue("false");

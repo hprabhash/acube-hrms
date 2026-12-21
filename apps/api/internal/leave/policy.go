@@ -38,18 +38,22 @@ type policy struct {
 	// Z-30b (D-20 (1)): compensatory off, its full- and half-day worked minutes and its expiry days.
 	compOff                        bool
 	compFull, compHalf, compExpiry int
+	// Z-30d (D-20 (5), (6)): leave dated ahead uses what will have accrued by its start; a joiner's
+	// yearly up-front days are prorated by the months left.
+	advance, prorate bool
 }
 
 const policyCols = `leave_law, (carry_forward_cap_shops_act * 2)::int, (carry_forward_cap_osh * 2)::int, encashment_rate, sick_leave_code,
 	sick_paid_on_discharge, maternity_weeks, maternity_weeks_two_children, maternity_weeks_adoption, maternity_eligibility_days,
 	miscarriage_weeks, tubectomy_weeks, pregnancy_illness_months, paternity_days, bereavement_days, medical_bonus::text, wfh_monthly_cap, updated_at, medical_bonus_free_care,
-	comp_off_enabled, comp_off_full_minutes, comp_off_half_minutes, comp_off_expiry_days`
+	comp_off_enabled, comp_off_full_minutes, comp_off_half_minutes, comp_off_expiry_days, advance_accrual, prorate_joiners`
 
 func readPolicy(ctx context.Context, tx db.Tx) (policy, error) {
 	var p policy
 	err := tx.QueryRow(ctx, `SELECT `+policyCols+` FROM leave_policy_settings`).Scan(&p.law, &p.capShops, &p.capOSH, &p.encashment, &p.sickCode,
 		&p.sickOnDischarge, &p.maternity, &p.maternityTwo, &p.adoption, &p.eligibility, &p.miscarriage, &p.tubectomy, &p.illnessMonths,
-		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated, &p.freeCare, &p.compOff, &p.compFull, &p.compHalf, &p.compExpiry)
+		&p.paternity, &p.bereavement, &p.bonus, &p.wfhCap, &p.updated, &p.freeCare, &p.compOff, &p.compFull, &p.compHalf, &p.compExpiry,
+		&p.advance, &p.prorate)
 	return p, err
 }
 
@@ -119,6 +123,7 @@ func (h *Handlers) policyOut(ctx context.Context, tx db.Tx) (api.LeavePolicy, ti
 		PregnancyIllnessMonths: p.illnessMonths, PaternityDays: p.paternity, BereavementDays: p.bereavement, MedicalBonus: p.bonus,
 		MedicalBonusFreeCare: p.freeCare, WfhMonthlyCap: p.wfhCap, Source: source, BelowMinimum: p.warnings(sick), Version: module.ETag(p.updated),
 		CompOffEnabled: p.compOff, CompOffFullDayMinutes: p.compFull, CompOffHalfDayMinutes: p.compHalf, CompOffExpiryDays: p.compExpiry,
+		AdvanceAccrual: p.advance, ProrateJoiners: p.prorate,
 	}
 	return out, p.updated, nil
 }
@@ -215,6 +220,13 @@ func checkPolicy(in api.LeavePolicyValues, cur policy) (policy, error) {
 	if in.CompOffExpiryDays != nil {
 		p.compExpiry = *in.CompOffExpiryDays
 	}
+	p.advance, p.prorate = cur.advance, cur.prorate
+	if in.AdvanceAccrual != nil {
+		p.advance = *in.AdvanceAccrual
+	}
+	if in.ProrateJoiners != nil {
+		p.prorate = *in.ProrateJoiners
+	}
 	if p.compFull < 30 || p.compFull > 1440 {
 		return p, module.Invalid("/compOffFullDayMinutes", "invalid", "Enter 30 minutes to 24 hours.")
 	}
@@ -261,10 +273,11 @@ func (h *Handlers) UpdateLeavePolicy(ctx context.Context, req api.UpdateLeavePol
 			maternity_weeks_two_children = $8, maternity_weeks_adoption = $9, maternity_eligibility_days = $10, miscarriage_weeks = $11,
 			tubectomy_weeks = $12, pregnancy_illness_months = $13, paternity_days = $14, bereavement_days = $15, medical_bonus = $16::numeric,
 			wfh_monthly_cap = $17, medical_bonus_free_care = CASE WHEN $18 THEN $19 ELSE medical_bonus_free_care END,
-			comp_off_enabled = $20, comp_off_full_minutes = $21, comp_off_half_minutes = $22, comp_off_expiry_days = $23`,
+			comp_off_enabled = $20, comp_off_full_minutes = $21, comp_off_half_minutes = $22, comp_off_expiry_days = $23,
+			advance_accrual = $24, prorate_joiners = $25`,
 			p.law, p.capShops, p.capOSH, p.encashment, p.sickCode, p.sickOnDischarge, p.maternity, p.maternityTwo, p.adoption, p.eligibility,
 			p.miscarriage, p.tubectomy, p.illnessMonths, p.paternity, p.bereavement, p.bonus, p.wfhCap, p.freeCareSet, p.freeCare,
-			p.compOff, p.compFull, p.compHalf, p.compExpiry); err != nil {
+			p.compOff, p.compFull, p.compHalf, p.compExpiry, p.advance, p.prorate); err != nil {
 			return err
 		}
 		// Record the version now (the trigger is deferred), so the answer shows its source.

@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00170
+- **Schema version:** migration 00171
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 189 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 662 functions of schema `app`.
@@ -3445,7 +3445,7 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, paternity_days, pregnancy_illness_months, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (advance_accrual, bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, paternity_days, pregnancy_illness_months, prorate_joiners, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                         | Type                       | Null | Default                       | Description                                                                                                                                                                                                                                                 |
 | ------------------------------ | -------------------------- | ---- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3473,6 +3473,8 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 | `comp_off_full_minutes`        | `smallint`                 | no   | `480`                         | Z-30b (D-20 (1)): the worked time on the day that earns a full day of credit; 480 (8 hours) by default.                                                                                                                                                     |
 | `comp_off_half_minutes`        | `smallint`                 | no   | `240`                         | Z-30b (D-20 (1)): the worked time that earns half a day; 240 (4 hours) by default. Less earns nothing.                                                                                                                                                      |
 | `comp_off_expiry_days`         | `smallint`                 | no   | `90`                          | Z-30b (D-20 (1)): days after crediting when an unused credit expires; 90 by default.                                                                                                                                                                        |
+| `advance_accrual`              | `boolean`                  | no   | `true`                        |                                                                                                                                                                                                                                                             |
+| `prorate_joiners`              | `boolean`                  | no   | `true`                        |                                                                                                                                                                                                                                                             |
 
 Constraints and indexes:
 

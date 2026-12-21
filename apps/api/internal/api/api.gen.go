@@ -9437,6 +9437,9 @@ type LeaveLaw string
 
 // LeavePolicy The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version.
 type LeavePolicy struct {
+	// AdvanceAccrual Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today.
+	AdvanceAccrual bool `json:"advanceAccrual"`
+
 	// BelowMinimum Values below the chosen leave law's minimum, shown, never refused or raised (IMP-154).
 	BelowMinimum []LeavePolicyWarning `json:"belowMinimum"`
 
@@ -9486,6 +9489,9 @@ type LeavePolicy struct {
 	PaternityDays          int `json:"paternityDays"`
 	PregnancyIllnessMonths int `json:"pregnancyIllnessMonths"`
 
+	// ProrateJoiners Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days.
+	ProrateJoiners bool `json:"prorateJoiners"`
+
 	// SickLeaveCode The leave type whose balance is paid when someone is discharged while on it (F2).
 	SickLeaveCode       string `json:"sickLeaveCode"`
 	SickPaidOnDischarge bool   `json:"sickPaidOnDischarge"`
@@ -9506,6 +9512,9 @@ type LeavePolicyEncashmentRate string
 
 // LeavePolicyValues defines model for LeavePolicyValues.
 type LeavePolicyValues struct {
+	// AdvanceAccrual Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date, within the leave year; on by default. Off, it may use only what has accrued by today.
+	AdvanceAccrual *bool `json:"advanceAccrual,omitempty"`
+
 	// BereavementDays Working days.
 	BereavementDays int `json:"bereavementDays"`
 
@@ -9551,6 +9560,9 @@ type LeavePolicyValues struct {
 	// PaternityDays Working days.
 	PaternityDays          int `json:"paternityDays"`
 	PregnancyIllnessMonths int `json:"pregnancyIllnessMonths"`
+
+	// ProrateJoiners Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days.
+	ProrateJoiners *bool `json:"prorateJoiners,omitempty"`
 
 	// SickLeaveCode The leave type whose balance is paid when someone is discharged while on it (F2).
 	SickLeaveCode       string `json:"sickLeaveCode"`

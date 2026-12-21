@@ -50,6 +50,8 @@ type Draft = Record<keyof LeavePolicyValues, string>;
 // The values only: the policy's source, warnings and version are read-only, and the API refuses
 // unknown fields in the body.
 const READ_ONLY = new Set(["source", "belowMinimum", "version"]);
+// Yes-or-no settings, held in the form as "true" or "false".
+const BOOLEAN_KEYS = new Set<string>(["sickPaidOnDischarge", "medicalBonusFreeCare", "compOffEnabled", "advanceAccrual", "prorateJoiners"]);
 
 const toDraft = (p: LeavePolicyValues): Draft =>
   Object.fromEntries(
@@ -63,7 +65,7 @@ const INT_KEYS = new Set<keyof LeavePolicyValues>(POLICY_FIELDS.filter((f) => ![
 function fromDraft(d: Draft): LeavePolicyValues {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(d) as [keyof LeavePolicyValues, string][]) {
-    if (k === "sickPaidOnDischarge" || k === "medicalBonusFreeCare" || k === "compOffEnabled") out[k] = v === "true";
+    if (BOOLEAN_KEYS.has(k)) out[k] = v === "true";
     else if (HOUR_KEYS.has(k)) out[k] = Math.round(Number(v) * 60);
     else if (k === "wfhMonthlyCap") out[k] = v.trim() === "" ? null : Number(v);
     else if (INT_KEYS.has(k)) out[k] = Number(v);
@@ -183,6 +185,31 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
               ]}
             />
             {POLICY_FIELDS.filter((f) => f.group === "carry").map(field)}
+          </div>
+        </fieldset>
+        <fieldset className="grid gap-4" disabled={!editable || busy}>
+          <legend className="mb-2 text-[13px] font-semibold text-ac-fg">Accrual</legend>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SelectField
+              label="Leave dated ahead"
+              value={d.advanceAccrual}
+              disabled={!editable || busy}
+              onChange={(e) => set("advanceAccrual", e.target.value)}
+              options={[
+                { value: "true", label: "May use what will have accrued by its start" },
+                { value: "false", label: "May use only what has accrued by today" },
+              ]}
+            />
+            <SelectField
+              label="Joiners during the year"
+              value={d.prorateJoiners}
+              disabled={!editable || busy}
+              onChange={(e) => set("prorateJoiners", e.target.value)}
+              options={[
+                { value: "true", label: "Get yearly days for the months left, to the nearest half day" },
+                { value: "false", label: "Get the whole year's days" },
+              ]}
+            />
           </div>
         </fieldset>
         <fieldset className="grid gap-4" disabled={!editable || busy}>

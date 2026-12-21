@@ -7693,3 +7693,28 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - A new 0-day request is refused.
     - Probe: without the holiday clause in app.leave_halves, the holiday stage fails.
   - vitest: the leave and holidays tests were updated first (red), then green.
+
+## IMP-299: Z-30d, advance accrual and joiner proration, two leave policy settings on by default; DECIDED
+
+- **Owner decision D-20:**
+  - (5) Future-dated leave may use what will have accrued by the leave date, within the leave year.
+  - (6) A mid-year joiner on a yearly up-front type gets an allowance prorated by the remaining months, rounded to the nearest half day.
+  - Every number is a setting.
+- **Settings (migration 00171):** leave_policy_settings gains advance_accrual and prorate_joiners, both on by default. They are set on Leave › Policy › Accrual and carried in LeavePolicy (optional on update). Turning either off restores the earlier behaviour.
+- **Advance accrual:** applying for regular or unpaid leave that starts after today checks the type's entitlement as of the start date, which `app.leave_entitlement_of` clamps to the start's year. Taken, pending and adjusted days are the whole year's, as before. The 409 says "Only N days will be available by D". The displayed balance stays as of today.
+- **Proration:** in `app.leave_entitlement_of`'s yearly up-front branch, a joiner during the year gets annual days × (13 − joining month) ÷ 12, rounded to the nearest half day (halves round up), plus any carried days. Balances, the year's close and encashment all read this function, so they agree.
+- **Provisional choices:**
+  - The joining month counts in full, whatever the day.
+  - The proration setting is read as it stands now, not by policy version, so turning it off changes past years' entitlements too. Closed years keep their closing lines.
+  - Monthly accrual already starts in the joining month, so it is unchanged.
+- **Tests:**
+  - db 190: red before 00171, then green.
+  - Go TestLeaveAccrualAndProration (leave):
+    - Proration: 7 days with an August joiner gives 3; October gives 2; January gives 7; a joiner the year before gets 7; with proration off, 7.
+    - Advance accrual: a day a month next year shows 1 today. Four days in March are refused with "Only 3 days will be available by". Two days in March are accepted. With advance accrual off, a further March day is refused without "will be available".
+    - Red before 00171: the August joiner got 7.
+    - Probe: with the as-of-start branch switched off, the four-day March request reads "Only 1 days are available" and the test fails.
+  - The Playwright assertion first matched a renamed group "Accruals" by substring. It now uses an exact name, and the rename makes it fail.
+  - vitest leave-accrual.test.tsx: red (no group), then green.
+  - Playwright leave-pages "the leave policy tab" asserts the group (12 passed, desktop-light and mobile-light).
+- **Also closes KL-91's last part:** HR's list of everyone's leave (Leave › Policy) shows each request's Short notice and Certificate missing flags and opens its documents. A vitest test failed first and now passes.

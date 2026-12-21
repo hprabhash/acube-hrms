@@ -134,7 +134,7 @@ describe("HR", () => {
     leaveLaw: "karnataka_shops_act", carryForwardCapShopsAct: "45", carryForwardCapOsh: "30", encashmentRate: "higher_of_both", sickLeaveCode: "SL",
     sickPaidOnDischarge: true, maternityWeeks: 26, maternityWeeksTwoOrMoreChildren: 12, maternityWeeksAdoption: 12, maternityEligibilityDays: 80,
     miscarriageWeeks: 6, tubectomyWeeks: 2, pregnancyIllnessMonths: 1, paternityDays: 5, bereavementDays: 3, medicalBonus: "3500.00",
-    medicalBonusFreeCare: false, wfhMonthlyCap: null, compOffEnabled: true, compOffFullDayMinutes: 480, compOffHalfDayMinutes: 240, compOffExpiryDays: 90,
+    medicalBonusFreeCare: false, wfhMonthlyCap: null, compOffEnabled: true, compOffFullDayMinutes: 480, compOffHalfDayMinutes: 240, compOffExpiryDays: 90, advanceAccrual: true, prorateJoiners: true,
     source: "Owner decision", belowMinimum: [], version: '"1"',
   };
   it("sets the rule in hours and days, sent as minutes", async () => {

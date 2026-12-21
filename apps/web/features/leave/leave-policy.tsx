@@ -29,6 +29,7 @@ import {
   createType,
   dateRange,
   daysLabel,
+  leaveFlags,
   noticeText,
   getSettings,
   listRequests,
@@ -42,6 +43,7 @@ import {
   type LeaveType,
   type Page,
 } from "./leave-client";
+import { LeaveDocumentLinks } from "./leave-documents";
 import { typeRule } from "./leave-policy-logic";
 
 const KIND_LABEL: Record<LeaveKind, string> = {
@@ -549,7 +551,21 @@ function AllRequests({ api }: { api: ApiClient }) {
                     </a>
                     <div className="font-mono text-[12px] text-ac-muted">{r.employee.employeeCode}</div>
                   </td>
-                  <td className={tdClass}>{r.leaveType.name}</td>
+                  <td className={tdClass}>
+                    <div className="grid justify-items-start gap-1">
+                      <span>{r.leaveType.name}</span>
+                      {leaveFlags(r).length > 0 && (
+                        <span className="flex flex-wrap gap-1.5">
+                          {leaveFlags(r).map((f) => (
+                            <span key={f} className="rounded-full bg-ac-warning-soft px-2 py-0.5 text-[11px] font-medium text-ac-fg">
+                              {f}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                      <LeaveDocumentLinks api={api} documents={r.documents} />
+                    </div>
+                  </td>
                   <td className={tdClass}>
                     <div className="grid">
                       <span>{dateRange(r)}</span>

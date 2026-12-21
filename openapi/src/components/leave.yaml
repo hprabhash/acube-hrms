@@ -552,6 +552,17 @@ LeavePolicyValues:
       minimum: 1
       maximum: 365
       description: Days after crediting when an unused credit expires; 90 by default.
+    advanceAccrual:
+      type: boolean
+      description: >-
+        Z-30d (D-20 (5)): leave dated ahead may use what will have accrued by its start date,
+        within the leave year; on by default. Off, it may use only what has accrued by today.
+    prorateJoiners:
+      type: boolean
+      description: >-
+        Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in
+        proportion to the months left, the joining month included, rounded to the nearest half day;
+        on by default. Off, they get the whole year's days.
 LeavePolicyWarning:
   type: object
   required: [field, minimum, source]
@@ -569,7 +580,7 @@ LeavePolicy:
     [leaveLaw, carryForwardCapShopsAct, carryForwardCapOsh, encashmentRate, sickLeaveCode, sickPaidOnDischarge, maternityWeeks,
      maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks, tubectomyWeeks,
      pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, medicalBonusFreeCare, wfhMonthlyCap,
-     compOffEnabled, compOffFullDayMinutes, compOffHalfDayMinutes, compOffExpiryDays, source, belowMinimum, version]
+     compOffEnabled, compOffFullDayMinutes, compOffHalfDayMinutes, compOffExpiryDays, advanceAccrual, prorateJoiners, source, belowMinimum, version]
   properties:
     <<: *leavePolicyProps
     source:

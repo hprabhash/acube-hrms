@@ -148,7 +148,13 @@ func balances(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year i
 	if err != nil {
 		return nil, err
 	}
-	asOf := todayDate
+	return balancesAsOf(ctx, tx, employee, year, todayDate)
+}
+
+// balancesAsOf is balances with the entitlement accrued up to day (clamped to the year) rather
+// than today: leave dated ahead is checked against what will have accrued by its start (Z-30d).
+func balancesAsOf(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year int, day time.Time) ([]balance, error) {
+	asOf := day
 	if first := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC); asOf.Before(first) {
 		asOf = first
 	} else if last := time.Date(year, 12, 31, 0, 0, 0, 0, time.UTC); asOf.After(last) {
@@ -594,14 +600,32 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 				return err
 			}
 		} else {
-			bs, err := balances(ctx, tx, me, start.Year())
+			// Z-30d (D-20 (5)): with advance accrual, leave dated ahead may use what will have
+			// accrued by its start, within its year; otherwise only what has accrued by today.
+			today, err := businessDate(ctx, tx)
+			if err != nil {
+				return err
+			}
+			p, err := readPolicy(ctx, tx)
+			if err != nil {
+				return err
+			}
+			asOf := today
+			if p.advance && start.After(today) {
+				asOf = start
+			}
+			bs, err := balancesAsOf(ctx, tx, me, start.Year(), asOf)
 			if err != nil {
 				return err
 			}
 			for _, x := range bs {
 				if x.t.Id == in.LeaveTypeId {
 					if a := x.available(); a != nil && *a < n {
-						return module.Conflict("insufficient_balance", insufficientText(ctx, tx, *a))
+						msg := insufficientText(ctx, tx, *a)
+						if asOf.After(today) {
+							msg = strings.Replace(msg, "are available", "will be available by "+asOf.Format("2 Jan 2006"), 1)
+						}
+						return module.Conflict("insufficient_balance", msg)
 					}
 				}
 			}

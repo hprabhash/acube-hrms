@@ -92,7 +92,7 @@ export function wfhMonthUsed(rows: readonly Pick<WorkFromHome, "startDate" | "da
   return rows.filter((r) => r.startDate.slice(0, 7) === month && (r.status === "pending" || r.status === "approved")).reduce((s, r) => s + r.days, 0);
 }
 
-type NumberKey = Exclude<keyof LeavePolicyValues, "leaveLaw" | "encashmentRate" | "sickLeaveCode" | "sickPaidOnDischarge" | "medicalBonusFreeCare" | "compOffEnabled">;
+type NumberKey = Exclude<keyof LeavePolicyValues, "leaveLaw" | "encashmentRate" | "sickLeaveCode" | "sickPaidOnDischarge" | "medicalBonusFreeCare" | "compOffEnabled" | "advanceAccrual" | "prorateJoiners">;
 
 /** The policy's number values in the order shown, with their units and groups. */
 export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group: "carry" | "special" | "pay" | "wfh" | "comp"; hint?: string }[] = [
