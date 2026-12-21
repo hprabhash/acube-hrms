@@ -6996,3 +6996,27 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - Go TestRetentionTermsConfirmAndLock.
   - Web `retention-terms.test.tsx` and `retention-reminder.test.tsx` (red first).
   - The privacy.test.tsx fixture gained the required `terms` (a comment says so).
+
+## IMP-266: Z-45, every notification type can be emailed; delegation, escalation, hold-release and reopen notices (KL-108, KL-130, KL-148); DECIDED
+
+- **Built (migration 00146).**
+  - **One set of email rules.** `app.queue_notification_email(notification, asked)` holds the email rules once: the type's email flag, mandatory types, the company and template switches, each person's choice, the mailer key and the company's sending switch. It never sends twice for one notification. `app.notify_in` and the approval and timesheet reminder jobs use it; it has no grant.
+  - **Reminder types now email.** The approval reminder and escalation, the two timesheet reminders, the reopened timesheet and the policy notices (D-29 (5)) are now emailed, under the same switches as every other type. No catalogue type is in-app only now.
+  - **KL-130.** The delegate is told when approvals are delegated to them (`approval.delegation_received`) and when that delegation is cancelled (`approval.delegation_withdrawn`). The requester is told when their overdue request is escalated (`approval.request_escalated`, link `/`: requests come from many modules and have no common page).
+  - **KL-108.** A released salary hold tells the employee (`payroll.hold_released`, no amount). A handler reopening a ticket tells the requester (`helpdesk.ticket_reopened_for_you`).
+- **Mark all read** was already built (`markAllMyNotificationsRead`).
+- **DEFAULT (engineering).** The texts of the new types are editable in the email templates, as every type's are. A person who turns off their approvals email stops the reminder emails too.
+- **Not in this unit.**
+  - Z-45b: notifying people when a scheduled announcement comes out on its own needs a periodic job.
+  - Z-40 (D-30): scheduled report emails.
+  - Z-55 (D-35, SES): bounce and complaint states and the SPF/DKIM runbook.
+  - Still open: a welcome email to a joiner without a sign-in (no personal address is held for joiners) and the design's company-wide in-app switch. Both stay in KL-108.
+- **Tests.**
+  - db 168, red before 00146.
+  - db 98, 99 and 108 were updated with comments: the rule changed from "no email" to "email, suppressed without a mailer key".
+  - Go:
+    - approvals: delegation and escalation notices.
+    - payroll: hold release; Nila now has a sign-in so her notice can be checked.
+    - helpdesk: a handler reopening a ticket.
+    - policies and timesheets: one email delivery per notice (updated with comments).
+    - access: the catalogue count is now 62, a missed Z-42 update found by the checkpoint.

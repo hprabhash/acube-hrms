@@ -1195,3 +1195,18 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Accessibility.** The checkboxes sit in a fieldset with a legend. The edit button names its category. The dialog uses the kit's FormDialog.
 - **Finding fixed during the work.** The edit dialog's submit bubbled through React's portal to the periods form around it; it is stopped at the dialog.
 - **Open.** Z-42b (picker search).
+
+## Z-45: notification email for every type (IMP-266), self-review 2026-12-21
+
+Codex unavailable until 2027-01-11; self-review of the diff.
+
+- **The helper.**
+  - `queue_notification_email` reproduces notify_in's rules line for line: the same suppression order, mandatory types bypassing the switches, and the same subject sanitising.
+  - It never sends twice for one notification: it checks for an existing email delivery.
+  - It has no grant, and its search_path is fixed.
+- **The jobs.**
+  - The timesheet job queues email in a separate statement, because a data-modifying CTE's rows are not visible to a function called in the same statement.
+  - The approval job's notice id is reset on each pass, so a conflict (ON CONFLICT DO NOTHING) leaves it NULL and sends no email.
+- **A generator bug, found and fixed.** It first copied `timesheet_remind` from 00095's Down section (the older 00075 body). Test 99 caught it, and the generator now reads only Up sections.
+- **Privacy.** The new titles carry no amounts or identities; test 84's title rule still passes.
+- **Process note.** Go files were edited while the full Go suite ran. That run was stopped and is rerun on the new template.

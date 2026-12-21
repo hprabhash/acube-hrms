@@ -189,3 +189,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 - 2026-12-20 23:25: Z-26c committed; Z-54 done (backup kit, runbook, local PITR drill passed; IMP-263). Next Z-53 (idempotency inside the handler transaction).
 - 2026-12-21: Z-53 done (committed idempotency keys, app.enqueue_job; migration 00144, IMP-264). Next: full suites (three units since the last), then Z-42.
 - 2026-12-21: Z-42 built (retention terms confirm-and-lock, dashboard reminder; migration 00145, db test 167, IMP-265); Z-42b split off. Next Z-45 (notification email).
+- 2026-12-21: Z-45 built (every notification type emailable, KL-130 notices, hold-release and reopen notices; migration 00146, db test 168, IMP-266); Z-45b split off. The checkpoint caught a missed Z-42 count in the access test (fixed). Next: the Go checkpoint, then Z-45b, Z-56, Z-55.

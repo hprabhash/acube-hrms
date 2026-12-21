@@ -272,8 +272,10 @@ func TestReopen(t *testing.T) {
 		t.Fatalf("reopened: %+v", got)
 	}
 	e.WantNotified("timesheet.reopened", "asha@tenant-a.example")
-	if e.Count(`SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type = 'timesheet.reopened'`) != 0 {
-		t.Fatal("no email")
+	// Z-45 (00146) changed this rule: these notices are now emailed under the usual switches, so each
+	// has exactly one email delivery (queued or suppressed); before, none had any.
+	if n := e.Count(`SELECT count(*) FROM notifications n WHERE n.notification_type = 'timesheet.reopened' AND (SELECT count(*) FROM notification_deliveries d WHERE d.notification_id = n.id AND d.channel = 'email') <> 1`); n != 0 {
+		t.Fatalf("%d reopened notices without exactly one email delivery", n)
 	}
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action = 'timesheet.week_reopened'`) != 1 {
 		t.Fatal("audited")
@@ -386,8 +388,10 @@ func TestReminderJob(t *testing.T) {
 	}
 	e.WantNotified("timesheet.reminder_week", "asha@tenant-a.example")
 	e.WantNotified("timesheet.reminder_due", "asha@tenant-a.example")
-	if e.Count(`SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type LIKE 'timesheet.reminder%'`) != 0 {
-		t.Fatal("no email is queued")
+	// Z-45 (00146) changed this rule: these notices are now emailed under the usual switches, so each
+	// has exactly one email delivery (queued or suppressed); before, none had any.
+	if n := e.Count(`SELECT count(*) FROM notifications n WHERE n.notification_type LIKE 'timesheet.reminder%' AND (SELECT count(*) FROM notification_deliveries d WHERE d.notification_id = n.id AND d.channel = 'email') <> 1`); n != 0 {
+		t.Fatalf("%d timesheet reminders without exactly one email delivery", n)
 	}
 	// HR moves the Friday reminder to 17:00: the next week's Friday follows it.
 	s := change(t, e, hr, func(x *tsSettings) { x.WeekReminderTime = "17:00" })

@@ -129,8 +129,10 @@ SELECT pg_temp.assert_eq(pg_temp.run_job('2027-01-27 07:00Z'), '0 0', 'the next 
 SELECT pg_temp.assert_eq((SELECT kind || ' ' || user_id::text || ' ' || working_days FROM approval_step_events WHERE approval_step_id = (SELECT id FROM steps WHERE name = 'leave')),
   'reminded ' || :uMgr || ' 2', 'the reminder went to the approver');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM notifications WHERE recipient_user_id = :uMgr AND notification_type = 'approval.reminder'), 1::bigint, 'one in-app reminder');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type IN ('approval.reminder', 'approval.escalated')),
-  0::bigint, 'no email is queued');
+-- 00146 (Z-45) changed this rule: reminders are now emailed under the usual switches. With no mailer
+-- key in this test, the one email delivery is suppressed as not configured (it was "no delivery").
+SELECT pg_temp.assert_eq((SELECT string_agg(d.status || ' ' || d.last_error, ',') FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type IN ('approval.reminder', 'approval.escalated')),
+  'suppressed not_configured', 'the reminder''s email is recorded, suppressed without a mailer key');
 SELECT pg_temp.assert_eq(pg_temp.run_job('2027-01-29 06:00Z'), '0 0', 'four working days: no escalation yet');
 SELECT pg_temp.assert_eq(pg_temp.run_job('2027-02-01 06:00Z'), '0 1', 'Monday 1 February: five working days: escalated');
 SELECT pg_temp.assert_eq(pg_temp.run_job('2027-02-02 06:00Z'), '0 0', 'not again');

@@ -135,8 +135,10 @@ func TestPoliciesPublishAcknowledgeAndRemind(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM notifications n JOIN users u ON u.id = n.recipient_user_id WHERE n.notification_type = 'policy.published' AND lower(u.email) = 'asha@tenant-a.example'`); n != 1 {
 		t.Fatalf("Asha has %d publish notices", n)
 	}
-	if n := e.Count(`SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type LIKE 'policy.%'`); n != 0 {
-		t.Fatalf("%d email deliveries for policy notices", n)
+	// Z-45 (00146) changed this rule: these notices are now emailed under the usual switches, so each
+	// has exactly one email delivery (queued or suppressed); before, none had any.
+	if n := e.Count(`SELECT count(*) FROM notifications n WHERE n.notification_type LIKE 'policy.%' AND (SELECT count(*) FROM notification_deliveries d WHERE d.notification_id = n.id AND d.channel = 'email') <> 1`); n != 0 {
+		t.Fatalf("%d policy notices without exactly one email delivery", n)
 	}
 
 	// Asha reads it, downloads it and acknowledges it once.

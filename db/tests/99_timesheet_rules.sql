@@ -225,8 +225,10 @@ SELECT pg_temp.assert_eq(pg_temp.run_job('2026-11-16 10:00+05:30'), '0 1', 'Mond
 SELECT pg_temp.assert_eq(pg_temp.run_job('2026-11-16 11:00+05:30'), '0 0', 'once');
 SELECT pg_temp.assert_eq((SELECT string_agg(notification_type || ' ' || title, '; ' ORDER BY notification_type DESC) FROM notifications WHERE recipient_user_id = :uAsha AND notification_type LIKE 'timesheet.reminder%'),
   'timesheet.reminder_week Submit your timesheet for the week of 9 Nov 2026; timesheet.reminder_due Your timesheet for the week of 9 Nov 2026 is due soon', 'two in-app notifications for the week');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type LIKE 'timesheet.reminder%'), 0::bigint,
-  'no email is queued');
+-- 00146 (Z-45) changed this rule: timesheet reminders are now emailed under the usual switches. With no
+-- mailer key in this test, each email delivery is suppressed as not configured (it was "no delivery").
+SELECT pg_temp.assert_eq((SELECT string_agg(d.status || ' ' || d.last_error, ',') FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type LIKE 'timesheet.reminder%'),
+  'suppressed not_configured,suppressed not_configured', 'each reminder''s email is recorded, suppressed without a mailer key');
 -- Past the deadline: no reminder (the week is late instead); a submitted week is never reminded.
 SELECT pg_temp.assert_eq(pg_temp.run_job('2027-01-04 12:30+05:30'), '0 0', 'Monday 12:30: past the deadline, no due reminder');
 SELECT pg_temp.assert_eq(pg_temp.run_job('2026-12-18 16:00+05:30'), '0 0', 'the week of 14 Dec is submitted: nothing');

@@ -603,7 +603,7 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 			if err != nil {
 				return err
 			}
-			if err := module.Notify(ctx, tx, module.Notice{Type: "policy.published", Users: module.Without(users, b.UserID)}); err != nil {
+			if err := module.Notify(ctx, tx, module.Notice{Type: "policy.published", Users: module.Without(users, b.UserID), Email: true}); err != nil {
 				return err
 			}
 		}
@@ -658,7 +658,7 @@ func (h *Handlers) RemindPolicyAcknowledgements(ctx context.Context, req api.Rem
 			b.TenantID, *latest, req.DocumentId, len(waiting)); err != nil {
 			return err
 		}
-		if err := module.Notify(ctx, tx, module.Notice{Type: "policy.reminder", Employees: waiting}); err != nil {
+		if err := module.Notify(ctx, tx, module.Notice{Type: "policy.reminder", Employees: waiting, Email: true}); err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "policy.reminded", req.DocumentId.String(), map[string]string{"recipients": strconv.Itoa(len(waiting))})

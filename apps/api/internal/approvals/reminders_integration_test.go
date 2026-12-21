@@ -185,8 +185,12 @@ func TestRemindersAndEscalation(t *testing.T) {
 		t.Fatalf("escalated: %d %d", r, x)
 	}
 	e.WantNotified("approval.escalated", "hr@tenant-a.example")
-	if e.Count(`SELECT count(*) FROM notification_deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.notification_type LIKE 'approval.%'`) != 0 {
-		t.Fatal("no email is queued for reminders or escalations")
+	// KL-130 (Z-45): the requester is told their request went to another approver.
+	e.WantNotified("approval.request_escalated", "asha@tenant-a.example")
+	// Z-45 (00146) changed this rule: these notices are now emailed under the usual switches, so each
+	// has exactly one email delivery (queued or suppressed); before, none had any.
+	if n := e.Count(`SELECT count(*) FROM notifications n WHERE n.notification_type LIKE 'approval.%' AND (SELECT count(*) FROM notification_deliveries d WHERE d.notification_id = n.id AND d.channel = 'email') <> 1`); n != 0 {
+		t.Fatalf("%d reminders or escalations without exactly one email delivery", n)
 	}
 	h := inbox(t, e, p.hr)
 	if len(h) != 1 || h[0].ActingAs == nil || *h[0].ActingAs != "escalated" || h[0].Steps[0].EscalatedTo == nil || h[0].Steps[0].EscalatedTo.ID != p.hrID {
@@ -291,6 +295,11 @@ func TestDelegation(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodDelete, "/api/v1/me/approval-delegations/"+laterID, p.mgr, nil), 409, "once")
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('approval.delegation_created', 'approval.delegation_cancelled')`) != 3 {
 		t.Fatal("audited")
+	}
+	// KL-130 (Z-45): the delegate is told of each delegation to them and of the cancellation.
+	if got := e.Count(`SELECT count(*) FILTER (WHERE notification_type = 'approval.delegation_received') * 10 + count(*) FILTER (WHERE notification_type = 'approval.delegation_withdrawn')
+		FROM notifications WHERE recipient_user_id = $1`, p.delID); got != 21 {
+		t.Fatalf("the delegate's notices: %d, want 2 received and 1 withdrawn", got)
 	}
 	// Off: no new delegation, and the delegate no longer sees the manager's steps.
 	s := apitest.JSON[settings](t, e.Do(http.MethodGet, "/api/v1/approval-settings", p.admin, nil), 200)

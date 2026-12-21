@@ -167,7 +167,7 @@ func (h *Handlers) ReopenTimesheetWeek(ctx context.Context, req api.ReopenTimesh
 			return err
 		}
 		if err := module.Notify(ctx, tx, module.Notice{Type: "timesheet.reopened", Employees: []string{emp.String()},
-			Params: map[string]string{"date": module.DateTitle(ws)}}); err != nil {
+			Params: map[string]string{"date": module.DateTitle(ws)}, Email: true}); err != nil {
 			return err
 		}
 		return db.RecordAuditDetails(ctx, tx, b, "timesheet.week_reopened", "timesheet_week", req.WeekId.String(), httpx.RequestIDFrom(ctx),

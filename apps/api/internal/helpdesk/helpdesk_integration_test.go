@@ -280,6 +280,8 @@ func TestHelpdesk(t *testing.T) {
 	e.WantNotified("helpdesk.ticket_replied", "asha@tenant-a.example")
 	e.WantNotified("helpdesk.ticket_resolved", "asha@tenant-a.example,asha@tenant-a.example,asha@tenant-a.example")
 	e.WantNotified("helpdesk.ticket_reopened", "hd-it2@tenant-a.example")
+	// KL-108 (Z-45): payroll reopening Asha's closed ticket tells her.
+	e.WantNotified("helpdesk.ticket_reopened_for_you", "asha@tenant-a.example")
 	e.WantNotified("helpdesk.ticket_closed", "hd-hr@tenant-a.example,hd-pay@tenant-a.example")
 	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type LIKE 'helpdesk.%' AND (title ILIKE '%vpn%' OR title ILIKE '%payslip%' OR title ILIKE '%address%' OR title !~ 'HD-[0-9]{4}-[0-9]{4}')`) != 0 {
 		t.Fatal("helpdesk titles carry the number only")

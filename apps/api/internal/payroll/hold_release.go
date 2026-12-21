@@ -75,6 +75,10 @@ func (h *Handlers) ReleaseHeldPayrollSalary(ctx context.Context, req api.Release
 			b.TenantID, req.RunId, req.EmployeeId, reason); err != nil {
 			return err
 		}
+		// KL-108 (Z-45): the employee is told; the notice carries no amount.
+		if err := module.Notify(ctx, tx, module.Notice{Type: "payroll.hold_released", Employees: []string{req.EmployeeId.String()}, Email: true}); err != nil {
+			return err
+		}
 		if err := audit(ctx, tx, b, "payroll_run.hold_released", "payroll_run", req.RunId.String()); err != nil {
 			return err
 		}

@@ -54,6 +54,8 @@ func TestHeldSalaryRelease(t *testing.T) {
 	e.Exec(`INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date, status) VALUES
 		($1, $3, 'ATS-000078', 'Nila', 'Held', '2026-01-05', 'active'), ($2, $3, 'ATS-000079', 'Ravi', 'Unbanked', '2026-01-05', 'active')`,
 		nila, ravi, apitest.TenantA)
+	// Z-45: Nila signs in, so the release's notice to her can be checked.
+	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, e.User(apitest.TenantA, "nila@tenant-a.example", "Nila Held"), nila)
 	addAccount(nila, "Nila Held", "11112222")
 	for _, who := range []string{nila, ravi} {
 		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+who+"/salaries", b,
@@ -94,6 +96,8 @@ func TestHeldSalaryRelease(t *testing.T) {
 	}
 
 	in := apitest.JSON[releasedHolds](t, release(chk, nila, "Documents received"), 200)
+	// KL-108 (Z-45): Nila is told her held payment was released.
+	e.WantNotified("payroll.hold_released", "nila@tenant-a.example")
 	var got bool
 	for _, h := range in.Holds {
 		if h.Employee.ID == nila {

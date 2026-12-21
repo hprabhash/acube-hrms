@@ -275,6 +275,10 @@ func (h *Handlers) CreateApprovalDelegation(ctx context.Context, req api.CreateA
 		if d, err = scanDelegation(tx.QueryRow(ctx, `SELECT `+delegationCols+delegationFrom+`WHERE d.id = $1`, id)); err != nil {
 			return err
 		}
+		// KL-130 (Z-45): the delegate is told, in the app and by email under the usual switches.
+		if err := module.Notify(ctx, tx, module.Notice{Type: "approval.delegation_received", Users: []string{req.Body.ToUserId.String()}, Email: true}); err != nil {
+			return err
+		}
 		return db.RecordAuditDetails(ctx, tx, b, "approval.delegation_created", "approval_delegation", id.String(), httpx.RequestIDFrom(ctx),
 			map[string]string{"to": req.Body.ToUserId.String(), "from": start.Format(time.DateOnly), "until": end.Format(time.DateOnly)})
 	})
@@ -287,8 +291,9 @@ func (h *Handlers) CreateApprovalDelegation(ctx context.Context, req api.CreateA
 func (h *Handlers) CancelApprovalDelegation(ctx context.Context, req api.CancelApprovalDelegationRequestObject) (api.CancelApprovalDelegationResponseObject, error) {
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		var started, cancelled bool
-		err := tx.QueryRow(ctx, `SELECT `+companyToday+` >= start_date, cancelled_at IS NOT NULL FROM approval_delegations
-			WHERE id = $1 AND from_user_id = app.current_user_id() FOR UPDATE`, req.DelegationId).Scan(&started, &cancelled)
+		var delegate string
+		err := tx.QueryRow(ctx, `SELECT `+companyToday+` >= start_date, cancelled_at IS NOT NULL, to_user_id::text FROM approval_delegations
+			WHERE id = $1 AND from_user_id = app.current_user_id() FOR UPDATE`, req.DelegationId).Scan(&started, &cancelled, &delegate)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}
@@ -299,6 +304,9 @@ func (h *Handlers) CancelApprovalDelegation(ctx context.Context, req api.CancelA
 			return module.Conflict("not_cancellable", "Only a delegation that has not started can be cancelled")
 		}
 		if _, err := tx.Exec(ctx, `UPDATE approval_delegations SET cancelled_at = now() WHERE id = $1`, req.DelegationId); err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "approval.delegation_withdrawn", Users: []string{delegate}, Email: true}); err != nil {
 			return err
 		}
 		return db.RecordAudit(ctx, tx, b, "approval.delegation_cancelled", "approval_delegation", req.DelegationId.String(), httpx.RequestIDFrom(ctx))

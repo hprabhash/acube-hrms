@@ -681,7 +681,9 @@ SELECT pg_temp.assert_eq(
   -- set_erasure_document_types and confirm_retention_terms (definers; six granted to acube_app: the terms, their
   -- status, the setters and the adviser's confirm); it also replaces retention_purge, erasure_counts and
   -- erase_personal_data to read the company's document list. 619 to 629.
-  '629 caf3e4ed60161377be39fa4dac9c8d1a', 'app function catalogue fingerprint');
+  -- 00146 (Z-45): +1, queue_notification_email (definer, no grant: the email rules for one notification,
+  -- shared by notify_in and the reminder jobs, which it also replaces). 629 to 630.
+  '630 41588f6dbcba0a78db34ba0979afe2e8', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

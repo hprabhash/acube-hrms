@@ -815,6 +815,9 @@ func (h *Handlers) ReopenTicket(ctx context.Context, req api.ReopenTicketRequest
 			if err != nil {
 				return err
 			}
+		} else if err := notifyTicket(ctx, tx, "helpdesk.ticket_reopened_for_you", t, t.requester); err != nil {
+			// KL-108 (Z-45): a handler reopening the ticket tells the requester.
+			return err
 		}
 		return audit(ctx, tx, b, "helpdesk.ticket_reopened", t.id.String())
 	})
