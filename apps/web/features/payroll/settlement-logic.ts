@@ -160,6 +160,7 @@ const CONFLICT: Record<string, string> = {
   arrears_changed: "Another run has paid some of these arrears since this settlement was computed. Compute it again, then approve.",
   leave_adjusted: "Another run has charged or refunded some of this late unpaid leave since this settlement was computed. Compute it again, then approve.",
   leave_encashed: "Another run has paid some of this year-end leave encashment since this settlement was computed. Compute it again, then approve.",
+  claims_open: "Some of the leaver's expense claims still wait for a decision. Verify, send back or reject each, then approve.",
   earlier_run_unlocked: "An earlier payroll run of this tax year was unlocked since this settlement was computed. Compute it again, then approve.",
   run_problems: "Record the employee's bank account, compute the settlement again, then approve.",
   not_approved: "The statement is issued once the settlement is approved.",

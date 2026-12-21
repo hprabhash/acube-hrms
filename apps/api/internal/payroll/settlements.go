@@ -851,7 +851,7 @@ func settlementDetail(ctx context.Context, tx db.Tx, run openapi_types.UUID) (ap
 		GratuityReview: s.GratuityReview, GratuityReviewReason: s.GratuityReviewReason, MonthPaidByRun: s.MonthPaidByRun, Lines: s.Lines,
 		EmploymentType: s.EmploymentType, GratuityDaysEntered: s.GratuityDaysEntered, GratuityDaysCounted: s.GratuityDaysCounted,
 		GratuityForfeiture: s.GratuityForfeiture, GratuityInterest: s.GratuityInterest, GratuityNominees: s.GratuityNominees,
-		LettersAvailable: s.LettersAvailable, Retrenchment: s.Retrenchment, Misconduct: s.Misconduct, RunStatus: r.Status, PayDate: r.PayDate, YouComputed: r.YouComputed, ComputedAt: r.ComputedAt,
+		LettersAvailable: s.LettersAvailable, Retrenchment: s.Retrenchment, Misconduct: s.Misconduct, OpenClaims: s.OpenClaims, RunStatus: r.Status, PayDate: r.PayDate, YouComputed: r.YouComputed, ComputedAt: r.ComputedAt,
 		ApprovedAt: r.ApprovedAt, DisbursedAt: r.DisbursedAt, Problems: []api.SettlementDetailProblems{}}
 	var lineErr *string
 	if err := tx.QueryRow(ctx, `SELECT error FROM payroll_run_lines WHERE run_id = $1 LIMIT 1`, run).Scan(&lineErr); err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -1130,6 +1130,14 @@ func (h *Handlers) ApproveSettlement(ctx context.Context, req api.ApproveSettlem
 			return err
 		} else if paid {
 			return module.Conflict("leave_encashed", "Another run has paid some of this year-end leave encashment since this settlement was computed. Compute it again, then approve.")
+		}
+		// Z-26f (D-18 (4)): the leaver's claims are decided first (migration 00158 refuses it too).
+		var open int
+		if err := tx.QueryRow(ctx, `SELECT coalesce(app.open_claims($1), 0)`, employee).Scan(&open); err != nil {
+			return err
+		}
+		if open > 0 {
+			return module.Conflict("claims_open", fmt.Sprintf("%d of the leaver's expense claims still wait for a decision. Verify, send back or reject each, then approve.", open))
 		}
 		if changed, err := earlierRunUnlocked(ctx, tx, req.RunId); err != nil {
 			return err

@@ -47,7 +47,7 @@ Settlement:
   required: [runId, exitId, employee, separationType, status, lastWorkingDay, fixedGross, gross, deductions, net, receivable,
     shortfallDays, shortfallValue, noticePayDays, noticePayInLieuDays, earnedLeaveDays, earnedLeaveEntered, capBase, cap, due,
     gratuityReview, gratuityReviewReason, employmentType, gratuityDaysCounted, gratuityDaysEntered, gratuityForfeiture,
-    gratuityInterest, gratuityNominees, monthPaidByRun, lines, lettersAvailable, retrenchment, misconduct]
+    gratuityInterest, gratuityNominees, monthPaidByRun, lines, lettersAvailable, retrenchment, misconduct, openClaims]
   properties:
     runId: { type: string, format: uuid }
     exitId: { type: string, format: uuid }
@@ -107,6 +107,13 @@ Settlement:
     lettersAvailable: { type: boolean, description: "The LWD has passed, so the service certificate and relieving letter may be issued." }
     retrenchment: { type: boolean, description: "Payroll recorded the termination as a retrenchment (Z-27c)." }
     misconduct: { type: boolean, description: "Payroll recorded the termination as a dismissal for misconduct (Z-27c)." }
+    openClaims:
+      type: [integer, "null"]
+      minimum: 0
+      description: >-
+        The leaver's expense claims still waiting for a decision (Z-26f; owner decision D-18 (4)):
+        with the approver, or for payroll. The settlement is approved only once there are none (409
+        claims_open); verified claims are paid in it. Null for a reader who does not read claims.
 SettlementDetail:
   description: A settlement as payroll sees it, with its run.
   allOf:

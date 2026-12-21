@@ -7329,3 +7329,20 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - The Go integration test TestBillableExpenses: it was written after the handler, so it was never seen red. Its red-first evidence is the db test.
   - A vitest test (red, then green).
   - The saved-report, export, contract and catalogue tests pass.
+
+## IMP-282: Z-26f, a leaver's claims in the full and final settlement; DECIDED
+
+- **Owner decision D-18 (4) (2026-12-20); KL-106.**
+  - Verified claims were already paid by the settlement, as in a monthly run (IMP-112, line CLAIMS).
+  - What was missing: claims still **waiting for a decision** (with the approver, or for payroll) must be decided before the settlement is approved.
+- **The rule.** Approving a settlement run is refused while its leaver has a claim submitted or approved and not yet verified, sent back or rejected:
+  - the API answers 409 claims_open;
+  - the database refuses it too: the definer trigger `settlement_claims_decided` (migration 00158), because a settlement approver (payroll.runs.approve) may not read claims.
+- **Seen first.**
+  - The settlement carries `openClaims`, counted by `app.open_claims`. The count is given to the person and to all-branch payroll people (salary readers, run managers, run approvers); it is null for others, such as HR.
+  - The settlement screen holds Approve back while it is above zero, saying how many claims wait and what to do (decide each in Reimbursements, compute again, approve).
+- **Not changed.** A claim payroll verifies after the leaver's last monthly run is paid by the settlement when it is computed again (addClaims reads every verified, unpaid claim).
+- **Tests.**
+  - db test 178: red without 00158 (42883). It reuses test 82's settlement fixture.
+  - The Go integration test TestASettlementWaitsForTheLeaversOpenClaims (red: openClaims missing).
+  - vitest: the settlement page's hold and the refusal sentence (red, then green).

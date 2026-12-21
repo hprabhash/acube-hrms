@@ -3569,6 +3569,7 @@ const stOf = (n, name, over) => ({
   gratuityForfeiture: null,
   gratuityInterest: "0.00",
   monthPaidByRun: null,
+  openClaims: 0,
   lines: [],
   lettersAvailable: true,
   ...over,

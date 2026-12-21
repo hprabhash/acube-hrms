@@ -19,6 +19,7 @@ vi.mock("@/features/reports/reports-client", async (original) => ({
 }));
 
 import { PayrollSettlements, SettlementPage } from "./settlements";
+import { settlementRefusal } from "./settlement-logic";
 import { candidateOf, detailOf, LIST, LONG } from "./settlement-test-data";
 import type { SettlementDetail, SettlementList } from "./payroll-client";
 
@@ -238,6 +239,19 @@ describe("SettlementPage", () => {
     page(pageApi(detailOf({ problems: ["no_bank"] })).api);
     expect(((await screen.findByRole("button", { name: "Approve" })) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("Record the employee's bank account, compute the settlement again, then approve.")).toBeTruthy();
+  });
+
+  // Z-26f (owner decision D-18 (4)): the leaver's claims waiting for a decision are decided first.
+  it("holds Approve back while the leaver has claims waiting for a decision, and words the refusal", async () => {
+    const { unmount } = page(pageApi(detailOf({ openClaims: 2 })).api);
+    expect(((await screen.findByRole("button", { name: "Approve" })) as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByText("2 of Kavya Iyer's expense claims wait for a decision. Verify, send back or reject each in Reimbursements, compute the settlement again, then approve."),
+    ).toBeTruthy();
+    unmount();
+    expect(settlementRefusal({ kind: "conflict", code: "claims_open" })).toBe(
+      "Some of the leaver's expense claims still wait for a decision. Verify, send back or reject each, then approve.",
+    );
   });
 
   it("shows only what each role may do", async () => {

@@ -1351,3 +1351,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Exposure.** Rows are aggregates per client and project: amounts, number of claims and of people. No employee, purpose or bill is shown.
 - **Money.** Sums are numeric, formatted as numeric(14,2) strings; the web adds them in paise (BigInt). No floating point.
 - **Process.** The Go integration test was written after the handler and never seen red; IMP-281 records this, and the red-first evidence is db test 177 and the vitest test.
+
+## Z-26f: a leaver's open claims before settlement approval (IMP-282), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Enforcement where the approver cannot see.** The run approver may not read claims under row security, so the database check is a definer trigger. The API's pre-check calls a definer count. Neither can be skipped by a reader with narrower rights.
+- **What the count discloses.** A number per person, given only to the person and to all-branch payroll people; null to anyone else. No claim detail is exposed.
+- **Interleaving.** The leaver cannot sign in after the last working day (former access is read-only), so no new claim arrives while payroll settles. A decision made between compute and approve is seen by the approval check. A verification after compute is paid only after compute runs again; the approval's inputs_changed check (the claims fingerprint) asks for that.
+- **Wording.** One claim is worded in the singular; the count's subject is the leaver's name.

@@ -549,7 +549,9 @@ export function SettlementPage({
         ? "You computed this settlement, so someone else approves it."
         : s.problems.includes("no_bank")
           ? "Record the employee's bank account, compute the settlement again, then approve."
-          : null;
+          : (s.openClaims ?? 0) > 0
+            ? `${s.openClaims === 1 ? "One" : s.openClaims} of ${name}'s expense claims ${s.openClaims === 1 ? "waits" : "wait"} for a decision. Verify, send back or reject each in Reimbursements, compute the settlement again, then approve.`
+            : null;
 
   async function act(what: "approve" | "paid") {
     setBusy(what);

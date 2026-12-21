@@ -38,6 +38,7 @@ export function settlementOf(over: Partial<Settlement> = {}): Settlement {
     gratuityForfeiture: null,
     gratuityInterest: "0.00",
     monthPaidByRun: null,
+    openClaims: 0,
     lines: [
       { position: 1, code: "BASIC", label: "Basic", kind: "earning", value: "28065.00", wage: true, basis: "Salary for days worked to the LWD: 29 of 31 days paid" },
       { position: 2, code: "LEAVE_ENCASHMENT", label: "Leave encashment", kind: "earning", value: "23077.00", wage: false, basis: "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave" },

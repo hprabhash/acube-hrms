@@ -6590,7 +6590,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a settlement
-         * @description Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again); arrears_changed or leave_adjusted when another run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since it was computed (Z-23f); leave_encashed when another run has paid the leaver's year-end leave encashment since (Z-27g).
+         * @description Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again); arrears_changed or leave_adjusted when another run has paid arrears, recovered a decrease or adjusted late unpaid leave for the leaver since it was computed (Z-23f); leave_encashed when another run has paid the leaver's year-end leave encashment since (Z-27g); claims_open while the leaver has expense claims waiting for a decision (Z-26f, D-18 (4): payroll verifies, sends back or rejects each first).
          */
         readonly post: operations["approveSettlement"];
         readonly delete?: never;
@@ -15360,6 +15360,8 @@ export type components = {
             readonly noticePayDays: number;
             /** @description The days of notice pay in lieu payroll entered, on an employer-initiated exit. */
             readonly noticePayInLieuDays: number | null;
+            /** @description The leaver's expense claims still waiting for a decision (Z-26f; owner decision D-18 (4)): with the approver, or for payroll. The settlement is approved only once there are none (409 claims_open); verified claims are paid in it. Null for a reader who does not read claims. */
+            readonly openClaims: number | null;
             /** @description Still owed by the employee. */
             readonly receivable: components["schemas"]["Rupees"];
             /** @description Payroll recorded the termination as a retrenchment (Z-27c). */
@@ -27380,6 +27382,7 @@ export interface operations {
                      *       "gratuityInterest": "0.00",
                      *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
+                     *       "openClaims": 0,
                      *       "lines": [
                      *         {
                      *           "position": 1,
@@ -32384,6 +32387,7 @@ export interface operations {
                      *       "gratuityInterest": "0.00",
                      *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
+                     *       "openClaims": 0,
                      *       "lines": [
                      *         {
                      *           "position": 1,
@@ -42425,6 +42429,7 @@ export interface operations {
                      *       "gratuityInterest": "0.00",
                      *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
+                     *       "openClaims": 0,
                      *       "lines": [
                      *         {
                      *           "position": 1,
@@ -42572,6 +42577,7 @@ export interface operations {
                      *       "gratuityInterest": "0.00",
                      *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
+                     *       "openClaims": 0,
                      *       "lines": [
                      *         {
                      *           "position": 1,
@@ -42718,6 +42724,7 @@ export interface operations {
                      *       "gratuityInterest": "0.00",
                      *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
+                     *       "openClaims": 0,
                      *       "lines": [
                      *         {
                      *           "position": 1,
@@ -42875,6 +42882,7 @@ export interface operations {
                      *       "gratuityInterest": "0.00",
                      *       "gratuityNominees": [],
                      *       "monthPaidByRun": null,
+                     *       "openClaims": 0,
                      *       "lines": [
                      *         {
                      *           "position": 1,

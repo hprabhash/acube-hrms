@@ -13686,6 +13686,9 @@ type Settlement struct {
 	// NoticePayInLieuDays The days of notice pay in lieu payroll entered, on an employer-initiated exit.
 	NoticePayInLieuDays *int `json:"noticePayInLieuDays"`
 
+	// OpenClaims The leaver's expense claims still waiting for a decision (Z-26f; owner decision D-18 (4)): with the approver, or for payroll. The settlement is approved only once there are none (409 claims_open); verified claims are paid in it. Null for a reader who does not read claims.
+	OpenClaims *int `json:"openClaims"`
+
 	// Receivable Still owed by the employee.
 	Receivable Rupees `json:"receivable"`
 
@@ -13800,8 +13803,11 @@ type SettlementDetail struct {
 	NoticePayDays int    `json:"noticePayDays"`
 
 	// NoticePayInLieuDays The days of notice pay in lieu payroll entered, on an employer-initiated exit.
-	NoticePayInLieuDays *int               `json:"noticePayInLieuDays"`
-	PayDate             openapi_types.Date `json:"payDate"`
+	NoticePayInLieuDays *int `json:"noticePayInLieuDays"`
+
+	// OpenClaims The leaver's expense claims still waiting for a decision (Z-26f; owner decision D-18 (4)): with the approver, or for payroll. The settlement is approved only once there are none (409 claims_open); verified claims are paid in it. Null for a reader who does not read claims.
+	OpenClaims *int               `json:"openClaims"`
+	PayDate    openapi_types.Date `json:"payDate"`
 
 	// Problems no_bank blocks approval until the employee's bank account is recorded.
 	Problems []SettlementDetailProblems `json:"problems"`
