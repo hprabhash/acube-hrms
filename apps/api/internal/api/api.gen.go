@@ -6928,7 +6928,7 @@ type Claim struct {
 	Approver *string `json:"approver"`
 	BillKept bool    `json:"billKept"`
 
-	// Bills The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others.
+	// Bills The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. A bill the claimant removed (Z-26d) is not listed.
 	Bills []FileInfo `json:"bills"`
 
 	// BusinessLimit The business limit the claim was filed under (Z-26a; D-18 (1)): the rate, the quantity, what they allow and the excess, with the reasons the manager and payroll gave for approving an excess. Null for a type without one.
@@ -19116,6 +19116,9 @@ type ServerInterface interface {
 	// SubmitMyReimbursement Claim a reimbursement
 	// (POST /me/reimbursements)
 	SubmitMyReimbursement(w http.ResponseWriter, r *http.Request, params SubmitMyReimbursementParams)
+	// RemoveMyReimbursementBill Remove a bill from a claim
+	// (POST /me/reimbursements/{claimId}/bills/{fileId}/remove)
+	RemoveMyReimbursementBill(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID, fileId openapi_types.UUID)
 	// WithdrawMyReimbursement Withdraw a claim
 	// (POST /me/reimbursements/{claimId}/withdraw)
 	WithdrawMyReimbursement(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID)
@@ -21476,6 +21479,12 @@ func (_ Unimplemented) GetMyReimbursements(w http.ResponseWriter, r *http.Reques
 // SubmitMyReimbursement Claim a reimbursement
 // (POST /me/reimbursements)
 func (_ Unimplemented) SubmitMyReimbursement(w http.ResponseWriter, r *http.Request, params SubmitMyReimbursementParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveMyReimbursementBill Remove a bill from a claim
+// (POST /me/reimbursements/{claimId}/bills/{fileId}/remove)
+func (_ Unimplemented) RemoveMyReimbursementBill(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID, fileId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -32167,6 +32176,41 @@ func (siw *ServerInterfaceWrapper) SubmitMyReimbursement(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveMyReimbursementBill operation middleware
+func (siw *ServerInterfaceWrapper) RemoveMyReimbursementBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "claimId" -------------
+	var claimId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "claimId", chi.URLParam(r, "claimId"), &claimId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "claimId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", chi.URLParam(r, "fileId"), &fileId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveMyReimbursementBill(w, r, claimId, fileId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // WithdrawMyReimbursement operation middleware
 func (siw *ServerInterfaceWrapper) WithdrawMyReimbursement(w http.ResponseWriter, r *http.Request) {
 
@@ -40033,6 +40077,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/reimbursements/{claimId}/withdraw", wrapper.WithdrawMyReimbursement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/reimbursements/{claimId}/bills/{fileId}/remove", wrapper.RemoveMyReimbursementBill)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/members", wrapper.ListMyTeam)
@@ -99263,6 +99310,199 @@ func (response SubmitMyReimbursementdefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type RemoveMyReimbursementBillRequestObject struct {
+	ClaimId openapi_types.UUID `json:"claimId"`
+	FileId  openapi_types.UUID `json:"fileId"`
+}
+
+type RemoveMyReimbursementBillResponseObject interface {
+	VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error
+}
+
+type RemoveMyReimbursementBill200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemoveMyReimbursementBill200JSONResponse struct {
+	Body    Claim
+	Headers RemoveMyReimbursementBill200ResponseHeaders
+}
+
+func (response RemoveMyReimbursementBill200JSONResponse) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyReimbursementBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyReimbursementBill401ApplicationProblemPlusJSONResponse) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyReimbursementBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyReimbursementBill404ApplicationProblemPlusJSONResponse) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyReimbursementBill409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyReimbursementBill409ApplicationProblemPlusJSONResponse) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyReimbursementBill429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveMyReimbursementBill429ApplicationProblemPlusJSONResponse) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveMyReimbursementBilldefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveMyReimbursementBilldefaultApplicationProblemPlusJSONResponse) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type WithdrawMyReimbursementRequestObject struct {
 	ClaimId openapi_types.UUID `json:"claimId"`
 }
@@ -148192,6 +148432,9 @@ type StrictServerInterface interface {
 	// SubmitMyReimbursement Claim a reimbursement
 	// (POST /me/reimbursements)
 	SubmitMyReimbursement(ctx context.Context, request SubmitMyReimbursementRequestObject) (SubmitMyReimbursementResponseObject, error)
+	// RemoveMyReimbursementBill Remove a bill from a claim
+	// (POST /me/reimbursements/{claimId}/bills/{fileId}/remove)
+	RemoveMyReimbursementBill(ctx context.Context, request RemoveMyReimbursementBillRequestObject) (RemoveMyReimbursementBillResponseObject, error)
 	// WithdrawMyReimbursement Withdraw a claim
 	// (POST /me/reimbursements/{claimId}/withdraw)
 	WithdrawMyReimbursement(ctx context.Context, request WithdrawMyReimbursementRequestObject) (WithdrawMyReimbursementResponseObject, error)
@@ -156870,6 +157113,33 @@ func (sh *strictHandler) SubmitMyReimbursement(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitMyReimbursementResponseObject); ok {
 		if err := validResponse.VisitSubmitMyReimbursementResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveMyReimbursementBill operation middleware
+func (sh *strictHandler) RemoveMyReimbursementBill(w http.ResponseWriter, r *http.Request, claimId openapi_types.UUID, fileId openapi_types.UUID) {
+	var request RemoveMyReimbursementBillRequestObject
+
+	request.ClaimId = claimId
+	request.FileId = fileId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveMyReimbursementBill(ctx, request.(RemoveMyReimbursementBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveMyReimbursementBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveMyReimbursementBillResponseObject); ok {
+		if err := validResponse.VisitRemoveMyReimbursementBillResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

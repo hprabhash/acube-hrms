@@ -481,6 +481,8 @@ paths:
     $ref: paths/reimbursements.yaml#/me-reimbursements
   /me/reimbursements/{claimId}/withdraw:
     $ref: paths/reimbursements.yaml#/me-reimbursement-withdraw
+  /me/reimbursements/{claimId}/bills/{fileId}/remove:
+    $ref: paths/reimbursements.yaml#/me-reimbursement-bill-remove
   /team/members:
     $ref: paths/people.yaml#/team-members
   /team/members/{employeeId}:

@@ -4709,6 +4709,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/reimbursements/{claimId}/bills/{fileId}/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+                /** @description The bill's file id, as the claim's bills list it. */
+                readonly fileId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remove a bill from a claim
+         * @description Removes one bill from the caller's own claim while no one has acted on it (Z-26d; owner decision D-18 (5)): while it waits for the approver, or, gone straight to payroll, before payroll verifies, sends back or rejects it. Then withdraw and claim again (409 not_removable). The claim keeps at least one bill (409 last_bill). The removed bill stays on record, out of the claim's bills. Only one's own claim and its bills (404).
+         */
+        readonly post: operations["removeMyReimbursementBill"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/reimbursements/{claimId}/withdraw": {
         readonly parameters: {
             readonly query?: never;
@@ -10121,7 +10145,7 @@ export type components = {
             /** @description The name of who holds the manager step; null without one. */
             readonly approver: string | null;
             readonly billKept: boolean;
-            /** @description The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. */
+            /** @description The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. A bill the claimant removed (Z-26d) is not listed. */
             readonly bills: readonly components["schemas"]["FileInfo"][];
             /** @description The business limit the claim was filed under (Z-26a; D-18 (1)): the rate, the quantity, what they allow and the excess, with the reasons the manager and payroll gave for approving an excess. Null for a type without one. */
             readonly businessLimit: {
@@ -34945,6 +34969,84 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeMyReimbursementBill: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+                /** @description The bill's file id, as the claim's bills list it. */
+                readonly fileId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Removed; the claim with its remaining bills. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d101",
+                     *       "number": "RC-2026-001",
+                     *       "type": {
+                     *         "id": "00000000-0000-7000-8000-00000000d001",
+                     *         "code": "HOTEL",
+                     *         "name": "Hotel stay",
+                     *         "group": "business"
+                     *       },
+                     *       "expenseDate": "2026-11-21",
+                     *       "value": "8900.00",
+                     *       "purpose": "2 nights, Bengaluru · client workshop",
+                     *       "project": null,
+                     *       "billKept": true,
+                     *       "bills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f101",
+                     *           "purpose": "claim_bill",
+                     *           "originalName": "Hotel invoice.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 184320,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-11-22T09:28:00Z"
+                     *         }
+                     *       ],
+                     *       "status": "submitted",
+                     *       "approver": "Karthik Raman",
+                     *       "submittedAt": "2026-11-22T09:30:00Z",
+                     *       "managerDecidedAt": null,
+                     *       "verifiedAt": null,
+                     *       "rejectedAt": null,
+                     *       "rejectReason": null,
+                     *       "withdrawnAt": null,
+                     *       "paidPeriod": null,
+                     *       "sentBack": null,
+                     *       "replaces": null,
+                     *       "businessLimit": {
+                     *         "unit": "night",
+                     *         "perUnit": "4500.00",
+                     *         "quantity": "2.00",
+                     *         "allowed": "9000.00",
+                     *         "excess": "0.00",
+                     *         "managerReason": null,
+                     *         "payrollReason": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Claim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

@@ -22,7 +22,7 @@ import { UPLOAD_HINT, uploadFile, type UploadStage } from "@/features/files/uplo
 import { cn } from "@/lib/utils";
 import { listMyAssignments } from "@/features/projects/projects-client";
 import { Kpi, Kpis } from "./payroll-reports";
-import { decideClaim, myReimbursements, submitClaim, teamReimbursements, withdrawClaim, type Claim, type ClaimType } from "./payroll-client";
+import { decideClaim, myReimbursements, removeClaimBill, submitClaim, teamReimbursements, withdrawClaim, type Claim, type ClaimType } from "./payroll-client";
 import { money, paise, rupees } from "./payroll-logic";
 import { needsUpload } from "./claim-settings-client";
 import {
@@ -238,6 +238,23 @@ function MinePane({
     else onProblem(r.kind === "conflict" && r.code === "not_pending" ? "Only a claim payroll has not verified can be withdrawn." : claimRefusal(r));
   }
 
+  async function removeBill(c: Claim, fileId: string) {
+    const r = await removeClaimBill(api, c.id, fileId);
+    if (r.kind === "ok") {
+      sheet.close();
+      onFlash({ title: `Bill removed from ${c.number}` });
+      onChanged();
+    } else if (r.kind === "signed_out") goToSignIn();
+    else
+      onProblem(
+        r.kind === "conflict" && r.code === "not_removable"
+          ? "Someone has acted on this claim since, so its bills stay. Withdraw it and claim again."
+          : r.kind === "conflict" && r.code === "last_bill"
+            ? "A claim keeps at least one bill. To replace it, withdraw the claim and claim again."
+            : claimRefusal(r),
+      );
+  }
+
   return (
     <>
       <Kpis label="Reimbursements at a glance">
@@ -273,6 +290,7 @@ function MinePane({
           position={{ index: sheet.opened.index, total: sheet.opened.list.length }}
           onMove={sheet.move}
           onClose={sheet.close}
+          onRemoveBill={(fileId) => removeBill(sheet.row!.claim, fileId)}
           actions={
             sheet.row.claim.status === "submitted" || sheet.row.claim.status === "approved" ? (
               <button type="button" className={cn(buttonClass, "h-8")} disabled={busy} onClick={() => void withdraw(sheet.row!.claim)}>

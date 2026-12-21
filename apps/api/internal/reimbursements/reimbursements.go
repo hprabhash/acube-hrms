@@ -52,6 +52,7 @@ type problem struct{ module.Problem }
 func (x problem) VisitGetMyReimbursementsResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitSubmitMyReimbursementResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitWithdrawMyReimbursementResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitRemoveMyReimbursementBillResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListTeamReimbursementsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitListPayrollReimbursementsResponse(w http.ResponseWriter) error {
 	return x.Write(w)
@@ -491,7 +492,7 @@ func scanClaims(ctx context.Context, tx db.Tx, rows pgx.Rows) ([]claimRow, error
 	}
 	frows, err := tx.Query(ctx, `SELECT x.claim_id, `+files.InfoColumns+` FROM reimbursement_claim_files x
 		JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
-		WHERE x.claim_id = ANY($1) ORDER BY x.created_at, f.id`, ids)
+		WHERE x.claim_id = ANY($1) AND x.removed_at IS NULL ORDER BY x.created_at, f.id`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -891,6 +892,58 @@ func (h *Handlers) WithdrawMyReimbursement(ctx context.Context, req api.Withdraw
 		return pr, err
 	}
 	return api.WithdrawMyReimbursement200JSONResponse{Body: out}, nil
+}
+
+// RemoveMyReimbursementBill removes a bill from the caller's claim while no one has acted on it
+// (Z-26d; owner decision D-18 (5)): waiting for the approver, or gone straight to payroll and not yet
+// verified, sent back or rejected. The claim keeps one bill; the removed one stays on record
+// (migration 00156 guards all of it).
+func (h *Handlers) RemoveMyReimbursementBill(ctx context.Context, req api.RemoveMyReimbursementBillRequestObject) (api.RemoveMyReimbursementBillResponseObject, error) {
+	var out api.Claim
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		// Lock the claim, as a decision does, then look at its bills.
+		var status string
+		var request *openapi_types.UUID
+		err = tx.QueryRow(ctx, `SELECT status, approval_request_id FROM reimbursement_claims WHERE id = $1 AND employee_id = $2 FOR NO KEY UPDATE`,
+			req.ClaimId, me).Scan(&status, &request)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		var onClaim, others int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE file_id = $2), count(*) FILTER (WHERE file_id <> $2)
+			FROM reimbursement_claim_files WHERE claim_id = $1 AND removed_at IS NULL`, req.ClaimId, req.FileId).Scan(&onClaim, &others); err != nil {
+			return err
+		}
+		if onClaim == 0 {
+			return module.NotFound()
+		}
+		if !(status == "submitted" || (status == "approved" && request == nil)) {
+			return module.Conflict("not_removable", "Someone has acted on this claim, so its bills stay. Withdraw it and claim again.")
+		}
+		if others == 0 {
+			return module.Conflict("last_bill", "A claim keeps at least one bill. To replace it, withdraw the claim and claim again.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE reimbursement_claim_files SET removed_at = now() WHERE claim_id = $1 AND file_id = $2`, req.ClaimId, req.FileId); err != nil {
+			return err
+		}
+		r, err := readClaim(ctx, tx, req.ClaimId)
+		if err != nil {
+			return err
+		}
+		out = r.claim
+		return audit(ctx, tx, b, "reimbursement.bill_removed", "reimbursement_claim", req.ClaimId.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.RemoveMyReimbursementBill200JSONResponse{Body: out}, nil
 }
 
 // ---- The manager step (the approvals inbox decides it) ----

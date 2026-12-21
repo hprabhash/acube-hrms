@@ -7288,3 +7288,23 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
     - Integration TestYearEndLeaveEncashmentIsPaidOnce and TestTheSettlementPaysUnpaidYearEndEncashment.
   - Web: the run and settlement refusals (2 tests extended, with comments).
   - The payroll Go packages, exits, settlementdoc, contract and api pass in full.
+
+## IMP-280: Z-26d, a bill is removed from a submitted claim until the approver acts; DECIDED
+
+- **Owner decision D-18 (5) (2026-12-20); KL-144.** The claimant removes one bill at a time from their own claim (`POST /me/reimbursements/{claimId}/bills/{fileId}/remove`, audited `reimbursement.bill_removed`).
+- **When.** While no one has acted on the claim:
+  - while it waits for the approver (submitted);
+  - or, for a claim that went straight to payroll (no approver), while it is approved and not yet verified, sent back or rejected.
+  - **Reading (engineering default):** for a claim without an approver, payroll is the first to act.
+  - After that, or once withdrawn, the API answers 409 not_removable: withdraw and claim again, as D-18 (5) says.
+- **The claim keeps at least one bill (engineering default).** The bill rule was checked when the claim came in, and bills are added only with the claim. To replace them all, the claimant withdraws and claims again (409 last_bill).
+- **The record.**
+  - A removed bill stays in `reimbursement_claim_files`, with `removed_at` and `removed_by` (migration 00156); it is never deleted. It is no longer listed among the claim's bills.
+  - Whoever could read it can still download it (the file's read rule is unchanged).
+  - The database enforces who removes a bill, when, the one left, and once only; the API checks the same first, to give clear answers.
+- **Web.**
+  - The claim's sheet offers "Remove {bill}" on each bill while the claim is removable and has more than one bill. The control asks before removing, because a removal is final.
+  - The API's refusals get sentences.
+- **Tests.**
+  - db test 176 (red without 00156); the integration test TestABillIsRemovedUntilTheApproverActs; 2 vitest tests.
+  - Test 102's "nor removed" assertion (an owner DELETE fails with P0001) still holds, because a delete is still refused with the same code.

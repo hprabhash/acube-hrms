@@ -154,7 +154,7 @@ Claim:
     billKept: { type: boolean }
     bills:
       type: array
-      description: The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others.
+      description: The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. A bill the claimant removed (Z-26d) is not listed.
       items: { $ref: "./files.yaml#/FileInfo" }
     status: { $ref: "#/ClaimStatus" }
     approver:

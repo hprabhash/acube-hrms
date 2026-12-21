@@ -299,6 +299,9 @@ export const myReimbursements = (api: ApiClient) => call<Schemas["MyReimbursemen
 export const submitClaim = (api: ApiClient, body: Schemas["ClaimInput"]) =>
   call<Claim>(() => api.POST("/me/reimbursements", { params: { header: key() }, body }));
 export const withdrawClaim = (api: ApiClient, claimId: string) => call<Claim>(() => api.POST("/me/reimbursements/{claimId}/withdraw", claimPath(claimId)));
+/** Z-26d (D-18 (5)): removes a bill from the caller's claim until someone acts on it. */
+export const removeClaimBill = (api: ApiClient, claimId: string, fileId: string) =>
+  call<Claim>(() => api.POST("/me/reimbursements/{claimId}/bills/{fileId}/remove", { params: { path: { claimId, fileId } } }));
 export const teamReimbursements = (api: ApiClient) => call<Schemas["TeamReimbursements"]>(() => api.GET("/team/reimbursements"));
 /** The manager step is an approvals-inbox step (IMP-111); a rejection carries its reason. */
 export const decideClaim = (api: ApiClient, requestId: string, stepId: string, decision: "approve" | "reject", comment?: string) =>

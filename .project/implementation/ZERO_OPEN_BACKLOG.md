@@ -48,7 +48,7 @@ This is the implementation plan for the owner's mandate of 2026-12-20. Its input
 | Z-26a | Claims: a business limit per km, night or day on a type; a claim above it flagged, the excess approved by the manager and payroll only with a reason (D-18 (1)) | KL-106 | done (IMP-260, migration 00141, db test 163) |
 | Z-26b | Claims: payroll sends a claim back with a note; the employee claims again (D-18 (2)) | KL-106 | done (IMP-261, migration 00142, db test 164) |
 | Z-26c | Claims: a bill threshold per claim type, falling back to the company's (D-18 (3)) | KL-144 | done (IMP-262, migration 00143, db test 165) |
-| Z-26d | Claims: a bill removed from a submitted claim until the approver acts (D-18 (5)) | KL-144 | todo |
+| Z-26d | Claims: a bill removed from a submitted claim until the approver acts (D-18 (5)) | KL-144 | done (IMP-280, migration 00156) |
 | Z-26e | Claims: billable to a client project, and the billable-expenses report; no invoicing (D-18 (6)) | KL-106 | todo |
 | Z-26f | Claims: a leaver's verified claims paid in the settlement; unverified ones decided before it is approved (D-18 (4)) | KL-106 | todo |
 | Z-26g | Claims: LTA blocks and unused-benefit payouts, off until the adviser configures the tax-free benefit types (D-18 (8), D-10) | KL-106 | todo |

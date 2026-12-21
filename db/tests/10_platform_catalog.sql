@@ -704,7 +704,8 @@ SELECT pg_temp.assert_eq(
   -- 00153 (Z-27c): +1, persons_employed_max (definer, acube_app: the most persons on the rolls on a day, for the bonus's coverage). 639 to 640.
   -- 00154 (Z-27f): +5, employee_access_ended and former_access_open (definer, internal: AUTH-013's test and an open former-employee access), bound_session_former (definer, acube_app, volatile: the bound session is a former employee's), admin_grant_former_access and admin_end_former_access (definer, acube_app: HR gives and ends the access). 640 to 645.
   -- 00155 (Z-27g): +3, payroll_leave_encashment_row (definer trigger: checks a paid closing line it may read), payroll_leave_encashments_unpaid (invoker trigger: approval refuses days another run paid), leave_encashments_due (definer, acube_app: the closing lines' encashed days no run has paid). 645 to 648.
-  '648 6a012bab158e5ccb3ac7b09d8f576bb7', 'app function catalogue fingerprint');
+  -- 00156 (Z-26d): +1, reimbursement_claim_file_removal (definer trigger: only the claimant removes a bill, before anyone acts, keeping one). 648 to 649.
+  '649 0573b19a469da986d21fe9b94b706a72', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

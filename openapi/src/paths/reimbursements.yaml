@@ -61,6 +61,14 @@ _shared:
     schema:
       type: string
       format: uuid
+  billFileId: &billFileId
+    name: fileId
+    in: path
+    required: true
+    description: The bill's file id, as the claim's bills list it.
+    schema:
+      type: string
+      format: uuid
   claimTypeId: &claimTypeId
     name: claimTypeId
     in: path
@@ -237,6 +245,38 @@ me-reimbursement-withdraw:
             schema:
               $ref: "../components/reimbursements.yaml#/Claim"
             example: { <<: *claim, status: withdrawn, withdrawnAt: "2026-11-23T10:00:00Z" }
+      "404": *r404
+      "409": *r409
+
+me-reimbursement-bill-remove:
+  parameters:
+    - *claimId
+    - *billFileId
+  post:
+    operationId: removeMyReimbursementBill
+    tags: [Payroll]
+    summary: Remove a bill from a claim
+    description: >-
+      Removes one bill from the caller's own claim while no one has acted on it (Z-26d; owner decision
+      D-18 (5)): while it waits for the approver, or, gone straight to payroll, before payroll verifies,
+      sends back or rejects it. Then withdraw and claim again (409 not_removable). The claim keeps at
+      least one bill (409 last_bill). The removed bill stays on record, out of the claim's bills. Only
+      one's own claim and its bills (404).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: reimbursement.bill_removed
+    responses:
+      <<: *self
+      "200":
+        description: Removed; the claim with its remaining bills.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/reimbursements.yaml#/Claim"
+            example: *claim
       "404": *r404
       "409": *r409
 

@@ -80,7 +80,7 @@ Generated on 2026-12-19 from `.project/implementation/REQUIREMENTS_IMPLEMENTATIO
 | LOAN-001 | Loan and advance requests | Partly implemented | No manager approval step (KL-105); one company-wide setting (KL-142) |
 | LOAN-002 | Recovery schedule | Partly implemented | No per-loan schedule export; no recovery at exit (KL-105) |
 | LOAN-004 | Gratuity calculator | Partly implemented | Estimate only, not a payout (final settlement KL-103); no nominee (Form F) |
-| CLM-001 | Reimbursement claims | Partly implemented | one company-wide threshold, no per-type thresholds or OCR (KL-144); checked business limits not built (KL-106) |
+| CLM-001 | Reimbursement claims | Partly implemented | business limits (Z-26a), send back (Z-26b), per-type thresholds (Z-26c) and removing a bill until someone acts (Z-26d, IMP-280: db test 176, TestABillIsRemovedUntilTheApproverActs, reimbursements.test.tsx) built; no OCR (KL-144); KL-106 items remain |
 | NOTIF-002 | Email notifications | Partly implemented, tested | Delivered and bounced never recorded; reminder types in-app only; the browser-test server has no SMTP (KL-108, KL-148) |
 | NOTIF-005 | Notification events | Partly implemented, tested | Not wired: scheduled announcements publishing themselves, tax proof notices, released salary hold, handler reopening a ticket (KL-108) |
 | RPT-004 | Export limits | Partly implemented | No server export, audit or rate limit yet (KL-96) |

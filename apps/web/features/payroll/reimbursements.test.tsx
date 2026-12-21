@@ -521,6 +521,54 @@ describe("MyReimbursements", () => {
       await waitFor(() => expect(open).toHaveBeenCalledWith("http://web.test/api/storage/local?k=b1", "_blank", "noopener"));
       open.mockRestore();
     });
+
+    // Z-26d (owner decision D-18 (5)): a bill is removed until the approver acts; one stays.
+    it("removes a wrong bill from a claim waiting for the approver, after asking", async () => {
+      const user = userEvent.setup();
+      const two = [bill("b1", "Hotel invoice.pdf"), bill("b2", "Wrong receipt.pdf")];
+      const f = setup(mine({ claims: [claim({ bills: two })] }), (c) =>
+        c.method === "POST" && c.url === "/me/reimbursements/c1/bills/b2/remove" ? [200, claim({ bills: [two[0]] })] : undefined,
+      );
+      render(<MyReimbursements api={f.api} />);
+      await user.click(await screen.findByRole("button", { name: "Open RC-2026-001" }));
+      const sheet = await screen.findByRole("dialog", { name: "Hotel stay" });
+      await user.click(within(sheet).getByRole("button", { name: "Remove Wrong receipt.pdf" }));
+      expect(within(sheet).getByText("Remove Wrong receipt.pdf from this claim? It can't be added back; to add bills, withdraw the claim and claim again.")).toBeTruthy();
+      expect(f.calls.some((c) => c.url.endsWith("/remove"))).toBe(false);
+      await user.click(within(sheet).getByRole("button", { name: "Remove bill" }));
+      await waitFor(() => expect(f.calls.some((c) => c.method === "POST" && c.url === "/me/reimbursements/c1/bills/b2/remove")).toBe(true));
+      expect(await screen.findByText("Bill removed from RC-2026-001")).toBeTruthy();
+      await waitFor(() => expect(f.calls.filter((c) => c.url === "/me/reimbursements" && c.method === "GET")).toHaveLength(2));
+    });
+
+    it("keeps the last bill, and every bill once the approver has acted", async () => {
+      const user = userEvent.setup();
+      const f = setup(
+        mine({
+          claims: [
+            claim({ bills: [bill("b1", "Hotel invoice.pdf")] }),
+            claim({ id: "c8", number: "RC-2026-008", status: "approved", managerDecidedAt: "2026-11-25T05:30:00Z", bills: [bill("b3", "A.pdf"), bill("b4", "B.pdf")] }),
+            claim({ id: "c9", number: "RC-2026-009", status: "approved", approver: null, bills: [bill("b5", "C.pdf"), bill("b6", "D.pdf")] }),
+          ],
+        }),
+        (c) => (c.url.endsWith("/remove") ? [409, { type: "about:blank", title: "Conflict", status: 409, code: "not_removable", detail: "x" }] : undefined),
+      );
+      render(<MyReimbursements api={f.api} />);
+      await user.click(await screen.findByRole("button", { name: "Open RC-2026-001" }));
+      let sheet = await screen.findByRole("dialog", { name: "Hotel stay" });
+      expect(within(sheet).queryByRole("button", { name: /^Remove / })).toBeNull();
+      await user.keyboard("{Escape}");
+      await user.click(screen.getByRole("button", { name: "Open RC-2026-008" }));
+      sheet = await screen.findByRole("dialog", { name: "Hotel stay" });
+      expect(within(sheet).queryByRole("button", { name: /^Remove / })).toBeNull();
+      await user.keyboard("{Escape}");
+      // Gone straight to payroll and not verified: still removable; the API may refuse since.
+      await user.click(screen.getByRole("button", { name: "Open RC-2026-009" }));
+      sheet = await screen.findByRole("dialog", { name: "Hotel stay" });
+      await user.click(within(sheet).getByRole("button", { name: "Remove D.pdf" }));
+      await user.click(within(sheet).getByRole("button", { name: "Remove bill" }));
+      expect(await screen.findByText("Someone has acted on this claim since, so its bills stay. Withdraw it and claim again.")).toBeTruthy();
+    });
   });
 
   it("has no accessibility violations", async () => {

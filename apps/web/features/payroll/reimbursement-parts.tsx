@@ -7,9 +7,9 @@
 // so "Reject" asks for one, which the design does not. IMP-167: the record sheet lists the bills uploaded
 // with a claim (IMP-166), each downloadable through a short-lived link.
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, TriangleAlert, X } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, FormDialog, inputClass, TextField } from "@/components/app/kit";
+import { buttonClass, cardClass, dangerClass, FormDialog, inputClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
@@ -430,6 +430,12 @@ function Kv({ k, v }: { k: string; v: ReactNode }) {
   );
 }
 
+/** Z-26d (D-18 (5)): a bill comes off a claim only while no one has acted on it (waiting for the
+ *  approver, or gone straight to payroll and not yet decided), and the claim keeps one. */
+export function billRemovable(c: Claim): boolean {
+  return (c.status === "submitted" || (c.status === "approved" && c.approver === null)) && (c.bills ?? []).length > 1;
+}
+
 export function ClaimSheet({
   api,
   row,
@@ -437,6 +443,7 @@ export function ClaimSheet({
   onMove,
   onClose,
   actions,
+  onRemoveBill,
 }: {
   /** Downloads the claim's bills; without it they are listed only. */
   api?: ApiClient;
@@ -446,6 +453,8 @@ export function ClaimSheet({
   onClose: () => void;
   /** The claim's actions for whoever is looking. */
   actions?: ReactNode;
+  /** The claimant's: removes a bill (Z-26d); offered while billRemovable. */
+  onRemoveBill?: (fileId: string) => Promise<void>;
 }) {
   const c = row.claim;
   function keys(e: KeyboardEvent) {
@@ -467,6 +476,16 @@ export function ClaimSheet({
     setFileProblem(r.kind === "ok" || r.kind === "not_found" ? "This bill can't be downloaded. Refresh the page." : failMessage(r));
   }
   const bills = c.bills ?? [];
+  const [asking, setAsking] = useState<{ id: string; name: string } | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const removable = onRemoveBill !== undefined && billRemovable(c);
+  async function remove() {
+    if (!asking || !onRemoveBill) return;
+    setRemoving(true);
+    await onRemoveBill(asking.id);
+    setRemoving(false);
+    setAsking(null);
+  }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent onKeyDown={keys} className={cn(drawerClass, "sm:max-w-[480px]")}>
@@ -551,8 +570,32 @@ export function ClaimSheet({
                       <Download aria-hidden="true" className="size-3.5" />
                     </button>
                   )}
+                  {removable && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${f.originalName}`}
+                      className={cn(buttonClass, "h-7 px-2")}
+                      disabled={removing}
+                      onClick={() => setAsking({ id: f.id, name: f.originalName })}
+                    >
+                      <X aria-hidden="true" className="size-3.5" />
+                    </button>
+                  )}
                 </FileChip>
               ))}
+              {asking && (
+                <div role="group" aria-label="Remove a bill" className="grid gap-2 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-3 py-2.5 text-[13px]">
+                  <p className="text-ac-fg-2">{`Remove ${asking.name} from this claim? It can't be added back; to add bills, withdraw the claim and claim again.`}</p>
+                  <div className="flex gap-2">
+                    <button type="button" className={cn(dangerClass, "h-8")} disabled={removing} onClick={() => void remove()}>
+                      {removing ? "Removing…" : "Remove bill"}
+                    </button>
+                    <button type="button" className={cn(buttonClass, "h-8")} disabled={removing} onClick={() => setAsking(null)}>
+                      Keep it
+                    </button>
+                  </div>
+                </div>
+              )}
               {fileProblem && (
                 <p role="alert" className="text-[12px] text-ac-error">
                   {fileProblem}

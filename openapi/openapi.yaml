@@ -17379,6 +17379,98 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/reimbursements/{claimId}/bills/{fileId}/remove:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: fileId
+        in: path
+        required: true
+        description: The bill's file id, as the claim's bills list it.
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: removeMyReimbursementBill
+      tags:
+        - Payroll
+      summary: Remove a bill from a claim
+      description: "Removes one bill from the caller's own claim while no one has acted on it (Z-26d; owner decision D-18 (5)): while it waits for the approver, or, gone straight to payroll, before payroll verifies, sends back or rejects it. Then withdraw and claim again (409 not_removable). The claim keeps at least one bill (409 last_bill). The removed bill stays on record, out of the claim's bills. Only one's own claim and its bills (404)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own claims.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: reimbursement.bill_removed
+      responses:
+        "200":
+          description: Removed; the claim with its remaining bills.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+              example:
+                id: 00000000-0000-7000-8000-00000000d101
+                number: RC-2026-001
+                type:
+                  id: 00000000-0000-7000-8000-00000000d001
+                  code: HOTEL
+                  name: Hotel stay
+                  group: business
+                expenseDate: "2026-11-21"
+                value: "8900.00"
+                purpose: 2 nights, Bengaluru · client workshop
+                project: null
+                billKept: true
+                bills:
+                  - id: 00000000-0000-7000-8000-00000000f101
+                    purpose: claim_bill
+                    originalName: Hotel invoice.pdf
+                    contentType: application/pdf
+                    sizeBytes: 184320
+                    status: ready
+                    createdAt: "2026-11-22T09:28:00Z"
+                status: submitted
+                approver: Karthik Raman
+                submittedAt: "2026-11-22T09:30:00Z"
+                managerDecidedAt: null
+                verifiedAt: null
+                rejectedAt: null
+                rejectReason: null
+                withdrawnAt: null
+                paidPeriod: null
+                sentBack: null
+                replaces: null
+                businessLimit:
+                  unit: night
+                  perUnit: "4500.00"
+                  quantity: "2.00"
+                  allowed: "9000.00"
+                  excess: "0.00"
+                  managerReason: null
+                  payrollReason: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /team/members:
     get:
       operationId: listMyTeam
@@ -47448,7 +47540,7 @@ components:
           type: boolean
         bills:
           type: array
-          description: The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others.
+          description: The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. A bill the claimant removed (Z-26d) is not listed.
           items:
             $ref: "#/components/schemas/FileInfo"
         status:

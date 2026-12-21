@@ -1120,6 +1120,10 @@ func (Unserved) SubmitMyReimbursement(context.Context, SubmitMyReimbursementRequ
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemoveMyReimbursementBill(context.Context, RemoveMyReimbursementBillRequestObject) (RemoveMyReimbursementBillResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) WithdrawMyReimbursement(context.Context, WithdrawMyReimbursementRequestObject) (WithdrawMyReimbursementResponseObject, error) {
 	return nil, ErrNotImplemented
 }

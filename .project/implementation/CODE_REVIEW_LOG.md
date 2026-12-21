@@ -1325,3 +1325,17 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Treatment risks, recorded.** PT on the salary alone and ESI excluded are the sourced readings (research section 3 for PF and ESI; PT by analogy with claims). The adviser is to confirm; it is in IMP-279 and KL-122.
 - **Caught.** Web sentences were missing for Z-23b's leave_adjusted; added with the new code.
 - **RED.** The engine and settlement tests failed to compile; db test 175 failed on the missing table; the integration tests failed on the missing line; the web tests failed on the missing sentences.
+
+## Z-26d: bill removal from a submitted claim (IMP-280), self-review 2026-12-21
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Authorization.**
+  - Only the claimant's own claim: the API looks it up by the caller's employee and answers 404 otherwise.
+  - The database's row rule and trigger refuse anyone else, even through acube_app directly: db test 176 covers payroll, the approver and another company.
+  - Only `removed_at` is granted for update; `removed_by` is set by the trigger.
+- **Races.** The claim row is locked `FOR NO KEY UPDATE`, as a decision locks it, and the trigger reads its status under the same lock. A decision and a removal cannot interleave: whichever comes second sees the other.
+- **Integrity.**
+  - Nothing is deleted (an owner DELETE is still refused with P0001, which test 102 checks).
+  - A removal is final; the claim keeps one bill. A removed file cannot be attached to another claim (UNIQUE file_id), as before.
+- **What still reads removed bills.** File download rights (they keep the record readable to those who could read it); the claim's bills list leaves them out.
+- **RED.** db test 176 failed on the missing column; the integration test got 404s for the missing route; the 2 vitest tests failed on the missing control.
