@@ -36,8 +36,11 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/identity/google"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/queue"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/clamav"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storages3"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
 )
 
@@ -252,9 +255,9 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 }
 
 // workerOptions gives the worker the file storage its object sweeper removes from (IMP-185), when
-// one is configured: local only; the S3 adapter is not built (KL-28). Without storage the sweeper
-// is not run and the queued objects wait (shown on Settings › Data retention). The worker never
-// presigns, so the local adapter's base URL is a placeholder.
+// one is configured. Without storage the sweeper is not run and the queued objects wait (shown on
+// Settings › Data retention). The worker never presigns, so the local adapter's base URL is a
+// placeholder.
 func workerOptions(cfg config.WorkerConfig) (jobs.WorkerOptions, error) {
 	switch cfg.StorageProvider {
 	case "":
@@ -265,25 +268,55 @@ func workerOptions(cfg config.WorkerConfig) (jobs.WorkerOptions, error) {
 			return jobs.WorkerOptions{}, err
 		}
 		return jobs.WorkerOptions{Storage: store}, nil
+	case "s3":
+		store, err := s3Store(cfg.S3)
+		if err != nil {
+			return jobs.WorkerOptions{}, err
+		}
+		return jobs.WorkerOptions{Storage: store}, nil
 	default:
-		return jobs.WorkerOptions{}, fmt.Errorf("worker: the %s storage adapter is not built (KL-28)", cfg.StorageProvider)
+		return jobs.WorkerOptions{}, fmt.Errorf("worker: unknown storage adapter %q", cfg.StorageProvider)
 	}
 }
 
-// uploadProviders builds private storage and the malware scanner for uploads (IMP-119). The
-// local adapter serves its own pre-signed URLs, mounted at server.StoragePath. No production
-// scanner is chosen yet (D8), so production refuses to start rather than run without one; the
-// S3 adapter is not built (KL-28). scanfake detects only the EICAR test file: development only.
-func uploadProviders(cfg config.Config) (serve.Providers, http.Handler, error) {
-	if cfg.Env == config.Production {
-		return serve.Providers{}, nil, errors.New("uploads: no production malware scanner is chosen (D8), so production cannot start")
-	}
-	if cfg.StorageProvider != "local" {
-		return serve.Providers{}, nil, fmt.Errorf("uploads: the %s storage adapter is not built (KL-28)", cfg.StorageProvider)
-	}
-	store, err := storagelocal.New(cfg.StorageLocalRoot, cfg.PublicOrigin+server.StoragePath, cfg.StorageLocalSigningKey.Reveal(), time.Now)
+// s3Store is the S3 adapter (Z-55b, KL-28) with credentials from the environment: the ECS task
+// role in AWS, or AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY elsewhere.
+func s3Store(c config.S3) (*storages3.Store, error) {
+	creds, err := storages3.FromEnvironment()
 	if err != nil {
-		return serve.Providers{}, nil, err
+		return nil, fmt.Errorf("s3: %w", err)
 	}
-	return serve.Providers{Storage: store, Scanner: scanfake.New()}, store.Handler(), nil
+	return storages3.New(storages3.Config{Bucket: c.S3Bucket, Region: c.S3Region, Endpoint: c.S3Endpoint, Credentials: creds})
+}
+
+// uploadProviders builds private storage and the malware scanner for uploads (IMP-119). Production
+// uses S3 and ClamAV (D-35; Z-55b); the browser uploads to and downloads from the bucket directly,
+// so S3 has no handler here. Development may use the local adapter, which serves its own signed
+// URLs, and without ACUBE_CLAMAV_ADDR the EICAR-only test scanner.
+func uploadProviders(cfg config.Config) (serve.Providers, http.Handler, error) {
+	var scanner scan.Scanner
+	switch {
+	case cfg.ClamAVAddr != "":
+		scanner = clamav.New(cfg.ClamAVAddr, 2*time.Minute)
+	case cfg.Env == config.Production:
+		return serve.Providers{}, nil, errors.New("uploads: production needs the ClamAV scanner (ACUBE_CLAMAV_ADDR, D-35)")
+	default:
+		scanner = scanfake.New()
+	}
+	switch cfg.StorageProvider {
+	case "s3":
+		store, err := s3Store(cfg.S3)
+		if err != nil {
+			return serve.Providers{}, nil, err
+		}
+		return serve.Providers{Storage: store, Scanner: scanner}, nil, nil
+	case "local":
+		store, err := storagelocal.New(cfg.StorageLocalRoot, cfg.PublicOrigin+server.StoragePath, cfg.StorageLocalSigningKey.Reveal(), time.Now)
+		if err != nil {
+			return serve.Providers{}, nil, err
+		}
+		return serve.Providers{Storage: store, Scanner: scanner}, store.Handler(), nil
+	default:
+		return serve.Providers{}, nil, fmt.Errorf("uploads: unknown storage adapter %q", cfg.StorageProvider)
+	}
 }

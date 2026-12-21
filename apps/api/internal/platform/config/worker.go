@@ -17,6 +17,7 @@ type WorkerConfig struct {
 	StorageProvider        string
 	StorageLocalRoot       string
 	StorageLocalSigningKey SecretBytes
+	S3
 }
 
 // LoadWorker reads and validates the worker's configuration; it reports every problem at once.
@@ -57,6 +58,7 @@ func LoadWorker(get Lookup) (WorkerConfig, error) {
 		}
 		c.StorageLocalSigningKey = hexKey(str("ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX"), "ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX", bad)
 	}
+	c.S3 = loadS3(str, c.StorageProvider, c.Env == Production, bad)
 	if len(problems) > 0 {
 		return WorkerConfig{}, fmt.Errorf("%w:\n  %s", ErrInvalid, strings.Join(problems, "\n  "))
 	}

@@ -47,9 +47,16 @@ func production(over map[string]string) Lookup {
 		"ACUBE_DB_AUTH_URL":          "postgres://acube_auth:pw-auth@db.internal:5432/acube?sslmode=verify-full",
 		"ACUBE_DB_PLATFORM_URL":      "postgres://acube_platform:pw-plat@db.internal:5432/acube?sslmode=verify-full",
 		"ACUBE_PUBLIC_ORIGIN":        "https://hrms.example",
-		"ACUBE_EMAIL_PROVIDER":       "ses",
 		"ACUBE_STORAGE_PROVIDER":     "s3",
 		"ACUBE_HSTS_MAX_AGE_SECONDS": "31536000",
+		// Z-55b: S3 needs its bucket and region, and production its ClamAV scanner.
+		"ACUBE_S3_BUCKET":   "acube-files-test",
+		"ACUBE_S3_REGION":   "ap-south-1",
+		"ACUBE_CLAMAV_ADDR": "clamav.internal:3310",
+	}
+	// Z-55b: production email is SMTP ("ses" had no adapter and is refused now).
+	for k, v := range smtpEnv(map[string]string{"ACUBE_DB_MAILER_URL": "postgres://acube_mailer:pw-mail@db.internal:5432/acube?sslmode=verify-full"}) {
+		m[k] = v
 	}
 	for k, v := range over {
 		m[k] = v

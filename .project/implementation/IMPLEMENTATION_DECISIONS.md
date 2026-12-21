@@ -7087,3 +7087,22 @@ D-08 sets the alerts, their levels and recipients, and says the thresholds are p
   - db test 113: +6 assertions (name, code, literal wildcards, the length rule, only former employees, branch scope).
   - Go `TestFormerEmployeesAreFoundBeyondTheList`: tenancy, permission and validation.
   - The web test "finds a former employee beyond the list".
+
+## IMP-271: Z-55b, the AWS adapters in the application: S3 storage, ClamAV scanning, the mailer key from the secret store; DECIDED
+
+- **Storage.** `internal/providers/storage/storages3` is S3 with SigV4 and no AWS SDK (no new dependency).
+  - Presigned PUT bound to the length, type and SHA-256 checksum; presigned GET after a HEAD; HEAD with the checksum; server-side copy; delete.
+  - A 404 is `ErrNotFound`; a 5xx or network error is `ErrUnavailable`.
+  - Credentials come from the ECS task role (the container credentials endpoint), cached until 5 minutes before they expire, or from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+  - Tests: AWS's published SigV4 examples, and the storage contract suite against a fake S3 that verifies every signature.
+- **Scanning.** `internal/providers/scan/clamav` speaks clamd's INSTREAM protocol in 64 KiB chunks. Anything unclear is `ErrUnavailable`, so the upload stays unscanned and is never released. It passes the scanner contract suite against a fake clamd.
+- **Configuration.**
+  - `ACUBE_STORAGE_PROVIDER=s3` needs `ACUBE_S3_BUCKET` and `ACUBE_S3_REGION`. `ACUBE_S3_ENDPOINT` is for development only.
+  - `ACUBE_CLAMAV_ADDR` (host:port) is required in production. This replaces the old start-up refusal "no production scanner (D8)", since D-35 chose ClamAV.
+  - The worker's object sweeper runs on S3 too (KL-171).
+  - The mailer's key may be given inline as `ACUBE_MAILER_PRIVATE_KEY` (the secret store) instead of `_FILE`, but not both.
+  - `ACUBE_EMAIL_PROVIDER=ses` and `=resend` are refused. They had no adapter, so a deployment that chose one sent no email; AWS email goes over SES SMTP.
+- **Tests changed, with comments.**
+  - `cmd/api` `TestUploadProviders` replaces the D8 and KL-28 refusal test: both refusals were the gaps now closed.
+  - The config test's production helper now uses SMTP email, a bucket, a region and a scanner.
+- **Not run.** The adapters have not met the real S3 and ClamAV. That happens at the staging deployment, which needs the owner's approval (the runbook).

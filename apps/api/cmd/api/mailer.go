@@ -32,13 +32,18 @@ func startMailer(ctx context.Context, cfg config.Config, log *slog.Logger, open 
 	if s == nil {
 		return &email.Deployment{}, func() {}, nil
 	}
-	key, err := os.ReadFile(s.PrivateKeyFile)
-	if err != nil {
-		return nil, nil, errors.New("ACUBE_MAILER_PRIVATE_KEY_FILE: cannot be read")
+	// The key is in a file, or in the environment from the secret store (Z-55b); config allows one.
+	keyName, key := "ACUBE_MAILER_PRIVATE_KEY", []byte(s.PrivateKey.Reveal())
+	if s.PrivateKeyFile != "" {
+		keyName = "ACUBE_MAILER_PRIVATE_KEY_FILE"
+		var err error
+		if key, err = os.ReadFile(s.PrivateKeyFile); err != nil {
+			return nil, nil, errors.New("ACUBE_MAILER_PRIVATE_KEY_FILE: cannot be read")
+		}
 	}
 	dec, err := mailer.NewPGPDecrypter(key)
 	if err != nil {
-		return nil, nil, fmt.Errorf("ACUBE_MAILER_PRIVATE_KEY_FILE: %w", err)
+		return nil, nil, fmt.Errorf("%s: %w", keyName, err)
 	}
 	var roots *x509.CertPool
 	if s.RootCAFile != "" {

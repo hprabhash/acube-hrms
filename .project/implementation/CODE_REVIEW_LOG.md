@@ -1232,3 +1232,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Checks.** The database function holds the permission and tenancy checks. The handler checks the length and plain text first, then the database checks again (22023). Wildcards are escaped, with ESCAPE '\\'. The result is capped at 50.
 - **No new personal data.** The search returns the same fields as the list, and is not audited, like the list.
 - **TDD note.** The db test and the web test were run red first. The Go test was written before the handler, but its red run was skipped, because the full Go suite was running and the package could not be rebuilt. It passes now.
+
+## Z-55b: AWS adapters (IMP-271), self-review 2026-12-21
+
+- **SigV4.** It is checked against AWS's published example signatures, a presigned URL and an Authorization header, and every request in the fake S3 is verified. The canonical URI escapes each key segment.
+- **Presigned PUT.** It signs content-length and x-amz-checksum-sha256, so S3 refuses another body. The bucket's CORS rule (infra/aws/storage.tf) allows only the app's origin and those headers.
+- **Failing closed.** ClamAV returns ErrUnavailable on any unexpected reply, a timeout or a size limit, and the upload stays held. The API refuses to start in production without a scanner, and without AWS credentials when S3 is chosen.
+- **Secrets.** The inline mailer key is a Secret and never prints (test). The credential cache refreshes 5 minutes before expiry, and the endpoint is the fixed ECS link-local address.
+- **Email.** The ses and resend choices were silent no-ops in production, and are now refused at start-up.

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -70,15 +71,31 @@ func TestCommandSelection(t *testing.T) {
 	}
 }
 
-// Uploads need a malware scanner; none is chosen for production yet (D8), so production refuses
-// to start, and the S3 adapter is not built (KL-28). Development gets the local adapter and the
-// EICAR-only test scanner (IMP-119).
-func TestUploadProvidersRefuseProductionWithoutAScanner(t *testing.T) {
-	if _, _, err := uploadProviders(config.Config{Env: config.Production, StorageProvider: "s3"}); err == nil || !strings.Contains(err.Error(), "D8") {
-		t.Fatalf("production: %v, want a refusal naming D8", err)
+// Z-55b (D-35, KL-28): production uploads go to S3 and are scanned by ClamAV; the S3 adapter serves
+// no handler of its own (the browser talks to the bucket). The refusals of D8 (no scanner chosen)
+// and KL-28 (no S3 adapter) that this test checked before are gone: both are now built. A
+// production config without a scanner is still refused, by config.Load. Development keeps the
+// local adapter and the EICAR-only test scanner (IMP-119).
+func TestUploadProviders(t *testing.T) {
+	// AWS's documented example keys; without credentials the API refuses to start.
+	t.Setenv("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI", "")
+	t.Setenv("AWS_ACCESS_KEY_ID", "AKIAIOSFODNN7EXAMPLE")
+	t.Setenv("AWS_SECRET_ACCESS_KEY", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY")
+	p, h, err := uploadProviders(config.Config{Env: config.Production, StorageProvider: "s3",
+		S3: config.S3{S3Bucket: "acube-files-test", S3Region: "ap-south-1"}, ClamAVAddr: "clamav.internal:3310"})
+	if err != nil || p.Storage == nil || p.Scanner == nil || h != nil {
+		t.Fatalf("production: %v %v", err, h)
 	}
-	if _, _, err := uploadProviders(config.Config{Env: config.Development, StorageProvider: "s3"}); err == nil || !strings.Contains(err.Error(), "KL-28") {
-		t.Fatalf("s3: %v, want a refusal naming KL-28", err)
+	if fmt.Sprintf("%T %T", p.Storage, p.Scanner) != "*storages3.Store *clamav.Scanner" {
+		t.Fatalf("production providers: %T %T", p.Storage, p.Scanner)
+	}
+	if _, _, err := uploadProviders(config.Config{Env: config.Production, StorageProvider: "s3",
+		S3: config.S3{S3Bucket: "acube-files-test", S3Region: "ap-south-1"}}); err == nil {
+		t.Fatal("production without a scanner started")
+	}
+	if w, err := workerOptions(config.WorkerConfig{Env: config.Production, StorageProvider: "s3",
+		S3: config.S3{S3Bucket: "acube-files-test", S3Region: "ap-south-1"}}); err != nil || fmt.Sprintf("%T", w.Storage) != "*storages3.Store" {
+		t.Fatalf("worker: %T %v", w.Storage, err)
 	}
 	env := map[string]string{
 		"ACUBE_ENV": "development", "ACUBE_HTTP_ADDR": "127.0.0.1:8080",
@@ -95,7 +112,7 @@ func TestUploadProvidersRefuseProductionWithoutAScanner(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, h, err := uploadProviders(cfg)
+	p, h, err = uploadProviders(cfg)
 	if err != nil || p.Storage == nil || p.Scanner == nil || h == nil {
 		t.Fatalf("development: %v", err)
 	}

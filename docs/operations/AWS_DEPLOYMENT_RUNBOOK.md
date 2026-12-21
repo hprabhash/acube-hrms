@@ -76,7 +76,7 @@ Redeploy the previous image tag. The database stays on the new schema, which the
 - `terraform fmt -check`, `terraform validate` and a policy scan (for example `checkov` or `tflint`) on `infra/aws`. This needs the Terraform CLI.
 - `docker build` of the four images, and a vulnerability scan of each. This needs Docker running.
 - The password-hashing benchmark on the API task size (KL-45): `go test -run - -bench . -benchtime 20x ./internal/identity/password` from `apps/api`, built for the task, for example as a one-off task in staging. The target is about 100 ms for one verification; it measured 75 ms on the development laptop.
-- The application's S3 and ClamAV adapters (`ACUBE_STORAGE_PROVIDER=s3`, `ACUBE_CLAMAV_ADDR`) and `ACUBE_MAILER_PRIVATE_KEY`, which the task definitions already name. These are Go work in Z-55.
+- The S3 and ClamAV adapters and `ACUBE_MAILER_PRIVATE_KEY` are built and tested locally against a fake S3 (it checks the request signatures) and a fake clamd (Z-55b). Their first run against the real bucket and the ClamAV task is part of the staging deployment.
 
 ## Cost estimate
 

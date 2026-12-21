@@ -94,3 +94,25 @@ func TestSMTPRefusals(t *testing.T) {
 		t.Fatalf("production without verified TLS to the database: %v", err)
 	}
 }
+
+// Z-55b: in AWS the secret store puts the mailer's key in the environment
+// (ACUBE_MAILER_PRIVATE_KEY); elsewhere it may be a file. Exactly one of the two, and the key never
+// prints.
+func TestTheMailerKeyMayComeFromTheEnvironment(t *testing.T) {
+	const key = "-----BEGIN PGP PRIVATE KEY BLOCK-----\nfictional\n-----END PGP PRIVATE KEY BLOCK-----"
+	c, err := Load(env(smtpEnv(map[string]string{"ACUBE_MAILER_PRIVATE_KEY_FILE": "<unset>", "ACUBE_MAILER_PRIVATE_KEY": key})))
+	if err != nil || c.SMTP.PrivateKey.Reveal() != key || c.SMTP.PrivateKeyFile != "" {
+		t.Fatalf("SMTP = %+v, %v", c.SMTP, err)
+	}
+	if s := fmt.Sprintf("%v %+v %#v", *c.SMTP, *c.SMTP, *c.SMTP); strings.Contains(s, "fictional") {
+		t.Fatalf("the key printed: %s", s)
+	}
+	for name, over := range map[string]map[string]string{
+		"both":    {"ACUBE_MAILER_PRIVATE_KEY": key},
+		"neither": {"ACUBE_MAILER_PRIVATE_KEY_FILE": "<unset>"},
+	} {
+		if _, err := Load(env(smtpEnv(over))); !errors.Is(err, ErrInvalid) || strings.Contains(err.Error(), "fictional") {
+			t.Errorf("%s: %v, want ErrInvalid without the key", name, err)
+		}
+	}
+}

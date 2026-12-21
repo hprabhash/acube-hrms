@@ -27,8 +27,11 @@ type SMTP struct {
 	MaxPerMinute int
 	// DBMailerURL connects as acube_mailer, the only role that can claim the outbox.
 	DBMailerURL Secret
-	// PrivateKeyFile is the mailer's armored OpenPGP private key, outside the repository.
+	// PrivateKeyFile is the mailer's armored OpenPGP private key, outside the repository; or
+	// PrivateKey holds the key itself, as the secret store puts it in the environment (Z-55b).
+	// Exactly one is set.
 	PrivateKeyFile string
+	PrivateKey     Secret
 	// RootCAFile optionally adds a private CA for the server's certificate (PEM).
 	RootCAFile string
 }
@@ -62,7 +65,7 @@ func loadSMTP(str func(string) string, provider string, prod bool, bad func(name
 	}
 	s := &SMTP{Host: req("ACUBE_SMTP_HOST"), Port: 587, Username: str("ACUBE_SMTP_USERNAME"), Password: Secret{v: str("ACUBE_SMTP_PASSWORD")},
 		From: req("ACUBE_SMTP_FROM"), FromName: str("ACUBE_SMTP_FROM_NAME"), MaxPerMinute: 60,
-		PrivateKeyFile: req("ACUBE_MAILER_PRIVATE_KEY_FILE"), RootCAFile: str("ACUBE_SMTP_ROOT_CA_FILE")}
+		PrivateKeyFile: str("ACUBE_MAILER_PRIVATE_KEY_FILE"), PrivateKey: Secret{v: str("ACUBE_MAILER_PRIVATE_KEY")}, RootCAFile: str("ACUBE_SMTP_ROOT_CA_FILE")}
 	if s.Host != "" && !smtpHostRE.MatchString(s.Host) {
 		bad("ACUBE_SMTP_HOST", "must be a host name or address")
 	}
@@ -120,6 +123,12 @@ func loadSMTP(str func(string) string, provider string, prod bool, bad func(name
 			bad("ACUBE_SMTP_MAX_PER_MINUTE", "must be 1 to 6000")
 		}
 		s.MaxPerMinute = n
+	}
+	switch file, inline := s.PrivateKeyFile != "", s.PrivateKey.Reveal() != ""; {
+	case file && inline:
+		bad("ACUBE_MAILER_PRIVATE_KEY", "set either it or ACUBE_MAILER_PRIVATE_KEY_FILE, not both")
+	case !file && !inline:
+		bad("ACUBE_MAILER_PRIVATE_KEY_FILE", "required with ACUBE_EMAIL_PROVIDER=smtp (or ACUBE_MAILER_PRIVATE_KEY)")
 	}
 	s.DBMailerURL = checkDBURL(req("ACUBE_DB_MAILER_URL"), "ACUBE_DB_MAILER_URL", "acube_mailer", prod, bad)
 	for _, f := range []struct{ name, path string }{{"ACUBE_MAILER_PRIVATE_KEY_FILE", s.PrivateKeyFile}, {"ACUBE_SMTP_ROOT_CA_FILE", s.RootCAFile}} {

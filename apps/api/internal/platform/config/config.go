@@ -55,6 +55,9 @@ type Config struct {
 	StorageProvider        string
 	StorageLocalRoot       string
 	StorageLocalSigningKey SecretBytes
+	S3
+	// ClamAVAddr is the ClamAV daemon (host:port) uploads are scanned by; required in production.
+	ClamAVAddr string
 	// Google is Google sign-in (IMP-148); nil unless the operator sets all three values.
 	Google *Google
 	// SMTP is the operator's SMTP server for the in-process mailer (IMP-172, IMP-173); nil unless
@@ -76,7 +79,9 @@ type Google struct {
 const GoogleCallbackPath = "/api/v1/auth/oidc/google/callback"
 
 var (
-	emailProviders   = map[string]bool{"fake": true, "ses": true, "resend": true, "smtp": true}
+	// Z-55b: "ses" and "resend" had no adapter, so choosing one started a deployment that sent no
+	// email; production email goes over SMTP (SES SMTP in AWS, D-35).
+	emailProviders   = map[string]bool{"fake": true, "smtp": true}
 	storageProviders = map[string]bool{"local": true, "s3": true}
 	// Development-only adapters that production must never select (IMP-030).
 	devOnly = map[string]bool{"fake": true, "local": true}
@@ -204,6 +209,8 @@ func Load(get Lookup) (Config, error) {
 		c.StorageLocalSigningKey = hexKey(str("ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX"), "ACUBE_STORAGE_LOCAL_SIGNING_KEY_HEX", bad)
 	}
 
+	c.S3 = loadS3(str, c.StorageProvider, prod, bad)
+	c.ClamAVAddr = loadClamAV(str, prod, bad)
 	c.Google = loadGoogle(str, c.PublicOrigin, prod, bad)
 	c.SMTP = loadSMTP(str, c.EmailProvider, prod, bad)
 
