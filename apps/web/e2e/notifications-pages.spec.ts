@@ -11,6 +11,10 @@ const EVIDENCE = "../../.project/implementation/evidence/notifications";
 
 test("the bell, the notifications page and a filter", async ({ page }, info) => {
   test.setTimeout(90_000);
+  // The mock dates its notifications from today at 12:30 (cp9: a run after midnight moved Today's into Yesterday).
+  const noon = new Date();
+  noon.setHours(12, 30, 0, 0);
+  await page.clock.setFixedTime(noon);
   await signInAs(page, "e2e-employee");
   await page.goto("/");
   const bell = page.getByRole("link", { name: "Notifications, 128 unread" });
