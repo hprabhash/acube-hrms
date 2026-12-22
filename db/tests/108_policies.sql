@@ -95,7 +95,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM ap
 SELECT pg_temp.assert_eq((SELECT string_agg(concat_ws(' ', notification_type, category, link_path, email::text), ',' ORDER BY notification_type)
                             FROM app.notification_types WHERE notification_type LIKE 'policy.%'),
   -- 00146 (Z-45, D-29 (5)) changed this rule: new versions and reminders are emailed too.
-  'policy.published announcements /policies true,policy.reminder announcements /policies true', 'in-app notices, and email under the usual switches');
+  -- 00197 (Z-38a, D-29 (2)) added the automatic reminder and the two overdue notices.
+  'policy.due_soon announcements /policies true,policy.overdue announcements /hr/policies true,policy.overdue_team announcements /policies true,'
+  || 'policy.published announcements /policies true,policy.reminder announcements /policies true', 'in-app notices, and email under the usual switches');
 
 -- 2. Documents: written by all-branch policies.manage only; read by the company, never another.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaT, format($q$INSERT INTO policy_documents (tenant_id, title, category, acknowledgement_required) VALUES (%L, 'Handbook', 'handbook', true) RETURNING 1$q$, :A)),

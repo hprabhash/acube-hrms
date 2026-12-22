@@ -8,7 +8,7 @@ PolicyCategory:
 PolicyVersion:
   type: object
   description: A published version of a policy document and its PDF.
-  required: [id, versionNumber, effectiveFrom, changeSummary, publishedAt, publishedBy, file]
+  required: [id, versionNumber, effectiveFrom, dueOn, changeSummary, publishedAt, publishedBy, file]
   properties:
     id:
       type: string
@@ -20,6 +20,12 @@ PolicyVersion:
     effectiveFrom:
       type: string
       format: date
+    dueOn:
+      type: [string, "null"]
+      format: date
+      description: >-
+        When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks
+        for none.
     changeSummary:
       type: [string, "null"]
       description: What changed, in the publisher's words.
@@ -84,7 +90,7 @@ PolicyAcknowledgementInput:
 PolicyDocument:
   type: object
   description: A policy document as HR keeps it, with its latest version and how many acknowledged it.
-  required: [id, title, category, description, acknowledgementRequired, archived, current, versions, audience, acknowledged, createdAt, updatedAt, version]
+  required: [id, title, category, description, acknowledgementRequired, archived, current, versions, audience, acknowledged, overdue, createdAt, updatedAt, version]
   properties:
     id:
       type: string
@@ -118,6 +124,10 @@ PolicyDocument:
       type: integer
       minimum: 0
       description: Of the audience, how many acknowledged the latest version.
+    overdue:
+      type: integer
+      minimum: 0
+      description: Of the audience, how many have not acknowledged the latest version past its due date (Z-38a).
     createdAt:
       type: string
       format: date-time
@@ -224,9 +234,16 @@ PolicyVersionInput:
     changeSummary:
       type: [string, "null"]
       maxLength: 500
+    dueOn:
+      type: [string, "null"]
+      format: date
+      description: >-
+        When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out
+        or null, the policies settings' days after today. Only for a document asking for
+        acknowledgement (422 /dueOn not_required).
     notify:
       type: boolean
-      description: Tell the employees in the app (default true). Never by email.
+      description: Tell the employees (default true), in the app and by email under the usual switches.
 PolicyReminderResult:
   type: object
   required: [reminded]
@@ -238,11 +255,26 @@ PolicyReminderResult:
 PolicySettings:
   type: object
   description: "The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin."
-  required: [acknowledgementDefault, source, version]
+  required: [acknowledgementDefault, acknowledgementDays, reminderFirstDays, reminderLastDays, source, version]
   properties:
     acknowledgementDefault:
       type: boolean
       description: Whether a new document asks for acknowledgement unless HR chooses otherwise.
+    acknowledgementDays:
+      type: integer
+      minimum: 1
+      maximum: 180
+      description: A version is due this many days after publishing unless HR chooses a date (Z-38a, D-29 (1); 14).
+    reminderFirstDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+      description: The first automatic reminder, days before the due date; 0 is off (D-29 (2); 7).
+    reminderLastDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+      description: The last automatic reminder, days before the due date; 0 is off (1). Fewer days than the first.
     source:
       type: string
     version:
@@ -251,7 +283,49 @@ PolicySettings:
 PolicySettingsPut:
   type: object
   additionalProperties: false
-  required: [acknowledgementDefault]
+  required: [acknowledgementDefault, acknowledgementDays, reminderFirstDays, reminderLastDays]
   properties:
     acknowledgementDefault:
       type: boolean
+    acknowledgementDays:
+      type: integer
+      minimum: 1
+      maximum: 180
+    reminderFirstDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+    reminderLastDays:
+      type: integer
+      minimum: 0
+      maximum: 90
+      description: Fewer days than the first reminder when both are on (422 /reminderLastDays order).
+TeamPolicyItem:
+  type: object
+  description: One of the caller's direct reports who has not acknowledged a policy's newest version (Z-38a).
+  required: [employee, document, versionNumber, dueOn]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    document:
+      type: object
+      required: [id, title]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+    versionNumber:
+      type: integer
+    dueOn:
+      type: [string, "null"]
+      format: date
+TeamPolicyList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TeamPolicyItem"

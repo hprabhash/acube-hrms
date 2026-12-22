@@ -1760,3 +1760,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Races.** Part returns and the full return lock the item, then the issue, as an issue does, so two returns of the same issue queue and the second sees the first's parts.
 - **Changed function.** 00196 replaces app.guard_accessory_assignment (from 00080) with the parts check added; the Down restores the 00080 body verbatim (copied by script from 00080, not retyped). Round-tripped.
 - **Compatibility.** returnAccessory without a count behaves as before, so older clients and the existing tests are unchanged. The only test change is the date message, now naming the last part.
+
+## Z-38a: policy due dates and reminders (IMP-326), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Changed functions.** 00197 replaces app.policy_version_guard and app.policy_acknowledgement_status (00084). Their Down bodies are copied by script from 00084, not retyped; the migration round-trips. The status function now reads its audience from app.policy_audience, so Z-38b changes one function.
+- **Once only.** policy_reminder_runs has one row per version and kind (primary key), and the run skips a kind once it or a later kind has run. Two workers at once: the second insert fails on the key and its transaction rolls back with its notices, so nobody is told twice.
+- **Reach.** app.team_policy_status is a definer filtered by app.bound_user_manages_employee and the caller's company; it returns names, codes and titles only. app.policy_reminder_run is granted to acube_worker alone (db test 215 refuses acube_app).
+- **Red first.** db test 215 before 00197 (no columns); the Go test before PolicyReminders existed (compile), and a probe flipping the overdue comparison made it fail; the web test before the rules existed.
+- **Accepted.** Overdue counts use the company's date at read time. A version published ahead of its effective date is asked for at once; Z-38b settles the effective date.

@@ -9416,6 +9416,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/team/policies": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My team's policies waiting for acknowledgement
+         * @description The caller's direct reports who have not acknowledged a policy's newest version, with its due date, soonest first (Z-38a, D-29 (2)). Names only.
+         */
+        readonly get: operations["listTeamPolicies"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/team/reimbursements": {
         readonly parameters: {
             readonly query?: never;
@@ -15751,6 +15771,8 @@ export type components = {
             readonly description: string | null;
             /** Format: uuid */
             readonly id: string;
+            /** @description Of the audience, how many have not acknowledged the latest version past its due date (Z-38a). */
+            readonly overdue: number;
             readonly title: string;
             /** Format: date-time */
             readonly updatedAt: string;
@@ -15876,14 +15898,24 @@ export type components = {
         };
         /** @description The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin. */
         readonly PolicySettings: {
+            /** @description A version is due this many days after publishing unless HR chooses a date (Z-38a, D-29 (1); 14). */
+            readonly acknowledgementDays: number;
             /** @description Whether a new document asks for acknowledgement unless HR chooses otherwise. */
             readonly acknowledgementDefault: boolean;
+            /** @description The first automatic reminder, days before the due date; 0 is off (D-29 (2); 7). */
+            readonly reminderFirstDays: number;
+            /** @description The last automatic reminder, days before the due date; 0 is off (1). Fewer days than the first. */
+            readonly reminderLastDays: number;
             readonly source: string;
             /** @description The ETag value for If-Match. */
             readonly version: string;
         };
         readonly PolicySettingsPut: {
+            readonly acknowledgementDays: number;
             readonly acknowledgementDefault: boolean;
+            readonly reminderFirstDays: number;
+            /** @description Fewer days than the first reminder when both are on (422 /reminderLastDays order). */
+            readonly reminderLastDays: number;
         };
         readonly PolicySettingVersion: {
             /** Format: date-time */
@@ -15907,6 +15939,11 @@ export type components = {
             readonly acknowledgements?: number;
             /** @description What changed, in the publisher's words. */
             readonly changeSummary: string | null;
+            /**
+             * Format: date
+             * @description When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none.
+             */
+            readonly dueOn: string | null;
             /** Format: date */
             readonly effectiveFrom: string;
             readonly file: components["schemas"]["FileInfo"];
@@ -15921,6 +15958,11 @@ export type components = {
         };
         readonly PolicyVersionInput: {
             readonly changeSummary?: string | null;
+            /**
+             * Format: date
+             * @description When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
+             */
+            readonly dueOn?: string | null;
             /** Format: date */
             readonly effectiveFrom: string;
             /**
@@ -15928,7 +15970,7 @@ export type components = {
              * @description A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
              */
             readonly fileId: string;
-            /** @description Tell the employees in the app (default true). Never by email. */
+            /** @description Tell the employees (default true), in the app and by email under the usual switches. */
             readonly notify?: boolean;
         };
         readonly Position: {
@@ -18136,6 +18178,21 @@ export type components = {
         };
         readonly TeamMemberList: {
             readonly data: readonly components["schemas"]["TeamMember"][];
+        };
+        /** @description One of the caller's direct reports who has not acknowledged a policy's newest version (Z-38a). */
+        readonly TeamPolicyItem: {
+            readonly document: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly title: string;
+            };
+            /** Format: date */
+            readonly dueOn: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            readonly versionNumber: number;
+        };
+        readonly TeamPolicyList: {
+            readonly data: readonly components["schemas"]["TeamPolicyItem"][];
         };
         readonly TeamReimbursements: {
             readonly claims: readonly {
@@ -32503,6 +32560,7 @@ export interface operations {
                      *             "versionNumber": 2,
                      *             "effectiveFrom": "2027-01-01",
                      *             "changeSummary": "Leave section rewritten; new travel rules.",
+                     *             "dueOn": "2026-12-31",
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
                      *             "file": {
@@ -32519,6 +32577,7 @@ export interface operations {
                      *           "versions": 2,
                      *           "audience": 40,
                      *           "acknowledged": 12,
+                     *           "overdue": 0,
                      *           "createdAt": "2026-12-01T09:00:00Z",
                      *           "updatedAt": "2026-12-17T09:05:00Z",
                      *           "version": "\"3\""
@@ -32580,6 +32639,7 @@ export interface operations {
                      *       "versions": 0,
                      *       "audience": 40,
                      *       "acknowledged": 0,
+                     *       "overdue": 0,
                      *       "createdAt": "2026-12-01T09:00:00Z",
                      *       "updatedAt": "2026-12-17T09:05:00Z",
                      *       "version": "\"1\""
@@ -32629,6 +32689,7 @@ export interface operations {
                      *           "versionNumber": 2,
                      *           "effectiveFrom": "2027-01-01",
                      *           "changeSummary": "Leave section rewritten; new travel rules.",
+                     *           "dueOn": "2026-12-31",
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
                      *           "file": {
@@ -32645,6 +32706,7 @@ export interface operations {
                      *         "versions": 2,
                      *         "audience": 40,
                      *         "acknowledged": 12,
+                     *         "overdue": 0,
                      *         "createdAt": "2026-12-01T09:00:00Z",
                      *         "updatedAt": "2026-12-17T09:05:00Z",
                      *         "version": "\"3\""
@@ -32655,6 +32717,7 @@ export interface operations {
                      *           "versionNumber": 2,
                      *           "effectiveFrom": "2027-01-01",
                      *           "changeSummary": "Leave section rewritten; new travel rules.",
+                     *           "dueOn": "2026-12-31",
                      *           "publishedAt": "2026-12-17T09:05:00Z",
                      *           "publishedBy": "Priya HR",
                      *           "file": {
@@ -32740,6 +32803,7 @@ export interface operations {
                      *         "versionNumber": 2,
                      *         "effectiveFrom": "2027-01-01",
                      *         "changeSummary": "Leave section rewritten; new travel rules.",
+                     *         "dueOn": "2026-12-31",
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
                      *         "file": {
@@ -32756,6 +32820,7 @@ export interface operations {
                      *       "versions": 2,
                      *       "audience": 40,
                      *       "acknowledged": 12,
+                     *       "overdue": 0,
                      *       "createdAt": "2026-12-01T09:00:00Z",
                      *       "updatedAt": "2026-12-17T09:05:00Z",
                      *       "version": "\"3\""
@@ -32857,6 +32922,7 @@ export interface operations {
                      *         "versionNumber": 2,
                      *         "effectiveFrom": "2027-01-01",
                      *         "changeSummary": "Leave section rewritten; new travel rules.",
+                     *         "dueOn": "2026-12-31",
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
                      *         "file": {
@@ -32873,6 +32939,7 @@ export interface operations {
                      *       "versions": 2,
                      *       "audience": 40,
                      *       "acknowledged": 0,
+                     *       "overdue": 0,
                      *       "createdAt": "2026-12-01T09:00:00Z",
                      *       "updatedAt": "2026-12-17T09:05:00Z",
                      *       "version": "\"3\""
@@ -50141,6 +50208,7 @@ export interface operations {
                      *             "versionNumber": 2,
                      *             "effectiveFrom": "2027-01-01",
                      *             "changeSummary": "Leave section rewritten; new travel rules.",
+                     *             "dueOn": "2026-12-31",
                      *             "publishedAt": "2026-12-17T09:05:00Z",
                      *             "publishedBy": "Priya HR",
                      *             "file": {
@@ -50206,6 +50274,7 @@ export interface operations {
                      *         "versionNumber": 2,
                      *         "effectiveFrom": "2027-01-01",
                      *         "changeSummary": "Leave section rewritten; new travel rules.",
+                     *         "dueOn": "2026-12-31",
                      *         "publishedAt": "2026-12-17T09:05:00Z",
                      *         "publishedBy": "Priya HR",
                      *         "file": {
@@ -50253,6 +50322,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "acknowledgementDefault": true,
+                     *       "acknowledgementDays": 14,
+                     *       "reminderFirstDays": 7,
+                     *       "reminderLastDays": 1,
                      *       "source": "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
                      *       "version": "\"1765965600000000\""
                      *     }
@@ -50280,7 +50352,10 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "acknowledgementDefault": true
+                 *       "acknowledgementDefault": true,
+                 *       "acknowledgementDays": 14,
+                 *       "reminderFirstDays": 7,
+                 *       "reminderLastDays": 1
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PolicySettingsPut"];
@@ -50298,6 +50373,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "acknowledgementDefault": true,
+                     *       "acknowledgementDays": 14,
+                     *       "reminderFirstDays": 7,
+                     *       "reminderLastDays": 1,
                      *       "source": "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
                      *       "version": "\"1765965600000000\""
                      *     }
@@ -54340,6 +54418,49 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTeamPolicies: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Who is waiting. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha Rao"
+                     *           },
+                     *           "document": {
+                     *             "id": "00000000-0000-7000-8000-00000000d7a1",
+                     *             "title": "Employee handbook"
+                     *           },
+                     *           "versionNumber": 2,
+                     *           "dueOn": "2026-12-31"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TeamPolicyList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

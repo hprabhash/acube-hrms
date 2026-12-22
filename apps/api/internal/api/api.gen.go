@@ -13364,8 +13364,11 @@ type PolicyDocument struct {
 	Current     *PolicyVersion     `json:"current"`
 	Description *string            `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
-	Title       string             `json:"title"`
-	UpdatedAt   time.Time          `json:"updatedAt"`
+
+	// Overdue Of the audience, how many have not acknowledged the latest version past its due date (Z-38a).
+	Overdue   int       `json:"overdue"`
+	Title     string    `json:"title"`
+	UpdatedAt time.Time `json:"updatedAt"`
 
 	// Version The ETag value for If-Match.
 	Version string `json:"version"`
@@ -13534,9 +13537,18 @@ type PolicySettingVersionList struct {
 
 // PolicySettings The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin.
 type PolicySettings struct {
+	// AcknowledgementDays A version is due this many days after publishing unless HR chooses a date (Z-38a, D-29 (1); 14).
+	AcknowledgementDays int `json:"acknowledgementDays"`
+
 	// AcknowledgementDefault Whether a new document asks for acknowledgement unless HR chooses otherwise.
-	AcknowledgementDefault bool   `json:"acknowledgementDefault"`
-	Source                 string `json:"source"`
+	AcknowledgementDefault bool `json:"acknowledgementDefault"`
+
+	// ReminderFirstDays The first automatic reminder, days before the due date; 0 is off (D-29 (2); 7).
+	ReminderFirstDays int `json:"reminderFirstDays"`
+
+	// ReminderLastDays The last automatic reminder, days before the due date; 0 is off (1). Fewer days than the first.
+	ReminderLastDays int    `json:"reminderLastDays"`
+	Source           string `json:"source"`
 
 	// Version The ETag value for If-Match.
 	Version string `json:"version"`
@@ -13544,7 +13556,12 @@ type PolicySettings struct {
 
 // PolicySettingsPut defines model for PolicySettingsPut.
 type PolicySettingsPut struct {
+	AcknowledgementDays    int  `json:"acknowledgementDays"`
 	AcknowledgementDefault bool `json:"acknowledgementDefault"`
+	ReminderFirstDays      int  `json:"reminderFirstDays"`
+
+	// ReminderLastDays Fewer days than the first reminder when both are on (422 /reminderLastDays order).
+	ReminderLastDays int `json:"reminderLastDays"`
 }
 
 // PolicyVersion A published version of a policy document and its PDF.
@@ -13553,11 +13570,14 @@ type PolicyVersion struct {
 	Acknowledgements *int `json:"acknowledgements,omitempty"`
 
 	// ChangeSummary What changed, in the publisher's words.
-	ChangeSummary *string            `json:"changeSummary"`
-	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
-	File          FileInfo           `json:"file"`
-	Id            openapi_types.UUID `json:"id"`
-	PublishedAt   time.Time          `json:"publishedAt"`
+	ChangeSummary *string `json:"changeSummary"`
+
+	// DueOn When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none.
+	DueOn         *openapi_types.Date `json:"dueOn"`
+	EffectiveFrom openapi_types.Date  `json:"effectiveFrom"`
+	File          FileInfo            `json:"file"`
+	Id            openapi_types.UUID  `json:"id"`
+	PublishedAt   time.Time           `json:"publishedAt"`
 
 	// PublishedBy The publisher's name.
 	PublishedBy *string `json:"publishedBy"`
@@ -13568,13 +13588,16 @@ type PolicyVersion struct {
 
 // PolicyVersionInput defines model for PolicyVersionInput.
 type PolicyVersionInput struct {
-	ChangeSummary *string            `json:"changeSummary"`
-	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	ChangeSummary *string `json:"changeSummary"`
+
+	// DueOn When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required).
+	DueOn         *openapi_types.Date `json:"dueOn"`
+	EffectiveFrom openapi_types.Date  `json:"effectiveFrom"`
 
 	// FileId A ready PDF of purpose policy_document the caller uploaded (422 /fileId otherwise).
 	FileId openapi_types.UUID `json:"fileId"`
 
-	// Notify Tell the employees in the app (default true). Never by email.
+	// Notify Tell the employees (default true), in the app and by email under the usual switches.
 	Notify *bool `json:"notify,omitempty"`
 }
 
@@ -16562,6 +16585,24 @@ type TeamMember struct {
 // TeamMemberList defines model for TeamMemberList.
 type TeamMemberList struct {
 	Data []TeamMember `json:"data"`
+}
+
+// TeamPolicyItem One of the caller's direct reports who has not acknowledged a policy's newest version (Z-38a).
+type TeamPolicyItem struct {
+	Document struct {
+		Id    openapi_types.UUID `json:"id"`
+		Title string             `json:"title"`
+	} `json:"document"`
+	DueOn *openapi_types.Date `json:"dueOn"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee      PersonRef `json:"employee"`
+	VersionNumber int       `json:"versionNumber"`
+}
+
+// TeamPolicyList defines model for TeamPolicyList.
+type TeamPolicyList struct {
+	Data []TeamPolicyItem `json:"data"`
 }
 
 // TeamReimbursements defines model for TeamReimbursements.
@@ -21629,6 +21670,9 @@ type ServerInterface interface {
 	// GetMyTeamMember One of my direct reports
 	// (GET /team/members/{employeeId})
 	GetMyTeamMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// ListTeamPolicies My team's policies waiting for acknowledgement
+	// (GET /team/policies)
+	ListTeamPolicies(w http.ResponseWriter, r *http.Request)
 	// ListTeamReimbursements Claims I approve
 	// (GET /team/reimbursements)
 	ListTeamReimbursements(w http.ResponseWriter, r *http.Request)
@@ -24925,6 +24969,12 @@ func (_ Unimplemented) ListMyTeam(w http.ResponseWriter, r *http.Request) {
 // GetMyTeamMember One of my direct reports
 // (GET /team/members/{employeeId})
 func (_ Unimplemented) GetMyTeamMember(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTeamPolicies My team's policies waiting for acknowledgement
+// (GET /team/policies)
+func (_ Unimplemented) ListTeamPolicies(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42228,6 +42278,20 @@ func (siw *ServerInterfaceWrapper) GetMyTeamMember(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListTeamPolicies operation middleware
+func (siw *ServerInterfaceWrapper) ListTeamPolicies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTeamPolicies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTeamReimbursements operation middleware
 func (siw *ServerInterfaceWrapper) ListTeamReimbursements(w http.ResponseWriter, r *http.Request) {
 
@@ -44067,6 +44131,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/policies", wrapper.ListMyPolicies)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/team/policies", wrapper.ListTeamPolicies)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/policies/{documentId}/acknowledge", wrapper.AcknowledgePolicy)
@@ -156878,6 +156945,147 @@ func (response GetMyTeamMemberdefaultApplicationProblemPlusJSONResponse) VisitGe
 	return err
 }
 
+type ListTeamPoliciesRequestObject struct {
+}
+
+type ListTeamPoliciesResponseObject interface {
+	VisitListTeamPoliciesResponse(w http.ResponseWriter) error
+}
+
+type ListTeamPolicies200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListTeamPolicies200JSONResponse struct {
+	Body    TeamPolicyList
+	Headers ListTeamPolicies200ResponseHeaders
+}
+
+func (response ListTeamPolicies200JSONResponse) VisitListTeamPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamPolicies401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamPolicies401ApplicationProblemPlusJSONResponse) VisitListTeamPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamPolicies429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamPolicies429ApplicationProblemPlusJSONResponse) VisitListTeamPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamPoliciesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListTeamPoliciesdefaultApplicationProblemPlusJSONResponse) VisitListTeamPoliciesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTeamReimbursementsRequestObject struct {
 }
 
@@ -164098,6 +164306,9 @@ type StrictServerInterface interface {
 	// GetMyTeamMember One of my direct reports
 	// (GET /team/members/{employeeId})
 	GetMyTeamMember(ctx context.Context, request GetMyTeamMemberRequestObject) (GetMyTeamMemberResponseObject, error)
+	// ListTeamPolicies My team's policies waiting for acknowledgement
+	// (GET /team/policies)
+	ListTeamPolicies(ctx context.Context, request ListTeamPoliciesRequestObject) (ListTeamPoliciesResponseObject, error)
 	// ListTeamReimbursements Claims I approve
 	// (GET /team/reimbursements)
 	ListTeamReimbursements(ctx context.Context, request ListTeamReimbursementsRequestObject) (ListTeamReimbursementsResponseObject, error)
@@ -179545,6 +179756,30 @@ func (sh *strictHandler) GetMyTeamMember(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyTeamMemberResponseObject); ok {
 		if err := validResponse.VisitGetMyTeamMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTeamPolicies operation middleware
+func (sh *strictHandler) ListTeamPolicies(w http.ResponseWriter, r *http.Request) {
+	var request ListTeamPoliciesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTeamPolicies(ctx, request.(ListTeamPoliciesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTeamPolicies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTeamPoliciesResponseObject); ok {
+		if err := validResponse.VisitListTeamPoliciesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

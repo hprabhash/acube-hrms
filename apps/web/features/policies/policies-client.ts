@@ -4,6 +4,7 @@
 // result mapping; the API checks every rule again.
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { call } from "@/lib/api-result";
+import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 
 export type PolicyCategory = Schemas["PolicyCategory"];
 export type PolicyVersion = Schemas["PolicyVersion"];
@@ -16,6 +17,7 @@ export type PolicySettings = Schemas["PolicySettings"];
 export type PolicyDocumentInput = Schemas["PolicyDocumentInput"];
 export type PolicyDocumentUpdate = Schemas["PolicyDocumentUpdate"];
 export type PolicyVersionInput = Schemas["PolicyVersionInput"];
+export type TeamPolicyItem = Schemas["TeamPolicyItem"];
 
 export const CATEGORIES: { value: PolicyCategory; label: string }[] = [
   { value: "handbook", label: "Handbook" },
@@ -32,6 +34,8 @@ const doc = (documentId: string) => ({ path: { documentId } });
 export const myPolicies = (api: ApiClient) => call<PolicyFeed>(() => api.GET("/policies"));
 export const acknowledgePolicy = (api: ApiClient, documentId: string, versionId: string) =>
   call<PolicyFeedItem>(() => api.POST("/policies/{documentId}/acknowledge", { params: doc(documentId), body: { versionId } }));
+// ---- A manager's (Z-38a) ----
+export const teamPolicies = (api: ApiClient) => call<Schemas["TeamPolicyList"]>(() => api.GET("/team/policies"));
 
 // ---- HR's ----
 export const listDocuments = (api: ApiClient) => call<Schemas["PolicyDocuments"]>(() => api.GET("/hr/policies"));
@@ -46,10 +50,9 @@ export const publishVersion = (api: ApiClient, documentId: string, body: PolicyV
 export const remindPending = (api: ApiClient, documentId: string) =>
   call<Schemas["PolicyReminderResult"]>(() => api.POST("/hr/policies/{documentId}/remind", { params: doc(documentId) }));
 export const getSettings = (api: ApiClient) => call<PolicySettings>(() => api.GET("/policy-document-settings"));
-export const saveSettings = (api: ApiClient, acknowledgementDefault: boolean, etag: string) =>
-  call<PolicySettings>(() =>
-    api.PUT("/policy-document-settings", { params: { header: { "If-Match": etag } }, body: { acknowledgementDefault } }),
-  );
+export type PolicySettingsPut = Schemas["PolicySettingsPut"];
+export const saveSettings = (api: ApiClient, body: PolicySettingsPut, etag: string) =>
+  call<PolicySettings>(() => api.PUT("/policy-document-settings", { params: { header: { "If-Match": etag } }, body }));
 
 // ---- Rules (the API checks again) ----
 
@@ -84,13 +87,45 @@ export function effectiveError(date: string, today: string): string | undefined 
   return undefined;
 }
 
-/** "12 of 40 acknowledged" with the percentage, for HR's list. */
-export function acknowledgedLine(d: Pick<PolicyDocument, "acknowledged" | "audience" | "acknowledgementRequired" | "current" | "archived">): string {
+/** "12 of 40 acknowledged" with the percentage, and how many are overdue (Z-38a), for HR's list. */
+export function acknowledgedLine(
+  d: Pick<PolicyDocument, "acknowledged" | "audience" | "acknowledgementRequired" | "current" | "archived"> & { overdue?: number },
+): string {
   if (!d.current) return "No version published yet";
   if (d.archived) return "Archived";
   if (!d.acknowledgementRequired) return "No acknowledgement asked";
   if (d.audience === 0) return "Nobody to ask yet";
-  return `${d.acknowledged} of ${d.audience} acknowledged (${Math.round((d.acknowledged / d.audience) * 100)}%)`;
+  const line = `${d.acknowledged} of ${d.audience} acknowledged (${Math.round((d.acknowledged / d.audience) * 100)}%)`;
+  return d.overdue ? `${line} · ${d.overdue} overdue` : line;
+}
+
+/** Why a chosen due date is refused (from today to a year ahead, as the API checks); empty is the
+ * settings' default (Z-38a). */
+export function dueError(date: string, today: string): string | undefined {
+  if (!date) return undefined;
+  const yearOn = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || date > yearOn) return "Choose a due date from today to a year ahead.";
+  return undefined;
+}
+
+/** When an acknowledgement is due, or that it is overdue (Z-38a). */
+export function dueLine(dueOn: string, today: string): string {
+  if (dueOn < today) return `Overdue: it was due on ${dayLabel(dueOn)}`;
+  if (dueOn === today) return `Acknowledge by today, ${dayLabel(dueOn)}`;
+  return `Acknowledge by ${dayLabel(dueOn)}`;
+}
+
+export type SettingsDays = { acknowledgementDays: string; reminderFirstDays: string; reminderLastDays: string };
+const wholeIn = (s: string, lo: number, hi: number) => /^\d+$/.test(s.trim()) && Number(s) >= lo && Number(s) <= hi;
+/** The settings' days, checked as the API does (Z-38a). */
+export function settingsDaysErrors(f: SettingsDays): Partial<Record<keyof SettingsDays, string>> {
+  const e: Partial<Record<keyof SettingsDays, string>> = {};
+  if (!wholeIn(f.acknowledgementDays, 1, 180)) e.acknowledgementDays = "Give 1 to 180 days.";
+  if (!wholeIn(f.reminderFirstDays, 0, 90)) e.reminderFirstDays = "Give 0 to 90 days; 0 is off.";
+  if (!wholeIn(f.reminderLastDays, 0, 90)) e.reminderLastDays = "Give 0 to 90 days; 0 is off.";
+  else if (!e.reminderFirstDays && Number(f.reminderFirstDays) > 0 && Number(f.reminderLastDays) > 0 && Number(f.reminderLastDays) >= Number(f.reminderFirstDays))
+    e.reminderLastDays = "The last reminder comes fewer days before the due date than the first.";
+  return e;
 }
 
 /** Messages for the API's refusals on this page. */

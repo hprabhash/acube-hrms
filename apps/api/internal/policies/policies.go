@@ -38,6 +38,7 @@ type Handlers struct{ module.Base }
 type problem struct{ module.Problem }
 
 func (x problem) VisitListMyPoliciesResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitListTeamPoliciesResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitAcknowledgePolicyResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitListPolicyDocumentsResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitCreatePolicyDocumentResponse(w http.ResponseWriter) error { return x.Write(w) }
@@ -144,7 +145,7 @@ func titleTaken(err error) error {
 
 // versionCols are a version's columns then its file's (files.InfoColumns), over policy_document_versions
 // v, files f and the publisher pu (versionJoins).
-const versionCols = `v.id, v.version_number, v.effective_from, v.change_summary, v.published_at, pu.display_name, ` + files.InfoColumns
+const versionCols = `v.id, v.version_number, v.effective_from, v.due_on, v.change_summary, v.published_at, pu.display_name, ` + files.InfoColumns
 
 const versionJoins = ` JOIN files f ON f.tenant_id = v.tenant_id AND f.id = v.file_id
 	LEFT JOIN users pu ON pu.tenant_id = v.tenant_id AND pu.id = v.published_by `
@@ -155,8 +156,12 @@ const ackCount = `(SELECT count(*) FROM policy_acknowledgements a WHERE a.tenant
 func scanVersion(r interface{ Scan(...any) error }, extra ...any) (api.PolicyVersion, error) {
 	var v api.PolicyVersion
 	var from time.Time
-	info, err := files.ScanInfo(r, append(extra, &v.Id, &v.VersionNumber, &from, &v.ChangeSummary, &v.PublishedAt, &v.PublishedBy)...)
+	var due *time.Time
+	info, err := files.ScanInfo(r, append(extra, &v.Id, &v.VersionNumber, &from, &due, &v.ChangeSummary, &v.PublishedAt, &v.PublishedBy)...)
 	v.EffectiveFrom = openapi_types.Date{Time: from}
+	if due != nil {
+		v.DueOn = &openapi_types.Date{Time: *due}
+	}
 	v.File = info
 	return v, err
 }
@@ -245,8 +250,13 @@ func readDocuments(ctx context.Context, tx db.Tx, where string, args ...any) ([]
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	today, err := companyToday(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
 		d := &out[i]
+		var due *time.Time
 		if d.Versions > 0 {
 			n := 0
 			v, err := scanVersion(tx.QueryRow(ctx, `SELECT `+ackCount+`, `+versionCols+` FROM policy_document_versions v`+versionJoins+`
@@ -256,8 +266,13 @@ func readDocuments(ctx context.Context, tx db.Tx, where string, args ...any) ([]
 			}
 			v.Acknowledgements = &n
 			d.Current = &v
+			if v.DueOn != nil && d.AcknowledgementRequired && !d.Archived {
+				due = &v.DueOn.Time
+			}
 		}
-		if err := tx.QueryRow(ctx, `SELECT count(*), count(acknowledged_at) FROM app.policy_acknowledgement_status($1)`, d.Id).Scan(&d.Audience, &d.Acknowledged); err != nil {
+		// Z-38a: overdue are those still waiting once the due date has passed.
+		if err := tx.QueryRow(ctx, `SELECT count(*), count(acknowledged_at), count(*) FILTER (WHERE acknowledged_at IS NULL AND $2::date < $3::date)
+			FROM app.policy_acknowledgement_status($1)`, d.Id, due, today).Scan(&d.Audience, &d.Acknowledged, &d.Overdue); err != nil {
 			return nil, err
 		}
 	}
@@ -357,6 +372,36 @@ func (h *Handlers) AcknowledgePolicy(ctx context.Context, req api.AcknowledgePol
 		return p, err
 	}
 	return api.AcknowledgePolicy200JSONResponse{Body: out}, nil
+}
+
+// ---- A manager's ----
+
+// ListTeamPolicies lists the caller's direct reports still waiting on a policy (Z-38a, D-29 (2)).
+func (h *Handlers) ListTeamPolicies(ctx context.Context, _ api.ListTeamPoliciesRequestObject) (api.ListTeamPoliciesResponseObject, error) {
+	out := api.TeamPolicyList{Data: []api.TeamPolicyItem{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		rows, err := tx.Query(ctx, `SELECT employee_id, employee_code, full_name, document_id, title, version_number, due_on FROM app.team_policy_status()`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x api.TeamPolicyItem
+			var due *time.Time
+			if err := rows.Scan(&x.Employee.Id, &x.Employee.EmployeeCode, &x.Employee.DisplayName, &x.Document.Id, &x.Document.Title, &x.VersionNumber, &due); err != nil {
+				return err
+			}
+			if due != nil {
+				x.DueOn = &openapi_types.Date{Time: *due}
+			}
+			out.Data = append(out.Data, x)
+		}
+		return rows.Err()
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListTeamPolicies200JSONResponse{Body: out}, nil
 }
 
 // ---- HR's ----
@@ -559,8 +604,9 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 		if err := needManage(ctx, tx); err != nil {
 			return err
 		}
-		var archived bool
-		err := tx.QueryRow(ctx, `SELECT archived FROM policy_documents WHERE tenant_id = app.current_tenant_id() AND id = $1 FOR SHARE`, req.DocumentId).Scan(&archived)
+		var archived, required bool
+		err := tx.QueryRow(ctx, `SELECT archived, acknowledgement_required FROM policy_documents WHERE tenant_id = app.current_tenant_id() AND id = $1 FOR SHARE`,
+			req.DocumentId).Scan(&archived, &required)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		} else if err != nil {
@@ -590,9 +636,21 @@ func (h *Handlers) PublishPolicyVersion(ctx context.Context, req api.PublishPoli
 		if err != nil {
 			return err
 		}
+		// Z-38a (D-29 (1)): a due date from today to a year ahead, else the settings' days (the
+		// database's default); none for a document asking for no acknowledgement.
+		var due *time.Time
+		if in.DueOn != nil {
+			if !required {
+				return module.Invalid("/dueOn", "not_required", "This document asks for no acknowledgement, so it has no due date.")
+			}
+			if d := in.DueOn.Time; d.Before(today) || d.After(today.AddDate(0, 0, 365)) {
+				return module.Invalid("/dueOn", "out_of_range", "Choose a due date from today to a year ahead.")
+			}
+			due = &in.DueOn.Time
+		}
 		var number int
-		if err := tx.QueryRow(ctx, `INSERT INTO policy_document_versions (tenant_id, document_id, file_id, effective_from, change_summary)
-			VALUES ($1, $2, $3, $4, $5) RETURNING version_number`, b.TenantID, req.DocumentId, in.FileId, in.EffectiveFrom.Time, summary).Scan(&number); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO policy_document_versions (tenant_id, document_id, file_id, effective_from, change_summary, due_on)
+			VALUES ($1, $2, $3, $4, $5, $6) RETURNING version_number`, b.TenantID, req.DocumentId, in.FileId, in.EffectiveFrom.Time, summary, due).Scan(&number); err != nil {
 			return err
 		}
 		if err := audit(ctx, tx, b, "policy.version_published", req.DocumentId.String(), map[string]string{"versionNumber": strconv.Itoa(number)}); err != nil {
@@ -675,10 +733,10 @@ func readSettings(ctx context.Context, tx db.Tx) (api.PolicySettings, time.Time,
 	var s api.PolicySettings
 	var v time.Time
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT s.acknowledgement_default, s.updated_at,
+	err := tx.QueryRow(ctx, `SELECT s.acknowledgement_default, s.acknowledgement_days, s.reminder_first_days, s.reminder_last_days, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'policies' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'policies'))
-		FROM policy_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.AcknowledgementDefault, &v, &s.Source)
+		FROM policy_settings s WHERE s.tenant_id = app.current_tenant_id()`).Scan(&s.AcknowledgementDefault, &s.AcknowledgementDays, &s.ReminderFirstDays, &s.ReminderLastDays, &v, &s.Source)
 	s.Version = module.ETag(v)
 	return s, v, err
 }
@@ -716,12 +774,18 @@ func (h *Handlers) UpdatePolicySettings(ctx context.Context, req api.UpdatePolic
 		if err != nil {
 			return err
 		}
-		if current.AcknowledgementDefault == req.Body.AcknowledgementDefault {
+		in := *req.Body
+		if in.ReminderFirstDays > 0 && in.ReminderLastDays > 0 && in.ReminderLastDays >= in.ReminderFirstDays {
+			return module.Invalid("/reminderLastDays", "order", "The last reminder comes fewer days before the due date than the first.")
+		}
+		if current.AcknowledgementDefault == in.AcknowledgementDefault && current.AcknowledgementDays == in.AcknowledgementDays &&
+			current.ReminderFirstDays == in.ReminderFirstDays && current.ReminderLastDays == in.ReminderLastDays {
 			s = current
 			return nil
 		}
-		tag, err := tx.Exec(ctx, `UPDATE policy_settings SET acknowledgement_default = $2 WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
-			version, req.Body.AcknowledgementDefault)
+		tag, err := tx.Exec(ctx, `UPDATE policy_settings SET acknowledgement_default = $2, acknowledgement_days = $3, reminder_first_days = $4, reminder_last_days = $5
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`,
+			version, in.AcknowledgementDefault, in.AcknowledgementDays, in.ReminderFirstDays, in.ReminderLastDays)
 		if err != nil {
 			return err
 		}
@@ -734,7 +798,8 @@ func (h *Handlers) UpdatePolicySettings(ctx context.Context, req api.UpdatePolic
 		// The new version is recorded at commit (IMP-152's deferred trigger).
 		s.Source = "Company setting"
 		return db.RecordAuditDetails(ctx, tx, b, "policy.settings_updated", "policy_settings", b.TenantID, httpx.RequestIDFrom(ctx),
-			map[string]string{"acknowledgementDefault": strconv.FormatBool(req.Body.AcknowledgementDefault)})
+			map[string]string{"acknowledgementDefault": strconv.FormatBool(in.AcknowledgementDefault), "acknowledgementDays": strconv.Itoa(in.AcknowledgementDays),
+				"reminderFirstDays": strconv.Itoa(in.ReminderFirstDays), "reminderLastDays": strconv.Itoa(in.ReminderLastDays)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

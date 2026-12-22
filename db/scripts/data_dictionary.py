@@ -32,7 +32,7 @@ GROUPS = [
     ("Loans and advances", "loan_settings employee_loans loan_perquisite_terms payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
-    ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders"),
+    ("Announcements and policies", "announcements announcement_reads announcement_notices policy_settings policy_documents policy_document_versions policy_acknowledgements policy_reminders policy_reminder_runs"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access"),
@@ -59,7 +59,7 @@ _PERSONAL = (
     "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items former_employee_access "
-    "organization_legal_details policy_acknowledgements policy_reminders tax_proof_reminders employee_family_members employee_nominations employee_nomination_filings"
+    "organization_legal_details policy_acknowledgements policy_reminders policy_reminder_runs tax_proof_reminders employee_family_members employee_nominations employee_nomination_filings"
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "

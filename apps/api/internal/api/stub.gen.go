@@ -2152,6 +2152,10 @@ func (Unserved) GetMyTeamMember(context.Context, GetMyTeamMemberRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListTeamPolicies(context.Context, ListTeamPoliciesRequestObject) (ListTeamPoliciesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTeamReimbursements(context.Context, ListTeamReimbursementsRequestObject) (ListTeamReimbursementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

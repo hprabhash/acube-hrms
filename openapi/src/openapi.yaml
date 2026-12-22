@@ -573,6 +573,8 @@ paths:
     $ref: paths/announcements.yaml#/hr-announcement-restore
   /policies:
     $ref: paths/policies.yaml#/feed
+  /team/policies:
+    $ref: paths/policies.yaml#/team-policies
   /policies/{documentId}/acknowledge:
     $ref: paths/policies.yaml#/feed-acknowledge
   /hr/policies:

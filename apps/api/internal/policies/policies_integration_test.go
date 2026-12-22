@@ -263,8 +263,10 @@ func TestPolicySettings(t *testing.T) {
 	if !s.AcknowledgementDefault || !strings.Contains(s.Source, "item 27") {
 		t.Fatalf("defaults: %+v", s)
 	}
-	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/policy-document-settings", hr, map[string]any{"acknowledgementDefault": false}), 428, "If-Match is required")
-	changed := apitest.JSON[settings](t, e.Do(http.MethodPut, "/api/v1/policy-document-settings", hr, map[string]any{"acknowledgementDefault": false}, "If-Match", s.Version), 200)
+	// Z-38a (D-29) added the due and reminder days to the settings body.
+	body := map[string]any{"acknowledgementDefault": false, "acknowledgementDays": 14, "reminderFirstDays": 7, "reminderLastDays": 1}
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/policy-document-settings", hr, body), 428, "If-Match is required")
+	changed := apitest.JSON[settings](t, e.Do(http.MethodPut, "/api/v1/policy-document-settings", hr, body, "If-Match", s.Version), 200)
 	if changed.AcknowledgementDefault || changed.Source != "Company setting" {
 		t.Fatalf("changed: %+v", changed)
 	}

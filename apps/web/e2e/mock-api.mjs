@@ -28,6 +28,8 @@ const POLICY_VERSION = (n, acks) => ({
   changeSummary: n > 1 ? "Leave section rewritten; new travel rules." : null,
   publishedAt: n > 1 ? "2026-12-15T05:30:00Z" : "2026-06-01T05:30:00Z",
   publishedBy: "Priya Venkatesh",
+  // Z-38a (D-29 (1)): version 2 was due on 31 Dec 2026; version 1 on 1 Jul 2026.
+  dueOn: n === 2 ? "2026-12-31" : "2026-07-01",
   file: { id: `0190a0a0-0000-7000-8000-000000000f0${n}`, purpose: "policy_document", originalName: `Employee-handbook-v${n}.pdf`, contentType: "application/pdf", sizeBytes: 182044, status: "ready", rejectionReason: null, createdAt: "2026-12-15T05:30:00Z" },
   acknowledgements: acks,
 });
@@ -42,6 +44,7 @@ const POLICY_DOC = (id, title, category, versions, acknowledged) => ({
   versions,
   audience: 3,
   acknowledged,
+  overdue: 0,
   createdAt: "2026-06-01T05:30:00Z",
   updatedAt: "2026-12-15T05:30:00Z",
   version: '"2"',
@@ -2202,8 +2205,18 @@ Object.assign(LISTS, {
     ],
     lastRemindedAt: null,
   },
+  // Z-38a: Divya, who reports to the signed-in manager, is still waiting on the handbook.
+  "/api/v1/team/policies": {
+    data: [
+      { employee: { id: "01937000-0000-7000-8000-0000000d0102", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },
+        document: { id: "0190a0a0-0000-7000-8000-000000000d01", title: "Employee handbook" }, versionNumber: 2, dueOn: "2026-12-31" },
+    ],
+  },
   "/api/v1/policy-document-settings": {
     acknowledgementDefault: true,
+    acknowledgementDays: 14,
+    reminderFirstDays: 7,
+    reminderLastDays: 1,
     source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
     version: '"1765965600000000"',
   },

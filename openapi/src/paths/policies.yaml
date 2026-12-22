@@ -66,6 +66,12 @@ _reader: &reader
   permission: self
   scopes: [own]
   resourceCheck: Published documents of the caller's company that are not archived; an acknowledgement is the caller's own employee record's.
+_team: &team
+  permission: self
+  scopes: [team]
+  resourceCheck: >-
+    The caller's current direct reports (owner decision D-01); no grant is needed and none widens
+    it.
 _manage: &manage
   permission: policies.manage
   scopes: [all]
@@ -84,6 +90,7 @@ _version: &version
   versionNumber: 2
   effectiveFrom: "2027-01-01"
   changeSummary: "Leave section rewritten; new travel rules."
+  dueOn: "2026-12-31"
   publishedAt: "2026-12-17T09:05:00Z"
   publishedBy: Priya HR
   file: *file
@@ -107,13 +114,45 @@ _document: &document
   versions: 2
   audience: 40
   acknowledged: 12
+  overdue: 0
   createdAt: "2026-12-01T09:00:00Z"
   updatedAt: "2026-12-17T09:05:00Z"
   version: '"3"'
 _settings: &settings
   acknowledgementDefault: true
+  acknowledgementDays: 14
+  reminderFirstDays: 7
+  reminderLastDays: 1
   source: "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)"
   version: '"1765965600000000"'
+
+team-policies:
+  get:
+    operationId: listTeamPolicies
+    tags: [Policies]
+    summary: My team's policies waiting for acknowledgement
+    description: >-
+      The caller's direct reports who have not acknowledged a policy's newest version, with its due
+      date, soonest first (Z-38a, D-29 (2)). Names only.
+    x-acube-authorization: *team
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Who is waiting.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/policies.yaml#/TeamPolicyList"
+            example:
+              data:
+                - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha Rao }
+                  document: { id: 00000000-0000-7000-8000-00000000d7a1, title: Employee handbook }
+                  versionNumber: 2
+                  dueOn: "2026-12-31"
 
 feed:
   get:
@@ -408,7 +447,7 @@ settings:
         application/json:
           schema:
             $ref: "../components/policies.yaml#/PolicySettingsPut"
-          example: { acknowledgementDefault: true }
+          example: { acknowledgementDefault: true, acknowledgementDays: 14, reminderFirstDays: 7, reminderLastDays: 1 }
     responses:
       <<: *guarded
       "200":

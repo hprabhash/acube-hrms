@@ -30161,6 +30161,7 @@
             "versionNumber": 2,
             "effectiveFrom": "2027-01-01",
             "changeSummary": "Leave section rewritten; new travel rules.",
+            "dueOn": "2026-12-31",
             "publishedAt": "2026-12-17T09:05:00Z",
             "publishedBy": "Priya HR",
             "file": {
@@ -30175,6 +30176,69 @@
            },
            "acknowledgedAt": null,
            "lastAcknowledgedVersion": 1
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/team/policies": {
+   "get": {
+    "operationId": "listTeamPolicies",
+    "tags": [
+     "Policies"
+    ],
+    "summary": "My team's policies waiting for acknowledgement",
+    "description": "The caller's direct reports who have not acknowledged a policy's newest version, with its due date, soonest first (Z-38a, D-29 (2)). Names only.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "team"
+     ],
+     "resourceCheck": "The caller's current direct reports (owner decision D-01); no grant is needed and none widens it."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Who is waiting.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeamPolicyList"
+        },
+        "example": {
+         "data": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha Rao"
+           },
+           "document": {
+            "id": "00000000-0000-7000-8000-00000000d7a1",
+            "title": "Employee handbook"
+           },
+           "versionNumber": 2,
+           "dueOn": "2026-12-31"
           }
          ]
         }
@@ -30265,6 +30329,7 @@
           "versionNumber": 2,
           "effectiveFrom": "2027-01-01",
           "changeSummary": "Leave section rewritten; new travel rules.",
+          "dueOn": "2026-12-31",
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
           "file": {
@@ -30349,6 +30414,7 @@
             "versionNumber": 2,
             "effectiveFrom": "2027-01-01",
             "changeSummary": "Leave section rewritten; new travel rules.",
+            "dueOn": "2026-12-31",
             "publishedAt": "2026-12-17T09:05:00Z",
             "publishedBy": "Priya HR",
             "file": {
@@ -30365,6 +30431,7 @@
            "versions": 2,
            "audience": 40,
            "acknowledged": 12,
+           "overdue": 0,
            "createdAt": "2026-12-01T09:00:00Z",
            "updatedAt": "2026-12-17T09:05:00Z",
            "version": "\"3\""
@@ -30462,6 +30529,7 @@
          "versions": 0,
          "audience": 40,
          "acknowledged": 0,
+         "overdue": 0,
          "createdAt": "2026-12-01T09:00:00Z",
          "updatedAt": "2026-12-17T09:05:00Z",
          "version": "\"1\""
@@ -30548,6 +30616,7 @@
            "versionNumber": 2,
            "effectiveFrom": "2027-01-01",
            "changeSummary": "Leave section rewritten; new travel rules.",
+           "dueOn": "2026-12-31",
            "publishedAt": "2026-12-17T09:05:00Z",
            "publishedBy": "Priya HR",
            "file": {
@@ -30564,6 +30633,7 @@
           "versions": 2,
           "audience": 40,
           "acknowledged": 12,
+          "overdue": 0,
           "createdAt": "2026-12-01T09:00:00Z",
           "updatedAt": "2026-12-17T09:05:00Z",
           "version": "\"3\""
@@ -30574,6 +30644,7 @@
            "versionNumber": 2,
            "effectiveFrom": "2027-01-01",
            "changeSummary": "Leave section rewritten; new travel rules.",
+           "dueOn": "2026-12-31",
            "publishedAt": "2026-12-17T09:05:00Z",
            "publishedBy": "Priya HR",
            "file": {
@@ -30693,6 +30764,7 @@
           "versionNumber": 2,
           "effectiveFrom": "2027-01-01",
           "changeSummary": "Leave section rewritten; new travel rules.",
+          "dueOn": "2026-12-31",
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
           "file": {
@@ -30709,6 +30781,7 @@
          "versions": 2,
          "audience": 40,
          "acknowledged": 12,
+         "overdue": 0,
          "createdAt": "2026-12-01T09:00:00Z",
          "updatedAt": "2026-12-17T09:05:00Z",
          "version": "\"3\""
@@ -30833,6 +30906,7 @@
           "versionNumber": 2,
           "effectiveFrom": "2027-01-01",
           "changeSummary": "Leave section rewritten; new travel rules.",
+          "dueOn": "2026-12-31",
           "publishedAt": "2026-12-17T09:05:00Z",
           "publishedBy": "Priya HR",
           "file": {
@@ -30849,6 +30923,7 @@
          "versions": 2,
          "audience": 40,
          "acknowledged": 0,
+         "overdue": 0,
          "createdAt": "2026-12-01T09:00:00Z",
          "updatedAt": "2026-12-17T09:05:00Z",
          "version": "\"3\""
@@ -30991,6 +31066,9 @@
         },
         "example": {
          "acknowledgementDefault": true,
+         "acknowledgementDays": 14,
+         "reminderFirstDays": 7,
+         "reminderLastDays": 1,
          "source": "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
          "version": "\"1765965600000000\""
         }
@@ -31047,7 +31125,10 @@
         "$ref": "#/components/schemas/PolicySettingsPut"
        },
        "example": {
-        "acknowledgementDefault": true
+        "acknowledgementDefault": true,
+        "acknowledgementDays": 14,
+        "reminderFirstDays": 7,
+        "reminderLastDays": 1
        }
       }
      }
@@ -31070,6 +31151,9 @@
         },
         "example": {
          "acknowledgementDefault": true,
+         "acknowledgementDays": 14,
+         "reminderFirstDays": 7,
+         "reminderLastDays": 1,
          "source": "Owner decision 2026-12-16 (item 27): HR publishes the handbook and policy PDFs, and employees acknowledge each new version; provisional default (IMP-176)",
          "version": "\"1765965600000000\""
         }
@@ -75802,6 +75886,7 @@
      "id",
      "versionNumber",
      "effectiveFrom",
+     "dueOn",
      "changeSummary",
      "publishedAt",
      "publishedBy",
@@ -75820,6 +75905,14 @@
      "effectiveFrom": {
       "type": "string",
       "format": "date"
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "When the acknowledgement of this version is due (Z-38a, D-29 (1)); null when the document asks for none."
      },
      "changeSummary": {
       "type": [
@@ -75922,6 +76015,61 @@
      }
     }
    },
+   "TeamPolicyItem": {
+    "type": "object",
+    "description": "One of the caller's direct reports who has not acknowledged a policy's newest version (Z-38a).",
+    "required": [
+     "employee",
+     "document",
+     "versionNumber",
+     "dueOn"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "document": {
+      "type": "object",
+      "required": [
+       "id",
+       "title"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "title": {
+        "type": "string"
+       }
+      }
+     },
+     "versionNumber": {
+      "type": "integer"
+     },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
+   "TeamPolicyList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TeamPolicyItem"
+      }
+     }
+    }
+   },
    "PolicyAcknowledgementInput": {
     "type": "object",
     "additionalProperties": false,
@@ -75950,6 +76098,7 @@
      "versions",
      "audience",
      "acknowledged",
+     "overdue",
      "createdAt",
      "updatedAt",
      "version"
@@ -76004,6 +76153,11 @@
       "type": "integer",
       "minimum": 0,
       "description": "Of the audience, how many acknowledged the latest version."
+     },
+     "overdue": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Of the audience, how many have not acknowledged the latest version past its due date (Z-38a)."
      },
      "createdAt": {
       "type": "string",
@@ -76199,9 +76353,17 @@
       ],
       "maxLength": 500
      },
+     "dueOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "When the acknowledgement is due, from today to a year ahead (422 /dueOn out_of_range). Left out or null, the policies settings' days after today. Only for a document asking for acknowledgement (422 /dueOn not_required)."
+     },
      "notify": {
       "type": "boolean",
-      "description": "Tell the employees in the app (default true). Never by email."
+      "description": "Tell the employees (default true), in the app and by email under the usual switches."
      }
     }
    },
@@ -76223,6 +76385,9 @@
     "description": "The policies settings (area policies, IMP-152): versioned, audited, lockable by an org admin.",
     "required": [
      "acknowledgementDefault",
+     "acknowledgementDays",
+     "reminderFirstDays",
+     "reminderLastDays",
      "source",
      "version"
     ],
@@ -76230,6 +76395,24 @@
      "acknowledgementDefault": {
       "type": "boolean",
       "description": "Whether a new document asks for acknowledgement unless HR chooses otherwise."
+     },
+     "acknowledgementDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 180,
+      "description": "A version is due this many days after publishing unless HR chooses a date (Z-38a, D-29 (1); 14)."
+     },
+     "reminderFirstDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "The first automatic reminder, days before the due date; 0 is off (D-29 (2); 7)."
+     },
+     "reminderLastDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "The last automatic reminder, days before the due date; 0 is off (1). Fewer days than the first."
      },
      "source": {
       "type": "string"
@@ -76244,11 +76427,30 @@
     "type": "object",
     "additionalProperties": false,
     "required": [
-     "acknowledgementDefault"
+     "acknowledgementDefault",
+     "acknowledgementDays",
+     "reminderFirstDays",
+     "reminderLastDays"
     ],
     "properties": {
      "acknowledgementDefault": {
       "type": "boolean"
+     },
+     "acknowledgementDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 180
+     },
+     "reminderFirstDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90
+     },
+     "reminderLastDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "Fewer days than the first reminder when both are on (422 /reminderLastDays order)."
      }
     }
    },

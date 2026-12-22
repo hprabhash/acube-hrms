@@ -357,6 +357,44 @@ func LicencesExpiring(ctx context.Context, pool *pgxpool.Pool, now time.Time) (i
 	return n, nil
 }
 
+// policyReminderArgs sends the automatic policy reminders and overdue notices (Z-38a; owner
+// decision D-29 (2)) through app.policy_reminder_run, granted to acube_worker alone: the people
+// still waiting are reminded on the policies settings' reminder days, and on the due date their
+// managers and HR are told; each once per version. Hourly, with the due-back job's interval.
+type policyReminderArgs struct{}
+
+func (policyReminderArgs) Kind() string { return "policies.reminders" }
+
+func (policyReminderArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type policyReminderWorker struct {
+	river.WorkerDefaults[policyReminderArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *policyReminderWorker) Work(ctx context.Context, _ *river.Job[policyReminderArgs]) error {
+	n, err := PolicyReminders(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("policy reminders sent", "rounds", n)
+	return nil
+}
+
+// PolicyReminders runs app.policy_reminder_run for the Indian date of now and returns how many
+// reminder or overdue rounds it sent. Running it again the same day sends none.
+func PolicyReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.policy_reminder_run($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: policy reminders failed: %w", err)
+	}
+	return n, nil
+}
+
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational
 // DEFAULT, short enough that a schedule goes within a quarter hour of its set time; how often and
 // when are each schedule's own.
@@ -427,6 +465,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &settlementDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &assetDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &licenceExpiryWorker{pool: pool, log: log})
+	river.AddWorker(workers, &policyReminderWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
@@ -454,6 +493,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return assetDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return licenceExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return policyReminderArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),

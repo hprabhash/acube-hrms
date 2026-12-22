@@ -14,6 +14,9 @@ test("the reader: acknowledge the new version", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByText("Please acknowledge version 2")).toBeVisible({ timeout: 15_000 });
   await expect(main.getByText(/You acknowledged version 1 on/)).toBeVisible();
+  // Z-38a: the due date, and the reports still waiting.
+  await expect(main.getByText(/Acknowledge by 31 Dec 2026|Overdue: it was due on 31 Dec 2026|Acknowledge by today/).first()).toBeVisible();
+  await expect(main.getByRole("region", { name: "Your team" })).toContainText("Divya Natarajan");
   if (info.project.name.startsWith("desktop")) await expect(page.getByRole("navigation").locator('a[href="/policies"]')).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reader.png`, fullPage: true });
@@ -32,7 +35,9 @@ test("HR: documents, who has not acknowledged, and publishing", async ({ page },
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-hr.png`, fullPage: true });
   await detail.getByRole("button", { name: "Publish new version" }).click();
   const dialog = page.getByRole("dialog", { name: "Publish version 3" });
-  await expect(dialog.getByText("Tell employees in the app")).toBeVisible();
+  // Z-38a: the due date, and email where the company sends it (Z-45).
+  await expect(dialog.getByText("Tell employees")).toBeVisible();
+  await expect(dialog.getByLabel(/Acknowledge by/)).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-publish.png`, fullPage: true });
 });

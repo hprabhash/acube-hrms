@@ -39,6 +39,7 @@ import {
   acknowledgedLine,
   categoryLabel,
   createDocument,
+  dueError,
   effectiveError,
   getDocument,
   getSettings,
@@ -48,11 +49,16 @@ import {
   publishVersion,
   remindPending,
   saveSettings,
+  settingsDaysErrors,
   titleError,
   updateDocument,
   type PolicyCategory,
   type PolicyDocument,
+  type SettingsDays,
 } from "./policies-client";
+
+/** " · due 31 Dec 2026" for a version that asks for acknowledgement (Z-38a). */
+const dueText = (d: PolicyDocument) => (d.current?.dueOn && d.acknowledgementRequired && !d.archived ? ` · due ${dayLabel(d.current.dueOn)}` : "");
 import { useOpenPdf } from "./policies-reader";
 
 /** One sentence for a refusal on this page. */
@@ -185,6 +191,7 @@ function PublishDialog({
   api,
   doc,
   today,
+  dueDays,
   open,
   onOpenChange,
   onPublished,
@@ -192,6 +199,7 @@ function PublishDialog({
   api: ApiClient;
   doc: PolicyDocument;
   today: string;
+  dueDays: number;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onPublished: (d: PolicyDocument) => void;
@@ -200,7 +208,8 @@ function PublishDialog({
   const [from, setFrom] = useState(today);
   const [summary, setSummary] = useState("");
   const [notify, setNotify] = useState(true);
-  const [errors, setErrors] = useState<{ file?: string; from?: string; summary?: string }>({});
+  const [due, setDue] = useState("");
+  const [errors, setErrors] = useState<{ file?: string; from?: string; summary?: string; due?: string }>({});
   const [stage, setStage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
@@ -208,10 +217,15 @@ function PublishDialog({
   const next = (doc.current?.versionNumber ?? 0) + 1;
 
   async function submit() {
-    const e = { file: file ? pdfError(file) : "Choose the PDF to publish.", from: effectiveError(from, today), summary: longTextError(summary, "summary of changes") };
+    const e = {
+      file: file ? pdfError(file) : "Choose the PDF to publish.",
+      from: effectiveError(from, today),
+      summary: longTextError(summary, "summary of changes"),
+      due: doc.acknowledgementRequired ? dueError(due, today) : undefined,
+    };
     setErrors(e);
     setProblem(null);
-    if (e.file || e.from || e.summary || !file) return;
+    if (e.file || e.from || e.summary || e.due || !file) return;
     setStage("Uploading…");
     const up = await uploadFile(api, file, { purpose: "policy_document", onStage: (s) => setStage(s === "uploading" ? "Uploading…" : "Checking for malware…") });
     if (up.kind === "signed_out") return goToSignIn();
@@ -220,11 +234,18 @@ function PublishDialog({
       return setErrors({ file: up.message });
     }
     setStage("Publishing…");
-    const r = await publishVersion(api, doc.id, { fileId: up.file.id, effectiveFrom: from, changeSummary: summary.trim() || null, notify });
+    const r = await publishVersion(api, doc.id, {
+      fileId: up.file.id,
+      effectiveFrom: from,
+      changeSummary: summary.trim() || null,
+      notify,
+      ...(doc.acknowledgementRequired && due ? { dueOn: due } : {}),
+    });
     setStage(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind === "ok") return onPublished(r.data);
     if (r.kind === "invalid" && r.fields.effectiveFrom) return setErrors({ from: "Choose an effective date within a year of today." });
+    if (r.kind === "invalid" && r.fields.dueOn) return setErrors({ due: "Choose a due date from today to a year ahead." });
     setProblem(refusal(r));
   }
 
@@ -266,8 +287,26 @@ function PublishDialog({
         )}
       </div>
       <TextField label="Effective from" type="date" value={from} disabled={busy} error={errors.from} onChange={(e) => setFrom(e.target.value)} />
+      {doc.acknowledgementRequired && (
+        <TextField
+          label="Acknowledge by (optional)"
+          type="date"
+          value={due}
+          min={today}
+          disabled={busy}
+          error={errors.due}
+          hint={`Leave it empty for ${dueDays} days after publishing.`}
+          onChange={(e) => setDue(e.target.value)}
+        />
+      )}
       <TextArea label="What changed (optional)" value={summary} disabled={busy} error={errors.summary} onChange={setSummary} hint="Shown to employees with the new version." />
-      <Check label="Tell employees in the app" hint="An in-app notification; never an email." checked={notify} disabled={busy} onChange={setNotify} />
+      <Check
+        label="Tell employees"
+        hint="In the app, and by email where your company sends email and each person's choices allow."
+        checked={notify}
+        disabled={busy}
+        onChange={setNotify}
+      />
       {stage && (
         <p role="status" className="flex items-center gap-2 text-[13px] text-ac-fg-2">
           <Upload aria-hidden="true" className="size-4" />
@@ -284,6 +323,7 @@ function DocumentDetail({
   doc,
   timeZone,
   today,
+  dueDays,
   defaultAcknowledgement,
   onChanged,
   openUrl,
@@ -292,6 +332,7 @@ function DocumentDetail({
   doc: PolicyDocument;
   timeZone: string;
   today: string;
+  dueDays: number;
   defaultAcknowledgement: boolean;
   onChanged: () => void;
   openUrl: (url: string) => void;
@@ -331,7 +372,7 @@ function DocumentDetail({
           </h2>
           <p className="text-[12px] text-ac-muted">
             {categoryLabel(d.category)}
-            {d.current ? ` · Version ${d.current.versionNumber}, effective ${dayLabel(d.current.effectiveFrom)}` : " · No version yet"} · {acknowledgedLine(d)}
+            {d.current ? ` · Version ${d.current.versionNumber}, effective ${dayLabel(d.current.effectiveFrom)}${dueText(d)}` : " · No version yet"} · {acknowledgedLine(d)}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -405,7 +446,13 @@ function DocumentDetail({
                       </td>
                       <td className="py-2 pr-3 text-ac-fg-2">{p.department ?? "—"}</td>
                       <td className="py-2 pr-3">
-                        {p.acknowledgedAt ? <StatusPill status="approved" label={`Acknowledged ${formatDate(p.acknowledgedAt, timeZone)}`} /> : <StatusPill status="pending" label="Waiting" />}
+                        {p.acknowledgedAt ? (
+                          <StatusPill status="approved" label={`Acknowledged ${formatDate(p.acknowledgedAt, timeZone)}`} />
+                        ) : d.current?.dueOn && d.current.dueOn < today ? (
+                          <StatusPill status="rejected" label="Overdue" />
+                        ) : (
+                          <StatusPill status="pending" label="Waiting" />
+                        )}
                       </td>
                       <td className="py-2 text-ac-fg-2">{p.lastAcknowledgedVersion != null ? `Version ${p.lastAcknowledgedVersion}` : "Never"}</td>
                     </tr>
@@ -429,6 +476,7 @@ function DocumentDetail({
               <li key={v.id} className="grid gap-0.5 rounded-lg border border-ac-border px-3 py-2 text-[13px]">
                 <span className="font-medium text-ac-fg">
                   Version {v.versionNumber} · effective {dayLabel(v.effectiveFrom)}
+                  {v.dueOn ? ` · due ${dayLabel(v.dueOn)}` : ""}
                 </span>
                 <span className="text-[12px] text-ac-muted">
                   {v.file.originalName} · published {formatDate(v.publishedAt, timeZone)}
@@ -446,6 +494,7 @@ function DocumentDetail({
           api={api}
           doc={d}
           today={today}
+          dueDays={dueDays}
           open
           onOpenChange={(o) => !o && setDialog(null)}
           onPublished={(next) => {
@@ -479,20 +528,60 @@ function SettingsCard({ api }: { api: ApiClient }) {
   const [area] = useLoad(() => listPolicySettings(api), [api]);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [days, setDays] = useState<SettingsDays | null>(null);
+  const [dayErrors, setDayErrors] = useState<Partial<Record<keyof SettingsDays, string>>>({});
   if (state.kind === "loading") return <LoadingRows rows={1} label="Loading the policies settings" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const s = state.data;
   const lock = area.kind === "ok" ? area.data.data.find((x) => x.area === "policies")?.lock : undefined;
+  const f: SettingsDays = days ?? {
+    acknowledgementDays: String(s.acknowledgementDays),
+    reminderFirstDays: String(s.reminderFirstDays),
+    reminderLastDays: String(s.reminderLastDays),
+  };
 
-  async function toggle(v: boolean) {
+  async function save(acknowledgementDefault: boolean, d: SettingsDays, done: string | null) {
     setProblem(null);
+    setSaved(null);
     setBusy(true);
-    const r = await saveSettings(api, v, state.kind === "ok" ? (state.etag ?? s.version) : s.version);
+    const r = await saveSettings(
+      api,
+      { acknowledgementDefault, acknowledgementDays: Number(d.acknowledgementDays), reminderFirstDays: Number(d.reminderFirstDays), reminderLastDays: Number(d.reminderLastDays) },
+      state.kind === "ok" ? (state.etag ?? s.version) : s.version,
+    );
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") setProblem(r.kind === "stale" ? "Someone else changed the settings. They are shown again." : refusal(r));
+    else {
+      setDays(null);
+      setSaved(done);
+    }
     reload();
   }
+  const saved0: SettingsDays = { acknowledgementDays: String(s.acknowledgementDays), reminderFirstDays: String(s.reminderFirstDays), reminderLastDays: String(s.reminderLastDays) };
+  function toggle(v: boolean) {
+    void save(v, saved0, null);
+  }
+  function saveDays() {
+    const e = settingsDaysErrors(f);
+    setDayErrors(e);
+    if (Object.keys(e).length) return;
+    void save(s.acknowledgementDefault, f, "The days are saved.");
+  }
+  const dayField = (key: keyof SettingsDays, label: string, hint: string) => (
+    <TextField
+      label={label}
+      type="number"
+      inputMode="numeric"
+      min={0}
+      value={f[key]}
+      hint={hint}
+      error={dayErrors[key]}
+      disabled={busy || !!lock}
+      onChange={(e) => setDays({ ...f, [key]: e.target.value })}
+    />
+  );
 
   return (
     <section aria-labelledby="policy-settings-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
@@ -504,7 +593,7 @@ function SettingsCard({ api }: { api: ApiClient }) {
       {lock && (
         <p role="note" className="flex items-start gap-2 rounded-lg border border-ac-border bg-ac-surface-2 px-4 py-3 text-[13px] text-ac-fg">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          {lockLine(lock)}. Documents and this setting are read-only until an org admin unlocks them in Admin › Policy settings.
+          {lockLine(lock)}. Documents, new versions and these settings are read-only until an org admin unlocks them in Admin › Policy settings.
         </p>
       )}
       {problem && (
@@ -518,8 +607,25 @@ function SettingsCard({ api }: { api: ApiClient }) {
         hint="You can change it for each document."
         checked={s.acknowledgementDefault}
         disabled={busy || !!lock}
-        onChange={(v) => void toggle(v)}
+        onChange={(v) => toggle(v)}
       />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {dayField("acknowledgementDays", "Days to acknowledge", "A new version is due this many days after publishing.")}
+        {dayField("reminderFirstDays", "First reminder (days before)", "0 turns it off.")}
+        {dayField("reminderLastDays", "Last reminder (days before)", "0 turns it off. On the due date, managers and HR are told who is overdue.")}
+      </div>
+      {saved && (
+        <p role="status" className="text-[13px] text-ac-fg-2">
+          {saved}
+        </p>
+      )}
+      <div>
+        <button type="button" className={buttonClass} disabled={busy || !!lock} onClick={saveDays}>
+          <Busy busy={busy} label="Saving…">
+            Save the days
+          </Busy>
+        </button>
+      </div>
     </section>
   );
 }
@@ -614,7 +720,7 @@ export function HrPolicies({
                   </span>
                   <span className="text-[12px] text-ac-muted">
                     {categoryLabel(d.category)}
-                    {d.current ? ` · Version ${d.current.versionNumber}, effective ${dayLabel(d.current.effectiveFrom)}` : ""} · {acknowledgedLine(d)}
+                    {d.current ? ` · Version ${d.current.versionNumber}, effective ${dayLabel(d.current.effectiveFrom)}${dueText(d)}` : ""} · {acknowledgedLine(d)}
                   </span>
                 </button>
               </li>
@@ -627,6 +733,7 @@ export function HrPolicies({
               doc={current}
               timeZone={timeZone}
               today={today}
+              dueDays={settings.kind === "ok" ? settings.data.acknowledgementDays : 14}
               defaultAcknowledgement={defaultAck}
               onChanged={reload}
               openUrl={openUrl}

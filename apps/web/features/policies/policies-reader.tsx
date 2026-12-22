@@ -16,7 +16,8 @@ import { isWebUrl } from "@/features/files/file-parts";
 import { formatSize } from "@/features/files/upload";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { formatDate } from "@/features/security/format";
-import { CONFLICTS, acknowledgePolicy, categoryLabel, myPolicies, type PolicyFeedItem } from "./policies-client";
+import { todayIn } from "@/features/notifications/notifications-logic";
+import { CONFLICTS, acknowledgePolicy, categoryLabel, dueLine, myPolicies, teamPolicies, type PolicyFeedItem } from "./policies-client";
 
 /** Opens a document's PDF through a short-lived link (only an http(s) one). */
 export function useOpenPdf(api: ApiClient, openUrl: (url: string) => void) {
@@ -37,6 +38,7 @@ export function useOpenPdf(api: ApiClient, openUrl: (url: string) => void) {
 function PolicyCard({
   item,
   timeZone,
+  today,
   opening,
   onOpen,
   onAcknowledged,
@@ -44,6 +46,7 @@ function PolicyCard({
 }: {
   item: PolicyFeedItem;
   timeZone: string;
+  today: string;
   opening: boolean;
   onOpen: () => void;
   onAcknowledged: (p: PolicyFeedItem) => void;
@@ -92,6 +95,9 @@ function PolicyCard({
       {waiting && (
         <div className="grid gap-3 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-4 py-3">
           <p className="text-[14px] font-semibold text-ac-fg">Please acknowledge version {v.versionNumber}</p>
+          {v.dueOn && (
+            <p className={cn("text-[13px]", v.dueOn < today ? "font-medium text-ac-error" : "text-ac-fg-2")}>{dueLine(v.dueOn, today)}</p>
+          )}
           {item.lastAcknowledgedVersion != null && (
             <p className="text-[12px] text-ac-fg-2">
               It replaces version {item.lastAcknowledgedVersion}, which you acknowledged. Read the new version before you acknowledge it.
@@ -134,15 +140,46 @@ function PolicyCard({
   );
 }
 
+/** A manager's direct reports still waiting on a policy (Z-38a, D-29 (2)); nothing when none are. */
+function TeamWaiting({ api, today }: { api: ApiClient; today: string }) {
+  const [state] = useLoad(() => teamPolicies(api), [api]);
+  if (state.kind !== "ok" || state.data.data.length === 0) return null;
+  const rows = state.data.data;
+  return (
+    <section aria-labelledby="policy-team-h" className={cn(cardClass, "grid min-w-0 gap-2 px-5 py-4")}>
+      <h2 id="policy-team-h" className="text-[15px] font-semibold text-ac-fg">
+        Your team
+      </h2>
+      <p className="text-[13px] text-ac-fg-2">
+        {rows.length === 1 ? "One acknowledgement is" : `${rows.length} acknowledgements are`} still waiting from people who report to you.
+      </p>
+      <ul className="grid gap-2">
+        {rows.map((r) => (
+          <li key={`${r.employee.id}-${r.document.id}`} className="grid min-w-0 gap-0.5 rounded-lg border border-ac-border px-3 py-2 text-[13px]">
+            <span className="font-medium break-words text-ac-fg">{r.employee.displayName}</span>
+            <span className="break-words text-ac-fg-2">
+              {r.document.title}, version {r.versionNumber}
+            </span>
+            {r.dueOn && <span className={cn("text-[12px]", r.dueOn < today ? "font-medium text-ac-error" : "text-ac-muted")}>{dueLine(r.dueOn, today)}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function PoliciesReader({
   api,
   timeZone,
+  today: givenToday,
   openUrl = (url) => window.open(url, "_blank", "noopener,noreferrer") ?? window.location.assign(url),
 }: {
   api: ApiClient;
   timeZone: string;
+  today?: string;
   openUrl?: (url: string) => void;
 }) {
+  const today = givenToday ?? todayIn(timeZone);
   const [state, reload] = useLoad(() => myPolicies(api), [api]);
   const [done, setDone] = useState<Record<string, PolicyFeedItem>>({});
   const pdf = useOpenPdf(api, openUrl);
@@ -150,7 +187,12 @@ export function PoliciesReader({
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
   const items = state.data.data.map((p) => done[p.id] ?? p);
   if (items.length === 0)
-    return <EmptyState title="No policies yet">When HR publishes the handbook or a policy, it appears here for you to read and acknowledge.</EmptyState>;
+    return (
+      <div className="grid gap-4">
+        <EmptyState title="No policies yet">When HR publishes the handbook or a policy, it appears here for you to read and acknowledge.</EmptyState>
+        <TeamWaiting api={api} today={today} />
+      </div>
+    );
   const waiting = items.filter((p) => p.acknowledgementRequired && !p.acknowledgedAt).length;
   return (
     <div className="grid gap-4">
@@ -167,12 +209,14 @@ export function PoliciesReader({
             item={p}
             api={api}
             timeZone={timeZone}
+            today={today}
             opening={pdf.opening === p.current.file.id}
             onOpen={() => void pdf.open(p.current.file.id)}
             onAcknowledged={(next) => setDone((d) => ({ ...d, [next.id]: next }))}
           />
         ))}
       </ul>
+      <TeamWaiting api={api} today={today} />
     </div>
   );
 }

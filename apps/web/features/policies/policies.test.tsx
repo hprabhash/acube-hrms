@@ -62,7 +62,8 @@ const people = [
   { employeeId: "e3", employeeCode: "ATS-000003", name: "Meera S", department: null, acknowledgedAt: null, lastAcknowledgedVersion: null },
   { employeeId: "e1", employeeCode: "ATS-000001", name: "Asha A", department: "People", acknowledgedAt: "2026-12-17T10:00:00Z", lastAcknowledgedVersion: 2 },
 ];
-const SETTINGS = { acknowledgementDefault: true, source: "Owner decision 2026-12-16 (item 27); provisional default (IMP-176)", version: '"100"' };
+// Z-38a (D-29) added the due and reminder days to the settings.
+const SETTINGS = { acknowledgementDefault: true, acknowledgementDays: 14, reminderFirstDays: 7, reminderLastDays: 1, source: "Owner decision 2026-12-16 (item 27); provisional default (IMP-176)", version: '"100"' };
 
 describe("Policies rules", () => {
   it("checks the title, the PDF and the effective date as the API does", () => {
@@ -249,7 +250,8 @@ describe("HrPolicies", () => {
     const { unmount } = render(<HrPolicies api={api} timeZone="Asia/Kolkata" today="2026-12-17" />);
     await user.click(await screen.findByLabelText(/New documents ask employees to acknowledge each version/));
     const put = calls.find((c) => c.method === "PUT");
-    expect(put?.body).toEqual({ acknowledgementDefault: false });
+    // Z-38a: the settings are saved whole, the days with the default.
+    expect(put?.body).toEqual({ acknowledgementDefault: false, acknowledgementDays: 14, reminderFirstDays: 7, reminderLastDays: 1 });
     expect(put?.headers.get("If-Match")).toBe('"100"');
     unmount();
     const locked = hrApi(undefined, true);
