@@ -190,6 +190,48 @@ me-attendance-days:
       "409": *r409
       "422": *r422
 
+attendance-team:
+  get:
+    operationId: listTeamAttendance
+    tags: [Attendance]
+    summary: My direct reports' attendance for a month
+    description: >-
+      Z-32c (owner decisions D-01, D-22b (8)): the caller's current direct reports, by the reporting
+      line on the company's date, each with the month's counts. Direct reports only, never
+      indirect ones; nobody else. An empty list for someone with no direct reports.
+    x-acube-authorization:
+      permission: self
+      scopes: [team]
+      resourceCheck: The caller's own current direct reports (app.bound_user_reports); no grant needed.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *month
+    responses:
+      <<: *guarded
+      "200":
+        description: The team's month.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/TeamAttendance"
+            example:
+              month: "2026-12"
+              data:
+                - employee: { id: "00000000-0000-7000-8000-0000000000a5", employeeCode: "ATS-000001", displayName: "Asha A" }
+                  workedDays: 15
+                  leaveDays: 1
+                  workFromHomeDays: 2
+                  lateDays: 1
+                  earlyLeaveDays: 0
+                  missedCheckOuts: 1
+                  openFlags: 1
+                  workedMinutes: 8100
+      "409": *r409
+      "422": *r422
+
 employee-attendance-days:
   parameters:
     - *employeeIdParam

@@ -96,9 +96,13 @@ describe("buildMenu", () => {
     ]);
     // Leave (S10): HR's leave.manage shows Approvals (the fallback approver) and Leave policy.
     // Team leave (IMP-073) follows Approvals.
-    expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals", "team-leave"]]);
+    // Z-32c (D-01, D-22b (8)): Team attendance follows Team leave, for the same people (updated
+    // from the lists before Z-32c, which had no team attendance page).
+    expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals", "team-leave", "team-attendance"]]);
     // IMP-161: Team timesheets (reopening an approved week) follows for approvers only.
-    expect(shape(["approvals.decide"])).toContainEqual(["team", ["approvals", "team-leave", "team-timesheets"]]);
+    expect(shape(["approvals.decide"])).toContainEqual(["team", ["approvals", "team-leave", "team-attendance", "team-timesheets"]]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "team-attendance")).toMatchObject({ label: "Team attendance", href: "/team/attendance" });
+    expect(ALL_ROUTES.has("/team/attendance")).toBe(true);
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "team-timesheets")).toMatchObject({ label: "Team timesheets", href: "/team/timesheets" });
     expect(ALL_ROUTES.has("/team/timesheets")).toBe(true);
     expect(shape(["leave.view"])).toContainEqual(["people", ["leave-policy"]]);

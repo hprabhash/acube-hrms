@@ -41,3 +41,4 @@ func (x problem) VisitListMyCompOffResponse(w http.ResponseWriter) error        
 func (x problem) VisitRequestCompOffResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitCancelMyCompOffResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitGetCompOffResponse(w http.ResponseWriter) error             { return x.Write(w) }
+func (x problem) VisitListTeamAttendanceResponse(w http.ResponseWriter) error     { return x.Write(w) }

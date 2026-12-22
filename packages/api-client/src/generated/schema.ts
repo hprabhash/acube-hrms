@@ -689,6 +689,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/team": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My direct reports' attendance for a month
+         * @description Z-32c (owner decisions D-01, D-22b (8)): the caller's current direct reports, by the reporting line on the company's date, each with the month's counts. Direct reports only, never indirect ones; nobody else. An empty list for someone with no direct reports.
+         */
+        readonly get: operations["listTeamAttendance"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/audit-events": {
         readonly parameters: {
             readonly query?: never;
@@ -16798,6 +16818,25 @@ export type components = {
          * @enum {string}
          */
         readonly TaxTreatment: "exempt" | "old_regime" | "taxable";
+        readonly TeamAttendance: {
+            readonly data: readonly components["schemas"]["TeamAttendanceRow"][];
+            readonly month: string;
+        };
+        /** @description Z-32c (owner decisions D-01, D-22b (8)): one direct report's month in counts, read as their own month view reads it. Marks are recorded only; flags are questions for HR, never loss of pay until HR confirms them. */
+        readonly TeamAttendanceRow: {
+            readonly earlyLeaveDays: number;
+            readonly employee: components["schemas"]["PersonRef"];
+            readonly lateDays: number;
+            /** @description Days of approved full-day leave. */
+            readonly leaveDays: number;
+            readonly missedCheckOuts: number;
+            /** @description Days flagged for HR (half day, "Absent?" or missed check-out) and not yet decided. */
+            readonly openFlags: number;
+            /** @description Days with a check-in or an approved correction, or approved work from home. */
+            readonly workedDays: number;
+            readonly workedMinutes: number;
+            readonly workFromHomeDays: number;
+        };
         /** @description A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or statutory number, Aadhaar, personal contact, document or family field exists here. */
         readonly TeamMember: {
             readonly branch: string;
@@ -20088,6 +20127,58 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTeamAttendance: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The month, `YYYY-MM`. Default the current month in the company's time zone. */
+                readonly month?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The team's month. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-12",
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "workedDays": 15,
+                     *           "leaveDays": 1,
+                     *           "workFromHomeDays": 2,
+                     *           "lateDays": 1,
+                     *           "earlyLeaveDays": 0,
+                     *           "missedCheckOuts": 1,
+                     *           "openFlags": 1,
+                     *           "workedMinutes": 8100
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TeamAttendance"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];

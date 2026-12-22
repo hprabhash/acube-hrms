@@ -7,6 +7,7 @@ import { EmployeeAttendance } from "./employee-attendance";
 import { AttendanceFlags } from "./flags";
 import { MyAttendance } from "./my-attendance";
 import { ShiftsAndRules } from "./shifts";
+import { TeamAttendance } from "./team-attendance";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -23,6 +24,11 @@ export function CorrectionsScreen({ csrfToken }: { csrfToken: string }) {
 /** Flags for HR (IMP-157): attendance.manage only. */
 export function FlagsScreen({ csrfToken }: { csrfToken: string }) {
   return <AttendanceFlags api={useApi(csrfToken)} />;
+}
+
+/** A manager's direct reports' month (Z-32c; D-01, D-22b (8)). */
+export function TeamAttendanceScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <TeamAttendance api={useApi(csrfToken)} today={today} />;
 }
 
 export function ShiftsScreen({ csrfToken, canManage, canSeeBranches }: { csrfToken: string; canManage: boolean; canSeeBranches: boolean }) {

@@ -1552,3 +1552,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Found while building:** the insert grant on attendance_corrections lists columns, so the new column needed its own grant (the first run was 403). db test 194 checks it.
 - **The closed check** runs inside the request's lock on the employee, and again in Settle before an approval, so a payroll approved between request and decision is caught. A rejection is never refused, so a stale request can always be cleared.
 - **Bulk approval** goes through the same Settle, so a closed-month correction is reported as refused (period_closed) in the bulk results, not as an error.
+
+## Z-32c: team attendance view (IMP-305), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Cost:** one month computation per report, as the employee page does for one person. A manager with very many direct reports (up to 500) makes the request slower. That is accepted: direct reports are few in practice.
+- **Scope:** only `app.bound_user_reports()`. An HR holder without direct reports gets an empty list, never the company. Tested for HR, an employee and a former manager.
+- **Withdrawn data:** the over-daily-limit mark is left out (withLimit false), as the employee's own view leaves it out.

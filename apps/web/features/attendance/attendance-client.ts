@@ -148,3 +148,7 @@ export const listFlags = (api: ApiClient, q: FlagQuery = {}) =>
   call<AttendanceFlagPage>(() => api.GET("/attendance/flags", { params: { query: { status: q.status, cursor: q.cursor } } }));
 export const decideFlag = (api: ApiClient, id: string, body: Schemas["AttendanceFlagDecision"]) =>
   call<AttendanceFlag>(() => api.POST("/attendance/flags/{flagId}/decision", { params: { path: { flagId: id } }, body }));
+
+// Z-32c (D-01, D-22b (8)): a manager's direct reports' month in counts.
+export type TeamAttendanceMonth = Schemas["TeamAttendance"];
+export const teamMonth = (api: ApiClient, month: string) => call<TeamAttendanceMonth>(() => api.GET("/attendance/team", { params: { query: { month } } }));

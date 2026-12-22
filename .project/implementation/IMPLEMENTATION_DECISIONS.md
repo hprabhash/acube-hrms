@@ -7838,3 +7838,15 @@ Owner decision D-22b (3), (7). Migration 00175, db test 194.
   - A day in a month whose regular payroll is approved (`app.policy_closed_through('attendance')`, the same line as flags) cannot be corrected: 409 period_closed. The form says "The payroll for this month is approved, so its days can no longer be corrected."
   - A correction asked for before the approval can no longer be approved (409 period_closed from the approval step), but it can still be rejected.
 - **Limits kept:** 60 days back (already built, IMP-067), with no monthly cap (D-22b (3)).
+
+## IMP-305: Z-32c, the team attendance view; DECIDED
+
+Owner decisions D-01 and D-22b (8); KL-128 part. No migration.
+
+- **API:** `GET /attendance/team?month=YYYY-MM` returns the caller's current direct reports, by the reporting line on the company's date (`app.bound_user_reports`). No grant is needed and none widens it.
+  - Each report's month is read as their own month view reads it. It gives counts: worked days, leave, work from home, late, left early, missed check-out, open flags for HR, and minutes worked.
+  - Flags are computed on read, so a manager sees a day's question for HR even before HR has opened the flags list. This is the manager's view of flags that KL-128 asked for.
+  - At most 500 reports.
+- **Web:** Team › Team attendance (`/team/attendance`) shows the month table with previous and next month; it goes no later than the current month. Each name links to the team member page.
+  - It is shown to the same people as Team leave (approvals.decide or leave.manage, with their own employee record).
+  - The design draws no such page, so it follows the Team leave and corrections table patterns.

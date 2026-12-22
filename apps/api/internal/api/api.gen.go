@@ -15666,6 +15666,33 @@ type TaxSlabs = []TaxSlab
 // TaxTreatment How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
 type TaxTreatment string
 
+// TeamAttendance defines model for TeamAttendance.
+type TeamAttendance struct {
+	Data  []TeamAttendanceRow `json:"data"`
+	Month string              `json:"month"`
+}
+
+// TeamAttendanceRow Z-32c (owner decisions D-01, D-22b (8)): one direct report's month in counts, read as their own month view reads it. Marks are recorded only; flags are questions for HR, never loss of pay until HR confirms them.
+type TeamAttendanceRow struct {
+	EarlyLeaveDays int `json:"earlyLeaveDays"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+	LateDays int       `json:"lateDays"`
+
+	// LeaveDays Days of approved full-day leave.
+	LeaveDays       int `json:"leaveDays"`
+	MissedCheckOuts int `json:"missedCheckOuts"`
+
+	// OpenFlags Days flagged for HR (half day, "Absent?" or missed check-out) and not yet decided.
+	OpenFlags        int `json:"openFlags"`
+	WorkFromHomeDays int `json:"workFromHomeDays"`
+
+	// WorkedDays Days with a check-in or an approved correction, or approved work from home.
+	WorkedDays    int `json:"workedDays"`
+	WorkedMinutes int `json:"workedMinutes"`
+}
+
 // TeamMember A direct report in the manager's limited view (owner decision D-01). No pay, bank, tax or statutory number, Aadhaar, personal contact, document or family field exists here.
 type TeamMember struct {
 	Branch       string             `json:"branch"`
@@ -16665,6 +16692,12 @@ type ListAttendanceFlagsParams struct {
 
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListTeamAttendanceParams defines parameters for ListTeamAttendance.
+type ListTeamAttendanceParams struct {
+	// Month The month, `YYYY-MM`. Default the current month in the company's time zone.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
 }
 
 // ListAuditEventsParams defines parameters for ListAuditEvents.
@@ -19098,6 +19131,9 @@ type ServerInterface interface {
 	// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
 	// (POST /attendance/flags/{flagId}/decision)
 	DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID)
+	// ListTeamAttendance My direct reports' attendance for a month
+	// (GET /attendance/team)
+	ListTeamAttendance(w http.ResponseWriter, r *http.Request, params ListTeamAttendanceParams)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
@@ -20789,6 +20825,12 @@ func (_ Unimplemented) ListAttendanceFlags(w http.ResponseWriter, r *http.Reques
 // DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
 // (POST /attendance/flags/{flagId}/decision)
 func (_ Unimplemented) DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTeamAttendance My direct reports' attendance for a month
+// (GET /attendance/team)
+func (_ Unimplemented) ListTeamAttendance(w http.ResponseWriter, r *http.Request, params ListTeamAttendanceParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25156,6 +25198,39 @@ func (siw *ServerInterfaceWrapper) DecideAttendanceFlag(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecideAttendanceFlag(w, r, flagId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTeamAttendance operation middleware
+func (siw *ServerInterfaceWrapper) ListTeamAttendance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTeamAttendanceParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTeamAttendance(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41109,6 +41184,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/attendance/flags/{flagId}/decision", wrapper.DecideAttendanceFlag)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/team", wrapper.ListTeamAttendance)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}/attendance/days", wrapper.ListEmployeeAttendanceDays)
 	})
 	r.Group(func(r chi.Router) {
@@ -50805,6 +50883,223 @@ type DecideAttendanceFlagdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DecideAttendanceFlagdefaultApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendanceRequestObject struct {
+	Params ListTeamAttendanceParams
+}
+
+type ListTeamAttendanceResponseObject interface {
+	VisitListTeamAttendanceResponse(w http.ResponseWriter) error
+}
+
+type ListTeamAttendance200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListTeamAttendance200JSONResponse struct {
+	Body    TeamAttendance
+	Headers ListTeamAttendance200ResponseHeaders
+}
+
+func (response ListTeamAttendance200JSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAttendance401ApplicationProblemPlusJSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendance403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAttendance403ApplicationProblemPlusJSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendance409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAttendance409ApplicationProblemPlusJSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendance422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAttendance422ApplicationProblemPlusJSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListTeamAttendance429ApplicationProblemPlusJSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTeamAttendancedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListTeamAttendancedefaultApplicationProblemPlusJSONResponse) VisitListTeamAttendanceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -151748,6 +152043,9 @@ type StrictServerInterface interface {
 	// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
 	// (POST /attendance/flags/{flagId}/decision)
 	DecideAttendanceFlag(ctx context.Context, request DecideAttendanceFlagRequestObject) (DecideAttendanceFlagResponseObject, error)
+	// ListTeamAttendance My direct reports' attendance for a month
+	// (GET /attendance/team)
+	ListTeamAttendance(ctx context.Context, request ListTeamAttendanceRequestObject) (ListTeamAttendanceResponseObject, error)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(ctx context.Context, request ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error)
@@ -154399,6 +154697,32 @@ func (sh *strictHandler) DecideAttendanceFlag(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideAttendanceFlagResponseObject); ok {
 		if err := validResponse.VisitDecideAttendanceFlagResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTeamAttendance operation middleware
+func (sh *strictHandler) ListTeamAttendance(w http.ResponseWriter, r *http.Request, params ListTeamAttendanceParams) {
+	var request ListTeamAttendanceRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTeamAttendance(ctx, request.(ListTeamAttendanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTeamAttendance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTeamAttendanceResponseObject); ok {
+		if err := validResponse.VisitListTeamAttendanceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

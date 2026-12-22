@@ -363,6 +363,8 @@ paths:
     $ref: paths/attendance.yaml#/attendance-flags
   /attendance/flags/{flagId}/decision:
     $ref: paths/attendance.yaml#/attendance-flag-decision
+  /attendance/team:
+    $ref: paths/attendance.yaml#/attendance-team
   /employees/{employeeId}/attendance/days:
     $ref: paths/attendance.yaml#/employee-attendance-days
   /me/timesheets:

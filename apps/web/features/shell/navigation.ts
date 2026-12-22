@@ -58,6 +58,7 @@ export type IconName =
   | "SlidersHorizontal"
   | "SlidersVertical"
   | "Timer"
+  | "UserRoundCheck"
   | "FileClock"
   | "CalendarClock"
   | "LogOut"
@@ -279,6 +280,15 @@ export const MENU: MenuSection[] = [
         label: "Team leave",
         href: "/team/leave",
         icon: "CalendarRange",
+        anyOf: ["approvals.decide", "leave.manage"],
+      },
+      {
+        // Z-32c (owner decisions D-01, D-22b (8)): direct reports' month in counts. The design draws
+        // no such page; it follows Team leave, for the same people.
+        id: "team-attendance",
+        label: "Team attendance",
+        href: "/team/attendance",
+        icon: "UserRoundCheck",
         anyOf: ["approvals.decide", "leave.manage"],
       },
       {
@@ -678,6 +688,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/reports",
   "/hr",
   "/team/leave",
+  "/team/attendance",
   "/team/timesheets",
   "/me/payroll",
   "/loans",

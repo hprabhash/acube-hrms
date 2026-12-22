@@ -3201,6 +3201,14 @@ Object.assign(LISTS, {
     inForce: false,
     history: [{ id: id(1521), givenOn: "2026-06-01", revokedOn: "2026-10-31" }],
   },
+  // Z-32c (D-01, D-22b (8)): a manager's direct reports' month, with a long name and no flags.
+  "/api/v1/attendance/team": {
+    month: "2026-12",
+    data: [
+      { employee: { id: id(802), employeeCode: "ATS-000802", displayName: "Meenakshi Sundaram Venkataraman Iyer" }, workedDays: 15, leaveDays: 1, workFromHomeDays: 2, lateDays: 3, earlyLeaveDays: 1, missedCheckOuts: 1, openFlags: 2, workedMinutes: 8130 },
+      { employee: { id: id(804), employeeCode: "ATS-000804", displayName: "Meena Krishnan" }, workedDays: 17, leaveDays: 0, workFromHomeDays: 0, lateDays: 0, earlyLeaveDays: 0, missedCheckOuts: 0, openFlags: 0, workedMinutes: 9180 },
+    ],
+  },
   "/api/v1/me/attendance/corrections": {
     data: CORRECTIONS,
     page: { limit: 100, nextCursor: null },
