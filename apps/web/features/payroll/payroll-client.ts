@@ -200,7 +200,7 @@ export function runRefusal(code: string | undefined): string {
     case "off_cycle_input":
       return "Loss of pay belongs to the monthly run, not an off-cycle run.";
     case "leave_changed":
-      return "Unpaid leave in this month was approved or cancelled after the run was computed. Compute it again, then approve.";
+      return "Unpaid leave or loss-of-pay attendance days in this month changed after the run was computed. Compute it again, then approve.";
     case "inputs_changed":
       return "Salaries, bank accounts, tax IDs or other inputs changed after the run was computed. Compute it again, then approve.";
     case "arrears_changed":

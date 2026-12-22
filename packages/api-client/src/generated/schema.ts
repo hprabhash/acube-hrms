@@ -6196,7 +6196,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a payroll run
-         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
          */
         readonly post: operations["approvePayrollRun"];
         readonly delete?: never;
@@ -10239,6 +10239,8 @@ export type components = {
             readonly absentFlagEnabled: boolean;
             /** @description Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off. */
             readonly earlyLeaveMinutes: number;
+            /** @description Z-32e (KL-126): the day of the month every holder of attendance.manage is reminded, once, to decide last month's flags (the worker's job). Default 1; 0 turns the reminder off. */
+            readonly flagReviewDay: number;
             /** @description Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only. */
             readonly graceMinutes: number;
             /** @description A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off. */
@@ -10256,6 +10258,8 @@ export type components = {
             readonly absentFlagEnabled?: boolean;
             /** @description Left out, unchanged (Z-32a). */
             readonly earlyLeaveMinutes?: number;
+            /** @description Left out, unchanged (Z-32e). */
+            readonly flagReviewDay?: number;
             readonly graceMinutes: number;
             /** @description Left out, unchanged. */
             readonly halfDayMinutes?: number;
@@ -19748,6 +19752,7 @@ export interface operations {
                      *       "absentFlagEnabled": true,
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
+                     *       "flagReviewDay": 1,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19819,6 +19824,7 @@ export interface operations {
                      *       "absentFlagEnabled": true,
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
+                     *       "flagReviewDay": 1,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
@@ -19898,6 +19904,7 @@ export interface operations {
                      *       "absentFlagEnabled": true,
                      *       "earlyLeaveMinutes": 15,
                      *       "missedCheckOutFlagDays": 3,
+                     *       "flagReviewDay": 1,
                      *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [

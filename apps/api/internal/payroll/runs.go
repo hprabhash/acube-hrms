@@ -1011,7 +1011,9 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		if changed, err := leaveChanged(ctx, tx, b, req.RunId); err != nil {
 			return err
 		} else if changed {
-			return module.Conflict("leave_changed", "Unpaid leave in this month has been approved or cancelled since this run was computed. Compute it again, then approve.")
+			// Z-32e (KL-127): the unpaid days include attendance flags HR confirmed (or that went back
+			// to HR), so the words name both.
+			return module.Conflict("leave_changed", "Unpaid leave or loss-of-pay attendance days in this month changed since this run was computed. Compute it again, then approve.")
 		}
 		if changed, err := earlierRunUnlocked(ctx, tx, req.RunId); err != nil {
 			return err

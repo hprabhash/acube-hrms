@@ -7865,3 +7865,18 @@ Owner decisions D-08 and D-22b (8); KL-93 part. Migration 00176, db test 195.
 - **Test updates (rule change, commented):**
   - db tests 10 (63 tenant codes), 16 (the audit allowlist) and 25 (HR's default rights).
   - The access integration test: 63 codes, and 63 the org admin may assign.
+
+## IMP-307: Z-32e, a dismissed flag raised again, the monthly flags review reminder, and the leave_changed wording; DECIDED
+
+Owner decision D-22b (2); KL-126, KL-127. Migration 00177, db test 196. These are recommended defaults under the owner's autonomy directive.
+
+- **A dismissed flag raised again (KL-127):** when HR lists flags and a dismissed flag's day now qualifies as the other kind, the flag returns to open as that kind, with its decision cleared. An example is a dismissed "Absent?" that later punches turn into a short day. HR dismissed the question that was asked, not the new one.
+  - A dismissed flag of the same kind stays dismissed, and a confirmed flag stays confirmed (00104 already sends a confirmed flag back on a correction).
+  - The database allows a change of kind only in this case (`attendance_flag_kind_guard`) and audits it as `attendance_flag.reraised`. Approved payroll months stay frozen.
+- **The flags review reminder (KL-126):** flags are still raised when they are read, because the worker never runs under a company's policies (P09 D-4).
+  - Once a month, on the company's `flagReviewDay`, the worker's job `app.attendance_flag_reviews_run` reminds every active holder of attendance.manage, in the app and by email, to decide last month's flags (notification `attendance.flags_review_due`). The day is in the company's time zone, 1 by default; 0 turns the reminder off.
+  - The setting is versioned and lockable with the attendance area, and editable under Shifts & rules.
+  - The link is `/hr/attendance/flags`, which opens the Flags for HR tab, because notification links carry no query.
+  - Each company's month is reminded once (`attendance_flag_reviews`). The first run after deployment reminds about the month before.
+- **Wording:** the 409 `leave_changed` now names both unpaid leave and loss-of-pay attendance days.
+- **Test updates (commented):** db tests 10 (the function fingerprint, 665 to 667), 14 and 16 (the reserved database names) and 118 (its pattern now escapes the underscore); web payroll.test.tsx (the new wording).

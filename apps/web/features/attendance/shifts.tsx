@@ -81,7 +81,7 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
   const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
   const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
   const [policy] = useLoad(() => listPolicySettings(api), [api]);
-  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | null>(null);
+  const [rule, setRule] = useState<"grace" | "half" | "absent" | "early" | "missed" | "review" | null>(null);
   if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
   if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
   if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
@@ -263,6 +263,23 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
                 </button>
               )}
             </li>
+            {/* Z-32e (KL-126): flags are raised when read, so the worker reminds HR monthly to read and decide them. */}
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Flags review reminder</span>
+                <span className="text-[12px] text-ac-muted">
+                  {st.flagReviewDay > 0
+                    ? `Attendance managers are reminded on day ${st.flagReviewDay} of each month to decide last month's flags`
+                    : "Off · no monthly reminder to decide flags"}
+                </span>
+              </span>
+              <span className="font-semibold text-ac-fg">{st.flagReviewDay > 0 ? `Day ${st.flagReviewDay}` : "Off"}</span>
+              {editRules && (
+                <button type="button" className={smallButton} onClick={() => setRule("review")}>
+                  Change flags review reminder
+                </button>
+              )}
+            </li>
             {(
               [
                 ["Geofence", "Not used (BR-DATA-001)"],
@@ -419,6 +436,32 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         })}
         invalidMessages={{ missedCheckOutFlagDays: { out_of_range: "Give 1 to 30 working days." } }}
         save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, missedCheckOutFlagDays: Number(v.missedCheckOutFlagDays) })}
+        conflictMessages={RULE_CONFLICTS}
+        onSaved={reloadSettings}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={rule === "review"}
+        onOpenChange={(o) => !o && setRule(null)}
+        title="Change the flags review reminder"
+        submitLabel="Save"
+        fields={[
+          {
+            name: "flagReviewDay",
+            label: "Remind on day of the month (0 turns it off)",
+            required: true,
+            inputType: "number",
+            hint: "On this day every attendance manager is reminded once, in the app and by email, to decide last month's flags. Payroll counts only the flags decided when it runs. 1 to 28. Default 1.",
+          },
+        ]}
+        initial={{ flagReviewDay: String(st.flagReviewDay) }}
+        editing
+        conflictField="flagReviewDay"
+        check={(v) => ({
+          flagReviewDay:
+            /^\d+$/.test(v.flagReviewDay ?? "") && Number(v.flagReviewDay) <= 28 ? undefined : "Give a day from 1 to 28, or 0 to turn the reminder off.",
+        })}
+        invalidMessages={{ flagReviewDay: { out_of_range: "Give a day from 1 to 28, or 0 to turn the reminder off." } }}
+        save={(v) => updateRules(api, st.version, { graceMinutes: st.graceMinutes, flagReviewDay: Number(v.flagReviewDay) })}
         conflictMessages={RULE_CONFLICTS}
         onSaved={reloadSettings}
       />

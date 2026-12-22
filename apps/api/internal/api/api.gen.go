@@ -6868,6 +6868,9 @@ type AttendanceSettings struct {
 	// EarlyLeaveMinutes Z-32a (owner decision D-22b (1)): a check-out more than this many minutes before the shift ends marks the day early leave, recorded only, never leave or pay. Default 15; 0 turns it off.
 	EarlyLeaveMinutes int `json:"earlyLeaveMinutes"`
 
+	// FlagReviewDay Z-32e (KL-126): the day of the month every holder of attendance.manage is reminded, once, to decide last month's flags (the worker's job). Default 1; 0 turns the reminder off.
+	FlagReviewDay int `json:"flagReviewDay"`
+
 	// GraceMinutes Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only.
 	GraceMinutes int `json:"graceMinutes"`
 
@@ -6893,7 +6896,10 @@ type AttendanceSettingsPut struct {
 
 	// EarlyLeaveMinutes Left out, unchanged (Z-32a).
 	EarlyLeaveMinutes *int `json:"earlyLeaveMinutes,omitempty"`
-	GraceMinutes      int  `json:"graceMinutes"`
+
+	// FlagReviewDay Left out, unchanged (Z-32e).
+	FlagReviewDay *int `json:"flagReviewDay,omitempty"`
+	GraceMinutes  int  `json:"graceMinutes"`
 
 	// HalfDayMinutes Left out, unchanged.
 	HalfDayMinutes *int `json:"halfDayMinutes,omitempty"`

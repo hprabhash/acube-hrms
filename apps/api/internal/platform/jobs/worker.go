@@ -157,6 +157,46 @@ func TimesheetReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) 
 	return wk, due, nil
 }
 
+// FlagReviewInterval is how often the attendance flag review job runs (Z-32e, KL-126). An
+// operational DEFAULT: each company's reminder lands within the hour after midnight of its review day.
+const FlagReviewInterval = time.Hour
+
+// flagReviewsArgs is the monthly attendance flag review reminder (Z-32e, KL-126), as the reminder
+// jobs: no company; app.attendance_flag_reviews_run, granted to acube_worker alone, tells each
+// active company's attendance managers once a month to decide last month's flags.
+type flagReviewsArgs struct{}
+
+func (flagReviewsArgs) Kind() string { return "attendance.flag_reviews" }
+
+func (flagReviewsArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type flagReviewsWorker struct {
+	river.WorkerDefaults[flagReviewsArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *flagReviewsWorker) Work(ctx context.Context, _ *river.Job[flagReviewsArgs]) error {
+	n, err := AttendanceFlagReviews(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("attendance flag reviews", "companies", n)
+	return nil
+}
+
+// AttendanceFlagReviews runs app.attendance_flag_reviews_run at now, as acube_worker, and returns how
+// many companies were reminded. Running it again changes nothing for the same month.
+func AttendanceFlagReviews(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT app.attendance_flag_reviews_run($1)`, now).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: attendance flag reviews failed: %w", err)
+	}
+	return n, nil
+}
+
 // AnnouncementInterval is how often the scheduled announcement job runs (Z-45b). An operational
 // DEFAULT: a post that comes out on its own is notified within five minutes of its time.
 const AnnouncementInterval = 5 * time.Minute
@@ -305,6 +345,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &purgeWorker{pool: pool, log: log})
 	river.AddWorker(workers, &approvalRemindersWorker{pool: pool, log: log})
 	river.AddWorker(workers, &timesheetRemindersWorker{pool: pool, log: log})
+	river.AddWorker(workers, &flagReviewsWorker{pool: pool, log: log})
 	river.AddWorker(workers, &announcementsDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &settlementDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
@@ -324,6 +365,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return approvalRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(TimesheetReminderInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return timesheetRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(FlagReviewInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return flagReviewsArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AnnouncementInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return announcementsDueArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(SettlementDueInterval),

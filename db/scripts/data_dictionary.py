@@ -19,7 +19,7 @@ GROUPS = [
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_change_requests employee_family_members employee_nominations employee_nomination_filings"),
-    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_settings timesheet_reminders"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments"),
@@ -66,7 +66,7 @@ _INTERNAL = (
     "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "
-    "announcements announcement_notices settlement_due_notices onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
+    "announcements announcement_notices attendance_flag_reviews settlement_due_notices onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

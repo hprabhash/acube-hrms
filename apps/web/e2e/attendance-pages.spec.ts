@@ -102,6 +102,15 @@ test("flags for HR (IMP-157)", async ({ page }, info) => {
   await expectClean(page);
 });
 
+// Z-32e (KL-126): the monthly reminder links to /hr/attendance/flags (a notification link carries no
+// query), which opens the Flags for HR tab.
+test("the flags reminder's link opens Flags for HR", async ({ page }) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/attendance/flags");
+  await expect(page).toHaveURL(/\/hr\/attendance\?tab=flags$/);
+  await expect(page.getByRole("main").getByRole("table", { name: "Flags for HR" })).toBeVisible({ timeout: 15_000 });
+});
+
 // Z-32d (D-08): the Export tab, for attendance.export. The export itself is the API's (TestAttendanceExport).
 test("the attendance export", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");

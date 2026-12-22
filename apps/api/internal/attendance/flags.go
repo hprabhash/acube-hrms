@@ -132,7 +132,22 @@ func syncFlags(ctx context.Context, tx db.Tx, b db.Binding, from, to time.Time, 
 		}
 		for k, f := range stored {
 			d, _ := time.Parse(time.DateOnly, k)
-			if f.status != api.AttendanceFlagStatusOpen || frozen(d, closed) {
+			if frozen(d, closed) {
+				continue
+			}
+			// Z-32e (KL-127, IMP-307): a dismissed flag whose day now qualifies as the other kind is
+			// raised again, open, as that kind (HR dismissed the question asked, not the new one);
+			// the database audits it (attendance_flag.reraised). Any other decided flag stays.
+			if f.status == api.AttendanceFlagStatusDismissed {
+				if w, ok := wants[k]; ok && w.kind != f.kind {
+					if _, err := tx.Exec(ctx, `UPDATE attendance_flags SET kind = $2, worked_minutes = $3, status = 'open', decided_by = NULL,
+						decided_at = NULL, reason = NULL WHERE id = $1 AND status = 'dismissed'`, f.id, string(w.kind), w.worked); err != nil {
+						return err
+					}
+				}
+				continue
+			}
+			if f.status != api.AttendanceFlagStatusOpen {
 				continue
 			}
 			if w, ok := wants[k]; ok && w.kind == f.kind && w.worked == f.worked {

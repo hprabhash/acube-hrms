@@ -1566,3 +1566,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Two checks:** the Go handler needs attendance.export and a read code, and `app.record_export` checks attendance.export again. A probe that weakened the Go check still failed, with 404 from the database.
 - **Size:** the whole month is built in memory before the row limit is checked. Up to `export_max_rows` (100,000) rows, about 3,300 people, the CSV is a few megabytes, which is acceptable for one request. A larger company is refused with too_many_rows, after the work is done.
 - **Personal data:** the file has times and flags, never a reason, a decision comment or a pay figure.
+
+## Z-32e: dismissed flag raised again and the flags review reminder (IMP-307), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Re-raising:** a flag's kind changes only through the guard. The app's UPDATE policy still requires an attendance manager covering the employee, never the employee themselves. The guard fires on `UPDATE OF kind, worked_minutes` only, so decisions are unaffected.
+- **Reminder recipients:** the job counts every 'use' holder of attendance.manage, including branch-scoped ones. They see only their branch's flags on the page.
+- **Reminder timing:** the job checks `extract(day) >= flag_review_day` on the company's local date. If the worker is down on the day, the reminder goes out on the next run that month. It is never sent twice in a month (primary key).
+- **Probes:** turning the re-raise branch off failed TestFlagReraised. Removing the day check in the template's function failed TestFlagReviewReminder ("not before the 5th"); the template was then rebuilt from the migrations.

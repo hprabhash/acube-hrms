@@ -781,6 +781,7 @@ const ATT_SETTINGS = {
   absentFlagEnabled: true,
   earlyLeaveMinutes: 15,
   missedCheckOutFlagDays: 3,
+  flagReviewDay: 1,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items: ["transport", "gps", "cctv"],

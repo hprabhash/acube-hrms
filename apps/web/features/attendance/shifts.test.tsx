@@ -39,6 +39,7 @@ const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
   absentFlagEnabled: true,
   earlyLeaveMinutes: 15,
   missedCheckOutFlagDays: 3,
+  flagReviewDay: 1,
   source: "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
   safeguards: {
     items,
@@ -245,6 +246,27 @@ describe("ShiftsAndRules", () => {
     await user.type(within(days).getByLabelText("Flag for HR after (working days)"), "5");
     await user.click(within(days).getByRole("button", { name: "Save" }));
     await screen.findByText(/flagged for HR after 5 working days/);
+  });
+
+  it("shows and changes the monthly flag review reminder (Z-32e)", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    const rulesCard = await screen.findByRole("region", { name: "Attendance rules" });
+    expect(within(rulesCard).getByText("Flags review reminder")).toBeTruthy();
+    expect(within(rulesCard).getByText("Attendance managers are reminded on day 1 of each month to decide last month's flags")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Change flags review reminder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the flags review reminder" });
+    const field = within(dialog).getByLabelText("Remind on day of the month (0 turns it off)");
+    await user.clear(field);
+    await user.type(field, "29");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Give a day from 1 to 28, or 0 to turn the reminder off.")).toBeTruthy();
+    await user.clear(field);
+    await user.type(field, "0");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Off · no monthly reminder to decide flags")).toBeTruthy();
+    expect(calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings")?.body).toEqual({ graceMinutes: 15, flagReviewDay: 0 });
   });
 
   it("turns the Absent? flag off (IMP-157)", async () => {

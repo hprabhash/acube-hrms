@@ -1177,7 +1177,7 @@ run-approve:
       another run has paid some of its arrears since it was computed (409 arrears_changed), nor
       charged or refunded some of its late unpaid leave of an earlier month since (409
       leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed;
-      Z-27g), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an
+      Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when an
       earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other
       input it read has changed since (409 inputs_changed; the run's inputsChanged lists them):
       compute it again (IMP-093, IMP-095, IMP-098, IMP-101).

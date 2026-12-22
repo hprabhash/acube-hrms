@@ -41988,7 +41988,7 @@
      "Payroll"
     ],
     "summary": "Approve a payroll run",
-    "description": "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).",
+    "description": "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor charged or refunded some of its late unpaid leave of an earlier month since (409 leave_adjusted; Z-23b), nor paid some of its year-end leave encashment since (409 leave_encashed; Z-27g), nor when approved unpaid leave or confirmed attendance flags in the month have changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).",
     "security": [
      {
       "session": [],
@@ -52731,6 +52731,7 @@
          "absentFlagEnabled": true,
          "earlyLeaveMinutes": 15,
          "missedCheckOutFlagDays": 3,
+         "flagReviewDay": 1,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -52836,6 +52837,7 @@
          "absentFlagEnabled": true,
          "earlyLeaveMinutes": 15,
          "missedCheckOutFlagDays": 3,
+         "flagReviewDay": 1,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -52957,6 +52959,7 @@
          "absentFlagEnabled": true,
          "earlyLeaveMinutes": 15,
          "missedCheckOutFlagDays": 3,
+         "flagReviewDay": 1,
          "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
@@ -83013,6 +83016,7 @@
      "absentFlagEnabled",
      "earlyLeaveMinutes",
      "missedCheckOutFlagDays",
+     "flagReviewDay",
      "source",
      "safeguards",
      "rules",
@@ -83044,6 +83048,12 @@
       "minimum": 1,
       "maximum": 30,
       "description": "Z-32a (D-22b (2)): a day with a check-in and no check-out is marked missed check-out at once and, still without a correction after this many working days, flagged for HR like \"Absent?\". Default 3."
+     },
+     "flagReviewDay": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 28,
+      "description": "Z-32e (KL-126): the day of the month every holder of attendance.manage is reminded, once, to decide last month's flags (the worker's job). Default 1; 0 turns the reminder off."
      },
      "source": {
       "type": "string",
@@ -83096,6 +83106,12 @@
       "minimum": 1,
       "maximum": 30,
       "description": "Left out, unchanged (Z-32a)."
+     },
+     "flagReviewDay": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 28,
+      "description": "Left out, unchanged (Z-32e)."
      }
     }
    },
