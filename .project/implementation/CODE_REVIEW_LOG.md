@@ -1663,3 +1663,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **The gap.** While writing Z-34 I found that migrations 00031, 00054, 00099, 00100, 00183 and 00184 lacked the local-only guard on their Down sections. Every migration from 00008 should refuse its Down outside a local test database (production is fix-forward). Two of the six are my own (Z-33a, Z-33b).
 - **The check.** db/scripts/check-down-guards.sh now fails naming any migration from 00008 without the guard, and db/scripts/test.sh runs it before the migration cycle. It failed first, naming exactly the six.
 - **The fix.** The six gained the guard. Only their Down sections changed, so no database's applied schema changes. Each guard refuses on the maintenance database, and the Downs of 00183 and 00184 ran on the test database (down to 182 and up).
+
+## Checkpoint cp13 database fixes (migration 00188), self-review 2026-12-22
+
+- **What the suite found.** The database suite had not run since Z-33a, so cp13 found that:
+  - attendance_device_users (00184) lacked the unique (tenant_id, id) key that db test 01 requires of every tenant table;
+  - timesheet.withdrawn (00185) was made in-app only, against the rule that every notification type can be emailed (db test 168);
+  - three pins (14, 56 and 95) had not followed the deliberate changes of Z-33a, Z-33b and Z-34.
+- **The fixes.** Both breaches are fixed forward in 00188, not by editing the committed migrations; the pins are updated with comments. All five tests pass again.
+- **The lesson.** A unit that adds a table, a notice or a permission runs db tests 01, 14, 56/95 (where touched) and 168 among its targeted tests.

@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00187
+- **Schema version:** migration 00188
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 197 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 678 functions of schema `app`.
@@ -3030,6 +3030,7 @@ Constraints and indexes:
 - Primary key `attendance_device_users_pkey`: `PRIMARY KEY (id)`
 - Unique `attendance_device_users_device_id_device_user_id_key`: `UNIQUE (device_id, device_user_id)`
 - Unique `attendance_device_users_device_id_employee_id_key`: `UNIQUE (device_id, employee_id)`
+- Unique `attendance_device_users_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
 - Foreign key `attendance_device_users_tenant_id_device_id_fkey`: `FOREIGN KEY (tenant_id, device_id) REFERENCES attendance_devices(tenant_id, id)`
 - Foreign key `attendance_device_users_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `attendance_device_users_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`

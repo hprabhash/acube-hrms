@@ -135,8 +135,9 @@ SELECT pg_temp.assert_fails(format('UPDATE timesheet_weeks SET decision_comment 
 SELECT pg_temp.assert_fails(format('UPDATE timesheet_entries SET title = ''later'' WHERE week_id = %L', :wk), '23514', 'its entries never change');
 SELECT pg_temp.assert_fails(format('DELETE FROM timesheet_entries WHERE week_id = %L', :wk), '23514', 'nor are deleted');
 
--- Permissions.
+-- Permissions. 00186 (Z-34b, D-23 (4)) adds timesheets.settings.manage (HR and org admin use) and 00187
+-- (Z-34c, D-23 (5)) timesheets.export (HR and project manager use); caught by checkpoint cp13.
 SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code || ':' || grant_kind, ',' ORDER BY role_key, permission_code, grant_kind) FROM app.default_role_permissions WHERE permission_code LIKE 'timesheets.%'),
-  'hr:timesheets.view:use,org_admin:timesheets.view:may_assign', 'the matrix''s timesheet roles');
+  'hr:timesheets.export:use,hr:timesheets.settings.manage:use,hr:timesheets.view:use,org_admin:timesheets.export:may_assign,org_admin:timesheets.settings.manage:may_assign,org_admin:timesheets.settings.manage:use,org_admin:timesheets.view:may_assign,project_manager:timesheets.export:use', 'the matrix''s timesheet roles');
 
 SELECT 'PASS 56_timesheets' AS result;
