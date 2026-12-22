@@ -52,6 +52,7 @@ INSERT INTO expected_use VALUES
   ('hr', 'reports.export'), -- 00113 (Z-09b1, D-08)
   ('payroll', 'payroll.bank_advice.export'), ('payroll', 'payroll.filings.export'), -- 00114 (Z-09b2, D-08)
   ('payroll', 'payroll.reports.export'), -- 00116 (Z-09b3b, D-08)
+  ('hr', 'attendance.export'), -- 00176 (Z-32d, D-08)
   ('hr', 'announcements.manage'), -- 00051 (IMP-115)
   ('hr', 'onboarding.manage'), ('it_admin', 'onboarding.it'), ('payroll', 'onboarding.view'), -- 00052 (IMP-121)
   ('it_admin', 'helpdesk.it.handle'), ('it_admin', 'helpdesk.facilities.handle'), ('hr', 'helpdesk.hr.handle'),

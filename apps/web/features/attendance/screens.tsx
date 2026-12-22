@@ -2,6 +2,7 @@
 // Client entry points for attendance; each gets the session's CSRF token.
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
+import { AttendanceExport } from "./attendance-export";
 import { AttendanceCorrections } from "./corrections";
 import { EmployeeAttendance } from "./employee-attendance";
 import { AttendanceFlags } from "./flags";
@@ -24,6 +25,11 @@ export function CorrectionsScreen({ csrfToken }: { csrfToken: string }) {
 /** Flags for HR (IMP-157): attendance.manage only. */
 export function FlagsScreen({ csrfToken }: { csrfToken: string }) {
   return <AttendanceFlags api={useApi(csrfToken)} />;
+}
+
+/** A month's attendance as a private CSV file (Z-32d; D-08): attendance.export. */
+export function AttendanceExportScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <AttendanceExport api={useApi(csrfToken)} today={today} />;
 }
 
 /** A manager's direct reports' month (Z-32c; D-01, D-22b (8)). */

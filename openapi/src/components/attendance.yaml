@@ -190,6 +190,19 @@ AttendanceFlagDecision:
 DayCorrection:
   type: string
   enum: [pending, approved]
+AttendanceExportRequest:
+  type: object
+  additionalProperties: false
+  required: [month]
+  properties:
+    month:
+      type: string
+      pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      description: The month, YYYY-MM.
+    branchId:
+      type: string
+      format: uuid
+      description: Only the people in this branch on the month's last day (or today, for the current month).
 TeamAttendanceRow:
   type: object
   additionalProperties: false

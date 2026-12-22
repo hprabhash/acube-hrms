@@ -363,6 +363,8 @@ paths:
     $ref: paths/attendance.yaml#/attendance-flags
   /attendance/flags/{flagId}/decision:
     $ref: paths/attendance.yaml#/attendance-flag-decision
+  /attendance/exports:
+    $ref: paths/attendance.yaml#/attendance-exports
   /attendance/team:
     $ref: paths/attendance.yaml#/attendance-team
   /employees/{employeeId}/attendance/days:
@@ -1065,6 +1067,11 @@ x-acube-permission-catalogue:
     {
       description: "See others' attendance and corrections (IMP-067, provisional name).",
       matrix: "Attendance: own punches and corrections (V t, V a)",
+    }
+  attendance.export:
+    {
+      description: "Export a month's attendance, day by day, for the people the caller's attendance grant covers, as a private CSV file under the export limits; never implied by attendance.view or attendance.manage (owner decision D-08; Z-32d).",
+      matrix: "Attendance: register export (X for HR)",
     }
   attendance.manage:
     {

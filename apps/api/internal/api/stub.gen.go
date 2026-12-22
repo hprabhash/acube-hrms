@@ -160,6 +160,10 @@ func (Unserved) GetAttendanceCorrection(context.Context, GetAttendanceCorrection
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportAttendanceRegister(context.Context, ExportAttendanceRegisterRequestObject) (ExportAttendanceRegisterResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceFlags(context.Context, ListAttendanceFlagsRequestObject) (ListAttendanceFlagsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

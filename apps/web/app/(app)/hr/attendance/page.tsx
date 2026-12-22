@@ -2,11 +2,12 @@
 // (IMP-147) the company's shifts and attendance rules, provisional defaults (BR-ATT-001).
 // Design AttendanceAdmin.dc.html L1347: Corrections | Shifts & rules; the leave policy is under Leave.
 // IMP-157: Flags for HR (half-day and "Absent?" days for HR to decide), for attendance.manage.
+// Z-32d (D-08): Export, a month's attendance as a private CSV file, for attendance.export.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
-import { CorrectionsScreen, FlagsScreen, ShiftsScreen } from "@/features/attendance/screens";
-import { pageSession } from "@/lib/page-access";
+import { AttendanceExportScreen, CorrectionsScreen, FlagsScreen, ShiftsScreen } from "@/features/attendance/screens";
+import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Attendance" };
 
@@ -14,13 +15,14 @@ const TABS = [
   { id: "corrections", label: "Corrections" },
   { id: "flags", label: "Flags for HR" },
   { id: "shifts", label: "Shifts & rules" },
+  { id: "export", label: "Export" },
 ] as const;
 
 export default async function AttendanceAdminPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { session, can } = await pageSession();
   const { tab: raw } = await searchParams;
   // Flags are decided with attendance.manage only.
-  const tabs = TABS.filter((t) => t.id !== "flags" || can("attendance.manage"));
+  const tabs = TABS.filter((t) => (t.id !== "flags" || can("attendance.manage")) && (t.id !== "export" || can("attendance.export")));
   const tab = tabs.find((t) => t.id === raw)?.id ?? "corrections";
   return (
     <>
@@ -35,6 +37,8 @@ export default async function AttendanceAdminPage({ searchParams }: { searchPara
             <TabLinks label="Attendance sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/hr/attendance?tab=${t.id}` }))} />
             {tab === "flags" ? (
               <FlagsScreen csrfToken={session.csrfToken} />
+            ) : tab === "export" ? (
+              <AttendanceExportScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
             ) : tab === "shifts" ? (
               <ShiftsScreen csrfToken={session.csrfToken} canManage={can("attendance.manage")} canSeeBranches={can("organization.structure.view")} />
             ) : (

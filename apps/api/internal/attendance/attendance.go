@@ -26,6 +26,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 const (
@@ -40,7 +41,11 @@ const (
 var readCodes = []string{"attendance.view", "attendance.manage"}
 
 // Handlers serves the attendance operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store keeps the attendance exports (Z-32d; owner decision D-08).
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 

@@ -1559,3 +1559,10 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Cost:** one month computation per report, as the employee page does for one person. A manager with very many direct reports (up to 500) makes the request slower. That is accepted: direct reports are few in practice.
 - **Scope:** only `app.bound_user_reports()`. An HR holder without direct reports gets an empty list, never the company. Tested for HR, an employee and a former manager.
 - **Withdrawn data:** the over-daily-limit mark is left out (withLimit false), as the employee's own view leaves it out.
+
+## Z-32d: attendance export (IMP-306), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Two checks:** the Go handler needs attendance.export and a read code, and `app.record_export` checks attendance.export again. A probe that weakened the Go check still failed, with 404 from the database.
+- **Size:** the whole month is built in memory before the row limit is checked. Up to `export_max_rows` (100,000) rows, about 3,300 people, the CSV is a few megabytes, which is acceptable for one request. A larger company is refused with too_many_rows, after the work is done.
+- **Personal data:** the file has times and flags, never a reason, a decision comment or a pay figure.

@@ -1,6 +1,6 @@
 # Data Dictionary
 
-- **Schema version:** migration 00175
+- **Schema version:** migration 00176
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 - **Contents:** 189 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 665 functions of schema `app`.
@@ -8899,7 +8899,7 @@ Constraints and indexes:
 - Check `export_jobs_check2`: `CHECK (((status = ANY (ARRAY['succeeded'::text, 'failed'::text])) = (completed_at IS NOT NULL)))`
 - Check `export_jobs_check3`: `CHECK (((deleted_at IS NULL) OR (status = 'succeeded'::text)))`
 - Check `export_jobs_error_code_check`: `CHECK ((error_code = ANY (ARRAY['too_many_rows'::text, 'failed'::text])))`
-- Check `export_jobs_kind_check`: `CHECK ((kind = ANY (ARRAY['audit_export'::text, 'saved_report'::text, 'report'::text, 'payroll_report'::text, 'bank_advice'::text, 'statutory_file'::text])))`
+- Check `export_jobs_kind_check`: `CHECK ((kind = ANY (ARRAY['audit_export'::text, 'saved_report'::text, 'report'::text, 'payroll_report'::text, 'bank_advice'::text, 'statutory_file'::text, 'attendance_register'::text])))`
 - Check `export_jobs_params_check`: `CHECK ((jsonb_typeof(params) = 'object'::text))`
 - Check `export_jobs_row_count_check`: `CHECK ((row_count >= 0))`
 - Check `export_jobs_status_check`: `CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'succeeded'::text, 'failed'::text])))`

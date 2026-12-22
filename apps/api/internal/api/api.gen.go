@@ -6771,6 +6771,15 @@ type AttendanceDay struct {
 // AttendanceDayKind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
 type AttendanceDayKind string
 
+// AttendanceExportRequest defines model for AttendanceExportRequest.
+type AttendanceExportRequest struct {
+	// BranchId Only the people in this branch on the month's last day (or today, for the current month).
+	BranchId *openapi_types.UUID `json:"branchId,omitempty"`
+
+	// Month The month, YYYY-MM.
+	Month string `json:"month"`
+}
+
 // AttendanceFlag defines model for AttendanceFlag.
 type AttendanceFlag struct {
 	DecidedAt *time.Time `json:"decidedAt"`
@@ -17998,6 +18007,9 @@ type UpdateAttendanceSettingsJSONRequestBody = AttendanceSettingsPut
 // ConfirmNightSafeguardsJSONRequestBody defines body for ConfirmNightSafeguards for application/json ContentType.
 type ConfirmNightSafeguardsJSONRequestBody = NightSafeguardsPut
 
+// ExportAttendanceRegisterJSONRequestBody defines body for ExportAttendanceRegister for application/json ContentType.
+type ExportAttendanceRegisterJSONRequestBody = AttendanceExportRequest
+
 // DecideAttendanceFlagJSONRequestBody defines body for DecideAttendanceFlag for application/json ContentType.
 type DecideAttendanceFlagJSONRequestBody = AttendanceFlagDecision
 
@@ -19125,6 +19137,9 @@ type ServerInterface interface {
 	// GetAttendanceCorrection An attendance correction
 	// (GET /attendance/corrections/{correctionId})
 	GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID)
+	// ExportAttendanceRegister Export a month's attendance as CSV
+	// (POST /attendance/exports)
+	ExportAttendanceRegister(w http.ResponseWriter, r *http.Request)
 	// ListAttendanceFlags Half days and absences flagged for HR
 	// (GET /attendance/flags)
 	ListAttendanceFlags(w http.ResponseWriter, r *http.Request, params ListAttendanceFlagsParams)
@@ -20813,6 +20828,12 @@ func (_ Unimplemented) ListAttendanceCorrections(w http.ResponseWriter, r *http.
 // GetAttendanceCorrection An attendance correction
 // (GET /attendance/corrections/{correctionId})
 func (_ Unimplemented) GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportAttendanceRegister Export a month's attendance as CSV
+// (POST /attendance/exports)
+func (_ Unimplemented) ExportAttendanceRegister(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25061,6 +25082,20 @@ func (siw *ServerInterfaceWrapper) GetAttendanceCorrection(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAttendanceCorrection(w, r, correctionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAttendanceRegister operation middleware
+func (siw *ServerInterfaceWrapper) ExportAttendanceRegister(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAttendanceRegister(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -41184,6 +41219,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/attendance/flags/{flagId}/decision", wrapper.DecideAttendanceFlag)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/exports", wrapper.ExportAttendanceRegister)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/attendance/team", wrapper.ListTeamAttendance)
 	})
 	r.Group(func(r chi.Router) {
@@ -50448,6 +50486,248 @@ type GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegisterRequestObject struct {
+	Body *ExportAttendanceRegisterJSONRequestBody
+}
+
+type ExportAttendanceRegisterResponseObject interface {
+	VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error
+}
+
+type ExportAttendanceRegister200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportAttendanceRegister200JSONResponse struct {
+	Body    SavedReportExport
+	Headers ExportAttendanceRegister200ResponseHeaders
+}
+
+func (response ExportAttendanceRegister200JSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegister401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAttendanceRegister401ApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegister403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAttendanceRegister403ApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegister404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAttendanceRegister404ApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegister409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAttendanceRegister409ApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegister422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAttendanceRegister422ApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegister429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAttendanceRegister429ApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAttendanceRegisterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportAttendanceRegisterdefaultApplicationProblemPlusJSONResponse) VisitExportAttendanceRegisterResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -152037,6 +152317,9 @@ type StrictServerInterface interface {
 	// GetAttendanceCorrection An attendance correction
 	// (GET /attendance/corrections/{correctionId})
 	GetAttendanceCorrection(ctx context.Context, request GetAttendanceCorrectionRequestObject) (GetAttendanceCorrectionResponseObject, error)
+	// ExportAttendanceRegister Export a month's attendance as CSV
+	// (POST /attendance/exports)
+	ExportAttendanceRegister(ctx context.Context, request ExportAttendanceRegisterRequestObject) (ExportAttendanceRegisterResponseObject, error)
 	// ListAttendanceFlags Half days and absences flagged for HR
 	// (GET /attendance/flags)
 	ListAttendanceFlags(ctx context.Context, request ListAttendanceFlagsRequestObject) (ListAttendanceFlagsResponseObject, error)
@@ -154638,6 +154921,37 @@ func (sh *strictHandler) GetAttendanceCorrection(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAttendanceCorrectionResponseObject); ok {
 		if err := validResponse.VisitGetAttendanceCorrectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAttendanceRegister operation middleware
+func (sh *strictHandler) ExportAttendanceRegister(w http.ResponseWriter, r *http.Request) {
+	var request ExportAttendanceRegisterRequestObject
+
+	var body ExportAttendanceRegisterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAttendanceRegister(ctx, request.(ExportAttendanceRegisterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAttendanceRegister")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAttendanceRegisterResponseObject); ok {
+		if err := validResponse.VisitExportAttendanceRegisterResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

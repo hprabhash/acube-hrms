@@ -228,6 +228,8 @@ export const SESSIONS = {
       "leave.manage",
       "attendance.view",
       "attendance.manage",
+      // Z-32d (D-08): the attendance export.
+      "attendance.export",
       "timesheets.view",
       "assets.view",
       "assets.manage",

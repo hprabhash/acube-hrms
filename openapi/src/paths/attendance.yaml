@@ -190,6 +190,58 @@ me-attendance-days:
       "409": *r409
       "422": *r422
 
+attendance-exports:
+  post:
+    operationId: exportAttendanceRegister
+    tags: [Attendance]
+    summary: Export a month's attendance as CSV
+    description: >-
+      Z-32d (owner decisions D-08, D-22b (8)): one row per person and day of the month, for the
+      people the caller's attendance.view or attendance.manage grant covers (optionally one branch),
+      read as the attendance views read it: the day, the shift, first check-in and last check-out
+      (company time), minutes worked, the marks, leave, work from home, a holiday, a correction and
+      the flag for HR. Kept as a private CSV export file of the caller's: it needs attendance.export
+      besides the read access; it waits (409 export_running) while another export of the company
+      runs; a person starts at most export_daily_starts exports a day (409 export_limit); over
+      export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download
+      it through getFileDownloadLink; it is deleted after 24 hours. Audited with the month and the
+      row count, never the content.
+    security: *unsafe
+    x-acube-authorization:
+      permission: attendance.export
+      scopes: [branch, all]
+      resourceCheck: Also attendance.view or attendance.manage; only the people that grant covers.
+    x-acube-rate-limit: export
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.register_exported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/attendance.yaml#/AttendanceExportRequest"
+          example: { month: "2026-11" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The export, ready to download.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportExport"
+            example:
+              {
+                exportId: 00000000-0000-7000-8000-0000000000cf,
+                fileId: 00000000-0000-7000-8000-0000000000d3,
+                fileName: attendance-2026-11.csv,
+                rows: 420,
+                expiresAt: "2026-12-21T09:00:00Z",
+              }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
 attendance-team:
   get:
     operationId: listTeamAttendance

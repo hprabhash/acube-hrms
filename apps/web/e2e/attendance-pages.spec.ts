@@ -102,6 +102,18 @@ test("flags for HR (IMP-157)", async ({ page }, info) => {
   await expectClean(page);
 });
 
+// Z-32d (D-08): the Export tab, for attendance.export. The export itself is the API's (TestAttendanceExport).
+test("the attendance export", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/attendance?tab=export");
+  const card = page.getByRole("main").getByRole("region", { name: "Export attendance" });
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByLabel("Month")).toBeVisible();
+  await expect(card.getByRole("button", { name: "Export CSV" })).toBeEnabled();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-export.png` });
+});
+
 test("my attendance shows late days", async ({ page }) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/attendance");

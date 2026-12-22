@@ -7850,3 +7850,18 @@ Owner decisions D-01 and D-22b (8); KL-128 part. No migration.
 - **Web:** Team › Team attendance (`/team/attendance`) shows the month table with previous and next month; it goes no later than the current month. Each name links to the team member page.
   - It is shown to the same people as Team leave (approvals.decide or leave.manage, with their own employee record).
   - The design draws no such page, so it follows the Team leave and corrections table patterns.
+
+## IMP-306: Z-32d, the attendance export; DECIDED
+
+Owner decisions D-08 and D-22b (8); KL-93 part. Migration 00176, db test 195.
+
+- **Permission:** the new `attendance.export` permission (tenant scope, admin-assignable, not sensitive, as attendance.view). HR holds it by default and an org admin may assign it. Reading attendance never implies it; the export permission alone reads nothing.
+- **API:** `POST /attendance/exports {month, branchId?}` makes the CSV in the request and keeps it through `app.record_export` as a private export file (kind `attendance_register`). The D-08 limits apply.
+  - The file has one row per person and employed day, for the people the caller's attendance.view or attendance.manage grant covers. The branch is the person's position on the month's last day, or today for the current month.
+  - Columns: employee code, employee, date, day, shift, first check-in and last check-out (company time), minutes worked, marks, leave, work from home, holiday, correction, and flag for HR with its status.
+  - A month or branch with nobody in it is 422 `empty`.
+  - It is audited as `attendance.register_exported` with the month, the branch and the row count, never the content.
+- **Web:** HR › Attendance › Export (for attendance.export) has a month picker (this month and the 12 before it; last month by default) and the shared export button.
+- **Test updates (rule change, commented):**
+  - db tests 10 (63 tenant codes), 16 (the audit allowlist) and 25 (HR's default rights).
+  - The access integration test: 63 codes, and 63 the org admin may assign.

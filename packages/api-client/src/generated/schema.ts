@@ -647,6 +647,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export a month's attendance as CSV
+         * @description Z-32d (owner decisions D-08, D-22b (8)): one row per person and day of the month, for the people the caller's attendance.view or attendance.manage grant covers (optionally one branch), read as the attendance views read it: the day, the shift, first check-in and last check-out (company time), minutes worked, the marks, leave, work from home, a holiday, a correction and the flag for HR. Kept as a private CSV export file of the caller's: it needs attendance.export besides the read access; it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows is refused (422, field error too_many_rows) and leaves no file. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the month and the row count, never the content.
+         */
+        readonly post: operations["exportAttendanceRegister"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/flags": {
         readonly parameters: {
             readonly query?: never;
@@ -10139,6 +10159,15 @@ export type components = {
             readonly workedMinutes: number;
             /** @description An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked). */
             readonly workFromHome: boolean;
+        };
+        readonly AttendanceExportRequest: {
+            /**
+             * Format: uuid
+             * @description Only the people in this branch on the month's last day (or today, for the current month).
+             */
+            readonly branchId?: string;
+            /** @description The month, YYYY-MM. */
+            readonly month: string;
         };
         readonly AttendanceFlag: {
             /** Format: date-time */
@@ -20008,6 +20037,52 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportAttendanceRegister: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "month": "2026-11"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendanceExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "attendance-2026-11.csv",
+                     *       "rows": 420,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
