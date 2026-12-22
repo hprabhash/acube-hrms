@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,7 +68,7 @@ func lock(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
 // ---- Punches ----
 
 func readPunches(ctx context.Context, tx db.Tx, employee openapi_types.UUID, from, to time.Time) (map[string][]api.Punch, error) {
-	rows, err := tx.Query(ctx, `SELECT id, work_date, punched_at, direction, source FROM attendance_punches
+	rows, err := tx.Query(ctx, `SELECT id, work_date, punched_at, direction, source, location, distance_metres FROM attendance_punches
 		WHERE employee_id = $1 AND work_date BETWEEN $2 AND $3 ORDER BY punched_at, id`, employee, from, to)
 	if err != nil {
 		return nil, err
@@ -78,8 +79,12 @@ func readPunches(ctx context.Context, tx db.Tx, employee openapi_types.UUID, fro
 		var p api.Punch
 		var d time.Time
 		var dir, src string
-		if err := rows.Scan(&p.Id, &d, &p.PunchedAt, &dir, &src); err != nil {
+		var loc *string
+		if err := rows.Scan(&p.Id, &d, &p.PunchedAt, &dir, &src, &loc, &p.DistanceMetres); err != nil {
 			return nil, err
+		}
+		if loc != nil {
+			p.Location = (*api.PunchLocation)(loc)
 		}
 		p.Direction, p.Source, p.PunchedAt = api.PunchDirection(dir), api.PunchSource(src), p.PunchedAt.UTC()
 		k := d.Format(time.DateOnly)
@@ -100,7 +105,12 @@ func (h *Handlers) GetMyAttendanceToday(ctx context.Context, _ api.GetMyAttendan
 		if err != nil {
 			return err
 		}
-		out = api.Today{Date: openapi_types.Date{Time: day}, Punches: ps}
+		// Z-33a (D-22): the web asks for the position only where the branch's geofence is on.
+		asked, err := locationRequested(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out = api.Today{Date: openapi_types.Date{Time: day}, Punches: ps, LocationRequested: asked}
 		out.CheckedIn = len(out.Punches) > 0 && out.Punches[len(out.Punches)-1].Direction == api.PunchDirectionIn
 		return nil
 	})
@@ -139,12 +149,19 @@ func (h *Handlers) PunchMyAttendance(ctx context.Context, req api.PunchMyAttenda
 		if dir == "out" && !checkedIn {
 			return module.Conflict("not_checked_in", "Check in before checking out")
 		}
-		var src string
-		var d string
-		if err := tx.QueryRow(ctx, `INSERT INTO attendance_punches (tenant_id, employee_id, direction) VALUES ($1, $2, $3)
-			RETURNING id, punched_at, direction, source`, b.TenantID, me, dir).Scan(&p.Id, &p.PunchedAt, &d, &src); err != nil {
+		// Z-33a (D-22): inside or outside the branch geofence and the distance; never blocked, and the
+		// position itself is not kept.
+		where, dist, err := placePunch(ctx, tx, req.Body.Position)
+		if err != nil {
 			return err
 		}
+		var src string
+		var d string
+		if err := tx.QueryRow(ctx, `INSERT INTO attendance_punches (tenant_id, employee_id, direction, location, distance_metres) VALUES ($1, $2, $3, $4, $5)
+			RETURNING id, punched_at, direction, source`, b.TenantID, me, dir, where, dist).Scan(&p.Id, &p.PunchedAt, &d, &src); err != nil {
+			return err
+		}
+		p.Location, p.DistanceMetres = (*api.PunchLocation)(where), dist
 		p.Direction, p.Source, p.PunchedAt = api.PunchDirection(d), api.PunchSource(src), p.PunchedAt.UTC()
 		return audit(ctx, tx, b, "attendance.punched", "attendance_punch", p.Id.String())
 	})
@@ -381,6 +398,11 @@ func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		}
 		if s := shifts[k]; withLimit && s != nil && day.WorkedMinutes > s.capMinutes {
 			day.Marks = append(day.Marks, api.DayMarkOverDailyLimit)
+		}
+		// Z-33a (D-22): a punch outside the branch geofence (or with the location refused) on a day
+		// without approved work from home, for the manager and HR only.
+		if withLimit && !wfh[k] && slices.ContainsFunc(day.Punches, func(p api.Punch) bool { return p.Location != nil && *p.Location == api.Outside }) {
+			day.Marks = append(day.Marks, api.DayMarkOutsideOffice)
 		}
 		l, onLeave := leaves[k]
 		off := cal.Off[d.Weekday()]

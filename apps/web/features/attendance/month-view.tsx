@@ -18,6 +18,8 @@ const MARK_WORDS: Record<AttendanceDay["marks"][number], string> = {
   over_daily_limit: "Over the daily limit",
   early_leave: "Left early",
   missed_check_out: "Missed check-out",
+  // Z-33a (D-22): a punch outside the branch geofence without approved work from home (HR and managers).
+  outside_office: "Outside the office",
 };
 
 /** The day's marks in words: "Late · Over the daily limit". */

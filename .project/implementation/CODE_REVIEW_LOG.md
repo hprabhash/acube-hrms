@@ -1615,3 +1615,13 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Per-day shift function.** app.employee_shift_days keeps its signature, so its readers are unchanged. The roster's day is read with `weeks -> (days since start / 7 % weeks) -> (isodow - 1)`. A JSON null gives no shift.
 - **Night-window check.** app.shift_crosses_window can't be executed by the runtime role, so the consent cascade filters in Go with crossesWindow, as endNightAssignments does.
 - **Probes.** Removing the notice warning failed TestRosters. Removing the consent cascade failed it too.
+
+## Z-33a: the branch geofence (IMP-313), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Privacy.** The position is used in the request only: placePunch computes the distance and the insert stores the location and the distance. The punches table has no coordinate columns, which TestGeofence and db test 202 both check.
+- **Types.** Coordinates are format: double in the contract, so Go reads float64; float32 would move the office by a metre or more.
+- **Probes.**
+  - A refused position not counting as outside failed TestGeofence.
+  - Dropping the work-from-home exemption from the mark failed it too.
+- **Process slip.** The contract check regenerates the API client, and I ran it while the cp13 browser run was building: browser batches 2 and 3 failed their type check. They are rerun at the end of cp13.

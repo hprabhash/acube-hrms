@@ -879,6 +879,7 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
 const ATT_TODAY = {
   date: "2026-12-11",
   checkedIn: true,
+  locationRequested: false,
   punches: [
     {
       id: id(1399),
@@ -3196,6 +3197,13 @@ Object.assign(LISTS, {
   // Shifts and attendance policy (IMP-147).
   "/api/v1/shifts": { data: SHIFTS, rules: STATE_RULES },
   "/api/v1/attendance-settings": ATT_SETTINGS,
+  // Z-33a (D-22): one branch with its geofence on, one off (the default).
+  "/api/v1/attendance/geofences": {
+    data: [
+      { branchId: id(2), branchName: "Chennai head office and registered office of the company", enabled: true, latitude: 13.0827, longitude: 80.2707, radiusMetres: 200 },
+      { branchId: id(3), branchName: "Coimbatore", enabled: false, latitude: null, longitude: null, radiusMetres: 200 },
+    ],
+  },
   [`/api/v1/employees/${id(802)}/shift-assignments`]: {
     data: [
       { id: id(1511), shift: SHIFT_REF, effectiveFrom: "2026-11-01", effectiveTo: null, createdAt: "2026-11-01T05:00:00Z" },

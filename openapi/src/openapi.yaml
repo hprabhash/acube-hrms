@@ -865,6 +865,10 @@ paths:
     $ref: paths/shifts.yaml#/employee-night-consent
   /employees/{employeeId}/rosters:
     $ref: paths/shifts.yaml#/employee-rosters
+  /attendance/geofences:
+    $ref: paths/shifts.yaml#/attendance-geofences
+  /attendance/geofences/{branchId}:
+    $ref: paths/shifts.yaml#/attendance-geofence
   /employees/{employeeId}/rosters/{rosterId}/end:
     $ref: paths/shifts.yaml#/employee-roster-end
   /employees/{employeeId}/overtime-eligibility:

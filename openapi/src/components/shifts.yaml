@@ -582,9 +582,73 @@ DayShift:
       $ref: "./attendance.yaml#/LocalTime"
 DayMark:
   type: string
-  enum: [late, over_daily_limit, early_leave, missed_check_out]
+  enum: [late, over_daily_limit, early_leave, missed_check_out, outside_office]
   description: >-
+    outside_office (Z-33a, D-22; HR and manager view only), a punch outside the branch geofence (or
+    with the location refused) on a day without approved work from home.
     late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace;
     over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the
     day's last check-out more than the early-leave minutes before the shift ends; missed_check_out
     (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
+BranchGeofence:
+  type: object
+  additionalProperties: false
+  required: [branchId, branchName, enabled, latitude, longitude, radiusMetres]
+  description: >-
+    Z-33a (owner decision D-22): a branch's optional geofence, off by default. Where on, check-in and
+    check-out read the position once and keep only inside or outside and the distance.
+  properties:
+    branchId:
+      type: string
+      format: uuid
+    branchName:
+      type: string
+    enabled:
+      type: boolean
+    latitude:
+      type: [number, "null"]
+      format: double
+      minimum: -90
+      maximum: 90
+    longitude:
+      type: [number, "null"]
+      format: double
+      minimum: -180
+      maximum: 180
+    radiusMetres:
+      type: integer
+      minimum: 50
+      maximum: 2000
+      description: "Provisional default 200 m (D-22)."
+BranchGeofenceList:
+  type: object
+  additionalProperties: false
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/BranchGeofence"
+BranchGeofencePut:
+  type: object
+  additionalProperties: false
+  required: [enabled, radiusMetres]
+  properties:
+    enabled:
+      type: boolean
+    latitude:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+      description: Needed to turn it on.
+    longitude:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
+      description: Needed to turn it on.
+    radiusMetres:
+      type: integer
+      minimum: 50
+      maximum: 2000

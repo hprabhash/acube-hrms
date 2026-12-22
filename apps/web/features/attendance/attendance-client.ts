@@ -19,8 +19,33 @@ const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { read
   r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
 
 export const getToday = (api: ApiClient) => call<Today>(() => api.GET("/me/attendance/today"));
-export const punch = (api: ApiClient, direction: "in" | "out") =>
-  call<Punch>(() => api.POST("/me/attendance/punches", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body: { direction } }));
+/**
+ * Z-33a (D-22): the device's position, read once for a punch where the branch geofence is on.
+ * Refused, unavailable or slow, there is none: the punch is still recorded, as outside.
+ */
+export function currentPosition(): Promise<Schemas["GeoPosition"] | undefined> {
+  const geo = typeof navigator === "undefined" ? undefined : navigator.geolocation;
+  if (!geo) return Promise.resolve(undefined);
+  return new Promise((resolve) =>
+    geo.getCurrentPosition(
+      (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }),
+      () => resolve(undefined),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 },
+    ),
+  );
+}
+/** A punch; where the geofence is on (Today's locationRequested), with the position if given. */
+export const punch = async (api: ApiClient, direction: "in" | "out", located = false) => {
+  const position = located ? await currentPosition() : undefined;
+  return call<Punch>(() =>
+    api.POST("/me/attendance/punches", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body: position ? { direction, position } : { direction } }),
+  );
+};
+/** The words for a punch placed outside the branch geofence. */
+export const outsideWords = (p: Punch) => (p.location === "outside" ? " Recorded as outside the office." : "");
+/** Z-33a (D-22): what is kept where the branch geofence is on. */
+export const LOCATION_NOTICE =
+  "Your branch records whether you are at the office: your location is read once when you check in or out, and only inside or outside and the distance are kept.";
 export const myMonth = (api: ApiClient, month: string) => call<AttendanceMonth>(() => api.GET("/me/attendance/days", { params: { query: { month } } }));
 export const employeeMonth = (api: ApiClient, employeeId: string, month: string) =>
   call<AttendanceMonth>(() => api.GET("/employees/{employeeId}/attendance/days", { params: { path: { employeeId }, query: { month } } }));
@@ -182,3 +207,9 @@ export const setRoster = (api: ApiClient, employeeId: string, body: Schemas["Ros
   call<Schemas["RosterSet"]>(() => api.POST("/employees/{employeeId}/rosters", { params: { path: { employeeId } }, body }));
 export const endRoster = (api: ApiClient, employeeId: string, rosterId: string, endsOn: string) =>
   call<Roster>(() => api.POST("/employees/{employeeId}/rosters/{rosterId}/end", { params: { path: { employeeId, rosterId } }, body: { endsOn } }));
+
+// Z-33a (D-22): branch geofences, off by default.
+export type BranchGeofence = Schemas["BranchGeofence"];
+export const listGeofences = (api: ApiClient) => call<Schemas["BranchGeofenceList"]>(() => api.GET("/attendance/geofences"));
+export const setGeofence = (api: ApiClient, branchId: string, body: Schemas["BranchGeofencePut"]) =>
+  call<BranchGeofence>(() => api.PUT("/attendance/geofences/{branchId}", { params: { path: { branchId } }, body }));

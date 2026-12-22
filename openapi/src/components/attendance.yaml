@@ -24,6 +24,17 @@ Punch:
       type: string
       enum: [web]
       description: Where the punch came from. Only the web today (IMP-067).
+    location:
+      type: string
+      enum: [inside, outside]
+      description: >-
+        Z-33a (D-22): only where the branch's geofence is on, whether the punch was inside or outside
+        the office radius; a refused location is outside. Absent where the geofence is off. The
+        coordinates are never stored.
+    distanceMetres:
+      type: integer
+      minimum: 0
+      description: "Z-33a (D-22): metres from the office; absent when off or the location was refused."
 PunchCreate:
   type: object
   additionalProperties: false
@@ -32,14 +43,40 @@ PunchCreate:
     direction:
       type: string
       enum: [in, out]
+    position:
+      $ref: "#/GeoPosition"
+GeoPosition:
+  type: object
+  additionalProperties: false
+  required: [latitude, longitude]
+  description: >-
+    Z-33a (D-22): the device's position at the punch, sent only when Today's locationRequested is true.
+    Used once to place the punch inside or outside the branch geofence, then discarded. Left out
+    there, the punch counts as outside (a refused location).
+  properties:
+    latitude:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+    longitude:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
 Today:
   type: object
-  required: [date, checkedIn, punches]
+  required: [date, checkedIn, punches, locationRequested]
   properties:
     date:
       type: string
       format: date
       description: Today in the company's time zone.
+    locationRequested:
+      type: boolean
+      description: >-
+        Z-33a (D-22): whether the employee's branch geofence is on; the web then asks for the position
+        at check-in and check-out. A punch is never blocked.
     checkedIn:
       type: boolean
       description: Whether the last punch today is a check-in.

@@ -33,6 +33,7 @@ import {
   updateShift,
 } from "./attendance-client";
 import { hm, thresholdMinutes } from "./flags-logic";
+import { BranchGeofences } from "./geofences";
 import { Rosters } from "./rosters";
 import { SAFEGUARD_ITEMS, WEEK_OPTIONS, safeguardLabel, shiftBody, shiftSub, shiftTime, type SafeguardItem, type Shift } from "./shifts-logic";
 
@@ -347,6 +348,8 @@ export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api:
         )}
         <Safeguards key={st.version} api={api} settings={st} canManage={canManage} onSaved={reloadSettings} />
       </div>
+      {/* Z-33a (D-22): the optional geofence per branch, off by default. */}
+      <BranchGeofences api={api} canManage={canManage} />
       <RecordEditor<Shift>
         open={editing !== null}
         onOpenChange={(o) => !o && setEditing(null)}

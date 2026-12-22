@@ -126,7 +126,7 @@ me-attendance-today:
           application/json:
             schema:
               $ref: "../components/attendance.yaml#/Today"
-            example: { date: "2026-12-11", checkedIn: true, punches: [*punch] }
+            example: { date: "2026-12-11", checkedIn: true, locationRequested: false, punches: [*punch] }
       "409": *r409
 
 me-attendance-punches:
@@ -136,8 +136,9 @@ me-attendance-punches:
     summary: Check in or out
     description: >-
       Records a web punch now. Check-in and check-out alternate within a day: checking in
-      twice or out without checking in is a 409 already_checked_in or not_checked_in. No
-      location is collected (BR-DATA-001 open).
+      twice or out without checking in is a 409 already_checked_in or not_checked_in. Where the
+      branch's geofence is on (Z-33a, D-22), the position given places the punch inside or outside
+      the radius and is then discarded; none given counts as outside. A punch is never blocked.
     security: *unsafe
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write

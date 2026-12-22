@@ -20,6 +20,8 @@ import {
   myCorrections,
   myMonth,
   punch,
+  outsideWords,
+  LOCATION_NOTICE,
   correctionTimes,
   requestCorrection,
   shortDay,
@@ -61,10 +63,11 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
     setMessage(null);
     setProblem(null);
     setPunching(true);
-    const r = await punch(api, direction);
+    const r = await punch(api, direction, now.kind === "ok" && now.data.locationRequested);
     setPunching(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") setMessage(direction === "in" ? `Checked in at ${clock(r.data.punchedAt, timeZone)}.` : `Checked out at ${clock(r.data.punchedAt, timeZone)}.`);
+    if (r.kind === "ok")
+      setMessage(`${direction === "in" ? "Checked in" : "Checked out"} at ${clock(r.data.punchedAt, timeZone)}.${outsideWords(r.data)}`);
     else if (r.kind === "conflict" && r.code === "no_employee_record") setProblem("Your account is not linked to an employee record. Ask HR to link it.");
     else setProblem(r.kind === "conflict" ? "Your check-in changed in another window. The page is up to date now." : failMessage(r));
     reload();
@@ -107,7 +110,7 @@ export function MyAttendance({ api, today, timeZone }: { api: ApiClient; today: 
                 : t?.checkedIn
                   ? `Checked in at ${clock(last.punchedAt, timeZone)}.`
                   : `Checked out at ${clock(last.punchedAt, timeZone)}.`}{" "}
-              Check-ins are recorded on the web, without your location.
+              {t?.locationRequested ? LOCATION_NOTICE : "Check-ins are recorded on the web, without your location."}
             </p>
           )}
         </div>

@@ -1121,6 +1121,7 @@ const (
 	DayMarkEarlyLeave     DayMark = "early_leave"
 	DayMarkLate           DayMark = "late"
 	DayMarkMissedCheckOut DayMark = "missed_check_out"
+	DayMarkOutsideOffice  DayMark = "outside_office"
 	DayMarkOverDailyLimit DayMark = "over_daily_limit"
 )
 
@@ -1132,6 +1133,8 @@ func (e DayMark) Valid() bool {
 	case DayMarkLate:
 		return true
 	case DayMarkMissedCheckOut:
+		return true
+	case DayMarkOutsideOffice:
 		return true
 	case DayMarkOverDailyLimit:
 		return true
@@ -3867,6 +3870,24 @@ func (e PunchDirection) Valid() bool {
 	case PunchDirectionIn:
 		return true
 	case PunchDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PunchLocation.
+const (
+	Inside  PunchLocation = "inside"
+	Outside PunchLocation = "outside"
+)
+
+// Valid indicates whether the value is a known member of the PunchLocation enum.
+func (e PunchLocation) Valid() bool {
+	switch e {
+	case Inside:
+		return true
+	case Outside:
 		return true
 	default:
 		return false
@@ -7179,6 +7200,35 @@ type BranchCreate struct {
 	State *string `json:"state,omitempty"`
 }
 
+// BranchGeofence Z-33a (owner decision D-22): a branch's optional geofence, off by default. Where on, check-in and check-out read the position once and keep only inside or outside and the distance.
+type BranchGeofence struct {
+	BranchId   openapi_types.UUID `json:"branchId"`
+	BranchName string             `json:"branchName"`
+	Enabled    bool               `json:"enabled"`
+	Latitude   *float64           `json:"latitude"`
+	Longitude  *float64           `json:"longitude"`
+
+	// RadiusMetres Provisional default 200 m (D-22).
+	RadiusMetres int `json:"radiusMetres"`
+}
+
+// BranchGeofenceList defines model for BranchGeofenceList.
+type BranchGeofenceList struct {
+	Data []BranchGeofence `json:"data"`
+}
+
+// BranchGeofencePut defines model for BranchGeofencePut.
+type BranchGeofencePut struct {
+	Enabled bool `json:"enabled"`
+
+	// Latitude Needed to turn it on.
+	Latitude *float64 `json:"latitude,omitempty"`
+
+	// Longitude Needed to turn it on.
+	Longitude    *float64 `json:"longitude,omitempty"`
+	RadiusMetres int      `json:"radiusMetres"`
+}
+
 // BranchList defines model for BranchList.
 type BranchList struct {
 	Data []Branch `json:"data"`
@@ -7861,7 +7911,7 @@ type DayFlag struct {
 	Status AttendanceFlagStatus `json:"status"`
 }
 
-// DayMark late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
+// DayMark outside_office (Z-33a, D-22; HR and manager view only), a punch outside the branch geofence (or with the location refused) on a day without approved work from home. late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
 type DayMark string
 
 // DayShift defines model for DayShift.
@@ -9114,6 +9164,12 @@ type FormerAccessInput struct {
 
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
 type Gender string
+
+// GeoPosition Z-33a (D-22): the device's position at the punch, sent only when Today's locationRequested is true. Used once to place the punch inside or outside the branch geofence, then discarded. Left out there, the punch counts as outside (a refused location).
+type GeoPosition struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
 
 // GoogleDomain A lower-case host name with at least one dot, such as acube.example.
 type GoogleDomain = string
@@ -13321,9 +13377,15 @@ type PtStatementFrequency string
 
 // Punch defines model for Punch.
 type Punch struct {
-	Direction PunchDirection     `json:"direction"`
-	Id        openapi_types.UUID `json:"id"`
-	PunchedAt time.Time          `json:"punchedAt"`
+	Direction PunchDirection `json:"direction"`
+
+	// DistanceMetres Z-33a (D-22): metres from the office; absent when off or the location was refused.
+	DistanceMetres *int               `json:"distanceMetres,omitempty"`
+	Id             openapi_types.UUID `json:"id"`
+
+	// Location Z-33a (D-22): only where the branch's geofence is on, whether the punch was inside or outside the office radius; a refused location is outside. Absent where the geofence is off. The coordinates are never stored.
+	Location  *PunchLocation `json:"location,omitempty"`
+	PunchedAt time.Time      `json:"punchedAt"`
 
 	// Source Where the punch came from. Only the web today (IMP-067).
 	Source PunchSource `json:"source"`
@@ -13332,12 +13394,18 @@ type Punch struct {
 // PunchDirection defines model for Punch.Direction.
 type PunchDirection string
 
+// PunchLocation Z-33a (D-22): only where the branch's geofence is on, whether the punch was inside or outside the office radius; a refused location is outside. Absent where the geofence is off. The coordinates are never stored.
+type PunchLocation string
+
 // PunchSource Where the punch came from. Only the web today (IMP-067).
 type PunchSource string
 
 // PunchCreate defines model for PunchCreate.
 type PunchCreate struct {
 	Direction PunchCreateDirection `json:"direction"`
+
+	// Position Z-33a (D-22): the device's position at the punch, sent only when Today's locationRequested is true. Used once to place the punch inside or outside the branch geofence, then discarded. Left out there, the punch counts as outside (a refused location).
+	Position *GeoPosition `json:"position,omitempty"`
 }
 
 // PunchCreateDirection defines model for PunchCreate.Direction.
@@ -16424,8 +16492,11 @@ type Today struct {
 	CheckedIn bool `json:"checkedIn"`
 
 	// Date Today in the company's time zone.
-	Date    openapi_types.Date `json:"date"`
-	Punches []Punch            `json:"punches"`
+	Date openapi_types.Date `json:"date"`
+
+	// LocationRequested Z-33a (D-22): whether the employee's branch geofence is on; the web then asks for the position at check-in and check-out. A punch is never blocked.
+	LocationRequested bool    `json:"locationRequested"`
+	Punches           []Punch `json:"punches"`
 }
 
 // TotpConfirmRequest defines model for TotpConfirmRequest.
@@ -18230,6 +18301,9 @@ type ExportAttendanceRegisterJSONRequestBody = AttendanceExportRequest
 // DecideAttendanceFlagJSONRequestBody defines body for DecideAttendanceFlag for application/json ContentType.
 type DecideAttendanceFlagJSONRequestBody = AttendanceFlagDecision
 
+// SetGeofenceJSONRequestBody defines body for SetGeofence for application/json ContentType.
+type SetGeofenceJSONRequestBody = BranchGeofencePut
+
 // ApproveOvertimeJSONRequestBody defines body for ApproveOvertime for application/json ContentType.
 type ApproveOvertimeJSONRequestBody = OvertimeApprovalPut
 
@@ -19375,6 +19449,12 @@ type ServerInterface interface {
 	// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
 	// (POST /attendance/flags/{flagId}/decision)
 	DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID)
+	// ListGeofences Branch geofences
+	// (GET /attendance/geofences)
+	ListGeofences(w http.ResponseWriter, r *http.Request)
+	// SetGeofence Set a branch's geofence
+	// (PUT /attendance/geofences/{branchId})
+	SetGeofence(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID)
 	// ListAttendanceOvertime Overtime counted in a month
 	// (GET /attendance/overtime)
 	ListAttendanceOvertime(w http.ResponseWriter, r *http.Request, params ListAttendanceOvertimeParams)
@@ -21099,6 +21179,18 @@ func (_ Unimplemented) ListAttendanceFlags(w http.ResponseWriter, r *http.Reques
 // DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
 // (POST /attendance/flags/{flagId}/decision)
 func (_ Unimplemented) DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListGeofences Branch geofences
+// (GET /attendance/geofences)
+func (_ Unimplemented) ListGeofences(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetGeofence Set a branch's geofence
+// (PUT /attendance/geofences/{branchId})
+func (_ Unimplemented) SetGeofence(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25534,6 +25626,46 @@ func (siw *ServerInterfaceWrapper) DecideAttendanceFlag(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecideAttendanceFlag(w, r, flagId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListGeofences operation middleware
+func (siw *ServerInterfaceWrapper) ListGeofences(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGeofences(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetGeofence operation middleware
+func (siw *ServerInterfaceWrapper) SetGeofence(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "branchId" -------------
+	var branchId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "branchId", chi.URLParam(r, "branchId"), &branchId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetGeofence(w, r, branchId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -42718,6 +42850,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/employees/{employeeId}/rosters", wrapper.SetRoster)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/geofences", wrapper.ListGeofences)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/attendance/geofences/{branchId}", wrapper.SetGeofence)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees/{employeeId}/rosters/{rosterId}/end", wrapper.EndRoster)
 	})
 	r.Group(func(r chi.Router) {
@@ -51735,6 +51873,415 @@ type DecideAttendanceFlagdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DecideAttendanceFlagdefaultApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGeofencesRequestObject struct {
+}
+
+type ListGeofencesResponseObject interface {
+	VisitListGeofencesResponse(w http.ResponseWriter) error
+}
+
+type ListGeofences200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListGeofences200JSONResponse struct {
+	Body    BranchGeofenceList
+	Headers ListGeofences200ResponseHeaders
+}
+
+func (response ListGeofences200JSONResponse) VisitListGeofencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGeofences401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListGeofences401ApplicationProblemPlusJSONResponse) VisitListGeofencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGeofences403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListGeofences403ApplicationProblemPlusJSONResponse) VisitListGeofencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGeofences429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListGeofences429ApplicationProblemPlusJSONResponse) VisitListGeofencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListGeofencesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListGeofencesdefaultApplicationProblemPlusJSONResponse) VisitListGeofencesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofenceRequestObject struct {
+	BranchId openapi_types.UUID `json:"branchId"`
+	Body     *SetGeofenceJSONRequestBody
+}
+
+type SetGeofenceResponseObject interface {
+	VisitSetGeofenceResponse(w http.ResponseWriter) error
+}
+
+type SetGeofence200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetGeofence200JSONResponse struct {
+	Body    BranchGeofence
+	Headers SetGeofence200ResponseHeaders
+}
+
+func (response SetGeofence200JSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofence401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetGeofence401ApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofence403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetGeofence403ApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofence404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetGeofence404ApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofence409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetGeofence409ApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofence422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetGeofence422ApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofence429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetGeofence429ApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetGeofencedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetGeofencedefaultApplicationProblemPlusJSONResponse) VisitSetGeofenceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -154640,6 +155187,12 @@ type StrictServerInterface interface {
 	// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
 	// (POST /attendance/flags/{flagId}/decision)
 	DecideAttendanceFlag(ctx context.Context, request DecideAttendanceFlagRequestObject) (DecideAttendanceFlagResponseObject, error)
+	// ListGeofences Branch geofences
+	// (GET /attendance/geofences)
+	ListGeofences(ctx context.Context, request ListGeofencesRequestObject) (ListGeofencesResponseObject, error)
+	// SetGeofence Set a branch's geofence
+	// (PUT /attendance/geofences/{branchId})
+	SetGeofence(ctx context.Context, request SetGeofenceRequestObject) (SetGeofenceResponseObject, error)
 	// ListAttendanceOvertime Overtime counted in a month
 	// (GET /attendance/overtime)
 	ListAttendanceOvertime(ctx context.Context, request ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error)
@@ -157349,6 +157902,63 @@ func (sh *strictHandler) DecideAttendanceFlag(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideAttendanceFlagResponseObject); ok {
 		if err := validResponse.VisitDecideAttendanceFlagResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListGeofences operation middleware
+func (sh *strictHandler) ListGeofences(w http.ResponseWriter, r *http.Request) {
+	var request ListGeofencesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListGeofences(ctx, request.(ListGeofencesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListGeofences")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListGeofencesResponseObject); ok {
+		if err := validResponse.VisitListGeofencesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetGeofence operation middleware
+func (sh *strictHandler) SetGeofence(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID) {
+	var request SetGeofenceRequestObject
+
+	request.BranchId = branchId
+
+	var body SetGeofenceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetGeofence(ctx, request.(SetGeofenceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetGeofence")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetGeofenceResponseObject); ok {
+		if err := validResponse.VisitSetGeofenceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -455,6 +455,84 @@ attendance-night-safeguards:
             example: *settings
       "422": *r422
 
+attendance-geofences:
+  get:
+    operationId: listGeofences
+    tags: [Attendance]
+    summary: Branch geofences
+    description: >-
+      Z-33a (owner decision D-22): every active branch with its geofence; a branch never set is off,
+      with the default radius of 200 m.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The branches' geofences.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/BranchGeofenceList"
+            example:
+              data:
+                - branchId: 00000000-0000-7000-8000-00000000e951
+                  branchName: Chennai head office
+                  enabled: true
+                  latitude: 13.0827
+                  longitude: 80.2707
+                  radiusMetres: 200
+
+attendance-geofence:
+  parameters:
+    - *branchId
+  put:
+    operationId: setGeofence
+    tags: [Attendance]
+    summary: Set a branch's geofence
+    description: >-
+      Z-33a (D-22): turns a branch's geofence on or off and sets the office position and radius (50 to
+      2000 m). Turning it on needs the position (422 required). Part of the attendance policy area: a
+      new version, and 409 setting_locked when an org admin has locked it. An unknown or closed branch
+      is 404.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: attendance.geofence_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/shifts.yaml#/BranchGeofencePut"
+          example:
+            enabled: true
+            latitude: 13.0827
+            longitude: 80.2707
+            radiusMetres: 200
+    responses:
+      <<: *guarded
+      "200":
+        description: The branch's geofence.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/shifts.yaml#/BranchGeofence"
+            example:
+              branchId: 00000000-0000-7000-8000-00000000e951
+              branchName: Chennai head office
+              enabled: true
+              latitude: 13.0827
+              longitude: 80.2707
+              radiusMetres: 200
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
 employee-rosters:
   parameters:
     - *employeeId

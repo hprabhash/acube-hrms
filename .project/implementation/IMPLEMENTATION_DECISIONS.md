@@ -7965,3 +7965,17 @@ This is owner decision D-22b (6). Migration 00182 adds employee_rosters and rede
   - Each shift must fit the state's daily cap.
 - **Access.** attendance.manage covering the employee sets and ends rosters. The employee, the manager and attendance readers can read them.
 - **Web.** The employee's Shift card shows the rosters. Setting one uses a grid of shift choices, one to four weeks.
+
+## IMP-313: Z-33a, the branch geofence; DECIDED
+
+This is owner decision D-22 (geofence part). Migration 00183, db test 202, TestGeofence.
+
+- **Setting.** A geofence per branch, off by default: on or off, the office position in decimal degrees, and a radius of 50 to 2000 m (200 m by default).
+  - It is stored in branch_geofences, which joins the attendance policy area's lock tables. An org admin's lock refuses changes (409 setting_locked), and each change is a new attendance version.
+  - HR with attendance.manage over all branches sets it on Attendance › Shifts & rules; attendance readers see it. Turning it off keeps the position for next time.
+- **Punches.**
+  - Today says locationRequested only where the employee's branch geofence is on (app.my_geofence, definer, the caller's own branch today). The web then reads the browser position once at check-in or check-out, with a 10 s timeout.
+  - The API places the punch inside or outside the radius (great-circle distance, rounded to the metre) and keeps only that and the distance. The position itself is never stored.
+  - No position, whether refused, unavailable or timed out, counts as outside with no distance. A punch is never blocked.
+- **Mark.** A day with a punch outside and no approved work from home is marked outside_office. Like over_daily_limit, the mark shows only in the manager's and HR's views; the employee sees each punch's place but not the mark.
+- **Left for later.** A punch's place is not editable by HR; a correction replaces the day's times but keeps the punch record. The position's accuracy is not used: a punch reported at the edge counts by its centre.

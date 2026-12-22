@@ -16311,6 +16311,7 @@
         "example": {
          "date": "2026-12-11",
          "checkedIn": true,
+         "locationRequested": false,
          "punches": [
           {
            "id": "00000000-0000-7000-8000-0000000000f5",
@@ -16345,7 +16346,7 @@
      "Attendance"
     ],
     "summary": "Check in or out",
-    "description": "Records a web punch now. Check-in and check-out alternate within a day: checking in twice or out without checking in is a 409 already_checked_in or not_checked_in. No location is collected (BR-DATA-001 open).",
+    "description": "Records a web punch now. Check-in and check-out alternate within a day: checking in twice or out without checking in is a 409 already_checked_in or not_checked_in. Where the branch's geofence is on (Z-33a, D-22), the position given places the punch inside or outside the radius and is then discarded; none given counts as outside. A punch is never blocked.",
     "security": [
      {
       "session": [],
@@ -53239,6 +53240,167 @@
     }
    }
   },
+  "/attendance/geofences": {
+   "get": {
+    "operationId": "listGeofences",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Branch geofences",
+    "description": "Z-33a (owner decision D-22): every active branch with its geofence; a branch never set is off, with the default radius of 200 m.",
+    "x-acube-authorization": {
+     "permission": "attendance.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "attendance.view or attendance.manage; records of the caller's organization only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The branches' geofences.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BranchGeofenceList"
+        },
+        "example": {
+         "data": [
+          {
+           "branchId": "00000000-0000-7000-8000-00000000e951",
+           "branchName": "Chennai head office",
+           "enabled": true,
+           "latitude": 13.0827,
+           "longitude": 80.2707,
+           "radiusMetres": 200
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/geofences/{branchId}": {
+   "parameters": [
+    {
+     "name": "branchId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "setGeofence",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Set a branch's geofence",
+    "description": "Z-33a (D-22): turns a branch's geofence on or off and sets the office position and radius (50 to 2000 m). Turning it on needs the position (422 required). Part of the attendance policy area: a new version, and 409 setting_locked when an org admin has locked it. An unknown or closed branch is 404.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "attendance.geofence_set",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BranchGeofencePut"
+       },
+       "example": {
+        "enabled": true,
+        "latitude": 13.0827,
+        "longitude": 80.2707,
+        "radiusMetres": 200
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The branch's geofence.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BranchGeofence"
+        },
+        "example": {
+         "branchId": "00000000-0000-7000-8000-00000000e951",
+         "branchName": "Chennai head office",
+         "enabled": true,
+         "latitude": 13.0827,
+         "longitude": 80.2707,
+         "radiusMetres": 200
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/employees/{employeeId}/rosters/{rosterId}/end": {
    "parameters": [
     {
@@ -64254,6 +64416,19 @@
        "web"
       ],
       "description": "Where the punch came from. Only the web today (IMP-067)."
+     },
+     "location": {
+      "type": "string",
+      "enum": [
+       "inside",
+       "outside"
+      ],
+      "description": "Z-33a (D-22): only where the branch's geofence is on, whether the punch was inside or outside the office radius; a refused location is outside. Absent where the geofence is off. The coordinates are never stored."
+     },
+     "distanceMetres": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Z-33a (D-22): metres from the office; absent when off or the location was refused."
      }
     }
    },
@@ -64262,13 +64437,18 @@
     "required": [
      "date",
      "checkedIn",
-     "punches"
+     "punches",
+     "locationRequested"
     ],
     "properties": {
      "date": {
       "type": "string",
       "format": "date",
       "description": "Today in the company's time zone."
+     },
+     "locationRequested": {
+      "type": "boolean",
+      "description": "Z-33a (D-22): whether the employee's branch geofence is on; the web then asks for the position at check-in and check-out. A punch is never blocked."
      },
      "checkedIn": {
       "type": "boolean",
@@ -64279,6 +64459,29 @@
       "items": {
        "$ref": "#/components/schemas/Punch"
       }
+     }
+    }
+   },
+   "GeoPosition": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "latitude",
+     "longitude"
+    ],
+    "description": "Z-33a (D-22): the device's position at the punch, sent only when Today's locationRequested is true. Used once to place the punch inside or outside the branch geofence, then discarded. Left out there, the punch counts as outside (a refused location).",
+    "properties": {
+     "latitude": {
+      "type": "number",
+      "format": "double",
+      "minimum": -90,
+      "maximum": 90
+     },
+     "longitude": {
+      "type": "number",
+      "format": "double",
+      "minimum": -180,
+      "maximum": 180
      }
     }
    },
@@ -64295,6 +64498,9 @@
        "in",
        "out"
       ]
+     },
+     "position": {
+      "$ref": "#/components/schemas/GeoPosition"
      }
     }
    },
@@ -64340,9 +64546,10 @@
      "late",
      "over_daily_limit",
      "early_leave",
-     "missed_check_out"
+     "missed_check_out",
+     "outside_office"
     ],
-    "description": "late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay."
+    "description": "outside_office (Z-33a, D-22; HR and manager view only), a punch outside the branch geofence (or with the location refused) on a day without approved work from home. late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay."
    },
    "AttendanceFlagKind": {
     "type": "string",
@@ -84112,6 +84319,102 @@
       "items": {
        "$ref": "#/components/schemas/RosterWarning"
       }
+     }
+    }
+   },
+   "BranchGeofence": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "branchId",
+     "branchName",
+     "enabled",
+     "latitude",
+     "longitude",
+     "radiusMetres"
+    ],
+    "description": "Z-33a (owner decision D-22): a branch's optional geofence, off by default. Where on, check-in and check-out read the position once and keep only inside or outside and the distance.",
+    "properties": {
+     "branchId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "branchName": {
+      "type": "string"
+     },
+     "enabled": {
+      "type": "boolean"
+     },
+     "latitude": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "format": "double",
+      "minimum": -90,
+      "maximum": 90
+     },
+     "longitude": {
+      "type": [
+       "number",
+       "null"
+      ],
+      "format": "double",
+      "minimum": -180,
+      "maximum": 180
+     },
+     "radiusMetres": {
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 2000,
+      "description": "Provisional default 200 m (D-22)."
+     }
+    }
+   },
+   "BranchGeofenceList": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/BranchGeofence"
+      }
+     }
+    }
+   },
+   "BranchGeofencePut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "enabled",
+     "radiusMetres"
+    ],
+    "properties": {
+     "enabled": {
+      "type": "boolean"
+     },
+     "latitude": {
+      "type": "number",
+      "format": "double",
+      "minimum": -90,
+      "maximum": 90,
+      "description": "Needed to turn it on."
+     },
+     "longitude": {
+      "type": "number",
+      "format": "double",
+      "minimum": -180,
+      "maximum": 180,
+      "description": "Needed to turn it on."
+     },
+     "radiusMetres": {
+      "type": "integer",
+      "minimum": 50,
+      "maximum": 2000
      }
     }
    },

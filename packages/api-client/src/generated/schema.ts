@@ -709,6 +709,48 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/geofences": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Branch geofences
+         * @description Z-33a (owner decision D-22): every active branch with its geofence; a branch never set is off, with the default radius of 200 m.
+         */
+        readonly get: operations["listGeofences"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/geofences/{branchId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set a branch's geofence
+         * @description Z-33a (D-22): turns a branch's geofence on or off and sets the office position and radius (50 to 2000 m). Turning it on needs the position (422 required). Part of the attendance policy area: a new version, and 409 setting_locked when an org admin has locked it. An unknown or closed branch is 404.
+         */
+        readonly put: operations["setGeofence"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/overtime": {
         readonly parameters: {
             readonly query?: never;
@@ -4063,7 +4105,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Check in or out
-         * @description Records a web punch now. Check-in and check-out alternate within a day: checking in twice or out without checking in is a 409 already_checked_in or not_checked_in. No location is collected (BR-DATA-001 open).
+         * @description Records a web punch now. Check-in and check-out alternate within a day: checking in twice or out without checking in is a 409 already_checked_in or not_checked_in. Where the branch's geofence is on (Z-33a, D-22), the position given places the punch inside or outside the radius and is then discarded; none given counts as outside. A punch is never blocked.
          */
         readonly post: operations["punchMyAttendance"];
         readonly delete?: never;
@@ -10608,6 +10650,36 @@ export type components = {
             readonly name: string;
             readonly state?: string;
         };
+        /** @description Z-33a (owner decision D-22): a branch's optional geofence, off by default. Where on, check-in and check-out read the position once and keep only inside or outside and the distance. */
+        readonly BranchGeofence: {
+            /** Format: uuid */
+            readonly branchId: string;
+            readonly branchName: string;
+            readonly enabled: boolean;
+            /** Format: double */
+            readonly latitude: number | null;
+            /** Format: double */
+            readonly longitude: number | null;
+            /** @description Provisional default 200 m (D-22). */
+            readonly radiusMetres: number;
+        };
+        readonly BranchGeofenceList: {
+            readonly data: readonly components["schemas"]["BranchGeofence"][];
+        };
+        readonly BranchGeofencePut: {
+            readonly enabled: boolean;
+            /**
+             * Format: double
+             * @description Needed to turn it on.
+             */
+            readonly latitude?: number;
+            /**
+             * Format: double
+             * @description Needed to turn it on.
+             */
+            readonly longitude?: number;
+            readonly radiusMetres: number;
+        };
         readonly BranchList: {
             readonly data: readonly components["schemas"]["Branch"][];
         };
@@ -11120,10 +11192,10 @@ export type components = {
             readonly status: components["schemas"]["AttendanceFlagStatus"];
         };
         /**
-         * @description late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
+         * @description outside_office (Z-33a, D-22; HR and manager view only), a punch outside the branch geofence (or with the location refused) on a day without approved work from home. late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only); early_leave (Z-32a), the day's last check-out more than the early-leave minutes before the shift ends; missed_check_out (Z-32a), a past day whose last punch is a check-in. Recorded only: never leave or pay.
          * @enum {string}
          */
-        readonly DayMark: "late" | "over_daily_limit" | "early_leave" | "missed_check_out";
+        readonly DayMark: "late" | "over_daily_limit" | "early_leave" | "missed_check_out" | "outside_office";
         /** @description A count of days in halves, as a string (for example `"1.5"`). */
         readonly Days: string;
         readonly DayShift: {
@@ -12130,6 +12202,13 @@ export type components = {
          * @enum {string}
          */
         readonly Gender: "female" | "male" | "other";
+        /** @description Z-33a (D-22): the device's position at the punch, sent only when Today's locationRequested is true. Used once to place the punch inside or outside the branch geofence, then discarded. Left out there, the punch counts as outside (a refused location). */
+        readonly GeoPosition: {
+            /** Format: double */
+            readonly latitude: number;
+            /** Format: double */
+            readonly longitude: number;
+        };
         /** @description A lower-case host name with at least one dot, such as acube.example. */
         readonly GoogleDomain: string;
         /** @description The caller's Google link (IMP-148). The Google subject is never shown. */
@@ -15277,8 +15356,15 @@ export type components = {
         readonly Punch: {
             /** @enum {string} */
             readonly direction: "in" | "out";
+            /** @description Z-33a (D-22): metres from the office; absent when off or the location was refused. */
+            readonly distanceMetres?: number;
             /** Format: uuid */
             readonly id: string;
+            /**
+             * @description Z-33a (D-22): only where the branch's geofence is on, whether the punch was inside or outside the office radius; a refused location is outside. Absent where the geofence is off. The coordinates are never stored.
+             * @enum {string}
+             */
+            readonly location?: "inside" | "outside";
             /** Format: date-time */
             readonly punchedAt: string;
             /**
@@ -15290,6 +15376,7 @@ export type components = {
         readonly PunchCreate: {
             /** @enum {string} */
             readonly direction: "in" | "out";
+            readonly position?: components["schemas"]["GeoPosition"];
         };
         /** @description How many km, nights or days, to two decimals. */
         readonly Quantity: string;
@@ -17566,6 +17653,8 @@ export type components = {
              * @description Today in the company's time zone.
              */
             readonly date: string;
+            /** @description Z-33a (D-22): whether the employee's branch geofence is on; the web then asks for the position at check-in and check-out. A punch is never blocked. */
+            readonly locationRequested: boolean;
             readonly punches: readonly components["schemas"]["Punch"][];
         };
         readonly TotpConfirmRequest: {
@@ -20483,6 +20572,97 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AttendanceFlag"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listGeofences: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The branches' geofences. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "branchId": "00000000-0000-7000-8000-00000000e951",
+                     *           "branchName": "Chennai head office",
+                     *           "enabled": true,
+                     *           "latitude": 13.0827,
+                     *           "longitude": 80.2707,
+                     *           "radiusMetres": 200
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BranchGeofenceList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setGeofence: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly branchId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "enabled": true,
+                 *       "latitude": 13.0827,
+                 *       "longitude": 80.2707,
+                 *       "radiusMetres": 200
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["BranchGeofencePut"];
+            };
+        };
+        readonly responses: {
+            /** @description The branch's geofence. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "branchId": "00000000-0000-7000-8000-00000000e951",
+                     *       "branchName": "Chennai head office",
+                     *       "enabled": true,
+                     *       "latitude": 13.0827,
+                     *       "longitude": 80.2707,
+                     *       "radiusMetres": 200
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BranchGeofence"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -33427,6 +33607,7 @@ export interface operations {
                      * @example {
                      *       "date": "2026-12-11",
                      *       "checkedIn": true,
+                     *       "locationRequested": false,
                      *       "punches": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000f5",

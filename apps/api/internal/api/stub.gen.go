@@ -172,6 +172,14 @@ func (Unserved) DecideAttendanceFlag(context.Context, DecideAttendanceFlagReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListGeofences(context.Context, ListGeofencesRequestObject) (ListGeofencesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetGeofence(context.Context, SetGeofenceRequestObject) (SetGeofenceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceOvertime(context.Context, ListAttendanceOvertimeRequestObject) (ListAttendanceOvertimeResponseObject, error) {
 	return nil, ErrNotImplemented
 }

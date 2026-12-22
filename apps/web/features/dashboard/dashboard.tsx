@@ -472,7 +472,8 @@ function Today({
     inFlight.current = true;
     setBusy(true);
     setError(null);
-    const r = await punch(api, direction);
+    // Z-33a (D-22): with the position where the branch geofence is on.
+    const r = await punch(api, direction, state.kind === "ok" && state.data.locationRequested);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") setError(failMessage(r));
     const again = await getToday(api);
