@@ -62,12 +62,15 @@ const held = (over: Record<string, unknown> = {}) => ({
   id: ASSIGN,
   employee: { id: ASHA, employeeCode: "EMP-0001", displayName: "Asha Rao" },
   quantity: 2,
+  // Z-37e (KL-145): how many are still held, and any parts returned before the issue closes.
+  held: 2,
   issuedOn: "2026-12-01",
   issuedBy: "IT person",
   returnedOn: null,
   outcome: null,
   note: null,
   returnedBy: null,
+  partReturns: [],
   ...over,
 });
 const detail = (over: Record<string, unknown> = {}) => ({
@@ -97,7 +100,8 @@ describe("accessory rules", () => {
       note: "Say what happened: loss or damage is recorded with a note.",
     });
     expect(returnErrors({ returnedOn: "2026-11-30", outcome: "returned", note: "" }, "2026-12-01", today)).toEqual({
-      returnedOn: "The return date is from the issue date to today.",
+      // Z-37e: the rule now names the last part returned too.
+      returnedOn: "The return date is from the issue date, or the last part returned, to today.",
     });
     expect(returnErrors({ returnedOn: today, outcome: "returned", note: "" }, "2026-12-01", today)).toEqual({});
   });

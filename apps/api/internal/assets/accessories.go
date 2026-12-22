@@ -43,10 +43,13 @@ func auditDetails(ctx context.Context, tx db.Tx, b db.Binding, action, entity, i
 
 // ---- Reading ----
 
+// partsBack is how many of issue x came back, were damaged or lost in parts before it closed (Z-37e).
+const partsBack = `coalesce((SELECT sum(p.quantity) FROM accessory_part_returns p WHERE p.tenant_id = x.tenant_id AND p.assignment_id = x.id), 0)`
+
 // accessoryCols reads an item with its category, how many people hold now and whether its stock is
 // at or below the company's mark.
 const accessoryCols = `i.id, i.name, c.id, c.name, i.in_stock,
-	coalesce((SELECT sum(x.quantity) FROM accessory_assignments x WHERE x.tenant_id = i.tenant_id AND x.item_id = i.id AND x.returned_on IS NULL), 0)::int,
+	coalesce((SELECT sum(x.quantity - ` + partsBack + `) FROM accessory_assignments x WHERE x.tenant_id = i.tenant_id AND x.item_id = i.id AND x.returned_on IS NULL), 0)::int,
 	coalesce(i.in_stock <= (SELECT s.low_stock_level FROM asset_settings s WHERE s.tenant_id = i.tenant_id), false), i.notes, i.updated_at
 	FROM accessory_items i JOIN accessory_categories c ON c.tenant_id = i.tenant_id AND c.id = i.category_id`
 
@@ -68,7 +71,8 @@ func readAccessory(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Ac
 	}
 	d := api.AccessoryDetail{Id: a.Id, Name: a.Name, Category: a.Category, InStock: a.InStock, Issued: a.Issued, LowStock: a.LowStock,
 		Notes: a.Notes, Version: a.Version, Assignments: []api.AccessoryAssignment{}}
-	rows, err := tx.Query(ctx, `SELECT x.id, e.id, e.employee_code, `+displayName+`, x.quantity, x.issued_on, ib.display_name,
+	rows, err := tx.Query(ctx, `SELECT x.id, e.id, e.employee_code, `+displayName+`, x.quantity,
+		CASE WHEN x.returned_on IS NULL THEN x.quantity - `+partsBack+` ELSE 0 END::int, x.issued_on, ib.display_name,
 		x.returned_on, x.outcome, x.note, rb.display_name
 		FROM accessory_assignments x JOIN employees e ON e.tenant_id = x.tenant_id AND e.id = x.employee_id
 		LEFT JOIN users ib ON ib.tenant_id = x.tenant_id AND ib.id = x.issued_by
@@ -83,7 +87,8 @@ func readAccessory(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Ac
 		var on time.Time
 		var back *time.Time
 		var outcome *string
-		if err := rows.Scan(&x.Id, &x.Employee.Id, &x.Employee.EmployeeCode, &x.Employee.DisplayName, &x.Quantity, &on, &x.IssuedBy,
+		x.PartReturns = []api.AccessoryPartReturn{}
+		if err := rows.Scan(&x.Id, &x.Employee.Id, &x.Employee.EmployeeCode, &x.Employee.DisplayName, &x.Quantity, &x.Held, &on, &x.IssuedBy,
 			&back, &outcome, &x.Note, &x.ReturnedBy); err != nil {
 			return d, v, err
 		}
@@ -96,7 +101,42 @@ func readAccessory(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Ac
 		}
 		d.Assignments = append(d.Assignments, x)
 	}
-	return d, v, rows.Err()
+	if err := rows.Err(); err != nil {
+		return d, v, err
+	}
+	rows.Close()
+	return d, v, readPartReturns(ctx, tx, d.Assignments)
+}
+
+// readPartReturns fills each issue's part returns, oldest first (Z-37e).
+func readPartReturns(ctx context.Context, tx db.Tx, xs []api.AccessoryAssignment) error {
+	if len(xs) == 0 {
+		return nil
+	}
+	at := make(map[openapi_types.UUID]int, len(xs))
+	ids := make([]openapi_types.UUID, len(xs))
+	for i, x := range xs {
+		at[x.Id], ids[i] = i, x.Id
+	}
+	rows, err := tx.Query(ctx, `SELECT p.assignment_id, p.quantity, p.returned_on, p.outcome, p.note, u.display_name
+		FROM accessory_part_returns p LEFT JOIN users u ON u.tenant_id = p.tenant_id AND u.id = p.returned_by
+		WHERE p.assignment_id = ANY($1) ORDER BY p.returned_on, p.created_at, p.id`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id openapi_types.UUID
+		var pr api.AccessoryPartReturn
+		var on time.Time
+		var outcome string
+		if err := rows.Scan(&id, &pr.Quantity, &on, &outcome, &pr.Note, &pr.ReturnedBy); err != nil {
+			return err
+		}
+		pr.ReturnedOn, pr.Outcome = openapi_types.Date{Time: on}, api.AccessoryOutcome(outcome)
+		xs[at[id]].PartReturns = append(xs[at[id]].PartReturns, pr)
+	}
+	return rows.Err()
 }
 
 // ---- The caller's accessories ----
@@ -108,7 +148,7 @@ func (h *Handlers) ListMyAccessories(ctx context.Context, _ api.ListMyAccessorie
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT x.id, i.id, i.name, c.name, x.quantity, x.issued_on FROM accessory_assignments x
+		rows, err := tx.Query(ctx, `SELECT x.id, i.id, i.name, c.name, (x.quantity - `+partsBack+`)::int, x.issued_on FROM accessory_assignments x
 			JOIN accessory_items i ON i.tenant_id = x.tenant_id AND i.id = x.item_id
 			JOIN accessory_categories c ON c.tenant_id = i.tenant_id AND c.id = i.category_id
 			WHERE x.employee_id = $1 AND x.returned_on IS NULL ORDER BY x.issued_on DESC, i.name, x.id`, me)
@@ -397,6 +437,17 @@ func (h *Handlers) ReturnAccessory(ctx context.Context, req api.ReturnAccessoryR
 			FROM accessory_assignments WHERE id = $1 FOR UPDATE`, req.AssignmentId).Scan(&issued, &closed, &quantity, &mine); err != nil {
 			return err
 		}
+		// Z-37e: earlier part returns leave fewer held, and a return is no earlier than the last part.
+		var parts int
+		var lastPart *time.Time
+		if err := tx.QueryRow(ctx, `SELECT coalesce(sum(quantity), 0)::int, max(returned_on) FROM accessory_part_returns WHERE assignment_id = $1`,
+			req.AssignmentId).Scan(&parts, &lastPart); err != nil {
+			return err
+		}
+		if lastPart != nil {
+			issued = *lastPart
+		}
+		held := quantity - parts
 		if mine {
 			return module.NotFound()
 		}
@@ -408,7 +459,7 @@ func (h *Handlers) ReturnAccessory(ctx context.Context, req api.ReturnAccessoryR
 			return err
 		}
 		if in.ReturnedOn.Before(issued) || in.ReturnedOn.After(today) {
-			return module.Invalid("/returnedOn", "out_of_range", "The return date is from the issue date to today.")
+			return module.Invalid("/returnedOn", "out_of_range", "The return date is from the issue date, or the last part returned, to today.")
 		}
 		outcome := string(in.Outcome)
 		if outcome != "returned" && outcome != "damaged" && outcome != "lost" {
@@ -421,15 +472,28 @@ func (h *Handlers) ReturnAccessory(ctx context.Context, req api.ReturnAccessoryR
 		if outcome != "returned" && note == nil {
 			return module.Invalid("/note", "required", "Say what happened: loss or damage is recorded with a note.")
 		}
-		if _, err := tx.Exec(ctx, `UPDATE accessory_assignments SET returned_on = $2, outcome = $3, note = $4 WHERE id = $1`,
+		back, part := held, false
+		if in.Quantity != nil {
+			if *in.Quantity < 1 || *in.Quantity > held {
+				return module.Invalid("/quantity", "more_than_held", fmt.Sprintf("They hold %d; record 1 to %d.", held, held))
+			}
+			back, part = *in.Quantity, *in.Quantity < held
+		}
+		if part {
+			if _, err := tx.Exec(ctx, `INSERT INTO accessory_part_returns (tenant_id, assignment_id, quantity, returned_on, outcome, note)
+				VALUES ($1, $2, $3, $4, $5, $6)`, b.TenantID, req.AssignmentId, back, in.ReturnedOn.Time, outcome, note); err != nil {
+				return err
+			}
+		} else if _, err := tx.Exec(ctx, `UPDATE accessory_assignments SET returned_on = $2, outcome = $3, note = $4 WHERE id = $1`,
 			req.AssignmentId, in.ReturnedOn.Time, outcome, note); err != nil {
 			return err
 		}
+		quantity = back
 		if out, _, err = readAccessory(ctx, tx, item); err != nil {
 			return err
 		}
 		return auditDetails(ctx, tx, b, "accessory.returned", "accessory_assignment", req.AssignmentId.String(),
-			map[string]string{"item": item.String(), "outcome": outcome, "quantity": fmt.Sprint(quantity)})
+			map[string]string{"item": item.String(), "outcome": outcome, "quantity": fmt.Sprint(quantity), "part": fmt.Sprint(part)})
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err

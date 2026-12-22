@@ -1752,3 +1752,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Parsing.** encoding/csv with a byte order mark stripped; blank lines skipped; a row with the wrong number of values is one problem for the whole row; broken quoting stops the reading with the line it began on. Unit tests cover each problem's words and order.
 - **A slip caught.** While writing the labels I first wrote a new QR test over the existing lib/qr.test.ts (Z-13); I restored the committed file from git before going on and reused the existing encoder and QrCode component instead.
 - **Accepted.** The browser check covers layout only, as the mock answers reads; behaviour is covered by TestAssetImport against the real API. Nobody has yet scanned a printed label with a phone: listed for owner acceptance testing.
+
+## Z-37e: partial accessory returns (IMP-325), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Stock arithmetic.** A full close after parts puts back quantity minus parts, not the issued quantity (db test 214 checks it: 10, issue 5 → 5, part of 2 back → 7, 1 lost → 7, closing 2 → 9). The stock list's issued count and My assets subtract the parts.
+- **Races.** Part returns and the full return lock the item, then the issue, as an issue does, so two returns of the same issue queue and the second sees the first's parts.
+- **Changed function.** 00196 replaces app.guard_accessory_assignment (from 00080) with the parts check added; the Down restores the 00080 body verbatim (copied by script from 00080, not retyped). Round-tripped.
+- **Compatibility.** returnAccessory without a count behaves as before, so older clients and the existing tests are unchanged. The only test change is the date message, now naming the last part.

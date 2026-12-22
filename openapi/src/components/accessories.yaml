@@ -56,7 +56,7 @@ AccessoryOutcome:
   description: returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
 AccessoryAssignment:
   type: object
-  required: [id, employee, quantity, issuedOn, issuedBy, returnedOn, outcome, note, returnedBy]
+  required: [id, employee, quantity, held, issuedOn, issuedBy, returnedOn, outcome, note, returnedBy, partReturns]
   properties:
     id:
       type: string
@@ -67,6 +67,12 @@ AccessoryAssignment:
       type: integer
       minimum: 1
       maximum: 100
+      description: How many were issued.
+    held:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: How many the person still holds (Z-37e); 0 once the issue is closed.
     issuedOn:
       type: string
       format: date
@@ -85,6 +91,11 @@ AccessoryAssignment:
     returnedBy:
       type: [string, "null"]
       description: The name of the user who recorded the return.
+    partReturns:
+      type: array
+      description: Parts that came back, were damaged or lost before the issue closed (Z-37e), oldest first.
+      items:
+        $ref: "#/AccessoryPartReturn"
 AccessoryDetail:
   allOf:
     - $ref: "#/Accessory"
@@ -149,6 +160,30 @@ AccessoryReturn:
       type: [string, "null"]
       maxLength: 1000
       description: Required when damaged or lost (AST-005).
+    quantity:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: >-
+        How many came back (Z-37e; KL-145). Fewer than the person holds records a part and leaves
+        the rest with them; left out, or all they hold, closes the issue. More is 422 /quantity
+        more_than_held.
+AccessoryPartReturn:
+  type: object
+  required: [quantity, returnedOn, outcome, note, returnedBy]
+  properties:
+    quantity:
+      type: integer
+    returnedOn:
+      type: string
+      format: date
+    outcome:
+      $ref: "#/AccessoryOutcome"
+    note:
+      type: [string, "null"]
+    returnedBy:
+      type: [string, "null"]
+      description: The name of the user who recorded it.
 MyAccessory:
   type: object
   required: [assignmentId, item, quantity, issuedOn]
@@ -169,6 +204,7 @@ MyAccessory:
           type: string
     quantity:
       type: integer
+      description: How many they hold now (fewer than issued after a part return, Z-37e).
     issuedOn:
       type: string
       format: date

@@ -94,12 +94,14 @@ _assignment: &assignment
   id: 00000000-0000-7000-8000-00000000a821
   employee: *person
   quantity: 1
+  held: 1
   issuedOn: "2026-12-01"
   issuedBy: Ivan IT
   returnedOn: null
   outcome: null
   note: null
   returnedBy: null
+  partReturns: []
 _detail: &detail
   <<: *accessory
   assignments: [*assignment]
@@ -305,8 +307,10 @@ accessory-return:
     tags: [Assets]
     summary: Record an accessory's return, loss or damage
     description: >-
-      Closes an assignment (409 already_returned) on a date from its issue to today. returned puts the
-      quantity back in stock; damaged and lost do not, and need a note (422 /note required). Loss or
+      Closes an assignment (409 already_returned) on a date from its issue (and its last part
+      return) to today, or with a quantity fewer than the person holds records a part and leaves the
+      rest with them (Z-37e). returned puts those back in stock; damaged and lost do not, and need a
+      note (422 /note required). Loss or
       damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16
       item 16, AST-005). Nobody records a return for themselves (404).
     security: *unsafe

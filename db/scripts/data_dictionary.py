@@ -22,7 +22,7 @@ GROUPS = [
     ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
-    ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance"),
+    ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance accessory_part_returns"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
@@ -57,7 +57,7 @@ _PERSONAL = (
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
-    "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
+    "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments accessory_part_returns licence_seats approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items former_employee_access "
     "organization_legal_details policy_acknowledgements policy_reminders tax_proof_reminders employee_family_members employee_nominations employee_nomination_filings"
 )

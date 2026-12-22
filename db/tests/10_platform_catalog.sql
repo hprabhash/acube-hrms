@@ -731,7 +731,8 @@ SELECT pg_temp.assert_eq(
   -- 00193 (Z-37b): +5, licence_branch and licence_warning_days (definers, acube_app: a licence's branch for the seat policies; the warning days for branch IT), guard_licence_seat and
   --   guard_licence_seats (definer triggers: the seat count under the licence's lock) and licence_expiry_run (definer, acube_worker). 685 to 690.
   -- 00195 (Z-37d): +1, asset_tags_taken (definer, acube_app: the company's taken tags for the import's dry run). 690 to 691.
-  '691 dba19216562ab9accd7e0814a5df8a73', 'app function catalogue fingerprint');
+  -- 00196 (Z-37e): +1, guard_accessory_part_return (definer trigger: a part return under the item's and issue's locks); 691 to 692.
+  '692 fc594ed8f7f7dc9e6c44fb5e2d2c158c', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

@@ -49981,12 +49981,14 @@
             "displayName": "Asha A"
            },
            "quantity": 1,
+           "held": 1,
            "issuedOn": "2026-12-01",
            "issuedBy": "Ivan IT",
            "returnedOn": null,
            "outcome": null,
            "note": null,
-           "returnedBy": null
+           "returnedBy": null,
+           "partReturns": []
           }
          ]
         }
@@ -50091,12 +50093,14 @@
             "displayName": "Asha A"
            },
            "quantity": 1,
+           "held": 1,
            "issuedOn": "2026-12-01",
            "issuedBy": "Ivan IT",
            "returnedOn": null,
            "outcome": null,
            "note": null,
-           "returnedBy": null
+           "returnedBy": null,
+           "partReturns": []
           }
          ]
         }
@@ -50225,12 +50229,14 @@
             "displayName": "Asha A"
            },
            "quantity": 1,
+           "held": 1,
            "issuedOn": "2026-12-01",
            "issuedBy": "Ivan IT",
            "returnedOn": null,
            "outcome": null,
            "note": null,
-           "returnedBy": null
+           "returnedBy": null,
+           "partReturns": []
           }
          ]
         }
@@ -50279,7 +50285,7 @@
      "Assets"
     ],
     "summary": "Record an accessory's return, loss or damage",
-    "description": "Closes an assignment (409 already_returned) on a date from its issue to today. returned puts the quantity back in stock; damaged and lost do not, and need a note (422 /note required). Loss or damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005). Nobody records a return for themselves (404).",
+    "description": "Closes an assignment (409 already_returned) on a date from its issue (and its last part return) to today, or with a quantity fewer than the person holds records a part and leaves the rest with them (Z-37e). returned puts those back in stock; damaged and lost do not, and need a note (422 /note required). Loss or damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005). Nobody records a return for themselves (404).",
     "security": [
      {
       "session": [],
@@ -50348,12 +50354,14 @@
             "displayName": "Asha A"
            },
            "quantity": 1,
+           "held": 1,
            "issuedOn": "2026-12-01",
            "issuedBy": "Ivan IT",
            "returnedOn": null,
            "outcome": null,
            "note": null,
-           "returnedBy": null
+           "returnedBy": null,
+           "partReturns": []
           }
          ]
         }
@@ -84872,7 +84880,8 @@
       }
      },
      "quantity": {
-      "type": "integer"
+      "type": "integer",
+      "description": "How many they hold now (fewer than issued after a part return, Z-37e)."
      },
      "issuedOn": {
       "type": "string",
@@ -85023,18 +85032,55 @@
     ],
     "description": "returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction."
    },
+   "AccessoryPartReturn": {
+    "type": "object",
+    "required": [
+     "quantity",
+     "returnedOn",
+     "outcome",
+     "note",
+     "returnedBy"
+    ],
+    "properties": {
+     "quantity": {
+      "type": "integer"
+     },
+     "returnedOn": {
+      "type": "string",
+      "format": "date"
+     },
+     "outcome": {
+      "$ref": "#/components/schemas/AccessoryOutcome"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "returnedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The name of the user who recorded it."
+     }
+    }
+   },
    "AccessoryAssignment": {
     "type": "object",
     "required": [
      "id",
      "employee",
      "quantity",
+     "held",
      "issuedOn",
      "issuedBy",
      "returnedOn",
      "outcome",
      "note",
-     "returnedBy"
+     "returnedBy",
+     "partReturns"
     ],
     "properties": {
      "id": {
@@ -85047,7 +85093,14 @@
      "quantity": {
       "type": "integer",
       "minimum": 1,
-      "maximum": 100
+      "maximum": 100,
+      "description": "How many were issued."
+     },
+     "held": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "How many the person still holds (Z-37e); 0 once the issue is closed."
      },
      "issuedOn": {
       "type": "string",
@@ -85089,6 +85142,13 @@
        "null"
       ],
       "description": "The name of the user who recorded the return."
+     },
+     "partReturns": {
+      "type": "array",
+      "description": "Parts that came back, were damaged or lost before the issue closed (Z-37e), oldest first.",
+      "items": {
+       "$ref": "#/components/schemas/AccessoryPartReturn"
+      }
      }
     }
    },
@@ -85162,6 +85222,12 @@
       ],
       "maxLength": 1000,
       "description": "Required when damaged or lost (AST-005)."
+     },
+     "quantity": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100,
+      "description": "How many came back (Z-37e; KL-145). Fewer than the person holds records a part and leaves the rest with them; left out, or all they hold, closes the issue. More is 422 /quantity more_than_held."
      }
     }
    },

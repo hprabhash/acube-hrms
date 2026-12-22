@@ -25,8 +25,12 @@ test("Assets › Accessories", async ({ page }, info) => {
   await expect(main).toContainText("Nothing is deducted from pay");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-item.png`, fullPage: true });
+  // Z-37e: a part already back is listed, and the dialog asks how many of those still held.
+  await expect(main.getByRole("list", { name: "Returned in parts" })).toContainText("1 returned on");
+  await expect(main.getByRole("table", { name: "Issued to" })).toContainText("2 of 3");
   await main.getByRole("button", { name: /^Record return of/ }).first().click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel(/How many came back/)).toHaveValue("2");
   await dialog.getByLabel(/What came back/).selectOption("lost");
   await expect(dialog.getByLabel(/What happened/)).toBeVisible();
   await expectClean(page);

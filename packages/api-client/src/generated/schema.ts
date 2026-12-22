@@ -111,7 +111,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Record an accessory's return, loss or damage
-         * @description Closes an assignment (409 already_returned) on a date from its issue to today. returned puts the quantity back in stock; damaged and lost do not, and need a note (422 /note required). Loss or damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005). Nobody records a return for themselves (404).
+         * @description Closes an assignment (409 already_returned) on a date from its issue (and its last part return) to today, or with a quantity fewer than the person holds records a part and leaves the rest with them (Z-37e). returned puts those back in stock; damaged and lost do not, and need a note (422 /note required). Loss or damage is handled by HR case by case: nothing is deducted from pay (owner decision 2026-12-16 item 16, AST-005). Nobody records a return for themselves (404).
          */
         readonly post: operations["returnAccessory"];
         readonly delete?: never;
@@ -10015,6 +10015,8 @@ export type components = {
         };
         readonly AccessoryAssignment: {
             readonly employee: components["schemas"]["PersonRef"];
+            /** @description How many the person still holds (Z-37e); 0 once the issue is closed. */
+            readonly held: number;
             /** Format: uuid */
             readonly id: string;
             /** @description The name of the user who issued it. */
@@ -10023,6 +10025,9 @@ export type components = {
             readonly issuedOn: string;
             readonly note: string | null;
             readonly outcome: components["schemas"]["AccessoryOutcome"] | null;
+            /** @description Parts that came back, were damaged or lost before the issue closed (Z-37e), oldest first. */
+            readonly partReturns: readonly components["schemas"]["AccessoryPartReturn"][];
+            /** @description How many were issued. */
             readonly quantity: number;
             /** @description The name of the user who recorded the return. */
             readonly returnedBy: string | null;
@@ -10077,10 +10082,21 @@ export type components = {
          * @enum {string}
          */
         readonly AccessoryOutcome: "returned" | "damaged" | "lost";
+        readonly AccessoryPartReturn: {
+            readonly note: string | null;
+            readonly outcome: components["schemas"]["AccessoryOutcome"];
+            readonly quantity: number;
+            /** @description The name of the user who recorded it. */
+            readonly returnedBy: string | null;
+            /** Format: date */
+            readonly returnedOn: string;
+        };
         readonly AccessoryReturn: {
             /** @description Required when damaged or lost (AST-005). */
             readonly note?: string | null;
             readonly outcome: components["schemas"]["AccessoryOutcome"];
+            /** @description How many came back (Z-37e; KL-145). Fewer than the person holds records a part and leaves the rest with them; left out, or all they hold, closes the issue. More is 422 /quantity more_than_held. */
+            readonly quantity?: number;
             /**
              * Format: date
              * @description From the issue date to today.
@@ -14179,6 +14195,7 @@ export type components = {
                 readonly id: string;
                 readonly name: string;
             };
+            /** @description How many they hold now (fewer than issued after a part return, Z-37e). */
             readonly quantity: number;
         };
         readonly MyAccessoryList: {
@@ -19275,12 +19292,14 @@ export interface operations {
                      *             "displayName": "Asha A"
                      *           },
                      *           "quantity": 1,
+                     *           "held": 1,
                      *           "issuedOn": "2026-12-01",
                      *           "issuedBy": "Ivan IT",
                      *           "returnedOn": null,
                      *           "outcome": null,
                      *           "note": null,
-                     *           "returnedBy": null
+                     *           "returnedBy": null,
+                     *           "partReturns": []
                      *         }
                      *       ]
                      *     }
@@ -19351,12 +19370,14 @@ export interface operations {
                      *             "displayName": "Asha A"
                      *           },
                      *           "quantity": 1,
+                     *           "held": 1,
                      *           "issuedOn": "2026-12-01",
                      *           "issuedBy": "Ivan IT",
                      *           "returnedOn": null,
                      *           "outcome": null,
                      *           "note": null,
-                     *           "returnedBy": null
+                     *           "returnedBy": null,
+                     *           "partReturns": []
                      *         }
                      *       ]
                      *     }
@@ -19430,12 +19451,14 @@ export interface operations {
                      *             "displayName": "Asha A"
                      *           },
                      *           "quantity": 1,
+                     *           "held": 1,
                      *           "issuedOn": "2026-12-01",
                      *           "issuedBy": "Ivan IT",
                      *           "returnedOn": null,
                      *           "outcome": null,
                      *           "note": null,
-                     *           "returnedBy": null
+                     *           "returnedBy": null,
+                     *           "partReturns": []
                      *         }
                      *       ]
                      *     }
@@ -19504,12 +19527,14 @@ export interface operations {
                      *             "displayName": "Asha A"
                      *           },
                      *           "quantity": 1,
+                     *           "held": 1,
                      *           "issuedOn": "2026-12-01",
                      *           "issuedBy": "Ivan IT",
                      *           "returnedOn": null,
                      *           "outcome": null,
                      *           "note": null,
-                     *           "returnedBy": null
+                     *           "returnedBy": null,
+                     *           "partReturns": []
                      *         }
                      *       ]
                      *     }

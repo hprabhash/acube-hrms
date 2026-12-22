@@ -3130,12 +3130,14 @@ Object.assign(LISTS, {
     notes: "Bought in a box of 20, November 2026", version: '"7"',
     assignments: [
       { id: "0198b000-0000-7000-8000-00000000f101", employee: { id: id(5), employeeCode: "ATS-000005", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
-        quantity: 2, issuedOn: "2026-12-01", issuedBy: "Karthik Raman", returnedOn: null, outcome: null, note: null, returnedBy: null },
+        // Z-37e: one of three came back early; two are still held.
+        quantity: 3, held: 2, issuedOn: "2026-12-01", issuedBy: "Karthik Raman", returnedOn: null, outcome: null, note: null, returnedBy: null,
+        partReturns: [{ quantity: 1, returnedOn: "2026-12-08", outcome: "returned", note: null, returnedBy: "Karthik Raman" }] },
       { id: "0198b000-0000-7000-8000-00000000f102", employee: { id: id(6), employeeCode: "ATS-000006", displayName: "Asha Rao" },
-        quantity: 1, issuedOn: "2026-11-10", issuedBy: "Karthik Raman", returnedOn: null, outcome: null, note: null, returnedBy: null },
+        quantity: 1, held: 1, issuedOn: "2026-11-10", issuedBy: "Karthik Raman", returnedOn: null, outcome: null, note: null, returnedBy: null, partReturns: [] },
       { id: "0198b000-0000-7000-8000-00000000f103", employee: { id: id(6), employeeCode: "ATS-000006", displayName: "Asha Rao" },
-        quantity: 1, issuedOn: "2026-10-02", issuedBy: "Karthik Raman", returnedOn: "2026-11-09", outcome: "lost",
-        note: "Left in a cab after the client visit; HR to decide case by case", returnedBy: "Karthik Raman" },
+        quantity: 1, held: 0, issuedOn: "2026-10-02", issuedBy: "Karthik Raman", returnedOn: "2026-11-09", outcome: "lost",
+        note: "Left in a cab after the client visit; HR to decide case by case", returnedBy: "Karthik Raman", partReturns: [] },
     ],
   },
   "/api/v1/me/accessories": {

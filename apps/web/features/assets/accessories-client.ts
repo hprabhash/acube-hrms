@@ -122,15 +122,26 @@ export function issueErrors(
   return e;
 }
 
-/** The return form's problems by field: loss and damage need a note (AST-005). */
+export const RETURN_DATE_RULE =
+  "The return date is from the issue date, or the last part returned, to today.";
+
+/** The return form's problems by field: loss and damage need a note (AST-005). `earliest` is the
+ * issue date, or the last part returned (Z-37e); `held` is how many the person still holds, and a
+ * count, when given, is 1 to that. */
 export function returnErrors(
-  f: { returnedOn: string; outcome: AccessoryOutcome; note: string },
-  issuedOn: string,
+  f: { returnedOn: string; outcome: AccessoryOutcome; note: string; quantity?: string },
+  earliest: string,
   today: string,
+  held?: number,
 ): Record<string, string> {
   const e: Record<string, string> = {};
-  if (!f.returnedOn || f.returnedOn > today || f.returnedOn < issuedOn)
-    e.returnedOn = "The return date is from the issue date to today.";
+  if (!f.returnedOn || f.returnedOn > today || f.returnedOn < earliest)
+    e.returnedOn = RETURN_DATE_RULE;
+  if (f.quantity !== undefined && held !== undefined) {
+    const q = whole(f.quantity);
+    if (!Number.isInteger(q) || q < 1 || q > held)
+      e.quantity = `They hold ${held}; record 1 to ${held}.`;
+  }
   if (f.outcome !== "returned" && !f.note.trim())
     e.note = "Say what happened: loss or damage is recorded with a note.";
   return e;

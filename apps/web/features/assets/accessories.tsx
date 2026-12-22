@@ -48,6 +48,7 @@ import {
   replaceAccessory,
   returnAccessory,
   returnErrors,
+  RETURN_DATE_RULE,
   saveAccessorySettings,
   settingsDraftOf,
   settingsErrors,
@@ -522,7 +523,9 @@ export function AccessoryPage({
                       </div>
                     </td>
                     <td className={cn(tdClass, "text-right tabular-nums")}>
-                      {x.quantity}
+                      {!x.returnedOn && x.held < x.quantity
+                        ? `${x.held} of ${x.quantity}`
+                        : x.quantity}
                     </td>
                     <td className={tdClass}>
                       {longDay(x.issuedOn)}
@@ -533,6 +536,25 @@ export function AccessoryPage({
                       )}
                     </td>
                     <td className={cn(tdClass, "max-w-[280px]")}>
+                      {x.partReturns.length > 0 && (
+                        <ul aria-label="Returned in parts" className="mb-1 grid gap-1">
+                          {x.partReturns.map((p, i) => (
+                            <li key={i} className="text-[12px] text-ac-muted">
+                              <span className="text-ac-fg">
+                                {p.quantity}{" "}
+                                {OUTCOME_WORDS[p.outcome].toLowerCase()} on{" "}
+                                {longDay(p.returnedOn)}
+                              </span>
+                              {p.returnedBy && ` · by ${p.returnedBy}`}
+                              {p.note && (
+                                <span className="block break-words">
+                                  {p.note}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                       {x.returnedOn && x.outcome ? (
                         <>
                           {longDay(x.returnedOn)}
@@ -556,7 +578,7 @@ export function AccessoryPage({
                           <button
                             type="button"
                             className={buttonClass}
-                            aria-label={`Record return of ${x.quantity} from ${x.employee.displayName}`}
+                            aria-label={`Record return of ${x.held} from ${x.employee.displayName}`}
                             onClick={() => setDialog({ back: x })}
                           >
                             Record return
@@ -596,13 +618,21 @@ export function AccessoryPage({
           assignment={dialog.back}
           today={today}
           onClose={() => setDialog(null)}
-          onDone={(o) =>
+          onDone={(o, n) => {
+            const who = dialog.back.employee.displayName;
+            const left = dialog.back.held - n;
+            if (left > 0)
+              return done(
+                o === "returned"
+                  ? `Recorded ${n} back from ${who}: back in stock. They still hold ${left}.`
+                  : `Recorded ${n} as ${OUTCOME_WORDS[o].toLowerCase()} for ${who}, with your note. They still hold ${left}.`,
+              );
             done(
               o === "returned"
-                ? `Recorded the return from ${dialog.back.employee.displayName}: back in stock.`
-                : `Recorded as ${OUTCOME_WORDS[o].toLowerCase()} for ${dialog.back.employee.displayName}, with your note.`,
-            )
-          }
+                ? `Recorded the return from ${who}: back in stock.`
+                : `Recorded as ${OUTCOME_WORDS[o].toLowerCase()} for ${who}, with your note.`,
+            );
+          }}
         />
       )}
     </div>
@@ -732,36 +762,48 @@ function ReturnDialog({
   assignment: AccessoryAssignment;
   today: string;
   onClose: () => void;
-  onDone: (o: AccessoryOutcome) => void;
+  onDone: (o: AccessoryOutcome, n: number) => void;
 }) {
+  const held = assignment.held;
+  // Z-37e: the earliest return date is the issue's, or its last part's.
+  const earliest = assignment.partReturns.reduce(
+    (d, p) => (p.returnedOn > d ? p.returnedOn : d),
+    assignment.issuedOn,
+  );
   const [f, setF] = useState<{
     returnedOn: string;
     outcome: AccessoryOutcome;
     note: string;
-  }>({ returnedOn: today, outcome: "returned", note: "" });
+    quantity: string;
+  }>({ returnedOn: today, outcome: "returned", note: "", quantity: String(held) });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit() {
-    const e = returnErrors(f, assignment.issuedOn, today);
+    const e = returnErrors(f, earliest, today, held);
     setErrors(e);
     setProblem(null);
     if (Object.keys(e).length) return;
+    const n = Number(f.quantity.trim());
     setBusy(true);
+    // A count is sent only for a part: all they hold closes the issue as before.
     const r = await returnAccessory(api, assignment.id, {
       returnedOn: f.returnedOn,
       outcome: f.outcome,
       note: f.note.trim() || null,
+      ...(n < held ? { quantity: n } : {}),
     });
     setBusy(false);
     if (r.kind === "signed_out") return goToSignIn();
-    if (r.kind === "ok") return onDone(f.outcome);
+    if (r.kind === "ok") return onDone(f.outcome, n);
     if (r.kind === "invalid")
       return setErrors(
         r.fields.note
           ? { note: "Say what happened: loss or damage is recorded with a note." }
-          : { returnedOn: "The return date is from the issue date to today." },
+          : r.fields.quantity
+            ? { quantity: `They hold ${held}; record 1 to ${held}.` }
+            : { returnedOn: RETURN_DATE_RULE },
       );
     setProblem(
       r.kind === "conflict"
@@ -775,7 +817,7 @@ function ReturnDialog({
       open
       onOpenChange={(o) => !o && onClose()}
       title={`Record the return of ${item.name}`}
-      description={`${assignment.quantity} held by ${assignment.employee.displayName} since ${longDay(assignment.issuedOn)}. ${NO_LOSS_RECOVERY}`}
+      description={`${held < assignment.quantity ? `${held} of ${assignment.quantity} still` : assignment.quantity} held by ${assignment.employee.displayName} since ${longDay(assignment.issuedOn)}. ${NO_LOSS_RECOVERY}`}
       submitLabel="Record return"
       busy={busy}
       problem={problem}
@@ -791,6 +833,20 @@ function ReturnDialog({
           error={errors.returnedOn}
           onChange={(e) => setF((x) => ({ ...x, returnedOn: e.target.value }))}
         />
+        {held > 1 && (
+          <TextField
+            label="How many came back"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={held}
+            value={f.quantity}
+            required
+            hint={`Enter fewer than ${held} to leave the rest with them`}
+            error={errors.quantity}
+            onChange={(e) => setF((x) => ({ ...x, quantity: e.target.value }))}
+          />
+        )}
         <SelectField
           label="What came back"
           value={f.outcome}

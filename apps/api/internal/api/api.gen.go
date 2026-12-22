@@ -5958,15 +5958,23 @@ type Accessory struct {
 // AccessoryAssignment defines model for AccessoryAssignment.
 type AccessoryAssignment struct {
 	// Employee A reference to an employee, with display fields only.
-	Employee PersonRef          `json:"employee"`
-	Id       openapi_types.UUID `json:"id"`
+	Employee PersonRef `json:"employee"`
+
+	// Held How many the person still holds (Z-37e); 0 once the issue is closed.
+	Held int                `json:"held"`
+	Id   openapi_types.UUID `json:"id"`
 
 	// IssuedBy The name of the user who issued it.
 	IssuedBy *string            `json:"issuedBy"`
 	IssuedOn openapi_types.Date `json:"issuedOn"`
 	Note     *string            `json:"note"`
 	Outcome  *AccessoryOutcome  `json:"outcome"`
-	Quantity int                `json:"quantity"`
+
+	// PartReturns Parts that came back, were damaged or lost before the issue closed (Z-37e), oldest first.
+	PartReturns []AccessoryPartReturn `json:"partReturns"`
+
+	// Quantity How many were issued.
+	Quantity int `json:"quantity"`
 
 	// ReturnedBy The name of the user who recorded the return.
 	ReturnedBy *string             `json:"returnedBy"`
@@ -6042,6 +6050,19 @@ type AccessoryList struct {
 // AccessoryOutcome returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
 type AccessoryOutcome string
 
+// AccessoryPartReturn defines model for AccessoryPartReturn.
+type AccessoryPartReturn struct {
+	Note *string `json:"note"`
+
+	// Outcome returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
+	Outcome  AccessoryOutcome `json:"outcome"`
+	Quantity int              `json:"quantity"`
+
+	// ReturnedBy The name of the user who recorded it.
+	ReturnedBy *string            `json:"returnedBy"`
+	ReturnedOn openapi_types.Date `json:"returnedOn"`
+}
+
 // AccessoryReturn defines model for AccessoryReturn.
 type AccessoryReturn struct {
 	// Note Required when damaged or lost (AST-005).
@@ -6049,6 +6070,9 @@ type AccessoryReturn struct {
 
 	// Outcome returned puts the quantity back in stock; damaged and lost do not, and need a note. Never a deduction.
 	Outcome AccessoryOutcome `json:"outcome"`
+
+	// Quantity How many came back (Z-37e; KL-145). Fewer than the person holds records a part and leaves the rest with them; left out, or all they hold, closes the issue. More is 422 /quantity more_than_held.
+	Quantity *int `json:"quantity,omitempty"`
 
 	// ReturnedOn From the issue date to today.
 	ReturnedOn openapi_types.Date `json:"returnedOn"`
@@ -11214,6 +11238,8 @@ type MyAccessory struct {
 		Id       openapi_types.UUID `json:"id"`
 		Name     string             `json:"name"`
 	} `json:"item"`
+
+	// Quantity How many they hold now (fewer than issued after a part return, Z-37e).
 	Quantity int `json:"quantity"`
 }
 
