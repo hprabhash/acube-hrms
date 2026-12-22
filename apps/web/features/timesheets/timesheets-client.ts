@@ -89,6 +89,33 @@ export const submitWeek = (api: ApiClient, weekStart: string) =>
       params: { path: { weekStart } },
     }),
   );
+/** Z-34a (D-23 (3)): the employee withdraws a submitted week until the approver acts. */
+export const withdrawWeek = (api: ApiClient, weekStart: string) =>
+  call<TimesheetWeek>(() =>
+    api.POST("/me/timesheets/{weekStart}/withdraw", {
+      params: { path: { weekStart } },
+    }),
+  );
+export type TimesheetQuery = Schemas["TimesheetQuery"];
+export type ProjectTimesheetEntries = Schemas["ProjectTimesheetEntryList"];
+/** Z-34a (D-23 (1)): the project manager queries an entry of their project. */
+export const queryEntry = (api: ApiClient, entryId: string, note: string) =>
+  call<TimesheetQuery>(() =>
+    api.POST("/timesheets/entries/{entryId}/query", {
+      params: { path: { entryId } },
+      body: { note },
+    }),
+  );
+/** Z-34a (D-23 (1)): every entry booked to a project, for its manager or HR. */
+export const projectEntries = (api: ApiClient, projectId: string, from: string, to: string) =>
+  call<ProjectTimesheetEntries>(() =>
+    api.GET("/projects/{projectId}/timesheet-entries", {
+      params: { path: { projectId }, query: { from, to } },
+    }),
+  );
+/** Z-34c (D-23 (5), D-08): a range's hours as a private CSV export file. */
+export const exportHours = (api: ApiClient, body: Schemas["TimesheetHoursExportRequest"]) =>
+  call<Schemas["SavedReportExport"]>(() => api.POST("/timesheets/exports", { body }));
 export type WeekQuery = {
   team?: boolean;
   status?: TimesheetStatus;

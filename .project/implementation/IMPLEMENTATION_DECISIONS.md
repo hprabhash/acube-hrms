@@ -8005,3 +8005,46 @@ This is owner decision D-22 (devices part). Migration 00184, db test 203, TestDe
   - whether a model's firmware accepts a path in the server address;
   - whether the device's clock and status fields need more than this base reads;
   - whether its "in" and "out" keys should decide the direction instead of alternation.
+
+## IMP-315: Z-34a, withdraw a submitted week; project managers see and query hours; DECIDED
+
+This is owner decision D-23 (1) and (3). Migration 00185, db test 204, TestTimesheetWithdrawQuery.
+
+- **Withdraw (D-23 (3)).**
+  - The employee withdraws their own submitted week while no approver has acted on it (app.withdraw_timesheet_week).
+  - Its approval request is cancelled and the week returns to draft. The approver is told in the app (timesheet.withdrawn, no email), and the week leaves their inbox.
+  - The week shows canWithdraw. A week not submitted is 409 not_submitted; one an approver acted on is 409 decided.
+  - The week guard allows submitted to draft only with the request already cancelled.
+- **Project managers (D-23 (1)).**
+  - The manager of a project (projects.manager_employee_id) sees every entry booked to it, in any week status, a month at a time (at most 93 days), on the project page (app.project_timesheet_entries). An all-branch timesheets.view holder sees any project's; anyone else gets an empty list.
+  - They query an entry with a note (3 to 1,000 characters). The employee sees it on the week and is told in the app and by email (timesheet.queried).
+  - A submitted week goes back to the employee in draft, with its request cancelled; a draft or returned week only gets the note.
+  - Project managers approve nothing: their own entry is 409 own_entry, and an approved week is 409 approved (the reporting manager reopens it).
+  - The questions are kept append-only in timesheet_queries, readable by the employee, whoever asked, their managers and timesheet viewers.
+- **Hour rules (D-23 (2)).** Confirmed as built: at most 12 hours a day, a note on a day over the note threshold, no separate extra-hours approval. KL-135 is resolved, and the Timesheet weeks page no longer says the 8-hour rule is waiting.
+
+## IMP-316: Z-34b, a permission for the timesheet settings; DECIDED
+
+This is owner decision D-23 (4), and it resolves KL-134. Migration 00186, db test 205.
+
+- **The permission.** timesheets.settings.manage ("Manage timesheet settings") is a tenant code an org admin may assign and use in custom roles.
+- **Defaults.** Organization admin and HR hold it by default.
+- **What it replaces.** It replaces the earlier rule (all-branch organization.settings.manage or leave.manage) in:
+  - the settings API (needSettings);
+  - the row policy on timesheet_settings;
+  - the menu and the page.
+- **Policy settings.** It owns the timesheets policy area, so HR now sees that area on Policy settings. Locking and unlocking stay with org admins.
+- **Changed tests.** The tests' HR and admin users gained the code with the rule. A user with only leave.manage or organization.settings.manage is now refused, and a test checks it.
+
+## IMP-317: Z-34c, timesheet hours export; DECIDED
+
+This is owner decisions D-23 (5) and D-08. Migration 00187, db test 206, TestTimesheetExport.
+
+- **The permission.** Its own permission, timesheets.export, held by HR and the Project manager role by default. The org admin may assign it, and timesheets.view never implies it.
+- **The file.** A CSV made in the request, with one row per entry from a date range of at most 93 days. The columns are:
+  - person, date, project, client and Jira reference;
+  - title, estimated and actual hours, note and week status.
+- **Whose entries.** Without a project, the people the caller's timesheets.view grant covers. With one, every entry booked to it, for its manager or an all-branch timesheets.view holder.
+- **The export rules.** It is kept through app.record_export (kind timesheet_hours) under the D-08 limits: one running export per company, the daily starts, the row cap, the 5-minute link, and deletion after 24 hours.
+- **Audit.** Audited as timesheet.hours_exported with the dates, the project and the row count, never the content.
+- **Where.** On Timesheet weeks (a month) and on a project's Hours booked section (the shown month).

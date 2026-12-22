@@ -13,4 +13,10 @@ func (x problem) VisitDeleteTimesheetEntryResponse(w http.ResponseWriter) error 
 func (x problem) VisitCopyPreviousTimesheetWeekResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
-func (x problem) VisitSubmitTimesheetWeekResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSubmitTimesheetWeekResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitWithdrawTimesheetWeekResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitQueryTimesheetEntryResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListProjectTimesheetEntriesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitExportTimesheetHoursResponse(w http.ResponseWriter) error { return x.Write(w) }

@@ -206,7 +206,8 @@ func reopenedView(ctx context.Context, tx db.Tx, w api.TimesheetWeek, emp openap
 // ---- Settings ----
 
 func needSettings(ctx context.Context, tx db.Tx) error {
-	return module.NeedAllBranches(ctx, tx, "organization.settings.manage", "leave.manage")
+	// Z-34b (owner decision D-23 (4)): its own permission, org admins and HR by default.
+	return module.NeedAllBranches(ctx, tx, "timesheets.settings.manage")
 }
 
 func readSettings(ctx context.Context, tx db.Tx) (api.TimesheetSettings, time.Time, error) {

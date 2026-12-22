@@ -19,7 +19,7 @@ GROUPS = [
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts user_status_changes idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_aadhaar aadhaar_settings employee_pt_exemptions employee_statutory_numbers files file_object_purges employee_documents employee_change_requests employee_family_members employee_nominations employee_nomination_filings"),
-    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_settings timesheet_reminders"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
     ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments"),
@@ -56,7 +56,7 @@ _PERSONAL = (
     "notification_deliveries email_test_sends notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts user_status_changes second_admin_requests role_change_requests role_grant_requests "
-    "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
+    "attendance_punches attendance_corrections attendance_flags attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_reminders leave_requests leave_adjustments comp_off_requests "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody accessory_assignments approval_requests approval_steps approval_delegations approval_step_events project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items former_employee_access "
     "organization_legal_details policy_acknowledgements policy_reminders tax_proof_reminders employee_family_members employee_nominations employee_nomination_filings"

@@ -24,6 +24,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ projec
             canAssign={can("projects.assignments.manage")}
             canViewRates={can("projects.billing.view")}
             canSetRates={can("projects.billing.manage")}
+            canExportHours={can("timesheets.export")}
           />
         ) : (
           <NoAccess what="projects" />

@@ -61,8 +61,15 @@ describe("buildMenu", () => {
     expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("integrations");
   });
   it("shows Policy settings to all-branch holders of a settings permission (IMP-152)", () => {
-    // IMP-159: Admin › Approvals follows Policy settings for an org admin; IMP-161: then Timesheet settings.
+    // IMP-159: Admin › Approvals follows Policy settings for an org admin. Timesheet settings
+    // (IMP-161) follows for a holder of timesheets.settings.manage: since Z-34b (D-23 (4)) its own
+    // permission, which org admins hold by default, so organization.settings.manage alone no longer
+    // shows it (the rule changed; this list was updated with it).
     expect(shape(["organization.settings.manage"])).toContainEqual([
+      "administration",
+      ["integrations", "policy-settings", "approval-settings"],
+    ]);
+    expect(shape(["organization.settings.manage", "timesheets.settings.manage"])).toContainEqual([
       "administration",
       ["integrations", "policy-settings", "approval-settings", "timesheet-settings"],
     ]);
@@ -81,8 +88,12 @@ describe("buildMenu", () => {
     expect(ALL_ROUTES.has("/admin/approvals")).toBe(true);
     const branchHr = { code: "leave.manage", scope: "branch", branchIds: ["b1"] } as Grant;
     expect(buildMenu([branchHr], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("approval-settings");
-    // IMP-161: Timesheet settings likewise, for an org admin or all-branch HR, never branch HR.
-    expect(shape(["leave.manage"]).find(([s]) => s === "administration")?.[1]).toContain("timesheet-settings");
+    // Z-34b (D-23 (4)): Timesheet settings for an all-branch holder of timesheets.settings.manage
+    // (org admins and HR by default), never through leave.manage any more, never branch-scoped.
+    expect(shape(["leave.manage"]).find(([s]) => s === "administration")?.[1]).not.toContain("timesheet-settings");
+    expect(shape(["timesheets.settings.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings", "timesheet-settings"]);
+    const branchTs = { code: "timesheets.settings.manage", scope: "branch", branchIds: ["b1"] } as Grant;
+    expect(buildMenu([branchTs], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("timesheet-settings");
     expect(items.find((i) => i.id === "timesheet-settings")).toMatchObject({ label: "Timesheet settings", href: "/timesheets/settings" });
     expect(ALL_ROUTES.has("/timesheets/settings")).toBe(true);
     expect(buildMenu([branchHr], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("timesheet-settings");

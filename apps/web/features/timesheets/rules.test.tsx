@@ -54,6 +54,9 @@ const week = (over: Record<string, unknown> = {}) => ({
   overdue: false,
   reopened: null,
   canReopen: false,
+  // Z-34a (D-23 (1), (3)): required since the withdraw and query unit.
+  canWithdraw: false,
+  queries: [],
   entries: [entry("x1")],
   ...over,
 });

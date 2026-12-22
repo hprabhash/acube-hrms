@@ -63,13 +63,16 @@ type ruledWeek struct {
 // ist is the fixtures' company zone, Asia/Kolkata.
 var ist = time.FixedZone("IST", 5*3600+1800)
 
-// rulesSetup adds an org admin and HR (all-branch leave.manage) to the timesheet setup.
+// rulesSetup adds an org admin and HR to the timesheet setup. Since Z-34b (owner decision D-23
+// (4)) both hold timesheets.settings.manage, as their system roles do by default; before it, the
+// settings followed organization.settings.manage or all-branch leave.manage (the rule changed, and
+// this setup with it).
 func rulesSetup(t *testing.T) (e *apitest.Env, adm, hr, m, a apitest.Session) {
 	e, _, m, a = setup(t)
 	admin := e.User(apitest.TenantA, "admin@tenant-a.example", "Arun Admin")
-	e.Grant(admin, "organization.settings.manage", "organization.settings.view")
+	e.Grant(admin, "organization.settings.manage", "organization.settings.view", "timesheets.settings.manage")
 	h := e.User(apitest.TenantA, "hrlead@tenant-a.example", "Hema HR")
-	e.Grant(h, "leave.manage", "leave.view")
+	e.Grant(h, "leave.manage", "leave.view", "timesheets.settings.manage")
 	return e, e.SignIn("admin@tenant-a.example"), e.SignIn("hrlead@tenant-a.example"), m, a
 }
 
@@ -136,6 +139,10 @@ func TestTimesheetSettings(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/timesheet-settings", m, nil), 403, "an approver does not own the settings")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/timesheet-settings", a, nil), 403, "nor an employee")
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/timesheet-settings", a, putBody(s), "If-Match", s.Version), 403, "employee")
+	// Z-34b (D-23 (4)): the settings follow their own permission only.
+	other := e.User(apitest.TenantA, "leaveonly@tenant-a.example", "Leave only")
+	e.Grant(other, "leave.manage", "organization.settings.manage")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/timesheet-settings", e.SignIn("leaveonly@tenant-a.example"), nil), 403, "leave.manage or organization.settings.manage alone")
 	for _, c := range []struct {
 		edit  func(*tsSettings)
 		field string

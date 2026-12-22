@@ -29,8 +29,12 @@ INSERT INTO roles (id, tenant_id, key, name, is_system, requires_two_step) VALUE
   ('00000000-0000-7000-8000-0000000099d2', :A, 'tr_admin_test', 'Timesheet rules admin test', false, false),
   ('00000000-0000-7000-8000-0000000099d3', :A, 'tr_view_test', 'Timesheet rules viewer test', false, false);
 INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  -- Since 00186 (Z-34b, D-23 (4)) the settings follow timesheets.settings.manage, which HR and org
+  -- admins hold by default; these test roles gained it with the rule.
   (:A, '00000000-0000-7000-8000-0000000099d1', 'leave.manage', 'use'),
+  (:A, '00000000-0000-7000-8000-0000000099d1', 'timesheets.settings.manage', 'use'),
   (:A, '00000000-0000-7000-8000-0000000099d2', 'organization.settings.manage', 'use'),
+  (:A, '00000000-0000-7000-8000-0000000099d2', 'timesheets.settings.manage', 'use'),
   (:A, '00000000-0000-7000-8000-0000000099d3', 'timesheets.view', 'use');
 INSERT INTO user_roles (id, tenant_id, user_id, role_id, all_branches, granted_by) VALUES
   ('00000000-0000-7000-8000-0000000099f1', :A, :uHr, '00000000-0000-7000-8000-0000000099d1', true, :uHr),
@@ -124,7 +128,7 @@ SELECT pg_temp.assert_eq((SELECT deadline_weekday || ' ' || deadline_time || ' '
   '1 12:00:00 5 16:00:00 1 10:00:00 9.00 true false', 'the defaults: Monday 12:00, Friday 16:00, Monday 10:00, 9 hours, reopen on, Done % off');
 SELECT pg_temp.assert_eq((SELECT note_above_hours::text FROM timesheet_settings WHERE tenant_id = :B), '9.00', 'Tenant B has its own');
 SELECT pg_temp.assert_eq((SELECT owner_permission || ' ' || period_kind || ' ' || screen_path FROM app.policy_setting_areas WHERE key = 'timesheets'),
-  'organization.settings.manage timesheet_week /timesheets/settings', 'the timesheets area: org admin, by timesheet week');
+  'timesheets.settings.manage timesheet_week /timesheets/settings', 'the timesheets area: its own permission since 00186 (Z-34b), by timesheet week');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM policy_setting_versions WHERE tenant_id = :A AND area = 'timesheets' AND version = 1 AND effective_from IS NULL), 1::bigint,
   'a baseline version from the start');
 SELECT pg_temp.assert_eq((SELECT app.policy_closed_through_of(:A, 'timesheets') - app.company_today(:A) BETWEEN 0 AND 6

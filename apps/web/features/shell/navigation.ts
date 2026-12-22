@@ -618,6 +618,8 @@ export const MENU: MenuSection[] = [
           "onboarding.manage",
           "projects.master.manage",
           "assets.manage",
+          // Z-34b (D-23 (4)): owns the timesheets area.
+          "timesheets.settings.manage",
           "policies.manage",
           "appraisals.manage",
         ],
@@ -636,12 +638,13 @@ export const MENU: MenuSection[] = [
       },
       {
         // IMP-161: Timesheets › Settings, the deadline, reminders, daily note, reopening and Done %
-        // (owner decision 2026-12-16 item 15). An org admin or HR, all branches; the API checks again.
+        // (owner decision 2026-12-16 item 15). Z-34b (D-23 (4)): its own permission,
+        // timesheets.settings.manage (org admins and HR by default), all branches; the API checks again.
         id: "timesheet-settings",
         label: "Timesheet settings",
         href: "/timesheets/settings",
         icon: "CalendarClock",
-        anyOf: ["organization.settings.manage", "leave.manage"],
+        anyOf: ["timesheets.settings.manage"],
         allBranches: true,
       },
     ],

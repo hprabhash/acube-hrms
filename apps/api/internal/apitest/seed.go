@@ -418,9 +418,10 @@ func seedDemoPeople(e *Env) {
 }
 
 // OrgAdminCodes are the permissions of the organisation administrator the demo and the
-// browser journeys sign in as (structure, settings and holiday calendars).
+// browser journeys sign in as (structure, settings and holiday calendars), with the timesheet
+// settings the Organization admin role holds by default since Z-34b (D-23 (4)).
 var OrgAdminCodes = []string{"organization.structure.view", "organization.structure.manage", "organization.settings.view",
-	"organization.settings.manage", "holidays.calendar.manage", "holidays.view"}
+	"organization.settings.manage", "holidays.calendar.manage", "holidays.view", "timesheets.settings.manage"}
 
 // AccessAdminCodes are the users and roles permissions of the browser journeys' administrator,
 // with "Recover user accounts" (D-03), which the Organization admin role holds by default.
@@ -451,7 +452,7 @@ var AttendanceCodes = []string{"attendance.view", "attendance.manage"}
 
 // TimesheetCodes let the journeys' administrator and the demo's Asha read everyone's
 // timesheets (S12), for all branches.
-var TimesheetCodes = []string{"timesheets.view"}
+var TimesheetCodes = []string{"timesheets.view", "timesheets.export"} // the export since Z-34c (D-23 (5), D-08), as HR by default
 
 // AssetCodes let the journeys' administrator and the demo's Asha keep the asset inventory
 // (S13), for all branches.

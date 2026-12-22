@@ -22,6 +22,10 @@ test("my timesheet", async ({ page }, info) => {
   await expect(
     main.getByRole("region", { name: "Week summary" }),
   ).toContainText("Claims Portal");
+  // Z-34a (D-23 (1)): a project manager's question on the week.
+  await expect(
+    main.getByRole("list", { name: "Questions from project managers" }),
+  ).toContainText("Which ticket does Monday's three-hour review belong to?");
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-my-timesheet.png`,
@@ -74,6 +78,10 @@ test("HR's timesheet weeks", async ({ page }, info) => {
   await expect(
     page.getByRole("main").getByRole("table", { name: "Timesheet weeks" }),
   ).toContainText("Meenakshi Sundaram", { timeout: 15_000 });
+  // Z-34c (D-23 (5), D-08): the hours export, for holders of timesheets.export.
+  await expect(
+    page.getByRole("main").getByRole("region", { name: "Export hours" }),
+  ).toBeVisible();
   await expectClean(page);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-weeks.png`,

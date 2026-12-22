@@ -49,6 +49,7 @@ import {
   myWeeks,
   replaceEntry,
   submitWeek,
+  withdrawWeek,
   weekDays,
   weekLabel,
   weekdayShort,
@@ -121,6 +122,7 @@ export function MyTimesheet({
   const [deleting, setDeleting] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
 
   const go = (monday: string) => {
     setWs(monday);
@@ -227,6 +229,15 @@ export function MyTimesheet({
               </button>
             )}
           </div>
+          {w?.canWithdraw && (
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => setWithdrawing(true)}
+            >
+              Withdraw week
+            </button>
+          )}
           {w && canEdit && (
             <div className="flex flex-wrap gap-2">
               {w.entries.length === 0 && (
@@ -295,6 +306,27 @@ export function MyTimesheet({
             and submit the week again.
           </span>
         </p>
+      )}
+      {w && w.queries.length > 0 && (
+        <section
+          aria-labelledby="queries-h"
+          className="grid gap-2 rounded-lg border border-ac-warning/40 bg-ac-warning-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          <h3 id="queries-h" className="font-semibold">
+            Questions from project managers
+          </h3>
+          <ul aria-label="Questions from project managers" className="grid gap-1.5">
+            {w.queries.map((q) => (
+              <li key={q.id}>
+                <span className="text-ac-fg-2">
+                  {q.askedBy} on {q.project.name}
+                  {q.sentBack ? " (sent the week back)" : ""}:
+                </span>{" "}
+                {q.note}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {w && canEdit && w.reopened && (
         <p
@@ -623,6 +655,19 @@ export function MyTimesheet({
           }}
         />
       )}
+      {withdrawing && w && (
+        <WithdrawDialog
+          api={api}
+          week={w}
+          onClose={() => setWithdrawing(false)}
+          onDone={() => {
+            setWithdrawing(false);
+            setProblem(null);
+            setMessage("Week withdrawn. It is back in draft.");
+            reload();
+          }}
+        />
+      )}
       {confirming && w && (
         <SubmitDialog
           api={api}
@@ -639,6 +684,50 @@ export function MyTimesheet({
         />
       )}
     </div>
+  );
+}
+
+/** Z-34a (D-23 (3)): withdraw a submitted week while the approver has not acted. */
+function WithdrawDialog({
+  api,
+  week,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  week: TimesheetWeek;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    setBusy(true);
+    const r = await withdrawWeek(api, week.weekStart);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone();
+    setProblem(
+      r.kind === "conflict"
+        ? r.code === "decided"
+          ? "Your approver has already acted on this week, so it can't be withdrawn."
+          : "This week is not waiting for approval."
+        : failMessage(r),
+    );
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Withdraw this week?"
+      description={`It comes back to you in draft and leaves ${week.approver ?? "your approver"}'s queue. Submit it again when it is ready.`}
+      submitLabel="Withdraw"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      {null}
+    </FormDialog>
   );
 }
 

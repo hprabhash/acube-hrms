@@ -12324,6 +12324,8 @@ paths:
                 overdue: false
                 reopened: null
                 canReopen: false
+                canWithdraw: false
+                queries: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -12554,6 +12556,8 @@ paths:
                 overdue: false
                 reopened: null
                 canReopen: false
+                canWithdraw: false
+                queries: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -12643,12 +12647,300 @@ paths:
                 overdue: false
                 reopened: null
                 canReopen: false
+                canWithdraw: false
+                queries: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheets/{weekStart}/withdraw:
+    parameters:
+      - name: weekStart
+        in: path
+        required: true
+        description: The Monday that starts the week; another day is a 422.
+        schema:
+          type: string
+          format: date
+    post:
+      operationId: withdrawTimesheetWeek
+      tags:
+        - Timesheets
+      summary: Withdraw a submitted week
+      description: "Z-34a (owner decision D-23 (3)): returns the caller's submitted week to draft while no approver has acted on it; its approval request is cancelled and the approver is told in the app. A week not submitted is 409 not_submitted; one an approver acted on is 409 decided."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.week_withdrawn
+      responses:
+        "200":
+          description: The week, back in draft.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeek"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                weekStart: "2026-11-30"
+                status: draft
+                approvalRequestId: null
+                decisionComment: null
+                submittedAt: null
+                updatedAt: "2026-12-01T08:01:00Z"
+                approver: Priya Venkatesh
+                dailyLimitHours: 12
+                entries:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    workDate: "2026-12-01"
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    jiraRef: KRT-1051
+                    title: Fix GST rounding on split-tender payments
+                    estimatedHours: 3
+                    actualHours: 3.5
+                    note: null
+                    donePercent: null
+                rules:
+                  version: 1
+                  deadlineAt: "2026-12-07T06:30:00Z"
+                  noteAboveHours: 9
+                  donePercentEnabled: false
+                  reopenEnabled: true
+                late: null
+                overdue: false
+                reopened: null
+                canReopen: false
+                canWithdraw: false
+                queries: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /timesheets/entries/{entryId}/query:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: queryTimesheetEntry
+      tags:
+        - Timesheets
+      summary: Query an entry of your project
+      description: "Z-34a (owner decision D-23 (1)): the manager of the entry's project asks about it with a note the employee sees (in the app and by email). A submitted week goes back to the employee in draft, its approval request cancelled; a draft or returned week only gets the note. Project managers approve nothing. Their own entry is 409 own_entry; an approved week is 409 approved; an entry of a project they do not manage is 404."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The manager of the entry's project only; otherwise 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.entry_queried
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetQueryCreate"
+            example:
+              note: Which ticket does the Monday review belong to?
+      responses:
+        "200":
+          description: The question.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetQuery"
+              example:
+                id: 00000000-0000-7000-8000-000000000e81
+                entryId: 00000000-0000-7000-8000-0000000000f8
+                project:
+                  id: 00000000-0000-7000-8000-0000000000a8
+                  code: P1
+                  name: POS Modernisation
+                note: Which ticket does the Monday review belong to?
+                askedBy: Priya Venkatesh
+                at: "2026-12-05T13:00:00Z"
+                sentBack: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /timesheets/exports:
+    post:
+      operationId: exportTimesheetHours
+      tags:
+        - Timesheets
+      summary: Export timesheet hours as CSV
+      description: "Z-34c (owner decisions D-23 (5), D-08): one row per entry from from to to (at most 93 days; 422 otherwise): the person, the date, the project and client, the Jira reference, the title, estimated and actual hours, the note and the week's status. Without projectId, the entries of the people the caller's timesheets.view grant covers; with it, every entry booked to that project, for its manager or an all-branch timesheets.view holder. Kept as a private CSV export file of the caller's: it needs timesheets.export (HR and project managers by default); it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows is refused (422, field error too_many_rows); nothing to export is 422 empty. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the dates, the project and the row count, never the content."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: timesheets.export
+        scopes:
+          - own
+          - team
+          - branch
+          - all
+        resourceCheck: The people the caller's timesheets.view grant covers, or with projectId the project's manager or an all-branch timesheets.view holder.
+      x-acube-rate-limit: export
+      x-acube-sensitivity: personal
+      x-acube-audit: timesheet.hours_exported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetHoursExportRequest"
+            example:
+              from: "2026-11-01"
+              to: "2026-11-30"
+              projectId: 00000000-0000-7000-8000-0000000000a8
+      responses:
+        "200":
+          description: The export, ready to download.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SavedReportExport"
+              example:
+                exportId: 00000000-0000-7000-8000-0000000000cf
+                fileId: 00000000-0000-7000-8000-0000000000d3
+                fileName: timesheet-hours-2026-11-01-to-2026-11-30.csv
+                rows: 212
+                expiresAt: "2026-12-21T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /projects/{projectId}/timesheet-entries:
+    parameters:
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listProjectTimesheetEntries
+      tags:
+        - Timesheets
+      summary: Hours booked to a project
+      description: "Z-34a (owner decision D-23 (1)): every entry booked to the project between from and to (at most 93 days; 422 otherwise), in any week status, for the project's manager or an all-branch timesheets.view holder. Anyone else gets an empty list, not an error; a project the company does not have is 404."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - all
+        resourceCheck: The project's manager, or an all-branch timesheets.view holder; otherwise an empty list.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The entries, by date then employee code.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectTimesheetEntryList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    workDate: "2026-12-01"
+                    title: Fix GST rounding on split-tender payments
+                    jiraRef: KRT-1051
+                    actualHours: 3.5
+                    note: null
+                    weekId: 00000000-0000-7000-8000-0000000000f9
+                    weekStatus: submitted
+                    canQuery: true
+                totalHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
         "429":
@@ -12904,6 +13196,8 @@ paths:
                 overdue: false
                 reopened: null
                 canReopen: false
+                canWithdraw: false
+                queries: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -13000,6 +13294,8 @@ paths:
                   by: Priya Venkatesh
                   reason: Monday belongs to the Claims project
                 canReopen: false
+                canWithdraw: false
+                queries: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -13022,10 +13318,10 @@ paths:
       summary: Timesheet deadline and rules
       description: The deadline (a day of the following week and a time), the two reminders, the daily note threshold, whether approvers may reopen approved weeks and whether entries show Done % (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001 provisional defaults), with the source of the values in force and the Monday from which a change applies.
       x-acube-authorization:
-        permission: organization.settings.manage
+        permission: timesheets.settings.manage
         scopes:
           - all
-        resourceCheck: Company-wide settings for an org admin or HR (all-branch organization.settings.manage or leave.manage); a branch-limited grant is refused (403).
+        resourceCheck: "Company-wide settings for an all-branch holder of timesheets.settings.manage (Z-34b, owner decision D-23 (4): Organization admin and HR by default); a branch-limited grant is refused (403)."
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: internal
       x-acube-audit: none
@@ -13074,10 +13370,10 @@ paths:
         - session: []
           csrfToken: []
       x-acube-authorization:
-        permission: organization.settings.manage
+        permission: timesheets.settings.manage
         scopes:
           - all
-        resourceCheck: Company-wide settings for an org admin or HR (all-branch organization.settings.manage or leave.manage); a branch-limited grant is refused (403).
+        resourceCheck: "Company-wide settings for an all-branch holder of timesheets.settings.manage (Z-34b, owner decision D-23 (4): Organization admin and HR by default); a branch-limited grant is refused (403)."
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: internal
       x-acube-audit: timesheet.settings_updated
@@ -46468,6 +46764,38 @@ components:
           description: Who reopened it, by display name.
         reason:
           type: string
+    TimesheetQuery:
+      type: object
+      description: Z-34a (D-23 (1)). A project manager's question on a timesheet entry of their project.
+      required:
+        - id
+        - entryId
+        - project
+        - note
+        - askedBy
+        - at
+        - sentBack
+      properties:
+        id:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+          description: The entry asked about; it may since have been deleted.
+        project:
+          $ref: "#/components/schemas/NamedRef"
+        note:
+          type: string
+        askedBy:
+          type: string
+          description: Who asked, by display name.
+        at:
+          type: string
+          format: date-time
+        sentBack:
+          type: boolean
+          description: Whether the question returned the submitted week to the employee.
     TimesheetWeek:
       type: object
       required:
@@ -46487,6 +46815,8 @@ components:
         - overdue
         - reopened
         - canReopen
+        - canWithdraw
+        - queries
       properties:
         id:
           type:
@@ -46550,6 +46880,14 @@ components:
         canReopen:
           type: boolean
           description: Whether the caller may reopen the week now (its approver, an approved week, reopening on).
+        canWithdraw:
+          type: boolean
+          description: Z-34a (D-23 (3)). Whether the caller may withdraw the week now (their own submitted week, no approver has acted).
+        queries:
+          type: array
+          description: Z-34a (D-23 (1)). Project managers' questions on the week's entries, oldest first.
+          items:
+            $ref: "#/components/schemas/TimesheetQuery"
     TimesheetProject:
       type: object
       description: A project the employee is assigned to during the week, and the days it covers.
@@ -46624,6 +46962,91 @@ components:
           minimum: 0
           maximum: 100
           description: Only while the week's rules show Done % (otherwise 422 done_percent_off).
+    TimesheetQueryCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - note
+      properties:
+        note:
+          type: string
+          minLength: 3
+          maxLength: 1000
+          description: The question; the employee sees it.
+    TimesheetHoursExportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+          description: At most 92 days after from.
+        projectId:
+          type: string
+          format: uuid
+          description: Only this project's entries (for its manager, or an all-branch timesheets.view holder).
+    ProjectTimesheetEntry:
+      type: object
+      description: Z-34a (D-23 (1)). An entry booked to a project, as its manager sees it.
+      required:
+        - id
+        - employee
+        - workDate
+        - title
+        - jiraRef
+        - actualHours
+        - note
+        - weekId
+        - weekStatus
+        - canQuery
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        workDate:
+          type: string
+          format: date
+        title:
+          type: string
+        jiraRef:
+          type:
+            - string
+            - "null"
+        actualHours:
+          type: number
+        note:
+          type:
+            - string
+            - "null"
+        weekId:
+          type: string
+          format: uuid
+        weekStatus:
+          $ref: "#/components/schemas/TimesheetStatus"
+        canQuery:
+          type: boolean
+          description: Whether the caller may query the entry now (they manage the project, it is not their own, its week is not approved).
+    ProjectTimesheetEntryList:
+      type: object
+      required:
+        - data
+        - totalHours
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectTimesheetEntry"
+        totalHours:
+          type: number
+          description: The sum of the listed entries' actual hours.
     TimesheetReopen:
       type: object
       additionalProperties: false
@@ -61533,6 +61956,12 @@ x-acube-permission-catalogue:
   timesheets.view:
     description: See others' timesheets (IMP-068, provisional name).
     matrix: Timesheets (V a)
+  timesheets.export:
+    description: "Export timesheet hours as a private CSV file under the export limits: the people the caller's timesheets.view grant covers, or a project's hours for its manager; never implied by timesheets.view (owner decisions D-23 (5), D-08; Z-34c)."
+    matrix: "Timesheets: hours export (X for HR and project managers)"
+  timesheets.settings.manage:
+    description: Manage the timesheet settings (deadline, reminders, daily note, reopening, Done %), company-wide; held by Organization admin and HR by default and usable in custom roles (owner decision D-23 (4); Z-34b).
+    matrix: Timesheet settings (E for org admin and HR)
   reports.view:
     description: Open the reports; each report also needs the module's own read code (IMP-070, provisional name).
     matrix: Reports (V X b for hr)

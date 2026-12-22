@@ -53,6 +53,8 @@ INSERT INTO expected_use VALUES
   ('payroll', 'payroll.bank_advice.export'), ('payroll', 'payroll.filings.export'), -- 00114 (Z-09b2, D-08)
   ('payroll', 'payroll.reports.export'), -- 00116 (Z-09b3b, D-08)
   ('hr', 'attendance.export'), -- 00176 (Z-32d, D-08)
+  ('hr', 'timesheets.settings.manage'), ('org_admin', 'timesheets.settings.manage'), -- 00186 (Z-34b, D-23 (4))
+  ('hr', 'timesheets.export'), ('project_manager', 'timesheets.export'), -- 00187 (Z-34c, D-23 (5), D-08)
   ('hr', 'announcements.manage'), -- 00051 (IMP-115)
   ('hr', 'onboarding.manage'), ('it_admin', 'onboarding.it'), ('payroll', 'onboarding.view'), -- 00052 (IMP-121)
   ('it_admin', 'helpdesk.it.handle'), ('it_admin', 'helpdesk.facilities.handle'), ('hr', 'helpdesk.hr.handle'),

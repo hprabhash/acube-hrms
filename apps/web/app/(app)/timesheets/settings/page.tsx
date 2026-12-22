@@ -1,7 +1,7 @@
 // Timesheets › Settings (IMP-161; IMP-160 API; owner decision 2026-12-16 item 15, BR-TIM-001): the
-// deadline, the reminders, the daily note threshold, reopening and Done %. For an org admin or HR
-// (all branches), as Admin › Approval settings; versioned and lockable through Admin › Policy
-// settings. The API checks again.
+// deadline, the reminders, the daily note threshold, reopening and Done %. For an all-branch holder
+// of timesheets.settings.manage (Z-34b, D-23 (4): org admins and HR by default); versioned and
+// lockable through Admin › Policy settings. The API checks again.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Timesheet settings" };
 
 export default async function TimesheetSettingsPage() {
   const { session } = await pageSession();
-  const may = ["organization.settings.manage", "leave.manage"].some((code) => holdsForAllBranches(session.permissions, code));
+  const may = holdsForAllBranches(session.permissions, "timesheets.settings.manage");
   return (
     <>
       <AppHeader title="Timesheet settings" />

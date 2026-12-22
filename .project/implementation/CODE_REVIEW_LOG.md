@@ -1638,3 +1638,22 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - Treating a switched-off company as on failed TestDevicePush.
   - Moving the offline threshold to 30 minutes failed TestDevices.
   - Removing the parser's record cap failed TestParseAttLog.
+
+## Z-34: timesheets: withdraw, project managers' hours and query, settings permission, export (IMP-315 to IMP-317), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Authority sits in the database.**
+  - Withdraw, query and the project hours are definer functions that check the bound user: the week's own employee, or the project's manager.
+  - The week guard accepts submitted to draft only once the request is cancelled, so the API cannot return a week to draft any other way.
+  - Project managers never approve: the query function refuses an approved week and the manager's own entry.
+- **The export.** It narrows rows to the caller's timesheets.view coverage on top of row security. Row security alone would let a reporting manager export their reports' hours, which D-23 (5) does not give them; a test checks it.
+- **Defects found while testing.**
+  - The withdrawn notice's title had no {date} placeholder, so app.notify refused the parameter (22023). Fixed in the migration before commit.
+  - The 205 test expected parentheses that Postgres does not print; the expectation was corrected, and the rule tested is the same.
+- **Probes.**
+  - Letting a manager query their own entry failed TestTimesheetWithdrawQuery.
+  - Dropping the export's coverage clause survived at first. Row security hid the rows from the export-only user, so a reporting-manager case was added, and the probe then failed the test.
+  - Accepting leave.manage for the settings failed TestTimesheetSettings.
+- **Rule changes with updated tests.**
+  - The navigation test, the timesheet rules test, db tests 25 and 99, and the access counts (63 to 65 codes).
+  - The demo grants: the org admin's codes gain timesheets.settings.manage, and the timesheet codes gain timesheets.export, matching the system roles' defaults.

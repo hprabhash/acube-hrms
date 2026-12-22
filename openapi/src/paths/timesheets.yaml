@@ -108,6 +108,8 @@ _week: &week
   overdue: false
   reopened: null
   canReopen: false
+  canWithdraw: false
+  queries: []
 _summary: &summary
   id: 00000000-0000-7000-8000-0000000000f9
   employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
@@ -364,6 +366,203 @@ me-timesheet-submit:
       "409": *r409
       "422": *r422
 
+me-timesheet-withdraw:
+  parameters:
+    - *weekStart
+  post:
+    operationId: withdrawTimesheetWeek
+    tags: [Timesheets]
+    summary: Withdraw a submitted week
+    description: >-
+      Z-34a (owner decision D-23 (3)): returns the caller's submitted week to draft while no
+      approver has acted on it; its approval request is cancelled and the approver is told in the
+      app. A week not submitted is 409 not_submitted; one an approver acted on is 409 decided.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.week_withdrawn
+    responses:
+      <<: *self
+      "200":
+        description: The week, back in draft.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeek"
+            example: *week
+      "404": *r404
+      "409": *r409
+
+timesheet-entry-query:
+  parameters:
+    - name: entryId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: queryTimesheetEntry
+    tags: [Timesheets]
+    summary: Query an entry of your project
+    description: >-
+      Z-34a (owner decision D-23 (1)): the manager of the entry's project asks about it with a
+      note the employee sees (in the app and by email). A submitted week goes back to the employee
+      in draft, its approval request cancelled; a draft or returned week only gets the note.
+      Project managers approve nothing. Their own entry is 409 own_entry; an approved week is 409
+      approved; an entry of a project they do not manage is 404.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: The manager of the entry's project only; otherwise 404.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.entry_queried
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/timesheets.yaml#/TimesheetQueryCreate"
+          example: { note: Which ticket does the Monday review belong to? }
+    responses:
+      <<: *self
+      "200":
+        description: The question.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetQuery"
+            example:
+              id: 00000000-0000-7000-8000-000000000e81
+              entryId: 00000000-0000-7000-8000-0000000000f8
+              project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: POS Modernisation }
+              note: Which ticket does the Monday review belong to?
+              askedBy: Priya Venkatesh
+              at: "2026-12-05T13:00:00Z"
+              sentBack: true
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+project-timesheet-entries:
+  parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listProjectTimesheetEntries
+    tags: [Timesheets]
+    summary: Hours booked to a project
+    description: >-
+      Z-34a (owner decision D-23 (1)): every entry booked to the project between from and to (at
+      most 93 days; 422 otherwise), in any week status, for the project's manager or an all-branch
+      timesheets.view holder. Anyone else gets an empty list, not an error; a project the company
+      does not have is 404.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, all]
+      resourceCheck: The project's manager, or an all-branch timesheets.view holder; otherwise an empty list.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+    responses:
+      <<: *self
+      "200":
+        description: The entries, by date then employee code.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/ProjectTimesheetEntryList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000f8
+                  employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+                  workDate: "2026-12-01"
+                  title: Fix GST rounding on split-tender payments
+                  jiraRef: KRT-1051
+                  actualHours: 3.5
+                  note: null
+                  weekId: 00000000-0000-7000-8000-0000000000f9
+                  weekStatus: submitted
+                  canQuery: true
+              totalHours: 3.5
+      "404": *r404
+      "422": *r422
+
+timesheet-exports:
+  post:
+    operationId: exportTimesheetHours
+    tags: [Timesheets]
+    summary: Export timesheet hours as CSV
+    description: >-
+      Z-34c (owner decisions D-23 (5), D-08): one row per entry from from to to (at most 93 days;
+      422 otherwise): the person, the date, the project and client, the Jira reference, the title,
+      estimated and actual hours, the note and the week's status. Without projectId, the entries of
+      the people the caller's timesheets.view grant covers; with it, every entry booked to that
+      project, for its manager or an all-branch timesheets.view holder. Kept as a private CSV export
+      file of the caller's: it needs timesheets.export (HR and project managers by default); it
+      waits (409 export_running) while another export of the company runs; a person starts at most
+      export_daily_starts exports a day (409 export_limit); over export_max_rows rows is refused
+      (422, field error too_many_rows); nothing to export is 422 empty. Download it through
+      getFileDownloadLink; it is deleted after 24 hours. Audited with the dates, the project and
+      the row count, never the content.
+    security: *unsafe
+    x-acube-authorization:
+      permission: timesheets.export
+      scopes: [own, team, branch, all]
+      resourceCheck: The people the caller's timesheets.view grant covers, or with projectId the project's manager or an all-branch timesheets.view holder.
+    x-acube-rate-limit: export
+    x-acube-sensitivity: personal
+    x-acube-audit: timesheet.hours_exported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/timesheets.yaml#/TimesheetHoursExportRequest"
+          example: { from: "2026-11-01", to: "2026-11-30", projectId: 00000000-0000-7000-8000-0000000000a8 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The export, ready to download.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/saved-reports.yaml#/SavedReportExport"
+            example:
+              {
+                exportId: 00000000-0000-7000-8000-0000000000cf,
+                fileId: 00000000-0000-7000-8000-0000000000d3,
+                fileName: timesheet-hours-2026-11-01-to-2026-11-30.csv,
+                rows: 212,
+                expiresAt: "2026-12-21T09:00:00Z",
+              }
+      "409": *r409
+      "422": *r422
+
 timesheets:
   get:
     operationId: listTimesheetWeeks
@@ -482,11 +681,11 @@ timesheet-week-reopen:
       "422": *r422
 
 _settingsOwner: &settingsOwner
-  permission: organization.settings.manage
+  permission: timesheets.settings.manage
   scopes: [all]
   resourceCheck: >-
-    Company-wide settings for an org admin or HR (all-branch organization.settings.manage or
-    leave.manage); a branch-limited grant is refused (403).
+    Company-wide settings for an all-branch holder of timesheets.settings.manage (Z-34b, owner
+    decision D-23 (4): Organization admin and HR by default); a branch-limited grant is refused (403).
 _settingsExample: &settingsExample
   deadlineWeekday: 1
   deadlineTime: "12:00"

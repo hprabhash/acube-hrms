@@ -1308,6 +1308,10 @@ func (Unserved) SubmitTimesheetWeek(context.Context, SubmitTimesheetWeekRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) WithdrawTimesheetWeek(context.Context, WithdrawTimesheetWeekRequestObject) (WithdrawTimesheetWeekResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyTrustedDevices(context.Context, ListMyTrustedDevicesRequestObject) (ListMyTrustedDevicesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1896,6 +1900,10 @@ func (Unserved) ListProjectRatesOn(context.Context, ListProjectRatesOnRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListProjectTimesheetEntries(context.Context, ListProjectTimesheetEntriesRequestObject) (ListProjectTimesheetEntriesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetAttendanceReport(context.Context, GetAttendanceReportRequestObject) (GetAttendanceReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2117,6 +2125,14 @@ func (Unserved) UpdateTimesheetSettings(context.Context, UpdateTimesheetSettings
 }
 
 func (Unserved) ListTimesheetWeeks(context.Context, ListTimesheetWeeksRequestObject) (ListTimesheetWeeksResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) QueryTimesheetEntry(context.Context, QueryTimesheetEntryRequestObject) (QueryTimesheetEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ExportTimesheetHours(context.Context, ExportTimesheetHoursRequestObject) (ExportTimesheetHoursResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

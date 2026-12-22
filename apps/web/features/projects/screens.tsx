@@ -28,6 +28,7 @@ export function ProjectDetailScreen({
   canAssign: boolean;
   canViewRates: boolean;
   canSetRates: boolean;
+  canExportHours?: boolean;
 }) {
   return <ProjectDetail api={useApi(csrfToken)} {...props} />;
 }

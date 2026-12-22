@@ -85,6 +85,8 @@ test("a project with assignments and rates", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("table", { name: "Assignments" })).toContainText("Arjun Subramanian", { timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Billing rates" })).toContainText("No rate: earns nothing");
+  // Z-34a (D-23 (1)): the hours booked, with a query on a submitted entry.
+  await expect(main.getByRole("table", { name: "Hours booked to this project" })).toContainText("Reconcile split-tender GST rounding");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-project.png`, fullPage: true });
   await main.getByRole("button", { name: "Assign someone" }).click();

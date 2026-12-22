@@ -27,6 +27,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 )
 
 const (
@@ -39,7 +40,11 @@ const (
 )
 
 // Handlers serves the timesheet operations.
-type Handlers struct{ module.Base }
+type Handlers struct {
+	module.Base
+	// Store keeps the hours exports (Z-34c; owner decisions D-23 (5), D-08).
+	Store storage.Storage
+}
 
 type problem struct{ module.Problem }
 
@@ -188,6 +193,13 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 			return w, err
 		}
 	}
+	// Z-34a (D-23 (1), (3)): whether the employee may withdraw it, and the project managers' questions.
+	if w.CanWithdraw, err = canWithdraw(ctx, tx, status, emp, w.ApprovalRequestId); err != nil {
+		return w, err
+	}
+	if w.Queries, err = readQueries(ctx, tx, id); err != nil {
+		return w, err
+	}
 	w.Approver, err = approverName(ctx, tx, emp, w.ApprovalRequestId)
 	return w, err
 }
@@ -215,7 +227,7 @@ func readMyWeek(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Ti
 	if id != nil {
 		return readWeek(ctx, tx, *id)
 	}
-	w := api.TimesheetWeek{DailyLimitHours: DailyLimit, WeekStart: openapi_types.Date{Time: ws}, Status: api.TimesheetStatusDraft, Entries: []api.TimesheetEntry{}}
+	w := api.TimesheetWeek{DailyLimitHours: DailyLimit, WeekStart: openapi_types.Date{Time: ws}, Status: api.TimesheetStatusDraft, Entries: []api.TimesheetEntry{}, Queries: []api.TimesheetQuery{}}
 	if w.Rules, err = rulesFor(ctx, tx, ws, nil); err != nil {
 		return w, err
 	}

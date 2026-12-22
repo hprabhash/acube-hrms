@@ -231,6 +231,9 @@ export const SESSIONS = {
       // Z-32d (D-08): the attendance export.
       "attendance.export",
       "timesheets.view",
+      // Z-34b (D-23 (4)): the timesheet settings; Z-34c (D-23 (5), D-08): the hours export.
+      "timesheets.settings.manage",
+      "timesheets.export",
       "assets.view",
       "assets.manage",
       "reports.view",
@@ -993,6 +996,19 @@ const tsWeek = (ws) => ({
   overdue: false,
   reopened: null,
   canReopen: false,
+  // Z-34a (D-23 (1), (3)): one long question from a project manager.
+  canWithdraw: false,
+  queries: [
+    {
+      id: id(1571),
+      entryId: id(1572),
+      project: { id: id(1573), code: "POS", name: "Point-of-sale modernisation for the southern region stores" },
+      note: "Which ticket does Monday's three-hour review belong to? It reads like the reconciliation fix, but the Jira reference points at the release checklist instead.",
+      askedBy: "Karthik Raman Subramanian Iyer",
+      at: `${plusDays(ws, 4)}T05:00:00Z`,
+      sentBack: false,
+    },
+  ],
   entries: [
     tsEntry(1, ws),
     tsEntry(2, ws, {
@@ -1834,6 +1850,17 @@ Object.assign(LISTS, {
     page: { limit: 100, nextCursor: null },
   },
   [`/api/v1/projects/${id(951)}`]: PROJECT,
+  // Z-34a (D-23 (1)): the hours booked, one queryable entry with a long title.
+  [`/api/v1/projects/${id(951)}/timesheet-entries`]: {
+    data: [
+      { id: id(1574), employee: { id: id(1575), employeeCode: "ATS-000117", displayName: "Arjun Subramanian" }, workDate: "2026-12-01",
+        title: "Reconcile split-tender GST rounding across the southern region stores before the quarter close", jiraRef: "KRT-1051",
+        actualHours: 3.5, note: "Paired with the payments team for the afternoon", weekId: id(1576), weekStatus: "submitted", canQuery: true },
+      { id: id(1577), employee: { id: id(1575), employeeCode: "ATS-000117", displayName: "Arjun Subramanian" }, workDate: "2026-12-02",
+        title: "Release notes", jiraRef: null, actualHours: 1, note: null, weekId: id(1576), weekStatus: "approved", canQuery: false },
+    ],
+    totalHours: 4.5,
+  },
   [`/api/v1/projects/${id(951)}/assignments`]: {
     data: [
       ASSIGNMENT,

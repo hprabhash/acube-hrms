@@ -53,6 +53,9 @@ const week = (over: Record<string, unknown> = {}) => ({
   overdue: false,
   reopened: null,
   canReopen: false,
+  // Z-34a (D-23 (1), (3)).
+  canWithdraw: false,
+  queries: [],
   entries: [
     entry("x1"),
     entry("x2", {
@@ -307,6 +310,46 @@ describe("MyTimesheet", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Last week has no entries to copy.",
     );
+  });
+
+  it("withdraws a submitted week until the approver acts (Z-34a; D-23 (3))", async () => {
+    let withdrawn = false;
+    const { api, calls } = timesheetApi(
+      (c) => {
+        if (c.url === "/me/timesheets/2026-11-30/withdraw" && c.method === "POST") {
+          withdrawn = true;
+          return [200, week()];
+        }
+        if (c.url === "/me/timesheets/2026-11-30" && c.method === "GET")
+          return [200, withdrawn ? week() : week({ status: "submitted", approvalRequestId: "a1", canWithdraw: true })];
+        return null;
+      },
+    );
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    await user.click(await screen.findByRole("button", { name: "Withdraw week" }));
+    const dialog = await screen.findByRole("dialog", { name: "Withdraw this week?" });
+    await user.click(within(dialog).getByRole("button", { name: "Withdraw" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Week withdrawn. It is back in draft.");
+    expect(calls.some((c) => c.url.endsWith("/withdraw"))).toBe(true);
+    expect(await screen.findByRole("button", { name: "Submit week" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Withdraw week" })).toBeNull();
+  });
+
+  it("shows project managers' questions on the week (Z-34a; D-23 (1))", async () => {
+    const { api } = timesheetApi(() => null, {
+      queries: [
+        { id: "q1", entryId: "x1", project: pos, note: "Which ticket is Monday?", askedBy: "Pooja Manager", at: "2026-12-02T05:00:00Z", sentBack: false },
+        { id: "q2", entryId: "x1", project: pos, note: "Split the review from the fix, please.", askedBy: "Pooja Manager", at: "2026-12-05T05:00:00Z", sentBack: true },
+      ],
+    });
+    const { container } = render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    const list = await screen.findByRole("list", { name: "Questions from project managers" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[1]!.textContent).toContain("Pooja Manager on POS Modernisation (sent the week back)");
+    expect(items[1]!.textContent).toContain("Split the review from the fix, please.");
+    expect(await axeViolations(container)).toEqual([]);
   });
 
   it("locks an approved week: no adding, editing or deleting", async () => {

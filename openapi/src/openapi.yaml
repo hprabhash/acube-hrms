@@ -387,6 +387,14 @@ paths:
     $ref: paths/timesheets.yaml#/me-timesheet-copy
   /me/timesheets/{weekStart}/submit:
     $ref: paths/timesheets.yaml#/me-timesheet-submit
+  /me/timesheets/{weekStart}/withdraw:
+    $ref: paths/timesheets.yaml#/me-timesheet-withdraw
+  /timesheets/entries/{entryId}/query:
+    $ref: paths/timesheets.yaml#/timesheet-entry-query
+  /timesheets/exports:
+    $ref: paths/timesheets.yaml#/timesheet-exports
+  /projects/{projectId}/timesheet-entries:
+    $ref: paths/timesheets.yaml#/project-timesheet-entries
   /me/timesheet-entries/{entryId}:
     $ref: paths/timesheets.yaml#/me-timesheet-entry
   /timesheets:
@@ -1106,6 +1114,16 @@ x-acube-permission-catalogue:
     {
       description: "See others' timesheets (IMP-068, provisional name).",
       matrix: "Timesheets (V a)",
+    }
+  timesheets.export:
+    {
+      description: "Export timesheet hours as a private CSV file under the export limits: the people the caller's timesheets.view grant covers, or a project's hours for its manager; never implied by timesheets.view (owner decisions D-23 (5), D-08; Z-34c).",
+      matrix: "Timesheets: hours export (X for HR and project managers)",
+    }
+  timesheets.settings.manage:
+    {
+      description: "Manage the timesheet settings (deadline, reminders, daily note, reopening, Done %), company-wide; held by Organization admin and HR by default and usable in custom roles (owner decision D-23 (4); Z-34b).",
+      matrix: "Timesheet settings (E for org admin and HR)",
     }
   reports.view:
     {

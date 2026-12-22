@@ -29,6 +29,7 @@ import {
   type Project,
 } from "./projects-client";
 import { BillablePill, ProjectDialog, ProjectStatusPill } from "./projects";
+import { ProjectHours } from "./project-hours";
 
 export function ProjectDetail({
   api,
@@ -38,6 +39,7 @@ export function ProjectDetail({
   canAssign,
   canViewRates,
   canSetRates,
+  canExportHours = false,
 }: {
   api: ApiClient;
   projectId: string;
@@ -46,6 +48,8 @@ export function ProjectDetail({
   canAssign: boolean;
   canViewRates: boolean;
   canSetRates: boolean;
+  /** Z-34c (D-23 (5), D-08): the caller holds timesheets.export. */
+  canExportHours?: boolean;
 }) {
   const [state, reload] = useLoad(() => getProject(api, projectId), [api, projectId]);
   const [editing, setEditing] = useState(false);
@@ -96,6 +100,8 @@ export function ProjectDetail({
       </section>
       <Assignments api={api} project={p} canAssign={canAssign} onChanged={() => setChanges((n) => n + 1)} />
       {canViewRates && <Rates api={api} project={p} today={today} canSetRates={canSetRates} changes={changes} />}
+      {/* Z-34a (D-23 (1)): the hours booked, for the project's manager or HR. */}
+      <ProjectHours api={api} projectId={p.id} today={today} canExport={canExportHours} />
       {editing && (
         <ProjectDialog
           api={api}

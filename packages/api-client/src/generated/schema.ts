@@ -5539,6 +5539,29 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/timesheets/{weekStart}/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The Monday that starts the week; another day is a 422. */
+                readonly weekStart: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw a submitted week
+         * @description Z-34a (owner decision D-23 (3)): returns the caller's submitted week to draft while no approver has acted on it; its approval request is cancelled and the approver is told in the app. A week not submitted is 409 not_submitted; one an approver acted on is 409 decided.
+         */
+        readonly post: operations["withdrawTimesheetWeek"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/trusted-devices": {
         readonly parameters: {
             readonly query?: never;
@@ -8236,6 +8259,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/projects/{projectId}/timesheet-entries": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly projectId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Hours booked to a project
+         * @description Z-34a (owner decision D-23 (1)): every entry booked to the project between from and to (at most 93 days; 422 otherwise), in any week status, for the project's manager or an all-branch timesheets.view holder. Anyone else gets an empty list, not an error; a project the company does not have is 404.
+         */
+        readonly get: operations["listProjectTimesheetEntries"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/attendance": {
         readonly parameters: {
             readonly query?: never;
@@ -9278,6 +9323,48 @@ export type paths = {
         readonly get: operations["getTimesheetWeek"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/timesheets/entries/{entryId}/query": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly entryId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Query an entry of your project
+         * @description Z-34a (owner decision D-23 (1)): the manager of the entry's project asks about it with a note the employee sees (in the app and by email). A submitted week goes back to the employee in draft, its approval request cancelled; a draft or returned week only gets the note. Project managers approve nothing. Their own entry is 409 own_entry; an approved week is 409 approved; an entry of a project they do not manage is 404.
+         */
+        readonly post: operations["queryTimesheetEntry"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/timesheets/exports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export timesheet hours as CSV
+         * @description Z-34c (owner decisions D-23 (5), D-08): one row per entry from from to to (at most 93 days; 422 otherwise): the person, the date, the project and client, the Jira reference, the title, estimated and actual hours, the note and the week's status. Without projectId, the entries of the people the caller's timesheets.view grant covers; with it, every entry booked to that project, for its manager or an all-branch timesheets.view holder. Kept as a private CSV export file of the caller's: it needs timesheets.export (HR and project managers by default); it waits (409 export_running) while another export of the company runs; a person starts at most export_daily_starts exports a day (409 export_limit); over export_max_rows rows is refused (422, field error too_many_rows); nothing to export is 422 empty. Download it through getFileDownloadLink; it is deleted after 24 hours. Audited with the dates, the project and the row count, never the content.
+         */
+        readonly post: operations["exportTimesheetHours"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -15476,6 +15563,28 @@ export type components = {
          * @enum {string}
          */
         readonly ProjectStatus: "active" | "on_hold" | "closed";
+        /** @description Z-34a (D-23 (1)). An entry booked to a project, as its manager sees it. */
+        readonly ProjectTimesheetEntry: {
+            readonly actualHours: number;
+            /** @description Whether the caller may query the entry now (they manage the project, it is not their own, its week is not approved). */
+            readonly canQuery: boolean;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly jiraRef: string | null;
+            readonly note: string | null;
+            readonly title: string;
+            /** Format: uuid */
+            readonly weekId: string;
+            readonly weekStatus: components["schemas"]["TimesheetStatus"];
+            /** Format: date */
+            readonly workDate: string;
+        };
+        readonly ProjectTimesheetEntryList: {
+            readonly data: readonly components["schemas"]["ProjectTimesheetEntry"][];
+            /** @description The sum of the listed entries' actual hours. */
+            readonly totalHours: number;
+        };
         readonly PtBand: {
             /** @description The band applies to income above this. */
             readonly above: components["schemas"]["Rupees"];
@@ -17641,6 +17750,20 @@ export type components = {
             /** Format: date */
             readonly workDate: string;
         };
+        readonly TimesheetHoursExportRequest: {
+            /** Format: date */
+            readonly from: string;
+            /**
+             * Format: uuid
+             * @description Only this project's entries (for its manager, or an all-branch timesheets.view holder).
+             */
+            readonly projectId?: string;
+            /**
+             * Format: date
+             * @description At most 92 days after from.
+             */
+            readonly to: string;
+        };
         /** @description A project the employee is assigned to during the week, and the days it covers. */
         readonly TimesheetProject: {
             readonly client: components["schemas"]["NamedRef"];
@@ -17658,6 +17781,28 @@ export type components = {
         };
         readonly TimesheetProjectList: {
             readonly data: readonly components["schemas"]["TimesheetProject"][];
+        };
+        /** @description Z-34a (D-23 (1)). A project manager's question on a timesheet entry of their project. */
+        readonly TimesheetQuery: {
+            /** @description Who asked, by display name. */
+            readonly askedBy: string;
+            /** Format: date-time */
+            readonly at: string;
+            /**
+             * Format: uuid
+             * @description The entry asked about; it may since have been deleted.
+             */
+            readonly entryId: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string;
+            readonly project: components["schemas"]["NamedRef"];
+            /** @description Whether the question returned the submitted week to the employee. */
+            readonly sentBack: boolean;
+        };
+        readonly TimesheetQueryCreate: {
+            /** @description The question; the employee sees it. */
+            readonly note: string;
         };
         readonly TimesheetReopen: {
             /** @description Why the approved week goes back to the employee; they see it. */
@@ -17747,6 +17892,8 @@ export type components = {
             readonly approver: string | null;
             /** @description Whether the caller may reopen the week now (its approver, an approved week, reopening on). */
             readonly canReopen: boolean;
+            /** @description Z-34a (D-23 (3)). Whether the caller may withdraw the week now (their own submitted week, no approver has acted). */
+            readonly canWithdraw: boolean;
             /** @description The most actual hours a day (12, provisional; BR-TIM-001). */
             readonly dailyLimitHours: number;
             /** @description The reason, when the approver rejected the week. */
@@ -17762,6 +17909,8 @@ export type components = {
             readonly late: boolean | null;
             /** @description Not submitted (draft or returned) and past its deadline. */
             readonly overdue: boolean;
+            /** @description Z-34a (D-23 (1)). Project managers' questions on the week's entries, oldest first. */
+            readonly queries: readonly components["schemas"]["TimesheetQuery"][];
             readonly reopened: components["schemas"]["TimesheetReopened"] | null;
             readonly rules: components["schemas"]["TimesheetRules"];
             readonly status: components["schemas"]["TimesheetStatus"];
@@ -38887,7 +39036,9 @@ export interface operations {
                      *       "late": null,
                      *       "overdue": false,
                      *       "reopened": null,
-                     *       "canReopen": false
+                     *       "canReopen": false,
+                     *       "canWithdraw": false,
+                     *       "queries": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -38968,7 +39119,9 @@ export interface operations {
                      *       "late": null,
                      *       "overdue": false,
                      *       "reopened": null,
-                     *       "canReopen": false
+                     *       "canReopen": false,
+                     *       "canWithdraw": false,
+                     *       "queries": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -39170,7 +39323,9 @@ export interface operations {
                      *       "late": null,
                      *       "overdue": false,
                      *       "reopened": null,
-                     *       "canReopen": false
+                     *       "canReopen": false,
+                     *       "canWithdraw": false,
+                     *       "queries": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -39180,6 +39335,88 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawTimesheetWeek: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description The Monday that starts the week; another day is a 422. */
+                readonly weekStart: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The week, back in draft. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f9",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "weekStart": "2026-11-30",
+                     *       "status": "draft",
+                     *       "approvalRequestId": null,
+                     *       "decisionComment": null,
+                     *       "submittedAt": null,
+                     *       "updatedAt": "2026-12-01T08:01:00Z",
+                     *       "approver": "Priya Venkatesh",
+                     *       "dailyLimitHours": 12,
+                     *       "entries": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f8",
+                     *           "workDate": "2026-12-01",
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "POS Modernisation"
+                     *           },
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Kaveri Retail"
+                     *           },
+                     *           "jiraRef": "KRT-1051",
+                     *           "title": "Fix GST rounding on split-tender payments",
+                     *           "estimatedHours": 3,
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "donePercent": null
+                     *         }
+                     *       ],
+                     *       "rules": {
+                     *         "version": 1,
+                     *         "deadlineAt": "2026-12-07T06:30:00Z",
+                     *         "noteAboveHours": 9,
+                     *         "donePercentEnabled": false,
+                     *         "reopenEnabled": true
+                     *       },
+                     *       "late": null,
+                     *       "overdue": false,
+                     *       "reopened": null,
+                     *       "canReopen": false,
+                     *       "canWithdraw": false,
+                     *       "queries": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetWeek"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -49329,6 +49566,60 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listProjectTimesheetEntries: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly projectId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The entries, by date then employee code. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f8",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "workDate": "2026-12-01",
+                     *           "title": "Fix GST rounding on split-tender payments",
+                     *           "jiraRef": "KRT-1051",
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "weekId": "00000000-0000-7000-8000-0000000000f9",
+                     *           "weekStatus": "submitted",
+                     *           "canQuery": true
+                     *         }
+                     *       ],
+                     *       "totalHours": 3.5
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProjectTimesheetEntryList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getAttendanceReport: {
         readonly parameters: {
             readonly query: {
@@ -53444,7 +53735,9 @@ export interface operations {
                      *       "late": null,
                      *       "overdue": false,
                      *       "reopened": null,
-                     *       "canReopen": false
+                     *       "canReopen": false,
+                     *       "canWithdraw": false,
+                     *       "queries": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -53452,6 +53745,106 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly queryTimesheetEntry: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly entryId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "Which ticket does the Monday review belong to?"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TimesheetQueryCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The question. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e81",
+                     *       "entryId": "00000000-0000-7000-8000-0000000000f8",
+                     *       "project": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a8",
+                     *         "code": "P1",
+                     *         "name": "POS Modernisation"
+                     *       },
+                     *       "note": "Which ticket does the Monday review belong to?",
+                     *       "askedBy": "Priya Venkatesh",
+                     *       "at": "2026-12-05T13:00:00Z",
+                     *       "sentBack": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetQuery"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportTimesheetHours: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "from": "2026-11-01",
+                 *       "to": "2026-11-30",
+                 *       "projectId": "00000000-0000-7000-8000-0000000000a8"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TimesheetHoursExportRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The export, ready to download. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exportId": "00000000-0000-7000-8000-0000000000cf",
+                     *       "fileId": "00000000-0000-7000-8000-0000000000d3",
+                     *       "fileName": "timesheet-hours-2026-11-01-to-2026-11-30.csv",
+                     *       "rows": 212,
+                     *       "expiresAt": "2026-12-21T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SavedReportExport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -53535,7 +53928,9 @@ export interface operations {
                      *         "by": "Priya Venkatesh",
                      *         "reason": "Monday belongs to the Claims project"
                      *       },
-                     *       "canReopen": false
+                     *       "canReopen": false,
+                     *       "canWithdraw": false,
+                     *       "queries": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
