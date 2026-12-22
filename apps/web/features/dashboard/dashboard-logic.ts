@@ -36,7 +36,7 @@ export function upcomingHolidays(
   max: number,
 ): Holiday[] {
   return [...thisYear, ...nextYear]
-    .filter((h) => h.date >= today)
+    .filter((h) => h.date >= today && (!h.optional || h.choice === "approved")) // Z-35b: an optional day is a holiday only once chosen and approved
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, max);
 }

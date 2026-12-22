@@ -588,7 +588,11 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 		if overlap {
 			return module.Conflict("overlapping_leave", "You already have leave requested or approved on these dates")
 		}
-		if kind == api.LeaveKindCompOff {
+		if kind == api.LeaveKindOptionalHoliday {
+			if err := checkOptionalHoliday(ctx, tx, me, start, end, sh, eh); err != nil {
+				return err
+			}
+		} else if kind == api.LeaveKindCompOff {
 			// Z-30b (D-20 (1)): the credits that have not expired by the leave's start.
 			left, err := CompOffAvailable(ctx, tx, me, start)
 			if err != nil {
@@ -841,6 +845,10 @@ func (h *Handlers) AdjustLeaveBalance(ctx context.Context, req api.AdjustLeaveBa
 		// Z-30b (D-20 (1)): compensatory off comes only from approved requests, each with its expiry.
 		if *kind == string(api.LeaveKindCompOff) {
 			return module.Conflict("comp_off_credit", "Compensatory off is credited only by approved requests")
+		}
+		// Z-35b (D-25 (2)): optional holidays are chosen, within the policy's yearly limit.
+		if *kind == string(api.LeaveKindOptionalHoliday) {
+			return module.Conflict("optional_holiday_choice", "Optional holidays are taken by choosing them, within the yearly limit")
 		}
 		if n < 0 {
 			bs, err := balances(ctx, tx, req.EmployeeId, in.Year)

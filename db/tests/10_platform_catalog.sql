@@ -719,7 +719,8 @@ SELECT pg_temp.assert_eq(
   -- 00185 (Z-34a): +4, timesheet_week_send_back (definer, internal: a week back to draft, its request cancelled), withdraw_timesheet_week,
   -- query_timesheet_entry and project_timesheet_entries (definer, acube_app: withdraw, a project manager's query, a project's hours). 674 to 678.
   -- 00189 (Z-35a): +1, settle_tentative_holiday (definer, acube_app: HR confirms or moves a tentative holiday of a published calendar, recounting leave). 678 to 679.
-  '679 916c842dad0979b69dad8171f3c22f6c', 'app function catalogue fingerprint');
+  -- 00190 (Z-35b): +1, holiday_date_once (definer trigger: a calendar's date is a holiday or an optional holiday, never both). 679 to 680.
+  '680 02a7047e3c933923a61ec6ee5abdadae', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

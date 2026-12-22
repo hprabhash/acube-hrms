@@ -1689,3 +1689,16 @@ Codex unavailable until 2027-01-11; self-review of the diff.
   - Ignoring alsoCalendarIds failed TestHolidayTypesTentative.
   - Dropping the tentative mark from the row failed 2 UI tests.
 - **Rule changes with updated tests.** Two holiday UI tests compared the exact body; the dashboard fixture's holidays gained type and tentative.
+
+## Z-35b: optional holidays (IMP-319), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Design risk.** A flag on holidays would have needed every one of the eleven SQL readers and the Go readers to exclude optional days, and one missed reader would have given everyone the day off. The separate table removes that failure mode, and db test 208 checks that no function reads it.
+- **Authority.** The writes are under the same restrictive policies as holidays: draft calendars only, by calendar managers. The date-once trigger is a definer, so it sees both tables whatever the caller may read, and it locks the calendar row first. Choosing a day goes through the leave request path, so the approver, overlap, payroll lock and cancellation rules all apply unchanged.
+- **Probes.** Each of these failed TestOptionalHolidays:
+  - skipping the yearly limit;
+  - skipping the optional-date check;
+  - removing the optional_holiday branch (the day then fell to the special-leave rules).
+  
+  The new UI and dashboard tests were run red first.
+- **Rule changes with updated tests.** Two holiday UI tests compared the exact body.

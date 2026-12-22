@@ -56,12 +56,14 @@ LeaveTypeRef:
       type: boolean
 LeaveKind:
   type: string
-  enum: [regular, unpaid, maternity, paternity, bereavement, miscarriage, tubectomy, pregnancy_illness, comp_off]
+  enum: [regular, unpaid, maternity, paternity, bereavement, miscarriage, tubectomy, pregnancy_illness, comp_off, optional_holiday]
   description: >-
     `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their
     quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the
     employee's approved compensatory off credits that have not expired; one such type a company,
-    paid, without an allowance or accrual.
+    paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional
+    holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a
+    year; one such type a company, paid, without an allowance or accrual.
 LeaveAccrual:
   type: string
   enum: [monthly, yearly_upfront, none]
@@ -604,6 +606,13 @@ LeavePolicyValues:
         Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in
         proportion to the months left, the joining month included, rounded to the nearest half day;
         on by default. Off, they get the whole year's days.
+    optionalHolidayLimit:
+      type: integer
+      minimum: 0
+      maximum: 20
+      description: >-
+        Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the
+        optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value.
 LeavePolicyWarning:
   type: object
   required: [field, minimum, source]
@@ -621,7 +630,7 @@ LeavePolicy:
     [leaveLaw, carryForwardCapShopsAct, carryForwardCapOsh, encashmentRate, sickLeaveCode, sickPaidOnDischarge, maternityWeeks,
      maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks, tubectomyWeeks,
      pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, medicalBonusFreeCare, wfhMonthlyCap,
-     compOffEnabled, compOffFullDayMinutes, compOffHalfDayMinutes, compOffExpiryDays, advanceAccrual, prorateJoiners, source, belowMinimum, version]
+     compOffEnabled, compOffFullDayMinutes, compOffHalfDayMinutes, compOffExpiryDays, advanceAccrual, prorateJoiners, optionalHolidayLimit, source, belowMinimum, version]
   properties:
     <<: *leavePolicyProps
     source:

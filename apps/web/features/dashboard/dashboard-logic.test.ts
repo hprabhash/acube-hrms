@@ -41,8 +41,13 @@ describe("daysUntil", () => {
 });
 
 describe("upcomingHolidays", () => {
-  // Z-35a: a holiday also has a type and a tentative mark.
-  const h = (date: string, name: string) => ({ id: date, date, name, type: "national" as const, tentative: false });
+  // Z-35a, Z-35b: a holiday also has a type, a tentative mark and an optional mark.
+  const h = (date: string, name: string) => ({ id: date, date, name, type: "national" as const, tentative: false, optional: false });
+  it("leaves out optional holidays the employee has not chosen and approved (Z-35b)", () => {
+    const opt = (date: string, name: string, choice: "pending" | "approved" | null) => ({ ...h(date, name), optional: true, choice });
+    const got = upcomingHolidays("2026-01-01", [opt("2026-03-01", "Not chosen", null), opt("2026-03-02", "Waiting", "pending"), opt("2026-03-03", "Approved", "approved")], [], 5);
+    expect(got.map((x) => x.name)).toEqual(["Approved"]);
+  });
   it("keeps today and later, in date order, across the two years", () => {
     const got = upcomingHolidays(
       "2026-12-12",

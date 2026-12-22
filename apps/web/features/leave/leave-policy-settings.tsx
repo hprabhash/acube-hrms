@@ -273,6 +273,10 @@ function PolicyForm({ api, canManage }: { api: ApiClient; canManage: boolean }) 
             {POLICY_FIELDS.filter((f) => f.group === "comp").map(field)}
           </div>
         </fieldset>
+        <fieldset className="grid gap-4" disabled={!editable || busy}>
+          <legend className="mb-2 text-[13px] font-semibold text-ac-fg">Optional holidays</legend>
+          <div className="grid gap-4 sm:grid-cols-3">{POLICY_FIELDS.filter((f) => f.group === "optional").map(field)}</div>
+        </fieldset>
       </div>
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-ac-border px-5 py-3">

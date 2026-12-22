@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00189
+- **Schema version:** migration 00190
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 197 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 679 functions of schema `app`.
+- **Contents:** 198 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 680 functions of schema `app`.
 
 ## Conventions
 
@@ -702,6 +702,53 @@ Row-level security policies:
 - `write_permission_draft_update` (restrictive, UPDATE, to acube_app); using `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`; with check `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`
 - `write_permission_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
 - `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`; with check `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
+
+Triggers:
+
+- `holidays_date_once`: `BEFORE INSERT OR UPDATE OF holiday_date, holiday_calendar_id ON public.holidays FOR EACH ROW EXECUTE FUNCTION app.holiday_date_once()`
+
+### `optional_holidays`
+
+Z-35b (D-25 (2)): a holiday calendar's optional days. A working day for everyone except an employee who chose it, as leave of the optional_holiday kind, within leave_policy_settings.optional_holiday_limit a year.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (holiday_calendar_id, holiday_date, holiday_type, id, name, tenant_id), UPDATE (holiday_date, holiday_type, name); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default            |
+| --------------------- | -------------------------- | ---- | ------------------ |
+| `id`                  | `uuid`                     | no   | `uuidv7()`         |
+| `tenant_id`           | `uuid`                     | no   |                    |
+| `holiday_calendar_id` | `uuid`                     | no   |                    |
+| `holiday_date`        | `date`                     | no   |                    |
+| `name`                | `text`                     | no   |                    |
+| `holiday_type`        | `text`                     | no   | `'festival'::text` |
+| `created_at`          | `timestamp with time zone` | no   | `now()`            |
+
+Constraints and indexes:
+
+- Primary key `optional_holidays_pkey`: `PRIMARY KEY (id)`
+- Unique `optional_holidays_holiday_calendar_id_holiday_date_key`: `UNIQUE (holiday_calendar_id, holiday_date)`
+- Unique `optional_holidays_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `optional_holidays_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `optional_holidays_tenant_id_holiday_calendar_id_fkey`: `FOREIGN KEY (tenant_id, holiday_calendar_id) REFERENCES holiday_calendars(tenant_id, id) ON DELETE CASCADE`
+- Check `optional_holidays_holiday_type_check`: `CHECK ((holiday_type = ANY (ARRAY['national'::text, 'festival'::text, 'regional'::text, 'company'::text])))`
+- Check `optional_holidays_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 200)))`
+- Index `optional_holidays_date_idx`: `btree (tenant_id, holiday_date)`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+- `write_permission_delete` (restrictive, DELETE, to acube_app); using `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
+- `write_permission_draft_delete` (restrictive, DELETE, to acube_app); using `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = optional_holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`
+- `write_permission_draft_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = optional_holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`
+- `write_permission_draft_update` (restrictive, UPDATE, to acube_app); using `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = optional_holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`; with check `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = optional_holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`
+- `write_permission_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
+- `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`; with check `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
+
+Triggers:
+
+- `optional_holidays_date_once`: `BEFORE INSERT OR UPDATE OF holiday_date, holiday_calendar_id ON public.optional_holidays FOR EACH ROW EXECUTE FUNCTION app.holiday_date_once()`
 
 ### `master_values`
 
@@ -3553,7 +3600,7 @@ Constraints and indexes:
 - Check `leave_types_document_after_days_check`: `CHECK (((document_after_days >= (0)::numeric) AND ((document_after_days * (2)::numeric) = trunc((document_after_days * (2)::numeric)))))`
 - Check `leave_types_hr_step_above_days_check`: `CHECK (((hr_step_above_days > (0)::numeric) AND ((hr_step_above_days * (2)::numeric) = trunc((hr_step_above_days * (2)::numeric)))))`
 - Check `leave_types_hr_step_days`: `CHECK ((hr_step OR (hr_step_above_days IS NULL)))`
-- Check `leave_types_kind_check`: `CHECK ((kind = ANY (ARRAY['regular'::text, 'unpaid'::text, 'maternity'::text, 'paternity'::text, 'bereavement'::text, 'miscarriage'::text, 'tubectomy'::text, 'pregnancy_illness'::text, 'comp_off'::text])))`
+- Check `leave_types_kind_check`: `CHECK ((kind = ANY (ARRAY['regular'::text, 'unpaid'::text, 'maternity'::text, 'paternity'::text, 'bereavement'::text, 'miscarriage'::text, 'tubectomy'::text, 'pregnancy_illness'::text, 'comp_off'::text, 'optional_holiday'::text])))`
 - Check `leave_types_monthly_rate`: `CHECK (((accrual = 'monthly'::text) = (accrual_per_month IS NOT NULL)))`
 - Check `leave_types_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 100)))`
 - Check `leave_types_no_allowance`: `CHECK (((accrual <> 'none'::text) OR (annual_days IS NULL)))`
@@ -3563,6 +3610,7 @@ Constraints and indexes:
 - Check `leave_types_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
 - Check `leave_types_unpaid_kind`: `CHECK (((kind <> 'unpaid'::text) OR (NOT paid)))`
 - Index `leave_types_one_comp_off`: `btree (tenant_id) WHERE (kind = 'comp_off'::text)`
+- Index `leave_types_one_optional_holiday`: `btree (tenant_id) WHERE (kind = 'optional_holiday'::text)`
 
 Row-level security policies:
 
@@ -3811,7 +3859,7 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (advance_accrual, bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, paternity_days, pregnancy_illness_months, prorate_joiners, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (advance_accrual, bereavement_days, carry_forward_cap_osh, carry_forward_cap_shops_act, comp_off_enabled, comp_off_expiry_days, comp_off_full_minutes, comp_off_half_minutes, encashment_rate, leave_law, maternity_eligibility_days, maternity_weeks, maternity_weeks_adoption, maternity_weeks_two_children, medical_bonus, medical_bonus_free_care, miscarriage_weeks, optional_holiday_limit, paternity_days, pregnancy_illness_months, prorate_joiners, sick_leave_code, sick_paid_on_discharge, tubectomy_weeks, wfh_monthly_cap); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column                         | Type                       | Null | Default                       | Description                                                                                                                                                                                                                                                 |
 | ------------------------------ | -------------------------- | ---- | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -3841,6 +3889,7 @@ Per company: the leave policy (IMP-154; owner decisions 2026-12-16 items 4, 5, 2
 | `comp_off_expiry_days`         | `smallint`                 | no   | `90`                          | Z-30b (D-20 (1)): days after crediting when an unused credit expires; 90 by default.                                                                                                                                                                        |
 | `advance_accrual`              | `boolean`                  | no   | `true`                        |                                                                                                                                                                                                                                                             |
 | `prorate_joiners`              | `boolean`                  | no   | `true`                        |                                                                                                                                                                                                                                                             |
+| `optional_holiday_limit`       | `smallint`                 | no   | `2`                           | Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year; 2 by default, 0 for none.                                                                                                                                                       |
 
 Constraints and indexes:
 
@@ -3861,6 +3910,7 @@ Constraints and indexes:
 - Check `leave_policy_settings_maternity_weeks_two_children_check`: `CHECK (((maternity_weeks_two_children >= 0) AND (maternity_weeks_two_children <= 52)))`
 - Check `leave_policy_settings_medical_bonus_check`: `CHECK (((medical_bonus >= (0)::numeric) AND (medical_bonus <= (1000000)::numeric)))`
 - Check `leave_policy_settings_miscarriage_weeks_check`: `CHECK (((miscarriage_weeks >= 0) AND (miscarriage_weeks <= 52)))`
+- Check `leave_policy_settings_optional_holiday_limit_check`: `CHECK (((optional_holiday_limit >= 0) AND (optional_holiday_limit <= 20)))`
 - Check `leave_policy_settings_paternity_days_check`: `CHECK (((paternity_days >= 0) AND (paternity_days <= 60)))`
 - Check `leave_policy_settings_pregnancy_illness_months_check`: `CHECK (((pregnancy_illness_months >= 0) AND (pregnancy_illness_months <= 12)))`
 - Check `leave_policy_settings_sick_leave_code_check`: `CHECK ((sick_leave_code ~ '^[A-Z][A-Z0-9_]{0,9}$'::text))`
@@ -9627,6 +9677,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `helpdesk_ticket_number()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `helpdesk_ticket_state(p_tenant uuid, p_status text, p_resolved_at timestamp with time zone)`                                                                                                                                                                                                    | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | invoker  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `holds_only_basic_employee_role(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                     | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `holiday_date_once()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `idempotency_begin(p_operation text, p_key text, p_hash bytea)`                                                                                                                                                                                                                                  | `TABLE(outcome text, response_status smallint, response_sealed bytea)`                                                                                                                                                                                                                                                                                                                                                                                                                                                    | invoker  | acube_app, acube_owner      | Reserves an idempotency key for the bound person, or answers replay, mismatch or in_progress (IMP-123).                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `idempotency_check(p_operation text, p_key text, p_hash bytea)`                                                                                                                                                                                                                                  | `void`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | invoker  | acube_app, acube_owner      | Refuses (22023) an operation, key or fingerprint the idempotency store does not take (IMP-123).                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `idempotency_complete(p_operation text, p_key text, p_hash bytea, p_status smallint, p_sealed bytea)`                                                                                                                                                                                            | `boolean`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | invoker  | acube_app, acube_owner      | Stores the 2xx answer of a reserved idempotency key, sealed by the API (IMP-123).                                                                                                                                                                                                                                                                                                                                                                                                                           |

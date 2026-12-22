@@ -2202,6 +2202,27 @@ func (e HelpdeskRouteQueue) Valid() bool {
 	}
 }
 
+// Defines values for HolidayChoice.
+const (
+	HolidayChoiceApproved    HolidayChoice = "approved"
+	HolidayChoiceLessThannil HolidayChoice = "<nil>"
+	HolidayChoicePending     HolidayChoice = "pending"
+)
+
+// Valid indicates whether the value is a known member of the HolidayChoice enum.
+func (e HolidayChoice) Valid() bool {
+	switch e {
+	case HolidayChoiceApproved:
+		return true
+	case HolidayChoiceLessThannil:
+		return true
+	case HolidayChoicePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HolidayCalendarStatus.
 const (
 	HolidayCalendarStatusDraft     HolidayCalendarStatus = "draft"
@@ -2430,6 +2451,7 @@ const (
 	LeaveKindCompOff          LeaveKind = "comp_off"
 	LeaveKindMaternity        LeaveKind = "maternity"
 	LeaveKindMiscarriage      LeaveKind = "miscarriage"
+	LeaveKindOptionalHoliday  LeaveKind = "optional_holiday"
 	LeaveKindPaternity        LeaveKind = "paternity"
 	LeaveKindPregnancyIllness LeaveKind = "pregnancy_illness"
 	LeaveKindRegular          LeaveKind = "regular"
@@ -2447,6 +2469,8 @@ func (e LeaveKind) Valid() bool {
 	case LeaveKindMaternity:
 		return true
 	case LeaveKindMiscarriage:
+		return true
+	case LeaveKindOptionalHoliday:
 		return true
 	case LeaveKindPaternity:
 		return true
@@ -9602,9 +9626,14 @@ type HelpdeskTargets struct {
 
 // Holiday defines model for Holiday.
 type Holiday struct {
-	Date openapi_types.Date `json:"date"`
-	Id   openapi_types.UUID `json:"id"`
-	Name string             `json:"name"`
+	// Choice My holidays only: the caller's request for this optional holiday, waiting or approved; null when they have not chosen it. Left out elsewhere.
+	Choice *HolidayChoice     `json:"choice"`
+	Date   openapi_types.Date `json:"date"`
+	Id     openapi_types.UUID `json:"id"`
+	Name   string             `json:"name"`
+
+	// Optional An optional holiday (D-25 (2)): a working day except for an employee who chooses it, as leave of the company's optional_holiday type, within the yearly limit. Never tentative.
+	Optional bool `json:"optional"`
 
 	// Tentative The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a holiday all the same until it is moved.
 	Tentative bool `json:"tentative"`
@@ -9612,6 +9641,9 @@ type Holiday struct {
 	// Type A label shown in the calendar (D-25 (1)); it changes no rules.
 	Type HolidayType `json:"type"`
 }
+
+// HolidayChoice My holidays only: the caller's request for this optional holiday, waiting or approved; null when they have not chosen it. Left out elsewhere.
+type HolidayChoice string
 
 // HolidayCalendar defines model for HolidayCalendar.
 type HolidayCalendar struct {
@@ -9657,7 +9689,10 @@ type HolidayCreate struct {
 	Date openapi_types.Date `json:"date"`
 	Name string             `json:"name"`
 
-	// Tentative Left out, false.
+	// Optional Left out, false. An optional holiday is chosen by employees within the yearly limit (D-25 (2)). Fixed once added: a correction keeps it (422 optional_fixed if it differs).
+	Optional *bool `json:"optional,omitempty"`
+
+	// Tentative Left out, false. An optional holiday is never tentative (422).
 	Tentative *bool `json:"tentative,omitempty"`
 
 	// Type A label shown in the calendar (D-25 (1)); it changes no rules.
@@ -9667,6 +9702,9 @@ type HolidayCreate struct {
 // HolidayList defines model for HolidayList.
 type HolidayList struct {
 	Data []Holiday `json:"data"`
+
+	// OptionalHolidays My holidays only (D-25 (2)): how the caller chooses optional holidays. leaveTypeId is the company's optional_holiday leave type to apply with (null until HR makes one); limit is the yearly limit; chosen counts the year's waiting and approved choices.
+	OptionalHolidays *OptionalHolidayAllowance `json:"optionalHolidays,omitempty"`
 }
 
 // HolidaySettle defines model for HolidaySettle.
@@ -9839,7 +9877,7 @@ type LeaveDocumentAttach struct {
 	FileId openapi_types.UUID `json:"fileId"`
 }
 
-// LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
+// LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual.
 type LeaveKind string
 
 // LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
@@ -9894,6 +9932,9 @@ type LeavePolicy struct {
 	// MedicalBonusFreeCare The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value.
 	MedicalBonusFreeCare bool `json:"medicalBonusFreeCare"`
 	MiscarriageWeeks     int  `json:"miscarriageWeeks"`
+
+	// OptionalHolidayLimit Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value.
+	OptionalHolidayLimit int `json:"optionalHolidayLimit"`
 
 	// PaternityDays Working days.
 	PaternityDays          int `json:"paternityDays"`
@@ -9966,6 +10007,9 @@ type LeavePolicyValues struct {
 	// MedicalBonusFreeCare The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value.
 	MedicalBonusFreeCare *bool `json:"medicalBonusFreeCare,omitempty"`
 	MiscarriageWeeks     int   `json:"miscarriageWeeks"`
+
+	// OptionalHolidayLimit Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value.
+	OptionalHolidayLimit *int `json:"optionalHolidayLimit,omitempty"`
 
 	// PaternityDays Working days.
 	PaternityDays          int `json:"paternityDays"`
@@ -10128,7 +10172,7 @@ type LeaveType struct {
 	HrStepAboveDays *Days              `json:"hrStepAboveDays"`
 	Id              openapi_types.UUID `json:"id"`
 
-	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
+	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual.
 	Kind LeaveKind `json:"kind"`
 
 	// LapseAtYearEnd The year's remaining balance lapses (no carry-forward).
@@ -10163,7 +10207,7 @@ type LeaveTypeCreate struct {
 	// HrStepAboveDays With hrStep, only requests of more days than this take the second step; null for every request. Null without hrStep.
 	HrStepAboveDays *Days `json:"hrStepAboveDays"`
 
-	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
+	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual.
 	Kind           *LeaveKind `json:"kind,omitempty"`
 	LapseAtYearEnd *bool      `json:"lapseAtYearEnd,omitempty"`
 	Name           string     `json:"name"`
@@ -11687,6 +11731,13 @@ type OperationKind string
 
 // OperationStatus defines model for Operation.Status.
 type OperationStatus string
+
+// OptionalHolidayAllowance My holidays only (D-25 (2)): how the caller chooses optional holidays. leaveTypeId is the company's optional_holiday leave type to apply with (null until HR makes one); limit is the yearly limit; chosen counts the year's waiting and approved choices.
+type OptionalHolidayAllowance struct {
+	Chosen      int                 `json:"chosen"`
+	LeaveTypeId *openapi_types.UUID `json:"leaveTypeId"`
+	Limit       int                 `json:"limit"`
+}
 
 // OrgCode defines model for OrgCode.
 type OrgCode = string

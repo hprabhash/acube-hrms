@@ -8061,3 +8061,21 @@ This is owner decision D-25 (1), (3), (4) and (5), and it resolves KL-71 in part
 - **Copy last year.** HR copies a calendar to the next year as a draft for the same branch (or the whole organisation). Each holiday keeps its day, month, name and type; every festival holiday is marked tentative for HR to check, and the others keep their mark. A 29 February holiday is not copied to a year without one and is reported. Refused when the next year's calendar exists. Audited as holiday_calendar.copied. This reverses the 2026-12-19 triage note that left copying out: D-25 (4) asks for it, and the tentative mark answers the reason (lunar dates move).
 - **Branches per holiday.** Adding a holiday, HR ticks the other draft calendars of the same year (one per branch) it joins as well. All or none: a calendar of another year, one not the company's, a published one or a taken date in any of them refuses the whole add.
 - **Rule change in tests.** Two holiday UI tests compared the exact request body; a body now also carries the type and the tentative mark. Updated with comments.
+
+## IMP-319: Z-35b, optional holidays; DECIDED
+
+This is owner decision D-25 (2), and it completes KL-71. Migration 00190, db test 208, TestOptionalHolidays.
+
+- **Where they live.** A calendar's optional days are kept in their own table, optional_holidays, not in holidays. Every reader of holidays therefore goes on treating them as working days with no change:
+  - the eleven SQL functions (leave counts, payroll unpaid leave and inputs, settlement, approvals working days, timesheet reminders, pay date, gratuity);
+  - the Go readers.
+  
+  A db test checks that no function reads the table except the date trigger.
+- **How HR marks them.** HR adds an optional holiday like a holiday: Kind "Optional holiday" in the add dialog. It is fixed once added (remove and add again to change it) and never tentative, and a date is a holiday or an optional holiday of a calendar, never both (a definer trigger on both tables). The rules for drafts and calendar managers are the same as for holidays, and copying to the next year keeps it optional.
+- **The yearly limit.** leave_policy_settings.optional_holiday_limit holds the limit: 2 by default, 0 to 20, 0 for none. It is on Leave policy settings, versioned, audited and locked with the leave policy.
+- **Choosing a day.** An employee chooses a day as leave of the company's optional_holiday type (one a company, paid, no allowance, like comp_off).
+  - The request is one whole day that is an optional holiday of a published calendar that applies to them on that date: the organisation-wide one, or their branch's.
+  - It must stay within the limit for the calendar year, counting waiting and approved choices.
+  - It is approved, refused and cancelled before the date like any leave, so a chosen day is a holiday for that person only. A choice cannot be credited as an adjustment.
+- **What employees see.** My holidays lists the optional days with a Choose button (while the limit allows and the day is ahead), the state of each choice, and "You have chosen N of M". Next holiday, the calendar file and the dashboard count an optional day only once it is chosen and approved.
+- **Rule change in tests.** Two holiday UI tests compared the exact body; a body now also carries the optional mark. Updated with comments.

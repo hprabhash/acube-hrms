@@ -28,6 +28,9 @@ describe("lawLabel and carryForwardLine", () => {
 
 describe("typeRule", () => {
   const base = { annualDays: null, accrualPerMonth: null, carryForwardCap: null, lapseAtYearEnd: true, encashOnExit: false, paid: true };
+  it("says an optional holiday type is chosen from the calendar (Z-35b)", () => {
+    expect(typeRule({ ...base, kind: "optional_holiday", accrual: "none" })).toBe("Chosen from the holiday calendar's optional days, within the yearly limit");
+  });
   it("says how a type gives its days", () => {
     expect(typeRule({ ...base, kind: "regular", accrual: "monthly", accrualPerMonth: "1.5", lapseAtYearEnd: false })).toBe(
       "1.5 days a month; carries forward up to the leave law's cap",
@@ -83,5 +86,8 @@ describe("POLICY_FIELDS", () => {
     expect(keys).toContain("maternityWeeks");
     expect(keys).toContain("wfhMonthlyCap");
     expect(POLICY_FIELDS.find((f) => f.key === "paternityDays")?.unit).toBe("working days");
+  });
+  it("sets the optional holidays a year (Z-35b; D-25 (2))", () => {
+    expect(POLICY_FIELDS.find((f) => f.key === "optionalHolidayLimit")).toMatchObject({ unit: "days a year", group: "optional" });
   });
 });

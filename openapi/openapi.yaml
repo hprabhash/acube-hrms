@@ -2044,7 +2044,7 @@ paths:
       tags:
         - My account
       summary: My holidays
-      description: Published holidays for the caller's branch and the organization-wide calendar (PORT-003).
+      description: Published holidays for the caller's branch and the organization-wide calendar (PORT-003), with the optional holidays they may choose and how many they have chosen this year (D-25 (2)).
       x-acube-authorization:
         permission: holidays.view
         scopes:
@@ -2078,6 +2078,12 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
+                    choice: null
+                optionalHolidays:
+                  leaveTypeId: null
+                  limit: 2
+                  chosen: 0
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3855,6 +3861,7 @@ paths:
                         name: Example holiday
                         type: national
                         tentative: false
+                        optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3917,6 +3924,7 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3992,6 +4000,7 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4068,6 +4077,7 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4121,6 +4131,7 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4180,6 +4191,7 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4246,6 +4258,7 @@ paths:
                       name: Example holiday
                       type: national
                       tentative: false
+                      optional: false
                 copied: 1
                 skipped: []
         "401":
@@ -4315,6 +4328,7 @@ paths:
                     name: Example holiday
                     type: national
                     tentative: false
+                    optional: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -9528,6 +9542,7 @@ paths:
                 compOffExpiryDays: 90
                 advanceAccrual: true
                 prorateJoiners: true
+                optionalHolidayLimit: 2
                 source: Owner decision 2026-12-16
                 belowMinimum: []
                 version: '"1777593600000000"'
@@ -9589,6 +9604,7 @@ paths:
               compOffExpiryDays: 90
               advanceAccrual: true
               prorateJoiners: true
+              optionalHolidayLimit: 2
       responses:
         "200":
           description: The policy after the change.
@@ -9626,6 +9642,7 @@ paths:
                 compOffExpiryDays: 90
                 advanceAccrual: true
                 prorateJoiners: true
+                optionalHolidayLimit: 2
                 source: Company setting
                 belowMinimum: []
                 version: '"1777593600000001"'
@@ -41301,6 +41318,7 @@ components:
         - name
         - type
         - tentative
+        - optional
       properties:
         id:
           type: string
@@ -41315,6 +41333,37 @@ components:
         tentative:
           type: boolean
           description: The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a holiday all the same until it is moved.
+        optional:
+          type: boolean
+          description: "An optional holiday (D-25 (2)): a working day except for an employee who chooses it, as leave of the company's optional_holiday type, within the yearly limit. Never tentative."
+        choice:
+          type:
+            - string
+            - "null"
+          enum:
+            - pending
+            - approved
+            - null
+          description: "My holidays only: the caller's request for this optional holiday, waiting or approved; null when they have not chosen it. Left out elsewhere."
+    OptionalHolidayAllowance:
+      type: object
+      description: "My holidays only (D-25 (2)): how the caller chooses optional holidays. leaveTypeId is the company's optional_holiday leave type to apply with (null until HR makes one); limit is the yearly limit; chosen counts the year's waiting and approved choices."
+      required:
+        - leaveTypeId
+        - limit
+        - chosen
+      properties:
+        leaveTypeId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        limit:
+          type: integer
+          minimum: 0
+        chosen:
+          type: integer
+          minimum: 0
     HolidayList:
       type: object
       required:
@@ -41324,6 +41373,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Holiday"
+        optionalHolidays:
+          $ref: "#/components/schemas/OptionalHolidayAllowance"
     NotificationCategory:
       type: string
       enum:
@@ -42738,7 +42789,10 @@ components:
           $ref: "#/components/schemas/HolidayType"
         tentative:
           type: boolean
-          description: Left out, false.
+          description: Left out, false. An optional holiday is never tentative (422).
+        optional:
+          type: boolean
+          description: "Left out, false. An optional holiday is chosen by employees within the yearly limit (D-25 (2)). Fixed once added: a correction keeps it (422 optional_fixed if it differs)."
         alsoCalendarIds:
           type: array
           maxItems: 100
@@ -45060,6 +45114,7 @@ components:
         - compOffExpiryDays
         - advanceAccrual
         - prorateJoiners
+        - optionalHolidayLimit
         - source
         - belowMinimum
         - version
@@ -45160,6 +45215,11 @@ components:
         prorateJoiners:
           type: boolean
           description: "Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days."
+        optionalHolidayLimit:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: "Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value."
         source:
           type: string
           description: Where the values come from (the owner's decision, or a company setting).
@@ -45288,6 +45348,11 @@ components:
         prorateJoiners:
           type: boolean
           description: "Z-30d (D-20 (6)): someone who joins during the year gets a yearly up-front type's days in proportion to the months left, the joining month included, rounded to the nearest half day; on by default. Off, they get the whole year's days."
+        optionalHolidayLimit:
+          type: integer
+          minimum: 0
+          maximum: 20
+          description: "Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value."
     LeaveYearClosingList:
       type: object
       required:
@@ -45678,7 +45743,8 @@ components:
         - tubectomy
         - pregnancy_illness
         - comp_off
-      description: "`regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual."
+        - optional_holiday
+      description: "`regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual."
     LeaveAccrual:
       type: string
       enum:

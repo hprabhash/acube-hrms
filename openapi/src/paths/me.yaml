@@ -493,7 +493,9 @@ me-holidays:
     operationId: listMyHolidays
     tags: [My account]
     summary: My holidays
-    description: Published holidays for the caller's branch and the organization-wide calendar (PORT-003).
+    description: >-
+      Published holidays for the caller's branch and the organization-wide calendar (PORT-003), with
+      the optional holidays they may choose and how many they have chosen this year (D-25 (2)).
     x-acube-authorization:
       permission: holidays.view
       scopes: [own]
@@ -525,6 +527,12 @@ me-holidays:
                   name: Example holiday
                   type: national
                   tentative: false
+                  optional: false
+                  choice: null
+              optionalHolidays:
+                leaveTypeId: null
+                limit: 2
+                chosen: 0
       "422": *r422
 
 me-notifications:

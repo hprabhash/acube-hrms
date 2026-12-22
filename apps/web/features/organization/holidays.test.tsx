@@ -150,12 +150,14 @@ describe("HolidayCalendarEditor", () => {
     await user.type(within(dialog).getByLabelText("Date"), "2027-01-15");
     await user.click(within(dialog).getByRole("button", { name: "Add holiday" }));
     expect(await screen.findByText("Friday, 15 January 2027")).toBeTruthy();
-    // Z-35a (D-25 (1), (3)): a new holiday also carries its type and tentative mark (company and confirmed unless chosen).
+    // Z-35a, Z-35b (D-25 (1) to (3)): a new holiday also carries its type, tentative mark and optional
+    // mark (company, confirmed and for everyone unless chosen).
     expect(a.calls.filter((c) => c.method === "POST" && c.url.endsWith("/holidays")).at(-1)?.body).toEqual({
       date: "2027-01-15",
       name: "Pongal",
       type: "company",
       tentative: false,
+      optional: false,
     });
   });
 

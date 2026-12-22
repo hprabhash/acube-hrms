@@ -116,12 +116,24 @@ test("holiday types, tentative dates and copying to next year", async ({ page },
   const main = page.getByRole("main");
   const list = main.getByRole("list", { name: "Holidays in 2026" });
   await expect(list.getByText("Festival · tentative")).toBeVisible({ timeout: 15_000 });
-  await expect(main.getByText(/1 tentative/)).toBeVisible();
+  await expect(main.getByText(/1 tentative · 1 optional/)).toBeVisible();
+  await expect(list.getByText("Festival · optional")).toBeVisible();
   await expect(main.getByRole("button", { name: "Copy to 2027" })).toBeVisible();
   await main.getByRole("button", { name: "Add holiday" }).click();
   const add = page.getByRole("dialog", { name: "Add holiday" });
   await expect(add.getByLabel("Type")).toHaveValue("company");
   await expect(add.getByLabel("Date status")).toHaveValue("confirmed");
+  await expect(add.getByLabel("Kind")).toHaveValue("holiday");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-holiday-types.png` });
+});
+
+// Z-35b (D-25 (2)): My holidays shows the optional days and how many the employee has chosen.
+test("my optional holidays and the allowance", async ({ page }) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/holidays?year=2026");
+  const main = page.getByRole("main");
+  await expect(main.getByText("You have chosen 0 of 2 optional holidays this year.")).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("list", { name: "Holidays in 2026" }).getByText("Festival · optional")).toBeVisible();
+  await expectClean(page);
 });

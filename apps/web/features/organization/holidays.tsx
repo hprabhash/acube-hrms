@@ -6,6 +6,8 @@
 // Z-35a (D-25): each holiday has a type (a label only) and may be tentative; HR adds a holiday to
 // several draft calendars of a year at once, copies a calendar to the next year (festival dates
 // marked tentative to check), and confirms or moves a tentative holiday once published.
+// Z-35b (D-25 (2)): a holiday may be optional; an employee chooses up to the yearly limit of them on
+// My holidays, as leave of the company's optional holiday type.
 import { useMemo, useState } from "react";
 import { CalendarCheck, CalendarDays, CalendarPlus, Copy, MoveRight, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -17,11 +19,12 @@ import { cn } from "@/lib/utils";
 import {
   addHoliday,
   changeHoliday,
+  chooseOptionalHoliday,
   copyCalendar,
   createCalendar,
   listBranches,
   listCalendars,
-  listMyHolidays,
+  myHolidayYear,
   publishCalendar,
   removeHoliday,
   settleHoliday,
@@ -45,8 +48,12 @@ const TYPES: { value: Holiday["type"]; label: string }[] = [
   { value: "regional", label: "Regional" },
   { value: "company", label: "Company" },
 ];
-/** The type label, with the tentative mark (D-25 (1), (3)). */
-const marks = (h: Holiday) => `${TYPES.find((t) => t.value === h.type)?.label ?? "Company"}${h.tentative ? " · tentative" : ""}`;
+/** The type label, with the tentative or optional mark (D-25 (1) to (3)). */
+const marks = (h: Holiday) => `${TYPES.find((t) => t.value === h.type)?.label ?? "Company"}${h.tentative ? " · tentative" : h.optional ? " · optional" : ""}`;
+const KINDS = [
+  { value: "holiday", label: "Holiday, for everyone" },
+  { value: "optional", label: "Optional holiday, chosen by employees" },
+];
 const DATE_STATUS = [
   { value: "confirmed", label: "Confirmed" },
   { value: "tentative", label: "Tentative, to confirm later" },
@@ -80,7 +87,7 @@ function DateTile({ iso }: { iso: string }) {
 type RowActions = { onEdit: (h: Holiday) => void; onRemove: (h: Holiday) => void };
 type SettleActions = { onConfirm: (h: Holiday) => void; onMove: (h: Holiday) => void };
 
-function HolidayRow({ h, actions, settle }: { h: Holiday; actions?: RowActions; settle?: SettleActions }) {
+function HolidayRow({ h, actions, settle, choose }: { h: Holiday; actions?: RowActions; settle?: SettleActions; choose?: (h: Holiday) => void }) {
   return (
     <li className="flex items-center gap-3 px-4 py-3">
       <DateTile iso={h.date} />
@@ -92,6 +99,17 @@ function HolidayRow({ h, actions, settle }: { h: Holiday; actions?: RowActions; 
         </span>
         <span className={cn("text-[12px]", h.tentative ? "text-ac-warning" : "text-ac-muted")}>{marks(h)}</span>
       </div>
+      {h.optional && h.choice && (
+        <span className={cn("shrink-0 text-[12px]", h.choice === "approved" ? "text-ac-success" : "text-ac-muted")}>
+          {h.choice === "approved" ? "Chosen" : "Chosen, waiting for approval"}
+        </span>
+      )}
+      {choose && h.optional && !h.choice && (
+        <button type="button" className={cn(buttonClass, "shrink-0 px-2.5")} aria-label={`Choose ${h.name}`} onClick={() => choose(h)}>
+          <CalendarCheck aria-hidden="true" className="size-4" />
+          Choose
+        </button>
+      )}
       {settle && h.tentative && (
         <div className="flex shrink-0 gap-1">
           <button type="button" className={cn(buttonClass, "px-2.5")} aria-label={`Confirm ${h.name}`} onClick={() => settle.onConfirm(h)}>
@@ -173,6 +191,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
   const others = cal ? cals.data.filter((c) => c.year === year && c.status === "draft" && c.id !== cal.id) : [];
   const nextStarted = cals.data.some((c) => c.year === year + 1 && (c.branch?.id ?? "") === scope);
   const tentativeCount = cal?.holidays.filter((h) => h.tentative).length ?? 0;
+  const optionalCount = cal?.holidays.filter((h) => h.optional).length ?? 0;
 
   async function act<T>(fn: () => Promise<Result<T>>, done?: (data: T) => void) {
     setBusy(true);
@@ -264,6 +283,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
             <span>
               {year} calendar · {scopeName} · {cal.holidays.length} {cal.holidays.length === 1 ? "holiday" : "holidays"}
               {tentativeCount > 0 && ` · ${tentativeCount} tentative`}
+              {optionalCount > 0 && ` · ${optionalCount} optional`}
               {cal.status === "draft"
                 ? " · not yet visible to employees"
                 : cal.publishedAt
@@ -305,6 +325,7 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                 { name: "name", label: "Name", required: true, maxLength: 200 },
                 { name: "date", label: "Date", required: true, inputType: "date", hint: `A date in ${year}.` },
                 { name: "type", label: "Type", kind: "select", options: TYPES, hint: "A label in the calendar; it changes no rules." },
+                { name: "kind", label: "Kind", kind: "select", options: KINDS, hint: "Fixed once added." },
                 { name: "dateStatus", label: "Date status", kind: "select", options: DATE_STATUS },
                 ...(others.length
                   ? [
@@ -318,13 +339,15 @@ export function HolidayCalendarEditor({ api, initialYear, timeZone }: { api: Api
                     ]
                   : []),
               ]}
-              initial={{ name: "", date: "", type: "company", dateStatus: "confirmed", also: "" }}
+              initial={{ name: "", date: "", type: "company", kind: "holiday", dateStatus: "confirmed", also: "" }}
+              check={(v) => ({ dateStatus: v.kind === "optional" && v.dateStatus === "tentative" ? "An optional holiday is not tentative." : undefined })}
               save={(v) =>
                 addHoliday(api, cal.id, {
                   date: v.date!,
                   name: v.name!.trim(),
                   type: v.type as Holiday["type"],
                   tentative: v.dateStatus === "tentative",
+                  optional: v.kind === "optional",
                   ...(v.also ? { alsoCalendarIds: v.also.split(",") } : {}),
                 })
               }
@@ -466,15 +489,40 @@ function MoveDialog({
   );
 }
 
+const CHOOSE_PROBLEMS: Record<string, string> = {
+  optional_holiday_limit: "You have chosen all the optional holidays this year allows.",
+  overlapping_leave: "You already have leave on this day.",
+  no_approver: "Nobody can approve your leave yet. Ask HR to set your reporting manager.",
+};
+
 export function MyHolidays({ api, year, today }: { api: ApiClient; year: number; today: string }) {
-  const [state, reload] = useLoad(() => listMyHolidays(api, year), [api, year]);
+  const [state, reload] = useLoad(() => myHolidayYear(api, year), [api, year]);
   const [saved, setSaved] = useState("");
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading holidays" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
-  if (state.data.length === 0)
+  const all = state.data.data;
+  if (all.length === 0)
     return <EmptyState title={`No holidays published for ${year}`}>Your organisation has not published a holiday calendar for this year yet.</EmptyState>;
-  const next = state.data.find((h) => h.date >= today);
-  const holidays = state.data;
+  // Z-35b (D-25 (2)): an optional day is the employee's holiday only once chosen and approved.
+  const holidays = all.filter((h) => !h.optional || h.choice === "approved");
+  const next = holidays.find((h) => h.date >= today);
+  const allowance = state.data.optionalHolidays;
+  const hasOptional = all.some((h) => h.optional);
+  const typeId = allowance?.leaveTypeId ?? null;
+  const canChoose = !!allowance && typeId !== null && allowance.chosen < allowance.limit && !busy;
+  const choose = async (h: Holiday) => {
+    setBusy(true);
+    setProblem("");
+    setSaved("");
+    const r = await chooseOptionalHoliday(api, typeId!, h.date);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") setSaved(`${h.name} chosen. It is a holiday for you once approved.`);
+    else setProblem((r.kind === "conflict" && r.code && CHOOSE_PROBLEMS[r.code]) || failMessage(r));
+    reload();
+  };
   // PORT-003: the published list as an .ics file, made in the browser (the design's "Add to calendar").
   const addToCalendar = () => {
     const name = icsFileName(year);
@@ -497,12 +545,24 @@ export function MyHolidays({ api, year, today }: { api: ApiClient; year: number;
           Add to calendar
         </button>
       </div>
+      {hasOptional && allowance && (
+        <p className="text-[13px] text-ac-muted">
+          {typeId === null
+            ? "Choosing optional holidays is not set up yet. Ask HR."
+            : `You have chosen ${allowance.chosen} of ${allowance.limit} optional holidays this year.`}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          {problem}
+        </p>
+      )}
       <p role="status" className={cn("text-[13px] text-ac-fg", saved && "rounded-lg bg-ac-success-soft px-4 py-3")}>
         {saved}
       </p>
       <ul aria-label={`Holidays in ${year}`} className={cn(cardClass, "divide-y divide-ac-border overflow-hidden")}>
-        {state.data.map((h) => (
-          <HolidayRow key={h.id} h={h} />
+        {all.map((h) => (
+          <HolidayRow key={h.id} h={h} choose={canChoose && h.date > today ? choose : undefined} />
         ))}
       </ul>
     </div>

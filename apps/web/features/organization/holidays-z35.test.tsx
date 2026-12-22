@@ -99,7 +99,8 @@ describe("Holiday types and tentative dates (Z-35a)", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Add holiday" }));
     await waitFor(() => expect(a.calls.some((x) => x.method === "POST" && x.url === "/holiday-calendars/c27/holidays")).toBe(true));
     const sent = a.calls.find((x) => x.method === "POST" && x.url === "/holiday-calendars/c27/holidays")!.body;
-    expect(sent).toEqual({ date: "2027-01-15", name: "Pongal", type: "festival", tentative: true, alsoCalendarIds: ["cb27"] });
+    // Z-35b: a new holiday also says whether it is optional.
+    expect(sent).toEqual({ date: "2027-01-15", name: "Pongal", type: "festival", tentative: true, optional: false, alsoCalendarIds: ["cb27"] });
   });
 
   it("copies a calendar to the next year and says what to check", async () => {
@@ -139,5 +140,82 @@ describe("Holiday types and tentative dates (Z-35a)", () => {
     render(<MyHolidays api={a.api} year={2026} today="2026-06-01" />);
     const list = await screen.findByRole("list", { name: "Holidays in 2026" });
     expect(within(list).getByText("Festival · tentative")).toBeTruthy();
+  });
+});
+
+// Z-35b (owner decision D-25 (2)): optional holidays, chosen by employees within the yearly limit.
+describe("Optional holidays (Z-35b)", () => {
+  const optional: Hol & { optional: boolean } = { id: "o1", date: "2027-03-06", name: "Maha Shivaratri", type: "festival", tentative: false, optional: true };
+  const withOptional: Cal = { ...org27, holidays: [...org27.holidays.map((h) => ({ ...h, optional: false })), optional] as Hol[] };
+
+  it("marks optional holidays in the calendar and counts them", async () => {
+    editor(server([withOptional]), 2027);
+    const list = await screen.findByRole("list", { name: "Holidays in 2027" });
+    expect(within(list).getByText("Festival · optional")).toBeTruthy();
+    expect(screen.getByText(/1 optional/)).toBeTruthy();
+  });
+
+  it("adds an optional holiday, which is never tentative", async () => {
+    const a = server([org27]);
+    editor(a, 2027);
+    await userEvent.click(await screen.findByRole("button", { name: "Add holiday" }));
+    const dialog = screen.getByRole("dialog", { name: "Add holiday" });
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Rath Yatra");
+    await userEvent.type(within(dialog).getByLabelText("Date"), "2027-07-05");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Kind"), "optional");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Date status"), "tentative");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add holiday" }));
+    expect(await within(dialog).findByText("An optional holiday is not tentative.")).toBeTruthy();
+    await userEvent.selectOptions(within(dialog).getByLabelText("Date status"), "confirmed");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add holiday" }));
+    await waitFor(() => expect(a.calls.some((x) => x.method === "POST" && x.url === "/holiday-calendars/c27/holidays")).toBe(true));
+    expect(a.calls.find((x) => x.method === "POST" && x.url === "/holiday-calendars/c27/holidays")!.body).toMatchObject({ optional: true, tentative: false });
+  });
+
+  type Mine = { data: (Hol & { optional: boolean; choice?: "pending" | "approved" | null })[]; optionalHolidays: { leaveTypeId: string | null; limit: number; chosen: number } };
+  const mine = (over: Partial<Mine["optionalHolidays"]>, choice: "pending" | "approved" | null = null): Mine => ({
+    data: [
+      { id: "h1", date: "2027-01-26", name: "Republic Day", type: "national", tentative: false, optional: false },
+      { id: "o1", date: "2027-03-06", name: "Maha Shivaratri", type: "festival", tentative: false, optional: true, choice },
+      { id: "o2", date: "2027-08-17", name: "Raksha Bandhan", type: "festival", tentative: false, optional: true, choice: null },
+    ],
+    optionalHolidays: { leaveTypeId: "lt-oh", limit: 2, chosen: choice ? 1 : 0, ...over },
+  });
+  const myServer = (m: Mine) => {
+    let state = m;
+    return routedApi((c) => {
+      if (c.method === "GET" && c.url === "/me/holidays") return [200, state];
+      if (c.method === "POST" && c.url === "/me/leave/requests") {
+        const b = c.body as { startDate: string };
+        state = { ...state, data: state.data.map((h) => (h.date === b.startDate ? { ...h, choice: "pending" } : h)), optionalHolidays: { ...state.optionalHolidays, chosen: state.optionalHolidays.chosen + 1 } };
+        return [201, { id: "r1" }];
+      }
+      return [500];
+    });
+  };
+
+  it("lets an employee choose an optional holiday as leave, within the limit", async () => {
+    const a = myServer(mine({}));
+    const { container } = render(<MyHolidays api={a.api} year={2027} today="2027-01-10" />);
+    expect(await screen.findByText("You have chosen 0 of 2 optional holidays this year.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Choose Republic Day" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Choose Maha Shivaratri" }));
+    await waitFor(() => expect(a.calls.find((x) => x.method === "POST")?.body).toEqual({ leaveTypeId: "lt-oh", startDate: "2027-03-06", endDate: "2027-03-06" }));
+    expect(await screen.findByText(/Maha Shivaratri chosen\. It is a holiday for you once approved\./)).toBeTruthy();
+    expect(await screen.findByText("Chosen, waiting for approval")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("offers no more choices at the limit", async () => {
+    render(<MyHolidays api={myServer(mine({ limit: 1 }, "approved")).api} year={2027} today="2027-01-10" />);
+    expect(await screen.findByText("You have chosen 1 of 1 optional holidays this year.")).toBeTruthy();
+    expect(screen.getByText("Chosen")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Choose / })).toBeNull();
+  });
+
+  it("says when choosing is not set up", async () => {
+    render(<MyHolidays api={myServer(mine({ leaveTypeId: null })).api} year={2027} today="2027-01-10" />);
+    expect(await screen.findByText("Choosing optional holidays is not set up yet. Ask HR.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Choose / })).toBeNull();
   });
 });

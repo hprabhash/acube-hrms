@@ -312,7 +312,7 @@ DesignationList:
         $ref: "#/Designation"
 Holiday:
   type: object
-  required: [id, date, name, type, tentative]
+  required: [id, date, name, type, tentative, optional]
   properties:
     id:
       type: string
@@ -329,6 +329,17 @@ Holiday:
       description: >-
         The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a
         holiday all the same until it is moved.
+    optional:
+      type: boolean
+      description: >-
+        An optional holiday (D-25 (2)): a working day except for an employee who chooses it, as
+        leave of the company's optional_holiday type, within the yearly limit. Never tentative.
+    choice:
+      type: [string, "null"]
+      enum: [pending, approved, null]
+      description: >-
+        My holidays only: the caller's request for this optional holiday, waiting or approved; null
+        when they have not chosen it. Left out elsewhere.
 HolidayType:
   type: string
   enum: [national, festival, regional, company]
@@ -397,7 +408,12 @@ HolidayCreate:
       $ref: "#/HolidayType"
     tentative:
       type: boolean
-      description: Left out, false.
+      description: Left out, false. An optional holiday is never tentative (422).
+    optional:
+      type: boolean
+      description: >-
+        Left out, false. An optional holiday is chosen by employees within the yearly limit (D-25
+        (2)). Fixed once added: a correction keeps it (422 optional_fixed if it differs).
     alsoCalendarIds:
       type: array
       maxItems: 100
@@ -438,3 +454,22 @@ HolidayList:
       type: array
       items:
         $ref: "#/Holiday"
+    optionalHolidays:
+      $ref: "#/OptionalHolidayAllowance"
+OptionalHolidayAllowance:
+  type: object
+  description: >-
+    My holidays only (D-25 (2)): how the caller chooses optional holidays. leaveTypeId is the
+    company's optional_holiday leave type to apply with (null until HR makes one); limit is the
+    yearly limit; chosen counts the year's waiting and approved choices.
+  required: [leaveTypeId, limit, chosen]
+  properties:
+    leaveTypeId:
+      type: [string, "null"]
+      format: uuid
+    limit:
+      type: integer
+      minimum: 0
+    chosen:
+      type: integer
+      minimum: 0

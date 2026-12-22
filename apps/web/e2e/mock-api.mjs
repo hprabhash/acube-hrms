@@ -591,7 +591,10 @@ const holidays = [
   ],
   ["2026-08-15", "Independence Day", "national", false],
   ["2026-11-08", "Deepavali", "festival", true],
-].map(([date, name, type, tentative], i) => ({ id: id(300 + i), date, name, type, tentative }));
+  // Z-35b (D-25 (2)): an optional holiday, chosen by employees within the yearly limit.
+  ["2026-02-15", "Maha Shivaratri", "festival", false, true],
+].map(([date, name, type, tentative, optional = false], i) => ({ id: id(300 + i), date, name, type, tentative, optional }))
+  .sort((a, b) => a.date.localeCompare(b.date));
 // Clients & projects (S11), with worst-case names.
 const PROJECT = {
   id: id(951),
@@ -1485,7 +1488,10 @@ Object.assign(LISTS, {
       },
     ],
   },
-  "/api/v1/me/holidays": { data: holidays },
+  "/api/v1/me/holidays": {
+    data: holidays.map((h) => (h.optional ? { ...h, choice: null } : h)),
+    optionalHolidays: { leaveTypeId: id(960), limit: 2, chosen: 0 },
+  },
   // Users & roles (04-01 to 04-03): worst-case names, a Tamil name, a long email.
   "/api/v1/permissions": {
     data: [

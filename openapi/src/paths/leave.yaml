@@ -124,6 +124,7 @@ _policyValues: &policyValues
   compOffExpiryDays: 90
   advanceAccrual: true
   prorateJoiners: true
+  optionalHolidayLimit: 2
 _wfhA: &wfhA
   id: 00000000-0000-7000-8000-0000000000f6
   startDate: "2026-12-18"

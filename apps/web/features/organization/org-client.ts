@@ -63,6 +63,14 @@ export const copyCalendar = (api: ApiClient, calendarId: string) =>
 export const settleHoliday = (api: ApiClient, holidayId: string, body: Schemas["HolidaySettle"]) =>
   call<Calendar>(() => api.POST("/holidays/{holidayId}/settle", { params: { path: { holidayId } }, body }));
 
+// Z-35b (D-25 (2)): the list with the caller's optional holiday allowance.
+export type MyHolidayYear = Schemas["HolidayList"];
+export const myHolidayYear = (api: ApiClient, year: number) => call<MyHolidayYear>(() => api.GET("/me/holidays", { params: { query: { year } } }));
+// An optional holiday is chosen as one day of leave of the company's optional holiday type.
+export const chooseOptionalHoliday = (api: ApiClient, leaveTypeId: string, date: string) =>
+  call<unknown>(() =>
+    api.POST("/me/leave/requests", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body: { leaveTypeId, startDate: date, endDate: date } }),
+  );
 export const listMyHolidays = async (api: ApiClient, year: number) =>
   rows<Holiday>(await call(() => api.GET("/me/holidays", { params: { query: { year } } })));
 

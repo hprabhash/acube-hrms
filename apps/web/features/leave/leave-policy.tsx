@@ -56,6 +56,7 @@ const KIND_LABEL: Record<LeaveKind, string> = {
   tubectomy: "Tubectomy",
   pregnancy_illness: "Illness from pregnancy",
   comp_off: "Compensatory off, from approved requests",
+  optional_holiday: "Optional holiday, chosen from the holiday calendar",
 };
 import { RequestStatus } from "./my-leave";
 
@@ -264,7 +265,9 @@ function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: Lea
       r.kind === "conflict"
         ? r.code === "comp_off_type_exists"
           ? "The company already has a compensatory off leave type."
-          : "Another leave type already uses this code."
+          : r.code === "optional_holiday_type_exists"
+            ? "The company already has an optional holiday leave type."
+            : "Another leave type already uses this code."
         : failMessage(r),
     );
   }

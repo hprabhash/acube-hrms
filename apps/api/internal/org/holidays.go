@@ -47,8 +47,11 @@ func loadCalendars(ctx context.Context, tx db.Tx, id *openapi_types.UUID, year *
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	hs, err := tx.Query(ctx, `SELECT holiday_calendar_id, id, holiday_date, name, holiday_type, tentative FROM holidays
-		WHERE ($1::uuid IS NULL OR holiday_calendar_id = $1) ORDER BY holiday_date, id`, id)
+	// Z-35b (D-25 (2)): a calendar's optional days are listed with its holidays, marked optional.
+	hs, err := tx.Query(ctx, `SELECT holiday_calendar_id, id, holiday_date, name, holiday_type, tentative, false FROM holidays
+		WHERE ($1::uuid IS NULL OR holiday_calendar_id = $1)
+		UNION ALL SELECT holiday_calendar_id, id, holiday_date, name, holiday_type, false, true FROM optional_holidays
+		WHERE ($1::uuid IS NULL OR holiday_calendar_id = $1) ORDER BY 3, 2`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +60,7 @@ func loadCalendars(ctx context.Context, tx db.Tx, id *openapi_types.UUID, year *
 		var cid openapi_types.UUID
 		var hd api.Holiday
 		var d time.Time
-		if err := hs.Scan(&cid, &hd.Id, &d, &hd.Name, &hd.Type, &hd.Tentative); err != nil {
+		if err := hs.Scan(&cid, &hd.Id, &d, &hd.Name, &hd.Type, &hd.Tentative, &hd.Optional); err != nil {
 			return nil, err
 		}
 		hd.Date = openapi_types.Date{Time: d}
@@ -183,11 +186,13 @@ func (h *Handlers) AddHoliday(ctx context.Context, req api.AddHolidayRequestObje
 			}
 		}
 		typ, tentative := holidayMarks(req.Body.Type, req.Body.Tentative)
+		optional := req.Body.Optional != nil && *req.Body.Optional
+		if optional && tentative {
+			return module.Invalid("/tentative", "optional_tentative", "An optional holiday is not tentative.")
+		}
 		for _, cid := range cals {
 			var id openapi_types.UUID
-			err := tx.QueryRow(ctx, `INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name, holiday_type, tentative)
-				VALUES ($1::uuid, $2, $3, btrim($4), $5, $6) RETURNING id`,
-				b.TenantID, cid, req.Body.Date.Time, req.Body.Name, typ, tentative).Scan(&id)
+			err := tx.QueryRow(ctx, addSQL(optional), b.TenantID, cid, req.Body.Date.Time, req.Body.Name, typ, tentative).Scan(&id)
 			if db.SQLState(err) == db.StateUnique {
 				return module.Conflict("date_taken", "This date already has a holiday")
 			}
@@ -255,6 +260,24 @@ func (h *Handlers) PublishHolidayCalendar(ctx context.Context, req api.PublishHo
 // caller: the organization-wide calendar and the calendar of the branch of their current
 // position. A user without an employee record, or without a position, sees the
 // organization-wide holidays only. Drafts never show.
+// addSQL inserts a holiday, or an optional holiday (Z-35b), with $1 to $6: company, calendar,
+// date, name, type and tentative mark (never set for an optional one).
+func addSQL(optional bool) string {
+	if optional {
+		return `INSERT INTO optional_holidays (tenant_id, holiday_calendar_id, holiday_date, name, holiday_type)
+			SELECT $1::uuid, $2, $3, btrim($4), $5 WHERE NOT $6 RETURNING id`
+	}
+	return `INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name, holiday_type, tentative)
+		VALUES ($1::uuid, $2, $3, btrim($4), $5, $6) RETURNING id`
+}
+
+// isOptional says whether a calendar's holiday is an optional one (Z-35b).
+func isOptional(ctx context.Context, tx db.Tx, calendar, holiday openapi_types.UUID) (bool, error) {
+	var optional bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM optional_holidays WHERE id = $1 AND holiday_calendar_id = $2)`, holiday, calendar).Scan(&optional)
+	return optional, err
+}
+
 // holidayMarks gives a holiday's type and tentative mark, company and false when left out (Z-35a).
 func holidayMarks(t *api.HolidayType, tentative *bool) (string, bool) {
 	typ := string(api.HolidayTypeCompany)
@@ -266,17 +289,26 @@ func holidayMarks(t *api.HolidayType, tentative *bool) (string, bool) {
 
 func (h *Handlers) ListMyHolidays(ctx context.Context, req api.ListMyHolidaysRequestObject) (api.ListMyHolidaysResponseObject, error) {
 	out := []api.Holiday{}
+	var allowance api.OptionalHolidayAllowance
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		if err := module.Need(ctx, tx, holidaysView); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT h.id, h.holiday_date, h.name, h.holiday_type, h.tentative
-			FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
-			WHERE c.status = 'published' AND c.year = $1
-			  AND (c.branch_id IS NULL OR c.branch_id = (
-			    SELECT p.branch_id FROM employee_positions p JOIN employees e ON e.id = p.employee_id
-			    WHERE e.user_id = $2 AND p.effective_to IS NULL AND p.effective_from <= current_date ORDER BY p.effective_from DESC LIMIT 1))
-			ORDER BY h.holiday_date, h.name, h.id`, req.Params.Year, b.UserID)
+		// Z-35b (D-25 (2)): the optional days too, with the caller's own choice of each.
+		rows, err := tx.Query(ctx, `WITH me AS (SELECT id FROM employees WHERE user_id = $2),
+			  cal AS (SELECT c.id FROM holiday_calendars c WHERE c.status = 'published' AND c.year = $1
+			    AND (c.branch_id IS NULL OR c.branch_id = (
+			      SELECT p.branch_id FROM employee_positions p JOIN employees e ON e.id = p.employee_id
+			      WHERE e.user_id = $2 AND p.effective_to IS NULL AND p.effective_from <= current_date ORDER BY p.effective_from DESC LIMIT 1)))
+			SELECT h.id, h.holiday_date, h.name, h.holiday_type, h.tentative, false, NULL::text
+			  FROM holidays h WHERE h.holiday_calendar_id IN (SELECT id FROM cal)
+			UNION ALL
+			SELECT o.id, o.holiday_date, o.name, o.holiday_type, false, true,
+			  (SELECT r.status FROM leave_requests r JOIN leave_types t ON t.id = r.leave_type_id
+			    WHERE r.employee_id = (SELECT id FROM me) AND t.kind = 'optional_holiday' AND r.status IN ('pending', 'approved')
+			      AND r.start_date = o.holiday_date LIMIT 1)
+			  FROM optional_holidays o WHERE o.holiday_calendar_id IN (SELECT id FROM cal)
+			ORDER BY 2, 3, 1`, req.Params.Year, b.UserID)
 		if err != nil {
 			return err
 		}
@@ -284,18 +316,31 @@ func (h *Handlers) ListMyHolidays(ctx context.Context, req api.ListMyHolidaysReq
 		for rows.Next() {
 			var hd api.Holiday
 			var d time.Time
-			if err := rows.Scan(&hd.Id, &d, &hd.Name, &hd.Type, &hd.Tentative); err != nil {
+			var choice *string
+			if err := rows.Scan(&hd.Id, &d, &hd.Name, &hd.Type, &hd.Tentative, &hd.Optional, &choice); err != nil {
 				return err
 			}
 			hd.Date = openapi_types.Date{Time: d}
+			if hd.Optional {
+				hd.Choice = (*api.HolidayChoice)(choice)
+			}
 			out = append(out, hd)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		return tx.QueryRow(ctx, `SELECT (SELECT id FROM leave_types WHERE kind = 'optional_holiday' AND status = 'active'),
+			  (SELECT optional_holiday_limit FROM leave_policy_settings),
+			  (SELECT count(*) FROM leave_requests r JOIN leave_types t ON t.id = r.leave_type_id JOIN employees e ON e.id = r.employee_id
+			    WHERE e.user_id = $2 AND t.kind = 'optional_holiday' AND r.status IN ('pending', 'approved')
+			      AND r.start_date >= make_date($1, 1, 1) AND r.start_date <= make_date($1, 12, 31))`,
+			req.Params.Year, b.UserID).Scan(&allowance.LeaveTypeId, &allowance.Limit, &allowance.Chosen)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
 	}
-	return api.ListMyHolidays200JSONResponse{Body: api.HolidayList{Data: out}}, nil
+	return api.ListMyHolidays200JSONResponse{Body: api.HolidayList{Data: out, OptionalHolidays: &allowance}}, nil
 }
 
 // IMP-223 (KL-71): HR corrects or removes a holiday while its calendar is a draft. draft locks
@@ -325,8 +370,23 @@ func (h *Handlers) ChangeHoliday(ctx context.Context, req api.ChangeHolidayReque
 		if req.Body.Date.Year() != year {
 			return module.Invalid("/date", "wrong_year", "The date must be in the calendar's year.")
 		}
-		tag, err := tx.Exec(ctx, `UPDATE holidays SET holiday_date = $3, name = btrim($4), holiday_type = $5, tentative = $6
-			WHERE id = $1 AND holiday_calendar_id = $2`, req.HolidayId, req.CalendarId, req.Body.Date.Time, req.Body.Name, typ, tentative)
+		optional, err := isOptional(ctx, tx, req.CalendarId, req.HolidayId)
+		if err != nil {
+			return err
+		}
+		if req.Body.Optional != nil && *req.Body.Optional != optional {
+			return module.Invalid("/optional", "optional_fixed", "Remove the holiday and add it again to change whether it is optional.")
+		}
+		if optional && tentative {
+			return module.Invalid("/tentative", "optional_tentative", "An optional holiday is not tentative.")
+		}
+		update := `UPDATE holidays SET holiday_date = $3, name = btrim($4), holiday_type = $5, tentative = $6
+			WHERE id = $1 AND holiday_calendar_id = $2`
+		if optional {
+			update = `UPDATE optional_holidays SET holiday_date = $3, name = btrim($4), holiday_type = $5
+			WHERE id = $1 AND holiday_calendar_id = $2 AND NOT $6`
+		}
+		tag, err := tx.Exec(ctx, update, req.HolidayId, req.CalendarId, req.Body.Date.Time, req.Body.Name, typ, tentative)
 		if db.SQLState(err) == db.StateUnique {
 			return module.Conflict("date_taken", "This date already has a holiday")
 		}
@@ -360,6 +420,11 @@ func (h *Handlers) RemoveHoliday(ctx context.Context, req api.RemoveHolidayReque
 		tag, err := tx.Exec(ctx, `DELETE FROM holidays WHERE id = $1 AND holiday_calendar_id = $2`, req.HolidayId, req.CalendarId)
 		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() == 0 { // Z-35b: or an optional holiday
+			if tag, err = tx.Exec(ctx, `DELETE FROM optional_holidays WHERE id = $1 AND holiday_calendar_id = $2`, req.HolidayId, req.CalendarId); err != nil {
+				return err
+			}
 		}
 		if tag.RowsAffected() == 0 {
 			return module.NotFound()

@@ -280,7 +280,7 @@ type typeRule struct {
 func (r typeRule) check() error {
 	switch r.kind {
 	case api.LeaveKindRegular, api.LeaveKindUnpaid, api.LeaveKindMaternity, api.LeaveKindPaternity, api.LeaveKindBereavement,
-		api.LeaveKindMiscarriage, api.LeaveKindTubectomy, api.LeaveKindPregnancyIllness, api.LeaveKindCompOff:
+		api.LeaveKindMiscarriage, api.LeaveKindTubectomy, api.LeaveKindPregnancyIllness, api.LeaveKindCompOff, api.LeaveKindOptionalHoliday:
 	default:
 		return module.Invalid("/kind", "invalid", "Choose the kind of leave.")
 	}
@@ -289,6 +289,9 @@ func (r typeRule) check() error {
 	}
 	if r.kind == api.LeaveKindCompOff && !r.paid {
 		return module.Invalid("/paid", "invalid", "Compensatory off is paid leave.")
+	}
+	if r.kind == api.LeaveKindOptionalHoliday && !r.paid {
+		return module.Invalid("/paid", "invalid", "A chosen optional holiday is paid.")
 	}
 	switch r.accrual {
 	case api.LeaveAccrualMonthly, api.LeaveAccrualYearlyUpfront, api.LeaveAccrualNone:
@@ -481,6 +484,16 @@ func (h *Handlers) CreateLeaveType(ctx context.Context, req api.CreateLeaveTypeR
 			}
 			if exists {
 				return module.Conflict("comp_off_type_exists", "The company already has a compensatory off leave type")
+			}
+		}
+		// Z-35b (D-25 (2)): one optional holiday type a company, as comp_off.
+		if r.kind == api.LeaveKindOptionalHoliday {
+			var exists bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM leave_types WHERE kind = 'optional_holiday')`).Scan(&exists); err != nil {
+				return err
+			}
+			if exists {
+				return module.Conflict("optional_holiday_type_exists", "The company already has an optional holiday leave type")
 			}
 		}
 		t, v, err = scanType(tx.QueryRow(ctx, `INSERT INTO leave_types (tenant_id, code, name, paid, annual_days, kind, accrual, accrual_per_month,

@@ -46,9 +46,9 @@ func (h *Handlers) CopyHolidayCalendar(ctx context.Context, req api.CopyHolidayC
 				out.Skipped = append(out.Skipped, x.Name)
 				continue
 			}
-			tentative := x.Tentative || x.Type == api.HolidayTypeFestival
-			if _, err := tx.Exec(ctx, `INSERT INTO holidays (tenant_id, holiday_calendar_id, holiday_date, name, holiday_type, tentative)
-				VALUES ($1::uuid, $2, $3, $4, $5, $6)`, b.TenantID, id, next, x.Name, string(x.Type), tentative); err != nil {
+			// An optional holiday (Z-35b) is copied as optional, never tentative.
+			tentative := !x.Optional && (x.Tentative || x.Type == api.HolidayTypeFestival)
+			if _, err := tx.Exec(ctx, addSQL(x.Optional), b.TenantID, id, next, x.Name, string(x.Type), tentative); err != nil {
 				return err
 			}
 			out.Copied++

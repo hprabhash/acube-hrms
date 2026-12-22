@@ -4697,7 +4697,7 @@ export type paths = {
         };
         /**
          * My holidays
-         * @description Published holidays for the caller's branch and the organization-wide calendar (PORT-003).
+         * @description Published holidays for the caller's branch and the organization-wide calendar (PORT-003), with the optional holidays they may choose and how many they have chosen this year (D-25 (2)).
          */
         readonly get: operations["listMyHolidays"];
         readonly put?: never;
@@ -12708,11 +12708,18 @@ export type components = {
             readonly urgent: number;
         };
         readonly Holiday: {
+            /**
+             * @description My holidays only: the caller's request for this optional holiday, waiting or approved; null when they have not chosen it. Left out elsewhere.
+             * @enum {string|null}
+             */
+            readonly choice?: "pending" | "approved" | null;
             /** Format: date */
             readonly date: string;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
+            /** @description An optional holiday (D-25 (2)): a working day except for an employee who chooses it, as leave of the company's optional_holiday type, within the yearly limit. Never tentative. */
+            readonly optional: boolean;
             /** @description The date is tentative until HR confirms or moves it (D-25 (3)). A tentative holiday is a holiday all the same until it is moved. */
             readonly tentative: boolean;
             readonly type: components["schemas"]["HolidayType"];
@@ -12755,12 +12762,15 @@ export type components = {
              */
             readonly date: string;
             readonly name: string;
-            /** @description Left out, false. */
+            /** @description Left out, false. An optional holiday is chosen by employees within the yearly limit (D-25 (2)). Fixed once added: a correction keeps it (422 optional_fixed if it differs). */
+            readonly optional?: boolean;
+            /** @description Left out, false. An optional holiday is never tentative (422). */
             readonly tentative?: boolean;
             readonly type?: components["schemas"]["HolidayType"];
         };
         readonly HolidayList: {
             readonly data: readonly components["schemas"]["Holiday"][];
+            readonly optionalHolidays?: components["schemas"]["OptionalHolidayAllowance"];
         };
         readonly HolidaySettle: {
             /**
@@ -12899,10 +12909,10 @@ export type components = {
             readonly fileId: string;
         };
         /**
-         * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual.
+         * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154). `comp_off` (Z-30b; D-20 (1)) takes the employee's approved compensatory off credits that have not expired; one such type a company, paid, without an allowance or accrual. `optional_holiday` (Z-35b; D-25 (2)) takes one optional holiday of the employee's calendars a request, within the policy's optionalHolidayLimit a year; one such type a company, paid, without an allowance or accrual.
          * @enum {string}
          */
-        readonly LeaveKind: "regular" | "unpaid" | "maternity" | "paternity" | "bereavement" | "miscarriage" | "tubectomy" | "pregnancy_illness" | "comp_off";
+        readonly LeaveKind: "regular" | "unpaid" | "maternity" | "paternity" | "bereavement" | "miscarriage" | "tubectomy" | "pregnancy_illness" | "comp_off" | "optional_holiday";
         /**
          * @description F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
          * @enum {string}
@@ -12943,6 +12953,8 @@ export type components = {
             /** @description The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value. */
             readonly medicalBonusFreeCare: boolean;
             readonly miscarriageWeeks: number;
+            /** @description Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value. */
+            readonly optionalHolidayLimit: number;
             /** @description Working days. */
             readonly paternityDays: number;
             readonly pregnancyIllnessMonths: number;
@@ -12990,6 +13002,8 @@ export type components = {
             /** @description The company provides pre-natal confinement and post-natal care free of charge, so no medical bonus is paid (s.64; Z-29a). False by default. Optional on update: left out, it keeps its value. */
             readonly medicalBonusFreeCare?: boolean;
             readonly miscarriageWeeks: number;
+            /** @description Z-35b (D-25 (2)): optional holidays an employee may choose a calendar year, as leave of the optional_holiday type; 2 by default, 0 for none. Optional on update: left out, it keeps its value. */
+            readonly optionalHolidayLimit?: number;
             /** @description Working days. */
             readonly paternityDays: number;
             readonly pregnancyIllnessMonths: number;
@@ -14294,6 +14308,13 @@ export type components = {
             } | null;
             /** @enum {string} */
             readonly status: "queued" | "running" | "succeeded" | "failed";
+        };
+        /** @description My holidays only (D-25 (2)): how the caller chooses optional holidays. leaveTypeId is the company's optional_holiday leave type to apply with (null until HR makes one); limit is the yearly limit; chosen counts the year's waiting and approved choices. */
+        readonly OptionalHolidayAllowance: {
+            readonly chosen: number;
+            /** Format: uuid */
+            readonly leaveTypeId: string | null;
+            readonly limit: number;
         };
         /** @description Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum and maximum values an organization may choose are pending Prompt 06; the contract enforces only the database limits. */
         readonly OrganizationSettings: {
@@ -26822,7 +26843,8 @@ export interface operations {
                      *               "date": "2026-01-26",
                      *               "name": "Example holiday",
                      *               "type": "national",
-                     *               "tentative": false
+                     *               "tentative": false,
+                     *               "optional": false
                      *             }
                      *           ]
                      *         }
@@ -26882,7 +26904,8 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false
                      *         }
                      *       ]
                      *     }
@@ -26935,7 +26958,8 @@ export interface operations {
                      *             "date": "2027-01-26",
                      *             "name": "Example holiday",
                      *             "type": "national",
-                     *             "tentative": false
+                     *             "tentative": false,
+                     *             "optional": false
                      *           }
                      *         ]
                      *       },
@@ -27001,7 +27025,8 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false
                      *         }
                      *       ]
                      *     }
@@ -27060,7 +27085,8 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false
                      *         }
                      *       ]
                      *     }
@@ -27109,7 +27135,8 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false
                      *         }
                      *       ]
                      *     }
@@ -27156,7 +27183,8 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false
                      *         }
                      *       ]
                      *     }
@@ -27212,7 +27240,8 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false
                      *         }
                      *       ]
                      *     }
@@ -32121,6 +32150,7 @@ export interface operations {
                      *       "compOffExpiryDays": 90,
                      *       "advanceAccrual": true,
                      *       "prorateJoiners": true,
+                     *       "optionalHolidayLimit": 2,
                      *       "source": "Owner decision 2026-12-16",
                      *       "belowMinimum": [],
                      *       "version": "\"1777593600000000\""
@@ -32172,7 +32202,8 @@ export interface operations {
                  *       "compOffHalfDayMinutes": 240,
                  *       "compOffExpiryDays": 90,
                  *       "advanceAccrual": true,
-                 *       "prorateJoiners": true
+                 *       "prorateJoiners": true,
+                 *       "optionalHolidayLimit": 2
                  *     }
                  */
                 readonly "application/json": components["schemas"]["LeavePolicyValues"];
@@ -32213,6 +32244,7 @@ export interface operations {
                      *       "compOffExpiryDays": 90,
                      *       "advanceAccrual": true,
                      *       "prorateJoiners": true,
+                     *       "optionalHolidayLimit": 2,
                      *       "source": "Company setting",
                      *       "belowMinimum": [],
                      *       "version": "\"1777593600000001\""
@@ -36210,9 +36242,16 @@ export interface operations {
                      *           "date": "2026-01-26",
                      *           "name": "Example holiday",
                      *           "type": "national",
-                     *           "tentative": false
+                     *           "tentative": false,
+                     *           "optional": false,
+                     *           "choice": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "optionalHolidays": {
+                     *         "leaveTypeId": null,
+                     *         "limit": 2,
+                     *         "chosen": 0
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["HolidayList"];

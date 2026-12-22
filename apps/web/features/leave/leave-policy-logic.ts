@@ -18,6 +18,7 @@ export function carryForwardLine(p: Pick<LeavePolicyValues, "leaveLaw" | "carryF
 /** How a leave type gives its days. */
 export function typeRule(t: Pick<LeaveType, "kind" | "accrual" | "accrualPerMonth" | "annualDays" | "carryForwardCap" | "lapseAtYearEnd" | "paid">): string {
   if (t.kind === "comp_off") return "Compensatory off, from approved requests; each credit expires unused";
+  if (t.kind === "optional_holiday") return "Chosen from the holiday calendar's optional days, within the yearly limit";
   if (t.kind !== "regular" && t.kind !== "unpaid") return "Per request, from the leave policy";
   if (t.accrual === "none" || (t.accrual !== "monthly" && t.annualDays == null)) return t.paid ? "No limit" : "No limit, unpaid";
   const gives = t.accrual === "monthly" ? `${plural(t.accrualPerMonth ?? "0", "day", "days")} a month` : `${plural(t.annualDays ?? "0", "day", "days")} a year in January`;
@@ -95,7 +96,7 @@ export function wfhMonthUsed(rows: readonly Pick<WorkFromHome, "startDate" | "da
 type NumberKey = Exclude<keyof LeavePolicyValues, "leaveLaw" | "encashmentRate" | "sickLeaveCode" | "sickPaidOnDischarge" | "medicalBonusFreeCare" | "compOffEnabled" | "advanceAccrual" | "prorateJoiners">;
 
 /** The policy's number values in the order shown, with their units and groups. */
-export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group: "carry" | "special" | "pay" | "wfh" | "comp"; hint?: string }[] = [
+export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group: "carry" | "special" | "pay" | "wfh" | "comp" | "optional"; hint?: string }[] = [
   { key: "carryForwardCapShopsAct", label: "Carry-forward cap, Shops Act", unit: "days", group: "carry" },
   { key: "carryForwardCapOsh", label: "Carry-forward cap, OSH Code", unit: "days", group: "carry" },
   { key: "maternityWeeks", label: "Maternity leave", unit: "weeks", group: "special" },
@@ -113,6 +114,14 @@ export const POLICY_FIELDS: { key: NumberKey; label: string; unit: string; group
   { key: "compOffFullDayMinutes", label: "Worked time for a full day", unit: "hours", group: "comp" },
   { key: "compOffHalfDayMinutes", label: "Worked time for half a day", unit: "hours", group: "comp", hint: "Less earns nothing, and the approver cannot approve it." },
   { key: "compOffExpiryDays", label: "Credit expires after", unit: "days", group: "comp", hint: "Unused credit lapses this many days after it is credited." },
+  // Z-35b (D-25 (2)).
+  {
+    key: "optionalHolidayLimit",
+    label: "Optional holidays an employee may choose",
+    unit: "days a year",
+    group: "optional",
+    hint: "From the holiday calendar's optional days, as leave of the optional holiday type. 0 for none.",
+  },
 ];
 
 /** The policy values the API keeps in minutes and people set in hours (Z-30b). */
