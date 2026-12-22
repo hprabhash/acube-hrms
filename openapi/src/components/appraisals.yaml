@@ -121,6 +121,9 @@ AppraisalPerson:
       type: string
     department:
       type: [string, "null"]
+      description: >-
+        The department held on the last day of the cycle's period (Z-39c, KL-169), or the current one
+        when there was none then.
 AppraisalRating:
   type: object
   description: The appraiser's rating; shown to the employee only after HR signs off.
@@ -164,6 +167,13 @@ Appraisal:
       $ref: "#/AppraisalStage"
     selfReview:
       type: [string, "null"]
+    selfReviewDraft:
+      description: >-
+        Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review
+        is still to be written; absent for everyone else.
+      oneOf:
+        - $ref: "#/SelfReviewDraft"
+        - type: "null"
     selfSubmittedAt:
       type: [string, "null"]
       format: date-time
@@ -315,6 +325,17 @@ AppraisalCycleUpdate:
     managerReviewDue:
       type: string
       format: date
+SelfReviewDraft:
+  type: object
+  description: The employee's draft of their self-review (Z-39c), read by them alone.
+  required: [selfReview, savedAt]
+  properties:
+    selfReview:
+      type: string
+      maxLength: 4000
+    savedAt:
+      type: string
+      format: date-time
 SelfReviewInput:
   type: object
   additionalProperties: false

@@ -2942,7 +2942,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Close a cycle
-         * @description Ends the cycle: nothing in it changes again. Appraisals not signed off stay as they are and their ratings are never shown to the employee. Already closed: 409 cycle_closed. A locked appraisals area is 409 setting_locked.
+         * @description Ends the cycle: nothing in it changes again, except that HR may still sign off an appraisal already rated (Z-39c, KL-168), which then shows its rating to the employee. Appraisals not rated stay as they are. Already closed: 409 cycle_closed. A locked appraisals area is 409 setting_locked.
          */
         readonly post: operations["closeAppraisalCycle"];
         readonly delete?: never;
@@ -3074,7 +3074,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Sign an appraisal off
-         * @description Once rated (409 not_rated), by HR covering the employee who is neither the employee (409 own_appraisal) nor the appraiser (409 own_rating); the employee sees the rating from now on and is told. Already signed off: 409 already_signed_off. A closed cycle: 409 cycle_closed.
+         * @description Once rated (409 not_rated), by HR covering the employee who is neither the employee (409 own_appraisal) nor the appraiser (409 own_rating); the employee sees the rating from now on and is told. Already signed off: 409 already_signed_off. Allowed after the cycle closes too (Z-39c, KL-168): a rated appraisal is signed off whenever HR is ready; nothing else changes then.
          */
         readonly post: operations["signOffAppraisal"];
         readonly delete?: never;
@@ -4295,6 +4295,28 @@ export type paths = {
          * @description Once, while the appraisal waits for it (409 self_review_closed otherwise, also once the appraiser has rated), in an open cycle (409 cycle_closed); then it goes to the appraiser, who is told. Up to 4,000 characters (422 /selfReview).
          */
         readonly post: operations["submitSelfReview"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/appraisals/{appraisalId}/self-review-draft": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Save a draft of my self-review
+         * @description Z-39c (KL-166): keeps the employee's draft, replacing the last one, while the self-review is still to be written in an open cycle (409 self_review_closed, 409 cycle_closed). Read by the employee alone, never by the appraiser or HR; cleared when the self-review is submitted. Up to 4,000 characters (422 /selfReview). Not audited: a private draft, nothing is decided by it.
+         */
+        readonly put: operations["saveSelfReviewDraft"];
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -10409,6 +10431,8 @@ export type components = {
             readonly onProbation: boolean;
             readonly rating: components["schemas"]["AppraisalRating"] | null;
             readonly selfReview: string | null;
+            /** @description Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review is still to be written; absent for everyone else. */
+            readonly selfReviewDraft?: components["schemas"]["SelfReviewDraft"] | null;
             /** Format: date-time */
             readonly selfSubmittedAt: string | null;
             /** Format: date-time */
@@ -10505,6 +10529,7 @@ export type components = {
             readonly selfReviewDue: string | null;
         };
         readonly AppraisalPerson: {
+            /** @description The department held on the last day of the cycle's period (Z-39c, KL-169), or the current one when there was none then. */
             readonly department: string | null;
             readonly employeeCode: string;
             /** Format: uuid */
@@ -17279,6 +17304,12 @@ export type components = {
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
+        /** @description The employee's draft of their self-review (Z-39c), read by them alone. */
+        readonly SelfReviewDraft: {
+            /** Format: date-time */
+            readonly savedAt: string;
+            readonly selfReview: string;
+        };
         readonly SelfReviewInput: {
             /** @description Written once; 422 /selfReview when blank or longer than 4,000 characters. */
             readonly selfReview: string;
@@ -35555,6 +35586,50 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Appraisal"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly saveSelfReviewDraft: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "selfReview": "Shipped the leave module; still to add the payroll work."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SelfReviewInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "selfReview": "Shipped the leave module; still to add the payroll work.",
+                     *       "savedAt": "2026-12-22T10:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SelfReviewDraft"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

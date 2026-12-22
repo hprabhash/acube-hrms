@@ -37,7 +37,7 @@ GROUPS = [
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines settlement_due_notices former_employee_access"),
     ("Reports", "saved_reports saved_report_shares report_schedules report_schedule_recipients"),
-    ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings appraisal_reminder_runs appraisal_nudges"),
+    ("Appraisals", "appraisal_settings appraisal_cycles appraisals appraisal_ratings appraisal_reminder_runs appraisal_nudges appraisal_self_review_drafts"),
     ("Data retention and erasure", "retention_settings retention_terms retention_erasure_documents retention_terms_confirmations retention_runs erasure_requests"),
     ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates email_sender_settings email_test_sends audit_events export_jobs"),
 ]
@@ -85,6 +85,7 @@ DATA_CLASS.update({
     # IMP-182: appraisals are confidential (the employee, the appraiser and HR only).
     "appraisals": "Sensitive (confidential: the self-review, who appraises whom, the stage)",
     "appraisal_ratings": "Sensitive (confidential: the rating and the appraiser's comments)",
+    "appraisal_self_review_drafts": "Sensitive (confidential: an unsent self-review, read by its writer alone)",
     "appraisal_settings": "Internal",
     "appraisal_cycles": "Internal (who opened or closed a cycle is Personal)",
     # IMP-180: saved reports keep a report's definition, never its figures; who owns and receives them is Personal.

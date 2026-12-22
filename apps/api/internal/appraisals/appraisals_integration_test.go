@@ -28,6 +28,7 @@ const (
 type person struct {
 	EmployeeId string
 	Name       string
+	Department *string // Z-39c (KL-169): the department held in the period
 }
 
 type cycle struct {

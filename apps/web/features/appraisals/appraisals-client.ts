@@ -24,6 +24,11 @@ const cyc = (cycleId: string) => ({ path: { cycleId } });
 
 // ---- An employee's ----
 export const myAppraisals = (api: ApiClient) => call<Schemas["Appraisals"]>(() => api.GET("/me/appraisals"));
+// Z-39c (KL-166): the employee's own draft, read by them alone.
+export const saveSelfReviewDraft = (api: ApiClient, appraisalId: string, selfReview: string) =>
+  call<Schemas["SelfReviewDraft"]>(() =>
+    api.PUT("/me/appraisals/{appraisalId}/self-review-draft", { params: { path: { appraisalId } }, body: { selfReview } }),
+  );
 export const submitSelfReview = (api: ApiClient, appraisalId: string, selfReview: string) =>
   call<Appraisal>(() => api.POST("/me/appraisals/{appraisalId}/self-review", { params: one(appraisalId), body: { selfReview } }));
 

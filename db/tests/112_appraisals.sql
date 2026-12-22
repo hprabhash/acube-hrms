@@ -206,7 +206,10 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE appraisal_cycles S
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE appraisal_cycles SET manager_review_due = current_date + 40 WHERE id = %L RETURNING 1$q$, :cyc)), 'error 23514', 'a closed cycle keeps its dates');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE appraisal_cycles SET status = 'open' WHERE id = %L RETURNING 1$q$, :cyc)), 'error 23514', 'and is never reopened');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:mgrT, format($q$UPDATE appraisal_ratings SET rating = 4 WHERE appraisal_id = %L RETURNING 1$q$, :aHema)), 'error 23514', 'its ratings never change');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE appraisals SET stage = 'signed_off' WHERE id = %L RETURNING 1$q$, :aRavi)), 'error 23514', 'nor its appraisals');
+-- Z-39c (00201, KL-168) changed this rule: HR may still sign off a rated appraisal after closing
+-- (db test 219); every other change to a closed cycle's appraisals is still refused.
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE appraisals SET stage = 'signed_off' WHERE id = %L RETURNING 1$q$, :aRavi)), '1', 'HR signs off a rated appraisal after closing');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE appraisals SET removed_reason = 'Late' WHERE id = %L RETURNING 1$q$, :aRavi)), 'error 23514', 'nor its appraisals otherwise');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$DELETE FROM appraisal_cycles WHERE id = %L RETURNING 1$q$, :cyc)), 'error 42501', 'cycles are never deleted');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:adm, $q$SELECT app.lock_policy_setting('appraisals', 'Calibration under review')$q$), 'locked', 'an org admin locks the appraisals');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format(:open, 2027)), 'error ACB11', 'a locked area opens no cycle');

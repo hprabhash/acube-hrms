@@ -307,7 +307,8 @@ describe("HrAppraisalCycle", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/2 appraisals are not signed off/)).toBeTruthy();
     await user.click(within(dialog).getByRole("button", { name: "Close cycle" }));
-    expect(await screen.findByText("The 2026 cycle is closed. Nothing in it changes again.")).toBeTruthy();
+    // Z-39c (KL-168): rated appraisals can still be signed off after closing, so the message says so.
+    expect(await screen.findByText("The 2026 cycle is closed. Rated appraisals can still be signed off.")).toBeTruthy();
     expect(calls.find((c) => c.method === "POST")!.headers.get("If-Match")).toBe('"1"');
   });
 

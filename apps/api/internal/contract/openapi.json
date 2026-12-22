@@ -31529,6 +31529,95 @@
     }
    }
   },
+  "/me/appraisals/{appraisalId}/self-review-draft": {
+   "parameters": [
+    {
+     "name": "appraisalId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "saveSelfReviewDraft",
+    "tags": [
+     "Appraisals"
+    ],
+    "summary": "Save a draft of my self-review",
+    "description": "Z-39c (KL-166): keeps the employee's draft, replacing the last one, while the self-review is still to be written in an open cycle (409 self_review_closed, 409 cycle_closed). Read by the employee alone, never by the appraiser or HR; cleared when the self-review is submitted. Up to 4,000 characters (422 /selfReview). Not audited: a private draft, nothing is decided by it.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own appraisals (their employee record's); the rating only once HR signed it off."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SelfReviewInput"
+       },
+       "example": {
+        "selfReview": "Shipped the leave module; still to add the payroll work."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SelfReviewDraft"
+        },
+        "example": {
+         "selfReview": "Shipped the leave module; still to add the payroll work.",
+         "savedAt": "2026-12-22T10:00:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/team/appraisals": {
    "get": {
     "operationId": "listTeamAppraisals",
@@ -32237,7 +32326,7 @@
      "Appraisals"
     ],
     "summary": "Close a cycle",
-    "description": "Ends the cycle: nothing in it changes again. Appraisals not signed off stay as they are and their ratings are never shown to the employee. Already closed: 409 cycle_closed. A locked appraisals area is 409 setting_locked.",
+    "description": "Ends the cycle: nothing in it changes again, except that HR may still sign off an appraisal already rated (Z-39c, KL-168), which then shows its rating to the employee. Appraisals not rated stay as they are. Already closed: 409 cycle_closed. A locked appraisals area is 409 setting_locked.",
     "security": [
      {
       "session": [],
@@ -32790,7 +32879,7 @@
      "Appraisals"
     ],
     "summary": "Sign an appraisal off",
-    "description": "Once rated (409 not_rated), by HR covering the employee who is neither the employee (409 own_appraisal) nor the appraiser (409 own_rating); the employee sees the rating from now on and is told. Already signed off: 409 already_signed_off. A closed cycle: 409 cycle_closed.",
+    "description": "Once rated (409 not_rated), by HR covering the employee who is neither the employee (409 own_appraisal) nor the appraiser (409 own_rating); the employee sees the rating from now on and is told. Already signed off: 409 already_signed_off. Allowed after the cycle closes too (Z-39c, KL-168): a rated appraisal is signed off whenever HR is ready; nothing else changes then.",
     "security": [
      {
       "session": [],
@@ -77163,7 +77252,8 @@
       "type": [
        "string",
        "null"
-      ]
+      ],
+      "description": "The department held on the last day of the cycle's period (Z-39c, KL-169), or the current one when there was none then."
      }
     }
    },
@@ -77176,6 +77266,24 @@
      "signed_off"
     ],
     "description": "Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its due date passed."
+   },
+   "SelfReviewDraft": {
+    "type": "object",
+    "description": "The employee's draft of their self-review (Z-39c), read by them alone.",
+    "required": [
+     "selfReview",
+     "savedAt"
+    ],
+    "properties": {
+     "selfReview": {
+      "type": "string",
+      "maxLength": 4000
+     },
+     "savedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
    },
    "AppraisalRating": {
     "type": "object",
@@ -77263,6 +77371,17 @@
       "type": [
        "string",
        "null"
+      ]
+     },
+     "selfReviewDraft": {
+      "description": "Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review is still to be written; absent for everyone else.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/SelfReviewDraft"
+       },
+       {
+        "type": "null"
+       }
       ]
      },
      "selfSubmittedAt": {

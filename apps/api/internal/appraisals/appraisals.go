@@ -60,6 +60,7 @@ func (x problem) VisitSignOffAppraisalResponse(w http.ResponseWriter) error     
 func (x problem) VisitChangeAppraiserResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -226,10 +227,13 @@ func checkDates(start, end openapi_types.Date, selfDue *openapi_types.Date, mana
 // ---- Appraisals ----
 
 // department is the department of the employee joined as alias, from their current position.
+// department is the department alias held on the last day of the cycle c's period (Z-39c, KL-169),
+// or the current open-ended one when none covered that day.
 func department(alias string) string {
 	return `(SELECT d.name FROM employee_positions p JOIN departments d ON d.tenant_id = p.tenant_id AND d.id = p.department_id
-		WHERE p.tenant_id = ` + alias + `.tenant_id AND p.employee_id = ` + alias + `.id AND p.effective_to IS NULL
-		ORDER BY p.effective_from DESC LIMIT 1)`
+		WHERE p.tenant_id = ` + alias + `.tenant_id AND p.employee_id = ` + alias + `.id
+		AND ((p.effective_from <= c.period_end AND (p.effective_to IS NULL OR p.effective_to > c.period_end)) OR p.effective_to IS NULL)
+		ORDER BY (p.effective_from <= c.period_end AND (p.effective_to IS NULL OR p.effective_to > c.period_end)) DESC, p.effective_from DESC LIMIT 1)`
 }
 
 // overdue is whether a cycle c's self-reviews are past due in the company's today (as
@@ -239,13 +243,24 @@ const overdue = `coalesce(c.self_review_due < (SELECT (now() AT TIME ZONE t.time
 // appraisalSelect is each appraisal the caller may see (the database decides), with its cycle, the
 // people, whether the caller covers the employee as HR, whether the self-review is overdue, and the
 // rating only when the database lets the caller read it.
-var appraisalSelect = `SELECT ` + cycleCols + `,
-	a.id, a.stage, a.self_review, a.self_submitted_at, a.signed_off_at, so.display_name,
+var appraisalSelect = selectAppraisals(false)
+
+// leanSelect is appraisalSelect without the self-review and the rating's comments, for HR's cycle
+// rows, which show neither (Z-39c, KL-169).
+var leanSelect = selectAppraisals(true)
+
+func selectAppraisals(lean bool) string {
+	selfReview, comments := `a.self_review`, `r.comments`
+	if lean {
+		selfReview, comments = `NULL::text`, `NULL::text`
+	}
+	return `SELECT ` + cycleCols + `,
+	a.id, a.stage, ` + selfReview + `, a.self_submitted_at, a.signed_off_at, so.display_name,
 	e.id, e.employee_code, e.first_name || ' ' || e.last_name, ` + department("e") + `,
 	m.id, m.employee_code, m.first_name || ' ' || m.last_name, ` + department("m") + `,
 	app.bound_user_covers_employee('appraisals.manage', a.employee_id), ` + overdue + `,
 	coalesce((SELECT u.status = 'active' FROM users u WHERE u.tenant_id = m.tenant_id AND u.id = m.user_id), false),
-	r.rating, r.comments, r.rated_at, ru.display_name,
+	r.rating, ` + comments + `, r.rated_at, ru.display_name,
 	e.status, a.added_reason, a.removed_at, a.removed_reason, rmu.display_name
 	FROM appraisals a
 	JOIN appraisal_cycles c ON c.tenant_id = a.tenant_id AND c.id = a.cycle_id
@@ -256,6 +271,7 @@ var appraisalSelect = `SELECT ` + cycleCols + `,
 	LEFT JOIN users so ON so.tenant_id = a.tenant_id AND so.id = a.signed_off_by
 	LEFT JOIN users rmu ON rmu.tenant_id = a.tenant_id AND rmu.id = a.removed_by
 	WHERE a.tenant_id = app.current_tenant_id() `
+}
 
 // full is an appraisal with what only HR's row shows (Z-39a).
 type full struct {
@@ -277,7 +293,11 @@ func readAppraisals(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail 
 }
 
 func readFull(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail string, args ...any) ([]full, error) {
-	rows, err := tx.Query(ctx, appraisalSelect+tail, args...)
+	return readWith(ctx, tx, appraisalSelect, me, tail, args...)
+}
+
+func readWith(ctx context.Context, tx db.Tx, sel string, me *openapi_types.UUID, tail string, args ...any) ([]full, error) {
+	rows, err := tx.Query(ctx, sel+tail, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -312,7 +332,10 @@ func readFull(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail string
 		if mID != nil && mCode != nil && mName != nil {
 			a.Appraiser = &api.AppraisalPerson{EmployeeId: *mID, EmployeeCode: *mCode, Name: *mName, Department: mDept}
 		}
-		if rating != nil && comments != nil && ratedAt != nil {
+		if rating != nil && ratedAt != nil {
+			if comments == nil {
+				comments = new(string) // the lean rows (Z-39c) leave the comments out; rows never show them
+			}
 			label := ""
 			if *rating >= 1 && *rating <= len(a.Cycle.RatingLabels) {
 				label = a.Cycle.RatingLabels[*rating-1]
@@ -343,7 +366,8 @@ func flag(a *api.Appraisal, me *openapi_types.UUID, covers, late bool) {
 	}
 	a.CanSelfReview = open && isEmployee && stage == stageSelf
 	a.CanRate = open && isAppraiser && (stage == stageManager || stage == stageHR || (stage == stageSelf && late))
-	a.CanSignOff = open && covers && !isEmployee && !isAppraiser && stage == stageHR
+	// Z-39c (KL-168): a rated appraisal is signed off after the cycle closes too.
+	a.CanSignOff = covers && !isEmployee && !isAppraiser && stage == stageHR
 	a.CanChangeAppraiser = open && covers && !isEmployee && (stage == stageSelf || stage == stageManager)
 }
 
@@ -422,7 +446,37 @@ func (h *Handlers) ListMyAppraisals(ctx context.Context, _ api.ListMyAppraisalsR
 			return err
 		}
 		out.Data, err = readAppraisals(ctx, tx, me, `AND a.employee_id = $1 AND a.removed_at IS NULL ORDER BY c.year DESC`, *me)
-		return err
+		if err != nil {
+			return err
+		}
+		// Z-39c (KL-166): the caller's own drafts (the database shows them to no one else).
+		rows, err := tx.Query(ctx, `SELECT appraisal_id, body, saved_at FROM appraisal_self_review_drafts
+			WHERE tenant_id = app.current_tenant_id() AND employee_id = $1`, *me)
+		if err != nil {
+			return err
+		}
+		drafts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (struct {
+			id openapi_types.UUID
+			d  api.SelfReviewDraft
+		}, error) {
+			var x struct {
+				id openapi_types.UUID
+				d  api.SelfReviewDraft
+			}
+			err := r.Scan(&x.id, &x.d.SelfReview, &x.d.SavedAt)
+			return x, err
+		})
+		if err != nil {
+			return err
+		}
+		for i := range out.Data {
+			for _, x := range drafts {
+				if x.id == out.Data[i].Id && out.Data[i].CanSelfReview {
+					out.Data[i].SelfReviewDraft = &x.d
+				}
+			}
+		}
+		return nil
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -464,6 +518,10 @@ func (h *Handlers) SubmitSelfReview(ctx context.Context, req api.SubmitSelfRevie
 		if _, err := tx.Exec(ctx, `UPDATE appraisals SET self_review = $2 WHERE tenant_id = app.current_tenant_id() AND id = $1`, req.AppraisalId, text); err != nil {
 			return err
 		}
+		// Z-39c (KL-166): the draft is done with.
+		if _, err := tx.Exec(ctx, `DELETE FROM appraisal_self_review_drafts WHERE tenant_id = app.current_tenant_id() AND appraisal_id = $1`, req.AppraisalId); err != nil {
+			return err
+		}
 		if err := audit(ctx, tx, b, "appraisal.self_review_submitted", "appraisal", req.AppraisalId.String(), map[string]string{"year": strconv.Itoa(x.year)}); err != nil {
 			return err
 		}
@@ -479,6 +537,48 @@ func (h *Handlers) SubmitSelfReview(ctx context.Context, req api.SubmitSelfRevie
 		return p, err
 	}
 	return api.SubmitSelfReview200JSONResponse{Body: out}, nil
+}
+
+// SaveSelfReviewDraft keeps the caller's draft of their self-review, replacing the last one (Z-39c,
+// KL-166). Not audited: a private draft decides nothing.
+func (h *Handlers) SaveSelfReviewDraft(ctx context.Context, req api.SaveSelfReviewDraftRequestObject) (api.SaveSelfReviewDraftResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("appraisals: no body")
+	}
+	var out api.SelfReviewDraft
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := ownEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if me == nil {
+			return module.NotFound()
+		}
+		x, err := hold(ctx, tx, req.AppraisalId)
+		if err != nil {
+			return err
+		}
+		if x.employee != *me || x.removed {
+			return module.NotFound()
+		}
+		if !x.open {
+			return errClosed()
+		}
+		if x.stage != stageSelf {
+			return module.Conflict("self_review_closed", "This appraisal no longer takes a self-review")
+		}
+		text, err := longText(req.Body.SelfReview, "/selfReview", "Write your draft in 1 to 4,000 characters.")
+		if err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `INSERT INTO appraisal_self_review_drafts (tenant_id, appraisal_id, body) VALUES ($1, $2, $3)
+			ON CONFLICT (tenant_id, appraisal_id) DO UPDATE SET body = EXCLUDED.body
+			RETURNING body, saved_at`, b.TenantID, req.AppraisalId, text).Scan(&out.SelfReview, &out.SavedAt)
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.SaveSelfReviewDraft200JSONResponse{Body: out}, nil
 }
 
 // ---- An appraiser's ----
@@ -714,7 +814,7 @@ func (h *Handlers) GetAppraisalCycle(ctx context.Context, req api.GetAppraisalCy
 		if err != nil {
 			return err
 		}
-		list, err := readFull(ctx, tx, me, `AND a.cycle_id = $1 `+covered+`ORDER BY a.removed_at IS NOT NULL, e.first_name, e.last_name, e.employee_code`, req.CycleId)
+		list, err := readWith(ctx, tx, leanSelect, me, `AND a.cycle_id = $1 `+covered+`ORDER BY a.removed_at IS NOT NULL, e.first_name, e.last_name, e.employee_code`, req.CycleId)
 		if err != nil {
 			return err
 		}
@@ -880,9 +980,19 @@ func holdCovered(ctx context.Context, tx db.Tx, id openapi_types.UUID) (held, er
 func (h *Handlers) SignOffAppraisal(ctx context.Context, req api.SignOffAppraisalRequestObject) (api.SignOffAppraisalResponseObject, error) {
 	var out api.Appraisal
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		x, err := holdCovered(ctx, tx, req.AppraisalId)
+		// Z-39c (KL-168): unlike every other change, allowed after the cycle closes.
+		if err := module.Need(ctx, tx, codeManage); err != nil {
+			return err
+		}
+		x, err := hold(ctx, tx, req.AppraisalId)
 		if err != nil {
 			return err
+		}
+		if !x.covers {
+			return module.NotFound()
+		}
+		if x.removed {
+			return module.Conflict("removed", "This person is out of the cycle: add them back first")
 		}
 		me, err := ownEmployee(ctx, tx, b)
 		if err != nil {

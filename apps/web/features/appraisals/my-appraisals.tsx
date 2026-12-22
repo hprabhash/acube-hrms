@@ -7,26 +7,44 @@
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Send } from "lucide-react";
-import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, cardClass, primaryClass } from "@/components/app/kit";
+import { Busy, EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
-import { formatDate } from "@/features/security/format";
-import { longTextError, myAppraisals, stagePill, submitSelfReview, type Appraisal } from "./appraisals-client";
+import { formatDate, formatDateTime } from "@/features/security/format";
+import { longTextError, myAppraisals, saveSelfReviewDraft, stagePill, submitSelfReview, type Appraisal } from "./appraisals-client";
 import { AppraisalContent, Problem, StageStrip, TextArea, refusal } from "./appraisal-parts";
 
 /** The words under the rating while the employee may not see it yet. */
 function hiddenRating(a: Appraisal): string {
-  if (a.cycle.status === "closed") return "This cycle closed before your appraisal was signed off.";
+  // Z-39c (KL-168): HR may still sign off a rated appraisal after the cycle closes.
+  if (a.cycle.status === "closed" && a.stage !== "hr_review") return "This cycle closed before your appraisal was rated.";
   return "Your rating is shown once HR has signed your appraisal off.";
 }
 
-function SelfReviewForm({ api, a, onSaved }: { api: ApiClient; a: Appraisal; onSaved: (a: Appraisal) => void }) {
-  const [text, setText] = useState("");
+function SelfReviewForm({ api, a, timeZone, onSaved }: { api: ApiClient; a: Appraisal; timeZone: string; onSaved: (a: Appraisal) => void }) {
+  const [text, setText] = useState(a.selfReviewDraft?.selfReview ?? "");
+  const [savedAt, setSavedAt] = useState<string | null>(a.selfReviewDraft?.savedAt ?? null);
   const [error, setError] = useState<string | undefined>();
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+
+  // Z-39c (KL-166): a draft only the employee reads, kept until they submit.
+  async function saveDraft() {
+    const e = longTextError(text, "self-review");
+    setError(e);
+    setProblem(null);
+    if (e) return;
+    setDrafting(true);
+    const r = await saveSelfReviewDraft(api, a.id, text.trim());
+    setDrafting(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return setSavedAt(r.data.savedAt);
+    if (r.kind === "invalid") return setError("Write your self-review in 1 to 4,000 characters.");
+    setProblem(refusal(r));
+  }
 
   async function submit() {
     const e = longTextError(text, "self-review");
@@ -53,19 +71,29 @@ function SelfReviewForm({ api, a, onSaved }: { api: ApiClient; a: Appraisal; onS
       <TextArea
         label="Your self-review"
         value={text}
-        disabled={busy}
+        disabled={busy || drafting}
         error={error}
         onChange={setText}
-        hint={`What went well this year, and what you would do differently. You submit it once${a.cycle.selfReviewDue ? `; due ${dayLabel(a.cycle.selfReviewDue)}` : ""}.`}
+        hint={`What went well this year, and what you would do differently. Save a draft as often as you like; only you can read it. You submit it once${a.cycle.selfReviewDue ? `; due ${dayLabel(a.cycle.selfReviewDue)}` : ""}.`}
       />
       {problem && <Problem>{problem}</Problem>}
-      <div>
-        <button type="submit" className={primaryClass} disabled={busy}>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="submit" className={primaryClass} disabled={busy || drafting}>
           <Send aria-hidden="true" className="size-4" />
           <Busy busy={busy} label="Submitting…">
             Submit self-review
           </Busy>
         </button>
+        <button type="button" className={buttonClass} disabled={busy || drafting} onClick={() => void saveDraft()}>
+          <Busy busy={drafting} label="Saving…">
+            Save draft
+          </Busy>
+        </button>
+        {savedAt && (
+          <span role="status" className="text-[12px] text-ac-muted">
+            Draft saved {formatDateTime(savedAt, timeZone)}
+          </span>
+        )}
       </div>
     </form>
   );
@@ -98,6 +126,7 @@ function AppraisalCard({ api, a, timeZone, onChanged }: { api: ApiClient; a: App
         <SelfReviewForm
           api={api}
           a={a}
+          timeZone={timeZone}
           onSaved={() => {
             setMessage("Your self-review is submitted. Your appraiser is told.");
             onChanged();

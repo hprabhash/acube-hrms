@@ -6359,9 +6359,12 @@ type Appraisal struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// OnProbation The employee is on probation now (Z-39a, D-31 (2)); shown as a badge.
-	OnProbation     bool             `json:"onProbation"`
-	Rating          *AppraisalRating `json:"rating"`
-	SelfReview      *string          `json:"selfReview"`
+	OnProbation bool             `json:"onProbation"`
+	Rating      *AppraisalRating `json:"rating"`
+	SelfReview  *string          `json:"selfReview"`
+
+	// SelfReviewDraft Z-39c (KL-166): the employee's own unsent draft, only in their own view while the self-review is still to be written; absent for everyone else.
+	SelfReviewDraft *SelfReviewDraft `json:"selfReviewDraft"`
 	SelfSubmittedAt *time.Time       `json:"selfSubmittedAt"`
 	SignedOffAt     *time.Time       `json:"signedOffAt"`
 	SignedOffBy     *string          `json:"signedOffBy"`
@@ -6464,6 +6467,7 @@ type AppraisalCycles struct {
 
 // AppraisalPerson defines model for AppraisalPerson.
 type AppraisalPerson struct {
+	// Department The department held on the last day of the cycle's period (Z-39c, KL-169), or the current one when there was none then.
 	Department   *string            `json:"department"`
 	EmployeeCode string             `json:"employeeCode"`
 	EmployeeId   openapi_types.UUID `json:"employeeId"`
@@ -15110,6 +15114,12 @@ type SavedReports struct {
 // Scope defines model for Scope.
 type Scope string
 
+// SelfReviewDraft The employee's draft of their self-review (Z-39c), read by them alone.
+type SelfReviewDraft struct {
+	SavedAt    time.Time `json:"savedAt"`
+	SelfReview string    `json:"selfReview"`
+}
+
 // SelfReviewInput defines model for SelfReviewInput.
 type SelfReviewInput struct {
 	// SelfReview Written once; 422 /selfReview when blank or longer than 4,000 characters.
@@ -19448,6 +19458,9 @@ type SetMyAadhaarJSONRequestBody = AadhaarWrite
 // SubmitSelfReviewJSONRequestBody defines body for SubmitSelfReview for application/json ContentType.
 type SubmitSelfReviewJSONRequestBody = SelfReviewInput
 
+// SaveSelfReviewDraftJSONRequestBody defines body for SaveSelfReviewDraft for application/json ContentType.
+type SaveSelfReviewDraftJSONRequestBody = SelfReviewInput
+
 // CreateApprovalDelegationJSONRequestBody defines body for CreateApprovalDelegation for application/json ContentType.
 type CreateApprovalDelegationJSONRequestBody = ApprovalDelegationCreate
 
@@ -20986,6 +20999,9 @@ type ServerInterface interface {
 	// SubmitSelfReview Submit my self-review
 	// (POST /me/appraisals/{appraisalId}/self-review)
 	SubmitSelfReview(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
+	// SaveSelfReviewDraft Save a draft of my self-review
+	// (PUT /me/appraisals/{appraisalId}/self-review-draft)
+	SaveSelfReviewDraft(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
 	// ListApprovalDelegates People I can delegate to
 	// (GET /me/approval-delegates)
 	ListApprovalDelegates(w http.ResponseWriter, r *http.Request)
@@ -23445,6 +23461,12 @@ func (_ Unimplemented) ListMyAppraisals(w http.ResponseWriter, r *http.Request) 
 // SubmitSelfReview Submit my self-review
 // (POST /me/appraisals/{appraisalId}/self-review)
 func (_ Unimplemented) SubmitSelfReview(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveSelfReviewDraft Save a draft of my self-review
+// (PUT /me/appraisals/{appraisalId}/self-review-draft)
+func (_ Unimplemented) SaveSelfReviewDraft(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -33883,6 +33905,32 @@ func (siw *ServerInterfaceWrapper) SubmitSelfReview(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitSelfReview(w, r, appraisalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveSelfReviewDraft operation middleware
+func (siw *ServerInterfaceWrapper) SaveSelfReviewDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "appraisalId" -------------
+	var appraisalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "appraisalId", chi.URLParam(r, "appraisalId"), &appraisalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appraisalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveSelfReviewDraft(w, r, appraisalId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44466,6 +44514,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/appraisals/{appraisalId}/self-review", wrapper.SubmitSelfReview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/me/appraisals/{appraisalId}/self-review-draft", wrapper.SaveSelfReviewDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/appraisals", wrapper.ListTeamAppraisals)
@@ -99824,6 +99875,224 @@ type SubmitSelfReviewdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SubmitSelfReviewdefaultApplicationProblemPlusJSONResponse) VisitSubmitSelfReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraftRequestObject struct {
+	AppraisalId openapi_types.UUID `json:"appraisalId"`
+	Body        *SaveSelfReviewDraftJSONRequestBody
+}
+
+type SaveSelfReviewDraftResponseObject interface {
+	VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error
+}
+
+type SaveSelfReviewDraft200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SaveSelfReviewDraft200JSONResponse struct {
+	Body    SelfReviewDraft
+	Headers SaveSelfReviewDraft200ResponseHeaders
+}
+
+func (response SaveSelfReviewDraft200JSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveSelfReviewDraft401ApplicationProblemPlusJSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SaveSelfReviewDraft404ApplicationProblemPlusJSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraft409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SaveSelfReviewDraft409ApplicationProblemPlusJSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraft422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SaveSelfReviewDraft422ApplicationProblemPlusJSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraft429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SaveSelfReviewDraft429ApplicationProblemPlusJSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveSelfReviewDraftdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SaveSelfReviewDraftdefaultApplicationProblemPlusJSONResponse) VisitSaveSelfReviewDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -164657,6 +164926,9 @@ type StrictServerInterface interface {
 	// SubmitSelfReview Submit my self-review
 	// (POST /me/appraisals/{appraisalId}/self-review)
 	SubmitSelfReview(ctx context.Context, request SubmitSelfReviewRequestObject) (SubmitSelfReviewResponseObject, error)
+	// SaveSelfReviewDraft Save a draft of my self-review
+	// (PUT /me/appraisals/{appraisalId}/self-review-draft)
+	SaveSelfReviewDraft(ctx context.Context, request SaveSelfReviewDraftRequestObject) (SaveSelfReviewDraftResponseObject, error)
 	// ListApprovalDelegates People I can delegate to
 	// (GET /me/approval-delegates)
 	ListApprovalDelegates(ctx context.Context, request ListApprovalDelegatesRequestObject) (ListApprovalDelegatesResponseObject, error)
@@ -172963,6 +173235,39 @@ func (sh *strictHandler) SubmitSelfReview(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitSelfReviewResponseObject); ok {
 		if err := validResponse.VisitSubmitSelfReviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveSelfReviewDraft operation middleware
+func (sh *strictHandler) SaveSelfReviewDraft(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
+	var request SaveSelfReviewDraftRequestObject
+
+	request.AppraisalId = appraisalId
+
+	var body SaveSelfReviewDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveSelfReviewDraft(ctx, request.(SaveSelfReviewDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveSelfReviewDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveSelfReviewDraftResponseObject); ok {
+		if err := validResponse.VisitSaveSelfReviewDraftResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

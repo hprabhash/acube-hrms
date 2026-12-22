@@ -2240,7 +2240,11 @@ Object.assign(LISTS, {
   // IMP-183: Appraisals (e2e/appraisals.spec.ts). Divya waits on her self-review; Meena rates
   // Venkata; HR signs off Meena's. Fictional data only.
   "/api/v1/me/appraisals": {
-    data: [APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c2", APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), "self_review", { canSelfReview: true })],
+    // Z-39c (KL-166): with the employee's own draft.
+    data: [APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c2", APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), "self_review", {
+      canSelfReview: true,
+      selfReviewDraft: { selfReview: "Shipped the onboarding checklist; still to add the payroll work.", savedAt: "2026-12-22T04:30:00Z" },
+    })],
   },
   "/api/v1/team/appraisals": {
     data: [

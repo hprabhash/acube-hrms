@@ -1016,6 +1016,10 @@ func (Unserved) SubmitSelfReview(context.Context, SubmitSelfReviewRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) SaveSelfReviewDraft(context.Context, SaveSelfReviewDraftRequestObject) (SaveSelfReviewDraftResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListApprovalDelegates(context.Context, ListApprovalDelegatesRequestObject) (ListApprovalDelegatesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

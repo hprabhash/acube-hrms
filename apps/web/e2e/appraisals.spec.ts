@@ -17,6 +17,10 @@ test("the employee: the stage and the self-review", async ({ page }, info) => {
   await expect(main.getByRole("heading", { name: "Appraisal 2026" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("list", { name: "Appraisal stages" })).toBeVisible();
   await expect(main.getByLabel("Your self-review")).toBeVisible();
+  // Z-39c (KL-166): the saved draft comes back, and another can be saved.
+  await expect(main.getByLabel("Your self-review")).toHaveValue(/still to add the payroll work/);
+  await expect(main.getByText(/Draft saved 22 Dec 2026/)).toBeVisible();
+  await expect(main.getByRole("button", { name: "Save draft" })).toBeEnabled();
   if (info.project.name.startsWith("desktop")) await expect(page.getByRole("link", { name: "Appraisals", exact: true })).toHaveAttribute("href", "/appraisals");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-mine.png`, fullPage: true });

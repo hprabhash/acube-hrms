@@ -1795,3 +1795,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **A defect found by the tests.** The ready-for-sign-off lookup first used app.company_today, which acube_app may not run, and turned the appraiser's rating into a 403; the old appraisal tests caught it. It now reads the tenant's time zone directly and treats a branch it cannot see as none (all-branch HR only).
 - **Changed tests.** db tests 112 (pinned notice types and audit actions) and 16 (audit names, also Z-39a's two names left out before), the catalogue pin (702 to 704), the Go and web settings bodies and fixtures (reminder days), each with a comment. db test 218's counts were loosened to "someone" after the shared fixture put others in the cycle; the kinds and the once-only rule are still checked.
 - **Accepted.** A reminder round that finds nobody waiting is still recorded, so it is not tried again. The run uses one Indian date for every company, as the other daily jobs do.
+
+## Z-39c: drafts, sign-off after closing, the period's department (IMP-330), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Draft privacy.** One restrictive row policy for every command limits the drafts to the bound employee; the guard (definer) sets the employee from the appraisal, refuses anyone else (42501) and any appraisal past the self-review, removed or in a closed cycle (23514). The application may only insert the appraisal and the text and update the text. db test 219 checks that the appraiser and HR read none and that nobody else can clear one.
+- **Changed function.** 00201 replaces app.appraisal_guard (00199) with one change, an exception to the closed-cycle check for the hr_review to signed_off step with nothing else changing; the existing checks for that step (HR covering, never the employee or appraiser) then apply. The 00199 body is copied by script into the Down; the migration round-trips.
+- **Changed tests.** db test 112's "nor its appraisals" now expects HR's sign-off after closing to pass and checks that a removal is still refused; the web close message test; the employee's closed-cycle wording; each with a comment.
+- **Lean rows.** The HR cycle query passes NULL for the self-review and the comments; the shared scanner gives an empty comment in that case, and rows never carry the rating. The full readers are unchanged.
+- **Accepted.** Department names come from the position covering the period's last day; a position change on that very day takes the new one (effective_from is inclusive).

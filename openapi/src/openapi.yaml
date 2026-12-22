@@ -593,6 +593,8 @@ paths:
     $ref: paths/appraisals.yaml#/mine
   /me/appraisals/{appraisalId}/self-review:
     $ref: paths/appraisals.yaml#/mine-self-review
+  /me/appraisals/{appraisalId}/self-review-draft:
+    $ref: paths/appraisals.yaml#/mine-self-review-draft
   /team/appraisals:
     $ref: paths/appraisals.yaml#/team
   /team/appraisals/{appraisalId}/rating:

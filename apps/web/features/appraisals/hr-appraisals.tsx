@@ -552,7 +552,7 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
     if (r.kind === "signed_out") return goToSignIn();
     setDialog(null);
     if (r.kind !== "ok") return setProblem(r.kind === "stale" ? "Someone else changed this cycle. It is shown again." : refusal(r));
-    setMessage(`The ${c.year} cycle is closed. Nothing in it changes again.`);
+    setMessage(`The ${c.year} cycle is closed. Rated appraisals can still be signed off.`);
     reload();
   }
 
@@ -743,7 +743,14 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           title={`Close the ${c.year} cycle?`}
           description={
             unsigned > 0
-              ? `${unsigned} ${unsigned === 1 ? "appraisal is" : "appraisals are"} not signed off. They stay as they are, and their ratings are never shown to the employees.`
+              ? [
+                  `${unsigned} ${unsigned === 1 ? "appraisal is" : "appraisals are"} not signed off.`,
+                  // Z-39c (KL-168): rated ones can still be signed off after closing.
+                  counts.hrReview > 0 ? `${counts.hrReview} rated: you can still sign ${counts.hrReview === 1 ? "it" : "them"} off after closing.` : null,
+                  unsigned - counts.hrReview > 0 ? `${unsigned - counts.hrReview} not yet rated stay as they are and are never rated.` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" ")
               : "Every appraisal is signed off."
           }
           submitLabel="Close cycle"
@@ -751,7 +758,7 @@ export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: Ap
           busy={closing}
           onSubmit={() => void close()}
         >
-          <p className="text-[13px] text-ac-fg-2">Nothing in a closed cycle changes again, and it cannot be reopened.</p>
+          <p className="text-[13px] text-ac-fg-2">Nothing else in a closed cycle changes, and it cannot be reopened.</p>
         </FormDialog>
       )}
     </>
