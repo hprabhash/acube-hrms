@@ -260,12 +260,14 @@ AppraisalRow:
         until they can sign in or HR names another appraiser (KL-167).
 AppraisalCycleDetail:
   type: object
-  required: [cycle, counts, appraisals]
+  required: [cycle, counts, appraisals, reminded]
   properties:
     cycle:
       $ref: "#/AppraisalCycle"
     counts:
       $ref: "#/AppraisalStageCounts"
+    reminded:
+      $ref: "#/AppraisalReminded"
     appraisals:
       type: array
       description: The cycle's appraisals of the employees the caller covers, by name.
@@ -337,6 +339,46 @@ AppraisalRatingInput:
       type: string
       minLength: 1
       maxLength: 4000
+AppraisalReminded:
+  type: object
+  description: >-
+    When HR last reminded the people the cycle waits for (Z-39b; once a day per cycle and kind), and
+    when the automatic reminder went; null for never.
+  required: [selfReview, rating, autoSelfReview, autoRating]
+  properties:
+    selfReview:
+      type: [string, "null"]
+      format: date
+    rating:
+      type: [string, "null"]
+      format: date
+    autoSelfReview:
+      type: [string, "null"]
+      format: date
+    autoRating:
+      type: [string, "null"]
+      format: date
+AppraisalReminderKind:
+  type: string
+  enum: [self_review, rating]
+  description: self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
+AppraisalRemindInput:
+  type: object
+  additionalProperties: false
+  required: [kind]
+  properties:
+    kind:
+      $ref: "#/AppraisalReminderKind"
+AppraisalRemindResult:
+  type: object
+  required: [kind, reminded]
+  properties:
+    kind:
+      $ref: "#/AppraisalReminderKind"
+    reminded:
+      type: integer
+      minimum: 1
+      description: How many people were reminded.
 AppraisalRemoval:
   type: object
   required: [at, reason, by]
@@ -387,7 +429,7 @@ AppraiserInput:
 AppraisalSettings:
   type: object
   description: "The appraisal settings (area appraisals, IMP-152): versioned, audited, lockable by an org admin. A cycle copies the scale and the self-review switch when it opens and keeps them."
-  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, minServiceDays, source, version]
+  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, minServiceDays, reminderDays, source, version]
   properties:
     ratingLabels:
       type: array
@@ -415,6 +457,13 @@ AppraisalSettings:
       description: >-
         The service a person needs by the end of the period to be included in a cycle (90 by default,
         owner decision D-31 (1)); a cycle copies it when it opens.
+    reminderDays:
+      type: integer
+      minimum: 0
+      maximum: 30
+      description: >-
+        How many days before each due date the people a cycle waits for are reminded (3 by default, an
+        agent default; 0 turns automatic reminders off). Z-39b.
     source:
       type: string
     version:
@@ -423,7 +472,7 @@ AppraisalSettings:
 AppraisalSettingsPut:
   type: object
   additionalProperties: false
-  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, minServiceDays]
+  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, minServiceDays, reminderDays]
   properties:
     ratingLabels:
       type: array
@@ -448,3 +497,7 @@ AppraisalSettingsPut:
       type: integer
       minimum: 0
       maximum: 365
+    reminderDays:
+      type: integer
+      minimum: 0
+      maximum: 30

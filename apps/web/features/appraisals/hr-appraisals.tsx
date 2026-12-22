@@ -40,11 +40,13 @@ import {
   listCycles,
   openCycle,
   reasonError,
+  remindCycle,
   removePerson,
   signOff,
   stagePill,
   updateCycle,
   type AppraisalCycle,
+  type AppraisalCycleDetail,
   type AppraisalRow,
   type AppraisalSettings,
   type AppraisalStageCounts,
@@ -455,8 +457,73 @@ function PersonDialog({
   );
 }
 
+/** Z-39b (KL-166): remind those the cycle waits for, once a day per kind, and when reminders went. */
+function Reminders({
+  api,
+  cycleId,
+  counts,
+  reminded,
+  selfReview,
+  today,
+  onDone,
+}: {
+  api: ApiClient;
+  cycleId: string;
+  counts: AppraisalStageCounts;
+  reminded: AppraisalCycleDetail["reminded"];
+  selfReview: boolean;
+  today: string;
+  onDone: (message: string | null, problem: string | null) => void;
+}) {
+  const [busy, setBusy] = useState<"self_review" | "rating" | null>(null);
+  async function remind(kind: "self_review" | "rating") {
+    setBusy(kind);
+    const r = await remindCycle(api, cycleId, kind);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return onDone(null, refusal(r));
+    onDone(`${r.data.reminded} ${r.data.reminded === 1 ? "person is" : "people are"} reminded.`, null);
+  }
+  const line = (hr: string | null, auto: string | null) =>
+    [auto ? `Reminded automatically on ${dayLabel(auto)}.` : null, hr === today ? "You or another HR person reminded them today." : hr ? `Last reminded by HR on ${dayLabel(hr)}.` : null]
+      .filter(Boolean)
+      .join(" ") || "Not reminded yet.";
+  return (
+    <section aria-labelledby="cycle-remind-h" className={cn(cardClass, "grid gap-3 px-5 py-4")}>
+      <h2 id="cycle-remind-h" className="text-[15px] font-semibold text-ac-fg">
+        Reminders
+      </h2>
+      <p className="text-[13px] text-ac-fg-2">In the app, and by email where your company sends email. Each can be sent once a day.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {selfReview && (
+          <div className="grid gap-1.5">
+            <p className="text-[12px] text-ac-muted">{line(reminded.selfReview, reminded.autoSelfReview)}</p>
+            <div>
+              <button type="button" className={buttonClass} disabled={busy !== null || counts.selfReview === 0 || reminded.selfReview === today} onClick={() => void remind("self_review")}>
+                <Busy busy={busy === "self_review"} label="Reminding…">
+                  {`Remind ${counts.selfReview} waiting for a self-review`}
+                </Busy>
+              </button>
+            </div>
+          </div>
+        )}
+        <div className="grid gap-1.5">
+          <p className="text-[12px] text-ac-muted">{line(reminded.rating, reminded.autoRating)}</p>
+          <div>
+            <button type="button" className={buttonClass} disabled={busy !== null || reminded.rating === today} onClick={() => void remind("rating")}>
+              <Busy busy={busy === "rating"} label="Reminding…">
+                Remind appraisers
+              </Busy>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 /** One cycle for HR: progress, the appraisals of the employees covered, and the cycle's actions. */
-export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cycleId: string; manage: boolean }) {
+export function HrAppraisalCycle({ api, cycleId, manage, today = "" }: { api: ApiClient; cycleId: string; manage: boolean; today?: string }) {
   const [state, reload] = useLoad(() => getCycle(api, cycleId), [api, cycleId]);
   const lock = useAppraisalsLock(api);
   const [dialog, setDialog] = useState<"dates" | "close" | null>(null);
@@ -473,7 +540,7 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
         <ErrorState message={failMessage(state)} onRetry={reload} />
       </>
     );
-  const { cycle: c, counts, appraisals } = state.data;
+  const { cycle: c, counts, appraisals, reminded } = state.data;
   const isOpen = c.status === "open";
   const unsigned = counts.total - counts.signedOff;
 
@@ -534,6 +601,21 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
         </p>
         <Progress counts={counts} selfReview={c.selfReviewEnabled} />
       </section>
+      {isOpen && reminded && (
+        <Reminders
+          api={api}
+          cycleId={c.id}
+          counts={counts}
+          reminded={reminded}
+          selfReview={c.selfReviewEnabled}
+          today={today}
+          onDone={(m, p) => {
+            setMessage(m);
+            setProblem(p);
+            if (m) reload();
+          }}
+        />
+      )}
       <section aria-labelledby="cycle-people-h" className={cn(cardClass, "grid min-w-0 gap-3 px-5 py-4")}>
         <h2 id="cycle-people-h" className="text-[15px] font-semibold text-ac-fg">
           Appraisals

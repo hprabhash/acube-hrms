@@ -18,7 +18,12 @@ export default async function HrAppraisalCyclePage({ params }: { params: Promise
       <AppHeader title="Appraisals" />
       <PageMain>
         {can("appraisals.manage") ? (
-          <HrAppraisalCycleScreen csrfToken={session.csrfToken} cycleId={cycleId} manage={holdsForAllBranches(session.permissions, "appraisals.manage")} />
+          <HrAppraisalCycleScreen
+            csrfToken={session.csrfToken}
+            cycleId={cycleId}
+            manage={holdsForAllBranches(session.permissions, "appraisals.manage")}
+            timeZone={session.organization.timezone}
+          />
         ) : (
           <>
             <PageHeader title="Appraisal cycle" />

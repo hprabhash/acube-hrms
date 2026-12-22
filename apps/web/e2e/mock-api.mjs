@@ -2262,6 +2262,8 @@ Object.assign(LISTS, {
       { id: "0190a0a0-0000-7000-8000-00000000a7c4", employee: APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), stage: "manager_review", selfSubmittedAt: "2026-12-17T05:30:00Z", signedOffAt: null, canSignOff: false, canChangeAppraiser: true, appraiserCannotSignIn: false, ...ELIGIBLE, onProbation: true, canRemove: true },
       { id: "0190a0a0-0000-7000-8000-00000000a7c2", employee: APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), appraiser: null, stage: "self_review", selfSubmittedAt: null, signedOffAt: null, canSignOff: false, canChangeAppraiser: true, appraiserCannotSignIn: false, ...ELIGIBLE, onNotice: true, addedReason: "Serving notice until March; her manager asked for a final appraisal.", canRemove: true },
     ],
+    // Z-39b (KL-166): when HR and the worker last reminded those the cycle waits for.
+    reminded: { selfReview: null, rating: null, autoSelfReview: "2026-12-18", autoRating: null },
   },
   "/api/v1/hr/appraisals/0190a0a0-0000-7000-8000-00000000a7c5": APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c5", APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), "hr_review", {
     appraiser: APPRAISAL_PERSON("107", "Priya Venkatesh", "People"),
@@ -2276,6 +2278,7 @@ Object.assign(LISTS, {
     selfReviewDays: 14,
     managerReviewDays: 14,
     minServiceDays: 90,
+    reminderDays: 3,
     source: "Owner decision 2026-12-16 (item 23): a yearly cycle with a self-review, the manager's rating of 1 to 5 with comments, and HR's sign-off; provisional default (IMP-182)",
     version: '"1765965600000000"',
   },

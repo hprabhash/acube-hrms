@@ -2973,6 +2973,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/appraisal-cycles/{cycleId}/remind": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Remind the people the cycle waits for
+         * @description Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed.
+         */
+        readonly post: operations["remindAppraisalCycle"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/appraisals/{appraisalId}": {
         readonly parameters: {
             readonly query?: never;
@@ -10435,6 +10457,7 @@ export type components = {
             readonly appraisals: readonly components["schemas"]["AppraisalRow"][];
             readonly counts: components["schemas"]["AppraisalStageCounts"];
             readonly cycle: components["schemas"]["AppraisalCycle"];
+            readonly reminded: components["schemas"]["AppraisalReminded"];
         };
         readonly AppraisalCycleInput: {
             /**
@@ -10510,6 +10533,30 @@ export type components = {
             /** @description A point of the cycle's scale (422 /rating beyond it). */
             readonly rating: number;
         };
+        /** @description When HR last reminded the people the cycle waits for (Z-39b; once a day per cycle and kind), and when the automatic reminder went; null for never. */
+        readonly AppraisalReminded: {
+            /** Format: date */
+            readonly autoRating: string | null;
+            /** Format: date */
+            readonly autoSelfReview: string | null;
+            /** Format: date */
+            readonly rating: string | null;
+            /** Format: date */
+            readonly selfReview: string | null;
+        };
+        /**
+         * @description self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
+         * @enum {string}
+         */
+        readonly AppraisalReminderKind: "self_review" | "rating";
+        readonly AppraisalRemindInput: {
+            readonly kind: components["schemas"]["AppraisalReminderKind"];
+        };
+        readonly AppraisalRemindResult: {
+            readonly kind: components["schemas"]["AppraisalReminderKind"];
+            /** @description How many people were reminded. */
+            readonly reminded: number;
+        };
         readonly AppraisalRemoval: {
             /** Format: date-time */
             readonly at: string;
@@ -10558,6 +10605,8 @@ export type components = {
             readonly minServiceDays: number;
             /** @description The rating scale; label i is rating i. */
             readonly ratingLabels: readonly string[];
+            /** @description How many days before each due date the people a cycle waits for are reminded (3 by default, an agent default; 0 turns automatic reminders off). Z-39b. */
+            readonly reminderDays: number;
             /** @description The days from opening a cycle to the self-review due date, as the opening form suggests. */
             readonly selfReviewDays: number;
             readonly selfReviewEnabled: boolean;
@@ -10570,6 +10619,7 @@ export type components = {
             readonly minServiceDays: number;
             /** @description 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels). */
             readonly ratingLabels: readonly string[];
+            readonly reminderDays: number;
             readonly selfReviewDays: number;
             readonly selfReviewEnabled: boolean;
         };
@@ -20163,6 +20213,7 @@ export interface operations {
                      *       "selfReviewDays": 14,
                      *       "managerReviewDays": 14,
                      *       "minServiceDays": 90,
+                     *       "reminderDays": 3,
                      *       "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
                      *       "version": "\"1765965600000000\""
                      *     }
@@ -20200,7 +20251,8 @@ export interface operations {
                  *       "selfReviewEnabled": true,
                  *       "selfReviewDays": 14,
                  *       "managerReviewDays": 14,
-                 *       "minServiceDays": 90
+                 *       "minServiceDays": 90,
+                 *       "reminderDays": 3
                  *     }
                  */
                 readonly "application/json": components["schemas"]["AppraisalSettingsPut"];
@@ -20228,6 +20280,7 @@ export interface operations {
                      *       "selfReviewDays": 14,
                      *       "managerReviewDays": 14,
                      *       "minServiceDays": 90,
+                     *       "reminderDays": 3,
                      *       "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
                      *       "version": "\"1765965600000000\""
                      *     }
@@ -29188,7 +29241,13 @@ export interface operations {
                      *           "canRemove": true,
                      *           "appraiserCannotSignIn": false
                      *         }
-                     *       ]
+                     *       ],
+                     *       "reminded": {
+                     *         "selfReview": null,
+                     *         "rating": "2027-01-10",
+                     *         "autoSelfReview": "2026-12-28",
+                     *         "autoRating": null
+                     *       }
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AppraisalCycleDetail"];
@@ -29387,6 +29446,51 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AppraisalRow"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindAppraisalCycle: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "kind": "rating"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalRemindInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Reminded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "rating",
+                     *       "reminded": 4
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalRemindResult"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

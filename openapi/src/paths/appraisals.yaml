@@ -164,6 +164,7 @@ _settings: &settings
   selfReviewDays: 14
   managerReviewDays: 14
   minServiceDays: 90
+  reminderDays: 3
   source: "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)"
   version: '"1765965600000000"'
 
@@ -371,7 +372,7 @@ hr-cycle:
           application/json:
             schema:
               $ref: "../components/appraisals.yaml#/AppraisalCycleDetail"
-            example: { cycle: *cycle, counts: *counts, appraisals: [*row] }
+            example: { cycle: *cycle, counts: *counts, appraisals: [*row], reminded: { selfReview: null, rating: "2027-01-10", autoSelfReview: "2026-12-28", autoRating: null } }
       "404": *r404
   put:
     operationId: updateAppraisalCycle
@@ -536,6 +537,44 @@ hr-appraisal-appraiser:
       "409": *r409
       "422": *r422
 
+hr-cycle-remind:
+  parameters:
+    - *cycleId
+  post:
+    operationId: remindAppraisalCycle
+    tags: [Appraisals]
+    summary: Remind the people the cycle waits for
+    description: >-
+      Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees
+      whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating),
+      among the employees the caller covers. Once a day per cycle and kind for the company (409
+      already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed.
+    security: *unsafe
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.reminded
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalRemindInput"
+          example: { kind: rating }
+    responses:
+      <<: *guarded
+      "200":
+        description: Reminded.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalRemindResult"
+            example: { kind: rating, reminded: 4 }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
 hr-cycle-people:
   parameters:
     - *cycleId
@@ -656,7 +695,7 @@ settings:
         application/json:
           schema:
             $ref: "../components/appraisals.yaml#/AppraisalSettingsPut"
-          example: { ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90 }
+          example: { ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90, reminderDays: 3 }
     responses:
       <<: *guarded
       "200":

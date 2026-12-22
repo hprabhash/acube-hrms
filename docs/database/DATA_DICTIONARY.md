@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00199
+- **Schema version:** migration 00200
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 203 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 702 functions of schema `app`.
+- **Contents:** 205 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 704 functions of schema `app`.
 
 ## Conventions
 
@@ -8747,17 +8747,18 @@ Per company: the appraisal settings (IMP-182; owner decision 2026-12-16 item 23,
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (manager_review_days, min_service_days, rating_labels, self_review_days, self_review_enabled); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (manager_review_days, min_service_days, rating_labels, reminder_days, self_review_days, self_review_enabled); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default                                                                                           | Description                                                                                                                                         |
-| --------------------- | -------------------------- | ---- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tenant_id`           | `uuid`                     | no   |                                                                                                   |                                                                                                                                                     |
-| `rating_labels`       | `text[]`                   | no   | `ARRAY['Not met'::text, 'Partly met'::text, 'Met'::text, 'Exceeded'::text, 'Far exceeded'::text]` | The rating scale: label i is rating i (3 to 10 points; default the owner's 1 to 5, worded from the design export). A cycle copies it when it opens. |
-| `self_review_enabled` | `boolean`                  | no   | `true`                                                                                            | Whether a new cycle asks each employee for a self-review before the manager rates (on). A cycle copies it when it opens.                            |
-| `self_review_days`    | `smallint`                 | no   | `14`                                                                                              | The days from opening a cycle to its self-review due date, as the opening form suggests it (14; agent default).                                     |
-| `manager_review_days` | `smallint`                 | no   | `14`                                                                                              | The days from the self-review due date (or the opening, without a self-review) to the manager review due date, as suggested (14; agent default).    |
-| `updated_at`          | `timestamp with time zone` | no   | `now()`                                                                                           |                                                                                                                                                     |
-| `min_service_days`    | `smallint`                 | no   | `90`                                                                                              | Z-39a (D-31 (1)): the service a person needs by the end of the appraisal period to be included (90 days). A cycle copies it when it opens.          |
+| Column                | Type                       | Null | Default                                                                                           | Description                                                                                                                                               |
+| --------------------- | -------------------------- | ---- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`           | `uuid`                     | no   |                                                                                                   |                                                                                                                                                           |
+| `rating_labels`       | `text[]`                   | no   | `ARRAY['Not met'::text, 'Partly met'::text, 'Met'::text, 'Exceeded'::text, 'Far exceeded'::text]` | The rating scale: label i is rating i (3 to 10 points; default the owner's 1 to 5, worded from the design export). A cycle copies it when it opens.       |
+| `self_review_enabled` | `boolean`                  | no   | `true`                                                                                            | Whether a new cycle asks each employee for a self-review before the manager rates (on). A cycle copies it when it opens.                                  |
+| `self_review_days`    | `smallint`                 | no   | `14`                                                                                              | The days from opening a cycle to its self-review due date, as the opening form suggests it (14; agent default).                                           |
+| `manager_review_days` | `smallint`                 | no   | `14`                                                                                              | The days from the self-review due date (or the opening, without a self-review) to the manager review due date, as suggested (14; agent default).          |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`                                                                                           |                                                                                                                                                           |
+| `min_service_days`    | `smallint`                 | no   | `90`                                                                                              | Z-39a (D-31 (1)): the service a person needs by the end of the appraisal period to be included (90 days). A cycle copies it when it opens.                |
+| `reminder_days`       | `smallint`                 | no   | `3`                                                                                               | Z-39b (KL-166): how many days before each due date the people a cycle waits for are reminded (3; 0 = no automatic reminders). Agent default, provisional. |
 
 Constraints and indexes:
 
@@ -8766,6 +8767,7 @@ Constraints and indexes:
 - Check `appraisal_settings_manager_review_days_check`: `CHECK (((manager_review_days >= 1) AND (manager_review_days <= 90)))`
 - Check `appraisal_settings_min_service_days_check`: `CHECK (((min_service_days >= 0) AND (min_service_days <= 365)))`
 - Check `appraisal_settings_rating_labels_check`: `CHECK (((array_ndims(rating_labels) = 1) AND ((cardinality(rating_labels) >= 3) AND (cardinality(rating_labels) <= 10)) AND (array_position(rating_labels, NULL::text) IS NULL)))`
+- Check `appraisal_settings_reminder_days_check`: `CHECK (((reminder_days >= 0) AND (reminder_days <= 30)))`
 - Check `appraisal_settings_self_review_days_check`: `CHECK (((self_review_days >= 1) AND (self_review_days <= 90)))`
 
 Row-level security policies:
@@ -8947,6 +8949,81 @@ Triggers:
 - `appraisal_ratings_no_delete`: `BEFORE DELETE ON public.appraisal_ratings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `appraisal_ratings_no_truncate`: `BEFORE TRUNCATE ON public.appraisal_ratings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `appraisal_ratings_stage`: `AFTER INSERT OR UPDATE ON public.appraisal_ratings FOR EACH ROW EXECUTE FUNCTION app.appraisal_rating_stage()`
+
+### `appraisal_reminder_runs`
+
+Z-39b (KL-166): the automatic appraisal reminders sent for a cycle, each kind once. Written by the worker only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default |
+| ------------ | -------------------------- | ---- | ------- |
+| `tenant_id`  | `uuid`                     | no   |         |
+| `cycle_id`   | `uuid`                     | no   |         |
+| `kind`       | `text`                     | no   |         |
+| `run_on`     | `date`                     | no   |         |
+| `recipients` | `integer`                  | no   |         |
+| `created_at` | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `appraisal_reminder_runs_pkey`: `PRIMARY KEY (tenant_id, cycle_id, kind)`
+- Foreign key `appraisal_reminder_runs_tenant_id_cycle_id_fkey`: `FOREIGN KEY (tenant_id, cycle_id) REFERENCES appraisal_cycles(tenant_id, id)`
+- Foreign key `appraisal_reminder_runs_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `appraisal_reminder_runs_kind_check`: `CHECK ((kind = ANY (ARRAY['self_review'::text, 'rating'::text])))`
+- Check `appraisal_reminder_runs_recipients_check`: `CHECK ((recipients >= 0))`
+
+Row-level security policies:
+
+- `appraisal_reminder_runs_select` (restrictive, SELECT, to acube_app); using `app.current_user_has_permission('appraisals.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `appraisal_reminder_runs_append_only`: `BEFORE DELETE OR UPDATE ON public.appraisal_reminder_runs FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+
+### `appraisal_nudges`
+
+Z-39b (KL-166): HR's own reminder of the people a cycle waits for, once a day per cycle and kind; the day and who are the database's. Never changed.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (cycle_id, kind, recipients, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default    |
+| ------------ | -------------------------- | ---- | ---------- |
+| `id`         | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`  | `uuid`                     | no   |            |
+| `cycle_id`   | `uuid`                     | no   |            |
+| `kind`       | `text`                     | no   |            |
+| `nudged_on`  | `date`                     | no   |            |
+| `nudged_by`  | `uuid`                     | no   |            |
+| `recipients` | `integer`                  | no   |            |
+| `created_at` | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `appraisal_nudges_pkey`: `PRIMARY KEY (id)`
+- Unique `appraisal_nudges_tenant_id_cycle_id_kind_nudged_on_key`: `UNIQUE (tenant_id, cycle_id, kind, nudged_on)`
+- Unique `appraisal_nudges_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `appraisal_nudges_tenant_id_cycle_id_fkey`: `FOREIGN KEY (tenant_id, cycle_id) REFERENCES appraisal_cycles(tenant_id, id)`
+- Foreign key `appraisal_nudges_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `appraisal_nudges_tenant_id_nudged_by_fkey`: `FOREIGN KEY (tenant_id, nudged_by) REFERENCES users(tenant_id, id)`
+- Check `appraisal_nudges_kind_check`: `CHECK ((kind = ANY (ARRAY['self_review'::text, 'rating'::text])))`
+- Check `appraisal_nudges_recipients_check`: `CHECK ((recipients >= 0))`
+
+Row-level security policies:
+
+- `appraisal_nudges_insert` (restrictive, INSERT, to acube_app); with check `app.current_user_has_permission('appraisals.manage'::text)`
+- `appraisal_nudges_select` (restrictive, SELECT, to acube_app); using `app.current_user_has_permission('appraisals.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `appraisal_nudges_append_only`: `BEFORE DELETE OR UPDATE ON public.appraisal_nudges FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `appraisal_nudges_stamp`: `BEFORE INSERT ON public.appraisal_nudges FOR EACH ROW EXECUTE FUNCTION app.appraisal_nudge_stamp()`
 
 ## Data retention and erasure
 
@@ -9681,8 +9758,10 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `appraisal_daily_run(p_today date)`                                                                                                                                                                                                                                                              | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner, acube_worker   | Z-39a (D-31 (4), (5)): for the worker, on the company's day: moves appraisals not yet rated to a new reporting manager (unless HR named the appraiser) and adds joiners who reached the minimum service, up to the due date. Returns the changes.                                                                                                                                                                                                                                                           |
 | `appraisal_guard()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `appraisal_manager(p_tenant uuid, p_employee uuid, p_day date)`                                                                                                                                                                                                                                  | `uuid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_owner                 | Z-39a: an employee's reporting manager in post on a day (never themselves), the appraiser by default. Internal.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `appraisal_nudge_stamp()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `appraisal_rating_guard()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `appraisal_rating_stage()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `appraisal_reminder_run(p_today date)`                                                                                                                                                                                                                                                           | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner, acube_worker   | Z-39b (KL-166): for the worker, on the company's day: reminds those a cycle waits for, the settings' days before each due date, each kind once per cycle. Returns the rounds sent.                                                                                                                                                                                                                                                                                                                          |
 | `appraisal_settings_guard()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `approval_add_hr_step(p_request uuid)`                                                                                                                                                                                                                                                           | `uuid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `approval_delegates()`                                                                                                                                                                                                                                                                           | `TABLE(id uuid, display_name text)`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | definer  | acube_app, acube_owner      | The bound company's active users holding approvals.decide, other than the bound user: whom they may delegate approvals to (IMP-158).                                                                                                                                                                                                                                                                                                                                                                        |

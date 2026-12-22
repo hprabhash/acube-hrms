@@ -700,6 +700,10 @@ func (Unserved) AddAppraisalPerson(context.Context, AddAppraisalPersonRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RemindAppraisalCycle(context.Context, RemindAppraisalCycleRequestObject) (RemindAppraisalCycleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetHrAppraisal(context.Context, GetHrAppraisalRequestObject) (GetHrAppraisalResponseObject, error) {
 	return nil, ErrNotImplemented
 }

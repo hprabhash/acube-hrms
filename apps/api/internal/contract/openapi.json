@@ -32077,7 +32077,13 @@
            "canRemove": true,
            "appraiserCannotSignIn": false
           }
-         ]
+         ],
+         "reminded": {
+          "selfReview": null,
+          "rating": "2027-01-10",
+          "autoSelfReview": "2026-12-28",
+          "autoRating": null
+         }
         }
        }
       }
@@ -32310,6 +32316,99 @@
      },
      "428": {
       "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/appraisal-cycles/{cycleId}/remind": {
+   "parameters": [
+    {
+     "name": "cycleId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "remindAppraisalCycle",
+    "tags": [
+     "Appraisals"
+    ],
+    "summary": "Remind the people the cycle waits for",
+    "description": "Z-39b (KL-166): HR reminds, in the app and by email where the company sends it, the employees whose self-review waits (kind self_review) or the appraisers whose rating waits (kind rating), among the employees the caller covers. Once a day per cycle and kind for the company (409 already_reminded); nobody waiting: 409 nobody_waiting; a closed cycle: 409 cycle_closed.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "appraisals.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Appraisals of the employees in the branches the grant covers. HR never reads the rating of, signs off, or changes the appraiser of their own appraisal, and never signs off one they rated."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "appraisal.reminded",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AppraisalRemindInput"
+       },
+       "example": {
+        "kind": "rating"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Reminded.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AppraisalRemindResult"
+        },
+        "example": {
+         "kind": "rating",
+         "reminded": 4
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -32961,6 +33060,7 @@
          "selfReviewDays": 14,
          "managerReviewDays": 14,
          "minServiceDays": 90,
+         "reminderDays": 3,
          "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
          "version": "\"1765965600000000\""
         }
@@ -33027,7 +33127,8 @@
         "selfReviewEnabled": true,
         "selfReviewDays": 14,
         "managerReviewDays": 14,
-        "minServiceDays": 90
+        "minServiceDays": 90,
+        "reminderDays": 3
        }
       }
      }
@@ -33060,6 +33161,7 @@
          "selfReviewDays": 14,
          "managerReviewDays": 14,
          "minServiceDays": 90,
+         "reminderDays": 3,
          "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
          "version": "\"1765965600000000\""
         }
@@ -77376,6 +77478,46 @@
      }
     }
    },
+   "AppraisalReminded": {
+    "type": "object",
+    "description": "When HR last reminded the people the cycle waits for (Z-39b; once a day per cycle and kind), and when the automatic reminder went; null for never.",
+    "required": [
+     "selfReview",
+     "rating",
+     "autoSelfReview",
+     "autoRating"
+    ],
+    "properties": {
+     "selfReview": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "rating": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "autoSelfReview": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "autoRating": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     }
+    }
+   },
    "AppraisalRemoval": {
     "type": "object",
     "required": [
@@ -77501,7 +77643,8 @@
     "required": [
      "cycle",
      "counts",
-     "appraisals"
+     "appraisals",
+     "reminded"
     ],
     "properties": {
      "cycle": {
@@ -77509,6 +77652,9 @@
      },
      "counts": {
       "$ref": "#/components/schemas/AppraisalStageCounts"
+     },
+     "reminded": {
+      "$ref": "#/components/schemas/AppraisalReminded"
      },
      "appraisals": {
       "type": "array",
@@ -77547,6 +77693,43 @@
      "managerReviewDue": {
       "type": "string",
       "format": "date"
+     }
+    }
+   },
+   "AppraisalReminderKind": {
+    "type": "string",
+    "enum": [
+     "self_review",
+     "rating"
+    ],
+    "description": "self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits."
+   },
+   "AppraisalRemindInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/AppraisalReminderKind"
+     }
+    }
+   },
+   "AppraisalRemindResult": {
+    "type": "object",
+    "required": [
+     "kind",
+     "reminded"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/AppraisalReminderKind"
+     },
+     "reminded": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "How many people were reminded."
      }
     }
    },
@@ -77608,6 +77791,7 @@
      "selfReviewDays",
      "managerReviewDays",
      "minServiceDays",
+     "reminderDays",
      "source",
      "version"
     ],
@@ -77642,6 +77826,12 @@
       "maximum": 365,
       "description": "The service a person needs by the end of the period to be included in a cycle (90 by default, owner decision D-31 (1)); a cycle copies it when it opens."
      },
+     "reminderDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30,
+      "description": "How many days before each due date the people a cycle waits for are reminded (3 by default, an agent default; 0 turns automatic reminders off). Z-39b."
+     },
      "source": {
       "type": "string"
      },
@@ -77659,7 +77849,8 @@
      "selfReviewEnabled",
      "selfReviewDays",
      "managerReviewDays",
-     "minServiceDays"
+     "minServiceDays",
+     "reminderDays"
     ],
     "properties": {
      "ratingLabels": {
@@ -77690,6 +77881,11 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 365
+     },
+     "reminderDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 30
      }
     }
    },

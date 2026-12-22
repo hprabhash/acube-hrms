@@ -1787,3 +1787,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Removed appraisals** are refused every change except adding back, by the database as well as the API (404 to the employee and appraiser, 409 removed to HR's sign-off and appraiser change).
 - **Changed tests.** db test 112's pinned audit actions gained the two new actions; the Go settings bodies and the web settings fixture and PUT expectation gained the minimum service; each with a comment.
 - **Accepted.** Probation and notice are read as of now, not as of the period. The run uses one Indian date for every company, as the other daily jobs do.
+
+## Z-39b: appraisal reminders (IMP-329), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Privileges.** The reminder run is a definer granted to acube_worker only (acube_app gets 42501, db test 218). HR's reminders are an append-only table whose trigger stamps the day and the user and requires appraisals.manage; RLS repeats the check; the unique key gives the once-a-day rule. The API counts only the employees the caller covers and never the caller's own appraisal.
+- **A defect found by the tests.** The ready-for-sign-off lookup first used app.company_today, which acube_app may not run, and turned the appraiser's rating into a 403; the old appraisal tests caught it. It now reads the tenant's time zone directly and treats a branch it cannot see as none (all-branch HR only).
+- **Changed tests.** db tests 112 (pinned notice types and audit actions) and 16 (audit names, also Z-39a's two names left out before), the catalogue pin (702 to 704), the Go and web settings bodies and fixtures (reminder days), each with a comment. db test 218's counts were loosened to "someone" after the shared fixture put others in the cycle; the kinds and the once-only rule are still checked.
+- **Accepted.** A reminder round that finds nobody waiting is still recorded, so it is not tried again. The run uses one Indian date for every company, as the other daily jobs do.

@@ -53,6 +53,10 @@ test("HR: cycles, progress, sign-off and settings", async ({ page }, info) => {
   await expect(table.getByText("Serving notice", { exact: true })).toBeVisible();
   await expect(table.getByText(/Added by HR: Serving notice until March/)).toBeVisible();
   await expect(main.getByText(/Minimum service 90 days/)).toBeVisible();
+  // Z-39b (KL-166): the reminders, HR's and the automatic ones.
+  const reminders = main.getByRole("region", { name: "Reminders" });
+  await expect(reminders.getByText(/Reminded automatically on 18 Dec 2026/)).toBeVisible();
+  await expect(reminders.getByRole("button", { name: "Remind appraisers" })).toBeEnabled();
   await table.getByRole("button", { name: "Remove Divya Natarajan from the cycle" }).click();
   await expect(page.getByRole("dialog").getByLabel("Reason")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -72,6 +76,7 @@ test("HR: cycles, progress, sign-off and settings", async ({ page }, info) => {
   await expect(main.getByText("Provisional", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Point 1")).toBeVisible();
   await expect(main.getByLabel("Minimum service (days)")).toHaveValue("90");
+  await expect(main.getByLabel("Reminder (days before each due date)")).toHaveValue("3"); // Z-39b
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
 });

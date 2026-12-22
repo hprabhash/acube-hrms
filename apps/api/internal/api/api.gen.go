@@ -285,24 +285,42 @@ func (e AppraisalCycleStatus) Valid() bool {
 	}
 }
 
+// Defines values for AppraisalReminderKind.
+const (
+	AppraisalReminderKindRating     AppraisalReminderKind = "rating"
+	AppraisalReminderKindSelfReview AppraisalReminderKind = "self_review"
+)
+
+// Valid indicates whether the value is a known member of the AppraisalReminderKind enum.
+func (e AppraisalReminderKind) Valid() bool {
+	switch e {
+	case AppraisalReminderKindRating:
+		return true
+	case AppraisalReminderKindSelfReview:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AppraisalStage.
 const (
-	HrReview      AppraisalStage = "hr_review"
-	ManagerReview AppraisalStage = "manager_review"
-	SelfReview    AppraisalStage = "self_review"
-	SignedOff     AppraisalStage = "signed_off"
+	AppraisalStageHrReview      AppraisalStage = "hr_review"
+	AppraisalStageManagerReview AppraisalStage = "manager_review"
+	AppraisalStageSelfReview    AppraisalStage = "self_review"
+	AppraisalStageSignedOff     AppraisalStage = "signed_off"
 )
 
 // Valid indicates whether the value is a known member of the AppraisalStage enum.
 func (e AppraisalStage) Valid() bool {
 	switch e {
-	case HrReview:
+	case AppraisalStageHrReview:
 		return true
-	case ManagerReview:
+	case AppraisalStageManagerReview:
 		return true
-	case SelfReview:
+	case AppraisalStageSelfReview:
 		return true
-	case SignedOff:
+	case AppraisalStageSignedOff:
 		return true
 	default:
 		return false
@@ -6395,6 +6413,9 @@ type AppraisalCycleDetail struct {
 
 	// Cycle A yearly appraisal cycle with its dates and the scale it copied from the settings when it opened.
 	Cycle AppraisalCycle `json:"cycle"`
+
+	// Reminded When HR last reminded the people the cycle waits for (Z-39b; once a day per cycle and kind), and when the automatic reminder went; null for never.
+	Reminded AppraisalReminded `json:"reminded"`
 }
 
 // AppraisalCycleInput defines model for AppraisalCycleInput.
@@ -6476,6 +6497,32 @@ type AppraisalRatingInput struct {
 	Rating int `json:"rating"`
 }
 
+// AppraisalRemindInput defines model for AppraisalRemindInput.
+type AppraisalRemindInput struct {
+	// Kind self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
+	Kind AppraisalReminderKind `json:"kind"`
+}
+
+// AppraisalRemindResult defines model for AppraisalRemindResult.
+type AppraisalRemindResult struct {
+	// Kind self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
+	Kind AppraisalReminderKind `json:"kind"`
+
+	// Reminded How many people were reminded.
+	Reminded int `json:"reminded"`
+}
+
+// AppraisalReminded When HR last reminded the people the cycle waits for (Z-39b; once a day per cycle and kind), and when the automatic reminder went; null for never.
+type AppraisalReminded struct {
+	AutoRating     *openapi_types.Date `json:"autoRating"`
+	AutoSelfReview *openapi_types.Date `json:"autoSelfReview"`
+	Rating         *openapi_types.Date `json:"rating"`
+	SelfReview     *openapi_types.Date `json:"selfReview"`
+}
+
+// AppraisalReminderKind self_review reminds the employees whose self-review waits; rating, the appraisers whose rating waits.
+type AppraisalReminderKind string
+
 // AppraisalRemoval defines model for AppraisalRemoval.
 type AppraisalRemoval struct {
 	At time.Time `json:"at"`
@@ -6533,6 +6580,9 @@ type AppraisalSettings struct {
 	// RatingLabels The rating scale; label i is rating i.
 	RatingLabels []string `json:"ratingLabels"`
 
+	// ReminderDays How many days before each due date the people a cycle waits for are reminded (3 by default, an agent default; 0 turns automatic reminders off). Z-39b.
+	ReminderDays int `json:"reminderDays"`
+
 	// SelfReviewDays The days from opening a cycle to the self-review due date, as the opening form suggests.
 	SelfReviewDays    int    `json:"selfReviewDays"`
 	SelfReviewEnabled bool   `json:"selfReviewEnabled"`
@@ -6549,6 +6599,7 @@ type AppraisalSettingsPut struct {
 
 	// RatingLabels 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels).
 	RatingLabels      []string `json:"ratingLabels"`
+	ReminderDays      int      `json:"reminderDays"`
 	SelfReviewDays    int      `json:"selfReviewDays"`
 	SelfReviewEnabled bool     `json:"selfReviewEnabled"`
 }
@@ -19292,6 +19343,9 @@ type UpdateAppraisalCycleJSONRequestBody = AppraisalCycleUpdate
 // AddAppraisalPersonJSONRequestBody defines body for AddAppraisalPerson for application/json ContentType.
 type AddAppraisalPersonJSONRequestBody = AppraisalPersonInput
 
+// RemindAppraisalCycleJSONRequestBody defines body for RemindAppraisalCycle for application/json ContentType.
+type RemindAppraisalCycleJSONRequestBody = AppraisalRemindInput
+
 // ChangeAppraiserJSONRequestBody defines body for ChangeAppraiser for application/json ContentType.
 type ChangeAppraiserJSONRequestBody = AppraiserInput
 
@@ -20695,6 +20749,9 @@ type ServerInterface interface {
 	// AddAppraisalPerson Add someone to the open cycle, or add them back
 	// (POST /hr/appraisal-cycles/{cycleId}/people)
 	AddAppraisalPerson(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID)
+	// RemindAppraisalCycle Remind the people the cycle waits for
+	// (POST /hr/appraisal-cycles/{cycleId}/remind)
+	RemindAppraisalCycle(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID)
 	// GetHrAppraisal An appraisal (HR)
 	// (GET /hr/appraisals/{appraisalId})
 	GetHrAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
@@ -22914,6 +22971,12 @@ func (_ Unimplemented) CloseAppraisalCycle(w http.ResponseWriter, r *http.Reques
 // AddAppraisalPerson Add someone to the open cycle, or add them back
 // (POST /hr/appraisal-cycles/{cycleId}/people)
 func (_ Unimplemented) AddAppraisalPerson(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemindAppraisalCycle Remind the people the cycle waits for
+// (POST /hr/appraisal-cycles/{cycleId}/remind)
+func (_ Unimplemented) RemindAppraisalCycle(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31296,6 +31359,32 @@ func (siw *ServerInterfaceWrapper) AddAppraisalPerson(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddAppraisalPerson(w, r, cycleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemindAppraisalCycle operation middleware
+func (siw *ServerInterfaceWrapper) RemindAppraisalCycle(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cycleId" -------------
+	var cycleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cycleId", chi.URLParam(r, "cycleId"), &cycleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cycleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemindAppraisalCycle(w, r, cycleId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44398,6 +44487,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/close", wrapper.CloseAppraisalCycle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/remind", wrapper.RemindAppraisalCycle)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/people", wrapper.AddAppraisalPerson)
@@ -82411,6 +82503,249 @@ type AddAppraisalPersondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AddAppraisalPersondefaultApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycleRequestObject struct {
+	CycleId openapi_types.UUID `json:"cycleId"`
+	Body    *RemindAppraisalCycleJSONRequestBody
+}
+
+type RemindAppraisalCycleResponseObject interface {
+	VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error
+}
+
+type RemindAppraisalCycle200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemindAppraisalCycle200JSONResponse struct {
+	Body    AppraisalRemindResult
+	Headers RemindAppraisalCycle200ResponseHeaders
+}
+
+func (response RemindAppraisalCycle200JSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycle401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemindAppraisalCycle401ApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycle403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemindAppraisalCycle403ApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycle404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemindAppraisalCycle404ApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycle409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemindAppraisalCycle409ApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycle422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemindAppraisalCycle422ApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycle429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemindAppraisalCycle429ApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindAppraisalCycledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemindAppraisalCycledefaultApplicationProblemPlusJSONResponse) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -164085,6 +164420,9 @@ type StrictServerInterface interface {
 	// AddAppraisalPerson Add someone to the open cycle, or add them back
 	// (POST /hr/appraisal-cycles/{cycleId}/people)
 	AddAppraisalPerson(ctx context.Context, request AddAppraisalPersonRequestObject) (AddAppraisalPersonResponseObject, error)
+	// RemindAppraisalCycle Remind the people the cycle waits for
+	// (POST /hr/appraisal-cycles/{cycleId}/remind)
+	RemindAppraisalCycle(ctx context.Context, request RemindAppraisalCycleRequestObject) (RemindAppraisalCycleResponseObject, error)
 	// GetHrAppraisal An appraisal (HR)
 	// (GET /hr/appraisals/{appraisalId})
 	GetHrAppraisal(ctx context.Context, request GetHrAppraisalRequestObject) (GetHrAppraisalResponseObject, error)
@@ -170354,6 +170692,39 @@ func (sh *strictHandler) AddAppraisalPerson(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AddAppraisalPersonResponseObject); ok {
 		if err := validResponse.VisitAddAppraisalPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemindAppraisalCycle operation middleware
+func (sh *strictHandler) RemindAppraisalCycle(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
+	var request RemindAppraisalCycleRequestObject
+
+	request.CycleId = cycleId
+
+	var body RemindAppraisalCycleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemindAppraisalCycle(ctx, request.(RemindAppraisalCycleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemindAppraisalCycle")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemindAppraisalCycleResponseObject); ok {
+		if err := validResponse.VisitRemindAppraisalCycleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

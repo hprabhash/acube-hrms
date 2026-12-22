@@ -423,15 +423,20 @@ func (w *appraisalDailyWorker) Work(ctx context.Context, _ *river.Job[appraisalD
 	return nil
 }
 
-// AppraisalDaily runs app.appraisal_daily_run for the Indian date of now and returns how many
-// appraisals it moved or added.
+// AppraisalDaily runs app.appraisal_daily_run and then app.appraisal_reminder_run (Z-39b: the
+// settings' days before each due date, those the cycle waits for are reminded, each kind once per
+// cycle) for the Indian date of now, and returns how many appraisals it moved or added plus how many
+// reminder rounds it sent.
 func AppraisalDaily(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
-	var n int
+	var n, sent int
 	today := now.In(indiaTime).Format(time.DateOnly)
 	if err := pool.QueryRow(ctx, `SELECT app.appraisal_daily_run($1::date)`, today).Scan(&n); err != nil {
 		return 0, fmt.Errorf("jobs: appraisal run failed: %w", err)
 	}
-	return n, nil
+	if err := pool.QueryRow(ctx, `SELECT app.appraisal_reminder_run($1::date)`, today).Scan(&sent); err != nil {
+		return n, fmt.Errorf("jobs: appraisal reminders failed: %w", err)
+	}
+	return n + sent, nil
 }
 
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational

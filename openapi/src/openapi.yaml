@@ -603,6 +603,8 @@ paths:
     $ref: paths/appraisals.yaml#/hr-cycle
   /hr/appraisal-cycles/{cycleId}/close:
     $ref: paths/appraisals.yaml#/hr-cycle-close
+  /hr/appraisal-cycles/{cycleId}/remind:
+    $ref: paths/appraisals.yaml#/hr-cycle-remind
   /hr/appraisal-cycles/{cycleId}/people:
     $ref: paths/appraisals.yaml#/hr-cycle-people
   /hr/appraisals/{appraisalId}/remove:

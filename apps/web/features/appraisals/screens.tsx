@@ -26,8 +26,9 @@ export function HrAppraisalCyclesScreen({ csrfToken, timeZone }: { csrfToken: st
   return <HrAppraisalCycles api={useApi(csrfToken)} today={today} />;
 }
 
-export function HrAppraisalCycleScreen({ csrfToken, cycleId, manage }: { csrfToken: string; cycleId: string; manage: boolean }) {
-  return <HrAppraisalCycle api={useApi(csrfToken)} cycleId={cycleId} manage={manage} />;
+export function HrAppraisalCycleScreen({ csrfToken, cycleId, manage, timeZone }: { csrfToken: string; cycleId: string; manage: boolean; timeZone: string }) {
+  const today = useMemo(() => todayIn(timeZone), [timeZone]);
+  return <HrAppraisalCycle api={useApi(csrfToken)} cycleId={cycleId} manage={manage} today={today} />;
 }
 
 export function AppraisalSettingsScreen({ csrfToken }: { csrfToken: string }) {

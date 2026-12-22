@@ -95,7 +95,8 @@ describe("the appraiser", () => {
 
 describe("the settings", () => {
   it("sets the minimum service", async () => {
-    const SETTINGS = { ratingLabels: LABELS, selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90, source: "D-31", version: '"100"' };
+    // Z-39b added the reminder days, required in the contract.
+    const SETTINGS = { ratingLabels: LABELS, selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90, reminderDays: 3, source: "D-31", version: '"100"' };
     const { api, calls } = routedApi((c) => {
       if (c.url === "/appraisal-settings" && c.method === "GET") return [200, SETTINGS, { etag: '"100"' }];
       if (c.url === "/appraisal-settings") return [200, { ...SETTINGS, minServiceDays: 60 }, { etag: '"101"' }];

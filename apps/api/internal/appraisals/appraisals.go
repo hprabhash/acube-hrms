@@ -59,6 +59,7 @@ func (x problem) VisitGetHrAppraisalResponse(w http.ResponseWriter) error       
 func (x problem) VisitSignOffAppraisalResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitChangeAppraiserResponse(w http.ResponseWriter) error      { return x.Write(w) }
 func (x problem) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitRemindAppraisalCycleResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
@@ -547,6 +548,33 @@ func (h *Handlers) RateAppraisal(ctx context.Context, req api.RateAppraisalReque
 			map[string]string{"year": strconv.Itoa(x.year), "first": strconv.FormatBool(first)}); err != nil {
 			return err
 		}
+		if first {
+			// Z-39b (KL-166): HR covering the employee is told the rating is in; never the appraiser
+			// or the employee themselves.
+			// The employee's branch today, as the appraiser may read it; without it, all-branch HR only.
+			var branch, empUser *string
+			err := tx.QueryRow(ctx, `SELECT (SELECT p.branch_id::text FROM employee_positions p, tenants t WHERE t.id = e.tenant_id
+				AND p.tenant_id = e.tenant_id AND p.employee_id = e.id AND p.effective_from <= (now() AT TIME ZONE t.timezone)::date
+				AND (p.effective_to IS NULL OR p.effective_to > (now() AT TIME ZONE t.timezone)::date)
+				ORDER BY p.effective_from DESC LIMIT 1), e.user_id::text
+				FROM employees e WHERE e.tenant_id = app.current_tenant_id() AND e.id = $1`, x.employee).Scan(&branch, &empUser)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			hr, err := module.Holders(ctx, tx, codeManage, branch)
+			if err != nil {
+				return err
+			}
+			hr = module.Without(hr, b.UserID)
+			if empUser != nil {
+				hr = module.Without(hr, *empUser)
+			}
+			if len(hr) > 0 {
+				if err := module.Notify(ctx, tx, module.Notice{Type: "appraisal.ready_for_sign_off", Users: hr, Email: true}); err != nil {
+					return err
+				}
+			}
+		}
 		out, err = readAppraisal(ctx, tx, me, req.AppraisalId, ``)
 		return err
 	})
@@ -671,6 +699,17 @@ func (h *Handlers) GetAppraisalCycle(ctx context.Context, req api.GetAppraisalCy
 			return err
 		}
 		out.Cycle, out.Counts = o.Cycle, o.Counts
+		// Z-39b: the latest reminders, HR's and the worker's.
+		var self, rating, autoSelf, autoRating *time.Time
+		if err := tx.QueryRow(ctx, `SELECT
+			(SELECT max(nudged_on) FROM appraisal_nudges WHERE tenant_id = app.current_tenant_id() AND cycle_id = $1 AND kind = 'self_review'),
+			(SELECT max(nudged_on) FROM appraisal_nudges WHERE tenant_id = app.current_tenant_id() AND cycle_id = $1 AND kind = 'rating'),
+			(SELECT run_on FROM appraisal_reminder_runs WHERE tenant_id = app.current_tenant_id() AND cycle_id = $1 AND kind = 'self_review'),
+			(SELECT run_on FROM appraisal_reminder_runs WHERE tenant_id = app.current_tenant_id() AND cycle_id = $1 AND kind = 'rating')`, req.CycleId).
+			Scan(&self, &rating, &autoSelf, &autoRating); err != nil {
+			return err
+		}
+		out.Reminded = api.AppraisalReminded{SelfReview: optionalDate(self), Rating: optionalDate(rating), AutoSelfReview: optionalDate(autoSelf), AutoRating: optionalDate(autoRating)}
 		me, err := ownEmployee(ctx, tx, b)
 		if err != nil {
 			return err
@@ -932,6 +971,89 @@ func (h *Handlers) ChangeAppraiser(ctx context.Context, req api.ChangeAppraiserR
 	return api.ChangeAppraiser200JSONResponse{Body: out}, nil
 }
 
+// ---- Reminders (Z-39b; KL-166) ----
+
+// RemindAppraisalCycle reminds the employees whose self-review waits, or the appraisers whose rating
+// waits, among the employees the caller covers; once a day per cycle and kind for the company.
+func (h *Handlers) RemindAppraisalCycle(ctx context.Context, req api.RemindAppraisalCycleRequestObject) (api.RemindAppraisalCycleResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("appraisals: no body")
+	}
+	kind := string(req.Body.Kind)
+	var out api.AppraisalRemindResult
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, codeManage); err != nil {
+			return err
+		}
+		if kind != "self_review" && kind != "rating" {
+			return module.Invalid("/kind", "invalid", "Choose self_review or rating.")
+		}
+		var status string
+		var selfDue *time.Time
+		var managerDue time.Time
+		err := tx.QueryRow(ctx, `SELECT status, self_review_due, manager_review_due FROM appraisal_cycles WHERE tenant_id = app.current_tenant_id() AND id = $1 FOR UPDATE`,
+			req.CycleId).Scan(&status, &selfDue, &managerDue)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		} else if err != nil {
+			return err
+		}
+		if status != "open" {
+			return errClosed()
+		}
+		// Who waits, among the employees the caller covers (never the caller's own appraisal).
+		me, err := ownEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		var waiting []string
+		q := `SELECT coalesce(array_agg(DISTINCT a.employee_id::text), '{}') FROM appraisals a
+			WHERE a.tenant_id = app.current_tenant_id() AND a.cycle_id = $1 AND a.removed_at IS NULL AND a.stage = 'self_review'
+			AND app.bound_user_covers_employee('appraisals.manage', a.employee_id) AND a.employee_id IS DISTINCT FROM $2`
+		if kind == "rating" {
+			q = `SELECT coalesce(array_agg(DISTINCT a.appraiser_employee_id::text), '{}') FROM appraisals a
+				JOIN appraisal_cycles c ON c.tenant_id = a.tenant_id AND c.id = a.cycle_id
+				WHERE a.tenant_id = app.current_tenant_id() AND a.cycle_id = $1 AND a.removed_at IS NULL AND a.appraiser_employee_id IS NOT NULL
+				AND (a.stage = 'manager_review' OR (a.stage = 'self_review' AND ` + overdue + `))
+				AND app.bound_user_covers_employee('appraisals.manage', a.employee_id) AND a.employee_id IS DISTINCT FROM $2`
+		}
+		if err := tx.QueryRow(ctx, q, req.CycleId, me).Scan(&waiting); err != nil {
+			return err
+		}
+		if len(waiting) == 0 {
+			return module.Conflict("nobody_waiting", "Nobody you cover is waiting for this")
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO appraisal_nudges (tenant_id, cycle_id, kind, recipients) VALUES ($1, $2, $3, $4)`,
+			b.TenantID, req.CycleId, kind, len(waiting)); err != nil {
+			if db.SQLState(err) == db.StateUnique {
+				return module.Conflict("already_reminded", "These people were reminded today already")
+			}
+			return err
+		}
+		notice := module.Notice{Type: "appraisal.self_review_due", Employees: waiting, Email: true}
+		due := managerDue
+		if kind == "self_review" && selfDue != nil {
+			due = *selfDue
+		} else if kind == "rating" {
+			notice.Type = "appraisal.rating_reminder"
+		}
+		notice.Params = map[string]string{"date": due.Format("2 Jan 2006")}
+		if err := module.Notify(ctx, tx, notice); err != nil {
+			return err
+		}
+		if err := audit(ctx, tx, b, "appraisal.reminded", "appraisal_cycle", req.CycleId.String(),
+			map[string]string{"kind": kind, "people": strconv.Itoa(len(waiting))}); err != nil {
+			return err
+		}
+		out = api.AppraisalRemindResult{Kind: api.AppraisalReminderKind(kind), Reminded: len(waiting)}
+		return nil
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RemindAppraisalCycle200JSONResponse{Body: out}, nil
+}
+
 // ---- Who is in a cycle (Z-39a; owner decision D-31 (3), (7)) ----
 
 // reasonText trims a reason and accepts 1 to 500 characters of plain text.
@@ -1092,11 +1214,11 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AppraisalSettings, error) 
 	var s api.AppraisalSettings
 	var v time.Time
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT s.rating_labels, s.self_review_enabled, s.self_review_days, s.manager_review_days, s.min_service_days, s.updated_at,
+	err := tx.QueryRow(ctx, `SELECT s.rating_labels, s.self_review_enabled, s.self_review_days, s.manager_review_days, s.min_service_days, s.reminder_days, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'appraisals' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'appraisals'))
 		FROM appraisal_settings s WHERE s.tenant_id = app.current_tenant_id()`).
-		Scan(&s.RatingLabels, &s.SelfReviewEnabled, &s.SelfReviewDays, &s.ManagerReviewDays, &s.MinServiceDays, &v, &s.Source)
+		Scan(&s.RatingLabels, &s.SelfReviewEnabled, &s.SelfReviewDays, &s.ManagerReviewDays, &s.MinServiceDays, &s.ReminderDays, &v, &s.Source)
 	s.Version = module.ETag(v)
 	return s, err
 }
@@ -1176,6 +1298,9 @@ func (h *Handlers) UpdateAppraisalSettings(ctx context.Context, req api.UpdateAp
 		if in.MinServiceDays < 0 || in.MinServiceDays > 365 {
 			return module.Invalid("/minServiceDays", "out_of_range", "Choose 0 to 365 days.")
 		}
+		if in.ReminderDays < 0 || in.ReminderDays > 30 {
+			return module.Invalid("/reminderDays", "out_of_range", "Choose 0 to 30 days.")
+		}
 		current, err := readSettings(ctx, tx)
 		if err != nil {
 			return err
@@ -1184,13 +1309,14 @@ func (h *Handlers) UpdateAppraisalSettings(ctx context.Context, req api.UpdateAp
 			return module.Refuse(httpx.StaleVersion())
 		}
 		if sameLabels(current.RatingLabels, labels) && current.SelfReviewEnabled == in.SelfReviewEnabled &&
-			current.SelfReviewDays == in.SelfReviewDays && current.ManagerReviewDays == in.ManagerReviewDays && current.MinServiceDays == in.MinServiceDays {
+			current.SelfReviewDays == in.SelfReviewDays && current.ManagerReviewDays == in.ManagerReviewDays && current.MinServiceDays == in.MinServiceDays &&
+			current.ReminderDays == in.ReminderDays {
 			s = current
 			return nil
 		}
 		tag, err := tx.Exec(ctx, `UPDATE appraisal_settings SET rating_labels = $2, self_review_enabled = $3, self_review_days = $4, manager_review_days = $5,
-			min_service_days = $6
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, labels, in.SelfReviewEnabled, in.SelfReviewDays, in.ManagerReviewDays, in.MinServiceDays)
+			min_service_days = $6, reminder_days = $7
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, labels, in.SelfReviewEnabled, in.SelfReviewDays, in.ManagerReviewDays, in.MinServiceDays, in.ReminderDays)
 		if err != nil {
 			return err
 		}
@@ -1205,7 +1331,7 @@ func (h *Handlers) UpdateAppraisalSettings(ctx context.Context, req api.UpdateAp
 		return db.RecordAuditDetails(ctx, tx, b, "appraisal.settings_updated", "appraisal_settings", b.TenantID, httpx.RequestIDFrom(ctx),
 			map[string]string{"points": strconv.Itoa(len(labels)), "selfReviewEnabled": strconv.FormatBool(in.SelfReviewEnabled),
 				"selfReviewDays": strconv.Itoa(in.SelfReviewDays), "managerReviewDays": strconv.Itoa(in.ManagerReviewDays),
-				"minServiceDays": strconv.Itoa(in.MinServiceDays)})
+				"minServiceDays": strconv.Itoa(in.MinServiceDays), "reminderDays": strconv.Itoa(in.ReminderDays)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

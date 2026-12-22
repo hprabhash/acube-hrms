@@ -56,8 +56,9 @@ const SETTINGS = {
   selfReviewEnabled: true,
   selfReviewDays: 14,
   managerReviewDays: 14,
-  // Z-39a added the minimum service (D-31 (1)), required in the contract.
+  // Z-39a added the minimum service (D-31 (1)) and Z-39b the reminder days, required in the contract.
   minServiceDays: 90,
+  reminderDays: 3,
   source: "Owner decision 2026-12-16 (item 23); provisional default (IMP-182)",
   version: '"100"',
 };
@@ -349,8 +350,8 @@ describe("AppraisalSettingsPage", () => {
     expect(await screen.findByText("Saved as a new version. Cycles already open keep their scale and dates.")).toBeTruthy();
     const put = calls.find((c) => c.method === "PUT")!;
     expect(put.headers.get("If-Match")).toBe('"100"');
-    // Z-39a: the body now carries the minimum service too (D-31 (1)).
-    expect(put.body).toEqual({ ratingLabels: ["Not met", "Partly met", "Met", "Exceeded"], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90 });
+    // Z-39a: the body now carries the minimum service too (D-31 (1)); Z-39b the reminder days.
+    expect(put.body).toEqual({ ratingLabels: ["Not met", "Partly met", "Met", "Exceeded"], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90, reminderDays: 3 });
 
     view.unmount();
 

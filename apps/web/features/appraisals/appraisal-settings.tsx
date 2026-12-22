@@ -14,10 +14,10 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
-import { daysError, getSettings, labelsError, minServiceError, saveSettings, type AppraisalSettings } from "./appraisals-client";
+import { daysError, getSettings, labelsError, minServiceError, reminderDaysError, saveSettings, type AppraisalSettings } from "./appraisals-client";
 import { Problem, refusal } from "./appraisal-parts";
 
-type Form = { labels: string[]; selfReviewEnabled: boolean; selfReviewDays: string; managerReviewDays: string; minServiceDays: string };
+type Form = { labels: string[]; selfReviewEnabled: boolean; selfReviewDays: string; managerReviewDays: string; minServiceDays: string; reminderDays: string };
 
 const toForm = (s: AppraisalSettings): Form => ({
   labels: [...s.ratingLabels],
@@ -25,11 +25,12 @@ const toForm = (s: AppraisalSettings): Form => ({
   selfReviewDays: String(s.selfReviewDays),
   managerReviewDays: String(s.managerReviewDays),
   minServiceDays: String(s.minServiceDays),
+  reminderDays: String(s.reminderDays),
 });
 
 function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: AppraisalSettings; etag: string; locked: boolean; onSaved: (s: AppraisalSettings) => void }) {
   const [f, setF] = useState<Form>(() => toForm(s));
-  const [errors, setErrors] = useState<{ labels?: string; selfReviewDays?: string; managerReviewDays?: string; minServiceDays?: string }>({});
+  const [errors, setErrors] = useState<{ labels?: string; selfReviewDays?: string; managerReviewDays?: string; minServiceDays?: string; reminderDays?: string }>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const off = busy || locked;
@@ -40,10 +41,11 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
       selfReviewDays: daysError(f.selfReviewDays),
       managerReviewDays: daysError(f.managerReviewDays),
       minServiceDays: minServiceError(f.minServiceDays),
+      reminderDays: reminderDaysError(f.reminderDays),
     };
     setErrors(e);
     setProblem(null);
-    if (e.labels || e.selfReviewDays || e.managerReviewDays || e.minServiceDays) return;
+    if (e.labels || e.selfReviewDays || e.managerReviewDays || e.minServiceDays || e.reminderDays) return;
     setBusy(true);
     const r = await saveSettings(
       api,
@@ -53,6 +55,7 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
         selfReviewDays: Number(f.selfReviewDays),
         managerReviewDays: Number(f.managerReviewDays),
         minServiceDays: Number(f.minServiceDays),
+        reminderDays: Number(f.reminderDays),
       },
       etag,
     );
@@ -65,6 +68,7 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
         selfReviewDays: r.fields.selfReviewDays ? "Choose 1 to 90 days." : undefined,
         managerReviewDays: r.fields.managerReviewDays ? "Choose 1 to 90 days." : undefined,
         minServiceDays: r.fields.minServiceDays ? "Choose 0 to 365 days." : undefined,
+        reminderDays: r.fields.reminderDays ? "Choose 0 to 30 days." : undefined,
       });
     setProblem(r.kind === "stale" ? "Someone else changed the settings. Reload the page to see them." : refusal(r));
   }
@@ -160,6 +164,15 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
             error={errors.minServiceDays}
             hint="Service needed by the end of the period to be in a cycle. People on probation are in; people serving notice are not, unless you add them."
             onChange={(e) => setF({ ...f, minServiceDays: e.target.value })}
+          />
+          <TextField
+            label="Reminder (days before each due date)"
+            inputMode="numeric"
+            value={f.reminderDays}
+            disabled={off}
+            error={errors.reminderDays}
+            hint="People still waiting are reminded this many days before self-reviews and ratings are due. 0 turns automatic reminders off."
+            onChange={(e) => setF({ ...f, reminderDays: e.target.value })}
           />
         </div>
       </fieldset>

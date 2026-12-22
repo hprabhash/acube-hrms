@@ -53,6 +53,9 @@ export const addPerson = (api: ApiClient, cycleId: string, employeeId: string, r
   call<AppraisalRow>(() => api.POST("/hr/appraisal-cycles/{cycleId}/people", { params: cyc(cycleId), body: { employeeId, reason } }));
 export const removePerson = (api: ApiClient, appraisalId: string, reason: string) =>
   call<AppraisalRow>(() => api.POST("/hr/appraisals/{appraisalId}/remove", { params: one(appraisalId), body: { reason } }));
+// Z-39b (KL-166): remind those a cycle waits for, once a day per kind.
+export const remindCycle = (api: ApiClient, cycleId: string, kind: "self_review" | "rating") =>
+  call<Schemas["AppraisalRemindResult"]>(() => api.POST("/hr/appraisal-cycles/{cycleId}/remind", { params: cyc(cycleId), body: { kind } }));
 export const getSettings = (api: ApiClient) => call<AppraisalSettings>(() => api.GET("/appraisal-settings"));
 export const saveSettings = (api: ApiClient, body: AppraisalSettingsPut, etag: string) =>
   call<AppraisalSettings>(() => api.PUT("/appraisal-settings", { params: { header: { "If-Match": etag } }, body }));
@@ -151,6 +154,12 @@ export function minServiceError(v: string): string | undefined {
   return /^\d{1,3}$/.test(v.trim()) && n >= 0 && n <= 365 ? undefined : "Choose 0 to 365 days.";
 }
 
+/** The reminder days, 0 to 30 (Z-39b). */
+export function reminderDaysError(v: string): string | undefined {
+  const n = Number(v);
+  return /^\d{1,2}$/.test(v.trim()) && n >= 0 && n <= 30 ? undefined : "Choose 0 to 30 days.";
+}
+
 /** Messages for the API's refusals on these pages. */
 export const CONFLICTS: Record<string, string> = {
   cycle_open: "Close the open appraisal cycle before opening another.",
@@ -168,4 +177,6 @@ export const CONFLICTS: Record<string, string> = {
   already_removed: "This person is already out of the cycle.",
   signed_off: "A signed-off appraisal stays in the cycle.",
   removed: "This person is out of the cycle: add them back first.",
+  already_reminded: "They were reminded today already. You can remind them again tomorrow.",
+  nobody_waiting: "Nobody you cover is waiting for this.",
 };
