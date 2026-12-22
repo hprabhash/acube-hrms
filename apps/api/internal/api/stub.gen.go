@@ -2032,6 +2032,10 @@ func (Unserved) GetMovementReport(context.Context, GetMovementReportRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetReportPeople(context.Context, GetReportPeopleRequestObject) (GetReportPeopleResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListSavedReports(context.Context, ListSavedReportsRequestObject) (ListSavedReportsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

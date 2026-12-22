@@ -19,6 +19,14 @@ test("reports", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-headcount.png`,
     fullPage: true,
   });
+  // Z-40d2 (D-24 (8)): a count opens the people behind it.
+  await main.getByRole("button", { name: /show who: / }).first().click();
+  const people = page.getByRole("dialog");
+  await expect(people.getByText("Meenakshi Sundaram")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-drill.png`, fullPage: true });
+  await page.keyboard.press("Escape");
+  await expect(people).toHaveCount(0);
   await main.getByRole("button", { name: "Joiners and leavers" }).click();
   await expect(
     main.getByRole("table", { name: "Joiners and leavers by month" }),

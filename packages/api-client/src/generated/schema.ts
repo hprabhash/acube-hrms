@@ -8916,6 +8916,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/people": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * The people behind a report's count
+         * @description Z-40d2 (owner decision D-24 (8)): drill-down from a count to the people behind it, within the caller's scope: the same people the report counts, under the same codes and cover. headcount, the people employed on `to` in a row; movement, the joiners or leavers (`kind`) of the period or of one `month`; leave, the people with approved leave of one type (`leaveTypeId`), with its days inside the period; attendance, the people with a check-in in a row, with their days present. `branchId` and `departmentId` are the report's filters; `rowBranchId` and `rowDepartmentId` choose the row. At most 5,000 people, by name.
+         */
+        readonly get: operations["getReportPeople"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/saved": {
         readonly parameters: {
             readonly query?: never;
@@ -16932,6 +16952,28 @@ export type components = {
             readonly name: string;
             /** @description Below zero only for late unpaid leave charged (LOP_ADJ; Z-23b), one item a month it is for. */
             readonly value: components["schemas"]["SignedRupees"];
+        };
+        readonly ReportPeople: {
+            /** Format: date */
+            readonly from: string;
+            /** @enum {string} */
+            readonly report: "headcount" | "movement" | "leave" | "attendance";
+            readonly rows: readonly components["schemas"]["ReportPerson"][];
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly ReportPerson: {
+            /** @description The person's branch on the report's last day; null when none is recorded. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** @description Leave days inside the period (leave) or days present (attendance); null for the other reports. */
+            readonly days: number | null;
+            /** @description The person's department on the report's last day; null when none is recorded. */
+            readonly department: components["schemas"]["Ref"] | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: date */
+            readonly exitDate: string | null;
+            /** Format: date */
+            readonly joiningDate: string;
         };
         readonly ReportSchedule: {
             readonly cadence: components["schemas"]["ReportCadence"];
@@ -53168,6 +53210,79 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["MovementReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getReportPeople: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period; required except for headcount. */
+                readonly from?: string;
+                /** @description Movement only (required there), joiners or leavers. */
+                readonly kind?: string;
+                /** @description Leave only (required there), the leave type's row. */
+                readonly leaveTypeId?: string;
+                /** @description Movement only, one month of the period (YYYY-MM); left out, the whole period. */
+                readonly month?: string;
+                readonly report: "headcount" | "movement" | "leave" | "attendance";
+                /** @description The row's branch: an id, or "none" for the row of people with no branch recorded. Left out, every branch. */
+                readonly rowBranchId?: string;
+                /** @description The row's department: an id, or "none" for the row of people with no department recorded. Left out, every department. */
+                readonly rowDepartmentId?: string;
+                /** @description Last day of the period, or headcount's day. */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The people behind the count. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "report": "attendance",
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-23",
+                     *       "rows": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha Rao"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "joiningDate": "2026-01-05",
+                     *           "exitDate": null,
+                     *           "days": 16
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReportPeople"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

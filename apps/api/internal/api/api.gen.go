@@ -4260,6 +4260,30 @@ func (e ReportItemKind) Valid() bool {
 	}
 }
 
+// Defines values for ReportPeopleReport.
+const (
+	ReportPeopleReportAttendance ReportPeopleReport = "attendance"
+	ReportPeopleReportHeadcount  ReportPeopleReport = "headcount"
+	ReportPeopleReportLeave      ReportPeopleReport = "leave"
+	ReportPeopleReportMovement   ReportPeopleReport = "movement"
+)
+
+// Valid indicates whether the value is a known member of the ReportPeopleReport enum.
+func (e ReportPeopleReport) Valid() bool {
+	switch e {
+	case ReportPeopleReportAttendance:
+		return true
+	case ReportPeopleReportHeadcount:
+		return true
+	case ReportPeopleReportLeave:
+		return true
+	case ReportPeopleReportMovement:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResourcePlannerScope.
 const (
 	ResourcePlannerScopeAll     ResourcePlannerScope = "all"
@@ -5985,6 +6009,30 @@ func (e ListProjectsParamsSort) Valid() bool {
 	case MinusStartDate:
 		return true
 	case StartDate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetReportPeopleParamsReport.
+const (
+	GetReportPeopleParamsReportAttendance GetReportPeopleParamsReport = "attendance"
+	GetReportPeopleParamsReportHeadcount  GetReportPeopleParamsReport = "headcount"
+	GetReportPeopleParamsReportLeave      GetReportPeopleParamsReport = "leave"
+	GetReportPeopleParamsReportMovement   GetReportPeopleParamsReport = "movement"
+)
+
+// Valid indicates whether the value is a known member of the GetReportPeopleParamsReport enum.
+func (e GetReportPeopleParamsReport) Valid() bool {
+	switch e {
+	case GetReportPeopleParamsReportAttendance:
+		return true
+	case GetReportPeopleParamsReportHeadcount:
+		return true
+	case GetReportPeopleParamsReportLeave:
+		return true
+	case GetReportPeopleParamsReportMovement:
 		return true
 	default:
 		return false
@@ -14605,6 +14653,34 @@ type ReportItem struct {
 // ReportItemKind defines model for ReportItem.Kind.
 type ReportItemKind string
 
+// ReportPeople defines model for ReportPeople.
+type ReportPeople struct {
+	From   openapi_types.Date `json:"from"`
+	Report ReportPeopleReport `json:"report"`
+	Rows   []ReportPerson     `json:"rows"`
+	To     openapi_types.Date `json:"to"`
+}
+
+// ReportPeopleReport defines model for ReportPeople.Report.
+type ReportPeopleReport string
+
+// ReportPerson defines model for ReportPerson.
+type ReportPerson struct {
+	// Branch The person's branch on the report's last day; null when none is recorded.
+	Branch *Ref `json:"branch"`
+
+	// Days Leave days inside the period (leave) or days present (attendance); null for the other reports.
+	Days *float32 `json:"days"`
+
+	// Department The person's department on the report's last day; null when none is recorded.
+	Department *Ref `json:"department"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee    PersonRef           `json:"employee"`
+	ExitDate    *openapi_types.Date `json:"exitDate"`
+	JoiningDate openapi_types.Date  `json:"joiningDate"`
+}
+
 // ReportSchedule defines model for ReportSchedule.
 type ReportSchedule struct {
 	// Cadence Weekly on a weekday; monthly on a day 1 to 28; quarterly on that day of January, April, July and October.
@@ -19480,6 +19556,41 @@ type GetMovementReportParams struct {
 	DepartmentId *openapi_types.UUID `form:"departmentId,omitempty" json:"departmentId,omitempty"`
 }
 
+// GetReportPeopleParams defines parameters for GetReportPeople.
+type GetReportPeopleParams struct {
+	Report GetReportPeopleParamsReport `form:"report" json:"report"`
+
+	// From First day of the period; required except for headcount.
+	From *openapi_types.Date `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day of the period, or headcount's day.
+	To openapi_types.Date `form:"to" json:"to"`
+
+	// BranchId Only people in this branch, by their position on the last day of the period.
+	BranchId *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+
+	// DepartmentId Only people in this department, by their position on the last day of the period.
+	DepartmentId *openapi_types.UUID `form:"departmentId,omitempty" json:"departmentId,omitempty"`
+
+	// RowBranchId The row's branch: an id, or "none" for the row of people with no branch recorded. Left out, every branch.
+	RowBranchId *string `form:"rowBranchId,omitempty" json:"rowBranchId,omitempty"`
+
+	// RowDepartmentId The row's department: an id, or "none" for the row of people with no department recorded. Left out, every department.
+	RowDepartmentId *string `form:"rowDepartmentId,omitempty" json:"rowDepartmentId,omitempty"`
+
+	// Month Movement only, one month of the period (YYYY-MM); left out, the whole period.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
+
+	// Kind Movement only (required there), joiners or leavers.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// LeaveTypeId Leave only (required there), the leave type's row.
+	LeaveTypeId *openapi_types.UUID `form:"leaveTypeId,omitempty" json:"leaveTypeId,omitempty"`
+}
+
+// GetReportPeopleParamsReport defines parameters for GetReportPeople.
+type GetReportPeopleParamsReport string
+
 // CreateSavedReportParams defines parameters for CreateSavedReport.
 type CreateSavedReportParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`; a request whose work was carried out but whose answer was lost returns 409 `idempotency_outcome_unknown` and is never run again (Z-53). A refused or failed request is not kept, so a retry runs again.
@@ -22304,6 +22415,9 @@ type ServerInterface interface {
 	// GetMovementReport Joiners and leavers
 	// (GET /reports/movement)
 	GetMovementReport(w http.ResponseWriter, r *http.Request, params GetMovementReportParams)
+	// GetReportPeople The people behind a report's count
+	// (GET /reports/people)
+	GetReportPeople(w http.ResponseWriter, r *http.Request, params GetReportPeopleParams)
 	// ListSavedReports Saved reports
 	// (GET /reports/saved)
 	ListSavedReports(w http.ResponseWriter, r *http.Request)
@@ -25555,6 +25669,12 @@ func (_ Unimplemented) GetLeaveReport(w http.ResponseWriter, r *http.Request, pa
 // GetMovementReport Joiners and leavers
 // (GET /reports/movement)
 func (_ Unimplemented) GetMovementReport(w http.ResponseWriter, r *http.Request, params GetMovementReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetReportPeople The people behind a report's count
+// (GET /reports/people)
+func (_ Unimplemented) GetReportPeople(w http.ResponseWriter, r *http.Request, params GetReportPeopleParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -42370,6 +42490,156 @@ func (siw *ServerInterfaceWrapper) GetMovementReport(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetReportPeople operation middleware
+func (siw *ServerInterfaceWrapper) GetReportPeople(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReportPeopleParams
+
+	// ------------- Required query parameter "report" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "report", r.URL.Query(), &params.Report, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "report"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "report", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "departmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "departmentId", r.URL.Query(), &params.DepartmentId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "departmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "departmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "rowBranchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rowBranchId", r.URL.Query(), &params.RowBranchId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rowBranchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rowBranchId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "rowDepartmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rowDepartmentId", r.URL.Query(), &params.RowDepartmentId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rowDepartmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rowDepartmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "leaveTypeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "leaveTypeId", r.URL.Query(), &params.LeaveTypeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "leaveTypeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "leaveTypeId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReportPeople(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSavedReports operation middleware
 func (siw *ServerInterfaceWrapper) ListSavedReports(w http.ResponseWriter, r *http.Request) {
 
@@ -45331,6 +45601,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/reports/access-review", wrapper.GetAccessReviewReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/reports/people", wrapper.GetReportPeople)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/team/reports/leave", wrapper.GetTeamLeaveReport)
@@ -151996,6 +152269,198 @@ func (response GetMovementReportdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetReportPeopleRequestObject struct {
+	Params GetReportPeopleParams
+}
+
+type GetReportPeopleResponseObject interface {
+	VisitGetReportPeopleResponse(w http.ResponseWriter) error
+}
+
+type GetReportPeople200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetReportPeople200JSONResponse struct {
+	Body    ReportPeople
+	Headers GetReportPeople200ResponseHeaders
+}
+
+func (response GetReportPeople200JSONResponse) VisitGetReportPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportPeople401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportPeople401ApplicationProblemPlusJSONResponse) VisitGetReportPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportPeople403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportPeople403ApplicationProblemPlusJSONResponse) VisitGetReportPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportPeople422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportPeople422ApplicationProblemPlusJSONResponse) VisitGetReportPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportPeople429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportPeople429ApplicationProblemPlusJSONResponse) VisitGetReportPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportPeopledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetReportPeopledefaultApplicationProblemPlusJSONResponse) VisitGetReportPeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListSavedReportsRequestObject struct {
 }
 
@@ -168569,6 +169034,9 @@ type StrictServerInterface interface {
 	// GetMovementReport Joiners and leavers
 	// (GET /reports/movement)
 	GetMovementReport(ctx context.Context, request GetMovementReportRequestObject) (GetMovementReportResponseObject, error)
+	// GetReportPeople The people behind a report's count
+	// (GET /reports/people)
+	GetReportPeople(ctx context.Context, request GetReportPeopleRequestObject) (GetReportPeopleResponseObject, error)
 	// ListSavedReports Saved reports
 	// (GET /reports/saved)
 	ListSavedReports(ctx context.Context, request ListSavedReportsRequestObject) (ListSavedReportsResponseObject, error)
@@ -183287,6 +183755,32 @@ func (sh *strictHandler) GetMovementReport(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMovementReportResponseObject); ok {
 		if err := validResponse.VisitGetMovementReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReportPeople operation middleware
+func (sh *strictHandler) GetReportPeople(w http.ResponseWriter, r *http.Request, params GetReportPeopleParams) {
+	var request GetReportPeopleRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReportPeople(ctx, request.(GetReportPeopleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReportPeople")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReportPeopleResponseObject); ok {
+		if err := validResponse.VisitGetReportPeopleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

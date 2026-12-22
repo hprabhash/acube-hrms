@@ -431,6 +431,8 @@ paths:
     $ref: paths/reports.yaml#/claims-advances
   /reports/access-review:
     $ref: paths/reports.yaml#/access-review
+  /reports/people:
+    $ref: paths/reports.yaml#/report-people
   /team/reports/leave:
     $ref: paths/reports.yaml#/team-leave
   /team/reports/attendance:

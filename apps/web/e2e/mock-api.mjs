@@ -3547,6 +3547,14 @@ Object.assign(LISTS, {
   ),
   // The manager's team view (D-01, Z-11): Meena's direct reports, in the limited view.
   "/api/v1/team/members": { data: TEAM_MEMBERS },
+  // Z-40d2 (D-24 (8)): the people behind a count (one list whatever the row).
+  "/api/v1/reports/people": {
+    report: "headcount", from: "2026-12-12", to: "2026-12-12",
+    rows: [
+      { employee: { id: id(1), employeeCode: "ATS-000001", displayName: "Karthik Raman" }, branch: { id: id(101), name: "Chennai head office" }, department: { id: id(201), name: "Engineering" }, joiningDate: "2024-04-01", exitDate: null, days: null },
+      { employee: { id: id(1803), employeeCode: "ATS-000103", displayName: "Meenakshi Sundaram" }, branch: { id: id(101), name: "Chennai head office" }, department: { id: id(201), name: "Engineering" }, joiningDate: "2025-02-10", exitDate: null, days: null },
+    ],
+  },
   // Z-40c2 (D-24 (6)): utilisation on the projects the viewer manages.
   "/api/v1/projects/reports/utilisation": {
     from: "2026-12-01", to: "2026-12-12", weeklyHours: 40, leaveDayHours: 8,

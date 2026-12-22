@@ -14485,6 +14485,132 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /reports/people:
+    get:
+      operationId: getReportPeople
+      tags:
+        - Reports
+      summary: The people behind a report's count
+      description: "Z-40d2 (owner decision D-24 (8)): drill-down from a count to the people behind it, within the caller's scope: the same people the report counts, under the same codes and cover. headcount, the people employed on `to` in a row; movement, the joiners or leavers (`kind`) of the period or of one `month`; leave, the people with approved leave of one type (`leaveTypeId`), with its days inside the period; attendance, the people with a check-in in a row, with their days present. `branchId` and `departmentId` are the report's filters; `rowBranchId` and `rowDepartmentId` choose the row. At most 5,000 people, by name."
+      x-acube-authorization:
+        permission: reports.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Also employees.directory.view and the report's module codes, as its GET; people both grants cover.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: report
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - headcount
+              - movement
+              - leave
+              - attendance
+        - name: from
+          in: query
+          required: false
+          description: First day of the period; required except for headcount.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day of the period, or headcount's day.
+          schema:
+            type: string
+            format: date
+        - name: branchId
+          in: query
+          description: Only people in this branch, by their position on the last day of the period.
+          schema:
+            type: string
+            format: uuid
+        - name: departmentId
+          in: query
+          description: Only people in this department, by their position on the last day of the period.
+          schema:
+            type: string
+            format: uuid
+        - name: rowBranchId
+          in: query
+          required: false
+          description: 'The row''s branch: an id, or "none" for the row of people with no branch recorded. Left out, every branch.'
+          schema:
+            type: string
+            pattern: ^(none|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+        - name: rowDepartmentId
+          in: query
+          required: false
+          description: 'The row''s department: an id, or "none" for the row of people with no department recorded. Left out, every department.'
+          schema:
+            type: string
+            pattern: ^(none|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$
+        - name: month
+          in: query
+          required: false
+          description: Movement only, one month of the period (YYYY-MM); left out, the whole period.
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+        - name: kind
+          in: query
+          required: false
+          description: Movement only (required there), joiners or leavers.
+          schema:
+            type: string
+            pattern: ^(joiners|leavers)$
+        - name: leaveTypeId
+          in: query
+          required: false
+          description: Leave only (required there), the leave type's row.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The people behind the count.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportPeople"
+              example:
+                report: attendance
+                from: "2026-12-01"
+                to: "2026-12-23"
+                rows:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha Rao
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office A
+                    department:
+                      id: 00000000-0000-7000-8000-0000000000a3
+                      name: Engineering
+                    joiningDate: "2026-01-05"
+                    exitDate: null
+                    days: 16
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /team/reports/leave:
     get:
       operationId: getTeamLeaveReport
@@ -50692,6 +50818,70 @@ components:
           description: Every account, by name.
           items:
             $ref: "#/components/schemas/AccessReviewUser"
+    ReportPerson:
+      type: object
+      additionalProperties: false
+      required:
+        - employee
+        - branch
+        - department
+        - joiningDate
+        - exitDate
+        - days
+      properties:
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        branch:
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+          description: The person's branch on the report's last day; null when none is recorded.
+        department:
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+          description: The person's department on the report's last day; null when none is recorded.
+        joiningDate:
+          type: string
+          format: date
+        exitDate:
+          type:
+            - string
+            - "null"
+          format: date
+        days:
+          type:
+            - number
+            - "null"
+          minimum: 0
+          description: Leave days inside the period (leave) or days present (attendance); null for the other reports.
+    ReportPeople:
+      type: object
+      additionalProperties: false
+      required:
+        - report
+        - from
+        - to
+        - rows
+      properties:
+        report:
+          type: string
+          enum:
+            - headcount
+            - movement
+            - leave
+            - attendance
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        rows:
+          type: array
+          maxItems: 5000
+          items:
+            $ref: "#/components/schemas/ReportPerson"
     SavedReportKey:
       type: string
       enum:

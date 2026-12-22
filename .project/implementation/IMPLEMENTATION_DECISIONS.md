@@ -8295,3 +8295,11 @@ KL-96 partly closed. Migration 00207, db test 225, the xlsxfile and report PDF u
 - **PDF.** A4 portrait with the platform's PDF writer: the title (a saved report's name and its report) and the period on every page, the header row repeated, cells wrapped rather than cut, numbers aligned right, "Page n of m" and the time made (UTC). Standard Helvetica only: characters outside Western European text (for example Tamil names, or the rupee sign) print as "?" until a font can be embedded (recorded as a limitation).
 - **Database.** app.record_export keeps an .xlsx file with its one content type, as it keeps .csv and .pdf; a mismatched name and type, or another extension such as .xlsm, is still refused.
 - **Web.** A "File type" choice (CSV, Excel, PDF) beside the export button on the Reports page and a saved report; CSV sends no format, so a CSV export asks what it asked before.
+
+## IMP-337: Z-40d2, drill-down from a count to the people behind it (owner decision D-24 (8)); DECIDED
+
+KL-96 partly closed. TestReportPeople, z40d2-drill.test, the reports browser check.
+
+- **What.** `GET /reports/people` lists the people behind one count: headcount (people employed on the day, by the row's branch and department), joiners and leavers (of the period or one month), leave (people with approved leave of one type, with its days inside the period) and attendance (people with a check-in, by row, with their days present). It selects from the same people the report counts (the same reports.view cover, branch and department filters, joiner rule and position on the last day) under the same codes, so a list always has the row's count of people; the test checks this for every headcount row.
+- **Defaults chosen (provisional).** These four reports, the HR reports whose counts are of people; the others already list people (utilisation, assets, access review) or count things, not people (hours, tickets, claims). A row with no branch or department recorded is asked as "none". At most 5,000 people, by name. Personal data (names, codes): no audit, as the reports themselves.
+- **Web.** On the Reports page a non-zero count is a link that opens a dialog of the people (name, code, branch and department, and their days, joining or leaving day). Saved reports and team reports show counts only (their drill-down would need their own scope rules).

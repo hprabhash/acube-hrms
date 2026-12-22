@@ -140,3 +140,20 @@ export const teamTimesheetHours = (api: ApiClient, p: { from: string; to: string
 /** Z-40c2 (D-24 (6)): utilisation and hours on the projects the caller manages. */
 export const projectUtilisation = (api: ApiClient, p: { from: string; to: string }) =>
   call<UtilisationReport>(() => api.GET("/projects/reports/utilisation", { params: { query: { from: p.from, to: p.to } } }));
+
+/** Z-40d2 (D-24 (8)): the people behind a report's count, within the viewer's scope. */
+export type ReportPeople = Schemas["ReportPeople"];
+export type DrillQuery = {
+  report: "headcount" | "movement" | "leave" | "attendance";
+  from?: string;
+  to: string;
+  branchId?: string;
+  departmentId?: string;
+  rowBranchId?: string;
+  rowDepartmentId?: string;
+  month?: string;
+  kind?: "joiners" | "leavers";
+  leaveTypeId?: string;
+};
+export const reportPeople = (api: ApiClient, q: DrillQuery) =>
+  call<ReportPeople>(() => api.GET("/reports/people", { params: { query: q } }));

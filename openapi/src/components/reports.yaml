@@ -813,3 +813,49 @@ ReportFileFormat:
     xlsx, an Excel workbook of one sheet with numbers as numbers and no formulas; pdf, an A4 table
     with the title and period on every page (standard fonts: characters outside Western European
     text print as "?").
+ReportPerson:
+  type: object
+  additionalProperties: false
+  required: [employee, branch, department, joiningDate, exitDate, days]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+      description: The person's branch on the report's last day; null when none is recorded.
+    department:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+      description: The person's department on the report's last day; null when none is recorded.
+    joiningDate:
+      type: string
+      format: date
+    exitDate:
+      type: [string, "null"]
+      format: date
+    days:
+      type: [number, "null"]
+      minimum: 0
+      description: Leave days inside the period (leave) or days present (attendance); null for the other reports.
+ReportPeople:
+  type: object
+  additionalProperties: false
+  required: [report, from, to, rows]
+  properties:
+    report:
+      type: string
+      enum: [headcount, movement, leave, attendance]
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    rows:
+      type: array
+      maxItems: 5000
+      items:
+        $ref: "#/ReportPerson"

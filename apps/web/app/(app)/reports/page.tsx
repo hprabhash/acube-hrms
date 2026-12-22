@@ -64,7 +64,7 @@ export default async function ReportsPage() {
       <PageMain>
         <PageHeader
           title="Reports"
-          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and utilisation, billable expenses, assets, help desk, claims and advances, and an access review, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it."
+          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and utilisation, billable expenses, assets, help desk, claims and advances, and an access review, exported as CSV, Excel or PDF. Open a count to see the people behind it. Save a report with its period and filters to open it again, share it or schedule it."
           actions={
             can("reports.view") ? (
               <Link href="/reports/saved" className={buttonClass}>

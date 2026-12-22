@@ -1856,3 +1856,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Safety.** Excel cells are inline text or plain numbers, never formulas; control characters XML cannot hold are dropped; long decimals (over 15 digits) stay text. The same permission, limits, expiry and audit apply to every format; the audit names the format, never the figures. An unknown format is 422 (not_allowed), as other enums.
 - **Not browser-checked.** The mock personas hold no reports.export and the mock has no export route, so the File type control is covered by vitest with axe, not Playwright.
 - **Accepted.** PDF prints "?" for characters outside WinAnsi (no font embedded); the time made is shown in UTC.
+
+## Z-40d2: drill-down from a count to its people (IMP-337), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The web test was run red first. The Go test was drafted before the handler but first run after it (cp17 Playwright was running); its first run found a 500: the headcount query never named its $2, so Postgres could not type it; every query now names it. Ignoring the row choice failed the test (3 people for a count of 1).
+- **Same people as the count.** drillOf selects from people() (cover, filters, joiner rule, position on the last day) with each report's own condition; the test compares every headcount row's count with its list, and the Coimbatore-only reader gets nobody in head office.
+- **Generator collision, caught.** A `kind` enum of joiners and leavers renamed payroll's generated constants of the same values (the build broke); `kind` is now a pattern-checked string.
+- **Web.** Counts are buttons only where the Reports page provides the drill context; the button's name begins with its visible number (WCAG 2.5.3). Saved and team reports show plain counts. The page's description now names the Excel and PDF exports (Z-40d1) and the drill-down.

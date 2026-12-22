@@ -19,6 +19,7 @@ import {
 } from "@/components/app/kit";
 import { useLoad } from "@/components/app/use-load";
 import { ExportFormats } from "./export-formats";
+import { Count, DrillContext, DrillDialog, rowOf, type DrillAsk } from "./drill";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
@@ -53,6 +54,7 @@ import {
   type AssetReport,
   type HelpdeskReport,
   type ClaimsAdvancesReport,
+  type DrillQuery,
   type AccessReviewReport,
 } from "./reports-client";
 import { money, paise, rupees } from "@/features/payroll/payroll-logic";
@@ -118,6 +120,10 @@ const longDate = (d: string) =>
 const group = (g: { name: string } | null | undefined) =>
   g?.name ?? "Not recorded";
 
+/** A report month (YYYY-MM) as "Nov 2026". */
+const monthLabel = (m: string) =>
+  new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-01T00:00:00Z`));
+
 export function Reports({
   api,
   today,
@@ -138,6 +144,8 @@ export function Reports({
   const [to, setTo] = useState(today);
   const [on, setOn] = useState(today);
   const [saving, setSaving] = useState(false);
+  // Z-40d2 (D-24 (8)): the count whose people are shown, with this page's period and filters.
+  const [drilling, setDrilling] = useState<{ label: string; query: DrillQuery } | null>(null);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [branches, setBranches] = useState<
     { value: string; label: string }[] | null
@@ -324,6 +332,19 @@ export function Reports({
         </>
         )}
       </section>
+      <DrillContext.Provider
+        value={(ask: DrillAsk) =>
+          setDrilling({
+            label: ask.label,
+            query: {
+              ...(tab === "headcount" ? { to: on } : { from, to }),
+              ...(scope.branchId ? { branchId: scope.branchId } : {}),
+              ...(scope.departmentId ? { departmentId: scope.departmentId } : {}),
+              ...ask.query,
+            },
+          })
+        }
+      >
       {problem ? (
         <p
           role="alert"
@@ -353,6 +374,10 @@ export function Reports({
         <AccessReviewView api={api} exportFor={exportFor} />
       ) : (
         <BillableExpenseView api={api} period={period} exportFor={exportFor} />
+      )}
+      </DrillContext.Provider>
+      {drilling && (
+        <DrillDialog api={api} label={drilling.label} query={drilling.query} onClose={() => setDrilling(null)} />
       )}
       {saving && (
         <SaveReportDialog
@@ -519,7 +544,17 @@ export function HeadcountResult({ r, exportButton }: Shown<HeadcountReport>) {
           columns={[
             { head: "Branch", cell: (x) => group(x.branch) },
             { head: "Department", cell: (x) => group(x.department) },
-            { head: "People", cell: (x) => num(x.total), numeric: true },
+            {
+              head: "People",
+              cell: (x) => (
+                <Count
+                  n={x.total}
+                  label={`${group(x.branch)}, ${group(x.department)}`}
+                  query={{ report: "headcount", rowBranchId: rowOf(x.branch), rowDepartmentId: rowOf(x.department) }}
+                />
+              ),
+              numeric: true,
+            },
           ]}
         />
       )}
@@ -596,8 +631,16 @@ export function MovementResult({ r, exportButton }: Shown<MovementReport>) {
                 timeZone: "UTC",
               }).format(new Date(`${m.month}-01T00:00:00Z`)),
           },
-          { head: "Joiners", cell: (m) => num(m.joiners), numeric: true },
-          { head: "Leavers", cell: (m) => num(m.leavers), numeric: true },
+          {
+            head: "Joiners",
+            cell: (m) => <Count n={m.joiners} label={`Joiners, ${monthLabel(m.month)}`} query={{ report: "movement", kind: "joiners", month: m.month }} />,
+            numeric: true,
+          },
+          {
+            head: "Leavers",
+            cell: (m) => <Count n={m.leavers} label={`Leavers, ${monthLabel(m.month)}`} query={{ report: "movement", kind: "leavers", month: m.month }} />,
+            numeric: true,
+          },
           { head: "Resigned", cell: (m) => num(m.voluntaryLeavers), numeric: true },
           { head: "Other exits", cell: (m) => num(m.involuntaryLeavers), numeric: true },
           {
@@ -669,7 +712,11 @@ export function LeaveResult({ r, exportButton }: Shown<LeaveReport>) {
               cell: (x) => num(x.pendingRequests),
               numeric: true,
             },
-            { head: "People", cell: (x) => num(x.people), numeric: true },
+            {
+              head: "People",
+              cell: (x) => <Count n={x.people} label={x.leaveType.name} query={{ report: "leave", leaveTypeId: x.leaveType.id }} />,
+              numeric: true,
+            },
           ]}
         />
       )}
@@ -724,7 +771,17 @@ export function AttendanceResult({
           columns={[
             { head: "Branch", cell: (x) => group(x.branch) },
             { head: "Department", cell: (x) => group(x.department) },
-            { head: "People", cell: (x) => num(x.people), numeric: true },
+            {
+              head: "People",
+              cell: (x) => (
+                <Count
+                  n={x.people}
+                  label={`${group(x.branch)}, ${group(x.department)}`}
+                  query={{ report: "attendance", rowBranchId: rowOf(x.branch), rowDepartmentId: rowOf(x.department) }}
+                />
+              ),
+              numeric: true,
+            },
             {
               head: "Days present",
               cell: (x) => num(x.daysPresent),

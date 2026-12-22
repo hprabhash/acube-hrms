@@ -21,3 +21,4 @@ func (x problem) VisitGetTeamTimesheetReportResponse(w http.ResponseWriter) erro
 func (x problem) VisitGetProjectUtilisationReportResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitGetReportPeopleResponse(w http.ResponseWriter) error { return x.Write(w) }
