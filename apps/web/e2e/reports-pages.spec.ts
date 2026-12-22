@@ -45,4 +45,23 @@ test("reports", async ({ page }, info) => {
     path: `${EVIDENCE}/${info.project.name}-timesheet-hours.png`,
     fullPage: true,
   });
+  // Z-40b1 (D-24 (5)): utilisation by person and project, and assets by category and holder.
+  await main.getByRole("button", { name: "Utilisation" }).click();
+  await expect(
+    main.getByRole("table", { name: "Utilisation by person" }),
+  ).toBeVisible();
+  await expect(main.getByRole("table", { name: "Hours by project" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-utilisation.png`,
+    fullPage: true,
+  });
+  await main.getByRole("button", { name: "Assets", exact: true }).click();
+  await expect(main.getByRole("table", { name: "Assets by category" })).toBeVisible();
+  await expect(main.getByRole("table", { name: "Who holds assets" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-assets.png`,
+    fullPage: true,
+  });
 });

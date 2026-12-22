@@ -10,3 +10,6 @@ func (x problem) VisitGetTimesheetReportResponse(w http.ResponseWriter) error  {
 func (x problem) VisitGetBillableExpenseReportResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitGetUtilisationReportResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetAssetReportResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitGetHelpdeskReportResponse(w http.ResponseWriter) error    { return x.Write(w) }

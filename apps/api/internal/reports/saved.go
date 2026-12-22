@@ -650,6 +650,18 @@ func run(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) (ap
 		r, err := billableExpensesOf(ctx, tx, from, to, sc)
 		out.BillableExpenses = &r
 		return out, err
+	case api.SavedReportKeyUtilisation:
+		r, err := utilisationOf(ctx, tx, b, from, to, sc)
+		out.Utilisation = &r
+		return out, err
+	case api.SavedReportKeyAssets:
+		r, err := assetsOf(ctx, tx, from, to, sc)
+		out.Assets = &r
+		return out, err
+	case api.SavedReportKeyHelpdesk:
+		r, err := helpdeskOf(ctx, tx, from, to, sc)
+		out.Helpdesk = &r
+		return out, err
 	}
 	return out, fmt.Errorf("reports: unknown saved report %q", s.ReportKey)
 }
@@ -674,6 +686,14 @@ func CSVField(s string) string { return csvfile.Field(s) }
 
 // num writes a day or hour count as the API carries it (float32), shortest form.
 func num(f float32) string { return strconv.FormatFloat(float64(f), 'f', -1, 32) }
+
+// optNum is a number, or blank when there is none.
+func optNum(f *float32) string {
+	if f == nil {
+		return ""
+	}
+	return num(*f)
+}
 
 func group(r *api.Ref) string {
 	if r == nil {
@@ -717,6 +737,28 @@ func Table(r api.SavedReportRun) ([]string, [][]string) {
 			rows = append(rows, []string{x.Client.Name, x.Project.Name, x.Verified, x.Waiting, strconv.Itoa(x.Claims), strconv.Itoa(x.People)})
 		}
 		return []string{"Client", "Project", "Verified (Rs)", "Waiting (Rs)", "Claims", "People"}, rows
+	case r.Utilisation != nil:
+		for _, x := range r.Utilisation.People {
+			rows = append(rows, []string{string(x.Employee.EmployeeCode), x.Employee.DisplayName, group(x.Branch), group(x.Department),
+				num(x.ApprovedHours), num(x.BillableHours), num(x.AvailableHours), num(x.LeaveDays), optNum(x.UtilisationPercent)})
+		}
+		u := r.Utilisation
+		rows = append(rows, []string{"Total", "", "", "", num(u.ApprovedHours), num(u.BillableHours), num(u.AvailableHours), "", optNum(u.UtilisationPercent)})
+		return []string{"Employee ID", "Name", "Branch", "Department", "Approved hours", "Billable hours", "Available hours", "Leave days", "Utilisation %"}, rows
+	case r.Assets != nil:
+		for _, x := range r.Assets.Categories {
+			rows = append(rows, []string{string(x.Category), strconv.Itoa(x.Held), strconv.Itoa(x.Issued), strconv.Itoa(x.Returned), strconv.Itoa(x.ReturnedDamagedOrLost), strconv.Itoa(x.Overdue)})
+		}
+		a := r.Assets
+		rows = append(rows, []string{"Total", strconv.Itoa(a.Held), strconv.Itoa(a.Issued), strconv.Itoa(a.Returned), "", strconv.Itoa(a.Overdue)})
+		return []string{"Category", "Held on the last day", "Handed over", "Returned", "Returned damaged or lost", "Overdue"}, rows
+	case r.Helpdesk != nil:
+		for _, x := range r.Helpdesk.Categories {
+			rows = append(rows, []string{string(x.Category), strconv.Itoa(x.Raised), strconv.Itoa(x.Resolved), strconv.Itoa(x.OpenAtEnd), optNum(x.MedianFirstResponseHours), optNum(x.MedianResolutionHours)})
+		}
+		d := r.Helpdesk
+		rows = append(rows, []string{"Total", strconv.Itoa(d.Raised), strconv.Itoa(d.Resolved), strconv.Itoa(d.OpenAtEnd), optNum(d.MedianFirstResponseHours), optNum(d.MedianResolutionHours)})
+		return []string{"Category", "Raised", "Resolved", "Open at the end", "Median hours to first response", "Median hours to resolution"}, rows
 	}
 	return []string{}, rows
 }
@@ -742,7 +784,8 @@ func exportName(r api.SavedReportRun) string {
 	}
 	names := map[api.SavedReportKey]string{api.SavedReportKeyMovement: "joiners-leavers", api.SavedReportKeyLeave: "leave",
 		api.SavedReportKeyAttendance: "attendance", api.SavedReportKeyTimesheets: "timesheet-hours",
-		api.SavedReportKeyBillableExpenses: "billable-expenses", api.SavedReportKeyProjectIncome: "project-income"}
+		api.SavedReportKeyBillableExpenses: "billable-expenses", api.SavedReportKeyProjectIncome: "project-income",
+		api.SavedReportKeyUtilisation: "utilisation", api.SavedReportKeyAssets: "assets", api.SavedReportKeyHelpdesk: "help-desk"}
 	return names[r.SavedReport.ReportKey] + "-" + r.From.Format("2006-01-02") + "-to-" + r.To.Format("2006-01-02") + ".csv"
 }
 
@@ -814,7 +857,7 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 			}
 			r.From = *body.From
 			if body.Report != api.SavedReportKeyProjectIncome {
-				err = runPeriod(ctx, tx, &r, sc)
+				err = runPeriod(ctx, tx, b, &r, sc)
 			}
 		}
 		if err != nil {
@@ -852,7 +895,7 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 }
 
 // runPeriod runs a period report into r, whose period is checked.
-func runPeriod(ctx context.Context, tx db.Tx, r *api.SavedReportRun, sc scope) error {
+func runPeriod(ctx context.Context, tx db.Tx, b db.Binding, r *api.SavedReportRun, sc scope) error {
 	var err error
 	switch r.SavedReport.ReportKey {
 	case api.SavedReportKeyMovement:
@@ -875,6 +918,18 @@ func runPeriod(ctx context.Context, tx db.Tx, r *api.SavedReportRun, sc scope) e
 		var x api.BillableExpenseReport
 		x, err = billableExpensesOf(ctx, tx, r.From, r.To, sc)
 		r.BillableExpenses = &x
+	case api.SavedReportKeyUtilisation:
+		var x api.UtilisationReport
+		x, err = utilisationOf(ctx, tx, b, r.From, r.To, sc)
+		r.Utilisation = &x
+	case api.SavedReportKeyAssets:
+		var x api.AssetReport
+		x, err = assetsOf(ctx, tx, r.From, r.To, sc)
+		r.Assets = &x
+	case api.SavedReportKeyHelpdesk:
+		var x api.HelpdeskReport
+		x, err = helpdeskOf(ctx, tx, r.From, r.To, sc)
+		r.Helpdesk = &x
 	default:
 		err = fmt.Errorf("reports: unknown report %q", r.SavedReport.ReportKey)
 	}

@@ -2600,10 +2600,58 @@ Object.assign(LISTS, {
     savedReport: SAVED_REPORT, from: "2026-11-01", to: "2026-11-30",
     headcount: { on: "2026-11-30", total: 11, rows: SAVED_HEADCOUNT_ROWS },
     movement: null, leave: null, attendance: null, timesheets: null,
+    // Z-40b1: every report's field is present, only the saved report's set.
+    billableExpenses: null, utilisation: null, assets: null, helpdesk: null,
   },
   [`/api/v1/reports/saved/${id(1801)}/audience`]: {
     data: [{ id: id(1803), displayName: "Divya Natarajan" }, { id: id(1), displayName: "Karthik Raman" }],
-  },  "/api/v1/reports/timesheet-hours": {
+  },
+  // Z-40b1 (D-24 (5)): utilisation, assets and help desk, with a long name and an empty value each.
+  "/api/v1/reports/utilisation": {
+    from: "2026-01-01", to: "2026-12-12", weeklyHours: 40, leaveDayHours: 8,
+    approvedHours: 1550.5, billableHours: 1240.5, availableHours: 1880, utilisationPercent: 65.98,
+    people: [
+      {
+        employee: { id: id(802), employeeCode: "ATS-000002", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+        branch: { id: id(101), name: "Chennai head office" }, department: { id: id(201), name: "Engineering" },
+        approvedHours: 1550.5, billableHours: 1240.5, availableHours: 1880, leaveDays: 12.5, utilisationPercent: 65.98,
+      },
+      {
+        employee: { id: id(803), employeeCode: "ATS-000003", displayName: "Arun Kumar" },
+        branch: null, department: null,
+        approvedHours: 0, billableHours: 0, availableHours: 0, leaveDays: 0, utilisationPercent: null,
+      },
+    ],
+    projects: [
+      {
+        client: { id: id(1501), code: "KAV", name: "Kaveri Retail and Consumer Distribution Private Limited" },
+        project: { id: id(1511), code: "POS", name: "POS Modernisation" },
+        approvedHours: 1240.5, billableHours: 1240.5, people: 1,
+      },
+    ],
+  },
+  "/api/v1/reports/assets": {
+    from: "2026-01-01", to: "2026-12-12", held: 3, issued: 2, returned: 1, overdue: 1,
+    categories: [
+      { category: "laptop", held: 2, issued: 2, returned: 0, returnedDamagedOrLost: 0, overdue: 1 },
+      { category: "phone", held: 1, issued: 0, returned: 1, returnedDamagedOrLost: 1, overdue: 0 },
+    ],
+    holders: [
+      {
+        employee: { id: id(802), employeeCode: "ATS-000002", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+        branch: { id: id(101), name: "Chennai head office" }, department: null,
+        held: 3, overdue: 1, tags: ["LAP-0001", "LAP-0002", "PHN-0001"],
+      },
+    ],
+  },
+  "/api/v1/reports/helpdesk": {
+    from: "2026-01-01", to: "2026-12-12", raised: 42, resolved: 39, openAtEnd: 3, medianFirstResponseHours: 2.5, medianResolutionHours: 20.75,
+    categories: [
+      { category: "it", raised: 30, resolved: 28, openAtEnd: 2, medianFirstResponseHours: 2, medianResolutionHours: 18 },
+      { category: "facilities", raised: 12, resolved: 11, openAtEnd: 1, medianFirstResponseHours: null, medianResolutionHours: null },
+    ],
+  },
+  "/api/v1/reports/timesheet-hours": {
     from: "2026-01-01",
     to: "2026-12-12",
     rows: [

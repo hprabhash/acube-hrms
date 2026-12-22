@@ -31,6 +31,9 @@ import {
   MovementResult,
   TimesheetResult,
   BillableExpenseResult,
+  UtilisationResult,
+  AssetResult,
+  HelpdeskResult,
   TITLES,
 } from "./reports";
 import { SaveReportDialog } from "./save-report-dialog";
@@ -393,6 +396,12 @@ function RunView({ api, s, exportButton }: { api: ApiClient; s: SavedReport; exp
         <TimesheetResult r={r.timesheets} exportButton={exportButton} />
       ) : r.billableExpenses ? (
         <BillableExpenseResult r={r.billableExpenses} exportButton={exportButton} />
+      ) : r.utilisation ? (
+        <UtilisationResult r={r.utilisation} exportButton={exportButton} />
+      ) : r.assets ? (
+        <AssetResult r={r.assets} exportButton={exportButton} />
+      ) : r.helpdesk ? (
+        <HelpdeskResult r={r.helpdesk} exportButton={exportButton} />
       ) : null}
     </div>
   );

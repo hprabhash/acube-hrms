@@ -1988,6 +1988,10 @@ func (Unserved) ListProjectTimesheetEntries(context.Context, ListProjectTimeshee
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetAssetReport(context.Context, GetAssetReportRequestObject) (GetAssetReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetAttendanceReport(context.Context, GetAttendanceReportRequestObject) (GetAttendanceReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -2001,6 +2005,10 @@ func (Unserved) ExportReport(context.Context, ExportReportRequestObject) (Export
 }
 
 func (Unserved) GetHeadcountReport(context.Context, GetHeadcountReportRequestObject) (GetHeadcountReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetHelpdeskReport(context.Context, GetHelpdeskReportRequestObject) (GetHelpdeskReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -2053,6 +2061,10 @@ func (Unserved) SetReportSchedule(context.Context, SetReportScheduleRequestObjec
 }
 
 func (Unserved) GetTimesheetReport(context.Context, GetTimesheetReportRequestObject) (GetTimesheetReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetUtilisationReport(context.Context, GetUtilisationReportRequestObject) (GetUtilisationReportResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -75,6 +75,11 @@ var moduleCodes = map[api.SavedReportKey][]string{
 	api.SavedReportKeyBillableExpenses: {"projects.master.view", "projects.billing.view"},
 	// Z-36 (D-26 (8)): project income; the billing code, all branches.
 	api.SavedReportKeyProjectIncome: {"projects.master.view", "projects.billing.view"},
+	// Z-40b1 (D-24 (5)): utilisation reads timesheets and projects; assets the asset register; the help
+	// desk report needs no code beyond reports.view, as it counts only the categories the caller handles.
+	api.SavedReportKeyUtilisation: {"timesheets.view", "projects.master.view"},
+	api.SavedReportKeyAssets:      {"assets.view"},
+	api.SavedReportKeyHelpdesk:    nil,
 }
 
 // period checks from and to: to on or after from, at most MaxDays days counting both ends.

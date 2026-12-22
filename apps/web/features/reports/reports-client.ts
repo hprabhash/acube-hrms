@@ -9,6 +9,9 @@ export type LeaveReport = Schemas["LeaveReport"];
 export type AttendanceReport = Schemas["AttendanceReport"];
 export type TimesheetReport = Schemas["TimesheetReport"];
 export type BillableExpenseReport = Schemas["BillableExpenseReport"];
+export type UtilisationReport = Schemas["UtilisationReport"];
+export type AssetReport = Schemas["AssetReport"];
+export type HelpdeskReport = Schemas["HelpdeskReport"];
 
 export type Scope = { branchId?: string; departmentId?: string };
 export type Period = Scope & { from: string; to: string };
@@ -51,6 +54,30 @@ export const timesheetHours = (api: ApiClient, p: Period) =>
 export const billableExpenses = (api: ApiClient, p: Period) =>
   call<BillableExpenseReport>(() =>
     api.GET("/reports/billable-expenses", {
+      params: { query: { from: p.from, to: p.to, ...scope(p) } },
+    }),
+  );
+
+/** Z-40b1 (D-24 (5)): billable over available hours, by person and project. */
+export const utilisation = (api: ApiClient, p: Period) =>
+  call<UtilisationReport>(() =>
+    api.GET("/reports/utilisation", {
+      params: { query: { from: p.from, to: p.to, ...scope(p) } },
+    }),
+  );
+
+/** Z-40b1 (D-24 (5)): assets held, handed over and returned, by category and holder. */
+export const assets = (api: ApiClient, p: Period) =>
+  call<AssetReport>(() =>
+    api.GET("/reports/assets", {
+      params: { query: { from: p.from, to: p.to, ...scope(p) } },
+    }),
+  );
+
+/** Z-40b1 (D-24 (5)): help desk volumes and times, by the queues the viewer handles. */
+export const helpdesk = (api: ApiClient, p: Period) =>
+  call<HelpdeskReport>(() =>
+    api.GET("/reports/helpdesk", {
       params: { query: { from: p.from, to: p.to, ...scope(p) } },
     }),
   );

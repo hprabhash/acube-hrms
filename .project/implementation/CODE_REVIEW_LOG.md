@@ -1813,3 +1813,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Monthly rows.** One grouped query over the months and the people (LEFT JOIN, so months with nobody still appear) replaces a pair of subqueries a month.
 - **Changed tests.** TestModuleReports's expected leave days follow the new rule (they used start dates); the web test reading "25.00%" now reads the period's tile, as the 12 months' tile shows the same figure; each with a comment.
 - **Accepted.** An exit without an exit case counts as involuntary, as D-24 (2) puts it ("other exits"). The rolling 12 months use the people placed by their position on the report's last day, as every report groups them.
+
+## Z-40b1: utilisation, assets and help desk reports (IMP-332), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** The Go test was written after the handlers, so it passed on its first run. To show it can fail, two mutations were run and both failed it: available hours without the leave deduction, and every custody counted as held on the last day. The web test and db test 221 were run red first.
+- **Scope.** Every query joins people() (the reader's reports.view cover and the branch and department filters) and runs under row security, so custody and tickets also keep their own rules. The help desk report also tests app.bound_user_handles_ticket for each ticket, so a requester's own tickets in a queue they do not handle never count. app.report_leave_days limits itself to the same cover and returns only a number of days a person (db test 221: a reader of another branch gets nothing; the owner, bound to no one, nothing).
+- **Data shown.** Utilisation and assets list people by name, as other people-level tables do under reports.view; the help desk report has no names. No salary or rate data is read.
+- **Billable hours.** One LATERAL bool_or over the person's assignments on the work date, so an overlapping pair of assignments cannot double the hours (the dashboard's plain join could; that dashboard is unchanged).
+- **Accepted.** Medians use calendar hours, not the help desk's SLA working hours; tickets raised by a user with no employee record are left out, as reports count employees.

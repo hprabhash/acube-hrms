@@ -273,6 +273,9 @@ saved-report-run:
               attendance: null
               timesheets: null
               billableExpenses: null
+              utilisation: null
+              assets: null
+              helpdesk: null
       "404": *r404
 
 saved-report-export:

@@ -4,10 +4,10 @@
 # company, by email with a link and never the figures, once the company sends email (IMP-172).
 SavedReportKey:
   type: string
-  enum: [headcount, movement, leave, attendance, timesheets, billable_expenses, project_income]
+  enum: [headcount, movement, leave, attendance, timesheets, billable_expenses, project_income, utilisation, assets, helpdesk]
   description: >-
     The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours,
-    billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport);
+    billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1). Project income is exported only (exportReport);
     it is never a saved report (422 not_saveable), as its run would carry rate data.
     Each also needs its module's read codes when it is run (RPT-001).
 SavedReportPeriod:
@@ -219,7 +219,7 @@ SavedReports:
 SavedReportRun:
   type: object
   additionalProperties: false
-  required: [savedReport, from, to, headcount, movement, leave, attendance, timesheets, billableExpenses]
+  required: [savedReport, from, to, headcount, movement, leave, attendance, timesheets, billableExpenses, utilisation, assets, helpdesk]
   description: The saved report run now under the caller's own permissions; only its report's field is set.
   properties:
     savedReport:
@@ -254,6 +254,18 @@ SavedReportRun:
     billableExpenses:
       oneOf:
         - $ref: "./reports.yaml#/BillableExpenseReport"
+        - type: "null"
+    utilisation:
+      oneOf:
+        - $ref: "./reports.yaml#/UtilisationReport"
+        - type: "null"
+    assets:
+      oneOf:
+        - $ref: "./reports.yaml#/AssetReport"
+        - type: "null"
+    helpdesk:
+      oneOf:
+        - $ref: "./reports.yaml#/HelpdeskReport"
         - type: "null"
 SavedReportExport:
   type: object

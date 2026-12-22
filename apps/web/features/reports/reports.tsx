@@ -35,6 +35,9 @@ import {
   periodProblem,
   timesheetHours,
   billableExpenses,
+  utilisation,
+  assets,
+  helpdesk,
   exportReport,
   type AttendanceReport,
   type HeadcountReport,
@@ -44,13 +47,24 @@ import {
   type Scope,
   type TimesheetReport,
   type BillableExpenseReport,
+  type UtilisationReport,
+  type AssetReport,
+  type HelpdeskReport,
 } from "./reports-client";
 import { money, paise, rupees } from "@/features/payroll/payroll-logic";
 import { dayLabel } from "@/features/policy-settings/policy-settings-logic";
 import { SaveReportDialog } from "./save-report-dialog";
 
 export type ReportId =
-  "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses";
+  | "headcount"
+  | "movement"
+  | "leave"
+  | "attendance"
+  | "timesheets"
+  | "billable_expenses"
+  | "utilisation"
+  | "assets"
+  | "helpdesk";
 // Z-36: project income is exported from Clients & projects, Income, and never saved; it has a title
 // for completeness only.
 export const TITLES: Record<ReportId | "project_income", string> = {
@@ -61,6 +75,9 @@ export const TITLES: Record<ReportId | "project_income", string> = {
   timesheets: "Timesheet hours",
   billable_expenses: "Billable expenses",
   project_income: "Project income",
+  utilisation: "Utilisation",
+  assets: "Assets",
+  helpdesk: "Help desk",
 };
 
 function Bar({ value, max }: { value: number; max: number }) {
@@ -304,6 +321,12 @@ export function Reports({
         <AttendanceView api={api} period={period} exportFor={exportFor} />
       ) : tab === "timesheets" ? (
         <TimesheetView api={api} period={period} exportFor={exportFor} />
+      ) : tab === "utilisation" ? (
+        <UtilisationView api={api} period={period} exportFor={exportFor} />
+      ) : tab === "assets" ? (
+        <AssetView api={api} period={period} exportFor={exportFor} />
+      ) : tab === "helpdesk" ? (
+        <HelpdeskView api={api} period={period} exportFor={exportFor} />
       ) : (
         <BillableExpenseView api={api} period={period} exportFor={exportFor} />
       )}
@@ -815,6 +838,273 @@ export function BillableExpenseResult({ r, exportButton }: Shown<BillableExpense
             { head: "Waiting", cell: (x) => money(x.waiting), numeric: true },
             { head: "Claims", cell: (x) => num(x.claims), numeric: true },
             { head: "People", cell: (x) => num(x.people), numeric: true },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+// ---- Z-40b1 (owner decision D-24 (5)): utilisation, assets and help desk ----
+
+/** A row of figures above a report's tables. */
+function Tiles({ tiles }: { tiles: [string, string][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-3 border-t border-ac-border px-5 py-4 sm:grid-cols-4">
+      {tiles.map(([k, v]) => (
+        <div key={k} className="grid gap-0.5 rounded-lg bg-ac-hover px-3 py-2">
+          <dt className="text-[12px] text-ac-muted">{k}</dt>
+          <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const hoursOf = (h: number | null | undefined) => (h == null ? "—" : `${num(h)} h`);
+const percentOf = (p: number | null | undefined) =>
+  p == null ? "—" : `${p.toFixed(2)}%`;
+const personCell = (p: { displayName: string; employeeCode: string }) => (
+  <span className="grid">
+    <span className="font-medium text-ac-fg">{p.displayName}</span>
+    <span className="text-[12px] text-ac-muted">{p.employeeCode}</span>
+  </span>
+);
+
+function UtilisationView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
+  const [state, reload] = useLoad(
+    () => utilisation(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  return (
+    <UtilisationResult
+      r={state.data}
+      exportButton={
+        state.data.people.length > 0 &&
+        exportFor?.({ report: "utilisation", ...period })
+      }
+    />
+  );
+}
+
+export function UtilisationResult({ r, exportButton }: Shown<UtilisationReport>) {
+  const people = Array.from(r.people);
+  const projects = Array.from(r.projects);
+  return (
+    <ReportCard
+      title="Timesheet utilisation"
+      note={`Billable hours divided by available hours, from approved weeks. Available hours are ${num(r.weeklyHours)} hours a week over the days each person was employed in the period, less approved leave at ${num(r.leaveDayHours)} hours a day (project settings).`}
+      exportButton={exportButton}
+    >
+      <Tiles
+        tiles={[
+          ["Approved hours", hoursOf(r.approvedHours)],
+          ["Billable hours", hoursOf(r.billableHours)],
+          ["Available hours", hoursOf(r.availableHours)],
+          ["Utilisation", percentOf(r.utilisationPercent)],
+        ]}
+      />
+      {people.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No one in this period">
+            No one you can report on was employed in this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Utilisation by person"
+          rows={people}
+          measure={(x) => x.utilisationPercent ?? 0}
+          columns={[
+            { head: "Person", cell: (x) => personCell(x.employee) },
+            { head: "Branch", cell: (x) => group(x.branch) },
+            { head: "Approved", cell: (x) => hoursOf(x.approvedHours), numeric: true },
+            { head: "Billable", cell: (x) => hoursOf(x.billableHours), numeric: true },
+            { head: "Available", cell: (x) => hoursOf(x.availableHours), numeric: true },
+            { head: "Leave days", cell: (x) => num(x.leaveDays), numeric: true },
+            { head: "Utilisation", cell: (x) => percentOf(x.utilisationPercent), numeric: true },
+          ]}
+        />
+      )}
+      {projects.length > 0 && (
+        <GroupTable
+          label="Hours by project"
+          rows={projects}
+          measure={(x) => x.billableHours}
+          columns={[
+            { head: "Client", cell: (x) => x.client.name },
+            {
+              head: "Project",
+              cell: (x) => <span className="font-medium text-ac-fg">{x.project.name}</span>,
+            },
+            { head: "Approved", cell: (x) => hoursOf(x.approvedHours), numeric: true },
+            { head: "Billable", cell: (x) => hoursOf(x.billableHours), numeric: true },
+            { head: "People", cell: (x) => num(x.people), numeric: true },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+const ASSET_CATEGORY: Record<AssetReport["categories"][number]["category"], string> = {
+  laptop: "Laptop",
+  desktop: "Desktop",
+  monitor: "Monitor",
+  phone: "Phone",
+  tablet: "Tablet",
+  accessory: "Accessory",
+  other: "Other",
+};
+
+function AssetView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
+  const [state, reload] = useLoad(
+    () => assets(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  return (
+    <AssetResult
+      r={state.data}
+      exportButton={
+        state.data.categories.length > 0 &&
+        exportFor?.({ report: "assets", ...period })
+      }
+    />
+  );
+}
+
+export function AssetResult({ r, exportButton }: Shown<AssetReport>) {
+  const categories = Array.from(r.categories);
+  const holders = Array.from(r.holders);
+  return (
+    <ReportCard
+      title="Assets"
+      note="Assets held on the period's last day, handed over and returned in it, and held past their return date, for the people you can report on. A return counts as damaged or lost by its condition when handed back."
+      exportButton={exportButton}
+    >
+      <Tiles
+        tiles={[
+          [`Held on ${dayLabel(r.to)}`, num(r.held)],
+          ["Handed over", num(r.issued)],
+          ["Returned", num(r.returned)],
+          ["Overdue", num(r.overdue)],
+        ]}
+      />
+      {categories.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No assets held or moved">
+            No asset was held, handed over or returned in this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Assets by category"
+          rows={categories}
+          measure={(x) => x.held}
+          columns={[
+            {
+              head: "Category",
+              cell: (x) => <span className="font-medium text-ac-fg">{ASSET_CATEGORY[x.category]}</span>,
+            },
+            { head: "Held", cell: (x) => num(x.held), numeric: true },
+            { head: "Handed over", cell: (x) => num(x.issued), numeric: true },
+            { head: "Returned", cell: (x) => num(x.returned), numeric: true },
+            { head: "Damaged or lost", cell: (x) => num(x.returnedDamagedOrLost), numeric: true },
+            { head: "Overdue", cell: (x) => num(x.overdue), numeric: true },
+          ]}
+        />
+      )}
+      {holders.length > 0 && (
+        <GroupTable
+          label="Who holds assets"
+          rows={holders}
+          measure={(x) => x.held}
+          columns={[
+            { head: "Person", cell: (x) => personCell(x.employee) },
+            { head: "Branch", cell: (x) => group(x.branch) },
+            { head: "Held", cell: (x) => num(x.held), numeric: true },
+            { head: "Overdue", cell: (x) => num(x.overdue), numeric: true },
+            { head: "Tags", cell: (x) => x.tags.join(", ") },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+const QUEUE: Record<HelpdeskReport["categories"][number]["category"], string> = {
+  it: "IT",
+  hr: "HR",
+  payroll: "Payroll",
+  facilities: "Facilities",
+};
+
+function HelpdeskView({ api, period, exportFor }: { api: ApiClient; period: Period; exportFor: ExportFor }) {
+  const [state, reload] = useLoad(
+    () => helpdesk(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  return (
+    <HelpdeskResult
+      r={state.data}
+      exportButton={
+        state.data.categories.length > 0 &&
+        exportFor?.({ report: "helpdesk", ...period })
+      }
+    />
+  );
+}
+
+export function HelpdeskResult({ r, exportButton }: Shown<HelpdeskReport>) {
+  const categories = Array.from(r.categories);
+  return (
+    <ReportCard
+      title="Help desk"
+      note="Tickets raised by the people you can report on, in the queues and branches you handle. Times are medians from raising, over the tickets raised in the period."
+      exportButton={exportButton}
+    >
+      <Tiles
+        tiles={[
+          ["Raised", num(r.raised)],
+          ["Resolved", num(r.resolved)],
+          [`Open on ${dayLabel(r.to)}`, num(r.openAtEnd)],
+          ["Median first response", hoursOf(r.medianFirstResponseHours)],
+          ["Median resolution", hoursOf(r.medianResolutionHours)],
+        ]}
+      />
+      {categories.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No help desk queues">
+            This report counts the queues you handle. Ask an administrator if you should handle one.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Help desk by queue"
+          rows={categories}
+          measure={(x) => x.raised}
+          columns={[
+            {
+              head: "Queue",
+              cell: (x) => <span className="font-medium text-ac-fg">{QUEUE[x.category]}</span>,
+            },
+            { head: "Raised", cell: (x) => num(x.raised), numeric: true },
+            { head: "Resolved", cell: (x) => num(x.resolved), numeric: true },
+            { head: "Open at the end", cell: (x) => num(x.openAtEnd), numeric: true },
+            { head: "First response", cell: (x) => hoursOf(x.medianFirstResponseHours), numeric: true },
+            { head: "Resolution", cell: (x) => hoursOf(x.medianResolutionHours), numeric: true },
           ]}
         />
       )}

@@ -37,13 +37,28 @@ export default async function ReportsPage() {
     can("projects.billing.view")
   )
     available.push("billable_expenses");
+  // Z-40b1 (D-24 (5)): utilisation reads timesheets and projects; assets the register; the help
+  // desk report counts the queues the viewer handles.
+  if (
+    can("employees.directory.view") &&
+    can("timesheets.view") &&
+    can("projects.master.view")
+  )
+    available.push("utilisation");
+  if (can("employees.directory.view") && can("assets.view"))
+    available.push("assets");
+  if (
+    can("employees.directory.view") &&
+    ["it", "hr", "payroll", "facilities"].some((q) => can(`helpdesk.${q}.handle`))
+  )
+    available.push("helpdesk");
   return (
     <>
       <AppHeader title="Reports" />
       <PageMain>
         <PageHeader
           title="Reports"
-          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and billable expenses, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it. Payroll, asset and help desk reports are not built yet."
+          description="Headcount, joiners and leavers, leave, attendance, timesheet hours and utilisation, billable expenses, assets and help desk, with a CSV export. Save a report with its period and filters to open it again, share it or schedule it."
           actions={
             can("reports.view") ? (
               <Link href="/reports/saved" className={buttonClass}>

@@ -8696,6 +8696,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/assets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Assets held and returned
+         * @description Assets by category and by holder (owner decision D-24 (5)): held on the period's last day, handed over and returned in the period, returned damaged or lost, and held past their return date. Needs reports.view, employees.directory.view and assets.view; counts only holders the grants cover.
+         */
+        readonly get: operations["getAssetReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/attendance": {
         readonly parameters: {
             readonly query?: never;
@@ -8768,6 +8788,26 @@ export type paths = {
          * @description People employed on a day, by branch and department. Needs reports.view and employees.directory.view; counts only people both grants cover.
          */
         readonly get: operations["getHeadcountReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/helpdesk": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Help desk volumes and times
+         * @description Tickets by category (owner decision D-24 (5)): raised and resolved in the period, open at its end, and the median hours to the first response and to resolution for tickets raised in it. Counts the tickets of people the caller's reports.view covers, in the categories and branches the caller handles (helpdesk.it.handle and the like); someone who handles none sees an empty report.
+         */
+        readonly get: operations["getHelpdeskReport"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -8974,6 +9014,26 @@ export type paths = {
          * @description Approved hours and hours waiting for approval, by client and project, for entries in the period. Needs reports.view, employees.directory.view, timesheets.view and projects.master.view; counts only people the grants cover.
          */
         readonly get: operations["getTimesheetReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/utilisation": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Timesheet utilisation by person and project
+         * @description Billable hours divided by available hours (owner decision D-24 (5)), by person and by project, for approved weeks with a work date in the period. Available hours are the project settings' weekly hours over the days each person was employed in the period, less approved leave days inside the period at a leave day's hours (IMP-332). Needs reports.view, employees.directory.view, timesheets.view and projects.master.view; counts only people the grants cover.
+         */
+        readonly get: operations["getUtilisationReport"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -10949,6 +11009,46 @@ export type components = {
             readonly id: string;
             readonly name: string;
             readonly tag: string;
+        };
+        /** @description Assets held and returned (owner decision D-24 (5)), by category and by holder, for the holders the caller's grants cover. Needs assets.view. */
+        readonly AssetReport: {
+            /** @description Categories with an asset held, issued or returned, in the fixed order. */
+            readonly categories: readonly components["schemas"]["AssetReportCategory"][];
+            /** Format: date */
+            readonly from: string;
+            readonly held: number;
+            /** @description People holding an asset on the period's last day, by name. */
+            readonly holders: readonly components["schemas"]["AssetReportHolder"][];
+            readonly issued: number;
+            readonly overdue: number;
+            readonly returned: number;
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly AssetReportCategory: {
+            /** @enum {string} */
+            readonly category: "laptop" | "desktop" | "monitor" | "phone" | "tablet" | "accessory" | "other";
+            /** @description Assets held on the period's last day. */
+            readonly held: number;
+            /** @description Handovers in the period. */
+            readonly issued: number;
+            /** @description Held on the last day past their return date. */
+            readonly overdue: number;
+            /** @description Returns in the period. */
+            readonly returned: number;
+            /** @description Of those, returned damaged or recorded lost. */
+            readonly returnedDamagedOrLost: number;
+        };
+        readonly AssetReportHolder: {
+            /** @description The person's branch on the period's last day; null when none is recorded. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** @description The person's department on the period's last day; null when none is recorded. */
+            readonly department: components["schemas"]["Ref"] | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            readonly held: number;
+            readonly overdue: number;
+            /** @description The tags of the assets held, in order. */
+            readonly tags: readonly string[];
         };
         readonly AssetRequest: {
             readonly asset: components["schemas"]["AssetRef"] | null;
@@ -13288,6 +13388,34 @@ export type components = {
             readonly name: string;
             /** Format: uuid */
             readonly userId: string;
+        };
+        /** @description Help desk volumes and times (owner decision D-24 (5)), by category: tickets raised by the people the caller's grants cover, in the categories and branches the caller handles. */
+        readonly HelpdeskReport: {
+            /** @description Each category the caller handles, in the fixed order. */
+            readonly categories: readonly components["schemas"]["HelpdeskReportCategory"][];
+            /** Format: date */
+            readonly from: string;
+            readonly medianFirstResponseHours: number | null;
+            readonly medianResolutionHours: number | null;
+            readonly openAtEnd: number;
+            readonly raised: number;
+            readonly resolved: number;
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly HelpdeskReportCategory: {
+            /** @enum {string} */
+            readonly category: "it" | "hr" | "payroll" | "facilities";
+            /** @description For tickets raised in the period and answered, the median hours from raising to the first response; null when none. */
+            readonly medianFirstResponseHours: number | null;
+            /** @description For tickets raised in the period and resolved, the median hours from raising to resolution; null when none. */
+            readonly medianResolutionHours: number | null;
+            /** @description Tickets raised by the period's last day and neither resolved nor closed by then. */
+            readonly openAtEnd: number;
+            /** @description Tickets raised in the period. */
+            readonly raised: number;
+            /** @description Tickets resolved in the period, whenever raised. */
+            readonly resolved: number;
         };
         readonly HelpdeskRoute: {
             readonly category: string;
@@ -17285,10 +17413,10 @@ export type components = {
             readonly to?: string | null;
         };
         /**
-         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e) or project income (Z-36). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
+         * @description The report: headcount, joiners and leavers (movement), leave by type, attendance, timesheet hours, billable expenses (Z-26e), project income (Z-36), timesheet utilisation, assets or help desk (Z-40b1). Project income is exported only (exportReport); it is never a saved report (422 not_saveable), as its run would carry rate data. Each also needs its module's read codes when it is run (RPT-001).
          * @enum {string}
          */
-        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses" | "project_income";
+        readonly SavedReportKey: "headcount" | "movement" | "leave" | "attendance" | "timesheets" | "billable_expenses" | "project_income" | "utilisation" | "assets" | "helpdesk";
         /**
          * @description A rolling period resolved on the company's today when the report is run (quarters and financial years from 1 April; "this" periods end today), or fixed dates (from and to, at most 366 days). Headcount counts on the period's last day.
          * @enum {string}
@@ -17296,11 +17424,13 @@ export type components = {
         readonly SavedReportPeriod: "this_month" | "last_month" | "this_quarter" | "last_quarter" | "this_financial_year" | "last_financial_year" | "fixed_dates";
         /** @description The saved report run now under the caller's own permissions; only its report's field is set. */
         readonly SavedReportRun: {
+            readonly assets: components["schemas"]["AssetReport"] | null;
             readonly attendance: components["schemas"]["AttendanceReport"] | null;
             readonly billableExpenses: components["schemas"]["BillableExpenseReport"] | null;
             /** Format: date */
             readonly from: string;
             readonly headcount: components["schemas"]["HeadcountReport"] | null;
+            readonly helpdesk: components["schemas"]["HelpdeskReport"] | null;
             readonly leave: components["schemas"]["LeaveReport"] | null;
             readonly movement: components["schemas"]["MovementReport"] | null;
             readonly savedReport: components["schemas"]["SavedReport"];
@@ -17310,6 +17440,7 @@ export type components = {
              * @description The period's last day (headcount counts on it).
              */
             readonly to: string;
+            readonly utilisation: components["schemas"]["UtilisationReport"] | null;
         };
         readonly SavedReports: {
             /** @description The caller's saved reports, then those shared with a role they hold. */
@@ -19036,6 +19167,51 @@ export type components = {
         };
         readonly UserStatusChangeList: {
             readonly data: readonly components["schemas"]["UserStatusChange"][];
+        };
+        readonly UtilisationPerson: {
+            /** @description Hours in approved weeks with a work date in the period. */
+            readonly approvedHours: number;
+            /** @description The company's weekly hours over the days the person was employed in the period (a seventh of the week for each day), less approved leave days inside the period at a leave day's hours; never below zero (the project settings, IMP-332). */
+            readonly availableHours: number;
+            /** @description Of those, hours on a project the person was assigned to as billable on the work date. */
+            readonly billableHours: number;
+            /** @description The person's branch on the period's last day; null when none is recorded. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** @description The person's department on the period's last day; null when none is recorded. */
+            readonly department: components["schemas"]["Ref"] | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** @description Approved leave days inside the period (D-24 (3)). */
+            readonly leaveDays: number;
+            /** @description Billable hours divided by available hours, as a percentage with two decimals; null when no hours are available. */
+            readonly utilisationPercent: number | null;
+        };
+        readonly UtilisationProject: {
+            readonly approvedHours: number;
+            readonly billableHours: number;
+            readonly client: components["schemas"]["NamedRef"];
+            /** @description People with approved hours on the project in the period. */
+            readonly people: number;
+            readonly project: components["schemas"]["NamedRef"];
+        };
+        /** @description Timesheet utilisation (owner decision D-24 (5)): billable hours divided by available hours, by person and by project, for the people the caller's grants cover. */
+        readonly UtilisationReport: {
+            readonly approvedHours: number;
+            readonly availableHours: number;
+            readonly billableHours: number;
+            /** Format: date */
+            readonly from: string;
+            /** @description The hours a leave day takes away. */
+            readonly leaveDayHours: number;
+            /** @description Everyone covered who was employed in the period, by name. */
+            readonly people: readonly components["schemas"]["UtilisationPerson"][];
+            /** @description Projects with approved hours in the period, by client and project. */
+            readonly projects: readonly components["schemas"]["UtilisationProject"][];
+            /** Format: date */
+            readonly to: string;
+            /** @description All the people's billable hours divided by their available hours; null when none are available. */
+            readonly utilisationPercent: number | null;
+            /** @description The company's weekly hours the available hours use. */
+            readonly weeklyHours: number;
         };
         readonly VariablePay: {
             readonly component: {
@@ -52121,6 +52297,80 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getAssetReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Assets. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-31",
+                     *       "held": 1,
+                     *       "issued": 1,
+                     *       "returned": 0,
+                     *       "overdue": 0,
+                     *       "categories": [
+                     *         {
+                     *           "category": "laptop",
+                     *           "held": 1,
+                     *           "issued": 1,
+                     *           "returned": 0,
+                     *           "returnedDamagedOrLost": 0,
+                     *           "overdue": 0
+                     *         }
+                     *       ],
+                     *       "holders": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha Rao"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Chennai"
+                     *           },
+                     *           "department": null,
+                     *           "held": 1,
+                     *           "overdue": 0,
+                     *           "tags": [
+                     *             "LAP-001"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getAttendanceReport: {
         readonly parameters: {
             readonly query: {
@@ -52326,6 +52576,62 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["HeadcountReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getHelpdeskReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Help desk. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-31",
+                     *       "raised": 4,
+                     *       "resolved": 3,
+                     *       "openAtEnd": 1,
+                     *       "medianFirstResponseHours": 2.5,
+                     *       "medianResolutionHours": 20,
+                     *       "categories": [
+                     *         {
+                     *           "category": "it",
+                     *           "raised": 4,
+                     *           "resolved": 3,
+                     *           "openAtEnd": 1,
+                     *           "medianFirstResponseHours": 2.5,
+                     *           "medianResolutionHours": 20
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HelpdeskReport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -52958,7 +53264,10 @@ export interface operations {
                      *       "leave": null,
                      *       "attendance": null,
                      *       "timesheets": null,
-                     *       "billableExpenses": null
+                     *       "billableExpenses": null,
+                     *       "utilisation": null,
+                     *       "assets": null,
+                     *       "helpdesk": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SavedReportRun"];
@@ -53126,6 +53435,89 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getUtilisationReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Utilisation. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-31",
+                     *       "weeklyHours": 40,
+                     *       "leaveDayHours": 8,
+                     *       "approvedHours": 160,
+                     *       "billableHours": 120,
+                     *       "availableHours": 169.14,
+                     *       "utilisationPercent": 70.95,
+                     *       "people": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha Rao"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Chennai"
+                     *           },
+                     *           "department": null,
+                     *           "approvedHours": 160,
+                     *           "billableHours": 120,
+                     *           "availableHours": 169.14,
+                     *           "leaveDays": 1,
+                     *           "utilisationPercent": 70.95
+                     *         }
+                     *       ],
+                     *       "projects": [
+                     *         {
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "approvedHours": 160,
+                     *           "billableHours": 120,
+                     *           "people": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["UtilisationReport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

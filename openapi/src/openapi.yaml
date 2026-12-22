@@ -421,6 +421,12 @@ paths:
     $ref: paths/reports.yaml#/timesheet-hours
   /reports/billable-expenses:
     $ref: paths/reports.yaml#/billable-expenses
+  /reports/utilisation:
+    $ref: paths/reports.yaml#/utilisation
+  /reports/assets:
+    $ref: paths/reports.yaml#/assets
+  /reports/helpdesk:
+    $ref: paths/reports.yaml#/helpdesk
   /reports/exports:
     $ref: paths/reports.yaml#/exports
   /reports/saved:

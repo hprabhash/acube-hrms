@@ -358,6 +358,262 @@ ProjectIncomeReport:
       type: array
       items:
         $ref: "#/BillableExpenseReportRow"
+UtilisationPerson:
+  type: object
+  additionalProperties: false
+  required: [employee, branch, department, approvedHours, billableHours, availableHours, leaveDays, utilisationPercent]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      description: The person's branch on the period's last day; null when none is recorded.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    department:
+      description: The person's department on the period's last day; null when none is recorded.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    approvedHours:
+      type: number
+      minimum: 0
+      description: Hours in approved weeks with a work date in the period.
+    billableHours:
+      type: number
+      minimum: 0
+      description: Of those, hours on a project the person was assigned to as billable on the work date.
+    availableHours:
+      type: number
+      minimum: 0
+      description: >-
+        The company's weekly hours over the days the person was employed in the period (a seventh of
+        the week for each day), less approved leave days inside the period at a leave day's hours;
+        never below zero (the project settings, IMP-332).
+    leaveDays:
+      type: number
+      minimum: 0
+      description: Approved leave days inside the period (D-24 (3)).
+    utilisationPercent:
+      description: Billable hours divided by available hours, as a percentage with two decimals; null when no hours are available.
+      type: [number, "null"]
+      minimum: 0
+UtilisationProject:
+  type: object
+  additionalProperties: false
+  required: [client, project, approvedHours, billableHours, people]
+  properties:
+    client:
+      $ref: "./timesheets.yaml#/NamedRef"
+    project:
+      $ref: "./timesheets.yaml#/NamedRef"
+    approvedHours:
+      type: number
+      minimum: 0
+    billableHours:
+      type: number
+      minimum: 0
+    people:
+      type: integer
+      minimum: 0
+      description: People with approved hours on the project in the period.
+UtilisationReport:
+  type: object
+  additionalProperties: false
+  required: [from, to, weeklyHours, leaveDayHours, approvedHours, billableHours, availableHours, utilisationPercent, people, projects]
+  description: >-
+    Timesheet utilisation (owner decision D-24 (5)): billable hours divided by available hours, by
+    person and by project, for the people the caller's grants cover.
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    weeklyHours:
+      type: number
+      description: The company's weekly hours the available hours use.
+    leaveDayHours:
+      type: number
+      description: The hours a leave day takes away.
+    approvedHours:
+      type: number
+      minimum: 0
+    billableHours:
+      type: number
+      minimum: 0
+    availableHours:
+      type: number
+      minimum: 0
+    utilisationPercent:
+      description: All the people's billable hours divided by their available hours; null when none are available.
+      type: [number, "null"]
+      minimum: 0
+    people:
+      type: array
+      description: Everyone covered who was employed in the period, by name.
+      items:
+        $ref: "#/UtilisationPerson"
+    projects:
+      type: array
+      description: Projects with approved hours in the period, by client and project.
+      items:
+        $ref: "#/UtilisationProject"
+AssetReportCategory:
+  type: object
+  additionalProperties: false
+  required: [category, held, issued, returned, returnedDamagedOrLost, overdue]
+  properties:
+    category:
+      type: string
+      enum: [laptop, desktop, monitor, phone, tablet, accessory, other]
+    held:
+      type: integer
+      minimum: 0
+      description: Assets held on the period's last day.
+    issued:
+      type: integer
+      minimum: 0
+      description: Handovers in the period.
+    returned:
+      type: integer
+      minimum: 0
+      description: Returns in the period.
+    returnedDamagedOrLost:
+      type: integer
+      minimum: 0
+      description: Of those, returned damaged or recorded lost.
+    overdue:
+      type: integer
+      minimum: 0
+      description: Held on the last day past their return date.
+AssetReportHolder:
+  type: object
+  additionalProperties: false
+  required: [employee, branch, department, held, overdue, tags]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    branch:
+      description: The person's branch on the period's last day; null when none is recorded.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    department:
+      description: The person's department on the period's last day; null when none is recorded.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    held:
+      type: integer
+      minimum: 1
+    overdue:
+      type: integer
+      minimum: 0
+    tags:
+      type: array
+      description: The tags of the assets held, in order.
+      items:
+        type: string
+AssetReport:
+  type: object
+  additionalProperties: false
+  required: [from, to, held, issued, returned, overdue, categories, holders]
+  description: >-
+    Assets held and returned (owner decision D-24 (5)), by category and by holder, for the holders
+    the caller's grants cover. Needs assets.view.
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    held:
+      type: integer
+      minimum: 0
+    issued:
+      type: integer
+      minimum: 0
+    returned:
+      type: integer
+      minimum: 0
+    overdue:
+      type: integer
+      minimum: 0
+    categories:
+      type: array
+      description: Categories with an asset held, issued or returned, in the fixed order.
+      items:
+        $ref: "#/AssetReportCategory"
+    holders:
+      type: array
+      description: People holding an asset on the period's last day, by name.
+      items:
+        $ref: "#/AssetReportHolder"
+HelpdeskReportCategory:
+  type: object
+  additionalProperties: false
+  required: [category, raised, resolved, openAtEnd, medianFirstResponseHours, medianResolutionHours]
+  properties:
+    category:
+      type: string
+      enum: [it, hr, payroll, facilities]
+    raised:
+      type: integer
+      minimum: 0
+      description: Tickets raised in the period.
+    resolved:
+      type: integer
+      minimum: 0
+      description: Tickets resolved in the period, whenever raised.
+    openAtEnd:
+      type: integer
+      minimum: 0
+      description: Tickets raised by the period's last day and neither resolved nor closed by then.
+    medianFirstResponseHours:
+      description: For tickets raised in the period and answered, the median hours from raising to the first response; null when none.
+      type: [number, "null"]
+      minimum: 0
+    medianResolutionHours:
+      description: For tickets raised in the period and resolved, the median hours from raising to resolution; null when none.
+      type: [number, "null"]
+      minimum: 0
+HelpdeskReport:
+  type: object
+  additionalProperties: false
+  required: [from, to, raised, resolved, openAtEnd, medianFirstResponseHours, medianResolutionHours, categories]
+  description: >-
+    Help desk volumes and times (owner decision D-24 (5)), by category: tickets raised by the people
+    the caller's grants cover, in the categories and branches the caller handles.
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    raised:
+      type: integer
+      minimum: 0
+    resolved:
+      type: integer
+      minimum: 0
+    openAtEnd:
+      type: integer
+      minimum: 0
+    medianFirstResponseHours:
+      type: [number, "null"]
+      minimum: 0
+    medianResolutionHours:
+      type: [number, "null"]
+      minimum: 0
+    categories:
+      type: array
+      description: Each category the caller handles, in the fixed order.
+      items:
+        $ref: "#/HelpdeskReportCategory"
 ReportExportRequest:
   type: object
   additionalProperties: false
