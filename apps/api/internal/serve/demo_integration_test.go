@@ -120,12 +120,13 @@ func TestSeedDemo(t *testing.T) {
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 2 {
 		t.Fatal(dir)
 	}
-	// Asha can add a person: the next ID follows the demo people, the demo joiners (ATS-000113
-	// to ATS-000119, IMP-121) and the browser seed's joiner Jaya (ATS-000120).
+	// Asha can add a person: the next ID follows the highest code in use. Since Z-41a (D-32 (2),
+	// (4)) that is past the browser seed's own codes (ATS-000900 to ATS-000922), then its joiner
+	// Jaya (ATS-000923); before, it followed the demo joiners and Jaya at ATS-000120.
 	created := apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees", s, map[string]any{"firstName": "New", "lastName": "Joiner",
 		"joiningDate": "2026-12-14", "status": "probation", "position": map[string]any{
 			"branchId": "00000000-0000-7000-8000-0000000000a2", "departmentId": "00000000-0000-7000-8000-0000000000a3", "designationId": "00000000-0000-7000-8000-0000000000a4"}}), 201, "create")
-	if !strings.Contains(created, "ATS-000121") {
+	if !strings.Contains(created, "ATS-000924") {
 		t.Fatal(created)
 	}
 	// Demo leave: Asha's approvals inbox holds two colleagues' requests; Priya, her manager,

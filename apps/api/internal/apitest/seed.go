@@ -512,7 +512,6 @@ func SeedBrowser(e *Env) {
 		}
 		seedBrowserPayroll(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "901", 1))
 		seedBrowserHelpdesk(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "903", 1))
-		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
 		seedBrowserExits(e, t.tenant, t.email, f, hr, devi, deviEmp, strings.Replace(t.code, "900", "904", 1))
 		seedBrowserLeaver(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "900", "905", 1))
 		seedBrowserPlanner(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "-000900", "-00090", 1))
@@ -545,6 +544,10 @@ func SeedBrowser(e *Env) {
 		// branch; Era asks to erase Leena's personal data and Ezra approves it. Accounts of their own
 		// keep the shared ones under the sign-in limit (KL-115).
 		seedBrowserPrivacy(e, t.tenant, t.email, strings.Replace(t.code, "900", "922", 1))
+		// The joiner is added through onboarding, which takes the next code from the company's counter.
+		// Since Z-41a (D-32 (4)) the seed's own codes above move the counter past them, so she comes
+		// after them and never takes one of their numbers.
+		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
 		// IMP-184 (KL-115): accounts of their own for the journeys that shared the administrator,
 		// Hema HR and Asha, so that the whole real-API suite runs in one invocation.
 		seedBrowserOwnAccounts(e, t.tenant, t.email)
