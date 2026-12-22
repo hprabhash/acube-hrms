@@ -1,6 +1,6 @@
 // Half-day and "Absent?" flags for HR (IMP-157; owner decision 2026-12-16 item 3; BR-ATT-001):
 // HR's queue with its decisions, and a day's flag in the attendance month. Fictional data.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -93,12 +93,20 @@ describe("AttendanceFlags", () => {
     expect(within(table).getByRole("button", { name: "Change decision on Ravi R, 8 Dec 2026" }).textContent).toBe("Change decision");
   });
 
+  // Z-32f (D-22b (4)) changed this rule: only a decided flag in an approved payroll month is final; an
+  // open one there can still be decided (next test), so this frozen flag is a decided one.
   it("explains a refusal, and shows a frozen flag without a decision", async () => {
     const user = userEvent.setup();
     const { api } = server({
       onCall: (c) => {
         if (c.method === "GET" && c.url === "/attendance/flags")
-          return [200, page([flag("f1"), flag("f3", { workDate: "2026-11-27", frozen: true, employee: { id: "e3", employeeCode: "ATS-000003", displayName: "Meena M" } })])];
+          return [
+            200,
+            page([
+              flag("f1"),
+              flag("f3", { workDate: "2026-11-27", frozen: true, status: "dismissed", decidedBy: "Hema HR", reason: "Agreed", employee: { id: "e3", employeeCode: "ATS-000003", displayName: "Meena M" } }),
+            ]),
+          ];
         if (c.method === "POST") return [409, { code: "period_closed", title: "Closed", status: 409 }];
         return undefined;
       },
@@ -106,13 +114,38 @@ describe("AttendanceFlags", () => {
     render(<AttendanceFlags api={api} />);
     const table = await screen.findByRole("table", { name: "Flags for HR" });
     expect(within(table).getByRole("row", { name: /Meena M.*Payroll approved/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Decide on Meena M, 27 Nov 2026" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change decision on Meena M, 27 Nov 2026" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Decide on Asha A, 9 Dec 2026" }));
     const dialog = await screen.findByRole("dialog", { name: "Decide on the flag" });
     await user.click(within(dialog).getByRole("radio", { name: "Dismiss" }));
     await user.type(within(dialog).getByLabelText("Reason"), "Agreed with the manager");
     await user.click(within(dialog).getByRole("button", { name: "Save decision" }));
     expect(await within(dialog).findByText(/payroll for this month is approved/i)).toBeTruthy();
+  });
+
+  it("decides a flag left open when the month's payroll was approved, charged in the next monthly run (Z-32f)", async () => {
+    const user = userEvent.setup();
+    const late = flag("f4", { workDate: "2026-11-27", kind: "absent", workedMinutes: 0, frozen: true, employee: { id: "e3", employeeCode: "ATS-000003", displayName: "Meena M" } });
+    const { api, calls } = server({
+      onCall: (c) => {
+        if (c.method === "GET" && c.url === "/attendance/flags") return [200, page([late])];
+        if (c.method === "POST") return [200, { ...late, status: "confirmed_lop", decidedBy: "Hema HR", decidedAt: "2026-12-10T05:00:00Z", reason: "No word from her" }];
+        return undefined;
+      },
+    });
+    render(<AttendanceFlags api={api} />);
+    const table = await screen.findByRole("table", { name: "Flags for HR" });
+    expect(within(table).getByRole("row", { name: /Meena M.*Payroll approved · the next monthly run charges it/ })).toBeTruthy();
+    expect(screen.getByText(/flags left open can still be decided/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Decide on Meena M, 27 Nov 2026" }));
+    const dialog = await screen.findByRole("dialog", { name: "Decide on the flag" });
+    expect(within(dialog).getByText("This month's payroll is approved: a confirmed day is charged in the next monthly run, and the decision is final.")).toBeTruthy();
+    expect(within(dialog).getByText("A full day of loss of pay, charged in the next monthly run")).toBeTruthy();
+    await user.click(within(dialog).getByRole("radio", { name: "Confirm as loss of pay" }));
+    await user.type(within(dialog).getByLabelText("Reason"), "No word from her");
+    await user.click(within(dialog).getByRole("button", { name: "Save decision" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.find((c) => c.method === "POST" && c.url === "/attendance/flags/f4/decision")?.body).toEqual({ decision: "confirm_lop", reason: "No word from her" });
   });
 
   it("shows an empty queue and a failed load", async () => {

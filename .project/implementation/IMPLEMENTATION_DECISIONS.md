@@ -7880,3 +7880,18 @@ Owner decision D-22b (2); KL-126, KL-127. Migration 00177, db test 196. These ar
   - Each company's month is reminded once (`attendance_flag_reviews`). The first run after deployment reminds about the month before.
 - **Wording:** the 409 `leave_changed` now names both unpaid leave and loss-of-pay attendance days.
 - **Test updates (commented):** db tests 10 (the function fingerprint, 665 to 667), 14 and 16 (the reserved database names) and 118 (its pattern now escapes the underscore); web payroll.test.tsx (the new wording).
+
+## IMP-308: Z-32f, flags undecided at payroll approval carried into a later run; DECIDED
+
+Owner decision D-22b (4), with D-16 (1). Migration 00178, db test 197.
+
+- **Before this:** every flag up to the approved payroll period was frozen, so a flag left open at approval could never count.
+- **Now, in a month whose payroll is approved:**
+  - Listing still raises an open flag for a day that qualifies. A day never listed before approval is undecided too.
+  - An open flag that no longer applies is removed.
+  - HR decides an open flag once; the decision is final (409 period_closed).
+  - A decided flag stays as it is: it is not changed, removed or raised again as the other kind (unlike an open month, IMP-307).
+  - The database guard (`attendance_flag_period_guard`) allows only these changes.
+- **The charge:** a confirmed late flag is loss of pay on its day in `app.payroll_unpaid_leave`. So the next monthly run computed after the decision charges it as late unpaid leave on its own payslip line (Z-23b's LOP_ADJ, at the month's salary). A decision taken after that run was computed is charged in the run after, as late leave is.
+- **Web:** Flags for HR offers Decide on such a flag, marked "Payroll approved · the next monthly run charges it". The dialog says the decision is final and charged in the next monthly run.
+- **Test updates (commented):** db test 97, section 5, which pinned the old freeze; web flags.test.tsx, whose frozen flag is now a decided one.

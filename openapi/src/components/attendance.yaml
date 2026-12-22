@@ -160,7 +160,9 @@ AttendanceFlag:
       type: [string, "null"]
     frozen:
       type: boolean
-      description: The day's payroll month is approved; the flag can no longer be decided.
+      description: >-
+        The day's payroll month is approved. An open flag is decided once, and the next monthly run
+        charges a confirmed day (Z-32f, D-22b (4)); a decided one is final.
 AttendanceFlagPage:
   type: object
   required: [data, page, closedThrough]
@@ -174,7 +176,7 @@ AttendanceFlagPage:
     closedThrough:
       type: [string, "null"]
       format: date
-      description: The last day of the latest approved payroll month; flags up to it are frozen.
+      description: The last day of the latest approved payroll month; decided flags up to it are final.
 AttendanceFlagDecision:
   type: object
   additionalProperties: false

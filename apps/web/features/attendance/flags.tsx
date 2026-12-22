@@ -63,7 +63,12 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
           <p className="text-[12px] text-ac-muted">
             Past working days with less than the half-day hours worked, or with no check-in and no leave. Nothing is deducted until HR confirms a flag as loss of pay.
           </p>
-          {closed && <p className="text-[12px] text-ac-muted">Payroll is approved up to {shortDay(closed)}: flags up to then are frozen.</p>}
+          {closed && (
+            <p className="text-[12px] text-ac-muted">
+              Payroll is approved up to {shortDay(closed)}: decisions up to then are final, and flags left open can still be decided; a confirmed day is charged in the
+              next monthly run.
+            </p>
+          )}
         </div>
         <div role="group" aria-label="Show" className="flex flex-wrap gap-1 rounded-lg border border-ac-border p-0.5">
           {FILTERS.map((f) => (
@@ -145,11 +150,14 @@ export function AttendanceFlags({ api }: { api: ApiClient }) {
                       </span>
                       {f.decidedBy && <span className="text-[12px] text-ac-muted">by {f.decidedBy}</span>}
                       {f.reason && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{f.reason}</span>}
-                      {f.frozen && <span className="text-[12px] text-ac-muted">Payroll approved</span>}
+                      {/* Z-32f (D-22b (4)): an open flag of an approved month is decided late and charged in the next run. */}
+                      {f.frozen && (
+                        <span className="text-[12px] text-ac-muted">{f.status === "open" ? "Payroll approved · the next monthly run charges it" : "Payroll approved"}</span>
+                      )}
                     </div>
                   </td>
                   <td className={cn(tdClass, "text-right")}>
-                    {!f.frozen && (
+                    {(!f.frozen || f.status === "open") && (
                       <button
                         type="button"
                         className={cn(buttonClass, "h-8 px-3 text-[12px]")}
@@ -256,9 +264,16 @@ function DecideDialog({
       <p className="text-[13px] text-ac-fg">
         {who(flag)} · {flagWords(flag)}
       </p>
+      {flag.frozen && (
+        <p className="text-[12px] text-ac-muted">This month&apos;s payroll is approved: a confirmed day is charged in the next monthly run, and the decision is final.</p>
+      )}
       <fieldset className="grid gap-2" aria-describedby={errors.decision ? "flag-decision-e" : undefined}>
         <legend className="mb-1.5 text-[13px] text-ac-fg">Decision</legend>
-        {option("confirm_lop", "Confirm as loss of pay", flag.kind !== "half_day" ? "A full day of loss of pay in the month's payroll" : "Half a day of loss of pay in the month's payroll")}
+        {option(
+          "confirm_lop",
+          "Confirm as loss of pay",
+          `${flag.kind !== "half_day" ? "A full day" : "Half a day"} of loss of pay, ${flag.frozen ? "charged in the next monthly run" : "in the month's payroll"}`,
+        )}
         {option("dismiss", "Dismiss", "No loss of pay; the day stays as recorded")}
         {errors.decision && (
           <p id="flag-decision-e" className="text-[12px] text-ac-error">

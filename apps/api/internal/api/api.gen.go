@@ -6790,7 +6790,7 @@ type AttendanceFlag struct {
 	// Employee A reference to an employee, with display fields only.
 	Employee PersonRef `json:"employee"`
 
-	// Frozen The day's payroll month is approved; the flag can no longer be decided.
+	// Frozen The day's payroll month is approved. An open flag is decided once, and the next monthly run charges a confirmed day (Z-32f, D-22b (4)); a decided one is final.
 	Frozen bool               `json:"frozen"`
 	Id     openapi_types.UUID `json:"id"`
 
@@ -6820,7 +6820,7 @@ type AttendanceFlagKind string
 
 // AttendanceFlagPage defines model for AttendanceFlagPage.
 type AttendanceFlagPage struct {
-	// ClosedThrough The last day of the latest approved payroll month; flags up to it are frozen.
+	// ClosedThrough The last day of the latest approved payroll month; decided flags up to it are final.
 	ClosedThrough *openapi_types.Date `json:"closedThrough"`
 	Data          []AttendanceFlag    `json:"data"`
 	Page          PageInfo            `json:"page"`

@@ -81,6 +81,10 @@ test("flags for HR (IMP-157)", async ({ page }, info) => {
   await expect(table).toContainText("Meenakshi Sundaram Venkataraman Iyer", { timeout: 15_000 });
   await expect(table).toContainText("Half day · 3 h 15 m worked");
   await expect(page.getByRole("main")).toContainText("Nothing is deducted until HR confirms a flag as loss of pay");
+  // Z-32f (D-22b (4)): a flag left open when November's payroll was approved is still decided.
+  await expect(table.getByRole("row", { name: /Deepa Nair/ })).toContainText("Payroll approved · the next monthly run charges it");
+  await expect(table.getByRole("button", { name: /^Decide on Deepa Nair/ })).toBeVisible();
+  await expect(table.getByRole("button", { name: /Arun Prakash/ })).toHaveCount(0);
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-flags.png`, fullPage: true });
   await table.getByRole("button", { name: /^Decide on Ravi Kumar/ }).click();

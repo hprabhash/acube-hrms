@@ -16986,7 +16986,7 @@
      "Attendance"
     ],
     "summary": "Half days and absences flagged for HR",
-    "description": "HR's queue (IMP-156; owner decision 2026-12-16 item 3; BR-ATT-001 provisional defaults): past working days of the shift, not holidays, weekly offs, leave or work from home, with fewer minutes worked than the half-day threshold in force that day (`half_day`), or with no punches and no leave while \"Absent?\" flags are on (`absent`). A day with a pending correction waits for it. Listing brings the open flags of the employees the caller's attendance.manage grant covers up to date for the dates asked (default: the first of last month to yesterday; at most 62 days); days in an approved payroll month are frozen and left as they are. Newest day first.",
+    "description": "HR's queue (IMP-156; owner decision 2026-12-16 item 3; BR-ATT-001 provisional defaults): past working days of the shift, not holidays, weekly offs, leave or work from home, with fewer minutes worked than the half-day threshold in force that day (`half_day`), or with no punches and no leave while \"Absent?\" flags are on (`absent`). A day with a pending correction waits for it. Listing brings the open flags of the employees the caller's attendance.manage grant covers up to date for the dates asked (default: the first of last month to yesterday; at most 62 days). In an approved payroll month (Z-32f, D-22b (4)) open flags are still raised and removed, decided ones stay as they are, and a dismissed flag is not raised again. Newest day first.",
     "x-acube-authorization": {
      "permission": "attendance.manage",
      "scopes": [
@@ -17121,7 +17121,7 @@
      "Attendance"
     ],
     "summary": "Confirm a flag as loss of pay, or dismiss it",
-    "description": "HR's decision with a reason (IMP-156). Nothing is automatic: only `confirm_lop` makes the day loss of pay (an absence a whole day, a half day half), read by payroll as unpaid leave is. A decision can be changed while the day's payroll month is open; once it is approved the flag is frozen (409 period_closed). A day that has changed since it was flagged (leave, work from home, a correction) cannot be confirmed (409 flag_outdated); nobody decides their own flag (403).",
+    "description": "HR's decision with a reason (IMP-156). Nothing is automatic: only `confirm_lop` makes the day loss of pay (an absence a whole day, a half day half), read by payroll as unpaid leave is. A decision can be changed while the day's payroll month is open. Once it is approved (Z-32f, D-22b (4)), an open flag is decided once and the next monthly run charges a confirmed day as late unpaid leave (D-16 (1)); a decided flag is final (409 period_closed). A day that has changed since it was flagged (leave, work from home, a correction) cannot be confirmed (409 flag_outdated); nobody decides their own flag (403).",
     "security": [
      {
       "session": [],
@@ -63846,7 +63846,7 @@
      },
      "frozen": {
       "type": "boolean",
-      "description": "The day's payroll month is approved; the flag can no longer be decided."
+      "description": "The day's payroll month is approved. An open flag is decided once, and the next monthly run charges a confirmed day (Z-32f, D-22b (4)); a decided one is final."
      }
     }
    },
@@ -63873,7 +63873,7 @@
        "null"
       ],
       "format": "date",
-      "description": "The last day of the latest approved payroll month; flags up to it are frozen."
+      "description": "The last day of the latest approved payroll month; decided flags up to it are final."
      }
     }
    },

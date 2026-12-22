@@ -3227,6 +3227,8 @@ Object.assign(LISTS, {
       { id: id(1532), employee: { id: id(803), employeeCode: "ATS-000803", displayName: "Ravi Kumar" }, workDate: "2026-12-07", kind: "half_day", workedMinutes: 195, status: "open", decidedBy: null, decidedAt: null, reason: null, frozen: false },
       { id: id(1533), employee: { id: id(804), employeeCode: "ATS-000804", displayName: "Priya Raman" }, workDate: "2026-12-02", kind: "half_day", workedMinutes: 240, status: "confirmed_lop", decidedBy: "Lakshmi Sundaram from People Operations and Employee Experience", decidedAt: "2026-12-04T05:00:00Z", reason: "Left at lunch without telling the team lead; agreed with the employee in the review meeting", frozen: false },
       { id: id(1534), employee: { id: id(805), employeeCode: "ATS-000805", displayName: "Arun Prakash" }, workDate: "2026-11-27", kind: "absent", workedMinutes: 0, status: "dismissed", decidedBy: "Lakshmi Sundaram", decidedAt: "2026-11-28T05:00:00Z", reason: "Client visit", frozen: true },
+      // Z-32f (D-22b (4)): left open when November's payroll was approved; still decided.
+      { id: id(1535), employee: { id: id(806), employeeCode: "ATS-000806", displayName: "Deepa Nair" }, workDate: "2026-11-26", kind: "absent", workedMinutes: 0, status: "open", decidedBy: null, decidedAt: null, reason: null, frozen: true },
     ],
     page: { limit: 25, nextCursor: null },
     closedThrough: "2026-11-30",

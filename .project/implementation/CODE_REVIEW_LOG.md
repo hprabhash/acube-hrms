@@ -1574,3 +1574,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Reminder recipients:** the job counts every 'use' holder of attendance.manage, including branch-scoped ones. They see only their branch's flags on the page.
 - **Reminder timing:** the job checks `extract(day) >= flag_review_day` on the company's local date. If the worker is down on the day, the reminder goes out on the next run that month. It is never sent twice in a month (primary key).
 - **Probes:** turning the re-raise branch off failed TestFlagReraised. Removing the day check in the template's function failed TestFlagReviewReminder ("not before the 5th"); the template was then rebuilt from the migrations.
+
+## Z-32f: flags undecided at approval (IMP-308), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Two layers:** the database guard is the authority. The Go check gives a clearer 409 for a decided flag. Removing a decided flag is refused by the delete policy (open flags only), and the guard refuses it too.
+- **Charging:** no payroll code changed. TestLateFlagCharged shows November's run charging an October flag confirmed after October was approved: one day, "Unpaid leave charged for Oct 2026".
+- **Timing:** a late decision taken after the next run is computed but before it is approved is charged one run later, as for late leave (D-16 (1)). It is never lost and never charged twice, because the adjustment compares the charge with what earlier runs charged.
+- **Probe:** allowing the re-raise in an approved month failed TestFlagsAfterApproval with a 409 from the guard. Before 00178, both new API tests and db test 197 failed.

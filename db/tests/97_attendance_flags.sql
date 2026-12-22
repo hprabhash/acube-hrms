@@ -171,14 +171,19 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format($q$SELECT count(*)::text FR
 SELECT pg_temp.assert_eq((SELECT count(*) FROM pg_trigger WHERE tgrelid = 'work_from_home_requests'::regclass AND tgname = 'work_from_home_requests_payroll_lock'), 1::bigint,
   'a work-from-home decision takes the payroll-leave lock, as a leave decision does');
 
--- 5. An approved payroll month freezes its flags (ACB12): no new flag, decision or removal.
+-- 5. An approved payroll month: 00178 (Z-32f, owner decision D-22b (4)) changed this rule. Before, every
+-- flag there was frozen; now an open flag is still decided once, raised or removed, and a decided one
+-- is final (ACB12).
 INSERT INTO payroll_runs (tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
   (:A, '2026-10-01', '2026-10-30', 'approved', now(), :uPay, now(), :uAdm);
-SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE attendance_flags SET status = 'confirmed_lop', decided_by = app.current_user_id(), decided_at = now(), reason = 'Too late'
-  WHERE employee_id = %L AND work_date = '2026-10-05' RETURNING status$q$, :asha)), 'error ACB12', 'October is approved: its flag cannot be decided');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$DELETE FROM attendance_flags WHERE employee_id = %L AND work_date = '2026-10-05' RETURNING 'ok'$q$, :asha)), 'error ACB12', 'nor removed');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE attendance_flags SET status = 'confirmed_lop', decided_by = app.current_user_id(), decided_at = now(), reason = 'Decided late'
+  WHERE employee_id = %L AND work_date = '2026-10-05' RETURNING status$q$, :asha)), 'confirmed_lop', 'October is approved: its open flag is still decided');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE attendance_flags SET status = 'dismissed', decided_by = app.current_user_id(), decided_at = now(), reason = 'Changed my mind'
+  WHERE employee_id = %L AND work_date = '2026-10-05' RETURNING status$q$, :asha)), 'error ACB12', 'once: the decision is final');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$DELETE FROM attendance_flags WHERE employee_id = %L AND work_date = '2026-10-05' RETURNING 'ok'$q$, :asha)), 'null', 'nor is a decided flag removed (the policy deletes open flags only)');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$INSERT INTO attendance_flags (tenant_id, employee_id, work_date, kind) VALUES (app.current_tenant_id(), %L, '2026-10-06', 'absent') RETURNING 'ok'$q$, :asha)),
-  'error ACB12', 'nor a new flag added');
+  'ok', 'a late flag is raised, open');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$DELETE FROM attendance_flags WHERE employee_id = %L AND work_date = '2026-10-06' RETURNING 'ok'$q$, :asha)), 'ok', 'and an open one removed');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format($q$UPDATE attendance_flags SET status = 'dismissed', decided_by = app.current_user_id(), decided_at = now(), reason = 'Still open month'
   WHERE employee_id = %L AND work_date = '2026-11-03' RETURNING status$q$, :asha)), 'dismissed', 'November stays open');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM pg_trigger WHERE tgrelid = 'attendance_flags'::regclass AND tgname = 'attendance_flags_period'), 1::bigint,

@@ -47,7 +47,7 @@ export function flagWords(f: Pick<AttendanceFlag, "kind" | "workedMinutes">): st
 
 /** A sentence for a refused decision, or null for the shared message. */
 export function flagProblem(r: Fail): string | null {
-  if (r.kind === "conflict" && r.code === "period_closed") return "The payroll for this month is approved: its flags can no longer be decided.";
+  if (r.kind === "conflict" && r.code === "period_closed") return "The payroll for this month is approved: its decided flags can no longer change.";
   if (r.kind === "conflict" && r.code === "flag_outdated")
     return "This day has changed since it was flagged (leave, work from home or a correction). The list is reloaded.";
   if (r.kind === "forbidden") return "You cannot decide on your own flag, or on someone outside your attendance access.";

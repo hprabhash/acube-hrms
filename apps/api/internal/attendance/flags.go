@@ -130,16 +130,16 @@ func syncFlags(ctx context.Context, tx db.Tx, b db.Binding, from, to time.Time, 
 		if err != nil {
 			return err
 		}
+		// Z-32f (D-22b (4), IMP-308): in a month whose payroll is approved, open flags are still raised,
+		// removed and decided (the next monthly run charges a confirmed day); decided ones are final.
 		for k, f := range stored {
 			d, _ := time.Parse(time.DateOnly, k)
-			if frozen(d, closed) {
-				continue
-			}
 			// Z-32e (KL-127, IMP-307): a dismissed flag whose day now qualifies as the other kind is
 			// raised again, open, as that kind (HR dismissed the question asked, not the new one);
-			// the database audits it (attendance_flag.reraised). Any other decided flag stays.
+			// the database audits it (attendance_flag.reraised). Any other decided flag stays, and so
+			// does every decided flag of an approved month.
 			if f.status == api.AttendanceFlagStatusDismissed {
-				if w, ok := wants[k]; ok && w.kind != f.kind {
+				if w, ok := wants[k]; ok && w.kind != f.kind && !frozen(d, closed) {
 					if _, err := tx.Exec(ctx, `UPDATE attendance_flags SET kind = $2, worked_minutes = $3, status = 'open', decided_by = NULL,
 						decided_at = NULL, reason = NULL WHERE id = $1 AND status = 'dismissed'`, f.id, string(w.kind), w.worked); err != nil {
 						return err
@@ -160,7 +160,7 @@ func syncFlags(ctx context.Context, tx db.Tx, b db.Binding, from, to time.Time, 
 		}
 		for k, w := range wants {
 			d, _ := time.Parse(time.DateOnly, k)
-			if _, ok := stored[k]; ok || d.Before(from) || d.After(to) || frozen(d, closed) {
+			if _, ok := stored[k]; ok || d.Before(from) || d.After(to) {
 				continue
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO attendance_flags (tenant_id, employee_id, work_date, kind, worked_minutes) VALUES ($1, $2, $3, $4, $5)
@@ -327,8 +327,16 @@ func (h *Handlers) DecideAttendanceFlag(ctx context.Context, req api.DecideAtten
 		if err != nil {
 			return err
 		}
+		// Z-32f (D-22b (4), IMP-308): an open flag of an approved month is decided once, late; a
+		// decided one there is final.
 		if frozen(day, closed) {
-			return module.Conflict("period_closed", "The payroll for this month is approved: its flags can no longer be decided")
+			var current string
+			if err := tx.QueryRow(ctx, `SELECT status FROM attendance_flags WHERE id = $1`, req.FlagId).Scan(&current); err != nil {
+				return err
+			}
+			if current != string(api.AttendanceFlagStatusOpen) {
+				return module.Conflict("period_closed", "The payroll for this month is approved: its decided flags can no longer change")
+			}
 		}
 		if status == api.AttendanceFlagStatusConfirmedLop {
 			// The day as it stands now: leave, work from home or a correction since it was flagged.
