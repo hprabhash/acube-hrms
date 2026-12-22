@@ -3547,6 +3547,20 @@ Object.assign(LISTS, {
   ),
   // The manager's team view (D-01, Z-11): Meena's direct reports, in the limited view.
   "/api/v1/team/members": { data: TEAM_MEMBERS },
+  // Z-40c2 (D-24 (6)): utilisation on the projects the viewer manages.
+  "/api/v1/projects/reports/utilisation": {
+    from: "2026-12-01", to: "2026-12-12", weeklyHours: 40, leaveDayHours: 8,
+    approvedHours: 112, billableHours: 96, availableHours: 137.14, utilisationPercent: 70.00,
+    people: [
+      { employee: { id: id(1), employeeCode: "ATS-000001", displayName: "Karthik Raman" }, branch: { id: id(101), name: "Chennai head office" }, department: { id: id(201), name: "Engineering" },
+        approvedHours: 64, billableHours: 56, availableHours: 68.57, leaveDays: 0, utilisationPercent: 81.67 },
+      { employee: { id: id(1803), employeeCode: "ATS-000103", displayName: "Meenakshi Sundaram" }, branch: { id: id(101), name: "Chennai head office" }, department: { id: id(201), name: "Engineering" },
+        approvedHours: 48, billableHours: 40, availableHours: 68.57, leaveDays: 0, utilisationPercent: 58.33 },
+    ],
+    projects: [
+      { client: { id: id(1962), code: "NWM", name: "Northwind Mills" }, project: { id: id(1963), code: "NWM-ERP", name: "ERP rollout" }, approvedHours: 96, billableHours: 96, people: 2 },
+    ],
+  },
   // Z-40c1 (D-24 (6)): the manager's team reports.
   "/api/v1/team/reports/leave": {
     from: "2026-12-01", to: "2026-12-12",

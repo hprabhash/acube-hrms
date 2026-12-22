@@ -133,3 +133,7 @@ export const teamAttendance = (api: ApiClient, p: { from: string; to: string }) 
   call<AttendanceReport>(() => api.GET("/team/reports/attendance", { params: { query: { from: p.from, to: p.to } } }));
 export const teamTimesheetHours = (api: ApiClient, p: { from: string; to: string }) =>
   call<TimesheetReport>(() => api.GET("/team/reports/timesheet-hours", { params: { query: { from: p.from, to: p.to } } }));
+
+/** Z-40c2 (D-24 (6)): utilisation and hours on the projects the caller manages. */
+export const projectUtilisation = (api: ApiClient, p: { from: string; to: string }) =>
+  call<UtilisationReport>(() => api.GET("/projects/reports/utilisation", { params: { query: { from: p.from, to: p.to } } }));

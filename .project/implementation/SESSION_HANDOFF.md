@@ -232,3 +232,4 @@ Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` mark
 - 2026-12-23: cp16 complete: Go integration 70 packages ok; vitest 206 files, 1,915 tests passed; Playwright desktop-light and mobile-light 413 passed, 13 skipped (23.4 min). Z-40b1 (utilisation, assets and help desk reports; 00203, db test 221, IMP-332) committed. Next: Z-40b2 (claims and advances, access review).
 - 2026-12-23: Z-40b2 (claims and advances, access review; 00204, db test 222, IMP-333) committed; every report of D-24 (5) is built. Next: Z-40c (team and project scopes, D-24 (6)).
 - 2026-12-23: Z-40c1 (managers' team reports of leave, attendance and timesheet hours; 00205, db test 223, IMP-334) committed. Next: Z-40c2 (project managers' utilisation and hours, D-24 (6)).
+- 2026-12-23: Z-40c2 (project managers' utilisation; 00206, db test 224, IMP-335) committed. Next: Z-40d (Excel and PDF exports, drill-down; D-24 (7), (8)).

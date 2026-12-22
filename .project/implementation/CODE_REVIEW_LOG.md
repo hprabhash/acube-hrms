@@ -1839,3 +1839,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Definer change (00205).** It widens app.report_leave_days_inside to a caller's direct reports only; db test 223 shows another user gets null, and the Down puts back the old rule (223 then fails, as checked).
 - **Web.** A browser screenshot showed "NaN" waiting hours: the mock and the test fixtures had a wrong field name. The fixtures are now typed with the generated report types, so the compiler catches such a mistake, and the browser check asserts the waiting hours.
 - **Accepted.** Who counts is today's reporting line, not the line during the period (as Team attendance). No export, saving or scheduling for team reports.
+
+## Z-40c2: project managers' utilisation and hours (IMP-335), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** db test 224 was run red first (the functions did not exist), as was the web test. The Go test was written after the handler. Dropping the permission refusal failed it (200 for someone without the code); the project scope itself is in the definers, and db test 224 covers it: another manager's project and a manager without the code both give nothing.
+- **Definers.** They mirror the company report's rules (employment days, the joiner rule, billable by the assignment on the work date, leave split at the period's ends) and the project dashboard's exposure (a person's whole week of hours). They read only the caller's tenant, are granted to acube_app only (the catalogue pins moved from 708 to 711), and the Down drops them (checked).
+- **Shared formula.** availableHours is now one function for the company and project reports.
+- **Accepted.** All-branch holders see only the projects naming them as manager here; they have the company report. A person on a managed project shows their hours on other projects too (totals only, as on the project dashboard).

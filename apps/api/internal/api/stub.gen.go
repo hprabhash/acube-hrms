@@ -1948,6 +1948,10 @@ func (Unserved) CreateProject(context.Context, CreateProjectRequestObject) (Crea
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetProjectUtilisationReport(context.Context, GetProjectUtilisationReportRequestObject) (GetProjectUtilisationReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetProject(context.Context, GetProjectRequestObject) (GetProjectResponseObject, error) {
 	return nil, ErrNotImplemented
 }

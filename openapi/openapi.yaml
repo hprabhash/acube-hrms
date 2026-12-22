@@ -14675,6 +14675,91 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /projects/reports/utilisation:
+    get:
+      operationId: getProjectUtilisationReport
+      tags:
+        - Reports
+      summary: Utilisation and hours on the projects I manage
+      description: "Z-40c2 (owner decision D-24 (6)): the utilisation report for a project manager. People are those assigned in the period to a project whose manager is the caller's own employee record, with their approved and billable hours on all their projects (utilisation is against the whole working week, as on the project dashboard), available hours and approved leave days inside the period, counted as the company report counts them; projects are the caller's own, with their approved and billable hours. A holder of the code who manages no project gets an empty report."
+      x-acube-authorization:
+        permission: projects.master.view
+        scopes:
+          - project
+        resourceCheck: Projects whose manager is the caller's own employee record (app.bound_user_managed_projects); projects.master.manage also opens it.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day of the period.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Utilisation on the caller's projects.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UtilisationReport"
+              example:
+                from: "2026-12-01"
+                to: "2026-12-23"
+                weeklyHours: 40
+                leaveDayHours: 8
+                approvedHours: 96
+                billableHours: 80
+                availableHours: 123.43
+                utilisationPercent: 64.81
+                people:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha Rao
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Chennai
+                    department: null
+                    approvedHours: 96
+                    billableHours: 80
+                    availableHours: 123.43
+                    leaveDays: 1
+                    utilisationPercent: 64.81
+                projects:
+                  - client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Client CL1
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: Project P1
+                    approvedHours: 80
+                    billableHours: 80
+                    people: 1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /reports/exports:
     post:
       operationId: exportReport

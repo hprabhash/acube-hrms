@@ -8696,6 +8696,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/projects/reports/utilisation": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Utilisation and hours on the projects I manage
+         * @description Z-40c2 (owner decision D-24 (6)): the utilisation report for a project manager. People are those assigned in the period to a project whose manager is the caller's own employee record, with their approved and billable hours on all their projects (utilisation is against the whole working week, as on the project dashboard), available hours and approved leave days inside the period, counted as the company report counts them; projects are the caller's own, with their approved and billable hours. A holder of the code who manages no project gets an empty report.
+         */
+        readonly get: operations["getProjectUtilisationReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/reports/access-review": {
         readonly parameters: {
             readonly query?: never;
@@ -52469,6 +52489,85 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getProjectUtilisationReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Utilisation on the caller's projects. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-23",
+                     *       "weeklyHours": 40,
+                     *       "leaveDayHours": 8,
+                     *       "approvedHours": 96,
+                     *       "billableHours": 80,
+                     *       "availableHours": 123.43,
+                     *       "utilisationPercent": 64.81,
+                     *       "people": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha Rao"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Chennai"
+                     *           },
+                     *           "department": null,
+                     *           "approvedHours": 96,
+                     *           "billableHours": 80,
+                     *           "availableHours": 123.43,
+                     *           "leaveDays": 1,
+                     *           "utilisationPercent": 64.81
+                     *         }
+                     *       ],
+                     *       "projects": [
+                     *         {
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "approvedHours": 80,
+                     *           "billableHours": 80,
+                     *           "people": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["UtilisationReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

@@ -70,7 +70,7 @@ func utilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi
 		if err := rows.Scan(&r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &bid, &bname, &did, &dname, &days, &appr, &bill, &leave); err != nil {
 			return out, err
 		}
-		avail := math.Max(0, weekly*float64(days)/7-leave*leaveDay)
+		avail := availableHours(weekly, leaveDay, days, leave)
 		r.Branch, r.Department = ref(bid, bname), ref(did, dname)
 		r.ApprovedHours, r.BillableHours, r.AvailableHours, r.LeaveDays = two(appr), two(bill), two(avail), two(leave)
 		if avail > 0 {

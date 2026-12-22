@@ -437,6 +437,8 @@ paths:
     $ref: paths/reports.yaml#/team-attendance
   /team/reports/timesheet-hours:
     $ref: paths/reports.yaml#/team-timesheet-hours
+  /projects/reports/utilisation:
+    $ref: paths/reports.yaml#/project-utilisation
   /reports/exports:
     $ref: paths/reports.yaml#/exports
   /reports/saved:

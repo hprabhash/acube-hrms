@@ -7,12 +7,18 @@ import { PeopleOverview, type OverviewAccess } from "./overview";
 import { Reports, type ReportId } from "./reports";
 import { SavedReportView, SavedReportsList } from "./saved-reports";
 import { TeamReports } from "./team-reports";
+import { ProjectUtilisation } from "./project-utilisation";
 
 function useApi(csrfToken: string) {
   return useMemo(
     () => createApiClient({ getCsrfToken: () => csrfToken }),
     [csrfToken],
   );
+}
+
+/** Z-40c2 (D-24 (6)): a project manager's utilisation on their projects. */
+export function ProjectUtilisationScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <ProjectUtilisation api={useApi(csrfToken)} today={today} />;
 }
 
 /** Z-40c1 (D-24 (6)): a manager's team reports. */

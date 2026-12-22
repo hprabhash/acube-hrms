@@ -46,6 +46,7 @@ export type IconName =
   | "RefreshCw"
   | "ChartColumn"
   | "ChartColumnBig"
+  | "Percent"
   | "Gauge"
   | "CalendarRange"
   | "FileText"
@@ -319,6 +320,15 @@ export const MENU: MenuSection[] = [
         href: "/pm",
         icon: "ChartNoAxesCombined",
         anyOf: ["projects.master.view"],
+      },
+      {
+        // Z-40c2 (owner decision D-24 (6)): utilisation and hours for the people on the projects the
+        // viewer manages. The design draws no such page; it follows the Reports page's utilisation.
+        id: "project-utilisation",
+        label: "Project utilisation",
+        href: "/pm/utilisation",
+        icon: "Percent",
+        anyOf: ["projects.master.view", "projects.master.manage"],
       },
       {
         // The resource planner (Resources.dc.html, sliders; IMP-141): project readers who read
@@ -694,6 +704,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/projects",
   "/me/projects",
   "/pm",
+  "/pm/utilisation",
   "/team/resources",
   "/audit",
   "/leave",

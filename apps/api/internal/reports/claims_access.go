@@ -2,6 +2,7 @@ package reports
 
 import (
 	"context"
+	"math"
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -9,6 +10,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
 // Z-40b2 (owner decision D-24 (5), (6)): claims and advances, money data for all-branch payroll
@@ -274,4 +276,99 @@ func (h *Handlers) GetTeamTimesheetReport(ctx context.Context, req api.GetTeamTi
 		return pr, err
 	}
 	return api.GetTeamTimesheetReport200JSONResponse{Body: out}, nil
+}
+
+// ---- Z-40c2 (owner decision D-24 (6)): a project manager's utilisation and hours, for the projects
+// whose manager is their own employee record (app.report_project_people and app.report_project_hours,
+// definers as the project dashboard's, 00206). ----
+
+// availableHours is the project settings' weekly hours over the days employed, a seventh of the week a
+// day, less approved leave days at a leave day's hours; never below zero (IMP-332).
+func availableHours(weekly, leaveDay float64, days int, leave float64) float64 {
+	return math.Max(0, weekly*float64(days)/7-leave*leaveDay)
+}
+
+func projectUtilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi_types.Date) (api.UtilisationReport, error) {
+	out := api.UtilisationReport{From: from, To: to, People: []api.UtilisationPerson{}, Projects: []api.UtilisationProject{}}
+	var weekly, leaveDay float64
+	if err := tx.QueryRow(ctx, `SELECT weekly_hours::float8, leave_day_hours::float8 FROM app.project_policy($1)`, b.TenantID).Scan(&weekly, &leaveDay); err != nil {
+		return out, err
+	}
+	out.WeeklyHours, out.LeaveDayHours = two(weekly), two(leaveDay)
+	rows, err := tx.Query(ctx, `SELECT employee_id, employee_code, display_name, branch_id, branch_name, department_id, department_name,
+	        days, approved_hours::float8, billable_hours::float8, leave_days::float8
+	   FROM app.report_project_people($1, $2) ORDER BY display_name, employee_code`, from.Time, to.Time)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	var approved, billable, available float64
+	for rows.Next() {
+		var r api.UtilisationPerson
+		var bid, did *uuid.UUID
+		var bname, dname *string
+		var days int
+		var appr, bill, leave float64
+		if err := rows.Scan(&r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &bid, &bname, &did, &dname, &days, &appr, &bill, &leave); err != nil {
+			return out, err
+		}
+		avail := availableHours(weekly, leaveDay, days, leave)
+		r.Branch, r.Department = ref(bid, bname), ref(did, dname)
+		r.ApprovedHours, r.BillableHours, r.AvailableHours, r.LeaveDays = two(appr), two(bill), two(avail), two(leave)
+		if avail > 0 {
+			r.UtilisationPercent = ptr(two(bill / avail * 100))
+		}
+		approved, billable, available = approved+appr, billable+bill, available+avail
+		out.People = append(out.People, r)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.ApprovedHours, out.BillableHours, out.AvailableHours = two(approved), two(billable), two(available)
+	if available > 0 {
+		out.UtilisationPercent = ptr(two(billable / available * 100))
+	}
+	prow, err := tx.Query(ctx, `SELECT client_id, client_code, client_name, project_id, project_code, project_name,
+	        approved_hours::float8, billable_hours::float8, people
+	   FROM app.report_project_hours($1, $2) ORDER BY client_name, project_name`, from.Time, to.Time)
+	if err != nil {
+		return out, err
+	}
+	defer prow.Close()
+	for prow.Next() {
+		var r api.UtilisationProject
+		var appr, bill float64
+		if err := prow.Scan(&r.Client.Id, &r.Client.Code, &r.Client.Name, &r.Project.Id, &r.Project.Code, &r.Project.Name, &appr, &bill, &r.People); err != nil {
+			return out, err
+		}
+		r.ApprovedHours, r.BillableHours = two(appr), two(bill)
+		out.Projects = append(out.Projects, r)
+	}
+	return out, prow.Err()
+}
+
+func (h *Handlers) GetProjectUtilisationReport(ctx context.Context, req api.GetProjectUtilisationReportRequestObject) (api.GetProjectUtilisationReportResponseObject, error) {
+	var out api.UtilisationReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		view, err := db.HasPermission(ctx, tx, "projects.master.view")
+		if err != nil {
+			return err
+		}
+		manage, err := db.HasPermission(ctx, tx, "projects.master.manage")
+		if err != nil {
+			return err
+		}
+		if !view && !manage {
+			return module.Refuse(httpx.Forbidden())
+		}
+		if err := period(req.Params.From, req.Params.To); err != nil {
+			return err
+		}
+		out, err = projectUtilisationOf(ctx, tx, b, req.Params.From, req.Params.To)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetProjectUtilisationReport200JSONResponse{Body: out}, nil
 }
