@@ -6,12 +6,18 @@ import { createApiClient } from "@acube/api-client";
 import { PeopleOverview, type OverviewAccess } from "./overview";
 import { Reports, type ReportId } from "./reports";
 import { SavedReportView, SavedReportsList } from "./saved-reports";
+import { TeamReports } from "./team-reports";
 
 function useApi(csrfToken: string) {
   return useMemo(
     () => createApiClient({ getCsrfToken: () => csrfToken }),
     [csrfToken],
   );
+}
+
+/** Z-40c1 (D-24 (6)): a manager's team reports. */
+export function TeamReportsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <TeamReports api={useApi(csrfToken)} today={today} />;
 }
 
 export function ReportsScreen({

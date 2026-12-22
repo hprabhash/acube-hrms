@@ -20,7 +20,7 @@ import (
 func claimsAdvancesOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.ClaimsAdvancesReport, error) {
 	out := api.ClaimsAdvancesReport{From: from, To: to, Claims: []api.ClaimsReportRow{}, Advances: []api.AdvancesReportRow{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT ct.id, ct.code, ct.name,
 	         count(*) FILTER (WHERE c.status IN ('submitted', 'approved'))::int,
 	         coalesce(sum(c.amount) FILTER (WHERE c.status IN ('submitted', 'approved')), 0)::numeric(14, 2)::text,
@@ -51,7 +51,7 @@ func claimsAdvancesOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date
 		return out, err
 	}
 	args = []any{to.Time, from.Time}
-	lrows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	lrows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT l.kind, count(*)::int, sum(l.principal)::numeric(14, 2)::text,
 	         count(*) FILTER (WHERE l.status = 'pending')::int,
 	         count(*) FILTER (WHERE l.status = 'approved')::int,
@@ -196,7 +196,7 @@ func (h *Handlers) GetClaimsAdvancesReport(ctx context.Context, req api.GetClaim
 			return err
 		}
 		var err error
-		out, err = claimsAdvancesOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = claimsAdvancesOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -219,4 +219,59 @@ func (h *Handlers) GetAccessReviewReport(ctx context.Context, _ api.GetAccessRev
 		return pr, err
 	}
 	return api.GetAccessReviewReport200JSONResponse{Body: out}, nil
+}
+
+// ---- Z-40c1 (owner decision D-24 (6)): a manager's team versions of leave, attendance and
+// timesheet hours, for their current direct reports; no grant needed, as the team pages. ----
+
+func teamPeriod(from, to openapi_types.Date) (scope, error) {
+	return scope{Team: true}, period(from, to)
+}
+
+func (h *Handlers) GetTeamLeaveReport(ctx context.Context, req api.GetTeamLeaveReportRequestObject) (api.GetTeamLeaveReportResponseObject, error) {
+	var out api.LeaveReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		s, err := teamPeriod(req.Params.From, req.Params.To)
+		if err != nil {
+			return err
+		}
+		out, err = leaveOf(ctx, tx, req.Params.From, req.Params.To, s)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetTeamLeaveReport200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetTeamAttendanceReport(ctx context.Context, req api.GetTeamAttendanceReportRequestObject) (api.GetTeamAttendanceReportResponseObject, error) {
+	var out api.AttendanceReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		s, err := teamPeriod(req.Params.From, req.Params.To)
+		if err != nil {
+			return err
+		}
+		out, err = attendanceOf(ctx, tx, req.Params.From, req.Params.To, s)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetTeamAttendanceReport200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetTeamTimesheetReport(ctx context.Context, req api.GetTeamTimesheetReportRequestObject) (api.GetTeamTimesheetReportResponseObject, error) {
+	var out api.TimesheetReport
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		s, err := teamPeriod(req.Params.From, req.Params.To)
+		if err != nil {
+			return err
+		}
+		out, err = timesheetsOf(ctx, tx, req.Params.From, req.Params.To, s)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetTeamTimesheetReport200JSONResponse{Body: out}, nil
 }

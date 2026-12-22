@@ -1830,3 +1830,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Money data.** The claims report needs payroll.salary.view in all branches (need with allScope), and row security on claims and loans already limits them to declaration readers (all-branch salary codes), so a branch-only reader would see nothing even past the check.
 - **Access review.** Reads users, user_roles, roles, role_permissions and branches under the tenant policy, and the sensitive flag through app.permission_catalogue (the app role cannot read app.permission_codes). It names accounts and emails, as the access pages do for the same codes. needFor routes the saved-report and export checks to the access codes, not the directory; the export takes only `to`, like headcount.
 - **Accepted.** The page shows the claims tab to any payroll.salary.view holder; a branch-only one gets the API's 403 as an error, as billable expenses does (the page knows codes, not branch scope).
+
+## Z-40c1: managers' team reports (IMP-334), self-review 2026-12-23
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Test order.** db test 223 and the web test were run red first. The Go test was written after the handlers. A mutation that dropped the direct-reports filter at first passed it, as row security already limits a manager without codes to their reports. Meera was then given leave.view, attendance.view and timesheets.view, which show her everyone, and the mutation failed the test (3 requests of 2 people instead of Ravi's 2).
+- **Scope.** people() in team mode filters on app.bound_user_reports() (a definer, a set evaluated once, 00102) and keeps the joiner rule; branch and department filters are not read. Team routes are `permission: self` with scope team, as the other team routes are; they reuse leaveOf, attendanceOf and timesheetsOf, so the counting rules stay the same as the company reports.
+- **Definer change (00205).** It widens app.report_leave_days_inside to a caller's direct reports only; db test 223 shows another user gets null, and the Down puts back the old rule (223 then fails, as checked).
+- **Web.** A browser screenshot showed "NaN" waiting hours: the mock and the test fixtures had a wrong field name. The fixtures are now typed with the generated report types, so the compiler catches such a mistake, and the browser check asserts the waiting hours.
+- **Accepted.** Who counts is today's reporting line, not the line during the period (as Team attendance). No export, saving or scheduling for team reports.

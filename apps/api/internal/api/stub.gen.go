@@ -2200,6 +2200,18 @@ func (Unserved) ListTeamReimbursements(context.Context, ListTeamReimbursementsRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTeamAttendanceReport(context.Context, GetTeamAttendanceReportRequestObject) (GetTeamAttendanceReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTeamLeaveReport(context.Context, GetTeamLeaveReportRequestObject) (GetTeamLeaveReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTeamTimesheetReport(context.Context, GetTeamTimesheetReportRequestObject) (GetTeamTimesheetReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetTicket(context.Context, GetTicketRequestObject) (GetTicketResponseObject, error) {
 	return nil, ErrNotImplemented
 }

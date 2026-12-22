@@ -112,7 +112,19 @@ func period(from, to openapi_types.Date) error {
 // (CL-S14-1 #1), optionally in one branch or department. The cover is tested once per statement
 // as a set (IMP-225's functions), not per person (Z-40a, D-24 (9)); an all-branch holder covers
 // every branch, and a person with no position goes through the per-branch check as before.
-func people(branch, department *openapi_types.UUID, args *[]any) string {
+func people(s scope, args *[]any) string {
+	branch, department := s.Branch, s.Department
+	if s.Team {
+		// Z-40c1 (D-24 (6)): a manager's team version counts their current direct reports only, placed
+		// by their position on the report's last day; no branch or department filter applies.
+		return `people AS (
+	  SELECT e.id, e.joining_date, e.exit_date, pos.branch_id, pos.department_id
+	    FROM employees e
+	    LEFT JOIN LATERAL (SELECT p.branch_id, p.department_id FROM employee_positions p
+	                        WHERE p.employee_id = e.id AND p.effective_from <= $1
+	                        ORDER BY p.effective_from DESC LIMIT 1) pos ON true
+	   WHERE e.id IN (SELECT app.bound_user_reports()) AND NOT app.joiner_never_joined(e.id))`
+	}
 	q := `people AS (
 	  SELECT e.id, e.joining_date, e.exit_date, pos.branch_id, pos.department_id
 	    FROM employees e
@@ -146,14 +158,17 @@ const groups = `LEFT JOIN branches b ON b.id = pp.branch_id
 
 const groupOrder = `GROUP BY b.id, b.name, d.id, d.name ORDER BY b.name NULLS LAST, d.name NULLS LAST`
 
-// scope is a report's branch and department filters.
-type scope struct{ Branch, Department *openapi_types.UUID }
+// scope is a report's branch and department filters, or a manager's team (Z-40c1).
+type scope struct {
+	Branch, Department *openapi_types.UUID
+	Team               bool
+}
 
 // headcountOf is the headcount on a day, under the caller's binding.
 func headcountOf(ctx context.Context, tx db.Tx, on openapi_types.Date, s scope) (api.HeadcountReport, error) {
 	out := api.HeadcountReport{On: on, Rows: []api.HeadcountRow{}}
 	args := []any{on.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT b.id, b.name, d.id, d.name, count(*)::int
 	    FROM people pp `+groups+`
 	   WHERE pp.joining_date <= $1 AND (pp.exit_date IS NULL OR pp.exit_date >= $1)
@@ -184,7 +199,7 @@ func (h *Handlers) GetHeadcountReport(ctx context.Context, req api.GetHeadcountR
 			return err
 		}
 		var err error
-		out, err = headcountOf(ctx, tx, p.On, scope{p.BranchId, p.DepartmentId})
+		out, err = headcountOf(ctx, tx, p.On, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -201,7 +216,7 @@ func movementOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s sc
 	out := api.MovementReport{From: from, To: to, Months: []api.MovementMonth{}}
 	rollFrom := to.Time.AddDate(-1, 0, 1)
 	args := []any{to.Time, from.Time, rollFrom}
-	cte := `WITH ` + people(s.Branch, s.Department, &args) + `,
+	cte := `WITH ` + people(s, &args) + `,
 	  vol AS (SELECT v AS id FROM app.report_voluntary_leavers(least($2::date, $3::date), $1::date) v)`
 	// counts over [a, b] as opening, closing, joiners, leavers, voluntary leavers.
 	counts := func(a, b string) string {
@@ -262,7 +277,7 @@ func (h *Handlers) GetMovementReport(ctx context.Context, req api.GetMovementRep
 			return err
 		}
 		var err error
-		out, err = movementOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = movementOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -289,7 +304,7 @@ func Attrition(leavers, opening, closing int) *string {
 func leaveOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.LeaveReport, error) {
 	out := api.LeaveReport{From: from, To: to, Rows: []api.LeaveReportRow{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT t.id, t.code, t.name, t.paid,
 	         coalesce(sum(CASE WHEN r.start_date >= $2 AND r.end_date <= $1 THEN r.days
 	                           ELSE app.report_leave_days_inside(r.id, $2, $1) END) FILTER (WHERE r.status = 'approved'), 0)::float8,
@@ -328,7 +343,7 @@ func (h *Handlers) GetLeaveReport(ctx context.Context, req api.GetLeaveReportReq
 			return err
 		}
 		var err error
-		out, err = leaveOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = leaveOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -341,7 +356,7 @@ func (h *Handlers) GetLeaveReport(ctx context.Context, req api.GetLeaveReportReq
 func attendanceOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.AttendanceReport, error) {
 	out := api.AttendanceReport{From: from, To: to, Rows: []api.AttendanceReportRow{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`,
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`,
 	  days AS (SELECT DISTINCT a.employee_id, a.work_date FROM attendance_punches a
 	            WHERE a.direction = 'in' AND a.work_date BETWEEN $2 AND $1)
 	  SELECT b.id, b.name, d.id, d.name, count(DISTINCT pp.id)::int, count(*)::int
@@ -375,7 +390,7 @@ func (h *Handlers) GetAttendanceReport(ctx context.Context, req api.GetAttendanc
 			return err
 		}
 		var err error
-		out, err = attendanceOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = attendanceOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -388,7 +403,7 @@ func (h *Handlers) GetAttendanceReport(ctx context.Context, req api.GetAttendanc
 func timesheetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.TimesheetReport, error) {
 	out := api.TimesheetReport{From: from, To: to, Rows: []api.TimesheetReportRow{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
 	         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'approved'), 0)::float8,
 	         coalesce(sum(te.actual_hours) FILTER (WHERE w.status = 'submitted'), 0)::float8,
@@ -422,7 +437,7 @@ func timesheetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s 
 func billableExpensesOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.BillableExpenseReport, error) {
 	out := api.BillableExpenseReport{From: from, To: to, Rows: []api.BillableExpenseReportRow{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
 	         coalesce(sum(x.amount) FILTER (WHERE x.status = 'verified'), 0)::numeric(14, 2)::text,
 	         coalesce(sum(x.amount) FILTER (WHERE x.status <> 'verified'), 0)::numeric(14, 2)::text,
@@ -455,7 +470,7 @@ func billableExpensesOf(ctx context.Context, tx db.Tx, from, to openapi_types.Da
 func projectIncomeOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.ProjectIncomeReport, error) {
 	out := api.ProjectIncomeReport{From: from, To: to, Rows: []api.ProjectIncomeRow{}, Expenses: []api.BillableExpenseReportRow{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT to_char(x.month, 'YYYY-MM'), c.id, c.code, c.name, pr.id, pr.code, pr.name, x.currency,
 	         coalesce(sum(x.hours) FILTER (WHERE x.approved), 0)::float4, coalesce(sum(x.amount) FILTER (WHERE x.approved), 0)::numeric(16, 2)::text,
 	         coalesce(sum(x.hours) FILTER (WHERE NOT x.approved), 0)::float4, coalesce(sum(x.amount) FILTER (WHERE NOT x.approved), 0)::numeric(16, 2)::text
@@ -496,7 +511,7 @@ func (h *Handlers) GetBillableExpenseReport(ctx context.Context, req api.GetBill
 			return err
 		}
 		var err error
-		out, err = billableExpensesOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = billableExpensesOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -516,7 +531,7 @@ func (h *Handlers) GetTimesheetReport(ctx context.Context, req api.GetTimesheetR
 			return err
 		}
 		var err error
-		out, err = timesheetsOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = timesheetsOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {

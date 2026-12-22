@@ -3547,6 +3547,19 @@ Object.assign(LISTS, {
   ),
   // The manager's team view (D-01, Z-11): Meena's direct reports, in the limited view.
   "/api/v1/team/members": { data: TEAM_MEMBERS },
+  // Z-40c1 (D-24 (6)): the manager's team reports.
+  "/api/v1/team/reports/leave": {
+    from: "2026-12-01", to: "2026-12-12",
+    rows: [{ leaveType: { id: id(1961), code: "CL", name: "Casual leave", paid: true }, approvedDays: 3.5, approvedRequests: 2, pendingRequests: 1, people: 2 }],
+  },
+  "/api/v1/team/reports/attendance": {
+    from: "2026-12-01", to: "2026-12-12",
+    rows: [{ branch: { id: id(101), name: "Chennai head office" }, department: { id: id(201), name: "Engineering" }, people: 3, daysPresent: 24 }],
+  },
+  "/api/v1/team/reports/timesheet-hours": {
+    from: "2026-12-01", to: "2026-12-12",
+    rows: [{ client: { id: id(1962), code: "NWM", name: "Northwind Mills" }, project: { id: id(1963), code: "NWM-ERP", name: "ERP rollout" }, approvedHours: 96, awaitingHours: 16, people: 3 }],
+  },
   // Z-37a (D-27 (5)): the devices the manager's direct reports hold, one overdue.
   "/api/v1/team/assets": {
     data: [

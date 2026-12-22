@@ -45,6 +45,7 @@ export type IconName =
   | "Mouse"
   | "RefreshCw"
   | "ChartColumn"
+  | "ChartColumnBig"
   | "Gauge"
   | "CalendarRange"
   | "FileText"
@@ -267,6 +268,15 @@ export const MENU: MenuSection[] = [
         label: "My team",
         href: "/team/members",
         icon: "UsersRound",
+        when: "manager",
+      },
+      {
+        // Z-40c1 (owner decision D-24 (6)): leave, attendance and timesheet hours for the direct
+        // reports, as the company reports count them. No grant; the design draws no such page.
+        id: "team-reports",
+        label: "Team reports",
+        href: "/team/reports",
+        icon: "ChartColumnBig",
         when: "manager",
       },
       {
@@ -670,6 +680,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/",
   "/former",
   "/team/members",
+  "/team/reports",
   "/holidays",
   "/me/profile",
   "/organisation/structure",

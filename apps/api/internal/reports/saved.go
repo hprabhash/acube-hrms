@@ -879,7 +879,7 @@ func (h *Handlers) ExportReport(ctx context.Context, req api.ExportReportRequest
 			return err
 		}
 		r := api.SavedReportRun{SavedReport: api.SavedReport{ReportKey: body.Report}, From: body.To, To: body.To}
-		sc := scope{body.BranchId, body.DepartmentId}
+		sc := scope{Branch: body.BranchId, Department: body.DepartmentId}
 		var err error
 		if body.Report == api.SavedReportKeyHeadcount {
 			var x api.HeadcountReport

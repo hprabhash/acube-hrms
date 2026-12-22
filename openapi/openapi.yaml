@@ -14485,6 +14485,196 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /team/reports/leave:
+    get:
+      operationId: getTeamLeaveReport
+      tags:
+        - Reports
+      summary: My team's leave by type
+      description: "Z-40c1 (owner decision D-24 (6)): the leave by type report for the caller's current direct reports only, counted as the HR report counts it, without branch or department filters. Someone who manages no one gets an empty report."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: The caller's own current direct reports (app.bound_user_reports); no grant needed.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day of the period.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The team's leave.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveReport"
+              example:
+                from: "2026-12-01"
+                to: "2026-12-23"
+                rows:
+                  - leaveType:
+                      id: 00000000-0000-7000-8000-0000000000f1
+                      code: CL
+                      name: Casual leave
+                      paid: true
+                    approvedDays: 2.5
+                    approvedRequests: 2
+                    pendingRequests: 1
+                    people: 2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /team/reports/attendance:
+    get:
+      operationId: getTeamAttendanceReport
+      tags:
+        - Reports
+      summary: My team's attendance
+      description: "Z-40c1 (owner decision D-24 (6)): the attendance report for the caller's current direct reports only, counted as the HR report counts it, without branch or department filters. Someone who manages no one gets an empty report."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: The caller's own current direct reports (app.bound_user_reports); no grant needed.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day of the period.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The team's attendance.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceReport"
+              example:
+                from: "2026-12-01"
+                to: "2026-12-23"
+                rows:
+                  - branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office A
+                    department:
+                      id: 00000000-0000-7000-8000-0000000000a3
+                      name: Engineering
+                    people: 3
+                    daysPresent: 41
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /team/reports/timesheet-hours:
+    get:
+      operationId: getTeamTimesheetReport
+      tags:
+        - Reports
+      summary: My team's timesheet hours by project
+      description: "Z-40c1 (owner decision D-24 (6)): the timesheet hours report for the caller's current direct reports only, counted as the HR report counts it, without branch or department filters. Someone who manages no one gets an empty report."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - team
+        resourceCheck: The caller's own current direct reports (app.bound_user_reports); no grant needed.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day of the period.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: The team's timesheet hours.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetReport"
+              example:
+                from: "2026-12-01"
+                to: "2026-12-23"
+                rows:
+                  - client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Client CL1
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: Project P1
+                    approvedHours: 96
+                    awaitingHours: 8
+                    people: 3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /reports/exports:
     post:
       operationId: exportReport

@@ -251,7 +251,8 @@ describe("buildMenu", () => {
       (buildMenu([], ALL_ROUTES, managesTeam === undefined ? undefined : { managesTeam }).find((s) => s.id === "team")?.items ?? []).map((i) => i.id);
     expect(team()).not.toContain("my-team");
     expect(team(false)).not.toContain("my-team");
-    expect(team(true)).toEqual(["my-team"]);
+    // Z-40c1 (D-24 (6)): Team reports joined My team as a manager's item with no grant.
+    expect(team(true)).toEqual(["my-team", "team-reports"]);
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-team")).toMatchObject({ label: "My team", href: "/team/members", icon: "UsersRound" });
     // The item comes first in Team, before Approvals.
     expect(buildMenu(["approvals.decide"].map(grant), ALL_ROUTES, { managesTeam: true }).find((s) => s.id === "team")!.items[0]!.id).toBe("my-team");

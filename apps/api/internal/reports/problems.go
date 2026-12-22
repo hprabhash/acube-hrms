@@ -15,3 +15,6 @@ func (x problem) VisitGetAssetReportResponse(w http.ResponseWriter) error       
 func (x problem) VisitGetHelpdeskReportResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitGetClaimsAdvancesReportResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitGetAccessReviewReportResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitGetTeamLeaveReportResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetTeamAttendanceReportResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetTeamTimesheetReportResponse(w http.ResponseWriter) error  { return x.Write(w) }

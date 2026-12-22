@@ -431,6 +431,12 @@ paths:
     $ref: paths/reports.yaml#/claims-advances
   /reports/access-review:
     $ref: paths/reports.yaml#/access-review
+  /team/reports/leave:
+    $ref: paths/reports.yaml#/team-leave
+  /team/reports/attendance:
+    $ref: paths/reports.yaml#/team-attendance
+  /team/reports/timesheet-hours:
+    $ref: paths/reports.yaml#/team-timesheet-hours
   /reports/exports:
     $ref: paths/reports.yaml#/exports
   /reports/saved:

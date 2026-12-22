@@ -30,7 +30,7 @@ func utilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi
 	}
 	out.WeeklyHours, out.LeaveDayHours = two(weekly), two(leaveDay)
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`,
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`,
 	  emp AS (
 	    SELECT pp.id, pp.branch_id, pp.department_id,
 	           (least($1::date, coalesce(pp.exit_date, $1::date)) - greatest($2::date, pp.joining_date) + 1) AS days
@@ -87,7 +87,7 @@ func utilisationOf(ctx context.Context, tx db.Tx, b db.Binding, from, to openapi
 		out.UtilisationPercent = ptr(two(billable / available * 100))
 	}
 	args = []any{to.Time, from.Time}
-	prow, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`
+	prow, err := tx.Query(ctx, `WITH `+people(s, &args)+`
 	  SELECT c.id, c.code, c.name, pr.id, pr.code, pr.name,
 	         sum(te.actual_hours)::float8,
 	         coalesce(sum(te.actual_hours) FILTER (WHERE a.billable), 0)::float8,
@@ -139,7 +139,7 @@ const custody = `custody AS (
 func assetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scope) (api.AssetReport, error) {
 	out := api.AssetReport{From: from, To: to, Categories: []api.AssetReportCategory{}, Holders: []api.AssetReportHolder{}}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`, `+custody+`
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`, `+custody+`
 	  SELECT category,
 	         count(*) FILTER (WHERE held_at_end)::int,
 	         count(*) FILTER (WHERE assigned_on >= $2)::int,
@@ -169,7 +169,7 @@ func assetsOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s scop
 		}
 	}
 	args = []any{to.Time, from.Time}
-	hrows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`, `+custody+`
+	hrows, err := tx.Query(ctx, `WITH `+people(s, &args)+`, `+custody+`
 	  SELECT e.id, e.employee_code, e.first_name || ' ' || e.last_name, br.id, br.name, d.id, d.name,
 	         count(*)::int, count(*) FILTER (WHERE x.due_on < $1)::int, array_agg(x.tag ORDER BY x.tag)
 	    FROM custody x
@@ -220,7 +220,7 @@ func helpdeskOf(ctx context.Context, tx db.Tx, from, to openapi_types.Date, s sc
 		return out, nil
 	}
 	args := []any{to.Time, from.Time}
-	rows, err := tx.Query(ctx, `WITH `+people(s.Branch, s.Department, &args)+`,
+	rows, err := tx.Query(ctx, `WITH `+people(s, &args)+`,
 	  t AS (
 	    SELECT t.category, (t.created_at AT TIME ZONE tn.timezone)::date AS raised_on,
 	           (t.resolved_at AT TIME ZONE tn.timezone)::date AS resolved_on, (t.closed_at AT TIME ZONE tn.timezone)::date AS closed_on,
@@ -290,7 +290,7 @@ func (h *Handlers) GetUtilisationReport(ctx context.Context, req api.GetUtilisat
 			return err
 		}
 		var err error
-		out, err = utilisationOf(ctx, tx, b, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = utilisationOf(ctx, tx, b, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -310,7 +310,7 @@ func (h *Handlers) GetAssetReport(ctx context.Context, req api.GetAssetReportReq
 			return err
 		}
 		var err error
-		out, err = assetsOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = assetsOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -330,7 +330,7 @@ func (h *Handlers) GetHelpdeskReport(ctx context.Context, req api.GetHelpdeskRep
 			return err
 		}
 		var err error
-		out, err = helpdeskOf(ctx, tx, p.From, p.To, scope{p.BranchId, p.DepartmentId})
+		out, err = helpdeskOf(ctx, tx, p.From, p.To, scope{Branch: p.BranchId, Department: p.DepartmentId})
 		return err
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {

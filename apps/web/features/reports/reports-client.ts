@@ -124,3 +124,12 @@ export function num(n: number): string {
 /** Z-09b3a (D-08): the API makes a report's table a private export file of the viewer's. */
 export const exportReport = (api: ApiClient, body: Schemas["ReportExportRequest"]) =>
   call<Schemas["SavedReportExport"]>(() => api.POST("/reports/exports", { body }));
+
+/** Z-40c1 (D-24 (6)): a manager's team reports, for their current direct reports; no grant needed. */
+export type TeamReportId = "leave" | "attendance" | "timesheets";
+export const teamLeave = (api: ApiClient, p: { from: string; to: string }) =>
+  call<LeaveReport>(() => api.GET("/team/reports/leave", { params: { query: { from: p.from, to: p.to } } }));
+export const teamAttendance = (api: ApiClient, p: { from: string; to: string }) =>
+  call<AttendanceReport>(() => api.GET("/team/reports/attendance", { params: { query: { from: p.from, to: p.to } } }));
+export const teamTimesheetHours = (api: ApiClient, p: { from: string; to: string }) =>
+  call<TimesheetReport>(() => api.GET("/team/reports/timesheet-hours", { params: { query: { from: p.from, to: p.to } } }));
