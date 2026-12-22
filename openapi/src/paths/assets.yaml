@@ -586,6 +586,41 @@ asset-maintenance:
       "404": *r404
       "422": *r422
 
+asset-imports:
+  post:
+    operationId: importAssets
+    tags: [Assets]
+    summary: Import devices from a CSV file
+    description: >-
+      Checks every row with the same rules as adding a device (Z-37d; D-27 (9), D-37): the tag's
+      form and that no device of the company or another row has it, the category, dates, value,
+      status, and a branch code the caller manages (blank for no branch, all-branch IT only). With
+      save false nothing is written (the dry run). With save true every row is added in one step
+      when no row has a problem, and none otherwise; the import is audited once with its row count.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.imported
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetImport"
+          example: { csv: "tag,category,name,purchase_date,branch_code\nLAP-0042,laptop,Lenovo ThinkPad T14 Gen 4,2025-04-01,HQ\n", save: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Checked, and saved when asked and no row has a problem.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetImportResult"
+            example: { rows: 2, problems: [{ line: 3, column: tag, message: "Another row already has this tag." }], created: 0 }
+      "422": *r422
+
 asset-due-dates:
   get:
     operationId: listAssetDueDates

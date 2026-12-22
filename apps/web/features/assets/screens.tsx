@@ -7,6 +7,7 @@ import { AssetInventory, AssetPage } from "./inventory";
 import { MyAccessories } from "./accessories";
 import { LicenceList, LicencePage, MyLicences } from "./licences";
 import { AssetDueReport } from "./due-report";
+import { AssetImport, AssetLabels } from "./import-labels";
 import { MyAssets } from "./my-assets";
 
 function useApi(csrfToken?: string) {
@@ -50,6 +51,17 @@ export function AssetInventoryScreen({
       today={today}
     />
   );
+}
+
+// The asset import and printable labels (Z-37d, D-27 (9), (10)).
+export function AssetImportScreen({ csrfToken }: { csrfToken: string }) {
+  return <AssetImport api={useApi(csrfToken)} />;
+}
+
+export function AssetLabelsScreen({ csrfToken }: { csrfToken: string }) {
+  // The labels draw only after the devices load in the browser, so the origin is the browser's.
+  const origin = typeof window === "undefined" ? "" : window.location.origin;
+  return <AssetLabels api={useApi(csrfToken)} origin={origin} />;
 }
 
 // The warranty and refresh due report (Z-37c, D-27 (8)).

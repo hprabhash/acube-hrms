@@ -1743,3 +1743,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Due report.** Uses the inventory's inReach so holders and managers, who may read a device under row security, see only devices their grant covers; least(warranty_end, refresh_on) ignores a null side, so a device with one date is due on that date. The red probe (dropping the retired filter) failed TestRefreshAndDueReport as expected; restored. A partial index on least(...) for non-retired devices serves the report.
 - **Generated names.** The new maintenance kind enum shares "repair" with the request kind, so oapi-codegen prefixed the request kind's constants; the one use (api.NewItem) became api.AssetRequestKindNewItem.
 - **Accepted.** The report has no export; the window is chosen on screen. Logging does not set the device's status.
+
+## Z-37d: the asset import and printable labels (IMP-324), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **All or nothing.** The import checks every row before writing; when saving it holds the per-company tag lock the single add takes, so a concurrent add cannot slip a clashing tag in between the check and the insert, and every insert runs in the request's transaction: one failure rolls all back.
+- **Reach.** Branch codes resolve against the company's branches with app.bound_user_covers_branch('assets.manage', id); a blank code needs the all-branch grant. app.asset_tags_taken reads only the caller's company (db test 213) and only answers which of the given tags exist.
+- **Parsing.** encoding/csv with a byte order mark stripped; blank lines skipped; a row with the wrong number of values is one problem for the whole row; broken quoting stops the reading with the line it began on. Unit tests cover each problem's words and order.
+- **A slip caught.** While writing the labels I first wrote a new QR test over the existing lib/qr.test.ts (Z-13); I restored the committed file from git before going on and reused the existing encoder and QrCode component instead.
+- **Accepted.** The browser check covers layout only, as the mock answers reads; behaviour is covered by TestAssetImport against the real API. Nobody has yet scanned a printed label with a phone: listed for owner acceptance testing.

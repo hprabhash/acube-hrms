@@ -425,6 +425,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/asset-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Import devices from a CSV file
+         * @description Checks every row with the same rules as adding a device (Z-37d; D-27 (9), D-37): the tag's form and that no device of the company or another row has it, the category, dates, value, status, and a branch code the caller manages (blank for no branch, all-branch IT only). With save false nothing is written (the dry run). With save true every row is added in one step when no row has a problem, and none otherwise; the import is audited once with its row count.
+         */
+        readonly post: operations["importAssets"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/asset-requests": {
         readonly parameters: {
             readonly query?: never;
@@ -10663,6 +10683,27 @@ export type components = {
             readonly data: readonly components["schemas"]["Asset"][];
             readonly withinDays: number;
         };
+        readonly AssetImport: {
+            /** @description UTF-8 CSV with a header row naming the columns tag, category, name, serial_number, purchase_date, purchase_value, vendor, warranty_end, refresh_on, branch_code, status and notes in any order; tag, category and name are required. Up to 1,000 rows. */
+            readonly csv: string;
+            /** @description False checks only (the dry run); true saves every row, but only when no row has a problem. */
+            readonly save: boolean;
+        };
+        readonly AssetImportProblem: {
+            /** @description The column at fault; null for a problem with the whole row or file. */
+            readonly column: string | null;
+            /** @description The file's line, the header being line 1. */
+            readonly line: number;
+            readonly message: string;
+        };
+        readonly AssetImportResult: {
+            /** @description Devices added; 0 on a dry run or when any row has a problem. */
+            readonly created: number;
+            /** @description Every problem, by line; none means the file can be saved. */
+            readonly problems: readonly components["schemas"]["AssetImportProblem"][];
+            /** @description Data rows read. */
+            readonly rows: number;
+        };
         readonly AssetMaintenance: {
             /** @description Rupees, exact decimal as a string. */
             readonly cost: string | null;
@@ -20383,6 +20424,55 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly importAssets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "csv": "tag,category,name,purchase_date,branch_code\nLAP-0042,laptop,Lenovo ThinkPad T14 Gen 4,2025-04-01,HQ\n",
+                 *       "save": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetImport"];
+            };
+        };
+        readonly responses: {
+            /** @description Checked, and saved when asked and no row has a problem. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rows": 2,
+                     *       "problems": [
+                     *         {
+                     *           "line": 3,
+                     *           "column": "tag",
+                     *           "message": "Another row already has this tag."
+                     *         }
+                     *       ],
+                     *       "created": 0
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetImportResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

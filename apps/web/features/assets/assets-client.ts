@@ -80,10 +80,14 @@ export type AssetQuery = {
   q?: string;
   cursor?: string;
 };
-export const listAssets = async (api: ApiClient, q: AssetQuery = {}) =>
+export const listAssets = async (
+  api: ApiClient,
+  q: AssetQuery = {},
+  limit = 25, // the label sheet (Z-37d) asks for 100, the most a page holds
+) =>
   page<Asset>(
     await call(() =>
-      api.GET("/assets", { params: { query: { limit: 25, ...q } } }),
+      api.GET("/assets", { params: { query: { limit, ...q } } }),
     ),
   );
 export const getAsset = (api: ApiClient, assetId: string) =>
@@ -134,6 +138,11 @@ export const transferAsset = (
       params: { path: { assetId } },
       body,
     }),
+  );
+// The asset import (Z-37d, D-27 (9), D-37): checked row by row; saved whole or not at all.
+export const importAssets = (api: ApiClient, csv: string, save: boolean) =>
+  call<Schemas["AssetImportResult"]>(() =>
+    api.POST("/asset-imports", { body: { csv, save } }),
   );
 // The maintenance log and the due report (Z-37c, D-27 (7), (8)).
 export const recordMaintenance = (

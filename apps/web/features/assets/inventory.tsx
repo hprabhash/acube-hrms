@@ -12,7 +12,9 @@ import {
   CircleAlert,
   PencilLine,
   Plus,
+  QrCode as QrCodeIcon,
   Search,
+  Upload,
 } from "lucide-react";
 import {
   Busy,
@@ -160,6 +162,17 @@ export function AssetInventory({
               <CalendarClock aria-hidden="true" className="size-4" />
               Due dates
             </a>
+            {/* Z-37d (D-27 (9), (10)): labels for anyone with asset access; the import for IT. */}
+            <a href="/assets/labels" className={buttonClass}>
+              <QrCodeIcon aria-hidden="true" className="size-4" />
+              Labels
+            </a>
+            {canManage && (
+              <a href="/assets/import" className={buttonClass}>
+                <Upload aria-hidden="true" className="size-4" />
+                Import
+              </a>
+            )}
             {canManage && (
               <button
                 type="button"

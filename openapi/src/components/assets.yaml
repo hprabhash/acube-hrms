@@ -591,3 +591,48 @@ AssetDueList:
         $ref: "#/Asset"
     withinDays:
       type: integer
+# The asset import (Z-37d; owner decisions D-27 (9) and D-37): a CSV file, checked row by row
+# before anything is saved; all rows are saved or none.
+AssetImport:
+  type: object
+  additionalProperties: false
+  required: [csv, save]
+  properties:
+    csv:
+      type: string
+      minLength: 1
+      maxLength: 900000
+      description: >-
+        UTF-8 CSV with a header row naming the columns tag, category, name, serial_number,
+        purchase_date, purchase_value, vendor, warranty_end, refresh_on, branch_code, status and
+        notes in any order; tag, category and name are required. Up to 1,000 rows.
+    save:
+      type: boolean
+      description: False checks only (the dry run); true saves every row, but only when no row has a problem.
+AssetImportProblem:
+  type: object
+  required: [line, column, message]
+  properties:
+    line:
+      type: integer
+      description: The file's line, the header being line 1.
+    column:
+      type: [string, "null"]
+      description: The column at fault; null for a problem with the whole row or file.
+    message:
+      type: string
+AssetImportResult:
+  type: object
+  required: [rows, problems, created]
+  properties:
+    rows:
+      type: integer
+      description: Data rows read.
+    problems:
+      type: array
+      description: Every problem, by line; none means the file can be saved.
+      items:
+        $ref: "#/AssetImportProblem"
+    created:
+      type: integer
+      description: Devices added; 0 on a dry run or when any row has a problem.

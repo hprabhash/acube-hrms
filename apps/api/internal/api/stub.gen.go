@@ -108,6 +108,10 @@ func (Unserved) ListAssetDueDates(context.Context, ListAssetDueDatesRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ImportAssets(context.Context, ImportAssetsRequestObject) (ImportAssetsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAssetRequests(context.Context, ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

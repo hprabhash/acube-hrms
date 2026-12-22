@@ -6760,6 +6760,37 @@ type AssetDueList struct {
 	WithinDays int     `json:"withinDays"`
 }
 
+// AssetImport defines model for AssetImport.
+type AssetImport struct {
+	// Csv UTF-8 CSV with a header row naming the columns tag, category, name, serial_number, purchase_date, purchase_value, vendor, warranty_end, refresh_on, branch_code, status and notes in any order; tag, category and name are required. Up to 1,000 rows.
+	Csv string `json:"csv"`
+
+	// Save False checks only (the dry run); true saves every row, but only when no row has a problem.
+	Save bool `json:"save"`
+}
+
+// AssetImportProblem defines model for AssetImportProblem.
+type AssetImportProblem struct {
+	// Column The column at fault; null for a problem with the whole row or file.
+	Column *string `json:"column"`
+
+	// Line The file's line, the header being line 1.
+	Line    int    `json:"line"`
+	Message string `json:"message"`
+}
+
+// AssetImportResult defines model for AssetImportResult.
+type AssetImportResult struct {
+	// Created Devices added; 0 on a dry run or when any row has a problem.
+	Created int `json:"created"`
+
+	// Problems Every problem, by line; none means the file can be saved.
+	Problems []AssetImportProblem `json:"problems"`
+
+	// Rows Data rows read.
+	Rows int `json:"rows"`
+}
+
 // AssetMaintenance defines model for AssetMaintenance.
 type AssetMaintenance struct {
 	// Cost Rupees, exact decimal as a string.
@@ -18876,6 +18907,9 @@ type DecideApprovalsInBulkJSONRequestBody = ApprovalBulkDecision
 // DecideApprovalStepJSONRequestBody defines body for DecideApprovalStep for application/json ContentType.
 type DecideApprovalStepJSONRequestBody = ApprovalDecision
 
+// ImportAssetsJSONRequestBody defines body for ImportAssets for application/json ContentType.
+type ImportAssetsJSONRequestBody = AssetImport
+
 // AdvanceAssetRequestJSONRequestBody defines body for AdvanceAssetRequest for application/json ContentType.
 type AdvanceAssetRequestJSONRequestBody = AssetRequestAdvance
 
@@ -20036,6 +20070,9 @@ type ServerInterface interface {
 	// ListAssetDueDates Warranty and refresh due report
 	// (GET /asset-due-dates)
 	ListAssetDueDates(w http.ResponseWriter, r *http.Request, params ListAssetDueDatesParams)
+	// ImportAssets Import devices from a CSV file
+	// (POST /asset-imports)
+	ImportAssets(w http.ResponseWriter, r *http.Request)
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams)
@@ -21796,6 +21833,12 @@ func (_ Unimplemented) DecideApprovalStep(w http.ResponseWriter, r *http.Request
 // ListAssetDueDates Warranty and refresh due report
 // (GET /asset-due-dates)
 func (_ Unimplemented) ListAssetDueDates(w http.ResponseWriter, r *http.Request, params ListAssetDueDatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ImportAssets Import devices from a CSV file
+// (POST /asset-imports)
+func (_ Unimplemented) ImportAssets(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25780,6 +25823,20 @@ func (siw *ServerInterfaceWrapper) ListAssetDueDates(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAssetDueDates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportAssets operation middleware
+func (siw *ServerInterfaceWrapper) ImportAssets(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportAssets(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44430,6 +44487,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/asset-due-dates", wrapper.ListAssetDueDates)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/asset-imports", wrapper.ImportAssets)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/licences", wrapper.ListLicences)
 	})
 	r.Group(func(r chi.Router) {
@@ -50132,6 +50192,198 @@ type ListAssetDueDatesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAssetDueDatesdefaultApplicationProblemPlusJSONResponse) VisitListAssetDueDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAssetsRequestObject struct {
+	Body *ImportAssetsJSONRequestBody
+}
+
+type ImportAssetsResponseObject interface {
+	VisitImportAssetsResponse(w http.ResponseWriter) error
+}
+
+type ImportAssets200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ImportAssets200JSONResponse struct {
+	Body    AssetImportResult
+	Headers ImportAssets200ResponseHeaders
+}
+
+func (response ImportAssets200JSONResponse) VisitImportAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAssets401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportAssets401ApplicationProblemPlusJSONResponse) VisitImportAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAssets403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ImportAssets403ApplicationProblemPlusJSONResponse) VisitImportAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAssets422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ImportAssets422ApplicationProblemPlusJSONResponse) VisitImportAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAssets429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ImportAssets429ApplicationProblemPlusJSONResponse) VisitImportAssetsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportAssetsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ImportAssetsdefaultApplicationProblemPlusJSONResponse) VisitImportAssetsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -162287,6 +162539,9 @@ type StrictServerInterface interface {
 	// ListAssetDueDates Warranty and refresh due report
 	// (GET /asset-due-dates)
 	ListAssetDueDates(ctx context.Context, request ListAssetDueDatesRequestObject) (ListAssetDueDatesResponseObject, error)
+	// ImportAssets Import devices from a CSV file
+	// (POST /asset-imports)
+	ImportAssets(ctx context.Context, request ImportAssetsRequestObject) (ImportAssetsResponseObject, error)
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(ctx context.Context, request ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error)
@@ -164655,6 +164910,37 @@ func (sh *strictHandler) ListAssetDueDates(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAssetDueDatesResponseObject); ok {
 		if err := validResponse.VisitListAssetDueDatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportAssets operation middleware
+func (sh *strictHandler) ImportAssets(w http.ResponseWriter, r *http.Request) {
+	var request ImportAssetsRequestObject
+
+	var body ImportAssetsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportAssets(ctx, request.(ImportAssetsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportAssets")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportAssetsResponseObject); ok {
+		if err := validResponse.VisitImportAssetsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

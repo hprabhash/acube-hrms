@@ -170,3 +170,27 @@ test("maintenance log and due dates", async ({ page }, info) => {
     fullPage: true,
   });
 });
+
+// Z-37d (D-27 (9), (10)): the import page and a sheet of labels with QR codes. The import's
+// checks and saving run against the real API (TestAssetImport); this mock answers reads only.
+test("asset import and labels", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/assets/labels");
+  const main = page.getByRole("main");
+  const sheet = main.getByRole("list", { name: "Labels" });
+  await expect(sheet.getByRole("img", { name: "QR code for LAP-0101" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("button", { name: /^Print \d+ labels$/ })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-labels.png`,
+    fullPage: true,
+  });
+  await page.goto("/assets/import");
+  await expect(main.getByRole("link", { name: "Download the template" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByLabel("CSV file")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-import.png`,
+  });
+});

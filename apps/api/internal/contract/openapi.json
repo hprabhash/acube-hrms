@@ -48968,6 +48968,90 @@
     }
    }
   },
+  "/asset-imports": {
+   "post": {
+    "operationId": "importAssets",
+    "tags": [
+     "Assets"
+    ],
+    "summary": "Import devices from a CSV file",
+    "description": "Checks every row with the same rules as adding a device (Z-37d; D-27 (9), D-37): the tag's form and that no device of the company or another row has it, the category, dates, value, status, and a branch code the caller manages (blank for no branch, all-branch IT only). With save false nothing is written (the dry run). With save true every row is added in one step when no row has a problem, and none otherwise; the import is audited once with its row count.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "assets.manage",
+     "scopes": [
+      "all",
+      "branch"
+     ],
+     "resourceCheck": "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "asset.imported",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AssetImport"
+       },
+       "example": {
+        "csv": "tag,category,name,purchase_date,branch_code\nLAP-0042,laptop,Lenovo ThinkPad T14 Gen 4,2025-04-01,HQ\n",
+        "save": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Checked, and saved when asked and no row has a problem.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetImportResult"
+        },
+        "example": {
+         "rows": 2,
+         "problems": [
+          {
+           "line": 3,
+           "column": "tag",
+           "message": "Another row already has this tag."
+          }
+         ],
+         "created": 0
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/licences": {
    "get": {
     "operationId": "listLicences",
@@ -84459,6 +84543,75 @@
      },
      "withinDays": {
       "type": "integer"
+     }
+    }
+   },
+   "AssetImport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "csv",
+     "save"
+    ],
+    "properties": {
+     "csv": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 900000,
+      "description": "UTF-8 CSV with a header row naming the columns tag, category, name, serial_number, purchase_date, purchase_value, vendor, warranty_end, refresh_on, branch_code, status and notes in any order; tag, category and name are required. Up to 1,000 rows."
+     },
+     "save": {
+      "type": "boolean",
+      "description": "False checks only (the dry run); true saves every row, but only when no row has a problem."
+     }
+    }
+   },
+   "AssetImportProblem": {
+    "type": "object",
+    "required": [
+     "line",
+     "column",
+     "message"
+    ],
+    "properties": {
+     "line": {
+      "type": "integer",
+      "description": "The file's line, the header being line 1."
+     },
+     "column": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The column at fault; null for a problem with the whole row or file."
+     },
+     "message": {
+      "type": "string"
+     }
+    }
+   },
+   "AssetImportResult": {
+    "type": "object",
+    "required": [
+     "rows",
+     "problems",
+     "created"
+    ],
+    "properties": {
+     "rows": {
+      "type": "integer",
+      "description": "Data rows read."
+     },
+     "problems": {
+      "type": "array",
+      "description": "Every problem, by line; none means the file can be saved.",
+      "items": {
+       "$ref": "#/components/schemas/AssetImportProblem"
+      }
+     },
+     "created": {
+      "type": "integer",
+      "description": "Devices added; 0 on a dry run or when any row has a problem."
      }
     }
    },

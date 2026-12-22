@@ -27,3 +27,4 @@ func (x problem) VisitReleaseLicenceSeatResponse(w http.ResponseWriter) error   
 func (x problem) VisitListMyLicencesResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListAssetDueDatesResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitImportAssetsResponse(w http.ResponseWriter) error           { return x.Write(w) }
