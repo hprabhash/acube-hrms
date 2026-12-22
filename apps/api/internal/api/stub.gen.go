@@ -696,11 +696,19 @@ func (Unserved) CloseAppraisalCycle(context.Context, CloseAppraisalCycleRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) AddAppraisalPerson(context.Context, AddAppraisalPersonRequestObject) (AddAppraisalPersonResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetHrAppraisal(context.Context, GetHrAppraisalRequestObject) (GetHrAppraisalResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
 func (Unserved) ChangeAppraiser(context.Context, ChangeAppraiserRequestObject) (ChangeAppraiserResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemoveAppraisalPerson(context.Context, RemoveAppraisalPersonRequestObject) (RemoveAppraisalPersonResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -48,6 +48,11 @@ export const signOff = (api: ApiClient, appraisalId: string) =>
   call<Appraisal>(() => api.POST("/hr/appraisals/{appraisalId}/sign-off", { params: one(appraisalId) }));
 export const changeAppraiser = (api: ApiClient, appraisalId: string, appraiserEmployeeId: string) =>
   call<AppraisalRow>(() => api.PUT("/hr/appraisals/{appraisalId}/appraiser", { params: one(appraisalId), body: { appraiserEmployeeId } }));
+// Z-39a (D-31 (3), (7)): add someone (or add them back) and take someone out, each with a reason.
+export const addPerson = (api: ApiClient, cycleId: string, employeeId: string, reason: string) =>
+  call<AppraisalRow>(() => api.POST("/hr/appraisal-cycles/{cycleId}/people", { params: cyc(cycleId), body: { employeeId, reason } }));
+export const removePerson = (api: ApiClient, appraisalId: string, reason: string) =>
+  call<AppraisalRow>(() => api.POST("/hr/appraisals/{appraisalId}/remove", { params: one(appraisalId), body: { reason } }));
 export const getSettings = (api: ApiClient) => call<AppraisalSettings>(() => api.GET("/appraisal-settings"));
 export const saveSettings = (api: ApiClient, body: AppraisalSettingsPut, etag: string) =>
   call<AppraisalSettings>(() => api.PUT("/appraisal-settings", { params: { header: { "If-Match": etag } }, body }));
@@ -132,6 +137,20 @@ export function daysError(v: string): string | undefined {
   return /^\d{1,2}$/.test(v.trim()) && n >= 1 && n <= 90 ? undefined : "Choose 1 to 90 days.";
 }
 
+/** Why a reason is refused (Z-39a), as the API checks it. */
+export function reasonError(text: string): string | undefined {
+  const t = text.trim();
+  if (!t) return "Give a reason.";
+  if ([...t].length > 500) return "Keep the reason to 500 characters.";
+  return undefined;
+}
+
+/** The minimum service in days, 0 to 365 (D-31 (1)). */
+export function minServiceError(v: string): string | undefined {
+  const n = Number(v);
+  return /^\d{1,3}$/.test(v.trim()) && n >= 0 && n <= 365 ? undefined : "Choose 0 to 365 days.";
+}
+
 /** Messages for the API's refusals on these pages. */
 export const CONFLICTS: Record<string, string> = {
   cycle_open: "Close the open appraisal cycle before opening another.",
@@ -145,4 +164,8 @@ export const CONFLICTS: Record<string, string> = {
   own_appraisal: "Another HR person handles your own appraisal.",
   own_rating: "Another HR person signs off an appraisal you rated.",
   setting_locked: "An org admin has locked the appraisals settings.",
+  already_included: "This person is already in the cycle.",
+  already_removed: "This person is already out of the cycle.",
+  signed_off: "A signed-off appraisal stays in the cycle.",
+  removed: "This person is out of the cycle: add them back first.",
 };

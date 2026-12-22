@@ -1778,3 +1778,12 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Effective date.** app.policy_version_in_force is an invoker, so row security still applies; the API uses it only when the newest version is dated ahead.
 - **Changed test.** TestPoliciesPublishAcknowledgeAndRemind expected version 2, effective 1 Jan 2027, as current; it now reads version 1 in force and version 2 upcoming, with a comment. The web fixtures gained the required audience, with comments.
 - **Accepted.** Membership is read at the time, not frozen as names (IMP-327). A choice whose branch, department or role is later removed still names it; the people in it are whoever holds it then.
+
+## Z-39a: appraisal eligibility (IMP-328), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Telling hand adds apart.** The cycle's opening and the worker insert with a stage; the application has no privilege on stage, so an insert without one is HR adding someone. The guard then requires the caller to be HR covering the employee, not themselves, with a reason, into an open cycle; RLS adds the same covering check. A first version keyed this on "a user is bound", which refused the cycle's own opening (run by HR); db test 217 caught it.
+- **Changed functions.** 00199 replaces app.appraisal_guard, app.appraisal_cycle_open and app.appraisal_cycle_guard (all 00088). Their Down bodies are copied from 00088 by script; the migration round-trips.
+- **Removed appraisals** are refused every change except adding back, by the database as well as the API (404 to the employee and appraiser, 409 removed to HR's sign-off and appraiser change).
+- **Changed tests.** db test 112's pinned audit actions gained the two new actions; the Go settings bodies and the web settings fixture and PUT expectation gained the minimum service; each with a comment.
+- **Accepted.** Probation and notice are read as of now, not as of the period. The run uses one Indian date for every company, as the other daily jobs do.

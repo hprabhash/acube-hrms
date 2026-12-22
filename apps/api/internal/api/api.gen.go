@@ -6336,14 +6336,17 @@ type Appraisal struct {
 	CanSignOff bool `json:"canSignOff"`
 
 	// Cycle A yearly appraisal cycle with its dates and the scale it copied from the settings when it opened.
-	Cycle           AppraisalCycle     `json:"cycle"`
-	Employee        AppraisalPerson    `json:"employee"`
-	Id              openapi_types.UUID `json:"id"`
-	Rating          *AppraisalRating   `json:"rating"`
-	SelfReview      *string            `json:"selfReview"`
-	SelfSubmittedAt *time.Time         `json:"selfSubmittedAt"`
-	SignedOffAt     *time.Time         `json:"signedOffAt"`
-	SignedOffBy     *string            `json:"signedOffBy"`
+	Cycle    AppraisalCycle     `json:"cycle"`
+	Employee AppraisalPerson    `json:"employee"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// OnProbation The employee is on probation now (Z-39a, D-31 (2)); shown as a badge.
+	OnProbation     bool             `json:"onProbation"`
+	Rating          *AppraisalRating `json:"rating"`
+	SelfReview      *string          `json:"selfReview"`
+	SelfSubmittedAt *time.Time       `json:"selfSubmittedAt"`
+	SignedOffAt     *time.Time       `json:"signedOffAt"`
+	SignedOffBy     *string          `json:"signedOffBy"`
 
 	// Stage Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its due date passed.
 	Stage AppraisalStage `json:"stage"`
@@ -6356,8 +6359,11 @@ type AppraisalCycle struct {
 
 	// ManagerReviewDue When ratings are due (a later rating is still taken).
 	ManagerReviewDue openapi_types.Date `json:"managerReviewDue"`
-	OpenedAt         time.Time          `json:"openedAt"`
-	PeriodEnd        openapi_types.Date `json:"periodEnd"`
+
+	// MinServiceDays The service a person needed by the end of the period to be included, copied from the settings when the cycle opened (Z-39a, D-31 (1)); 0 for cycles opened before it.
+	MinServiceDays int                `json:"minServiceDays"`
+	OpenedAt       time.Time          `json:"openedAt"`
+	PeriodEnd      openapi_types.Date `json:"periodEnd"`
 
 	// PeriodStart The first day of the period assessed.
 	PeriodStart openapi_types.Date `json:"periodStart"`
@@ -6443,6 +6449,12 @@ type AppraisalPerson struct {
 	Name         string             `json:"name"`
 }
 
+// AppraisalPersonInput Add someone to the open cycle by hand, or add them back after a removal (Z-39a, D-31 (3), (7)): an employee in post whom the caller covers, never themselves, with a reason of 1 to 500 characters (422 /reason). Already in the cycle: 409 already_included.
+type AppraisalPersonInput struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Reason     string             `json:"reason"`
+}
+
 // AppraisalRating The appraiser's rating; shown to the employee only after HR signs off.
 type AppraisalRating struct {
 	Comments string `json:"comments"`
@@ -6464,18 +6476,47 @@ type AppraisalRatingInput struct {
 	Rating int `json:"rating"`
 }
 
-// AppraisalRow One appraisal in HR's list of a cycle; no review, no rating.
+// AppraisalRemoval defines model for AppraisalRemoval.
+type AppraisalRemoval struct {
+	At time.Time `json:"at"`
+
+	// By Who removed the person.
+	By     *string `json:"by"`
+	Reason string  `json:"reason"`
+}
+
+// AppraisalRemovalInput defines model for AppraisalRemovalInput.
+type AppraisalRemovalInput struct {
+	// Reason Why the person leaves the cycle (422 /reason).
+	Reason string `json:"reason"`
+}
+
+// AppraisalRow One appraisal in HR's list of a cycle; no review, no rating. People HR removed stay listed with the reason (Z-39a).
 type AppraisalRow struct {
-	Appraiser *AppraisalPerson `json:"appraiser"`
+	// AddedReason Why HR added the person by hand, or added them back (D-31 (7)); null when the cycle or a joiner's run added them.
+	AddedReason *string          `json:"addedReason"`
+	Appraiser   *AppraisalPerson `json:"appraiser"`
 
 	// AppraiserCannotSignIn HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167).
-	AppraiserCannotSignIn bool               `json:"appraiserCannotSignIn"`
-	CanChangeAppraiser    bool               `json:"canChangeAppraiser"`
-	CanSignOff            bool               `json:"canSignOff"`
-	Employee              AppraisalPerson    `json:"employee"`
-	Id                    openapi_types.UUID `json:"id"`
-	SelfSubmittedAt       *time.Time         `json:"selfSubmittedAt"`
-	SignedOffAt           *time.Time         `json:"signedOffAt"`
+	AppraiserCannotSignIn bool `json:"appraiserCannotSignIn"`
+	CanChangeAppraiser    bool `json:"canChangeAppraiser"`
+
+	// CanRemove The caller is HR covering the employee (not their own), the cycle is open and the appraisal is not signed off; when removed, the caller may add the person back instead.
+	CanRemove  bool               `json:"canRemove"`
+	CanSignOff bool               `json:"canSignOff"`
+	Employee   AppraisalPerson    `json:"employee"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// OnNotice The employee is serving notice now (D-31 (3)).
+	OnNotice bool `json:"onNotice"`
+
+	// OnProbation The employee is on probation now (D-31 (2)).
+	OnProbation bool `json:"onProbation"`
+
+	// Removed Set when HR took the person out of the cycle; the appraisal is kept.
+	Removed         *AppraisalRemoval `json:"removed"`
+	SelfSubmittedAt *time.Time        `json:"selfSubmittedAt"`
+	SignedOffAt     *time.Time        `json:"signedOffAt"`
 
 	// Stage Where the appraisal is: waiting for the employee's self-review, for the appraiser's rating, for HR's sign-off, or signed off. In that order; without a self-review when the cycle asks for none or its due date passed.
 	Stage AppraisalStage `json:"stage"`
@@ -6485,6 +6526,9 @@ type AppraisalRow struct {
 type AppraisalSettings struct {
 	// ManagerReviewDays The days after that to the manager review due date, as suggested.
 	ManagerReviewDays int `json:"managerReviewDays"`
+
+	// MinServiceDays The service a person needs by the end of the period to be included in a cycle (90 by default, owner decision D-31 (1)); a cycle copies it when it opens.
+	MinServiceDays int `json:"minServiceDays"`
 
 	// RatingLabels The rating scale; label i is rating i.
 	RatingLabels []string `json:"ratingLabels"`
@@ -6501,6 +6545,7 @@ type AppraisalSettings struct {
 // AppraisalSettingsPut defines model for AppraisalSettingsPut.
 type AppraisalSettingsPut struct {
 	ManagerReviewDays int `json:"managerReviewDays"`
+	MinServiceDays    int `json:"minServiceDays"`
 
 	// RatingLabels 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels).
 	RatingLabels      []string `json:"ratingLabels"`
@@ -19244,8 +19289,14 @@ type OpenAppraisalCycleJSONRequestBody = AppraisalCycleInput
 // UpdateAppraisalCycleJSONRequestBody defines body for UpdateAppraisalCycle for application/json ContentType.
 type UpdateAppraisalCycleJSONRequestBody = AppraisalCycleUpdate
 
+// AddAppraisalPersonJSONRequestBody defines body for AddAppraisalPerson for application/json ContentType.
+type AddAppraisalPersonJSONRequestBody = AppraisalPersonInput
+
 // ChangeAppraiserJSONRequestBody defines body for ChangeAppraiser for application/json ContentType.
 type ChangeAppraiserJSONRequestBody = AppraiserInput
+
+// RemoveAppraisalPersonJSONRequestBody defines body for RemoveAppraisalPerson for application/json ContentType.
+type RemoveAppraisalPersonJSONRequestBody = AppraisalRemovalInput
 
 // CreateErasureRequestJSONRequestBody defines body for CreateErasureRequest for application/json ContentType.
 type CreateErasureRequestJSONRequestBody = ErasureRequestInput
@@ -20641,12 +20692,18 @@ type ServerInterface interface {
 	// CloseAppraisalCycle Close a cycle
 	// (POST /hr/appraisal-cycles/{cycleId}/close)
 	CloseAppraisalCycle(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID, params CloseAppraisalCycleParams)
+	// AddAppraisalPerson Add someone to the open cycle, or add them back
+	// (POST /hr/appraisal-cycles/{cycleId}/people)
+	AddAppraisalPerson(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID)
 	// GetHrAppraisal An appraisal (HR)
 	// (GET /hr/appraisals/{appraisalId})
 	GetHrAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
 	// ChangeAppraiser Change the appraiser
 	// (PUT /hr/appraisals/{appraisalId}/appraiser)
 	ChangeAppraiser(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
+	// RemoveAppraisalPerson Take someone out of the open cycle
+	// (POST /hr/appraisals/{appraisalId}/remove)
+	RemoveAppraisalPerson(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
 	// SignOffAppraisal Sign an appraisal off
 	// (POST /hr/appraisals/{appraisalId}/sign-off)
 	SignOffAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID)
@@ -22854,6 +22911,12 @@ func (_ Unimplemented) CloseAppraisalCycle(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AddAppraisalPerson Add someone to the open cycle, or add them back
+// (POST /hr/appraisal-cycles/{cycleId}/people)
+func (_ Unimplemented) AddAppraisalPerson(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetHrAppraisal An appraisal (HR)
 // (GET /hr/appraisals/{appraisalId})
 func (_ Unimplemented) GetHrAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
@@ -22863,6 +22926,12 @@ func (_ Unimplemented) GetHrAppraisal(w http.ResponseWriter, r *http.Request, ap
 // ChangeAppraiser Change the appraiser
 // (PUT /hr/appraisals/{appraisalId}/appraiser)
 func (_ Unimplemented) ChangeAppraiser(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemoveAppraisalPerson Take someone out of the open cycle
+// (POST /hr/appraisals/{appraisalId}/remove)
+func (_ Unimplemented) RemoveAppraisalPerson(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -31210,6 +31279,32 @@ func (siw *ServerInterfaceWrapper) CloseAppraisalCycle(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// AddAppraisalPerson operation middleware
+func (siw *ServerInterfaceWrapper) AddAppraisalPerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cycleId" -------------
+	var cycleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cycleId", chi.URLParam(r, "cycleId"), &cycleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cycleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddAppraisalPerson(w, r, cycleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetHrAppraisal operation middleware
 func (siw *ServerInterfaceWrapper) GetHrAppraisal(w http.ResponseWriter, r *http.Request) {
 
@@ -31253,6 +31348,32 @@ func (siw *ServerInterfaceWrapper) ChangeAppraiser(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeAppraiser(w, r, appraisalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemoveAppraisalPerson operation middleware
+func (siw *ServerInterfaceWrapper) RemoveAppraisalPerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "appraisalId" -------------
+	var appraisalId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "appraisalId", chi.URLParam(r, "appraisalId"), &appraisalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appraisalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveAppraisalPerson(w, r, appraisalId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44277,6 +44398,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/close", wrapper.CloseAppraisalCycle)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/appraisal-cycles/{cycleId}/people", wrapper.AddAppraisalPerson)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/appraisals/{appraisalId}/remove", wrapper.RemoveAppraisalPerson)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/hr/appraisals/{appraisalId}", wrapper.GetHrAppraisal)
@@ -82061,6 +82188,249 @@ func (response CloseAppraisalCycledefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type AddAppraisalPersonRequestObject struct {
+	CycleId openapi_types.UUID `json:"cycleId"`
+	Body    *AddAppraisalPersonJSONRequestBody
+}
+
+type AddAppraisalPersonResponseObject interface {
+	VisitAddAppraisalPersonResponse(w http.ResponseWriter) error
+}
+
+type AddAppraisalPerson200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type AddAppraisalPerson200JSONResponse struct {
+	Body    AppraisalRow
+	Headers AddAppraisalPerson200ResponseHeaders
+}
+
+func (response AddAppraisalPerson200JSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPerson401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AddAppraisalPerson401ApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPerson403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AddAppraisalPerson403ApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPerson404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AddAppraisalPerson404ApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPerson409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AddAppraisalPerson409ApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPerson422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AddAppraisalPerson422ApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPerson429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AddAppraisalPerson429ApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddAppraisalPersondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AddAppraisalPersondefaultApplicationProblemPlusJSONResponse) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetHrAppraisalRequestObject struct {
 	AppraisalId openapi_types.UUID `json:"appraisalId"`
 }
@@ -82476,6 +82846,249 @@ type ChangeAppraiserdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ChangeAppraiserdefaultApplicationProblemPlusJSONResponse) VisitChangeAppraiserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPersonRequestObject struct {
+	AppraisalId openapi_types.UUID `json:"appraisalId"`
+	Body        *RemoveAppraisalPersonJSONRequestBody
+}
+
+type RemoveAppraisalPersonResponseObject interface {
+	VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error
+}
+
+type RemoveAppraisalPerson200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemoveAppraisalPerson200JSONResponse struct {
+	Body    AppraisalRow
+	Headers RemoveAppraisalPerson200ResponseHeaders
+}
+
+func (response RemoveAppraisalPerson200JSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPerson401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAppraisalPerson401ApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPerson403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAppraisalPerson403ApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPerson404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAppraisalPerson404ApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPerson409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAppraisalPerson409ApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPerson422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAppraisalPerson422ApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPerson429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveAppraisalPerson429ApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveAppraisalPersondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemoveAppraisalPersondefaultApplicationProblemPlusJSONResponse) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -163469,12 +164082,18 @@ type StrictServerInterface interface {
 	// CloseAppraisalCycle Close a cycle
 	// (POST /hr/appraisal-cycles/{cycleId}/close)
 	CloseAppraisalCycle(ctx context.Context, request CloseAppraisalCycleRequestObject) (CloseAppraisalCycleResponseObject, error)
+	// AddAppraisalPerson Add someone to the open cycle, or add them back
+	// (POST /hr/appraisal-cycles/{cycleId}/people)
+	AddAppraisalPerson(ctx context.Context, request AddAppraisalPersonRequestObject) (AddAppraisalPersonResponseObject, error)
 	// GetHrAppraisal An appraisal (HR)
 	// (GET /hr/appraisals/{appraisalId})
 	GetHrAppraisal(ctx context.Context, request GetHrAppraisalRequestObject) (GetHrAppraisalResponseObject, error)
 	// ChangeAppraiser Change the appraiser
 	// (PUT /hr/appraisals/{appraisalId}/appraiser)
 	ChangeAppraiser(ctx context.Context, request ChangeAppraiserRequestObject) (ChangeAppraiserResponseObject, error)
+	// RemoveAppraisalPerson Take someone out of the open cycle
+	// (POST /hr/appraisals/{appraisalId}/remove)
+	RemoveAppraisalPerson(ctx context.Context, request RemoveAppraisalPersonRequestObject) (RemoveAppraisalPersonResponseObject, error)
 	// SignOffAppraisal Sign an appraisal off
 	// (POST /hr/appraisals/{appraisalId}/sign-off)
 	SignOffAppraisal(ctx context.Context, request SignOffAppraisalRequestObject) (SignOffAppraisalResponseObject, error)
@@ -169709,6 +170328,39 @@ func (sh *strictHandler) CloseAppraisalCycle(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// AddAppraisalPerson operation middleware
+func (sh *strictHandler) AddAppraisalPerson(w http.ResponseWriter, r *http.Request, cycleId openapi_types.UUID) {
+	var request AddAppraisalPersonRequestObject
+
+	request.CycleId = cycleId
+
+	var body AddAppraisalPersonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AddAppraisalPerson(ctx, request.(AddAppraisalPersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddAppraisalPerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddAppraisalPersonResponseObject); ok {
+		if err := validResponse.VisitAddAppraisalPersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetHrAppraisal operation middleware
 func (sh *strictHandler) GetHrAppraisal(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
 	var request GetHrAppraisalRequestObject
@@ -169761,6 +170413,39 @@ func (sh *strictHandler) ChangeAppraiser(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeAppraiserResponseObject); ok {
 		if err := validResponse.VisitChangeAppraiserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemoveAppraisalPerson operation middleware
+func (sh *strictHandler) RemoveAppraisalPerson(w http.ResponseWriter, r *http.Request, appraisalId openapi_types.UUID) {
+	var request RemoveAppraisalPersonRequestObject
+
+	request.AppraisalId = appraisalId
+
+	var body RemoveAppraisalPersonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemoveAppraisalPerson(ctx, request.(RemoveAppraisalPersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemoveAppraisalPerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemoveAppraisalPersonResponseObject); ok {
+		if err := validResponse.VisitRemoveAppraisalPersonResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

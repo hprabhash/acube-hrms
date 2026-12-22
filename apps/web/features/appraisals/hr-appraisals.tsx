@@ -30,6 +30,7 @@ import { listPolicySettings } from "@/features/policy-settings/policy-settings-c
 import { dayLabel, lockLine } from "@/features/policy-settings/policy-settings-logic";
 import {
   addDays,
+  addPerson,
   changeAppraiser,
   closeCycle,
   cycleDateErrors,
@@ -38,6 +39,8 @@ import {
   getSettings,
   listCycles,
   openCycle,
+  reasonError,
+  removePerson,
   signOff,
   stagePill,
   updateCycle,
@@ -383,12 +386,82 @@ function AppraisalDialog({
   );
 }
 
+/** Z-39a (D-31 (3), (7)): add someone to the cycle (or add them back), or take them out, with a reason. */
+function PersonDialog({
+  api,
+  cycleId,
+  mode,
+  row,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  cycleId: string;
+  mode: "add" | "back" | "remove";
+  row?: AppraisalRow;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [person, setPerson] = useState(row?.employee.employeeId ?? "");
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<{ person?: string; reason?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = row?.employee.name ?? "";
+
+  async function submit() {
+    const e = { person: person ? undefined : "Choose the person.", reason: reasonError(reason) };
+    setErrors(e);
+    setProblem(null);
+    if (e.person || e.reason) return;
+    setBusy(true);
+    const r = mode === "remove" ? await removePerson(api, row!.id, reason.trim()) : await addPerson(api, cycleId, person, reason.trim());
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") return setErrors(r.fields.employeeId ? { person: "Choose someone in post." } : { reason: "Give a new reason of 1 to 500 characters." });
+    if (r.kind !== "ok") return setProblem(refusal(r));
+    onDone(
+      mode === "remove"
+        ? `${name} is out of the cycle. Their appraisal is kept.`
+        : mode === "back"
+          ? `${name} is in the cycle again.`
+          : `${r.data.employee.name} is in the cycle${r.data.appraiser ? `, appraised by ${r.data.appraiser.name}` : ". Name an appraiser"}.`,
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && !busy && onClose()}
+      title={mode === "remove" ? `Take ${name} out of the cycle?` : mode === "back" ? `Add ${name} back?` : "Add someone to the cycle"}
+      description={
+        mode === "remove"
+          ? "Their appraisal is kept with your reason; they and their appraiser no longer see it. You can add them back while the cycle is open."
+          : mode === "back"
+            ? "Their appraisal carries on where it stopped."
+            : "For someone the cycle left out, such as a person serving notice or below the minimum service. Their reporting manager appraises them."
+      }
+      submitLabel={mode === "remove" ? "Remove" : mode === "back" ? "Add back" : "Add"}
+      tone={mode === "remove" ? "danger" : undefined}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      {mode === "add" && (
+        <PersonPicker api={api} label="Person" findLabel="Find the person" value={person} error={errors.person} emptyLabel="Choose the person" onChange={setPerson} />
+      )}
+      <TextField label="Reason" value={reason} maxLength={500} disabled={busy} error={errors.reason} hint="Kept with the appraisal and in the audit log." onChange={(e) => setReason(e.target.value)} />
+    </FormDialog>
+  );
+}
+
 /** One cycle for HR: progress, the appraisals of the employees covered, and the cycle's actions. */
 export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cycleId: string; manage: boolean }) {
   const [state, reload] = useLoad(() => getCycle(api, cycleId), [api, cycleId]);
   const lock = useAppraisalsLock(api);
   const [dialog, setDialog] = useState<"dates" | "close" | null>(null);
   const [viewing, setViewing] = useState<AppraisalRow | null>(null);
+  const [people, setPeople] = useState<{ mode: "add" | "back" | "remove"; row?: AppraisalRow } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
@@ -420,12 +493,17 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
     <>
       <PageHeader
         title={`Appraisal ${c.year}`}
-        description={`${dayLabel(c.periodStart)} to ${dayLabel(c.periodEnd)}${c.selfReviewDue ? ` · Self-reviews due ${dayLabel(c.selfReviewDue)}` : " · No self-review"} · Ratings due ${dayLabel(c.managerReviewDue)} · Scale: ${c.ratingLabels.map((l, i) => `${i + 1} ${l}`).join(", ")}`}
+        description={`${dayLabel(c.periodStart)} to ${dayLabel(c.periodEnd)}${c.selfReviewDue ? ` · Self-reviews due ${dayLabel(c.selfReviewDue)}` : " · No self-review"} · Ratings due ${dayLabel(c.managerReviewDue)} · Scale: ${c.ratingLabels.map((l, i) => `${i + 1} ${l}`).join(", ")}${c.minServiceDays > 0 ? ` · Minimum service ${c.minServiceDays} days by the end of the period` : ""}`}
         actions={
           <>
             <Link href="/hr/appraisals" className={buttonClass}>
               All cycles
             </Link>
+            {isOpen && (
+              <button type="button" className={buttonClass} onClick={() => setPeople({ mode: "add" })}>
+                Add someone
+              </button>
+            )}
             {manage && isOpen && (
               <>
                 <button type="button" className={buttonClass} disabled={!!lock} onClick={() => setDialog("dates")}>
@@ -479,10 +557,24 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
                 {appraisals.map((a) => {
                   const pill = stagePill(a.stage);
                   return (
-                    <tr key={a.id} className="border-b border-ac-border last:border-0">
+                    <tr key={a.id} className={cn("border-b border-ac-border last:border-0", a.removed && "text-ac-muted")}>
                       <td className="py-2 pr-3">
                         <span className="font-medium text-ac-fg">{a.employee.name}</span> <span className="text-ac-muted">{a.employee.employeeCode}</span>
+                        {a.onProbation && (
+                          <>
+                            {" "}
+                            <StatusPill status="pending" label="Probation" />
+                          </>
+                        )}
+                        {a.onNotice && (
+                          <>
+                            {" "}
+                            <StatusPill status="rejected" label="Serving notice" />
+                          </>
+                        )}
                         {a.employee.department && <span className="block text-[12px] text-ac-muted">{a.employee.department}</span>}
+                        {a.addedReason && !a.removed && <span className="block text-[12px] text-ac-fg-2">Added by HR: {a.addedReason}</span>}
+                        {a.removed && <span className="block text-[12px] text-ac-warning">Removed: {a.removed.reason}</span>}
                       </td>
                       <td className="py-2 pr-3 text-ac-fg-2">
                         {a.appraiser ? a.appraiser.name : <span className="text-ac-warning">None yet</span>}
@@ -492,14 +584,26 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
                         <StatusPill status={pill.status} label={pill.label} />
                       </td>
                       <td className="py-2 text-right">
-                        <button
-                          type="button"
-                          className={buttonClass}
-                          aria-label={`${a.canSignOff ? "Review and sign off" : a.canChangeAppraiser && !a.appraiser ? "Name appraiser" : "Open"} ${a.employee.name}`}
-                          onClick={() => setViewing(a)}
-                        >
-                          {a.canSignOff ? "Review and sign off" : a.canChangeAppraiser && !a.appraiser ? "Name appraiser" : "Open"}
-                        </button>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <button
+                            type="button"
+                            className={buttonClass}
+                            aria-label={`${a.canSignOff ? "Review and sign off" : a.canChangeAppraiser && !a.appraiser ? "Name appraiser" : "Open"} ${a.employee.name}`}
+                            onClick={() => setViewing(a)}
+                          >
+                            {a.canSignOff ? "Review and sign off" : a.canChangeAppraiser && !a.appraiser ? "Name appraiser" : "Open"}
+                          </button>
+                          {a.canRemove && (
+                            <button type="button" className={buttonClass} aria-label={`Remove ${a.employee.name} from the cycle`} onClick={() => setPeople({ mode: "remove", row: a })}>
+                              Remove
+                            </button>
+                          )}
+                          {a.removed && isOpen && (
+                            <button type="button" className={buttonClass} aria-label={`Add ${a.employee.name} back`} onClick={() => setPeople({ mode: "back", row: a })}>
+                              Add back
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -509,6 +613,20 @@ export function HrAppraisalCycle({ api, cycleId, manage }: { api: ApiClient; cyc
           </div>
         )}
       </section>
+      {people && (
+        <PersonDialog
+          api={api}
+          cycleId={c.id}
+          mode={people.mode}
+          row={people.row}
+          onClose={() => setPeople(null)}
+          onDone={(m) => {
+            setPeople(null);
+            setMessage(m);
+            reload();
+          }}
+        />
+      )}
       {viewing && (
         <AppraisalDialog
           api={api}

@@ -77,6 +77,8 @@ const APPRAISAL_CYCLE = {
   selfReviewDue: "2027-01-15",
   managerReviewDue: "2027-01-31",
   ratingLabels: APPRAISAL_LABELS,
+  // Z-39a (D-31 (1)): the minimum service the cycle copied.
+  minServiceDays: 90,
   status: "open",
   openedAt: "2026-12-16T05:30:00Z",
   closedAt: null,
@@ -99,8 +101,11 @@ const APPRAISAL = (id, employee, stage, over = {}) => ({
   canSignOff: false,
   canChangeAppraiser: false,
   appraiserCannotSignIn: false,
+  onProbation: false,
   ...over,
 });
+// Z-39a (D-31 (2), (3), (7)): what HR's row shows about who is in the cycle.
+const ELIGIBLE = { onProbation: false, onNotice: false, addedReason: null, removed: null, canRemove: false };
 const LONG_SELF_REVIEW =
   "Led the move of the leave module to the new approvals flow, mentored two new joiners, and cut the monthly payroll checks from three days to one. Next year I would plan the hand-overs earlier.";
 const APPRAISAL_COUNTS = { total: 3, selfReview: 1, managerReview: 1, hrReview: 1, signedOff: 0 };
@@ -2243,6 +2248,7 @@ Object.assign(LISTS, {
         selfReview: LONG_SELF_REVIEW,
         selfSubmittedAt: "2026-12-17T05:30:00Z",
         canRate: true,
+        onProbation: true,
       }),
       APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c2", APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), "self_review"),
     ],
@@ -2252,9 +2258,9 @@ Object.assign(LISTS, {
     cycle: APPRAISAL_CYCLE,
     counts: APPRAISAL_COUNTS,
     appraisals: [
-      { id: "0190a0a0-0000-7000-8000-00000000a7c5", employee: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), appraiser: APPRAISAL_PERSON("107", "Priya Venkatesh", "People"), stage: "hr_review", selfSubmittedAt: "2026-12-16T09:00:00Z", signedOffAt: null, canSignOff: true, canChangeAppraiser: false, appraiserCannotSignIn: false },
-      { id: "0190a0a0-0000-7000-8000-00000000a7c4", employee: APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), stage: "manager_review", selfSubmittedAt: "2026-12-17T05:30:00Z", signedOffAt: null, canSignOff: false, canChangeAppraiser: true, appraiserCannotSignIn: false },
-      { id: "0190a0a0-0000-7000-8000-00000000a7c2", employee: APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), appraiser: null, stage: "self_review", selfSubmittedAt: null, signedOffAt: null, canSignOff: false, canChangeAppraiser: true, appraiserCannotSignIn: false },
+      { id: "0190a0a0-0000-7000-8000-00000000a7c5", employee: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), appraiser: APPRAISAL_PERSON("107", "Priya Venkatesh", "People"), stage: "hr_review", selfSubmittedAt: "2026-12-16T09:00:00Z", signedOffAt: null, canSignOff: true, canChangeAppraiser: false, appraiserCannotSignIn: false, ...ELIGIBLE, canRemove: true },
+      { id: "0190a0a0-0000-7000-8000-00000000a7c4", employee: APPRAISAL_PERSON("113", "Venkata Subramanian Ramachandran Iyer", null), appraiser: APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), stage: "manager_review", selfSubmittedAt: "2026-12-17T05:30:00Z", signedOffAt: null, canSignOff: false, canChangeAppraiser: true, appraiserCannotSignIn: false, ...ELIGIBLE, onProbation: true, canRemove: true },
+      { id: "0190a0a0-0000-7000-8000-00000000a7c2", employee: APPRAISAL_PERSON("102", "Divya Natarajan", "Engineering"), appraiser: null, stage: "self_review", selfSubmittedAt: null, signedOffAt: null, canSignOff: false, canChangeAppraiser: true, appraiserCannotSignIn: false, ...ELIGIBLE, onNotice: true, addedReason: "Serving notice until March; her manager asked for a final appraisal.", canRemove: true },
     ],
   },
   "/api/v1/hr/appraisals/0190a0a0-0000-7000-8000-00000000a7c5": APPRAISAL("0190a0a0-0000-7000-8000-00000000a7c5", APPRAISAL_PERSON("110", "Meena Subramaniam", "Engineering"), "hr_review", {
@@ -2269,6 +2275,7 @@ Object.assign(LISTS, {
     selfReviewEnabled: true,
     selfReviewDays: 14,
     managerReviewDays: 14,
+    minServiceDays: 90,
     source: "Owner decision 2026-12-16 (item 23): a yearly cycle with a self-review, the manager's rating of 1 to 5 with comments, and HR's sign-off; provisional default (IMP-182)",
     version: '"1765965600000000"',
   },

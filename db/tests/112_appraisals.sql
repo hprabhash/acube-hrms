@@ -100,7 +100,8 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM appraisal_settings WHERE tenant_i
 SELECT pg_temp.assert_eq((SELECT count(*) FROM policy_setting_versions WHERE tenant_id = :A AND area = 'appraisals' AND version = 1 AND effective_from IS NULL
                             AND value ? 'rating_labels' AND value ? 'appraisal_cycles'), 1::bigint, 'a baseline version from the start');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'appraisal.%'),
-  'appraisal.appraiser_changed,appraisal.cycle_closed,appraisal.cycle_opened,appraisal.cycle_updated,appraisal.rated,appraisal.self_review_submitted,appraisal.settings_updated,appraisal.signed_off,appraisal.viewed',
+  -- Z-39a (00199) added appraisal.person_added and appraisal.person_removed (D-31 (7)).
+  'appraisal.appraiser_changed,appraisal.cycle_closed,appraisal.cycle_opened,appraisal.cycle_updated,appraisal.person_added,appraisal.person_removed,appraisal.rated,appraisal.self_review_submitted,appraisal.settings_updated,appraisal.signed_off,appraisal.viewed',
   'the API audits each change and HR''s reading of an appraisal');
 SELECT pg_temp.assert_eq((SELECT string_agg(concat_ws(' ', notification_type, category, link_path, email::text, mandatory::text), ',' ORDER BY notification_type)
                             FROM app.notification_types WHERE notification_type LIKE 'appraisal.%'),

@@ -17,7 +17,7 @@ AppraisalCycleStatus:
 AppraisalCycle:
   type: object
   description: A yearly appraisal cycle with its dates and the scale it copied from the settings when it opened.
-  required: [id, year, periodStart, periodEnd, selfReviewEnabled, selfReviewDue, managerReviewDue, ratingLabels, status, openedAt, closedAt, version]
+  required: [id, year, periodStart, periodEnd, selfReviewEnabled, selfReviewDue, managerReviewDue, ratingLabels, minServiceDays, status, openedAt, closedAt, version]
   properties:
     id:
       type: string
@@ -51,6 +51,13 @@ AppraisalCycle:
       minItems: 3
       maxItems: 10
       description: The cycle's scale; label i is rating i.
+    minServiceDays:
+      type: integer
+      minimum: 0
+      maximum: 365
+      description: >-
+        The service a person needed by the end of the period to be included, copied from the settings
+        when the cycle opened (Z-39a, D-31 (1)); 0 for cycles opened before it.
     status:
       $ref: "#/AppraisalCycleStatus"
     openedAt:
@@ -139,7 +146,7 @@ Appraisal:
   description: >-
     One employee's appraisal in a cycle as the caller may see it. The rating is null until the caller
     may read it: the employee reads it after HR's sign-off; HR never reads their own before it.
-  required: [id, cycle, employee, appraiser, stage, selfReview, selfSubmittedAt, rating, signedOffAt, signedOffBy, canSelfReview, canRate, canSignOff, canChangeAppraiser, appraiserCannotSignIn]
+  required: [id, cycle, employee, appraiser, stage, selfReview, selfSubmittedAt, rating, signedOffAt, signedOffBy, onProbation, canSelfReview, canRate, canSignOff, canChangeAppraiser, appraiserCannotSignIn]
   properties:
     id:
       type: string
@@ -169,6 +176,9 @@ Appraisal:
       format: date-time
     signedOffBy:
       type: [string, "null"]
+    onProbation:
+      type: boolean
+      description: The employee is on probation now (Z-39a, D-31 (2)); shown as a badge.
     canSelfReview:
       type: boolean
       description: The caller is the employee and the self-review is waiting.
@@ -197,8 +207,10 @@ Appraisals:
         $ref: "#/Appraisal"
 AppraisalRow:
   type: object
-  description: One appraisal in HR's list of a cycle; no review, no rating.
-  required: [id, employee, appraiser, stage, selfSubmittedAt, signedOffAt, canSignOff, canChangeAppraiser, appraiserCannotSignIn]
+  description: >-
+    One appraisal in HR's list of a cycle; no review, no rating. People HR removed stay listed with
+    the reason (Z-39a).
+  required: [id, employee, appraiser, stage, selfSubmittedAt, signedOffAt, onProbation, onNotice, addedReason, removed, canSignOff, canChangeAppraiser, canRemove, appraiserCannotSignIn]
   properties:
     id:
       type: string
@@ -217,10 +229,29 @@ AppraisalRow:
     signedOffAt:
       type: [string, "null"]
       format: date-time
+    onProbation:
+      type: boolean
+      description: The employee is on probation now (D-31 (2)).
+    onNotice:
+      type: boolean
+      description: The employee is serving notice now (D-31 (3)).
+    addedReason:
+      type: [string, "null"]
+      description: Why HR added the person by hand, or added them back (D-31 (7)); null when the cycle or a joiner's run added them.
+    removed:
+      oneOf:
+        - $ref: "#/AppraisalRemoval"
+        - type: "null"
+      description: Set when HR took the person out of the cycle; the appraisal is kept.
     canSignOff:
       type: boolean
     canChangeAppraiser:
       type: boolean
+    canRemove:
+      type: boolean
+      description: >-
+        The caller is HR covering the employee (not their own), the cycle is open and the appraisal is
+        not signed off; when removed, the caller may add the person back instead.
     appraiserCannotSignIn:
       type: boolean
       description: >-
@@ -306,6 +337,44 @@ AppraisalRatingInput:
       type: string
       minLength: 1
       maxLength: 4000
+AppraisalRemoval:
+  type: object
+  required: [at, reason, by]
+  properties:
+    at:
+      type: string
+      format: date-time
+    reason:
+      type: string
+    by:
+      type: [string, "null"]
+      description: Who removed the person.
+AppraisalPersonInput:
+  type: object
+  additionalProperties: false
+  description: >-
+    Add someone to the open cycle by hand, or add them back after a removal (Z-39a, D-31 (3), (7)):
+    an employee in post whom the caller covers, never themselves, with a reason of 1 to 500
+    characters (422 /reason). Already in the cycle: 409 already_included.
+  required: [employeeId, reason]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+AppraisalRemovalInput:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Why the person leaves the cycle (422 /reason).
 AppraiserInput:
   type: object
   additionalProperties: false
@@ -318,7 +387,7 @@ AppraiserInput:
 AppraisalSettings:
   type: object
   description: "The appraisal settings (area appraisals, IMP-152): versioned, audited, lockable by an org admin. A cycle copies the scale and the self-review switch when it opens and keeps them."
-  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, source, version]
+  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, minServiceDays, source, version]
   properties:
     ratingLabels:
       type: array
@@ -339,6 +408,13 @@ AppraisalSettings:
       minimum: 1
       maximum: 90
       description: The days after that to the manager review due date, as suggested.
+    minServiceDays:
+      type: integer
+      minimum: 0
+      maximum: 365
+      description: >-
+        The service a person needs by the end of the period to be included in a cycle (90 by default,
+        owner decision D-31 (1)); a cycle copies it when it opens.
     source:
       type: string
     version:
@@ -347,7 +423,7 @@ AppraisalSettings:
 AppraisalSettingsPut:
   type: object
   additionalProperties: false
-  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays]
+  required: [ratingLabels, selfReviewEnabled, selfReviewDays, managerReviewDays, minServiceDays]
   properties:
     ratingLabels:
       type: array
@@ -368,3 +444,7 @@ AppraisalSettingsPut:
       type: integer
       minimum: 1
       maximum: 90
+    minServiceDays:
+      type: integer
+      minimum: 0
+      maximum: 365

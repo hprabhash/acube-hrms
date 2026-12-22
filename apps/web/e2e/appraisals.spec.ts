@@ -47,6 +47,18 @@ test("HR: cycles, progress, sign-off and settings", async ({ page }, info) => {
 
   await page.goto(`/hr/appraisals/${CYCLE}`);
   await expect(main.getByRole("heading", { name: /Cycle progress/ })).toBeVisible({ timeout: 15_000 });
+  // Z-39a (D-31): probation and notice marked, HR's reason shown, and the remove and add actions.
+  const table = main.getByRole("region", { name: "Appraisals table" });
+  await expect(table.getByText("Probation", { exact: true })).toBeVisible();
+  await expect(table.getByText("Serving notice", { exact: true })).toBeVisible();
+  await expect(table.getByText(/Added by HR: Serving notice until March/)).toBeVisible();
+  await expect(main.getByText(/Minimum service 90 days/)).toBeVisible();
+  await table.getByRole("button", { name: "Remove Divya Natarajan from the cycle" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Reason")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await main.getByRole("button", { name: "Add someone" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Reason")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-cycle.png`, fullPage: true });
   await main.getByRole("button", { name: /^Review and sign off / }).first().click();
@@ -59,6 +71,7 @@ test("HR: cycles, progress, sign-off and settings", async ({ page }, info) => {
   await page.goto("/hr/appraisals/settings");
   await expect(main.getByText("Provisional", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByLabel("Point 1")).toBeVisible();
+  await expect(main.getByLabel("Minimum service (days)")).toHaveValue("90");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
 });

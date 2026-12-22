@@ -2951,6 +2951,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/appraisal-cycles/{cycleId}/people": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add someone to the open cycle, or add them back
+         * @description Z-39a (owner decision D-31 (3), (7)): HR covering the employee adds someone the cycle left out (for example a person serving notice, or below the minimum service) or someone HR removed, with a reason. Never their own appraisal (409 own_appraisal); a closed cycle: 409 cycle_closed; already in the cycle: 409 already_included; not in post: 422 /employeeId. The appraiser is the employee's reporting manager, told when the appraisal waits for them; the employee is told when a self-review is asked.
+         */
+        readonly post: operations["addAppraisalPerson"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/appraisals/{appraisalId}": {
         readonly parameters: {
             readonly query?: never;
@@ -2989,6 +3011,28 @@ export type paths = {
          */
         readonly put: operations["changeAppraiser"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/appraisals/{appraisalId}/remove": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take someone out of the open cycle
+         * @description Z-39a (owner decision D-31 (7)): HR covering the employee, never their own appraisal (409 own_appraisal), with a reason. The appraisal is kept and listed for HR with the reason; it no longer shows to the employee or the appraiser and cannot move on until HR adds the person back. A signed-off appraisal stays (409 signed_off); a closed cycle: 409 cycle_closed; already removed: 409 already_removed.
+         */
+        readonly post: operations["removeAppraisalPerson"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -10339,6 +10383,8 @@ export type components = {
             readonly employee: components["schemas"]["AppraisalPerson"];
             /** Format: uuid */
             readonly id: string;
+            /** @description The employee is on probation now (Z-39a, D-31 (2)); shown as a badge. */
+            readonly onProbation: boolean;
             readonly rating: components["schemas"]["AppraisalRating"] | null;
             readonly selfReview: string | null;
             /** Format: date-time */
@@ -10359,6 +10405,8 @@ export type components = {
              * @description When ratings are due (a later rating is still taken).
              */
             readonly managerReviewDue: string;
+            /** @description The service a person needed by the end of the period to be included, copied from the settings when the cycle opened (Z-39a, D-31 (1)); 0 for cycles opened before it. */
+            readonly minServiceDays: number;
             /** Format: date-time */
             readonly openedAt: string;
             /** Format: date */
@@ -10440,6 +10488,12 @@ export type components = {
             readonly employeeId: string;
             readonly name: string;
         };
+        /** @description Add someone to the open cycle by hand, or add them back after a removal (Z-39a, D-31 (3), (7)): an employee in post whom the caller covers, never themselves, with a reason of 1 to 500 characters (422 /reason). Already in the cycle: 409 already_included. */
+        readonly AppraisalPersonInput: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            readonly reason: string;
+        };
         /** @description The appraiser's rating; shown to the employee only after HR signs off. */
         readonly AppraisalRating: {
             readonly comments: string;
@@ -10456,16 +10510,37 @@ export type components = {
             /** @description A point of the cycle's scale (422 /rating beyond it). */
             readonly rating: number;
         };
-        /** @description One appraisal in HR's list of a cycle; no review, no rating. */
+        readonly AppraisalRemoval: {
+            /** Format: date-time */
+            readonly at: string;
+            /** @description Who removed the person. */
+            readonly by: string | null;
+            readonly reason: string;
+        };
+        readonly AppraisalRemovalInput: {
+            /** @description Why the person leaves the cycle (422 /reason). */
+            readonly reason: string;
+        };
+        /** @description One appraisal in HR's list of a cycle; no review, no rating. People HR removed stay listed with the reason (Z-39a). */
         readonly AppraisalRow: {
+            /** @description Why HR added the person by hand, or added them back (D-31 (7)); null when the cycle or a joiner's run added them. */
+            readonly addedReason: string | null;
             readonly appraiser: components["schemas"]["AppraisalPerson"] | null;
             /** @description HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167). */
             readonly appraiserCannotSignIn: boolean;
             readonly canChangeAppraiser: boolean;
+            /** @description The caller is HR covering the employee (not their own), the cycle is open and the appraisal is not signed off; when removed, the caller may add the person back instead. */
+            readonly canRemove: boolean;
             readonly canSignOff: boolean;
             readonly employee: components["schemas"]["AppraisalPerson"];
             /** Format: uuid */
             readonly id: string;
+            /** @description The employee is serving notice now (D-31 (3)). */
+            readonly onNotice: boolean;
+            /** @description The employee is on probation now (D-31 (2)). */
+            readonly onProbation: boolean;
+            /** @description Set when HR took the person out of the cycle; the appraisal is kept. */
+            readonly removed: components["schemas"]["AppraisalRemoval"] | null;
             /** Format: date-time */
             readonly selfSubmittedAt: string | null;
             /** Format: date-time */
@@ -10479,6 +10554,8 @@ export type components = {
         readonly AppraisalSettings: {
             /** @description The days after that to the manager review due date, as suggested. */
             readonly managerReviewDays: number;
+            /** @description The service a person needs by the end of the period to be included in a cycle (90 by default, owner decision D-31 (1)); a cycle copies it when it opens. */
+            readonly minServiceDays: number;
             /** @description The rating scale; label i is rating i. */
             readonly ratingLabels: readonly string[];
             /** @description The days from opening a cycle to the self-review due date, as the opening form suggests. */
@@ -10490,6 +10567,7 @@ export type components = {
         };
         readonly AppraisalSettingsPut: {
             readonly managerReviewDays: number;
+            readonly minServiceDays: number;
             /** @description 3 to 10 labels of 1 to 40 characters, different whatever the case (422 /ratingLabels). */
             readonly ratingLabels: readonly string[];
             readonly selfReviewDays: number;
@@ -20084,6 +20162,7 @@ export interface operations {
                      *       "selfReviewEnabled": true,
                      *       "selfReviewDays": 14,
                      *       "managerReviewDays": 14,
+                     *       "minServiceDays": 90,
                      *       "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
                      *       "version": "\"1765965600000000\""
                      *     }
@@ -20120,7 +20199,8 @@ export interface operations {
                  *       ],
                  *       "selfReviewEnabled": true,
                  *       "selfReviewDays": 14,
-                 *       "managerReviewDays": 14
+                 *       "managerReviewDays": 14,
+                 *       "minServiceDays": 90
                  *     }
                  */
                 readonly "application/json": components["schemas"]["AppraisalSettingsPut"];
@@ -20147,6 +20227,7 @@ export interface operations {
                      *       "selfReviewEnabled": true,
                      *       "selfReviewDays": 14,
                      *       "managerReviewDays": 14,
+                     *       "minServiceDays": 90,
                      *       "source": "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)",
                      *       "version": "\"1765965600000000\""
                      *     }
@@ -28928,6 +29009,7 @@ export interface operations {
                      *               "Exceeded",
                      *               "Far exceeded"
                      *             ],
+                     *             "minServiceDays": 90,
                      *             "status": "open",
                      *             "openedAt": "2026-12-17T09:00:00Z",
                      *             "closedAt": null,
@@ -29004,6 +29086,7 @@ export interface operations {
                      *           "Exceeded",
                      *           "Far exceeded"
                      *         ],
+                     *         "minServiceDays": 90,
                      *         "status": "open",
                      *         "openedAt": "2026-12-17T09:00:00Z",
                      *         "closedAt": null,
@@ -29065,6 +29148,7 @@ export interface operations {
                      *           "Exceeded",
                      *           "Far exceeded"
                      *         ],
+                     *         "minServiceDays": 90,
                      *         "status": "open",
                      *         "openedAt": "2026-12-17T09:00:00Z",
                      *         "closedAt": null,
@@ -29095,8 +29179,13 @@ export interface operations {
                      *           "stage": "hr_review",
                      *           "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *           "signedOffAt": null,
+                     *           "onProbation": false,
+                     *           "onNotice": false,
+                     *           "addedReason": null,
+                     *           "removed": null,
                      *           "canSignOff": true,
                      *           "canChangeAppraiser": false,
+                     *           "canRemove": true,
                      *           "appraiserCannotSignIn": false
                      *         }
                      *       ]
@@ -29162,6 +29251,7 @@ export interface operations {
                      *         "Exceeded",
                      *         "Far exceeded"
                      *       ],
+                     *       "minServiceDays": 90,
                      *       "status": "open",
                      *       "openedAt": "2026-12-17T09:00:00Z",
                      *       "closedAt": null,
@@ -29220,6 +29310,7 @@ export interface operations {
                      *         "Exceeded",
                      *         "Far exceeded"
                      *       ],
+                     *       "minServiceDays": 90,
                      *       "status": "closed",
                      *       "openedAt": "2026-12-17T09:00:00Z",
                      *       "closedAt": "2027-02-01T09:00:00Z",
@@ -29235,6 +29326,74 @@ export interface operations {
             readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addAppraisalPerson: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly cycleId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "reason": "Serving notice until March; their manager asked for a final appraisal."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalPersonInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "self_review",
+                     *       "selfSubmittedAt": null,
+                     *       "signedOffAt": null,
+                     *       "onProbation": false,
+                     *       "onNotice": true,
+                     *       "addedReason": "Serving notice until March; their manager asked for a final appraisal.",
+                     *       "removed": null,
+                     *       "canSignOff": false,
+                     *       "canChangeAppraiser": true,
+                     *       "canRemove": true,
+                     *       "appraiserCannotSignIn": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalRow"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -29275,6 +29434,7 @@ export interface operations {
                      *           "Exceeded",
                      *           "Far exceeded"
                      *         ],
+                     *         "minServiceDays": 90,
                      *         "status": "open",
                      *         "openedAt": "2026-12-17T09:00:00Z",
                      *         "closedAt": null,
@@ -29304,6 +29464,7 @@ export interface operations {
                      *       },
                      *       "signedOffAt": null,
                      *       "signedOffBy": null,
+                     *       "onProbation": false,
                      *       "canSelfReview": false,
                      *       "canRate": false,
                      *       "canSignOff": true,
@@ -29366,8 +29527,84 @@ export interface operations {
                      *       "stage": "manager_review",
                      *       "selfSubmittedAt": "2026-12-20T11:00:00Z",
                      *       "signedOffAt": null,
+                     *       "onProbation": false,
+                     *       "onNotice": false,
+                     *       "addedReason": null,
+                     *       "removed": null,
                      *       "canSignOff": false,
                      *       "canChangeAppraiser": true,
+                     *       "canRemove": true,
+                     *       "appraiserCannotSignIn": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AppraisalRow"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removeAppraisalPerson: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly appraisalId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "On long leave for the whole period."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AppraisalRemovalInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Removed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000a7c2",
+                     *       "employee": {
+                     *         "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "name": "Asha A",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "appraiser": {
+                     *         "employeeId": "00000000-0000-7000-8000-00000000a7c3",
+                     *         "employeeCode": "ATS-000042",
+                     *         "name": "Mohan M",
+                     *         "department": "Engineering"
+                     *       },
+                     *       "stage": "self_review",
+                     *       "selfSubmittedAt": null,
+                     *       "signedOffAt": null,
+                     *       "onProbation": false,
+                     *       "onNotice": false,
+                     *       "addedReason": null,
+                     *       "removed": {
+                     *         "at": "2026-12-22T10:00:00Z",
+                     *         "reason": "On long leave for the whole period.",
+                     *         "by": "Hema H"
+                     *       },
+                     *       "canSignOff": false,
+                     *       "canChangeAppraiser": false,
+                     *       "canRemove": false,
                      *       "appraiserCannotSignIn": false
                      *     }
                      */
@@ -29419,6 +29656,7 @@ export interface operations {
                      *           "Exceeded",
                      *           "Far exceeded"
                      *         ],
+                     *         "minServiceDays": 90,
                      *         "status": "open",
                      *         "openedAt": "2026-12-17T09:00:00Z",
                      *         "closedAt": null,
@@ -29448,6 +29686,7 @@ export interface operations {
                      *       },
                      *       "signedOffAt": "2027-01-12T09:30:00Z",
                      *       "signedOffBy": "Hema H",
+                     *       "onProbation": false,
                      *       "canSelfReview": false,
                      *       "canRate": false,
                      *       "canSignOff": false,
@@ -35086,6 +35325,7 @@ export interface operations {
                      *               "Exceeded",
                      *               "Far exceeded"
                      *             ],
+                     *             "minServiceDays": 90,
                      *             "status": "open",
                      *             "openedAt": "2026-12-17T09:00:00Z",
                      *             "closedAt": null,
@@ -35115,6 +35355,7 @@ export interface operations {
                      *           },
                      *           "signedOffAt": "2027-01-12T09:30:00Z",
                      *           "signedOffBy": "Hema H",
+                     *           "onProbation": false,
                      *           "canSelfReview": false,
                      *           "canRate": false,
                      *           "canSignOff": false,
@@ -35177,6 +35418,7 @@ export interface operations {
                      *           "Exceeded",
                      *           "Far exceeded"
                      *         ],
+                     *         "minServiceDays": 90,
                      *         "status": "open",
                      *         "openedAt": "2026-12-17T09:00:00Z",
                      *         "closedAt": null,
@@ -35200,6 +35442,7 @@ export interface operations {
                      *       "rating": null,
                      *       "signedOffAt": null,
                      *       "signedOffBy": null,
+                     *       "onProbation": false,
                      *       "canSelfReview": false,
                      *       "canRate": false,
                      *       "canSignOff": false,
@@ -54286,6 +54529,7 @@ export interface operations {
                      *               "Exceeded",
                      *               "Far exceeded"
                      *             ],
+                     *             "minServiceDays": 90,
                      *             "status": "open",
                      *             "openedAt": "2026-12-17T09:00:00Z",
                      *             "closedAt": null,
@@ -54315,6 +54559,7 @@ export interface operations {
                      *           },
                      *           "signedOffAt": null,
                      *           "signedOffBy": null,
+                     *           "onProbation": false,
                      *           "canSelfReview": false,
                      *           "canRate": true,
                      *           "canSignOff": false,
@@ -54378,6 +54623,7 @@ export interface operations {
                      *           "Exceeded",
                      *           "Far exceeded"
                      *         ],
+                     *         "minServiceDays": 90,
                      *         "status": "open",
                      *         "openedAt": "2026-12-17T09:00:00Z",
                      *         "closedAt": null,
@@ -54407,6 +54653,7 @@ export interface operations {
                      *       },
                      *       "signedOffAt": null,
                      *       "signedOffBy": null,
+                     *       "onProbation": false,
                      *       "canSelfReview": false,
                      *       "canRate": true,
                      *       "canSignOff": false,

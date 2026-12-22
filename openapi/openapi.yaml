@@ -21796,6 +21796,7 @@ paths:
                         - Met
                         - Exceeded
                         - Far exceeded
+                      minServiceDays: 90
                       status: open
                       openedAt: "2026-12-17T09:00:00Z"
                       closedAt: null
@@ -21821,6 +21822,7 @@ paths:
                       ratedBy: Mohan M
                     signedOffAt: "2027-01-12T09:30:00Z"
                     signedOffBy: Hema H
+                    onProbation: false
                     canSelfReview: false
                     canRate: false
                     canSignOff: false
@@ -21891,6 +21893,7 @@ paths:
                     - Met
                     - Exceeded
                     - Far exceeded
+                  minServiceDays: 90
                   status: open
                   openedAt: "2026-12-17T09:00:00Z"
                   closedAt: null
@@ -21911,6 +21914,7 @@ paths:
                 rating: null
                 signedOffAt: null
                 signedOffBy: null
+                onProbation: false
                 canSelfReview: false
                 canRate: false
                 canSignOff: false
@@ -21970,6 +21974,7 @@ paths:
                         - Met
                         - Exceeded
                         - Far exceeded
+                      minServiceDays: 90
                       status: open
                       openedAt: "2026-12-17T09:00:00Z"
                       closedAt: null
@@ -21995,6 +22000,7 @@ paths:
                       ratedBy: Mohan M
                     signedOffAt: null
                     signedOffBy: null
+                    onProbation: false
                     canSelfReview: false
                     canRate: true
                     canSignOff: false
@@ -22066,6 +22072,7 @@ paths:
                     - Met
                     - Exceeded
                     - Far exceeded
+                  minServiceDays: 90
                   status: open
                   openedAt: "2026-12-17T09:00:00Z"
                   closedAt: null
@@ -22091,6 +22098,7 @@ paths:
                   ratedBy: Mohan M
                 signedOffAt: null
                 signedOffBy: null
+                onProbation: false
                 canSelfReview: false
                 canRate: true
                 canSignOff: false
@@ -22151,6 +22159,7 @@ paths:
                         - Met
                         - Exceeded
                         - Far exceeded
+                      minServiceDays: 90
                       status: open
                       openedAt: "2026-12-17T09:00:00Z"
                       closedAt: null
@@ -22229,6 +22238,7 @@ paths:
                     - Met
                     - Exceeded
                     - Far exceeded
+                  minServiceDays: 90
                   status: open
                   openedAt: "2026-12-17T09:00:00Z"
                   closedAt: null
@@ -22301,6 +22311,7 @@ paths:
                     - Met
                     - Exceeded
                     - Far exceeded
+                  minServiceDays: 90
                   status: open
                   openedAt: "2026-12-17T09:00:00Z"
                   closedAt: null
@@ -22326,8 +22337,13 @@ paths:
                     stage: hr_review
                     selfSubmittedAt: "2026-12-20T11:00:00Z"
                     signedOffAt: null
+                    onProbation: false
+                    onNotice: false
+                    addedReason: null
+                    removed: null
                     canSignOff: true
                     canChangeAppraiser: false
+                    canRemove: true
                     appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -22395,6 +22411,7 @@ paths:
                   - Met
                   - Exceeded
                   - Far exceeded
+                minServiceDays: 90
                 status: open
                 openedAt: "2026-12-17T09:00:00Z"
                 closedAt: null
@@ -22470,6 +22487,7 @@ paths:
                   - Met
                   - Exceeded
                   - Far exceeded
+                minServiceDays: 90
                 status: closed
                 openedAt: "2026-12-17T09:00:00Z"
                 closedAt: "2027-02-01T09:00:00Z"
@@ -22486,6 +22504,172 @@ paths:
           $ref: "#/components/responses/PreconditionFailed"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/appraisal-cycles/{cycleId}/people:
+    parameters:
+      - name: cycleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addAppraisalPerson
+      tags:
+        - Appraisals
+      summary: Add someone to the open cycle, or add them back
+      description: "Z-39a (owner decision D-31 (3), (7)): HR covering the employee adds someone the cycle left out (for example a person serving notice, or below the minimum service) or someone HR removed, with a reason. Never their own appraisal (409 own_appraisal); a closed cycle: 409 cycle_closed; already in the cycle: 409 already_included; not in post: 422 /employeeId. The appraiser is the employee's reporting manager, told when the appraisal waits for them; the employee is told when a self-review is asked."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: appraisals.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Appraisals of the employees in the branches the grant covers. HR never reads the rating of, signs off, or changes the appraiser of their own appraisal, and never signs off one they rated.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: appraisal.person_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppraisalPersonInput"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+              reason: Serving notice until March; their manager asked for a final appraisal.
+      responses:
+        "200":
+          description: Added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppraisalRow"
+              example:
+                id: 00000000-0000-7000-8000-00000000a7c2
+                employee:
+                  employeeId: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  name: Asha A
+                  department: Engineering
+                appraiser:
+                  employeeId: 00000000-0000-7000-8000-00000000a7c3
+                  employeeCode: ATS-000042
+                  name: Mohan M
+                  department: Engineering
+                stage: self_review
+                selfSubmittedAt: null
+                signedOffAt: null
+                onProbation: false
+                onNotice: true
+                addedReason: Serving notice until March; their manager asked for a final appraisal.
+                removed: null
+                canSignOff: false
+                canChangeAppraiser: true
+                canRemove: true
+                appraiserCannotSignIn: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/appraisals/{appraisalId}/remove:
+    parameters:
+      - name: appraisalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: removeAppraisalPerson
+      tags:
+        - Appraisals
+      summary: Take someone out of the open cycle
+      description: "Z-39a (owner decision D-31 (7)): HR covering the employee, never their own appraisal (409 own_appraisal), with a reason. The appraisal is kept and listed for HR with the reason; it no longer shows to the employee or the appraiser and cannot move on until HR adds the person back. A signed-off appraisal stays (409 signed_off); a closed cycle: 409 cycle_closed; already removed: 409 already_removed."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: appraisals.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Appraisals of the employees in the branches the grant covers. HR never reads the rating of, signs off, or changes the appraiser of their own appraisal, and never signs off one they rated.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: appraisal.person_removed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppraisalRemovalInput"
+            example:
+              reason: On long leave for the whole period.
+      responses:
+        "200":
+          description: Removed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppraisalRow"
+              example:
+                id: 00000000-0000-7000-8000-00000000a7c2
+                employee:
+                  employeeId: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  name: Asha A
+                  department: Engineering
+                appraiser:
+                  employeeId: 00000000-0000-7000-8000-00000000a7c3
+                  employeeCode: ATS-000042
+                  name: Mohan M
+                  department: Engineering
+                stage: self_review
+                selfSubmittedAt: null
+                signedOffAt: null
+                onProbation: false
+                onNotice: false
+                addedReason: null
+                removed:
+                  at: "2026-12-22T10:00:00Z"
+                  reason: On long leave for the whole period.
+                  by: Hema H
+                canSignOff: false
+                canChangeAppraiser: false
+                canRemove: false
+                appraiserCannotSignIn: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -22539,6 +22723,7 @@ paths:
                     - Met
                     - Exceeded
                     - Far exceeded
+                  minServiceDays: 90
                   status: open
                   openedAt: "2026-12-17T09:00:00Z"
                   closedAt: null
@@ -22564,6 +22749,7 @@ paths:
                   ratedBy: Mohan M
                 signedOffAt: null
                 signedOffBy: null
+                onProbation: false
                 canSelfReview: false
                 canRate: false
                 canSignOff: true
@@ -22631,6 +22817,7 @@ paths:
                     - Met
                     - Exceeded
                     - Far exceeded
+                  minServiceDays: 90
                   status: open
                   openedAt: "2026-12-17T09:00:00Z"
                   closedAt: null
@@ -22656,6 +22843,7 @@ paths:
                   ratedBy: Mohan M
                 signedOffAt: "2027-01-12T09:30:00Z"
                 signedOffBy: Hema H
+                onProbation: false
                 canSelfReview: false
                 canRate: false
                 canSignOff: false
@@ -22732,8 +22920,13 @@ paths:
                 stage: manager_review
                 selfSubmittedAt: "2026-12-20T11:00:00Z"
                 signedOffAt: null
+                onProbation: false
+                onNotice: false
+                addedReason: null
+                removed: null
                 canSignOff: false
                 canChangeAppraiser: true
+                canRemove: true
                 appraiserCannotSignIn: false
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -22786,6 +22979,7 @@ paths:
                 selfReviewEnabled: true
                 selfReviewDays: 14
                 managerReviewDays: 14
+                minServiceDays: 90
                 source: "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)"
                 version: '"1765965600000000"'
         "401":
@@ -22831,6 +23025,7 @@ paths:
               selfReviewEnabled: true
               selfReviewDays: 14
               managerReviewDays: 14
+              minServiceDays: 90
       responses:
         "200":
           description: The settings.
@@ -22853,6 +23048,7 @@ paths:
                 selfReviewEnabled: true
                 selfReviewDays: 14
                 managerReviewDays: 14
+                minServiceDays: 90
                 source: "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)"
                 version: '"1765965600000000"'
         "401":
@@ -54192,6 +54388,7 @@ components:
         - selfReviewDue
         - managerReviewDue
         - ratingLabels
+        - minServiceDays
         - status
         - openedAt
         - closedAt
@@ -54231,6 +54428,11 @@ components:
           minItems: 3
           maxItems: 10
           description: The cycle's scale; label i is rating i.
+        minServiceDays:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: The service a person needed by the end of the period to be included, copied from the settings when the cycle opened (Z-39a, D-31 (1)); 0 for cycles opened before it.
         status:
           $ref: "#/components/schemas/AppraisalCycleStatus"
         openedAt:
@@ -54312,6 +54514,7 @@ components:
         - rating
         - signedOffAt
         - signedOffBy
+        - onProbation
         - canSelfReview
         - canRate
         - canSignOff
@@ -54354,6 +54557,9 @@ components:
           type:
             - string
             - "null"
+        onProbation:
+          type: boolean
+          description: The employee is on probation now (Z-39a, D-31 (2)); shown as a badge.
         canSelfReview:
           type: boolean
           description: The caller is the employee and the self-review is waiting.
@@ -54484,9 +54690,26 @@ components:
           type: string
           format: date
           description: On or after selfReviewDue (422 /managerReviewDue).
+    AppraisalRemoval:
+      type: object
+      required:
+        - at
+        - reason
+        - by
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        by:
+          type:
+            - string
+            - "null"
+          description: Who removed the person.
     AppraisalRow:
       type: object
-      description: One appraisal in HR's list of a cycle; no review, no rating.
+      description: One appraisal in HR's list of a cycle; no review, no rating. People HR removed stay listed with the reason (Z-39a).
       required:
         - id
         - employee
@@ -54494,8 +54717,13 @@ components:
         - stage
         - selfSubmittedAt
         - signedOffAt
+        - onProbation
+        - onNotice
+        - addedReason
+        - removed
         - canSignOff
         - canChangeAppraiser
+        - canRemove
         - appraiserCannotSignIn
       properties:
         id:
@@ -54519,10 +54747,29 @@ components:
             - string
             - "null"
           format: date-time
+        onProbation:
+          type: boolean
+          description: The employee is on probation now (D-31 (2)).
+        onNotice:
+          type: boolean
+          description: The employee is serving notice now (D-31 (3)).
+        addedReason:
+          type:
+            - string
+            - "null"
+          description: Why HR added the person by hand, or added them back (D-31 (7)); null when the cycle or a joiner's run added them.
+        removed:
+          oneOf:
+            - $ref: "#/components/schemas/AppraisalRemoval"
+            - type: "null"
+          description: Set when HR took the person out of the cycle; the appraisal is kept.
         canSignOff:
           type: boolean
         canChangeAppraiser:
           type: boolean
+        canRemove:
+          type: boolean
+          description: The caller is HR covering the employee (not their own), the cycle is open and the appraisal is not signed off; when removed, the caller may add the person back instead.
         appraiserCannotSignIn:
           type: boolean
           description: "HR covering the employee only (false for everyone else): the appraiser named has no active sign-in (never invited, invitation not accepted, or sign-in disabled), so they cannot rate until they can sign in or HR names another appraiser (KL-167)."
@@ -54565,6 +54812,32 @@ components:
         managerReviewDue:
           type: string
           format: date
+    AppraisalPersonInput:
+      type: object
+      additionalProperties: false
+      description: "Add someone to the open cycle by hand, or add them back after a removal (Z-39a, D-31 (3), (7)): an employee in post whom the caller covers, never themselves, with a reason of 1 to 500 characters (422 /reason). Already in the cycle: 409 already_included."
+      required:
+        - employeeId
+        - reason
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    AppraisalRemovalInput:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why the person leaves the cycle (422 /reason).
     AppraiserInput:
       type: object
       additionalProperties: false
@@ -54583,6 +54856,7 @@ components:
         - selfReviewEnabled
         - selfReviewDays
         - managerReviewDays
+        - minServiceDays
         - source
         - version
       properties:
@@ -54605,6 +54879,11 @@ components:
           minimum: 1
           maximum: 90
           description: The days after that to the manager review due date, as suggested.
+        minServiceDays:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: The service a person needs by the end of the period to be included in a cycle (90 by default, owner decision D-31 (1)); a cycle copies it when it opens.
         source:
           type: string
         version:
@@ -54618,6 +54897,7 @@ components:
         - selfReviewEnabled
         - selfReviewDays
         - managerReviewDays
+        - minServiceDays
       properties:
         ratingLabels:
           type: array
@@ -54638,6 +54918,10 @@ components:
           type: integer
           minimum: 1
           maximum: 90
+        minServiceDays:
+          type: integer
+          minimum: 0
+          maximum: 365
     RetentionCategory:
       type: object
       description: A data category of the retention settings, as the catalogue describes it.

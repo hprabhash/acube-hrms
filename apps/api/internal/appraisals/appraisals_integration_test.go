@@ -272,9 +272,10 @@ func TestAppraisalOwnAndAppraiser(t *testing.T) {
 		t.Fatalf("defaults: %+v", st)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/appraisal-settings", mohan, nil), 403, "a manager reads no settings")
-	put := map[string]any{"ratingLabels": []string{"Below", "Meets", "Above"}, "selfReviewEnabled": false, "selfReviewDays": 14, "managerReviewDays": 10}
+	// Z-39a: the settings now carry the minimum service too (D-31 (1)), required in the body.
+	put := map[string]any{"ratingLabels": []string{"Below", "Meets", "Above"}, "selfReviewEnabled": false, "selfReviewDays": 14, "managerReviewDays": 10, "minServiceDays": 90}
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/appraisal-settings", hr, map[string]any{"ratingLabels": []string{"Low", "low", "High"}, "selfReviewEnabled": false,
-		"selfReviewDays": 14, "managerReviewDays": 10}, "If-Match", st.Version), 422, "labels differ whatever the case")
+		"selfReviewDays": 14, "managerReviewDays": 10, "minServiceDays": 90}, "If-Match", st.Version), 422, "labels differ whatever the case")
 	changed := apitest.JSON[settings](t, e.Do(http.MethodPut, "/api/v1/appraisal-settings", hr, put, "If-Match", st.Version), 200)
 	if changed.SelfReviewEnabled || len(changed.RatingLabels) != 3 || changed.Source != "Company setting" {
 		t.Fatalf("changed: %+v", changed)
@@ -391,7 +392,8 @@ func TestAppraisalLockBranchAndRefusals(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/hr/appraisal-cycles/"+o.Cycle.Id, br, dates, "If-Match", d.Cycle.Version), 403, "branch HR dates no cycle")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/hr/appraisal-cycles/"+o.Cycle.Id+"/close", br, nil, "If-Match", d.Cycle.Version), 403, "nor closes one")
 	st := apitest.JSON[struct{ Version string }](t, e.Do(http.MethodGet, "/api/v1/appraisal-settings", hr, nil), 200)
-	put := map[string]any{"ratingLabels": []string{"Below", "Meets", "Above"}, "selfReviewEnabled": true, "selfReviewDays": 14, "managerReviewDays": 14}
+	// Z-39a: with the minimum service (D-31 (1)), required in the body.
+	put := map[string]any{"ratingLabels": []string{"Below", "Meets", "Above"}, "selfReviewEnabled": true, "selfReviewDays": 14, "managerReviewDays": 14, "minServiceDays": 90}
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/appraisal-settings", br, put, "If-Match", st.Version), 403, "nor changes a setting")
 
 	// Stale versions.

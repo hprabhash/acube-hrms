@@ -14,34 +14,46 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listPolicySettings } from "@/features/policy-settings/policy-settings-client";
 import { lockLine } from "@/features/policy-settings/policy-settings-logic";
-import { daysError, getSettings, labelsError, saveSettings, type AppraisalSettings } from "./appraisals-client";
+import { daysError, getSettings, labelsError, minServiceError, saveSettings, type AppraisalSettings } from "./appraisals-client";
 import { Problem, refusal } from "./appraisal-parts";
 
-type Form = { labels: string[]; selfReviewEnabled: boolean; selfReviewDays: string; managerReviewDays: string };
+type Form = { labels: string[]; selfReviewEnabled: boolean; selfReviewDays: string; managerReviewDays: string; minServiceDays: string };
 
 const toForm = (s: AppraisalSettings): Form => ({
   labels: [...s.ratingLabels],
   selfReviewEnabled: s.selfReviewEnabled,
   selfReviewDays: String(s.selfReviewDays),
   managerReviewDays: String(s.managerReviewDays),
+  minServiceDays: String(s.minServiceDays),
 });
 
 function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: AppraisalSettings; etag: string; locked: boolean; onSaved: (s: AppraisalSettings) => void }) {
   const [f, setF] = useState<Form>(() => toForm(s));
-  const [errors, setErrors] = useState<{ labels?: string; selfReviewDays?: string; managerReviewDays?: string }>({});
+  const [errors, setErrors] = useState<{ labels?: string; selfReviewDays?: string; managerReviewDays?: string; minServiceDays?: string }>({});
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const off = busy || locked;
 
   async function submit() {
-    const e = { labels: labelsError(f.labels), selfReviewDays: daysError(f.selfReviewDays), managerReviewDays: daysError(f.managerReviewDays) };
+    const e = {
+      labels: labelsError(f.labels),
+      selfReviewDays: daysError(f.selfReviewDays),
+      managerReviewDays: daysError(f.managerReviewDays),
+      minServiceDays: minServiceError(f.minServiceDays),
+    };
     setErrors(e);
     setProblem(null);
-    if (e.labels || e.selfReviewDays || e.managerReviewDays) return;
+    if (e.labels || e.selfReviewDays || e.managerReviewDays || e.minServiceDays) return;
     setBusy(true);
     const r = await saveSettings(
       api,
-      { ratingLabels: f.labels.map((l) => l.trim()), selfReviewEnabled: f.selfReviewEnabled, selfReviewDays: Number(f.selfReviewDays), managerReviewDays: Number(f.managerReviewDays) },
+      {
+        ratingLabels: f.labels.map((l) => l.trim()),
+        selfReviewEnabled: f.selfReviewEnabled,
+        selfReviewDays: Number(f.selfReviewDays),
+        managerReviewDays: Number(f.managerReviewDays),
+        minServiceDays: Number(f.minServiceDays),
+      },
       etag,
     );
     setBusy(false);
@@ -52,6 +64,7 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
         labels: r.fields.ratingLabels ? "Give 3 to 10 different labels of 1 to 40 characters." : undefined,
         selfReviewDays: r.fields.selfReviewDays ? "Choose 1 to 90 days." : undefined,
         managerReviewDays: r.fields.managerReviewDays ? "Choose 1 to 90 days." : undefined,
+        minServiceDays: r.fields.minServiceDays ? "Choose 0 to 365 days." : undefined,
       });
     setProblem(r.kind === "stale" ? "Someone else changed the settings. Reload the page to see them." : refusal(r));
   }
@@ -138,6 +151,15 @@ function SettingsForm({ api, s, etag, locked, onSaved }: { api: ApiClient; s: Ap
             error={errors.managerReviewDays}
             hint="After the self-reviews are due (or after opening, without them)."
             onChange={(e) => setF({ ...f, managerReviewDays: e.target.value })}
+          />
+          <TextField
+            label="Minimum service (days)"
+            inputMode="numeric"
+            value={f.minServiceDays}
+            disabled={off}
+            error={errors.minServiceDays}
+            hint="Service needed by the end of the period to be in a cycle. People on probation are in; people serving notice are not, unless you add them."
+            onChange={(e) => setF({ ...f, minServiceDays: e.target.value })}
           />
         </div>
       </fieldset>

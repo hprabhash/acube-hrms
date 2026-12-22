@@ -58,6 +58,10 @@ func (x problem) VisitCloseAppraisalCycleResponse(w http.ResponseWriter) error  
 func (x problem) VisitGetHrAppraisalResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitSignOffAppraisalResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitChangeAppraiserResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitAddAppraisalPersonResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitRemoveAppraisalPersonResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitGetAppraisalSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitUpdateAppraisalSettingsResponse(w http.ResponseWriter) error {
 	return x.Write(w)
@@ -147,7 +151,7 @@ func sameDate(a, b *openapi_types.Date) bool {
 // ---- Cycles ----
 
 const cycleCols = `c.id, c.year, c.period_start, c.period_end, c.self_review_enabled, c.self_review_due, c.manager_review_due,
-	c.rating_labels, c.status, c.opened_at, c.closed_at, c.version`
+	c.rating_labels, c.status, c.opened_at, c.closed_at, c.version, c.min_service_days`
 
 // scanCycle scans cycleCols, then extra.
 func scanCycle(r interface{ Scan(...any) error }, extra ...any) (api.AppraisalCycle, error) {
@@ -156,7 +160,7 @@ func scanCycle(r interface{ Scan(...any) error }, extra ...any) (api.AppraisalCy
 	var selfDue *time.Time
 	var status string
 	var version int
-	err := r.Scan(append([]any{&c.Id, &c.Year, &start, &end, &c.SelfReviewEnabled, &selfDue, &managerDue, &c.RatingLabels, &status, &c.OpenedAt, &c.ClosedAt, &version}, extra...)...)
+	err := r.Scan(append([]any{&c.Id, &c.Year, &start, &end, &c.SelfReviewEnabled, &selfDue, &managerDue, &c.RatingLabels, &status, &c.OpenedAt, &c.ClosedAt, &version, &c.MinServiceDays}, extra...)...)
 	c.PeriodStart, c.PeriodEnd, c.ManagerReviewDue, c.SelfReviewDue = date(start), date(end), date(managerDue), optionalDate(selfDue)
 	c.Status, c.Version = api.AppraisalCycleStatus(status), etag(version)
 	return c, err
@@ -168,7 +172,8 @@ const overviewSelect = `SELECT ` + cycleCols + `, count(a.id), count(a.id) FILTE
 	count(a.id) FILTER (WHERE a.stage = 'manager_review'), count(a.id) FILTER (WHERE a.stage = 'hr_review'),
 	count(a.id) FILTER (WHERE a.stage = 'signed_off')
 	FROM appraisal_cycles c
-	LEFT JOIN appraisals a ON a.tenant_id = c.tenant_id AND a.cycle_id = c.id AND app.bound_user_covers_employee('appraisals.manage', a.employee_id)
+	LEFT JOIN appraisals a ON a.tenant_id = c.tenant_id AND a.cycle_id = c.id AND a.removed_at IS NULL
+		AND app.bound_user_covers_employee('appraisals.manage', a.employee_id)
 	WHERE c.tenant_id = app.current_tenant_id() `
 
 func readOverviews(ctx context.Context, tx db.Tx, where string, args ...any) ([]api.AppraisalCycleOverview, error) {
@@ -239,7 +244,8 @@ var appraisalSelect = `SELECT ` + cycleCols + `,
 	m.id, m.employee_code, m.first_name || ' ' || m.last_name, ` + department("m") + `,
 	app.bound_user_covers_employee('appraisals.manage', a.employee_id), ` + overdue + `,
 	coalesce((SELECT u.status = 'active' FROM users u WHERE u.tenant_id = m.tenant_id AND u.id = m.user_id), false),
-	r.rating, r.comments, r.rated_at, ru.display_name
+	r.rating, r.comments, r.rated_at, ru.display_name,
+	e.status, a.added_reason, a.removed_at, a.removed_reason, rmu.display_name
 	FROM appraisals a
 	JOIN appraisal_cycles c ON c.tenant_id = a.tenant_id AND c.id = a.cycle_id
 	JOIN employees e ON e.tenant_id = a.tenant_id AND e.id = a.employee_id
@@ -247,18 +253,41 @@ var appraisalSelect = `SELECT ` + cycleCols + `,
 	LEFT JOIN appraisal_ratings r ON r.tenant_id = a.tenant_id AND r.appraisal_id = a.id
 	LEFT JOIN users ru ON ru.tenant_id = r.tenant_id AND ru.id = r.rated_by
 	LEFT JOIN users so ON so.tenant_id = a.tenant_id AND so.id = a.signed_off_by
+	LEFT JOIN users rmu ON rmu.tenant_id = a.tenant_id AND rmu.id = a.removed_by
 	WHERE a.tenant_id = app.current_tenant_id() `
+
+// full is an appraisal with what only HR's row shows (Z-39a).
+type full struct {
+	api.Appraisal
+	onNotice bool
+	added    *string
+	removed  *api.AppraisalRemoval
+	covers   bool
+}
 
 // readAppraisals reads appraisals (tail narrows and orders them) as the caller me may see them.
 func readAppraisals(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail string, args ...any) ([]api.Appraisal, error) {
+	list, err := readFull(ctx, tx, me, tail, args...)
+	out := make([]api.Appraisal, 0, len(list))
+	for _, f := range list {
+		out = append(out, f.Appraisal)
+	}
+	return out, err
+}
+
+func readFull(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail string, args ...any) ([]full, error) {
 	rows, err := tx.Query(ctx, appraisalSelect+tail, args...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []api.Appraisal{}
+	out := []full{}
 	for rows.Next() {
-		var a api.Appraisal
+		var f full
+		a := &f.Appraisal
+		var status string
+		var removedAt *time.Time
+		var removedReason, removedBy *string
 		var stage string
 		var mID *openapi_types.UUID
 		var mCode, mName, mDept *string
@@ -268,9 +297,15 @@ func readAppraisals(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail 
 		var ratedAt *time.Time
 		a.Cycle, err = scanCycle(rows, &a.Id, &stage, &a.SelfReview, &a.SelfSubmittedAt, &a.SignedOffAt, &a.SignedOffBy,
 			&a.Employee.EmployeeId, &a.Employee.EmployeeCode, &a.Employee.Name, &a.Employee.Department,
-			&mID, &mCode, &mName, &mDept, &covers, &late, &signsIn, &rating, &comments, &ratedAt, &ratedBy)
+			&mID, &mCode, &mName, &mDept, &covers, &late, &signsIn, &rating, &comments, &ratedAt, &ratedBy,
+			&status, &f.added, &removedAt, &removedReason, &removedBy)
 		if err != nil {
 			return nil, err
+		}
+		// Z-39a (D-31 (2), (3), (7)).
+		a.OnProbation, f.onNotice, f.covers = status == "probation", status == "on_notice", covers
+		if removedAt != nil && removedReason != nil {
+			f.removed = &api.AppraisalRemoval{At: *removedAt, Reason: *removedReason, By: removedBy}
 		}
 		a.Stage = api.AppraisalStage(stage)
 		if mID != nil && mCode != nil && mName != nil {
@@ -283,10 +318,14 @@ func readAppraisals(ctx context.Context, tx db.Tx, me *openapi_types.UUID, tail 
 			}
 			a.Rating = &api.AppraisalRating{Rating: *rating, Label: label, Comments: *comments, RatedAt: *ratedAt, RatedBy: ratedBy}
 		}
-		flag(&a, me, covers, late)
+		flag(a, me, covers, late)
+		if f.removed != nil {
+			// A removed appraisal moves on only once HR adds the person back.
+			a.CanSelfReview, a.CanRate, a.CanSignOff, a.CanChangeAppraiser = false, false, false, false
+		}
 		// KL-167: only HR covering the employee learns that the appraiser cannot sign in.
 		a.AppraiserCannotSignIn = covers && !same(me, a.Employee.EmployeeId) && a.Appraiser != nil && !signsIn
-		out = append(out, a)
+		out = append(out, f)
 	}
 	return out, rows.Err()
 }
@@ -318,10 +357,24 @@ func readAppraisal(ctx context.Context, tx db.Tx, me *openapi_types.UUID, id ope
 	return list[0], nil
 }
 
-func rowOf(a api.Appraisal) api.AppraisalRow {
+func rowOf(f full, me *openapi_types.UUID) api.AppraisalRow {
+	a := f.Appraisal
 	return api.AppraisalRow{Id: a.Id, Employee: a.Employee, Appraiser: a.Appraiser, Stage: a.Stage, SelfSubmittedAt: a.SelfSubmittedAt,
 		SignedOffAt: a.SignedOffAt, CanSignOff: a.CanSignOff, CanChangeAppraiser: a.CanChangeAppraiser,
-		AppraiserCannotSignIn: a.AppraiserCannotSignIn}
+		AppraiserCannotSignIn: a.AppraiserCannotSignIn, OnProbation: a.OnProbation, OnNotice: f.onNotice, AddedReason: f.added, Removed: f.removed,
+		CanRemove: string(a.Cycle.Status) == "open" && f.covers && !same(me, a.Employee.EmployeeId) && a.Stage != stageSignedOff && f.removed == nil}
+}
+
+// readRow is HR's row of appraisal id.
+func readRow(ctx context.Context, tx db.Tx, me *openapi_types.UUID, id openapi_types.UUID) (api.AppraisalRow, error) {
+	list, err := readFull(ctx, tx, me, `AND a.id = $1 `+covered, id)
+	if err != nil {
+		return api.AppraisalRow{}, err
+	}
+	if len(list) == 0 {
+		return api.AppraisalRow{}, module.NotFound()
+	}
+	return rowOf(list[0], me), nil
 }
 
 // held is an appraisal locked for a change, with its cycle's state.
@@ -334,6 +387,7 @@ type held struct {
 	labels    []string
 	covers    bool
 	late      bool
+	removed   bool
 }
 
 // hold locks appraisal id for a change; one the caller may not see is 404.
@@ -341,10 +395,10 @@ func hold(ctx context.Context, tx db.Tx, id openapi_types.UUID) (held, error) {
 	var h held
 	var status string
 	err := tx.QueryRow(ctx, `SELECT a.employee_id, a.appraiser_employee_id, a.stage, c.status, c.year, c.rating_labels,
-		app.bound_user_covers_employee('appraisals.manage', a.employee_id), `+overdue+`
+		app.bound_user_covers_employee('appraisals.manage', a.employee_id), `+overdue+`, a.removed_at IS NOT NULL
 		FROM appraisals a JOIN appraisal_cycles c ON c.tenant_id = a.tenant_id AND c.id = a.cycle_id
 		WHERE a.tenant_id = app.current_tenant_id() AND a.id = $1 FOR UPDATE OF a`, id).
-		Scan(&h.employee, &h.appraiser, &h.stage, &status, &h.year, &h.labels, &h.covers, &h.late)
+		Scan(&h.employee, &h.appraiser, &h.stage, &status, &h.year, &h.labels, &h.covers, &h.late, &h.removed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return h, module.NotFound()
 	}
@@ -366,7 +420,7 @@ func (h *Handlers) ListMyAppraisals(ctx context.Context, _ api.ListMyAppraisalsR
 		if err != nil || me == nil {
 			return err
 		}
-		out.Data, err = readAppraisals(ctx, tx, me, `AND a.employee_id = $1 ORDER BY c.year DESC`, *me)
+		out.Data, err = readAppraisals(ctx, tx, me, `AND a.employee_id = $1 AND a.removed_at IS NULL ORDER BY c.year DESC`, *me)
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -393,7 +447,7 @@ func (h *Handlers) SubmitSelfReview(ctx context.Context, req api.SubmitSelfRevie
 		if err != nil {
 			return err
 		}
-		if x.employee != *me {
+		if x.employee != *me || x.removed {
 			return module.NotFound()
 		}
 		if !x.open {
@@ -436,7 +490,7 @@ func (h *Handlers) ListTeamAppraisals(ctx context.Context, _ api.ListTeamApprais
 			return err
 		}
 		// Open cycles first, then those still waiting for the caller's rating, then by name.
-		out.Data, err = readAppraisals(ctx, tx, me, `AND a.appraiser_employee_id = $1
+		out.Data, err = readAppraisals(ctx, tx, me, `AND a.appraiser_employee_id = $1 AND a.removed_at IS NULL
 			ORDER BY c.status <> 'open', c.year DESC, a.stage IN ('hr_review', 'signed_off'), e.first_name, e.last_name`, *me)
 		return err
 	})
@@ -464,7 +518,7 @@ func (h *Handlers) RateAppraisal(ctx context.Context, req api.RateAppraisalReque
 		if err != nil {
 			return err
 		}
-		if x.appraiser == nil || *x.appraiser != *me {
+		if x.appraiser == nil || *x.appraiser != *me || x.removed {
 			return module.NotFound()
 		}
 		if !x.open {
@@ -621,13 +675,13 @@ func (h *Handlers) GetAppraisalCycle(ctx context.Context, req api.GetAppraisalCy
 		if err != nil {
 			return err
 		}
-		list, err := readAppraisals(ctx, tx, me, `AND a.cycle_id = $1 `+covered+`ORDER BY e.first_name, e.last_name, e.employee_code`, req.CycleId)
+		list, err := readFull(ctx, tx, me, `AND a.cycle_id = $1 `+covered+`ORDER BY a.removed_at IS NOT NULL, e.first_name, e.last_name, e.employee_code`, req.CycleId)
 		if err != nil {
 			return err
 		}
 		out.Appraisals = make([]api.AppraisalRow, 0, len(list))
-		for _, a := range list {
-			out.Appraisals = append(out.Appraisals, rowOf(a))
+		for _, f := range list {
+			out.Appraisals = append(out.Appraisals, rowOf(f, me))
 		}
 		return nil
 	})
@@ -777,6 +831,9 @@ func holdCovered(ctx context.Context, tx db.Tx, id openapi_types.UUID) (held, er
 	if !x.open {
 		return x, errClosed()
 	}
+	if x.removed {
+		return x, module.Conflict("removed", "This person is out of the cycle: add them back first")
+	}
 	return x, nil
 }
 
@@ -866,8 +923,7 @@ func (h *Handlers) ChangeAppraiser(ctx context.Context, req api.ChangeAppraiserR
 				}
 			}
 		}
-		a, err := readAppraisal(ctx, tx, me, req.AppraisalId, covered)
-		out = rowOf(a)
+		out, err = readRow(ctx, tx, me, req.AppraisalId)
 		return err
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
@@ -876,17 +932,171 @@ func (h *Handlers) ChangeAppraiser(ctx context.Context, req api.ChangeAppraiserR
 	return api.ChangeAppraiser200JSONResponse{Body: out}, nil
 }
 
+// ---- Who is in a cycle (Z-39a; owner decision D-31 (3), (7)) ----
+
+// reasonText trims a reason and accepts 1 to 500 characters of plain text.
+func reasonText(s string) (string, error) {
+	t := strings.TrimSpace(s)
+	if n := utf8.RuneCountInString(t); n < 1 || n > 500 || !plainText(t, false) {
+		return "", module.Invalid("/reason", "invalid", "Give a reason of 1 to 500 characters.")
+	}
+	return t, nil
+}
+
+// AddAppraisalPerson adds someone the cycle left out, or someone HR removed, with a reason.
+func (h *Handlers) AddAppraisalPerson(ctx context.Context, req api.AddAppraisalPersonRequestObject) (api.AddAppraisalPersonResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("appraisals: no body")
+	}
+	var out api.AppraisalRow
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, codeManage); err != nil {
+			return err
+		}
+		reason, err := reasonText(req.Body.Reason)
+		if err != nil {
+			return err
+		}
+		emp := req.Body.EmployeeId
+		var status string
+		var year int
+		err = tx.QueryRow(ctx, `SELECT status, year FROM appraisal_cycles WHERE tenant_id = app.current_tenant_id() AND id = $1 FOR SHARE`, req.CycleId).Scan(&status, &year)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		} else if err != nil {
+			return err
+		}
+		if status != "open" {
+			return errClosed()
+		}
+		var empStatus *string
+		var covers bool
+		if err := tx.QueryRow(ctx, `SELECT (SELECT status FROM employees WHERE tenant_id = app.current_tenant_id() AND id = $1),
+			app.bound_user_covers_employee('appraisals.manage', $1)`, emp).Scan(&empStatus, &covers); err != nil {
+			return err
+		}
+		if empStatus == nil || !covers {
+			return module.NotFound()
+		}
+		me, err := ownEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if same(me, emp) {
+			return module.Conflict("own_appraisal", "Another HR person adds you to the cycle")
+		}
+		if *empStatus != "probation" && *empStatus != "active" && *empStatus != "on_notice" {
+			return module.Invalid("/employeeId", "invalid", "Choose someone in post.")
+		}
+		var id openapi_types.UUID
+		var removed bool
+		err = tx.QueryRow(ctx, `SELECT id, removed_at IS NOT NULL FROM appraisals WHERE tenant_id = app.current_tenant_id() AND cycle_id = $1 AND employee_id = $2 FOR UPDATE`,
+			req.CycleId, emp).Scan(&id, &removed)
+		back := err == nil
+		switch {
+		case back && !removed:
+			return module.Conflict("already_included", "This person is already in the cycle")
+		case back:
+			if _, err := tx.Exec(ctx, `UPDATE appraisals SET removed_reason = NULL, added_reason = $2 WHERE tenant_id = app.current_tenant_id() AND id = $1`, id, reason); err != nil {
+				if db.SQLState(err) == "23514" {
+					return module.Invalid("/reason", "invalid", "Give a new reason for adding them back.")
+				}
+				return err
+			}
+		case errors.Is(err, pgx.ErrNoRows):
+			if err := tx.QueryRow(ctx, `INSERT INTO appraisals (tenant_id, cycle_id, employee_id, added_reason) VALUES ($1, $2, $3, $4) RETURNING id`,
+				b.TenantID, req.CycleId, emp, reason).Scan(&id); err != nil {
+				if db.SQLState(err) == db.StateUnique {
+					return module.Conflict("already_included", "This person is already in the cycle")
+				}
+				return err
+			}
+		default:
+			return err
+		}
+		if err := audit(ctx, tx, b, "appraisal.person_added", "appraisal", id.String(),
+			map[string]string{"year": strconv.Itoa(year), "back": strconv.FormatBool(back)}); err != nil {
+			return err
+		}
+		if out, err = readRow(ctx, tx, me, id); err != nil {
+			return err
+		}
+		switch {
+		case out.Stage == stageSelf:
+			return module.Notify(ctx, tx, module.Notice{Type: "appraisal.cycle_opened", Employees: []string{emp.String()},
+				Params: map[string]string{"year": strconv.Itoa(year)}, Email: true})
+		case out.Stage == stageManager && out.Appraiser != nil:
+			return module.Notify(ctx, tx, module.Notice{Type: "appraisal.rating_due", Employees: []string{out.Appraiser.EmployeeId.String()}, Email: true})
+		}
+		return nil
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.AddAppraisalPerson200JSONResponse{Body: out}, nil
+}
+
+// RemoveAppraisalPerson takes someone out of the open cycle with a reason; the appraisal is kept.
+func (h *Handlers) RemoveAppraisalPerson(ctx context.Context, req api.RemoveAppraisalPersonRequestObject) (api.RemoveAppraisalPersonResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("appraisals: no body")
+	}
+	var out api.AppraisalRow
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, codeManage); err != nil {
+			return err
+		}
+		reason, err := reasonText(req.Body.Reason)
+		if err != nil {
+			return err
+		}
+		x, err := hold(ctx, tx, req.AppraisalId)
+		if err != nil {
+			return err
+		}
+		if !x.covers {
+			return module.NotFound()
+		}
+		me, err := ownEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		switch {
+		case same(me, x.employee):
+			return module.Conflict("own_appraisal", "Another HR person takes you out of the cycle")
+		case !x.open:
+			return errClosed()
+		case x.removed:
+			return module.Conflict("already_removed", "This person is already out of the cycle")
+		case x.stage == stageSignedOff:
+			return module.Conflict("signed_off", "A signed-off appraisal stays in the cycle")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE appraisals SET removed_reason = $2 WHERE tenant_id = app.current_tenant_id() AND id = $1`, req.AppraisalId, reason); err != nil {
+			return err
+		}
+		if err := audit(ctx, tx, b, "appraisal.person_removed", "appraisal", req.AppraisalId.String(), map[string]string{"year": strconv.Itoa(x.year)}); err != nil {
+			return err
+		}
+		out, err = readRow(ctx, tx, me, req.AppraisalId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RemoveAppraisalPerson200JSONResponse{Body: out}, nil
+}
+
 // ---- The settings ----
 
 func readSettings(ctx context.Context, tx db.Tx) (api.AppraisalSettings, error) {
 	var s api.AppraisalSettings
 	var v time.Time
 	// The source is the latest version's (IMP-152), else the area's default.
-	err := tx.QueryRow(ctx, `SELECT s.rating_labels, s.self_review_enabled, s.self_review_days, s.manager_review_days, s.updated_at,
+	err := tx.QueryRow(ctx, `SELECT s.rating_labels, s.self_review_enabled, s.self_review_days, s.manager_review_days, s.min_service_days, s.updated_at,
 		coalesce((SELECT x.source FROM policy_setting_versions x WHERE x.tenant_id = s.tenant_id AND x.area = 'appraisals' ORDER BY x.version DESC LIMIT 1),
 			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'appraisals'))
 		FROM appraisal_settings s WHERE s.tenant_id = app.current_tenant_id()`).
-		Scan(&s.RatingLabels, &s.SelfReviewEnabled, &s.SelfReviewDays, &s.ManagerReviewDays, &v, &s.Source)
+		Scan(&s.RatingLabels, &s.SelfReviewEnabled, &s.SelfReviewDays, &s.ManagerReviewDays, &s.MinServiceDays, &v, &s.Source)
 	s.Version = module.ETag(v)
 	return s, err
 }
@@ -963,6 +1173,9 @@ func (h *Handlers) UpdateAppraisalSettings(ctx context.Context, req api.UpdateAp
 		if in.ManagerReviewDays < 1 || in.ManagerReviewDays > 90 {
 			return module.Invalid("/managerReviewDays", "out_of_range", "Choose 1 to 90 days.")
 		}
+		if in.MinServiceDays < 0 || in.MinServiceDays > 365 {
+			return module.Invalid("/minServiceDays", "out_of_range", "Choose 0 to 365 days.")
+		}
 		current, err := readSettings(ctx, tx)
 		if err != nil {
 			return err
@@ -971,12 +1184,13 @@ func (h *Handlers) UpdateAppraisalSettings(ctx context.Context, req api.UpdateAp
 			return module.Refuse(httpx.StaleVersion())
 		}
 		if sameLabels(current.RatingLabels, labels) && current.SelfReviewEnabled == in.SelfReviewEnabled &&
-			current.SelfReviewDays == in.SelfReviewDays && current.ManagerReviewDays == in.ManagerReviewDays {
+			current.SelfReviewDays == in.SelfReviewDays && current.ManagerReviewDays == in.ManagerReviewDays && current.MinServiceDays == in.MinServiceDays {
 			s = current
 			return nil
 		}
-		tag, err := tx.Exec(ctx, `UPDATE appraisal_settings SET rating_labels = $2, self_review_enabled = $3, self_review_days = $4, manager_review_days = $5
-			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, labels, in.SelfReviewEnabled, in.SelfReviewDays, in.ManagerReviewDays)
+		tag, err := tx.Exec(ctx, `UPDATE appraisal_settings SET rating_labels = $2, self_review_enabled = $3, self_review_days = $4, manager_review_days = $5,
+			min_service_days = $6
+			WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, labels, in.SelfReviewEnabled, in.SelfReviewDays, in.ManagerReviewDays, in.MinServiceDays)
 		if err != nil {
 			return err
 		}
@@ -990,7 +1204,8 @@ func (h *Handlers) UpdateAppraisalSettings(ctx context.Context, req api.UpdateAp
 		s.Source = "Company setting"
 		return db.RecordAuditDetails(ctx, tx, b, "appraisal.settings_updated", "appraisal_settings", b.TenantID, httpx.RequestIDFrom(ctx),
 			map[string]string{"points": strconv.Itoa(len(labels)), "selfReviewEnabled": strconv.FormatBool(in.SelfReviewEnabled),
-				"selfReviewDays": strconv.Itoa(in.SelfReviewDays), "managerReviewDays": strconv.Itoa(in.ManagerReviewDays)})
+				"selfReviewDays": strconv.Itoa(in.SelfReviewDays), "managerReviewDays": strconv.Itoa(in.ManagerReviewDays),
+				"minServiceDays": strconv.Itoa(in.MinServiceDays)})
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

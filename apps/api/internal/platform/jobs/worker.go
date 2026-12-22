@@ -395,6 +395,45 @@ func PolicyReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (in
 	return n, nil
 }
 
+// appraisalDailyArgs keeps open appraisal cycles current (Z-39a; owner decision D-31 (4), (5))
+// through app.appraisal_daily_run, granted to acube_worker alone: an appraisal not yet rated moves
+// to the employee's new reporting manager unless HR named the appraiser, and a person who joined
+// after the cycle opened is added once they reach the minimum service, up to the self-review due
+// date. Hourly, with the due-back job's interval; a second run the same day changes nothing.
+type appraisalDailyArgs struct{}
+
+func (appraisalDailyArgs) Kind() string { return "appraisals.daily" }
+
+func (appraisalDailyArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type appraisalDailyWorker struct {
+	river.WorkerDefaults[appraisalDailyArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *appraisalDailyWorker) Work(ctx context.Context, _ *river.Job[appraisalDailyArgs]) error {
+	n, err := AppraisalDaily(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("appraisal cycles kept current", "changes", n)
+	return nil
+}
+
+// AppraisalDaily runs app.appraisal_daily_run for the Indian date of now and returns how many
+// appraisals it moved or added.
+func AppraisalDaily(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, error) {
+	var n int
+	today := now.In(indiaTime).Format(time.DateOnly)
+	if err := pool.QueryRow(ctx, `SELECT app.appraisal_daily_run($1::date)`, today).Scan(&n); err != nil {
+		return 0, fmt.Errorf("jobs: appraisal run failed: %w", err)
+	}
+	return n, nil
+}
+
 // ReportScheduleInterval is how often the scheduled report job runs (IMP-180). An operational
 // DEFAULT, short enough that a schedule goes within a quarter hour of its set time; how often and
 // when are each schedule's own.
@@ -466,6 +505,7 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 	river.AddWorker(workers, &assetDueWorker{pool: pool, log: log})
 	river.AddWorker(workers, &licenceExpiryWorker{pool: pool, log: log})
 	river.AddWorker(workers, &policyReminderWorker{pool: pool, log: log})
+	river.AddWorker(workers, &appraisalDailyWorker{pool: pool, log: log})
 	river.AddWorker(workers, &reportSchedulesWorker{pool: pool, log: log})
 	river.AddWorker(workers, &retentionWorker{pool: pool, log: log})
 	if opts.Storage != nil {
@@ -495,6 +535,8 @@ func NewWorkerClientWith(pool *pgxpool.Pool, log *slog.Logger, opts WorkerOption
 			func() (river.JobArgs, *river.InsertOpts) { return licenceExpiryArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return policyReminderArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(AssetDueInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return appraisalDailyArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ReportScheduleInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return reportSchedulesArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(RetentionInterval),

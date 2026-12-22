@@ -99,6 +99,7 @@ _cycle: &cycle
   selfReviewDue: "2026-12-31"
   managerReviewDue: "2027-01-14"
   ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded]
+  minServiceDays: 90
   status: open
   openedAt: "2026-12-17T09:00:00Z"
   closedAt: null
@@ -136,6 +137,7 @@ _appraisal: &appraisal
   rating: *rating
   signedOffAt: "2027-01-12T09:30:00Z"
   signedOffBy: Hema H
+  onProbation: false
   canSelfReview: false
   canRate: false
   canSignOff: false
@@ -148,14 +150,20 @@ _row: &row
   stage: hr_review
   selfSubmittedAt: "2026-12-20T11:00:00Z"
   signedOffAt: null
+  onProbation: false
+  onNotice: false
+  addedReason: null
+  removed: null
   canSignOff: true
   canChangeAppraiser: false
+  canRemove: true
   appraiserCannotSignIn: false
 _settings: &settings
   ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded]
   selfReviewEnabled: true
   selfReviewDays: 14
   managerReviewDays: 14
+  minServiceDays: 90
   source: "Owner decision 2026-12-16 (item 23): a simple yearly appraisal, self-review, manager rating 1 to 5 with comments, HR sign-off; provisional default (IMP-182)"
   version: '"1765965600000000"'
 
@@ -528,6 +536,85 @@ hr-appraisal-appraiser:
       "409": *r409
       "422": *r422
 
+hr-cycle-people:
+  parameters:
+    - *cycleId
+  post:
+    operationId: addAppraisalPerson
+    tags: [Appraisals]
+    summary: Add someone to the open cycle, or add them back
+    description: >-
+      Z-39a (owner decision D-31 (3), (7)): HR covering the employee adds someone the cycle left out
+      (for example a person serving notice, or below the minimum service) or someone HR removed, with
+      a reason. Never their own appraisal (409 own_appraisal); a closed cycle: 409 cycle_closed; already
+      in the cycle: 409 already_included; not in post: 422 /employeeId. The appraiser is the employee's
+      reporting manager, told when the appraisal waits for them; the employee is told when a
+      self-review is asked.
+    security: *unsafe
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.person_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalPersonInput"
+          example: { employeeId: 00000000-0000-7000-8000-0000000000a5, reason: "Serving notice until March; their manager asked for a final appraisal." }
+    responses:
+      <<: *guarded
+      "200":
+        description: Added.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalRow"
+            example: { <<: *row, stage: self_review, selfSubmittedAt: null, onNotice: true, addedReason: "Serving notice until March; their manager asked for a final appraisal.", canSignOff: false, canChangeAppraiser: true }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+hr-appraisal-remove:
+  parameters:
+    - *appraisalId
+  post:
+    operationId: removeAppraisalPerson
+    tags: [Appraisals]
+    summary: Take someone out of the open cycle
+    description: >-
+      Z-39a (owner decision D-31 (7)): HR covering the employee, never their own appraisal (409
+      own_appraisal), with a reason. The appraisal is kept and listed for HR with the reason; it no
+      longer shows to the employee or the appraiser and cannot move on until HR adds the person back. A
+      signed-off appraisal stays (409 signed_off); a closed cycle: 409 cycle_closed; already removed:
+      409 already_removed.
+    security: *unsafe
+    x-acube-authorization: *cover
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: appraisal.person_removed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/appraisals.yaml#/AppraisalRemovalInput"
+          example: { reason: "On long leave for the whole period." }
+    responses:
+      <<: *guarded
+      "200":
+        description: Removed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/appraisals.yaml#/AppraisalRow"
+            example: { <<: *row, stage: self_review, selfSubmittedAt: null, removed: { at: "2026-12-22T10:00:00Z", reason: "On long leave for the whole period.", by: Hema H }, canSignOff: false, canChangeAppraiser: false, canRemove: false }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
 settings:
   get:
     operationId: getAppraisalSettings
@@ -569,7 +656,7 @@ settings:
         application/json:
           schema:
             $ref: "../components/appraisals.yaml#/AppraisalSettingsPut"
-          example: { ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14 }
+          example: { ratingLabels: [Not met, Partly met, Met, Exceeded, Far exceeded], selfReviewEnabled: true, selfReviewDays: 14, managerReviewDays: 14, minServiceDays: 90 }
     responses:
       <<: *guarded
       "200":

@@ -737,7 +737,8 @@ SELECT pg_temp.assert_eq(
   -- 00196 (Z-37e): +1, guard_accessory_part_return (definer trigger: a part return under the item's and issue's locks); 691 to 692.
   -- 00197 (Z-38a): +3, policy_audience (internal), policy_reminder_run (acube_worker) and team_policy_status (acube_app); 692 to 695.
   -- 00198 (Z-38b): +5, policy_version_audience_guard (definer trigger), bound_user_in_policy_audience, policy_audience_names and policy_audience_options (definers, acube_app) and policy_version_in_force (invoker, row security applies); 695 to 700.
-  '700 9b340746846b835d841ef2257016d9ed', 'app function catalogue fingerprint');
+  -- 00199 (Z-39a): +2, appraisal_manager (internal) and appraisal_daily_run (acube_worker), definers; 700 to 702.
+  '702 e83cfb4da58c5f28592835627e2a5c51', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

@@ -110,6 +110,12 @@ export function TeamAppraisals({ api }: { api: ApiClient }) {
                 <tr key={a.id} className="border-b border-ac-border last:border-0">
                   <td className="py-2 pr-3">
                     <span className="font-medium text-ac-fg">{a.employee.name}</span> <span className="text-ac-muted">{a.employee.employeeCode}</span>
+                    {a.onProbation && (
+                      <>
+                        {" "}
+                        <StatusPill status="pending" label="Probation" />
+                      </>
+                    )}
                     {a.employee.department && <span className="block text-[12px] text-ac-muted">{a.employee.department}</span>}
                   </td>
                   <td className="py-2 pr-3 text-ac-fg-2">
