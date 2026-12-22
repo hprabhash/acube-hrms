@@ -22,7 +22,7 @@ GROUPS = [
     ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags attendance_flag_reviews shifts attendance_settings branch_geofences attendance_devices attendance_device_users employee_shift_assignments night_consents overtime_eligibility overtime_approvals employee_rosters timesheet_weeks timesheet_entries timesheet_queries timesheet_settings timesheet_reminders"),
     ("Leave", "leave_types leave_settings leave_requests leave_request_files comp_off_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
-    ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats"),
+    ("Assets", "assets asset_requests asset_custody asset_settings accessory_categories accessory_items accessory_assignments software_licences licence_seats asset_maintenance"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
      "payroll_run_variable payroll_run_arrears payroll_run_leave_adjustments payroll_run_leave_encashments payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
@@ -63,7 +63,7 @@ _PERSONAL = (
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches branch_geofences attendance_devices departments designations "
-    "holiday_calendars holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings software_licences accessory_categories accessory_items payroll_settings statutory_output_settings "
+    "holiday_calendars holidays optional_holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings aadhaar_settings file_object_purges assets asset_settings software_licences asset_maintenance accessory_categories accessory_items payroll_settings statutory_output_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "statutory_rule_versions statutory_rule_confirmations statutory_format_confirmations "
     "announcements announcement_notices attendance_flag_reviews settlement_due_notices onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates email_sender_settings project_settings policy_settings policy_documents policy_document_versions master_values master_value_labels grades shifts attendance_settings"

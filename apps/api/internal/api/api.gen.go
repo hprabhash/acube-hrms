@@ -489,6 +489,33 @@ func (e AssetCategory) Valid() bool {
 	}
 }
 
+// Defines values for AssetMaintenanceKind.
+const (
+	AssetMaintenanceKindInspection AssetMaintenanceKind = "inspection"
+	AssetMaintenanceKindOther      AssetMaintenanceKind = "other"
+	AssetMaintenanceKindRepair     AssetMaintenanceKind = "repair"
+	AssetMaintenanceKindService    AssetMaintenanceKind = "service"
+	AssetMaintenanceKindUpgrade    AssetMaintenanceKind = "upgrade"
+)
+
+// Valid indicates whether the value is a known member of the AssetMaintenanceKind enum.
+func (e AssetMaintenanceKind) Valid() bool {
+	switch e {
+	case AssetMaintenanceKindInspection:
+		return true
+	case AssetMaintenanceKindOther:
+		return true
+	case AssetMaintenanceKindRepair:
+		return true
+	case AssetMaintenanceKindService:
+		return true
+	case AssetMaintenanceKindUpgrade:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AssetRequestAdvanceStatus.
 const (
 	AssetRequestAdvanceStatusApproved   AssetRequestAdvanceStatus = "approved"
@@ -518,22 +545,22 @@ func (e AssetRequestAdvanceStatus) Valid() bool {
 
 // Defines values for AssetRequestKind.
 const (
-	NewItem     AssetRequestKind = "new_item"
-	Repair      AssetRequestKind = "repair"
-	Replacement AssetRequestKind = "replacement"
-	Return      AssetRequestKind = "return"
+	AssetRequestKindNewItem     AssetRequestKind = "new_item"
+	AssetRequestKindRepair      AssetRequestKind = "repair"
+	AssetRequestKindReplacement AssetRequestKind = "replacement"
+	AssetRequestKindReturn      AssetRequestKind = "return"
 )
 
 // Valid indicates whether the value is a known member of the AssetRequestKind enum.
 func (e AssetRequestKind) Valid() bool {
 	switch e {
-	case NewItem:
+	case AssetRequestKindNewItem:
 		return true
-	case Repair:
+	case AssetRequestKindRepair:
 		return true
-	case Replacement:
+	case AssetRequestKindReplacement:
 		return true
-	case Return:
+	case AssetRequestKindReturn:
 		return true
 	default:
 		return false
@@ -6645,7 +6672,10 @@ type Asset struct {
 
 	// PurchaseValue Rupees, exact decimal as a string.
 	PurchaseValue *string `json:"purchaseValue"`
-	SerialNumber  *string `json:"serialNumber"`
+
+	// RefreshOn When the device is due to be replaced (Z-37c, D-27 (8)).
+	RefreshOn    *openapi_types.Date `json:"refreshOn"`
+	SerialNumber *string             `json:"serialNumber"`
 
 	// Status assigned is set by a handover and cleared by a return; the others are chosen by IT.
 	Status AssetStatus `json:"status"`
@@ -6697,15 +6727,21 @@ type AssetDetail struct {
 	Custody []AssetCustody `json:"custody"`
 
 	// Holder Who holds it now; null when nobody does.
-	Holder       *PersonRef          `json:"holder"`
-	Id           openapi_types.UUID  `json:"id"`
+	Holder *PersonRef         `json:"holder"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Maintenance The maintenance log (Z-37c, D-27 (7)), newest first.
+	Maintenance  []AssetMaintenance  `json:"maintenance"`
 	Name         string              `json:"name"`
 	Notes        *string             `json:"notes"`
 	PurchaseDate *openapi_types.Date `json:"purchaseDate"`
 
 	// PurchaseValue Rupees, exact decimal as a string.
 	PurchaseValue *string `json:"purchaseValue"`
-	SerialNumber  *string `json:"serialNumber"`
+
+	// RefreshOn When the device is due to be replaced (Z-37c, D-27 (8)).
+	RefreshOn    *openapi_types.Date `json:"refreshOn"`
+	SerialNumber *string             `json:"serialNumber"`
 
 	// Status assigned is set by a handover and cleared by a return; the others are chosen by IT.
 	Status AssetStatus `json:"status"`
@@ -6715,6 +6751,41 @@ type AssetDetail struct {
 	UpdatedAt   time.Time           `json:"updatedAt"`
 	Vendor      *string             `json:"vendor"`
 	WarrantyEnd *openapi_types.Date `json:"warrantyEnd"`
+}
+
+// AssetDueList defines model for AssetDueList.
+type AssetDueList struct {
+	// Data Devices not retired whose warranty ends or refresh is due by today plus withinDays, earliest first, overdue ones included.
+	Data       []Asset `json:"data"`
+	WithinDays int     `json:"withinDays"`
+}
+
+// AssetMaintenance defines model for AssetMaintenance.
+type AssetMaintenance struct {
+	// Cost Rupees, exact decimal as a string.
+	Cost        *string              `json:"cost"`
+	Description string               `json:"description"`
+	Id          openapi_types.UUID   `json:"id"`
+	Kind        AssetMaintenanceKind `json:"kind"`
+	PerformedOn openapi_types.Date   `json:"performedOn"`
+	Vendor      *string              `json:"vendor"`
+}
+
+// AssetMaintenanceKind defines model for AssetMaintenanceKind.
+type AssetMaintenanceKind string
+
+// AssetMaintenanceWrite defines model for AssetMaintenanceWrite.
+type AssetMaintenanceWrite struct {
+	// Cost Rupees, exact decimal as a string.
+	Cost *string `json:"cost"`
+
+	// Description What was done.
+	Description string               `json:"description"`
+	Kind        AssetMaintenanceKind `json:"kind"`
+
+	// PerformedOn Not in the future (422 future).
+	PerformedOn openapi_types.Date `json:"performedOn"`
+	Vendor      *string            `json:"vendor"`
 }
 
 // AssetPage defines model for AssetPage.
@@ -6820,7 +6891,10 @@ type AssetWrite struct {
 	Notes         *string             `json:"notes"`
 	PurchaseDate  *openapi_types.Date `json:"purchaseDate"`
 	PurchaseValue *string             `json:"purchaseValue"`
-	SerialNumber  *string             `json:"serialNumber"`
+
+	// RefreshOn When the device is due to be replaced, on or after its purchase (422 before_purchase). Left out, none.
+	RefreshOn    *openapi_types.Date `json:"refreshOn"`
+	SerialNumber *string             `json:"serialNumber"`
 
 	// Status Only when nobody holds the device (409 asset_assigned otherwise). Left out, it is unchanged; a new device starts in stock.
 	Status *AssetWriteStatus `json:"status,omitempty"`
@@ -17370,6 +17444,12 @@ type ListApprovalInboxParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAssetDueDatesParams defines parameters for ListAssetDueDates.
+type ListAssetDueDatesParams struct {
+	WithinDays *int                `form:"withinDays,omitempty" json:"withinDays,omitempty"`
+	BranchId   *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+}
+
 // ListAssetRequestsParams defines parameters for ListAssetRequests.
 type ListAssetRequestsParams struct {
 	Status *AssetRequestStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -18808,6 +18888,9 @@ type ReplaceAssetJSONRequestBody = AssetWrite
 // AssignAssetJSONRequestBody defines body for AssignAsset for application/json ContentType.
 type AssignAssetJSONRequestBody = AssetAssign
 
+// RecordAssetMaintenanceJSONRequestBody defines body for RecordAssetMaintenance for application/json ContentType.
+type RecordAssetMaintenanceJSONRequestBody = AssetMaintenanceWrite
+
 // ReturnAssetJSONRequestBody defines body for ReturnAsset for application/json ContentType.
 type ReturnAssetJSONRequestBody = AssetReturn
 
@@ -19950,6 +20033,9 @@ type ServerInterface interface {
 	// DecideApprovalStep Approve or reject a step
 	// (POST /approvals/requests/{requestId}/steps/{stepId}/decision)
 	DecideApprovalStep(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID, stepId openapi_types.UUID)
+	// ListAssetDueDates Warranty and refresh due report
+	// (GET /asset-due-dates)
+	ListAssetDueDates(w http.ResponseWriter, r *http.Request, params ListAssetDueDatesParams)
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams)
@@ -19971,6 +20057,9 @@ type ServerInterface interface {
 	// AssignAsset Hand a device over
 	// (POST /assets/{assetId}/assign)
 	AssignAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID)
+	// RecordAssetMaintenance Log maintenance
+	// (POST /assets/{assetId}/maintenance)
+	RecordAssetMaintenance(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID)
 	// ReturnAsset Record a return
 	// (POST /assets/{assetId}/return)
 	ReturnAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID)
@@ -21704,6 +21793,12 @@ func (_ Unimplemented) DecideApprovalStep(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAssetDueDates Warranty and refresh due report
+// (GET /asset-due-dates)
+func (_ Unimplemented) ListAssetDueDates(w http.ResponseWriter, r *http.Request, params ListAssetDueDatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAssetRequests Requests to IT
 // (GET /asset-requests)
 func (_ Unimplemented) ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams) {
@@ -21743,6 +21838,12 @@ func (_ Unimplemented) ReplaceAsset(w http.ResponseWriter, r *http.Request, asse
 // AssignAsset Hand a device over
 // (POST /assets/{assetId}/assign)
 func (_ Unimplemented) AssignAsset(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordAssetMaintenance Log maintenance
+// (POST /assets/{assetId}/maintenance)
+func (_ Unimplemented) RecordAssetMaintenance(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -25642,6 +25743,52 @@ func (siw *ServerInterfaceWrapper) DecideApprovalStep(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListAssetDueDates operation middleware
+func (siw *ServerInterfaceWrapper) ListAssetDueDates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetDueDatesParams
+
+	// ------------- Optional query parameter "withinDays" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "withinDays", r.URL.Query(), &params.WithinDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "withinDays"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "withinDays", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssetDueDates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAssetRequests operation middleware
 func (siw *ServerInterfaceWrapper) ListAssetRequests(w http.ResponseWriter, r *http.Request) {
 
@@ -25935,6 +26082,32 @@ func (siw *ServerInterfaceWrapper) AssignAsset(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AssignAsset(w, r, assetId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordAssetMaintenance operation middleware
+func (siw *ServerInterfaceWrapper) RecordAssetMaintenance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "assetId" -------------
+	var assetId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", chi.URLParam(r, "assetId"), &assetId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordAssetMaintenance(w, r, assetId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -44251,6 +44424,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/assets/{assetId}/transfer", wrapper.TransferAsset)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/assets/{assetId}/maintenance", wrapper.RecordAssetMaintenance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/asset-due-dates", wrapper.ListAssetDueDates)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/licences", wrapper.ListLicences)
 	})
 	r.Group(func(r chi.Router) {
@@ -49806,6 +49985,173 @@ func (response DecideApprovalStepdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListAssetDueDatesRequestObject struct {
+	Params ListAssetDueDatesParams
+}
+
+type ListAssetDueDatesResponseObject interface {
+	VisitListAssetDueDatesResponse(w http.ResponseWriter) error
+}
+
+type ListAssetDueDates200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListAssetDueDates200JSONResponse struct {
+	Body    AssetDueList
+	Headers ListAssetDueDates200ResponseHeaders
+}
+
+func (response ListAssetDueDates200JSONResponse) VisitListAssetDueDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetDueDates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssetDueDates401ApplicationProblemPlusJSONResponse) VisitListAssetDueDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetDueDates403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssetDueDates403ApplicationProblemPlusJSONResponse) VisitListAssetDueDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetDueDates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAssetDueDates429ApplicationProblemPlusJSONResponse) VisitListAssetDueDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAssetDueDatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListAssetDueDatesdefaultApplicationProblemPlusJSONResponse) VisitListAssetDueDatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAssetRequestsRequestObject struct {
 	Params ListAssetRequestsParams
 }
@@ -51329,6 +51675,224 @@ type AssignAssetdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AssignAssetdefaultApplicationProblemPlusJSONResponse) VisitAssignAssetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenanceRequestObject struct {
+	AssetId openapi_types.UUID `json:"assetId"`
+	Body    *RecordAssetMaintenanceJSONRequestBody
+}
+
+type RecordAssetMaintenanceResponseObject interface {
+	VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error
+}
+
+type RecordAssetMaintenance200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RecordAssetMaintenance200JSONResponse struct {
+	Body    AssetDetail
+	Headers RecordAssetMaintenance200ResponseHeaders
+}
+
+func (response RecordAssetMaintenance200JSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAssetMaintenance401ApplicationProblemPlusJSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenance403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAssetMaintenance403ApplicationProblemPlusJSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenance404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAssetMaintenance404ApplicationProblemPlusJSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenance422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAssetMaintenance422ApplicationProblemPlusJSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAssetMaintenance429ApplicationProblemPlusJSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAssetMaintenancedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RecordAssetMaintenancedefaultApplicationProblemPlusJSONResponse) VisitRecordAssetMaintenanceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -161720,6 +162284,9 @@ type StrictServerInterface interface {
 	// DecideApprovalStep Approve or reject a step
 	// (POST /approvals/requests/{requestId}/steps/{stepId}/decision)
 	DecideApprovalStep(ctx context.Context, request DecideApprovalStepRequestObject) (DecideApprovalStepResponseObject, error)
+	// ListAssetDueDates Warranty and refresh due report
+	// (GET /asset-due-dates)
+	ListAssetDueDates(ctx context.Context, request ListAssetDueDatesRequestObject) (ListAssetDueDatesResponseObject, error)
 	// ListAssetRequests Requests to IT
 	// (GET /asset-requests)
 	ListAssetRequests(ctx context.Context, request ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error)
@@ -161741,6 +162308,9 @@ type StrictServerInterface interface {
 	// AssignAsset Hand a device over
 	// (POST /assets/{assetId}/assign)
 	AssignAsset(ctx context.Context, request AssignAssetRequestObject) (AssignAssetResponseObject, error)
+	// RecordAssetMaintenance Log maintenance
+	// (POST /assets/{assetId}/maintenance)
+	RecordAssetMaintenance(ctx context.Context, request RecordAssetMaintenanceRequestObject) (RecordAssetMaintenanceResponseObject, error)
 	// ReturnAsset Record a return
 	// (POST /assets/{assetId}/return)
 	ReturnAsset(ctx context.Context, request ReturnAssetRequestObject) (ReturnAssetResponseObject, error)
@@ -164066,6 +164636,32 @@ func (sh *strictHandler) DecideApprovalStep(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListAssetDueDates operation middleware
+func (sh *strictHandler) ListAssetDueDates(w http.ResponseWriter, r *http.Request, params ListAssetDueDatesParams) {
+	var request ListAssetDueDatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAssetDueDates(ctx, request.(ListAssetDueDatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAssetDueDates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAssetDueDatesResponseObject); ok {
+		if err := validResponse.VisitListAssetDueDatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAssetRequests operation middleware
 func (sh *strictHandler) ListAssetRequests(w http.ResponseWriter, r *http.Request, params ListAssetRequestsParams) {
 	var request ListAssetRequestsRequestObject
@@ -164269,6 +164865,39 @@ func (sh *strictHandler) AssignAsset(w http.ResponseWriter, r *http.Request, ass
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AssignAssetResponseObject); ok {
 		if err := validResponse.VisitAssignAssetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordAssetMaintenance operation middleware
+func (sh *strictHandler) RecordAssetMaintenance(w http.ResponseWriter, r *http.Request, assetId openapi_types.UUID) {
+	var request RecordAssetMaintenanceRequestObject
+
+	request.AssetId = assetId
+
+	var body RecordAssetMaintenanceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordAssetMaintenance(ctx, request.(RecordAssetMaintenanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordAssetMaintenance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordAssetMaintenanceResponseObject); ok {
+		if err := validResponse.VisitRecordAssetMaintenanceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

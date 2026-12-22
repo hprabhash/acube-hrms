@@ -809,6 +809,10 @@ paths:
     $ref: paths/assets.yaml#/asset-return
   /assets/{assetId}/transfer:
     $ref: paths/assets.yaml#/asset-transfer
+  /assets/{assetId}/maintenance:
+    $ref: paths/assets.yaml#/asset-maintenance
+  /asset-due-dates:
+    $ref: paths/assets.yaml#/asset-due-dates
   /licences:
     $ref: paths/assets.yaml#/licences
   /licences/{licenceId}:
@@ -1339,7 +1343,7 @@ x-acube-reserved-modules:
       decision: BR-TIM-001; BR-APR-001,
     }
   - {
-      module: "Asset recovery from pay, vendors and purchasing, depreciation and an approval chain for requests (not built, by owner decision D-27); maintenance and the help desk (inventory, custody, transfers, branches and licences are built, IMP-069, IMP-321, IMP-322)",
+      module: "Asset recovery from pay, vendors and purchasing, depreciation and an approval chain for requests (not built, by owner decision D-27); the help desk (inventory, custody, transfers, branches, licences, maintenance and due dates are built, IMP-069, IMP-321, IMP-322, IMP-323)",
       requirements: AST-005; AST-006; AST-007,
       decision: BR-AST-001; BR-APR-001,
     }

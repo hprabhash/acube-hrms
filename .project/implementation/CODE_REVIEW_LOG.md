@@ -1735,3 +1735,11 @@ Codex unavailable until 2027-01-11; self-review of the diff.
 - **Worker.** licence_expiry_run is a definer for acube_worker only, skips locked rows, stamps expiry_warned_on, and a changed expiry date clears the stamp in the licence trigger.
 - **Problems found while building.** The notification title may not carry a name placeholder (its check allows only date-like ones), so the title is generic and the date carries the detail; branch IT could not read the warning days (asset_settings is all-branch only), fixed with a definer; the Down dropped licence_seats while a licences policy still referred to it, fixed by dropping the policy first.
 - **Accepted.** Licence keys and costs are not stored; neither is in D-27 (6).
+
+## Z-37c: maintenance log, refresh dates and the due report (IMP-323), self-review 2026-12-22
+
+- **Codex** is unavailable until 11 Jan 2027; this is a self-review.
+- **Append-only.** asset_maintenance has SELECT and INSERT grants only; db test 212 shows an UPDATE and a DELETE refused (42501). Reach follows the device's branch through app.asset_branch, as custody does.
+- **Due report.** Uses the inventory's inReach so holders and managers, who may read a device under row security, see only devices their grant covers; least(warranty_end, refresh_on) ignores a null side, so a device with one date is due on that date. The red probe (dropping the retired filter) failed TestRefreshAndDueReport as expected; restored. A partial index on least(...) for non-retired devices serves the report.
+- **Generated names.** The new maintenance kind enum shares "repair" with the request kind, so oapi-codegen prefixed the request kind's constants; the one use (api.NewItem) became api.AssetRequestKindNewItem.
+- **Accepted.** The report has no export; the window is chosen on screen. Logging does not set the device's status.

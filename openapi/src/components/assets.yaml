@@ -34,7 +34,7 @@ AssetRef:
       $ref: "#/AssetCategory"
 Asset:
   type: object
-  required: [id, tag, category, name, serialNumber, purchaseDate, purchaseValue, vendor, warrantyEnd, status, notes, holder, branch, updatedAt]
+  required: [id, tag, category, name, serialNumber, purchaseDate, purchaseValue, vendor, warrantyEnd, refreshOn, status, notes, holder, branch, updatedAt]
   properties:
     id:
       type: string
@@ -64,6 +64,10 @@ Asset:
     warrantyEnd:
       type: [string, "null"]
       format: date
+    refreshOn:
+      type: [string, "null"]
+      format: date
+      description: When the device is due to be replaced (Z-37c, D-27 (8)).
     status:
       $ref: "#/AssetStatus"
     notes:
@@ -112,6 +116,10 @@ AssetWrite:
     warrantyEnd:
       type: [string, "null"]
       format: date
+    refreshOn:
+      type: [string, "null"]
+      format: date
+      description: When the device is due to be replaced, on or after its purchase (422 before_purchase). Left out, none.
     notes:
       type: [string, "null"]
       maxLength: 1000
@@ -153,13 +161,18 @@ AssetDetail:
   allOf:
     - $ref: "#/Asset"
     - type: object
-      required: [custody]
+      required: [custody, maintenance]
       properties:
         custody:
           type: array
           description: Handovers, newest first.
           items:
             $ref: "#/AssetCustody"
+        maintenance:
+          type: array
+          description: The maintenance log (Z-37c, D-27 (7)), newest first.
+          items:
+            $ref: "#/AssetMaintenance"
 AssetPage:
   type: object
   required: [data, page]
@@ -520,3 +533,61 @@ MyLicenceList:
       type: array
       items:
         $ref: "#/MyLicence"
+# The maintenance log and the due report (Z-37c; owner decision D-27 (7), (8)).
+AssetMaintenanceKind:
+  type: string
+  enum: [repair, service, upgrade, inspection, other]
+AssetMaintenance:
+  type: object
+  required: [id, performedOn, kind, description, vendor, cost]
+  properties:
+    id:
+      type: string
+      format: uuid
+    performedOn:
+      type: string
+      format: date
+    kind:
+      $ref: "#/AssetMaintenanceKind"
+    description:
+      type: string
+    vendor:
+      type: [string, "null"]
+    cost:
+      type: [string, "null"]
+      pattern: '^\d{1,10}(\.\d{1,2})?$'
+      description: Rupees, exact decimal as a string.
+AssetMaintenanceWrite:
+  type: object
+  additionalProperties: false
+  required: [performedOn, kind, description]
+  properties:
+    performedOn:
+      type: string
+      format: date
+      description: Not in the future (422 future).
+    kind:
+      $ref: "#/AssetMaintenanceKind"
+    description:
+      type: string
+      minLength: 1
+      maxLength: 1000
+      description: What was done.
+    vendor:
+      type: [string, "null"]
+      maxLength: 120
+    cost:
+      type: [string, "null"]
+      pattern: '^\d{1,10}(\.\d{1,2})?$'
+      description: Rupees, exact decimal as a string.
+AssetDueList:
+  type: object
+  required: [data, withinDays]
+  properties:
+    data:
+      type: array
+      description: Devices not retired whose warranty ends or refresh is due by today plus withinDays, earliest first, overdue ones included.
+      items:
+        $ref: "#/Asset"
+    withinDays:
+      type: integer

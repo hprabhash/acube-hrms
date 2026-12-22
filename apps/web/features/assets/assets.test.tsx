@@ -1,5 +1,6 @@
 // Assets (S13; AST-001 to AST-004): my devices and acknowledgement, asking IT, the inventory,
 // a device's handovers with hand over and return, and IT's request stages, against the fake API.
+// Z-37c (D-27 (7)) added the maintenance log to a device's page: its fixtures carry maintenance: [].
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -302,7 +303,7 @@ describe("AssetInventory", () => {
       if (c.url === "/assets" && c.method === "POST")
         return ++tries === 1
           ? conflict("tag_taken")
-          : [201, { ...phone, custody: [] }];
+          : [201, { ...phone, custody: [], maintenance: [] }];
       return [500];
     });
     render(<AssetInventory api={api} canManage today="2026-12-12" />);
@@ -387,9 +388,9 @@ describe("AssetPage", () => {
   it("shows the device and its handovers, and records a return; a lost device must be retired, and loss or damage needs a note", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/assets/a1"
-        ? [200, { ...laptop, custody }]
+        ? [200, { ...laptop, custody, maintenance: [] }]
         : c.url === "/assets/a1/return"
-          ? [200, { ...laptop, status: "in_stock", holder: null, custody }]
+          ? [200, { ...laptop, status: "in_stock", holder: null, custody, maintenance: [] }]
           : [500],
     );
     const { container } = render(
@@ -458,7 +459,7 @@ describe("AssetPage", () => {
 
   it("hands an in-stock device to someone and explains a refusal", async () => {
     const { api, calls } = routedApi((c) => {
-      if (c.url === "/assets/a2") return [200, { ...phone, custody: [] }];
+      if (c.url === "/assets/a2") return [200, { ...phone, custody: [], maintenance: [] }];
       if (c.url === "/employees")
         return [
           200,
@@ -471,7 +472,7 @@ describe("AssetPage", () => {
         return c.body &&
           (c.body as { assignedOn: string }).assignedOn === "2026-12-12"
           ? [422, { errors: [{ pointer: "/employeeId", code: "self" }] }]
-          : [200, { ...phone, status: "assigned", holder: arjun, custody: [] }];
+          : [200, { ...phone, status: "assigned", holder: arjun, custody: [], maintenance: [] }];
       return [500];
     });
     render(<AssetPage api={api} assetId="a2" canManage today="2026-12-12" />);
@@ -518,7 +519,7 @@ describe("AssetPage", () => {
   it("offers no changes to a viewer, and says when the device does not exist", async () => {
     const { api } = routedApi((c) =>
       c.url === "/assets/a1"
-        ? [200, { ...laptop, custody }]
+        ? [200, { ...laptop, custody, maintenance: [] }]
         : [
             404,
             { type: "/problems/not-found", title: "Not found", status: 404 },

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00193
+- **Schema version:** migration 00194
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 200 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 689 functions of schema `app`.
+- **Contents:** 201 tables in 20 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 690 functions of schema `app`.
 
 ## Conventions
 
@@ -4112,25 +4112,26 @@ A device or item IT tracks (IMP-069).
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` INSERT (branch_id, category, id, name, notes, purchase_date, purchase_value, serial_number, tag, tenant_id, vendor, warranty_end), UPDATE (branch_id, category, name, notes, purchase_date, purchase_value, serial_number, status, tag, vendor, warranty_end); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (branch_id, category, id, name, notes, purchase_date, purchase_value, refresh_on, serial_number, tag, tenant_id, vendor, warranty_end), UPDATE (branch_id, category, name, notes, purchase_date, purchase_value, refresh_on, serial_number, status, tag, vendor, warranty_end); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column           | Type                       | Null | Default            | Description                                                                          |
-| ---------------- | -------------------------- | ---- | ------------------ | ------------------------------------------------------------------------------------ |
-| `id`             | `uuid`                     | no   | `uuidv7()`         |                                                                                      |
-| `tenant_id`      | `uuid`                     | no   |                    |                                                                                      |
-| `tag`            | `text`                     | no   |                    |                                                                                      |
-| `category`       | `text`                     | no   |                    |                                                                                      |
-| `name`           | `text`                     | no   |                    |                                                                                      |
-| `serial_number`  | `text`                     | yes  |                    |                                                                                      |
-| `purchase_date`  | `date`                     | yes  |                    |                                                                                      |
-| `purchase_value` | `numeric(12,2)`            | yes  |                    |                                                                                      |
-| `vendor`         | `text`                     | yes  |                    |                                                                                      |
-| `warranty_end`   | `date`                     | yes  |                    |                                                                                      |
-| `status`         | `text`                     | no   | `'in_stock'::text` |                                                                                      |
-| `notes`          | `text`                     | yes  |                    |                                                                                      |
-| `created_at`     | `timestamp with time zone` | no   | `now()`            |                                                                                      |
-| `updated_at`     | `timestamp with time zone` | no   | `now()`            |                                                                                      |
-| `branch_id`      | `uuid`                     | yes  |                    | The branch that keeps the asset (Z-37a, D-27 (1)); null: kept by all-branch IT only. |
+| Column           | Type                       | Null | Default            | Description                                                                                         |
+| ---------------- | -------------------------- | ---- | ------------------ | --------------------------------------------------------------------------------------------------- |
+| `id`             | `uuid`                     | no   | `uuidv7()`         |                                                                                                     |
+| `tenant_id`      | `uuid`                     | no   |                    |                                                                                                     |
+| `tag`            | `text`                     | no   |                    |                                                                                                     |
+| `category`       | `text`                     | no   |                    |                                                                                                     |
+| `name`           | `text`                     | no   |                    |                                                                                                     |
+| `serial_number`  | `text`                     | yes  |                    |                                                                                                     |
+| `purchase_date`  | `date`                     | yes  |                    |                                                                                                     |
+| `purchase_value` | `numeric(12,2)`            | yes  |                    |                                                                                                     |
+| `vendor`         | `text`                     | yes  |                    |                                                                                                     |
+| `warranty_end`   | `date`                     | yes  |                    |                                                                                                     |
+| `status`         | `text`                     | no   | `'in_stock'::text` |                                                                                                     |
+| `notes`          | `text`                     | yes  |                    |                                                                                                     |
+| `created_at`     | `timestamp with time zone` | no   | `now()`            |                                                                                                     |
+| `updated_at`     | `timestamp with time zone` | no   | `now()`            |                                                                                                     |
+| `branch_id`      | `uuid`                     | yes  |                    | The branch that keeps the asset (Z-37a, D-27 (1)); null: kept by all-branch IT only.                |
+| `refresh_on`     | `date`                     | yes  |                    | Z-37c (D-27 (8)): when the device is due to be replaced; with warranty_end it feeds the due report. |
 
 Constraints and indexes:
 
@@ -4144,11 +4145,13 @@ Constraints and indexes:
 - Check `assets_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 120)))`
 - Check `assets_notes_check`: `CHECK ((length(notes) <= 1000))`
 - Check `assets_purchase_value_check`: `CHECK ((purchase_value >= (0)::numeric))`
+- Check `assets_refresh_on_check`: `CHECK (((refresh_on IS NULL) OR (purchase_date IS NULL) OR (refresh_on >= purchase_date)))`
 - Check `assets_serial_number_check`: `CHECK (((length(btrim(serial_number)) >= 1) AND (length(btrim(serial_number)) <= 60)))`
 - Check `assets_status_check`: `CHECK ((status = ANY (ARRAY['in_stock'::text, 'assigned'::text, 'in_repair'::text, 'retired'::text])))`
 - Check `assets_tag_check`: `CHECK ((tag ~ '^[A-Z0-9][A-Z0-9-]{1,19}$'::text))`
 - Check `assets_vendor_check`: `CHECK (((length(btrim(vendor)) >= 1) AND (length(btrim(vendor)) <= 120)))`
 - Index `assets_branch_idx`: `btree (tenant_id, branch_id)`
+- Index `assets_due_idx`: `btree (tenant_id, LEAST(warranty_end, refresh_on)) WHERE (status <> 'retired'::text)`
 - Index `assets_status_idx`: `btree (tenant_id, status, tag)`
 
 Row-level security policies:
@@ -4525,6 +4528,45 @@ Triggers:
 
 - `licence_seats_guard`: `BEFORE INSERT OR UPDATE ON public.licence_seats FOR EACH ROW EXECUTE FUNCTION app.guard_licence_seat()`
 - `licence_seats_updated_at`: `BEFORE UPDATE ON public.licence_seats FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `asset_maintenance`
+
+Z-37c (D-27 (7)): a device's maintenance log; entries are added, never changed or removed.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (asset_id, cost, description, id, kind, performed_on, tenant_id, vendor); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column         | Type                       | Null | Default    |
+| -------------- | -------------------------- | ---- | ---------- |
+| `id`           | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`    | `uuid`                     | no   |            |
+| `asset_id`     | `uuid`                     | no   |            |
+| `performed_on` | `date`                     | no   |            |
+| `kind`         | `text`                     | no   |            |
+| `description`  | `text`                     | no   |            |
+| `vendor`       | `text`                     | yes  |            |
+| `cost`         | `numeric(12,2)`            | yes  |            |
+| `created_at`   | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `asset_maintenance_pkey`: `PRIMARY KEY (id)`
+- Unique `asset_maintenance_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `asset_maintenance_tenant_id_asset_id_fkey`: `FOREIGN KEY (tenant_id, asset_id) REFERENCES assets(tenant_id, id)`
+- Foreign key `asset_maintenance_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `asset_maintenance_cost_check`: `CHECK ((cost >= (0)::numeric))`
+- Check `asset_maintenance_description_check`: `CHECK (((length(btrim(description)) >= 1) AND (length(btrim(description)) <= 1000)))`
+- Check `asset_maintenance_kind_check`: `CHECK ((kind = ANY (ARRAY['repair'::text, 'service'::text, 'upgrade'::text, 'inspection'::text, 'other'::text])))`
+- Check `asset_maintenance_performed_on_check`: `CHECK ((performed_on >= '2000-01-01'::date))`
+- Check `asset_maintenance_vendor_check`: `CHECK (((length(btrim(vendor)) >= 1) AND (length(btrim(vendor)) <= 120)))`
+- Index `asset_maintenance_asset_idx`: `btree (tenant_id, asset_id, performed_on DESC)`
+
+Row-level security policies:
+
+- `asset_maintenance_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_covers_branch('assets.manage'::text, app.asset_branch(asset_id))`
+- `asset_maintenance_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_covers_branch('assets.view'::text, app.asset_branch(asset_id)) OR app.bound_user_covers_branch('assets.manage'::text, app.asset_branch(asset_id)))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 ## Payroll
 
@@ -9825,6 +9867,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `letterhead_image_key(p_file uuid)`                                                                                                                                                                                                                                                              | `text`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `licence_branch(p_licence uuid)`                                                                                                                                                                                                                                                                 | `uuid`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      | A licence's branch for the seat policies (Z-37b), read past row security; the caller's company only.                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `licence_expiry_run(p_today date)`                                                                                                                                                                                                                                                               | `integer`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner, acube_worker   |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `licence_warning_days()`                                                                                                                                                                                                                                                                         | `smallint`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | definer  | acube_app, acube_owner      | The caller's company's licence warning days (Z-37b), for branch IT, which reads no assets settings.                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `list_account_action_requests(p_status text)`                                                                                                                                                                                                                                                    | `TABLE(id uuid, action text, target_user_id uuid, target_name text, target_email text, requested_by uuid, requested_by_name text, requested_at timestamp with time zone, status text, decided_by uuid, decided_by_name text, decided_at timestamp with time zone, decision_reason text, invalidation_cause text, target_state text, may_decide boolean, may_cancel boolean, viewer_role text, new_email text)`                                                                                                            | definer  | acube_app, acube_owner      | The bound company's account-action requests (IMP-217, KL-75, KL-21; design 04-04) for a holder of users.manage within its user scope, with the address an email recovery asks for (00108) (ACB04 otherwise), newest first, at most 200; p_status pending or null for all. U-18: never the target's own pending containment request. target_state is the stored digest (base64) the approval is bound to. Viewer facts: may_decide, may_cancel, viewer_role. Reads only; the decision functions check again. |
 | `list_live_sessions()`                                                                                                                                                                                                                                                                           | `TABLE(id uuid, user_id uuid, display_name text, email text, created_at timestamp with time zone, last_seen_at timestamp with time zone, ip text, user_agent text, is_current boolean, total bigint)`                                                                                                                                                                                                                                                                                                                     | definer  | acube_app, acube_owner      | The bound company's live sessions (IMP-216, KL-75; design 04-04 Signed in now) for a holder of users.view within its scope (ACB04 otherwise): not revoked, not expired, most recently active first, at most 200, own session marked, total of all. Reads only.                                                                                                                                                                                                                                              |
 | `list_role_change_requests(p_status text)`                                                                                                                                                                                                                                                       | `TABLE(id uuid, role_id uuid, role_name text, base_version bigint, version_now bigint, added jsonb, removed jsonb, triggers text[], requested_by uuid, requested_by_name text, requested_at timestamp with time zone, status text, decided_by uuid, decided_by_name text, decided_at timestamp with time zone, decision_reason text, invalidation_cause text, may_decide boolean, may_cancel boolean, viewer_role text, holders_now bigint)`                                                                              | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

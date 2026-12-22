@@ -405,6 +405,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/asset-due-dates": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Warranty and refresh due report
+         * @description The devices in the caller's reach, not retired, whose warranty ends or refresh is due within the days asked (90 by default, a view setting), earliest first, overdue ones included (Z-37c, D-27 (8)).
+         */
+        readonly get: operations["listAssetDueDates"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/asset-requests": {
         readonly parameters: {
             readonly query?: never;
@@ -513,6 +533,28 @@ export type paths = {
          * @description Hands a device in stock (409 not_in_stock) to an employee, who then acknowledges it. The date is not in the future nor before their joining date (422). Nobody hands a device to themselves (422 /employeeId self).
          */
         readonly post: operations["assignAsset"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/assets/{assetId}/maintenance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Log maintenance
+         * @description Adds an entry to the device's maintenance log (Z-37c, D-27 (7)): what was done on a day, with an optional vendor and cost. Entries are never changed or removed; a mistake is corrected by a further entry. The device's status is changed separately (in repair, in stock).
+         */
+        readonly post: operations["recordAssetMaintenance"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -10563,6 +10605,11 @@ export type components = {
             readonly purchaseDate: string | null;
             /** @description Rupees, exact decimal as a string. */
             readonly purchaseValue: string | null;
+            /**
+             * Format: date
+             * @description When the device is due to be replaced (Z-37c, D-27 (8)).
+             */
+            readonly refreshOn: string | null;
             readonly serialNumber: string | null;
             readonly status: components["schemas"]["AssetStatus"];
             readonly tag: components["schemas"]["AssetTag"];
@@ -10608,6 +10655,39 @@ export type components = {
         readonly AssetDetail: components["schemas"]["Asset"] & {
             /** @description Handovers, newest first. */
             readonly custody: readonly components["schemas"]["AssetCustody"][];
+            /** @description The maintenance log (Z-37c, D-27 (7)), newest first. */
+            readonly maintenance: readonly components["schemas"]["AssetMaintenance"][];
+        };
+        readonly AssetDueList: {
+            /** @description Devices not retired whose warranty ends or refresh is due by today plus withinDays, earliest first, overdue ones included. */
+            readonly data: readonly components["schemas"]["Asset"][];
+            readonly withinDays: number;
+        };
+        readonly AssetMaintenance: {
+            /** @description Rupees, exact decimal as a string. */
+            readonly cost: string | null;
+            readonly description: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["AssetMaintenanceKind"];
+            /** Format: date */
+            readonly performedOn: string;
+            readonly vendor: string | null;
+        };
+        /** @enum {string} */
+        readonly AssetMaintenanceKind: "repair" | "service" | "upgrade" | "inspection" | "other";
+        readonly AssetMaintenanceWrite: {
+            /** @description Rupees, exact decimal as a string. */
+            readonly cost?: string | null;
+            /** @description What was done. */
+            readonly description: string;
+            readonly kind: components["schemas"]["AssetMaintenanceKind"];
+            /**
+             * Format: date
+             * @description Not in the future (422 future).
+             */
+            readonly performedOn: string;
+            readonly vendor?: string | null;
         };
         readonly AssetPage: {
             readonly data: readonly components["schemas"]["Asset"][];
@@ -10706,6 +10786,11 @@ export type components = {
             /** Format: date */
             readonly purchaseDate?: string | null;
             readonly purchaseValue?: string | null;
+            /**
+             * Format: date
+             * @description When the device is due to be replaced, on or after its purchase (422 before_purchase). Left out, none.
+             */
+            readonly refreshOn?: string | null;
             readonly serialNumber?: string | null;
             /**
              * @description Only when nobody holds the device (409 asset_assigned otherwise). Left out, it is unchanged; a new device starts in stock.
@@ -20243,6 +20328,65 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listAssetDueDates: {
+        readonly parameters: {
+            readonly query?: {
+                readonly branchId?: string;
+                readonly withinDays?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Devices due. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fa",
+                     *           "tag": "LAP-0042",
+                     *           "category": "laptop",
+                     *           "name": "Lenovo ThinkPad T14 Gen 4",
+                     *           "serialNumber": "PF3XK2LM",
+                     *           "purchaseDate": "2025-04-01",
+                     *           "purchaseValue": "98000.00",
+                     *           "vendor": "Redington",
+                     *           "warrantyEnd": "2028-03-31",
+                     *           "refreshOn": "2029-04-01",
+                     *           "status": "assigned",
+                     *           "notes": null,
+                     *           "holder": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office"
+                     *           },
+                     *           "updatedAt": "2026-12-01T05:30:00Z"
+                     *         }
+                     *       ],
+                     *       "withinDays": 90
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDueList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAssetRequests: {
         readonly parameters: {
             readonly query?: {
@@ -20408,6 +20552,7 @@ export interface operations {
                      *           "purchaseValue": "98000.00",
                      *           "vendor": "Redington",
                      *           "warrantyEnd": "2028-03-31",
+                     *           "refreshOn": "2029-04-01",
                      *           "status": "assigned",
                      *           "notes": null,
                      *           "holder": {
@@ -20486,6 +20631,7 @@ export interface operations {
                      *       "purchaseValue": "98000.00",
                      *       "vendor": "Redington",
                      *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
                      *       "status": "in_stock",
                      *       "notes": null,
                      *       "holder": null,
@@ -20494,7 +20640,8 @@ export interface operations {
                      *         "name": "Head office"
                      *       },
                      *       "updatedAt": "2026-12-01T05:30:00Z",
-                     *       "custody": []
+                     *       "custody": [],
+                     *       "maintenance": []
                      *     }
                      */
                     readonly "application/json": components["schemas"]["AssetDetail"];
@@ -20537,6 +20684,7 @@ export interface operations {
                      *       "purchaseValue": "98000.00",
                      *       "vendor": "Redington",
                      *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
                      *       "status": "assigned",
                      *       "notes": null,
                      *       "holder": {
@@ -20564,6 +20712,16 @@ export interface operations {
                      *           "conditionIn": null,
                      *           "returnNote": null,
                      *           "dueOn": null
+                     *         }
+                     *       ],
+                     *       "maintenance": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fd",
+                     *           "performedOn": "2026-11-02",
+                     *           "kind": "repair",
+                     *           "description": "Keyboard replaced",
+                     *           "vendor": "Lenovo service centre",
+                     *           "cost": "2450.00"
                      *         }
                      *       ]
                      *     }
@@ -20623,6 +20781,7 @@ export interface operations {
                      *       "purchaseValue": "98000.00",
                      *       "vendor": "Redington",
                      *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
                      *       "status": "assigned",
                      *       "notes": null,
                      *       "holder": {
@@ -20650,6 +20809,16 @@ export interface operations {
                      *           "conditionIn": null,
                      *           "returnNote": null,
                      *           "dueOn": null
+                     *         }
+                     *       ],
+                     *       "maintenance": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fd",
+                     *           "performedOn": "2026-11-02",
+                     *           "kind": "repair",
+                     *           "description": "Keyboard replaced",
+                     *           "vendor": "Lenovo service centre",
+                     *           "cost": "2450.00"
                      *         }
                      *       ]
                      *     }
@@ -20706,6 +20875,7 @@ export interface operations {
                      *       "purchaseValue": "98000.00",
                      *       "vendor": "Redington",
                      *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
                      *       "status": "assigned",
                      *       "notes": null,
                      *       "holder": {
@@ -20734,6 +20904,16 @@ export interface operations {
                      *           "returnNote": null,
                      *           "dueOn": null
                      *         }
+                     *       ],
+                     *       "maintenance": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fd",
+                     *           "performedOn": "2026-11-02",
+                     *           "kind": "repair",
+                     *           "description": "Keyboard replaced",
+                     *           "vendor": "Lenovo service centre",
+                     *           "cost": "2450.00"
+                     *         }
                      *       ]
                      *     }
                      */
@@ -20744,6 +20924,101 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly recordAssetMaintenance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "performedOn": "2026-11-02",
+                 *       "kind": "repair",
+                 *       "description": "Keyboard replaced",
+                 *       "vendor": "Lenovo service centre",
+                 *       "cost": "2450.00"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetMaintenanceWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Logged. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
+                     *       "status": "assigned",
+                     *       "notes": null,
+                     *       "holder": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office"
+                     *       },
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "returnedOn": null,
+                     *           "conditionIn": null,
+                     *           "returnNote": null,
+                     *           "dueOn": null
+                     *         }
+                     *       ],
+                     *       "maintenance": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fd",
+                     *           "performedOn": "2026-11-02",
+                     *           "kind": "repair",
+                     *           "description": "Keyboard replaced",
+                     *           "vendor": "Lenovo service centre",
+                     *           "cost": "2450.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
@@ -20790,6 +21065,7 @@ export interface operations {
                      *       "purchaseValue": "98000.00",
                      *       "vendor": "Redington",
                      *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
                      *       "status": "assigned",
                      *       "notes": null,
                      *       "holder": {
@@ -20817,6 +21093,16 @@ export interface operations {
                      *           "conditionIn": null,
                      *           "returnNote": null,
                      *           "dueOn": null
+                     *         }
+                     *       ],
+                     *       "maintenance": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fd",
+                     *           "performedOn": "2026-11-02",
+                     *           "kind": "repair",
+                     *           "description": "Keyboard replaced",
+                     *           "vendor": "Lenovo service centre",
+                     *           "cost": "2450.00"
                      *         }
                      *       ]
                      *     }
@@ -20875,6 +21161,7 @@ export interface operations {
                      *       "purchaseValue": "98000.00",
                      *       "vendor": "Redington",
                      *       "warrantyEnd": "2028-03-31",
+                     *       "refreshOn": "2029-04-01",
                      *       "status": "assigned",
                      *       "notes": null,
                      *       "holder": {
@@ -20902,6 +21189,16 @@ export interface operations {
                      *           "conditionIn": null,
                      *           "returnNote": null,
                      *           "dueOn": null
+                     *         }
+                     *       ],
+                     *       "maintenance": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fd",
+                     *           "performedOn": "2026-11-02",
+                     *           "kind": "repair",
+                     *           "description": "Keyboard replaced",
+                     *           "vendor": "Lenovo service centre",
+                     *           "cost": "2450.00"
                      *         }
                      *       ]
                      *     }
@@ -34813,6 +35110,7 @@ export interface operations {
                      *         "purchaseValue": "98000.00",
                      *         "vendor": "Redington",
                      *         "warrantyEnd": "2028-03-31",
+                     *         "refreshOn": "2029-04-01",
                      *         "status": "assigned",
                      *         "notes": null,
                      *         "holder": {
@@ -35052,6 +35350,7 @@ export interface operations {
                      *             "purchaseValue": "98000.00",
                      *             "vendor": "Redington",
                      *             "warrantyEnd": "2028-03-31",
+                     *             "refreshOn": "2029-04-01",
                      *             "status": "assigned",
                      *             "notes": null,
                      *             "holder": {

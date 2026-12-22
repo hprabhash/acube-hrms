@@ -8134,3 +8134,12 @@ This is owner decision D-27 (6); it resolves that part of KL-95. Migration 00193
 - **Employee view.** My assets lists the software a person has a seat of (listMyLicences); nothing shows when they have none.
 - **Not built.** Licence keys are not stored (a secret), and costs and renewals are not tracked: neither is asked for by D-27 (6).
 - **Contract.** The segment "licenses" is no longer reserved; paths use the British "licences". The reserved module now names only what D-27 leaves out or is still to come. The Idempotency-Key count pin rises to 67 for createLicence (comment added).
+
+## IMP-323: Z-37c, a maintenance log, refresh dates and the due report; DECIDED
+
+This is owner decision D-27 (7) and (8); it resolves those parts of KL-95. Migration 00194, db test 212, TestMaintenanceLog, TestRefreshAndDueReport, z37c-maintenance.test, the maintenance and due dates browser check.
+
+- **Maintenance log (D-27 (7)).** IT managing a device's branch logs what was done on a day: a repair, service, upgrade, inspection or other, a description, and an optional vendor and cost in rupees. The date is never in the future. Entries are never changed or removed (the database grants no UPDATE or DELETE); a mistake is corrected by a further entry. Asset viewers read the log on the device's page, newest first. Audited as asset.maintenance_recorded. Logging does not change the device's status: IT sets "in repair" and "in stock" as before. Maintenance tickets and a vendor register are not built (D-27 leaves vendors and purchasing out).
+- **Refresh dates (D-27 (8)).** A device may carry a refresh date, when it is due to be replaced, on or after its purchase (422 before_purchase, and a database check). Set in the device form; shown on the device's page.
+- **Due report (D-27 (8)).** listAssetDueDates answers the devices in the caller's reach, not retired, whose warranty ends or refresh is due by today plus a window (90 days by default; 1 to 730), earliest first, so overdue ones lead. Assets › Due dates shows it with a 30, 90, 180 or 365 day choice. The window is a view choice, not a policy, so it is not a setting. No notice is sent: D-27 (8) asks for a report.
+- **Rule change in tests.** The device page now shows the log, so the device fixtures of assets.test and z37a-assets.test carry maintenance: [] (comment added).

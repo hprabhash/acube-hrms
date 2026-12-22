@@ -23,6 +23,8 @@ export type Licence = Schemas["Licence"];
 export type LicenceDetail = Schemas["LicenceDetail"];
 export type LicenceWrite = Schemas["LicenceWrite"];
 export type MyLicence = Schemas["MyLicence"];
+export type AssetMaintenance = Schemas["AssetMaintenance"];
+export type AssetMaintenanceKind = Schemas["AssetMaintenanceKind"];
 
 const page = <T>(
   r: Result<{
@@ -132,6 +134,22 @@ export const transferAsset = (
       params: { path: { assetId } },
       body,
     }),
+  );
+// The maintenance log and the due report (Z-37c, D-27 (7), (8)).
+export const recordMaintenance = (
+  api: ApiClient,
+  assetId: string,
+  body: Schemas["AssetMaintenanceWrite"],
+) =>
+  call<AssetDetail>(() =>
+    api.POST("/assets/{assetId}/maintenance", {
+      params: { path: { assetId } },
+      body,
+    }),
+  );
+export const assetDueDates = (api: ApiClient, withinDays: number) =>
+  call<Schemas["AssetDueList"]>(() =>
+    api.GET("/asset-due-dates", { params: { query: { withinDays } } }),
   );
 // Software licences (Z-37b, D-27 (6)): seats given to people and an expiry warning.
 export const listLicences = (api: ApiClient) =>

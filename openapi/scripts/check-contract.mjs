@@ -59,7 +59,7 @@ const RESERVED_SEGMENTS = [
   // "licenses" left on 2026-12-22: software licences are built on owner decision D-27 (Z-37b),
   // spelt "licences" in paths. "custody" stays: a device's custody is read through its asset.
   "custody",
-  "maintenance",
+  // "maintenance" left on 2026-12-22: a device's maintenance log is built on D-27 (7) (Z-37c).
   "organizations",
   "switch-organization",
 ];

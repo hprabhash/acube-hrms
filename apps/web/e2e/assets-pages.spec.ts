@@ -144,3 +144,29 @@ test("software licences", async ({ page }, info) => {
     page.getByRole("main").getByRole("list", { name: "Software you have a seat of" }),
   ).toContainText("Adobe Acrobat Pro", { timeout: 15_000 });
 });
+
+// Z-37c (D-27 (7), (8)): a device's maintenance log and the warranty and refresh due report.
+test("maintenance log and due dates", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/assets/0190a0a0-0000-7000-8000-000000001601");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Maintenance log" })).toContainText(
+    "Keyboard replaced",
+    { timeout: 15_000 },
+  );
+  await main.getByRole("button", { name: "Log maintenance" }).click();
+  await expect(page.getByRole("dialog", { name: /^Log maintenance on/ })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-maintenance.png`,
+  });
+  await page.goto("/assets/due");
+  const due = main.getByRole("table", { name: "Devices due" });
+  await expect(due).toContainText("Warranty ended", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-due-dates.png`,
+    fullPage: true,
+  });
+});

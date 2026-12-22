@@ -104,6 +104,10 @@ func (Unserved) DecideApprovalStep(context.Context, DecideApprovalStepRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAssetDueDates(context.Context, ListAssetDueDatesRequestObject) (ListAssetDueDatesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAssetRequests(context.Context, ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -129,6 +133,10 @@ func (Unserved) ReplaceAsset(context.Context, ReplaceAssetRequestObject) (Replac
 }
 
 func (Unserved) AssignAsset(context.Context, AssignAssetRequestObject) (AssignAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RecordAssetMaintenance(context.Context, RecordAssetMaintenanceRequestObject) (RecordAssetMaintenanceResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

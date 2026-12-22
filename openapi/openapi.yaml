@@ -14825,6 +14825,7 @@ paths:
                       purchaseValue: "98000.00"
                       vendor: Redington
                       warrantyEnd: "2028-03-31"
+                      refreshOn: "2029-04-01"
                       status: assigned
                       notes: null
                       holder:
@@ -33453,6 +33454,7 @@ paths:
                   purchaseValue: "98000.00"
                   vendor: Redington
                   warrantyEnd: "2028-03-31"
+                  refreshOn: "2029-04-01"
                   status: assigned
                   notes: null
                   holder:
@@ -33731,6 +33733,7 @@ paths:
                     purchaseValue: "98000.00"
                     vendor: Redington
                     warrantyEnd: "2028-03-31"
+                    refreshOn: "2029-04-01"
                     status: assigned
                     notes: null
                     holder:
@@ -33813,6 +33816,7 @@ paths:
                 purchaseValue: "98000.00"
                 vendor: Redington
                 warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
                 status: in_stock
                 notes: null
                 holder: null
@@ -33821,6 +33825,7 @@ paths:
                   name: Head office
                 updatedAt: "2026-12-01T05:30:00Z"
                 custody: []
+                maintenance: []
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -33876,6 +33881,7 @@ paths:
                 purchaseValue: "98000.00"
                 vendor: Redington
                 warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
                 status: assigned
                 notes: null
                 holder:
@@ -33899,6 +33905,13 @@ paths:
                     conditionIn: null
                     returnNote: null
                     dueOn: null
+                maintenance:
+                  - id: 00000000-0000-7000-8000-0000000000fd
+                    performedOn: "2026-11-02"
+                    kind: repair
+                    description: Keyboard replaced
+                    vendor: Lenovo service centre
+                    cost: "2450.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -33962,6 +33975,7 @@ paths:
                 purchaseValue: "98000.00"
                 vendor: Redington
                 warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
                 status: assigned
                 notes: null
                 holder:
@@ -33985,6 +33999,13 @@ paths:
                     conditionIn: null
                     returnNote: null
                     dueOn: null
+                maintenance:
+                  - id: 00000000-0000-7000-8000-0000000000fd
+                    performedOn: "2026-11-02"
+                    kind: repair
+                    description: Keyboard replaced
+                    vendor: Lenovo service centre
+                    cost: "2450.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -34055,6 +34076,7 @@ paths:
                 purchaseValue: "98000.00"
                 vendor: Redington
                 warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
                 status: assigned
                 notes: null
                 holder:
@@ -34078,6 +34100,13 @@ paths:
                     conditionIn: null
                     returnNote: null
                     dueOn: null
+                maintenance:
+                  - id: 00000000-0000-7000-8000-0000000000fd
+                    performedOn: "2026-11-02"
+                    kind: repair
+                    description: Keyboard replaced
+                    vendor: Lenovo service centre
+                    cost: "2450.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -34149,6 +34178,7 @@ paths:
                 purchaseValue: "98000.00"
                 vendor: Redington
                 warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
                 status: assigned
                 notes: null
                 holder:
@@ -34172,6 +34202,13 @@ paths:
                     conditionIn: null
                     returnNote: null
                     dueOn: null
+                maintenance:
+                  - id: 00000000-0000-7000-8000-0000000000fd
+                    performedOn: "2026-11-02"
+                    kind: repair
+                    description: Keyboard replaced
+                    vendor: Lenovo service centre
+                    cost: "2450.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -34244,6 +34281,7 @@ paths:
                 purchaseValue: "98000.00"
                 vendor: Redington
                 warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
                 status: assigned
                 notes: null
                 holder:
@@ -34267,6 +34305,13 @@ paths:
                     conditionIn: null
                     returnNote: null
                     dueOn: null
+                maintenance:
+                  - id: 00000000-0000-7000-8000-0000000000fd
+                    performedOn: "2026-11-02"
+                    kind: repair
+                    description: Keyboard replaced
+                    vendor: Lenovo service centre
+                    cost: "2450.00"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -34277,6 +34322,177 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assets/{assetId}/maintenance:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: recordAssetMaintenance
+      tags:
+        - Assets
+      summary: Log maintenance
+      description: "Adds an entry to the device's maintenance log (Z-37c, D-27 (7)): what was done on a day, with an optional vendor and cost. Entries are never changed or removed; a mistake is corrected by a further entry. The device's status is changed separately (in repair, in stock)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+          - branch
+        resourceCheck: "As for reading: the asset's branch (or an all-branch grant for one without a branch), and for a request the requester's branch. Out of reach is 404."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset.maintenance_recorded
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetMaintenanceWrite"
+            example:
+              performedOn: "2026-11-02"
+              kind: repair
+              description: Keyboard replaced
+              vendor: Lenovo service centre
+              cost: "2450.00"
+      responses:
+        "200":
+          description: Logged.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                tag: LAP-0042
+                category: laptop
+                name: Lenovo ThinkPad T14 Gen 4
+                serialNumber: PF3XK2LM
+                purchaseDate: "2025-04-01"
+                purchaseValue: "98000.00"
+                vendor: Redington
+                warrantyEnd: "2028-03-31"
+                refreshOn: "2029-04-01"
+                status: assigned
+                notes: null
+                holder:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office
+                updatedAt: "2026-12-01T05:30:00Z"
+                custody:
+                  - id: 00000000-0000-7000-8000-0000000000fb
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    conditionOut: new
+                    acknowledgedAt: "2026-12-01T06:10:00Z"
+                    returnedOn: null
+                    conditionIn: null
+                    returnNote: null
+                    dueOn: null
+                maintenance:
+                  - id: 00000000-0000-7000-8000-0000000000fd
+                    performedOn: "2026-11-02"
+                    kind: repair
+                    description: Keyboard replaced
+                    vendor: Lenovo service centre
+                    cost: "2450.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /asset-due-dates:
+    get:
+      operationId: listAssetDueDates
+      tags:
+        - Assets
+      summary: Warranty and refresh due report
+      description: The devices in the caller's reach, not retired, whose warranty ends or refresh is due within the days asked (90 by default, a view setting), earliest first, overdue ones included (Z-37c, D-27 (8)).
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+          - branch
+        resourceCheck: Assets kept by a branch the grant covers; an asset without a branch needs an all-branch grant (Z-37a, D-27 (1)). Requests follow the requester's branch. assets.manage also reads. Out of reach is 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: withinDays
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 730
+            default: 90
+        - name: branchId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Devices due.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDueList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000fa
+                    tag: LAP-0042
+                    category: laptop
+                    name: Lenovo ThinkPad T14 Gen 4
+                    serialNumber: PF3XK2LM
+                    purchaseDate: "2025-04-01"
+                    purchaseValue: "98000.00"
+                    vendor: Redington
+                    warrantyEnd: "2028-03-31"
+                    refreshOn: "2029-04-01"
+                    status: assigned
+                    notes: null
+                    holder:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office
+                    updatedAt: "2026-12-01T05:30:00Z"
+                withinDays: 90
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -49046,6 +49262,7 @@ components:
         - purchaseValue
         - vendor
         - warrantyEnd
+        - refreshOn
         - status
         - notes
         - holder
@@ -49090,6 +49307,12 @@ components:
             - string
             - "null"
           format: date
+        refreshOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the device is due to be replaced (Z-37c, D-27 (8)).
         status:
           $ref: "#/components/schemas/AssetStatus"
         notes:
@@ -59341,6 +59564,12 @@ components:
             - string
             - "null"
           format: date
+        refreshOn:
+          type:
+            - string
+            - "null"
+          format: date
+          description: When the device is due to be replaced, on or after its purchase (422 before_purchase). Left out, none.
         notes:
           type:
             - string
@@ -59407,18 +59636,62 @@ components:
           type:
             - string
             - "null"
+    AssetMaintenanceKind:
+      type: string
+      enum:
+        - repair
+        - service
+        - upgrade
+        - inspection
+        - other
+    AssetMaintenance:
+      type: object
+      required:
+        - id
+        - performedOn
+        - kind
+        - description
+        - vendor
+        - cost
+      properties:
+        id:
+          type: string
+          format: uuid
+        performedOn:
+          type: string
+          format: date
+        kind:
+          $ref: "#/components/schemas/AssetMaintenanceKind"
+        description:
+          type: string
+        vendor:
+          type:
+            - string
+            - "null"
+        cost:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{1,10}(\.\d{1,2})?$
+          description: Rupees, exact decimal as a string.
     AssetDetail:
       allOf:
         - $ref: "#/components/schemas/Asset"
         - type: object
           required:
             - custody
+            - maintenance
           properties:
             custody:
               type: array
               description: Handovers, newest first.
               items:
                 $ref: "#/components/schemas/AssetCustody"
+            maintenance:
+              type: array
+              description: The maintenance log (Z-37c, D-27 (7)), newest first.
+              items:
+                $ref: "#/components/schemas/AssetMaintenance"
     AssetAssign:
       type: object
       additionalProperties: false
@@ -59494,6 +59767,49 @@ components:
             - string
             - "null"
           format: date
+    AssetMaintenanceWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - performedOn
+        - kind
+        - description
+      properties:
+        performedOn:
+          type: string
+          format: date
+          description: Not in the future (422 future).
+        kind:
+          $ref: "#/components/schemas/AssetMaintenanceKind"
+        description:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: What was done.
+        vendor:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        cost:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{1,10}(\.\d{1,2})?$
+          description: Rupees, exact decimal as a string.
+    AssetDueList:
+      type: object
+      required:
+        - data
+        - withinDays
+      properties:
+        data:
+          type: array
+          description: Devices not retired whose warranty ends or refresh is due by today plus withinDays, earliest first, overdue ones included.
+          items:
+            $ref: "#/components/schemas/Asset"
+        withinDays:
+          type: integer
     Licence:
       type: object
       required:
@@ -63668,7 +63984,7 @@ x-acube-reserved-modules:
   - module: "Timesheet policy: the handbook's 8-hour rule with extra-hours approval (the owner's item 15 keeps the 12-hour daily limit; the deadline, reminders, daily note, reopening and Done % are built as company settings, IMP-160)"
     requirements: TIME-006 (part)
     decision: BR-TIM-001; BR-APR-001
-  - module: Asset recovery from pay, vendors and purchasing, depreciation and an approval chain for requests (not built, by owner decision D-27); maintenance and the help desk (inventory, custody, transfers, branches and licences are built, IMP-069, IMP-321, IMP-322)
+  - module: Asset recovery from pay, vendors and purchasing, depreciation and an approval chain for requests (not built, by owner decision D-27); the help desk (inventory, custody, transfers, branches, licences, maintenance and due dates are built, IMP-069, IMP-321, IMP-322, IMP-323)
     requirements: AST-005; AST-006; AST-007
     decision: BR-AST-001; BR-APR-001
   - module: Filings, payroll reports, bank advice, journals and payslip PDFs (settings, components, structures, salary revisions, monthly runs and payslips are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 to IMP-080)

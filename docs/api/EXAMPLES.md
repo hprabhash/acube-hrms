@@ -57,6 +57,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000fa` | Asset LAP-0042 (S13, IMP-069)       | Lenovo ThinkPad T14 Gen 4, held by Asha                          |
 | `00000000-0000-7000-8000-0000000000fb` | Asha's handover of LAP-0042         | 2026-12-01, new                                                  |
 | `00000000-0000-7000-8000-0000000000fc` | Asha's request to IT                | repair of LAP-0042                                               |
+| `00000000-0000-7000-8000-0000000000fd` | A maintenance entry on LAP-0042  | 2026-11-02, keyboard replaced (Z-37c)                            |
 | `00000000-0000-7000-8000-000000000e20` | Salary component BASIC (IMP-078) | earning, wages |
 | `00000000-0000-7000-8000-000000000e21` | Salary component HRA | earning, excluded |
 | `00000000-0000-7000-8000-000000000e22` | Salary component SPECIAL | earning, excluded |

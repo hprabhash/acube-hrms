@@ -6,6 +6,7 @@ import { AssetRequests } from "./asset-requests";
 import { AssetInventory, AssetPage } from "./inventory";
 import { MyAccessories } from "./accessories";
 import { LicenceList, LicencePage, MyLicences } from "./licences";
+import { AssetDueReport } from "./due-report";
 import { MyAssets } from "./my-assets";
 
 function useApi(csrfToken?: string) {
@@ -49,6 +50,17 @@ export function AssetInventoryScreen({
       today={today}
     />
   );
+}
+
+// The warranty and refresh due report (Z-37c, D-27 (8)).
+export function AssetDueScreen({
+  csrfToken,
+  today,
+}: {
+  csrfToken: string;
+  today: string;
+}) {
+  return <AssetDueReport api={useApi(csrfToken)} today={today} />;
 }
 
 // Software licences (Z-37b, D-27 (6)).

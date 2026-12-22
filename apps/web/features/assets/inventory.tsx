@@ -6,7 +6,14 @@
 // BR-AST-001; owner decision 2026-12-16 item 16).
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
-import { ArrowLeft, CircleAlert, PencilLine, Plus, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  CircleAlert,
+  PencilLine,
+  Plus,
+  Search,
+} from "lucide-react";
 import {
   Busy,
   EmptyState,
@@ -32,6 +39,7 @@ import {
 import { PersonPicker } from "@/features/employees/person-picker";
 import { listBranches, type Branch } from "@/features/organization/org-client";
 import { dueWords } from "./held-assets";
+import { MaintenanceLog } from "./maintenance";
 import { CategoryIcon, WarrantyBar } from "./my-assets";
 import {
   ASSET_STATUS_WORDS,
@@ -146,16 +154,23 @@ export function AssetInventory({
           <h2 id="inventory-h" className="text-[15px] font-semibold text-ac-fg">
             Devices
           </h2>
-          {canManage && (
-            <button
-              type="button"
-              className={primaryClass}
-              onClick={() => setAdding(true)}
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              Add device
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {/* Z-37c (D-27 (8)): the warranty and refresh due report. */}
+            <a href="/assets/due" className={buttonClass}>
+              <CalendarClock aria-hidden="true" className="size-4" />
+              Due dates
+            </a>
+            {canManage && (
+              <button
+                type="button"
+                className={primaryClass}
+                onClick={() => setAdding(true)}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+                Add device
+              </button>
+            )}
+          </div>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="relative grid min-w-[220px] flex-1 gap-1 text-[12px] font-medium text-ac-fg-2">
@@ -373,6 +388,7 @@ function AssetDialog({
     purchaseValue: asset?.purchaseValue ?? "",
     vendor: asset?.vendor ?? "",
     warrantyEnd: asset?.warrantyEnd ?? "",
+    refreshOn: asset?.refreshOn ?? "",
     notes: asset?.notes ?? "",
     status: asset && asset.status !== "assigned" ? asset.status : "",
   });
@@ -394,6 +410,8 @@ function AssetDialog({
       e.purchaseValue = "Rupees, like 98000 or 98000.50.";
     if (f.purchaseDate && f.warrantyEnd && f.warrantyEnd < f.purchaseDate)
       e.warrantyEnd = "The warranty ends on or after the purchase date.";
+    if (f.purchaseDate && f.refreshOn && f.refreshOn < f.purchaseDate)
+      e.refreshOn = "The refresh date is on or after the purchase date.";
     setErrors(e);
     setProblem(null);
     if (Object.keys(e).length) return;
@@ -406,6 +424,7 @@ function AssetDialog({
       purchaseValue: f.purchaseValue.trim() || null,
       vendor: f.vendor.trim() || null,
       warrantyEnd: f.warrantyEnd || null,
+      refreshOn: f.refreshOn || null,
       notes: f.notes.trim() || null,
       branchId: f.branchId || null,
       ...(f.status
@@ -432,7 +451,9 @@ function AssetDialog({
         next[k] =
           k === "warrantyEnd"
             ? "The warranty ends on or after the purchase date."
-            : k === "branchId"
+            : k === "refreshOn"
+              ? "The refresh date is on or after the purchase date."
+              : k === "branchId"
               ? "Choose one of the company's branches."
               : "Check this value.";
       setErrors(next);
@@ -537,6 +558,14 @@ function AssetDialog({
           value={f.warrantyEnd}
           error={errors.warrantyEnd}
           onChange={set("warrantyEnd")}
+        />
+        <TextField
+          label="Refresh due (optional)"
+          type="date"
+          hint="When the device is due to be replaced"
+          value={f.refreshOn}
+          error={errors.refreshOn}
+          onChange={set("refreshOn")}
         />
         {asset && asset.status !== "assigned" && (
           <SelectField
@@ -687,6 +716,7 @@ export function AssetPage({
             ["Vendor", a.vendor ?? "—"],
             ["Purchased", a.purchaseDate ? longDay(a.purchaseDate) : "—"],
             ["Value", rupees(a.purchaseValue)],
+            ["Refresh due", a.refreshOn ? longDay(a.refreshOn) : "—"],
           ].map(([k, v]) => (
             <div key={k} className="grid gap-0.5">
               <dt className="text-[12px] text-ac-muted">{k}</dt>
@@ -814,6 +844,14 @@ export function AssetPage({
           </ScrollRegion>
         )}
       </section>
+
+      <MaintenanceLog
+        api={api}
+        asset={a}
+        canManage={canManage}
+        today={today}
+        onLogged={done}
+      />
 
       {dialog === "edit" && (
         <AssetDialog

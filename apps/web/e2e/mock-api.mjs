@@ -1116,6 +1116,8 @@ const asset = (n, tag, category, name, status, holder, over = {}) => ({
   purchaseValue: "98500.00",
   vendor: "Redington",
   warrantyEnd: "2028-06-09",
+  // Z-37c (D-27 (8)): when the device is due to be replaced.
+  refreshOn: "2029-06-10",
   status,
   notes: null,
   holder,
@@ -3091,7 +3093,23 @@ Object.assign(LISTS, {
     page: { limit: 25, nextCursor: null },
   },
   "/api/v1/assets": { data: ASSETS, page: { limit: 25, nextCursor: null } },
-  [`/api/v1/assets/${id(1601)}`]: { ...ASSETS[0], custody: AS_CUSTODY },
+  [`/api/v1/assets/${id(1601)}`]: {
+    ...ASSETS[0],
+    custody: AS_CUSTODY,
+    // Z-37c (D-27 (7)): the maintenance log, one long entry.
+    maintenance: [
+      { id: id(1631), performedOn: "2026-11-02", kind: "repair", description: "Keyboard replaced after a spill; the palm rest and trackpad cable were reseated and the battery health checked at 91 per cent", vendor: "Lenovo authorised service centre, Guindy", cost: "2450.00" },
+      { id: id(1632), performedOn: "2026-06-15", kind: "service", description: "Fan cleaned", vendor: null, cost: null },
+    ],
+  },
+  // Z-37c (D-27 (8)): devices due, one overdue.
+  "/api/v1/asset-due-dates": {
+    data: [
+      { ...ASSETS[0], warrantyEnd: "2026-12-01" },
+      { ...ASSETS[1], refreshOn: "2027-02-15" },
+    ],
+    withinDays: 90,
+  },
   "/api/v1/asset-requests": {
     data: ASSET_REQUESTS,
     page: { limit: 25, nextCursor: null },

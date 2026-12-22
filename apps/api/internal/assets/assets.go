@@ -137,7 +137,7 @@ func lockAsset(ctx context.Context, tx db.Tx, id openapi_types.UUID) (string, er
 // ---- Reading ----
 
 const assetCols = `a.id, a.tag, a.category, a.name, a.serial_number, a.purchase_date, a.purchase_value::text, a.vendor,
-	a.warranty_end, a.status, a.notes, a.updated_at, e.id, e.employee_code, ` + displayName + `, br.id, br.name`
+	a.warranty_end, a.status, a.notes, a.updated_at, e.id, e.employee_code, ` + displayName + `, br.id, br.name, a.refresh_on`
 
 const assetFrom = ` FROM assets a
 	LEFT JOIN asset_custody c ON c.tenant_id = a.tenant_id AND c.asset_id = a.id AND c.returned_on IS NULL
@@ -152,10 +152,12 @@ func scanAsset(row pgx.Row) (api.Asset, error) {
 	var hcode, hname *string
 	var bid *openapi_types.UUID
 	var bname *string
+	var refresh *time.Time
 	if err := row.Scan(&a.Id, &a.Tag, &cat, &a.Name, &a.SerialNumber, &pd, &a.PurchaseValue, &a.Vendor, &we, &status, &a.Notes, &a.UpdatedAt, &hid, &hcode, &hname,
-		&bid, &bname); err != nil {
+		&bid, &bname, &refresh); err != nil {
 		return a, err
 	}
+	a.RefreshOn = dateOf(refresh)
 	if bid != nil {
 		a.Branch = &api.Ref{Id: *bid, Name: *bname}
 	}
@@ -186,8 +188,12 @@ func readDetail(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Asset
 		return api.AssetDetail{}, err
 	}
 	d := api.AssetDetail{Id: a.Id, Tag: a.Tag, Category: a.Category, Name: a.Name, SerialNumber: a.SerialNumber, PurchaseDate: a.PurchaseDate,
-		PurchaseValue: a.PurchaseValue, Vendor: a.Vendor, WarrantyEnd: a.WarrantyEnd, Status: a.Status, Notes: a.Notes, Holder: a.Holder,
+		PurchaseValue: a.PurchaseValue, Vendor: a.Vendor, WarrantyEnd: a.WarrantyEnd, RefreshOn: a.RefreshOn, Status: a.Status, Notes: a.Notes, Holder: a.Holder,
 		Branch: a.Branch, UpdatedAt: a.UpdatedAt, Custody: []api.AssetCustody{}}
+	var err2 error
+	if d.Maintenance, err2 = readMaintenance(ctx, tx, id); err2 != nil {
+		return d, err2
+	}
 	rows, err := tx.Query(ctx, `SELECT c.id, e.id, e.employee_code, `+displayName+`, c.assigned_on, c.condition_out, c.acknowledged_at,
 		c.returned_on, c.condition_in, c.return_note, c.due_on
 		FROM asset_custody c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
@@ -354,7 +360,7 @@ var tagPattern = regexp.MustCompile(`^[A-Z0-9][A-Z0-9-]{1,19}$`)
 type assetIn struct {
 	tag, cat, name             string
 	serial, value, vendor, nts *string
-	bought, warranty           *time.Time
+	bought, warranty, refresh  *time.Time
 }
 
 func trimmed(s *string) *string {
@@ -386,6 +392,12 @@ func checkAsset(ctx context.Context, tx db.Tx, in api.AssetWrite, except *openap
 	if v.bought != nil && v.warranty != nil && v.warranty.Before(*v.bought) {
 		return v, module.Invalid("/warrantyEnd", "before_purchase", "The warranty ends on or after the purchase date.")
 	}
+	if in.RefreshOn != nil {
+		v.refresh = &in.RefreshOn.Time
+	}
+	if v.bought != nil && v.refresh != nil && v.refresh.Before(*v.bought) {
+		return v, module.Invalid("/refreshOn", "before_purchase", "The refresh date is on or after the purchase date.")
+	}
 	var taken bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM assets WHERE tag = $1 AND ($2::uuid IS NULL OR id <> $2))`, v.tag, except).Scan(&taken); err != nil {
 		return v, err
@@ -416,9 +428,9 @@ func (h *Handlers) CreateAsset(ctx context.Context, req api.CreateAssetRequestOb
 			return err
 		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO assets (tenant_id, tag, category, name, serial_number, purchase_date, purchase_value, vendor, warranty_end, notes, branch_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8, $9, $10, $11) RETURNING id`,
-			b.TenantID, v.tag, v.cat, v.name, v.serial, v.bought, v.value, v.vendor, v.warranty, v.nts, req.Body.BranchId).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO assets (tenant_id, tag, category, name, serial_number, purchase_date, purchase_value, vendor, warranty_end, notes, branch_id, refresh_on)
+			VALUES ($1, $2, $3, $4, $5, $6, $7::numeric, $8, $9, $10, $11, $12) RETURNING id`,
+			b.TenantID, v.tag, v.cat, v.name, v.serial, v.bought, v.value, v.vendor, v.warranty, v.nts, req.Body.BranchId, v.refresh).Scan(&id); err != nil {
 			return err
 		}
 		if req.Body.Status != nil && *req.Body.Status != api.AssetWriteStatusInStock {
@@ -472,8 +484,8 @@ func (h *Handlers) ReplaceAsset(ctx context.Context, req api.ReplaceAssetRequest
 			next = string(*req.Body.Status)
 		}
 		if _, err := tx.Exec(ctx, `UPDATE assets SET tag = $2, category = $3, name = $4, serial_number = $5, purchase_date = $6, purchase_value = $7::numeric,
-			vendor = $8, warranty_end = $9, notes = $10, status = $11, branch_id = $12 WHERE id = $1`,
-			req.AssetId, v.tag, v.cat, v.name, v.serial, v.bought, v.value, v.vendor, v.warranty, v.nts, next, req.Body.BranchId); err != nil {
+			vendor = $8, warranty_end = $9, notes = $10, status = $11, branch_id = $12, refresh_on = $13 WHERE id = $1`,
+			req.AssetId, v.tag, v.cat, v.name, v.serial, v.bought, v.value, v.vendor, v.warranty, v.nts, next, req.Body.BranchId, v.refresh); err != nil {
 			return err
 		}
 		if out, err = readDetail(ctx, tx, req.AssetId); err != nil {
@@ -985,7 +997,7 @@ func (h *Handlers) CreateAssetRequest(ctx context.Context, req api.CreateAssetRe
 			urgency = *in.Urgency
 		}
 		var asset *openapi_types.UUID
-		if in.Kind == api.NewItem {
+		if in.Kind == api.AssetRequestKindNewItem {
 			if in.AssetId != nil {
 				return module.Invalid("/assetId", "not_expected", "A new item has no device yet.")
 			}

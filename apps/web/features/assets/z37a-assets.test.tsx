@@ -1,6 +1,7 @@
 // Z-37a (owner decision D-27 (1), (2), (4), (5); KL-95): assets by branch, a one-step transfer, a
 // date a device is due back, a manager's view of their team's devices and the profile's Assets
 // tab, against the fake API.
+// Z-37c (D-27 (7)) added the maintenance log to a device's page: its fixtures carry maintenance: [].
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -81,7 +82,7 @@ describe("Assets by branch (D-27 (1))", () => {
       if (c.url === "/assets" && c.method === "POST")
         return tries++ === 0
           ? [403, { type: "/problems/forbidden", title: "Forbidden", status: 403 }]
-          : [201, { ...laptop, status: "in_stock", holder: null, branch: hq, custody: [] }];
+          : [201, { ...laptop, status: "in_stock", holder: null, branch: hq, custody: [], maintenance: [] }];
       if (c.url === "/assets") return [200, page([])];
       return [500];
     });
@@ -103,12 +104,12 @@ describe("Assets by branch (D-27 (1))", () => {
 describe("Transfer and due back (D-27 (2), (4))", () => {
   it("shows the branch and when a device is due back, and transfers it in one step", async () => {
     const { api, calls } = routedApi((c) => {
-      if (c.url === "/assets/a1") return [200, { ...laptop, custody: [open] }];
+      if (c.url === "/assets/a1") return [200, { ...laptop, custody: [open], maintenance: [] }];
       if (c.url === "/employees") return [200, people];
       if (c.url === "/assets/a1/transfer")
         return (c.body as { employeeId: string }).employeeId === "e1"
           ? [422, { errors: [{ pointer: "/employeeId", code: "same_holder" }] }]
-          : [200, { ...laptop, holder: arjun, custody: [{ ...open, id: "c3", employee: arjun, dueOn: null }, open] }];
+          : [200, { ...laptop, holder: arjun, custody: [{ ...open, id: "c3", employee: arjun, dueOn: null }, open], maintenance: [] }];
       return [500];
     });
     const { container } = render(<AssetPage api={api} assetId="a1" canManage today="2026-12-12" />);
@@ -137,9 +138,9 @@ describe("Transfer and due back (D-27 (2), (4))", () => {
 
   it("asks for a due date on or after the handover when handing over", async () => {
     const { api, calls } = routedApi((c) => {
-      if (c.url === "/assets/a2") return [200, { ...laptop, id: "a2", status: "in_stock", holder: null, custody: [] }];
+      if (c.url === "/assets/a2") return [200, { ...laptop, id: "a2", status: "in_stock", holder: null, custody: [], maintenance: [] }];
       if (c.url === "/employees") return [200, people];
-      if (c.url === "/assets/a2/assign") return [200, { ...laptop, id: "a2", holder: arjun, custody: [] }];
+      if (c.url === "/assets/a2/assign") return [200, { ...laptop, id: "a2", holder: arjun, custody: [], maintenance: [] }];
       return [500];
     });
     render(<AssetPage api={api} assetId="a2" canManage today="2026-12-12" />);

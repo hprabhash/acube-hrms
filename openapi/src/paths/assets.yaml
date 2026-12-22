@@ -119,6 +119,7 @@ _asset: &asset
   purchaseValue: "98000.00"
   vendor: Redington
   warrantyEnd: "2028-03-31"
+  refreshOn: "2029-04-01"
   status: assigned
   notes: null
   holder: *person
@@ -145,6 +146,8 @@ _held: &held
 _detail: &detail
   <<: *asset
   custody: [*custody]
+  maintenance:
+    - { id: 00000000-0000-7000-8000-0000000000fd, performedOn: "2026-11-02", kind: repair, description: Keyboard replaced, vendor: Lenovo service centre, cost: "2450.00" }
 _myAsset: &myAsset
   custodyId: 00000000-0000-7000-8000-0000000000fb
   asset: *asset
@@ -377,7 +380,7 @@ assets:
           application/json:
             schema:
               $ref: "../components/assets.yaml#/AssetDetail"
-            example: { <<: *asset, status: in_stock, holder: null, custody: [] }
+            example: { <<: *asset, status: in_stock, holder: null, custody: [], maintenance: [] }
       "409": *r409
       "422": *r422
 
@@ -546,6 +549,79 @@ asset-transfer:
       "404": *r404
       "409": *r409
       "422": *r422
+
+asset-maintenance:
+  parameters:
+    - *assetId
+  post:
+    operationId: recordAssetMaintenance
+    tags: [Assets]
+    summary: Log maintenance
+    description: >-
+      Adds an entry to the device's maintenance log (Z-37c, D-27 (7)): what was done on a day, with
+      an optional vendor and cost. Entries are never changed or removed; a mistake is corrected by
+      a further entry. The device's status is changed separately (in repair, in stock).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.maintenance_recorded
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetMaintenanceWrite"
+          example: { performedOn: "2026-11-02", kind: repair, description: Keyboard replaced, vendor: Lenovo service centre, cost: "2450.00" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Logged.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDetail"
+            example: *detail
+      "404": *r404
+      "422": *r422
+
+asset-due-dates:
+  get:
+    operationId: listAssetDueDates
+    tags: [Assets]
+    summary: Warranty and refresh due report
+    description: >-
+      The devices in the caller's reach, not retired, whose warranty ends or refresh is due within
+      the days asked (90 by default, a view setting), earliest first, overdue ones included (Z-37c,
+      D-27 (8)).
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: withinDays
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 730
+          default: 90
+      - name: branchId
+        in: query
+        schema:
+          type: string
+          format: uuid
+    responses:
+      <<: *guarded
+      "200":
+        description: Devices due.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDueList"
+            example: { data: [*asset], withinDays: 90 }
 
 team-assets:
   get:
